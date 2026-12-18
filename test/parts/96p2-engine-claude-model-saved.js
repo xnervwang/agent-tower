@@ -11,7 +11,7 @@
  * nothing. The settings file is saved as that panel saves it: a link stays a link and
  * its target is written, the file keeps its permission bits, a byte order mark is read past, and a file that is not a
  * JSON object is left alone. And the model the conversation's list checks (modelSelection): the one picked, else the one
- * the settings name, else Default, which a conversation with neither checks while it runs the model the program picks.
+ * the settings name, else Default: with neither, the list checks Default while the program picks the model it runs.
  * Against the stand-in program of 96b-engine-claude.js, in folders of the check's own.
  */
 const fs = require('fs');

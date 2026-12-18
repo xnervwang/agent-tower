@@ -11,13 +11,13 @@
  * The hosts file (/etc/hosts; %SystemRoot%\System32\drivers\etc\hosts on Windows) gets a block between two marker
  * lines that maps each name of the groups openai, anthropic and provider, and bedrock's too unless AT_ALLOW_BEDROCK=1
  * or --allow-bedrock, to 127.0.0.1 and ::1. A run replaces the block an earlier run wrote; --remove takes it out. Each
- * of those names is then looked up as programs look names up (dns.lookup, the system's resolver), and the run fails
+ * of those names is then looked up through the system's resolver (dns.lookup), and the run fails
  * unless every one resolves to 127.0.0.1 or ::1 alone.
  *
  * The firewall (not with --no-firewall): the addresses DNS gives for the openai and anthropic names, less any a keep
  * name gets, are refused, on Linux by chain AT-MODEL-BLOCK of iptables and ip6tables, which OUTPUT and DOCKER-USER
  * (where Docker made it) jump to, and on Windows by outbound rule agent-test-model-block. macOS gets the hosts file
- * alone. The addresses are asked of the DNS servers themselves, not of the system's resolver, which answers from the
+ * alone. The addresses come from the DNS servers directly, not from the system's resolver, which answers from the
  * hosts file. Bedrock and the other providers are left to the hosts file: their addresses are AWS's and those of the
  * CDNs most providers are on, which the runs need for other hosts. A firewall that could not be set is reported and
  * does not fail the run; --remove takes the chain or the rule away as well.
@@ -54,7 +54,7 @@ function parseList(text) {
   return groups;
 }
 
-/* The names the hosts file sends to this machine, each once. */
+/* The names the hosts file points at this machine, without duplicates. */
 function blockedNames(groups, allowBedrock) {
   const want = ['openai', 'anthropic', 'provider', ...(allowBedrock ? [] : ['bedrock'])];
   return [...new Set(want.flatMap((g) => groups[g] || []))];
@@ -149,7 +149,7 @@ async function addressesOf(names, resolver) {
   return [...new Set(got.flat())].filter((a) => net.isIP(a) && !isLoopback(a) && a !== '0.0.0.0' && a !== '::').sort();
 }
 
-/* The firewall's addresses: those of the openai and anthropic names, less those a keep name has. */
+/* The firewall's addresses: those of the openai and anthropic names, minus any a keep name also resolves to. */
 async function firewallAddresses(groups) {
   const resolver = upstreamResolver();
   const [block, keep] = await Promise.all([addressesOf([...(groups.openai || []), ...(groups.anthropic || [])], resolver),
@@ -204,8 +204,8 @@ function windowsFirewall(addresses) {
     : `rule ${RULE} not set (${String(r.stderr || r.error || '').trim().split(/\r?\n/)[0] || `exit ${r.status}`})`;
 }
 
-/* Every name, looked up as programs look it up, that does not resolve to this machine alone. A name the resolver has
-   no answer for is among them: the hosts file should have answered. */
+/* Every name that, looked up through the system's resolver, does not resolve to this machine alone. A name the
+   resolver has no answer for is among them: the hosts file should have answered. */
 async function notBlocked(names) {
   const bad = [];
   let next = 0;
@@ -230,7 +230,7 @@ async function main(argv) {
   if (!own && process.platform !== 'win32' && process.getuid() !== 0) {
     const args = [__filename, ...argv, ...(o.allowBedrock && !argv.includes('--allow-bedrock') ? ['--allow-bedrock'] : []),
       ...(o.annotate && !argv.includes('--annotate') ? ['--annotate'] : [])];
-    /* sudo's own refusal is told apart from the block failing as root, which says why itself. */
+    /* Tell sudo's own refusal apart from a failure of the block run as root, which prints its own reason. */
     const may = cp.spawnSync('sudo', ['-n', 'true'], { encoding: 'utf8' });
     if (may.status !== 0) {
       const why = may.error ? may.error.message : String(may.stderr || '').trim().split('\n')[0] || `exit ${may.status}`;
@@ -288,7 +288,7 @@ async function main(argv) {
   return { code: 0, line: `netblock: ${names.length} name${names.length === 1 ? '' : 's'} to 127.0.0.1 and ::1 in ${file} (bedrock ${bedrock}), ${check}; ${fwText}`, o };
 }
 
-/* The host names our block in `text` maps to this machine, each once. */
+/* The host names our block in `text` points at this machine, without duplicates. */
 function namesInBlock(text) {
   const lines = String(text).split(/\r?\n/);
   const a = lines.indexOf(BEGIN), b = lines.indexOf(END, a + 1);

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The time line over a call that waited on a permission request: the time the call was made and the time its result
- * came back, joined by an arrow, so the wait is inside them. On a Claude Code or OpenCode page nothing follows that
+ * came back, joined by an arrow, so the span covers the wait. On a Claude Code or OpenCode page nothing follows that
  * span, as a figure after it would read as its length; on a Codex page how long after the turn's message the call was
  * made follows it. The next reply shows its own time since the message. The line is written by one piece of the page
  * (chat.js stampIn) from the call's `at` and `doneAt` (view-model toolCall, toolResult), which a request in between
@@ -32,7 +32,7 @@ function node(cls = '') {
   return n;
 }
 
-/* The page's writing of a row's time and of its delay after the turn's message, run on its own with the page's kit, on
+/* The page's code that writes a row's time and its delay after the turn's message, run alone with media/kit.js, on
    the page of `agent`. */
 function pageTime(agent) {
   const cut = (from, to) => {

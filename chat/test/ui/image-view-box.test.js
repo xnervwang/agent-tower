@@ -27,11 +27,11 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 /* An 8x8 red PNG. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC';
 
-test("the box is headed by the file's name, a pasted or sent picture's by Image, numbered among the pictures that went together", () => {
+test("the box header shows the file's name, or Image and a number for a pasted or sent picture, counted among the pictures sent together", () => {
   assert.equal(P.pictureName('chart.png'), 'chart.png');
   assert.equal(P.pictureName('image.png'), 'Image', 'a pasted picture alone');
   assert.equal(P.pictureName('image.png', 1, 2), 'Image 2', 'the second of two');
-  assert.equal(P.pictureName('', 0, 3), 'Image 1', 'a sent picture, named by none');
+  assert.equal(P.pictureName('', 0, 3), 'Image 1', 'a sent picture with no name');
   assert.equal(P.pictureName('image 2', 0, 1), 'Image');
   assert.equal(P.pictureName('  my image.png ', 0, 2), 'my image.png', "a file's own name, though others went with it");
   assert.equal(P.pictureName(undefined), 'Image');
@@ -66,10 +66,10 @@ test("on a Claude Code or OpenCode page the view is the panel's box, headed by t
   const opens = PAGE.slice(PAGE.indexOf('function openShownPicture() {'), PAGE.indexOf('function showImageAt(i) {'));
   assert.match(opens, /api\.postMessage\(\{ type: 'openPicture', dataUrl: src, name: imageView\.name \|\| 'Image', width: Math\.round\(img\.naturalWidth \* half\), height: Math\.round\(img\.naturalHeight \* half\) \}\);\n\s*closeImage\(\);/,
     'Open in editor sends the picture, its name and its size, and the box closes');
-  assert.match(opens, /const half = \(window\.devicePixelRatio \|\| 1\) >= 2 && img\.naturalWidth >= 2000 \? 0\.5 : 1;/, 'a large picture on a dense screen at half its size, as the panel opens it');
+  assert.match(opens, /const half = \(window\.devicePixelRatio \|\| 1\) >= 2 && img\.naturalWidth >= 2000 \? 0\.5 : 1;/, 'on a high-density screen a picture 2000 pixels wide or more opens at half size, as in the panel');
 });
 
-test("the box's look: in the middle, at least 220 by 150, framed on the raised fill; its head's name bold and cut short, its buttons quiet", () => {
+test("the box's look: centred, at least 220 by 150, framed on the raised background; the name in its header bold and truncated, its buttons muted", () => {
   const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
   const card = rule('.iv-card');
   for (const d of ['min-width: min(220px, 100%);', 'min-height: min(150px, 100%);', 'border-radius: 10px;', 'background: var(--at-raised, var(--vscode-editorWidget-background));', 'overflow: hidden;']) assert.ok(card.includes(d), d);
@@ -106,7 +106,7 @@ function setup() {
   return { vscode, panel, chat, opened };
 }
 
-test('Open in editor opens the picture in a tab beside the conversation, named after it, at its own size, running no script; the next picture takes the same tab', () => {
+test('Open in editor shows the picture at its own size in a tab beside the conversation, named after the picture and running no script; the next picture reuses that tab', () => {
   const { panel, opened } = setup();
   panel.viewColumn = 2;
   try {

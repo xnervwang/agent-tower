@@ -148,7 +148,7 @@ test('for the same width and parts the tighter of two fits is kept, so that text
   assert.match(SCRIPT, /const rowKey = \(\) => `\$\{composer\.clientWidth\}\|\$\{partsKey\(\)\}`;/);
 });
 
-test("a box a little wider than the width at which its row last needed the narrow box's lines keeps them, with the same parts: dragged to and fro over the width where the row fits on one line, it changes its lines once each way", () => {
+test("a box up to 15 pixels wider than where its row last needed the narrow box's lines keeps those lines while the parts are the same: dragged back and forth across the one-line width, it changes once each way", () => {
   assert.equal(F.LINES_SLACK, 16);
   const last = { width: 400, parts: 'attach,slashBtn,ring,model|cold' };
   assert.equal(F.stays(null, 401, last.parts), false, 'never in the lines, nothing to keep');
@@ -156,7 +156,7 @@ test("a box a little wider than the width at which its row last needed the narro
   assert.equal(F.stays(last, 415, last.parts), true, 'up to 15 pixels wider');
   assert.equal(F.stays(last, 416, last.parts), false, '16 pixels wider: one line');
   assert.equal(F.stays(last, 405, 'attach,slashBtn,ring,model,subBtn|cold'), false, 'with other parts the row is fitted afresh');
-  assert.equal(F.stays(last, 400, last.parts), false, 'a box as wide as where it needed them, fitting on one line, takes it');
+  assert.equal(F.stays(last, 400, last.parts), false, 'at the width where it last needed the lines, a row that fits on one line takes one line');
   assert.equal(F.stays(last, 380, last.parts), false, 'and so does a narrower one: a row that needed the lines wider than it fits now');
   /* Dragged wider from the narrow box, back a little, and wider again: the lines go once, at 416 pixels, and come back
      only where the row does not fit on one line. */
@@ -197,7 +197,7 @@ test("in the narrow box a selection's pill on a line of its own gives up its las
   assert.match(SCRIPT, /if \(whole && shown\(model\) && shown\(pill\) && shown\(word\)\) \{\n\s*const mb = model\.getBoundingClientRect\(\), pb = pill\.getBoundingClientRect\(\);\n\s*if \(!\(pb\.top < mb\.bottom && pb\.bottom > mb\.top\)\) \{/);
   assert.match(SCRIPT, /wordUp = pb\.width - word\.getBoundingClientRect\(\)\.width \+ px\(c\.marginLeft\) \+ px\(c\.marginRight\) \+ gap <= free;/);
   assert.match(SCRIPT, /wordCut: shown\(word\) && \(overflow\(label\) > 0 \|\| wordUp\)/);
-  /* That reading takes the word step once nothing before it is left to take. */
+  /* Given that reading, F.next takes the word step once no earlier step is left. */
   const m = { off: false, modeCut: 0, modeShown: 60, font: 13, warm: false, readings: 0, room: 40, roomNoWord: 40, wordCut: true, whole: true, icons: 0 };
   assert.equal(F.next(m, ['readings']), 'word');
   assert.equal(F.next(m, ['readings', 'word']), null);

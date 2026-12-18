@@ -56,16 +56,16 @@ test('a page\'s message puts the ask up on every page, which are told at once an
   one.say({ type: 'send', text: 'hello' });
   assert.equal(c.raised, 1, 'the first message tells the core');
   const card = { title: TITLE, detail: DETAIL, busy: false };
-  assert.deepEqual([one.ask(), two.ask()], [card, card], 'which has every page draw the card');
+  assert.deepEqual([one.ask(), two.ask()], [card, card], 'every page draws the card');
   two.say({ type: 'send', text: 'again' });
-  assert.deepEqual([c.raised, two.asks().length], [2, 1], 'a later message tells the core again, which asks nothing more, and the pages are not told again');
+  assert.deepEqual([c.raised, two.asks().length], [2, 1], 'a later message raises it with the core again; the core asks nothing more, and the pages get no new ask');
   const late = page(c);
   assert.deepEqual(late.asks(), [card], 'a page that opens while it is up is told at once');
   late.say({ type: 'ready' });
   assert.deepEqual(late.asks(), [card, card], 'and again once it has loaded, since it may not have been listening yet');
   c.busy = true;
   c.change();
-  assert.deepEqual(one.ask(), { ...card, busy: true }, 'while the list of modes is open the pages are told the card waits');
+  assert.deepEqual(one.ask(), { ...card, busy: true }, 'while the list of modes is open the pages show the card as busy');
   c.busy = false;
   c.change();
   for (const s of [one, two, late]) s.stop();
@@ -98,7 +98,7 @@ test('the pages answer it with their buttons, and only with those three', async 
   two.stop();
 });
 
-test('while the window tests leave it off, a message puts nothing up; an ask from nowhere is no ask', async () => {
+test('while the window tests leave it off, a message puts nothing up, and without the core\'s ask or a title there is nothing to ask', async () => {
   const c = core();
   let on = false;
   const p = page(c, () => on);
@@ -215,7 +215,7 @@ test('its look is the Windows sandbox banner\'s, and every chat page loads and w
 
   const chatJs = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8');
   assert.match(chatJs, /const TA = window\.TokenAsk \? window\.TokenAsk\.create\(\{ api, el, icon, dock, form \}\) : null;/, 'chat.js makes it on every page, whatever the agent');
-  assert.match(chatJs, /if \(TA && TA\.handles\(m\.type\)\) \{ TA\.onMessage\(m\); return; \}/, 'and hands it its message');
+  assert.match(chatJs, /if \(TA && TA\.handles\(m\.type\)\) \{ TA\.onMessage\(m\); return; \}/, 'and passes it the messages it handles');
   const index = fs.readFileSync(path.join(CHAT, 'index.js'), 'utf8');
   const wired = index.indexOf("require('./src/host/token-ask').page(core && core.tokenAsk");
   const codexOnly = index.indexOf('    if (cxComposer) {\n      panel.onDidDispose(codexTrustWait.page(');

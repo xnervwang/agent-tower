@@ -482,7 +482,7 @@ test('an open conversation that reports no title of its own keeps the title the 
   assert.strictEqual(codex.title, 'Import bank statements');
 });
 
-test('a page whose conversation has nothing to show yet has a panel of its own, and gives its tab to a conversation picked on it, which gets a page built for it', async () => {
+test('a page whose conversation has nothing to show yet has a panel of its own, and a conversation picked on that page takes over the tab with a freshly built page', async () => {
   const convs = { n1: { id: 'n1' }, h1: { id: 'h1' }, h2: { id: 'h2' } };
   const entries = new Map(), panels = new Map();
   const manager = {
@@ -506,7 +506,7 @@ test('a page whose conversation has nothing to show yet has a panel of its own, 
   assert.strictEqual(shows[1].panel, other, 'one with something to show has the tab\'s own');
   assert.strictEqual(await editor.handOver('h2', 'h1', { adopt: false }), null, 'a page with the tab\'s own panel keeps its tab');
   assert.strictEqual(await editor.handOver('n1', 'h1', { adopt: false }), true);
-  assert.deepStrictEqual([shows.length, shows[2].id, shows[2].panel, shows[2].adopts], [3, 'h1', tab, null], 'the picked one gets a page of its own in the tab, built for it');
+  assert.deepStrictEqual([shows.length, shows[2].id, shows[2].panel, shows[2].adopts], [3, 'h1', tab, null], 'h1 is shown in the tab on a new page');
   assert.deepStrictEqual([ended, manager.panelOf('n1'), manager.panelOf('h1'), closed], [['n1'], null, tab, 0], 'the new one lets go of the tab, which stays');
   assert.strictEqual(tab.title, 'Port the parser', 'the tab takes the title of the one it shows now');
   tab.dispose();

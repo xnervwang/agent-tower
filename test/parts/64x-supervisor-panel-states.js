@@ -6,11 +6,11 @@
 /*
  * Which conversations the Supervisor panel (src/supervisors/view.js) lists and what it names them, by the session
  * table's fields (src/supervisors/window.js): one the conversation host only keeps, idle, after its tab closed is not
- * listed and counts as not open, as the session list counts it closed, while one the
- * host runs a turn in or one a window shows is listed; a row with no title of its own takes the one the supervisors'
- * table keeps for it before its session id; Codex's '(untitled)' counts as no title in the heading, as the other
- * agents' New conversation does, and a row titled so is named so, as the session list names it; and past 500 open
- * conversations the ticked ones are listed first, a ticked one left out counted with those not open.
+ * listed and counts as not open, as the session list counts it closed, while one the host runs a turn in or one a
+ * window shows is listed; a row with no title of its own takes the one the supervisors' table keeps for it before its
+ * session id; Codex's '(untitled)' counts as no title in the heading, as the other agents' New conversation does, and a
+ * row titled '(untitled)' keeps that title, as in the session list; and past 500 open conversations the ticked ones are
+ * listed first, a ticked one left out counted with those not open.
  */
 const path = require('path');
 
@@ -41,7 +41,7 @@ module.exports = async ({ eq, root }) => {
     const m = view.model(svcOf(list, { 'codex:S1': sup([]) }, { 'codex:N1': 'Named in the table' }), front, {});
     const by = Object.fromEntries(m.groups.flatMap((g) => g.rows.map((r) => [r.key, r.title])));
     eq([by['codex:N1'], by['codex:N2'], by['codex:U1'], by['codex:E1']], ['Named in the table', 'N2', '(untitled)', 'New conversation'],
-      'a row with no title takes the one the supervisors\' table keeps, else its session id; one titled (untitled) is named so, as the session list names it; one with no message yet is New conversation');
+      'a row with no title takes the one the supervisors\' table keeps, else its session id; one titled (untitled) keeps that title, as in the session list; one with no message yet is New conversation');
     const u = view.model(svcOf([conv('S1', '(untitled)')], {}), front, {});
     eq(u.front && u.front.title, '', 'a Codex conversation in front titled (untitled) has no title, so the heading calls it "this new conversation"');
     const said = view.body(u).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

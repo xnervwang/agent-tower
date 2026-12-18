@@ -476,7 +476,7 @@ test('where VS Code does not tell the local and the remote value apart, a machin
 
 test('each Agent Plus setting goes to the Agent Tower setting of the same name, ahead of the older Claude Code Plus names of two of them', async () => {
   for (const to of Object.values(AGENTPLUS_TAKEN)) assert.ok(PROPS[to], `${to} is a setting of Agent Tower`);
-  assert.equal(Object.keys(AGENTPLUS_TAKEN).length, 14, 'fourteen of the fifteen of Agent Plus 1.27.0, all but its limit of messages between two conversations');
+  assert.equal(Object.keys(AGENTPLUS_TAKEN).length, 14, '14 of the 15 settings of Agent Plus 1.27.0; the one left out is its limit on messages between two conversations');
   const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.deleteAfterDays': 30,
     'agentPlus.conversationsView': false, 'claudeCodeWorkPlan.conversations': true, 'agentPlus.notifications.waiting': 'no' });
   const lines = [];

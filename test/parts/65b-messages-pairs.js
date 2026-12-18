@@ -192,8 +192,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const full = [await go(A, B, 0), await go(B, A, 60e3), await go(A, B, 120e3), await go(A, C, 120e3), await go(B, C, 180e3), await go(C, B, 180e3), await go(B, C, 240e3)];
     eq([full, pairs()], [[['submitted', 1, null], ['submitted', 2, null], ['refused', 2, W], ['submitted', 1, null], ['submitted', 1, null], ['submitted', 2, null],
       ['refused', 2, 180e3 + W]], [2, 1, 2]],
-    'with the setting at 2, Claude Code and Codex reach the limit counting both directions, each refusal saying when the earliest of the two is ten minutes old, '
-      + 'while Claude Code and OpenCode, and Codex and OpenCode, count on their own until they reach it too');
+    'with the setting at 2, Claude Code and Codex reach the limit counting both directions, each refusal saying when the earliest of the two turns ten minutes old, '
+      + 'while the Claude Code and OpenCode pair and the Codex and OpenCode pair count separately until they reach it too');
     t.wrote(A, Date.now());
     t.wrote(B, Date.now());
     await b.control.state.handlers['agentTower.refreshWorkPlan']();

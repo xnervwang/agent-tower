@@ -15,7 +15,7 @@
  *   the first message                its thread starts once Codex has answered configRequirements/read and
  *                                    permissionProfile/list, the page holding it back meanwhile
  *                                    (holdsFirstMessage); a conversation opened again sends at once
- *   config/read unanswered           no page is made, rather than one that names the list's default
+ *   config/read unanswered           no page is made, since it would name the list's default
  *   requirements                     a model they make run with automatic review starts in Approve for me
  *   the Windows sandbox              not set up: a message waits for the permission choices before it is judged
  *                                    read only, and is kept back where the requirements leave Read only out
@@ -83,7 +83,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     engines.push(engine);
     return { engine, sent: (m) => readJsonLines(log).filter((r) => r.method === m).map((r) => r.params || {}), release: () => fs.writeFileSync(holdFile, '') };
   };
-  /* The conversation a page's first message starts, as chat/index.js startFromStandby asks for it: in its folder, with
+  /* The conversation started by a page's first message, as chat/index.js startFromStandby requests it: in its folder, with
      its model, and the effort its options give (none for a model the list does not have). */
   const startFrom = (e, page) => {
     const effort = ((page.options() || []).find((o) => o && o.id === 'effort') || {}).value;
@@ -167,7 +167,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         eq(page.holdsFirstMessage(), true, `while Codex has not answered ${method}, the page holds its first message back`);
         const making = startFrom(h.engine, page);
         await until(() => h.sent(method).length > 0 && h.sent('model/list').length > 0);
-        eq(h.sent('thread/start').length, 0, 'and the conversation it starts does not start its thread meanwhile');
+        eq(h.sent('thread/start').length, 0, 'and no thread/start is sent meanwhile');
         h.release();
         const conv = await making;
         eq(h.sent('thread/start').length, 1, 'once Codex answers, the thread starts');
@@ -193,7 +193,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       let error = null;
       try { (await h.engine.createSession('/w', { standby: true })).dispose(); } catch (e) { error = e; }
       eq([!!error && /did not give its settings for this folder.*Try again\./.test(error.message), h.sent('thread/start').length], [true, 0],
-        'no page is made once Codex does not answer config/read in time, rather than one naming the list\'s default; the error says to try again');
+        'no page is made when Codex does not answer config/read in time, since it would name the list\'s default; the error says to try again');
       h.release();
       const page = await h.engine.createSession('/w', { standby: true });
       eq(page.getModel(), 'codex/gpt-test', 'tried again once Codex answers, the page names config.toml\'s model: the read that failed was not kept');
@@ -228,7 +228,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       await open.setOption('effort', 'low');
       await open.setModel('codex/gpt-astra');
       await until(() => writes().length > 2);
-      eq(writes().slice(2).map((w) => w[0][1]), ['gpt-astra'], 'on an open conversation an effort picked is not saved, and a model picked is');
+      eq(writes().slice(2).map((w) => w[0][1]), ['gpt-astra'], 'on an open conversation a picked model is saved but a picked effort is not');
       open.dispose();
       const alone = await h.engine.session('01a2ffff-0000-7000-8000-000000000002', { cwd: '/w' });
       await alone.setModel('codex/gpt-5.5', { forNew: false });
@@ -253,7 +253,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       await conv.send('again');
       const toasts = events.filter((e) => e && e.type === 'toast');
       eq([toasts.length, toasts.map((t) => t.level), toasts.map((t) => t.text)], [2, ['warning', 'warning'], [METADATA('gpt-test'), METADATA('gpt-test')]],
-        'Codex\'s warning that the model has no metadata is a warning toast in Codex\'s words, each time Codex sends it (a page shows it once)');
+        'each time Codex sends its no-metadata warning for the model, it becomes a warning toast with Codex\'s text (a page shows it once)');
       conv.dispose();
       const listed = await h.engine.createSession('/w', { model: 'codex/gpt-5.5' });
       const seen = [];

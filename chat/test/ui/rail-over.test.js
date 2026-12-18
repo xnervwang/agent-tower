@@ -6,15 +6,15 @@
 /*
  * The rail kept off an open request on every agent's page (media/rail-over.js): the rail's --rail-ask-top is where the
  * topmost open request starts, the figure on a Claude Code request's top edge counted with it while it is drawn; with
- * no room for the rail there the request in the log and the rail take rail-by, and give it up once the request settles
- * or the window grows. At a scale that is not a whole number (0.6944, a window zoomed out to 1.44 CSS pixels to a screen
- * pixel; 1.25) the room is the layout's own CSS pixels, the rail's height a fraction off its whole pixels, and the rail
- * is given a whole screen pixel at or above the request. A Codex page's timeline (media/codex-timeline.js) and a Claude
- * Code or OpenCode page's script (media/chat.js) each make one, and the page loads the script before both. A Codex
- * page's suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past
- * the bottom bar's fading strip, the bar and the rail take rail-by and the rail is hidden. The window step rail-clear
- * reads the rail beside the requests of a Claude Code and an OpenCode page; cx-railcard a Codex page's;
- * cx-wakeup-suggestion the rail beside the suggestion.
+ * no room for the rail there the request in the log and the rail get the rail-by class, and lose it once the request
+ * settles or the window grows. At a scale that is not a whole number (0.6944, a window zoomed out to 1.44 CSS pixels to
+ * a screen pixel; 1.25) the room is the layout's own CSS pixels, the rail's height a fraction off its whole pixels, and
+ * the rail is given a whole screen pixel at or above the request. A Codex page's timeline (media/codex-timeline.js) and
+ * a Claude Code or OpenCode page's script (media/chat.js) each make one, and the page loads the script before both. A
+ * Codex page's Approve for me suggestion, shown in place of the message box, counts as a request there: where the rail
+ * reaches past the bottom bar's fading strip, the bar and the rail get the rail-by class and the rail is hidden. The
+ * window step rail-clear reads the rail beside the requests of a Claude Code and an OpenCode page; cx-railcard a Codex
+ * page's; cx-wakeup-suggestion the rail beside the suggestion.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,9 +38,9 @@ function styleOf() {
 const rect = (top, height) => ({ top, height, bottom: top + height });
 /* A page with the log part `mid` pixels under the window's top (60 by default), the rail `railH` high as laid out
    (RAIL_H by default, offsetHeight rounding it), and one open request in the log `top` pixels down the window and
-   `height` high, with the figure on its top edge `figure` pixels over it (0 for none), hidden as claude-perch.css hides
+   `height` high, with the figure on its top edge `figure` pixels above it (0 for none), hidden as claude-perch.css hides
    it while `hidden` is set; drawn at `scale` screen pixels to a CSS pixel (devicePixelRatio). `at` moves the request,
-   `fire` delivers a change of size and `shown` one of the figure's attributes to the page's watches. */
+   `fire` sends a size change, and `shown` a change of one of the figure's attributes, to the page's observers. */
 function stage(top, height, figure, { mid = 60, railH = RAIL_H, scale, hidden = false } = {}) {
   const at = { top, height, hidden };
   const ids = { log: { id: 'log' }, dock: { id: 'dock' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
@@ -90,7 +90,7 @@ test('the rail is told where the request starts, the figure on its top edge coun
   }
 });
 
-test('with no room for the rail over it the request and the rail take rail-by, and give it up once the request settles', () => {
+test('with no room for the rail over it the request and the rail get the rail-by class, and lose it once the request settles', () => {
   const s = stage(200, 500, 27);
   try {
     const ro = RailOver.create();
@@ -115,7 +115,7 @@ for (const scale of [0.6944, 1.25]) {
   const railH = Math.round(RAIL_H * scale) / scale;
   const mid = 35.4;
 
-  test(`at a scale of ${scale} the rail shows where the request starts its own height and 8px down, and hides short of that`, () => {
+  test(`at a scale of ${scale} the rail shows when the request starts at least its own height plus 8px down, and is hidden when it starts higher`, () => {
     for (const [room, by] of [[railH + 8, false], [railH + 8 + dot / 3, false], [railH + 8 - 0.05, true], [railH + 8 - dot, true]]) {
       const s = stage(mid + room, 240, 0, { mid, railH, scale });
       try {
@@ -145,7 +145,7 @@ for (const scale of [0.6944, 1.25]) {
       assert.ok(askTop(s) <= 380.6 + 1e-6 && askTop(s) > 380.6 - dot, 'over the request where it now starts');
       s.at.top = mid + 150;
       s.fire();
-      assert.equal(s.rail.classList.contains('rail-by'), true, 'short again: hidden again');
+      assert.equal(s.rail.classList.contains('rail-by'), true, 'the window short again: the rail hidden again');
       s.card.classList.add('settled');
       ro.request(entry);
       assert.equal(s.rail.classList.contains('rail-by'), false, 'the request answered: the rail is back');
@@ -200,7 +200,7 @@ function picked(sel, list) {
   return list.filter((c) => parts.some((m) => c.parentElement && c.parentElement.id === m[1] && c.classList.contains(m[2]) && !(m[3] && c.classList.contains('settled'))));
 }
 
-test("a Codex page's suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past the bar's fading strip, the bar and the rail take rail-by", () => {
+test("a Codex page's Approve for me suggestion, shown in place of the message box, counts as a request for the rail: where the rail reaches past the bar's fading strip, the bar and the rail get the rail-by class", () => {
   const dock = { id: 'dock' };
   const ids = { log: { id: 'log' }, status: { id: 'status' }, dock };
   let barTop = 400;

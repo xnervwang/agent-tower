@@ -24,7 +24,7 @@ module.exports = ({ eq, tmp, root }) => {
   const keep = new Set(groups.keep || []);
   eq([Object.keys(groups).sort(), counted === lines.length, blocked.filter((n) => keep.has(n))],
     [['anthropic', 'bedrock', 'keep', 'openai', 'provider'], true, []],
-    'the list has the five groups, every line of it is a group and a host name, and no name it blocks is one it keeps');
+    'the list has the five groups, each line is a group and a host name, and no blocked name is also kept');
   eq([groups.openai.includes('api.openai.com'), groups.openai.includes('chatgpt.com'), groups.anthropic.includes('api.anthropic.com'),
     groups.bedrock.includes('bedrock-runtime.us-east-1.amazonaws.com'), groups.provider.includes('openrouter.ai'),
     ['registry.npmjs.org', 'github.com', 'update.code.visualstudio.com', 'marketplace.visualstudio.com', 'open-vsx.org'].every((n) => keep.has(n))],
@@ -47,7 +47,7 @@ module.exports = ({ eq, tmp, root }) => {
   eq([first.status, once.startsWith(original), B.namesInBlock(once), mapped(once).length, twice.split(B.BEGIN).length - 1, B.namesInBlock(twice).length],
     [0, true, blocked, blocked.length * 2, 1, blocked.length],
     'it keeps what the hosts file held and adds a block that sends each blocked name to 127.0.0.1 and to ::1; a second run replaces the block');
-  eq([second.status, /^netblock: \d+ names to 127\.0\.0\.1 and ::1 in .+ \(bedrock blocked\)/.test(second.stdout)], [0, true], 'and says how many names it blocked');
+  eq([second.status, /^netblock: \d+ names to 127\.0\.0\.1 and ::1 in .+ \(bedrock blocked\)/.test(second.stdout)], [0, true], 'and the second run says how many names it blocked');
   const allowed = run([], { AT_ALLOW_BEDROCK: '1' });
   const names = B.namesInBlock(fs.readFileSync(hosts, 'utf8'));
   eq([allowed.status, names.some((n) => groups.bedrock.includes(n)), names.includes('api.openai.com'), names.length, /\(bedrock allowed\)/.test(allowed.stdout)],
@@ -70,7 +70,7 @@ module.exports = ({ eq, tmp, root }) => {
   const missing = path.join(dir, 'no-such-dir', 'hosts');
   const noDir = cp.spawnSync(process.execPath, [script, '--hosts-file', missing], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true' } });
   eq([run(['--list', empty]).status, run(['--bogus']).status, noDir.status, /^::error title=network block::netblock: cannot read /m.test(noDir.stdout)],
-    [2, 2, 1, true], 'a list with nothing to block and an unknown argument exit 2; a hosts file it cannot write exits 1, and under GitHub Actions says so as an error annotation');
+    [2, 2, 1, true], 'a list with nothing to block and an unknown argument exit 2; an unwritable hosts file exits 1 and, under GitHub Actions, is reported as an error annotation');
 
   /* The workflows: in each job that runs tests, the block comes after Node is set up and before the first such step,
      with no condition and no continue-on-error, so a block not in place fails the job before any test runs; a test

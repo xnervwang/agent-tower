@@ -98,9 +98,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     for (let i = 0; i < 31; i++) n.push(await messages.countMessage(home, 'codex:a', 'claude-code:b', T + i * 1000, titles));
     eq([messages.DEFAULT_MAX, n.slice(0, 30).every((x, i) => x.counted && x.n === i + 1), [n[30].counted, n[30].n, n[30].max, n[30].retryAt]],
       [30, true, [false, 30, 30, T + W]],
-      'with the default limit of 30, thirty messages in ten minutes are counted and the 31st is refused, with the time the first of them is ten minutes old');
+      'with the default limit of 30, thirty messages in ten minutes are counted and the 31st is refused, with the time when the first of them turns ten minutes old');
     const back = await messages.countMessage(home, 'claude-code:b', 'codex:a', T + 60000);
-    eq([back.counted, back.retryAt], [false, T + W], 'messages in both directions count toward the same pair, which is the same in either order');
+    eq([back.counted, back.retryAt], [false, T + W], 'messages in both directions count toward the same pair');
     eq((await messages.countMessage(home, 'codex:a', 'codex:c', T + 60000)).counted, true, 'another pair is counted on its own');
     const later = await messages.countMessage(home, 'codex:a', 'claude-code:b', T + W);
     eq([later.counted, later.n], [true, 30], 'once the first message is ten minutes old the next one goes, and the ten minutes hold thirty again');
@@ -108,7 +108,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the one after it waits for the second message to be ten minutes old');
     eq(messages.limitNotices(home), [{ id: 'claude-code:b codex:a', a: 'codex:a', b: 'claude-code:b', at: T + 30000, n: 30, until: T + W, from: 'codex:a',
       titles: { 'codex:a': 'Alpha', 'claude-code:b': 'Beta' } }],
-    'the first refusal leaves a record of the pair, when, how many, when it can send again, who sent and the two titles; the later ones within ten minutes of it leave none');
+    'the first refusal leaves a record (the pair, the time, the count, when it can send again, the sender and both titles); later refusals within ten minutes leave none');
     {
       const two = tmp('pairs-two');
       await messages.writeMax(two, 2);
@@ -116,7 +116,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const got = [await at(0), await at(1), await at(2), await at(5, 'codex:b', 'codex:a'), messages.limitNotices(two).map((x) => [x.at - T, x.from])];
       const later = [await at(W + 2), await at(W + 3), await at(W + 4, 'codex:b', 'codex:a'), messages.limitNotices(two).map((x) => [x.at - T, x.from])];
       eq([got, later], [[true, true, false, false, [[2, 'codex:a']]], [true, true, false, [[W + 4, 'codex:b']]]],
-        'a pair told of once is not told again within ten minutes of it; its first refusal after that leaves a new record in its place');
+        'once a pair is reported it is not reported again for ten minutes; its first refusal after that replaces the record');
     }
     const quiet = await messages.countMessage(home, 'codex:a', 'claude-code:b', T + 3 * W);
     eq([quiet.counted, quiet.n, messages.limitNotices(home)], [true, 1, []], 'with no message in the last ten minutes the pair starts again, and the old record is gone');

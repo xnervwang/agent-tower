@@ -37,7 +37,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(/if \(half && !half\.disabled\) \{ if \(!\(e\.detail > 1\)\) startNew\(half\); return; \}/.test(page), true,
     'a click on either half starts the same way, and the second click of a double click starts nothing more');
   eq(/function startNew\(half\) \{\n\s+if \(!model \|\| !half \|\| half\.disabled \|\| starting\) return;\n\s+starting = \+\+startSeq;\n\s+send\(\{ kind: 'create', id: starting, sourceId: model\.newSource, where: half\.dataset\.where, temporary: tempOn \}\);\n\s+setTempOn\(false\);\n\s+drawTop\(\);\n\s+\}/.test(page), true,
-    'in the agent the bar shows, temporary while the hourglass is on, which then turns off; numbered, and none while the one before is starting');
+    'in the agent the bar shows, temporary while the hourglass is on (which then turns off), numbered, and not while the previous one is still starting');
   eq(/else if \(msg\.type === 'created'\) \{ if \(msg\.id === starting\) starting = 0; \}/.test(page), true,
     'the bar starts conversations again once the host answers that the one it asked for has started');
 

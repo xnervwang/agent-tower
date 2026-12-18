@@ -54,15 +54,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([none.snap.rows.length, none.snap.rows[0] && none.snap.rows[0].title, none.seen.stat >= ROWS], [ROWS, 'Row 0 renamed', true],
     `with no table file, the list built its ${ROWS} rows again and asked for each row's supervisors (${none.seen.stat} looks at the file)`);
   eq(none.seen.read + none.seen.lock <= 4, true,
-    `and tried to read the missing file ${none.seen.read} times and looked for its lock ${none.seen.lock} times, not once for each row`);
+    `and tried to read the missing file ${none.seen.read} times and looked for its lock ${none.seen.lock} times`);
 
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ version: 5, stewards: { 'codex:s1': { manages: ['codex:s2'], names: { 'codex:s2': 'Row 2' }, at: 1 } } }));
   const kept = await pass('Row 0 renamed again');
   const hover = (kept.snap.rows.find((r) => r.id === 's2') || {}).hover || '';
   eq([kept.snap.rows[0] && kept.snap.rows[0].title, /^Supervisors: s1 \(lead/m.test(hover)], ['Row 0 renamed again', true],
-    "with a table file, the list built its rows again, and the row the table's supervisor manages names it as its lead in its hover");
+    "with a table file, the list rebuilt its rows, and the hover of the row the table's supervisor manages names that supervisor as its lead");
   eq(kept.seen.read + kept.seen.lock <= 2, true,
-    `and read the file ${kept.seen.read} times and looked for its lock ${kept.seen.lock} times for ${ROWS} rows, not once for each row`);
+    `and read the file ${kept.seen.read} times and looked for its lock ${kept.seen.lock} times for ${ROWS} rows`);
   b.close();
 };

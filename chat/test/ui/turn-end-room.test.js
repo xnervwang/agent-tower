@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The working line's room at the log's end against the room the log keeps there once the turn is over
+ * How much room the working line takes at the log's end, compared with the room the log keeps there after the turn
  * (media/chat.css): as the line goes at the turn's end with the log scrolled to its end, the log's height stays the
  * same, so that the turn's rows stay where they were, as the Claude Code panel puts its row of Copy and Bookmark in its
  * spinner row's place. On a Claude Code or OpenCode page the plain line under a reply takes the 16px the reply keeps
  * under it at rest (data-log-end), and its other looks (a retry's note under it, compacting) keep their words where the
  * plain line has them against the rows over it, 10px higher than under any other row, so that a note or a compaction
  * coming and going moves the line's words and those rows together. The line ends where the log's rows end, never
- * reaching into the bar under them. On a Codex page the line takes the room of the turn's figures that come in its place.
+ * reaching into the bar under them. On a Codex page the turn's figures that replace the line take up the same room.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,7 +41,7 @@ function sides(v) {
   const p = String(v).split(/\s+/).map((x) => parseFloat(x));
   return [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]];
 }
-/* The line as `extra` (a rule's declarations) sets it over chat.css's own: its top margin, its least height and its
+/* The line as `extra` (a rule's declarations) sets it over chat.css's own: its top margin, min-height and
    bottom margin, in pixels. */
 function lineWith(extra) {
   const base = css.of(CHAT, LINE);
@@ -67,7 +67,7 @@ test("under a reply the plain line takes the 16px the reply keeps under it once 
   assert.equal(css.of(ROOM, reply)['padding-bottom'], '0');
   assert.equal(css.of(ROOM, reply)['--acts-below'], '0px');
   assert.equal(css.of(ROOM, `${reply} > .meta`).margin, 'var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0');
-  /* A row 20px high holds the line's words, a line of the log's 1.5 at the chat's 13px, and the Esc to stop hint. */
+  /* A row 20px high holds the line's words (the log's line-height of 1.5 at the chat's 13px font) and the Esc to stop hint. */
   assert.equal(css.of(CHAT, '#log')['line-height'], '1.5');
   assert.ok(13 * 1.5 <= l.height);
   assert.equal(css.of(HINT, 'body[data-agent="Claude Code"] #status.working .stop-hint').height, 'calc(var(--vscode-chat-font-size, 13px) * 1.5)');
@@ -76,7 +76,7 @@ test("under a reply the plain line takes the 16px the reply keeps under it once 
   assert.ok(PAGE.includes('if (was !== statusEl.hidden && !resetting) markLines();'));
 });
 
-test("under a reply each of the line's looks has its words 10px higher against the rows over it, and the line ends where the log's rows end", () => {
+test("under a reply, in each of the line's looks its words sit 10px higher relative to the rows above, and the line ends where the log's rows end", () => {
   /* The middle of the line's first line from the reply's end: a plain row's middle, or, with a retry's note under it,
      the note's padding over the words' line and half of it (retry-note.css: the row keeps 0.175 of the chat's size
      over its words, on lines 1.5 of it), the same 12px into the row as a plain 24px row's. */
@@ -110,7 +110,7 @@ test("the line that says a retry or a compaction under your message keeps its ow
   assert.ok(![PLAIN, RETRY, COMPACT].some((s) => s.includes('.msg.user')));
 });
 
-test("on a Codex page the line takes the room of the turn's figures that come in its place", () => {
+test("on a Codex page the turn's figures that replace the line take up the same room", () => {
   assert.deepEqual(css.of(CHAT, CODEX_LINE), { 'min-height': '20px' });
   assert.ok(css.compare(css.specificity(CODEX_LINE), css.specificity(LINE)) > 0);
   const l = lineWith(css.of(CHAT, CODEX_LINE));

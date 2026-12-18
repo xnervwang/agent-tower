@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [`- "Codex one" (${X}) and "Main" (${M}) have sent each other 2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting `
         + `allows, and Agent Tower refused the next one, from "Main", at ${at}. They can message each other again from ${until}, in about 10 minutes.`],
       []],
-    'the lead of each of the two gets one notice naming both, how many they sent, who was refused and when they can message each other again; the observer gets none');
+    'each of the two leads gets one notice naming both conversations, the count, who was refused and when they can message each other again; the observer gets none');
     eq(sent.slice(before).every(([k]) => k === SUP || k === SUP2) && sent.slice(before).length === 2, true, 'and nobody is told of the pair no supervisor leads');
 
     eq(await burst(X, CM, 1), [false], 'a minute later the next message between them is refused again');
@@ -68,10 +68,10 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = start + 2 * 60e3 + 3000 + W + 1000;
     eq(await burst(CM, X, 3), [true, true, false], 'ten minutes on they can message each other again, and reach the limit again');
     await step(61000);
-    eq([limitLines(SUP).length, limitLines(SUP2).length], [2, 2], 'that refusal, ten minutes after the first, is told to each lead again');
+    eq([limitLines(SUP).length, limitLines(SUP2).length], [2, 2], 'each lead is notified again of that refusal, ten minutes after the first');
 
     const both = sent.length;
-    eq(await burst(CM, CN, 3, { [CM]: 'Main', [CN]: 'Notes' }), [true, true, false], 'two conversations Day lead both leads reach the limit');
+    eq(await burst(CM, CN, 3, { [CM]: 'Main', [CN]: 'Notes' }), [true, true, false], 'two conversations with the same lead reach the limit');
     await step(61000);
     const toBoth = sent.slice(both);
     eq([toBoth.map(([k]) => k), toBoth.flatMap(([, t]) => t.split('\n').filter((l) => /have sent each other/.test(l))).length], [[SUP], 1],

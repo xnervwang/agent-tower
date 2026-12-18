@@ -17,7 +17,7 @@
 # The OpenAI and Anthropic names are those found in the official Codex and Claude Code extensions and their programs;
 # Bedrock's are bedrock-runtime, bedrock and bedrock-mantle (the form OpenCode uses) in each region, with the -fips
 # ones where a region has them. A provider address with a part filled in per account (<resource>.openai.azure.com)
-# cannot be listed here and is not. To block one more name, add a line.
+# cannot be listed here. To block one more name, add a line.
 
 # ---- openai (42)
 openai api.openai.com

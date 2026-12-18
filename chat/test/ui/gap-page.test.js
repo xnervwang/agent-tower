@@ -130,7 +130,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
   assert.match(PAGE, /const last = turnLast\.get\(item\.turn\);/);
 });
 
-test('a conversation drawn again from scratch is scrolled to its end once its latest rows are in, then the rows above are added one slice per frame', () => {
+test('a conversation redrawn from scratch scrolls to its end once its latest rows are in; the rows above are then added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
   assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?\s*\}\);\n\s*$/, 'after the latest rows, once its rows are made');
@@ -493,7 +493,7 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
      box, 36px. */
   const at = (rects, h = 36) => P.pinPlace(rects, h, 10, 14);
   assert.equal(at([{ top: 10, bottom: 46 }, { top: 300, bottom: 336 }]), null, 'a box right where the pin would stand is not pinned');
-  assert.equal(at([{ top: 9.97, bottom: 45.97 }, { top: 300, bottom: 336 }]), null, 'nor one past it by no more than the rounding of its place');
+  assert.equal(at([{ top: 9.97, bottom: 45.97 }, { top: 300, bottom: 336 }]), null, 'nor a box past the pin\'s place by only a rounding error');
   assert.deepEqual(at([{ top: 9.9, bottom: 45.9 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
     'a tenth of a pixel past it is past it, as a scroll of a CSS pixel in a zoomed window can leave it');
   assert.deepEqual(at([{ top: 9.25, bottom: 45.25 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 });
@@ -537,7 +537,7 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
       }
     }
   }
-  assert.equal(at([{ top: 9, bottom: 48 }, { top: 300, bottom: 336 }]), null, 'a box more than 2px taller than the pin is a taller box, pinned only once no more of it is in sight than the pin covers');
+  assert.equal(at([{ top: 9, bottom: 48 }, { top: 300, bottom: 336 }]), null, 'a box more than 2px taller than the pin counts as taller, and is pinned only once the part of it in sight is no taller than the pin');
   /* The height is that of the pin showing the message it would pin, asked for that message alone. */
   const asked = [];
   assert.deepEqual(P.pinPlace([{ top: -100, bottom: -64 }, { top: 300, bottom: 336 }], (i) => { asked.push(i); return 55; }, 10, 14), { index: 0, up: 0 });
@@ -602,7 +602,7 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   assert.match(PAGE, /else \{ still = 0; scrollLogTo\(el, false, at\); if \(after\) after\(\); \}/);
   const clear = /function clearOfPin\(row\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(clear, /scrollLogTo\(row, false, 8\);\s*updatePin\(\);\s*if \(pinEl\.hidden\) return 8;/, 'the pin is placed for the row 8px below the top first; with none there the row stays there');
-  assert.match(clear, /return Math\.max\(8, pinEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top \+ below\);/, "else it lands under the pin's foot and the room kept under it");
+  assert.match(clear, /return Math\.max\(8, pinEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top \+ below\);/, "otherwise the row lands below the pin's bottom edge plus the room kept under the pin");
   const pin = /function updatePin\(\) \{([\s\S]*?)\n  \}\n  log\.addEventListener\('scroll', schedulePin/.exec(PAGE)[1];
   assert.match(pin, /if \(!codex\) \{\s*const room = `\$\{Math\.ceil\(pinTop \+ pinEl\.getBoundingClientRect\(\)\.height \+ below\)\}px`;\s*if \(log\.style\.scrollPaddingTop !== room\) log\.style\.scrollPaddingTop = room;\s*\}/,
     "what the browser brings into view lands under the room of the pin last shown, written only when it changes");
@@ -646,7 +646,7 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
 });
 
-test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in sight", () => {
+test("a folded message of yours does not scroll its words inside the fold: scrolling into the fold opens the message and keeps the words scrolled to in sight", () => {
   const guard = /log\.addEventListener\('scroll', \(e\) => \{\n\s*const clip = e\.target;([\s\S]*?)\n  \}, true\);/.exec(PAGE);
   assert.ok(guard, 'a listener of the scrolls inside the log, in the capture phase, as a scroll event does not bubble');
   assert.match(guard[1], /if \(clip !== log && clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');

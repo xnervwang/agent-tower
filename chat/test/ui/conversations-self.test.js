@@ -39,7 +39,7 @@ test('each agent\'s conversation is its own source\'s self in the conversations 
   assert.deepEqual(await selfOf('opencode'), { sourceId: ownId.current(), sessionId: 'conv-1' });
 });
 
-test('the page has the conversations a reply may link to before the view, once, so that it draws the replies with their links the first time', async () => {
+test('the page gets the conversations a reply may link to once, before the view, so the replies are drawn with their links the first time', async () => {
   const vscode = createFakeVscode();
   const panel = createFakePanel();
   const conversation = { id: 'conv-1', engine: 'claude', on: () => () => {}, send() {}, abort() {}, setModel: async () => {}, dispose() {},

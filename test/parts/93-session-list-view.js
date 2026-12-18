@@ -239,7 +239,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await say({ kind: 'create', id: 8, sourceId: 'codex', where: 'tab' });
       list.create = rec('create');
       eq([early, view.sent], [[], [{ type: 'created', id: 7 }, { type: 'created', id: 8 }]],
-        'a numbered create is answered with its number once it is done, and once it failed, and not before');
+        'a numbered create gets its number back when it finishes or fails, not earlier');
     }
     /* A refused rename sends the unchanged model again, which the page redraws the row from. */
     view.sent.length = 0;

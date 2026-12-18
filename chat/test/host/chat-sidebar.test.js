@@ -308,14 +308,14 @@ test('a narrow view: under NARROW_BELOW pixels, as its conversation\'s page says
   s.noteHistory({ type: 'sideWidth', width: 'wide' });
   s.noteHistory({ type: 'sideWidth', width: 0 });
   await settle();
-  assert.strictEqual(control.state.context[key], true, 'still narrow at 399, and a width that is no width changes nothing');
+  assert.strictEqual(control.state.context[key], true, 'still narrow at 399, and a width that is not a positive number changes nothing');
   assert.strictEqual(count(), before);
   s.noteHistory({ type: 'sideWidth', width: 400 });
   await settle();
   assert.strictEqual(control.state.context[key], false, '400 pixels is not narrow');
   s.noteHistory({ type: 'historyOpen' });
   await settle();
-  assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'the history list is heard as before');
+  assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'the history list is reported open');
   /* The title bar's close button only while the view is not narrow: no … menu item, which VS Code would draw a button for
      in its room. */
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));

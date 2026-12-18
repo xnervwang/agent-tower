@@ -148,7 +148,7 @@ test('a turn whose figures say they begin with its duration has it drawn as the 
   assert.equal(el.children[0].className, 'dur', 'figures from before the field: a second or more');
 });
 
-test('agentTower.chat.turnFigures hides the line over a reply on every page, a Codex page\'s too, and every page\'s figures have their hover, a Codex page\'s too', () => {
+test('agentTower.chat.turnFigures hides the line over a reply on every page, Codex included, and on every page the figures have their hover', () => {
   assert.ok(CSS.includes('body[data-off~="turnFigures"] .figures,'), 'its time with the rest');
   assert.ok(!CSS.includes('cx-own-dur'), 'no exception for a Codex turn');
   assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
@@ -192,7 +192,7 @@ test("the work plan's offer and quiet pattern: their settings, and the values ev
   }
 });
 
-test("a reply's time line lets the pointer through to the Copy and Bookmark drawn back up onto its row, on every page, its own parts keeping it for their hover", () => {
+test("on every page a reply's time line lets the pointer through to the Copy and Bookmark buttons drawn up onto its row, while its own parts keep the pointer for their hover", () => {
   assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*pointer-events: none;\n\}\nbody \.msg\.reply\.tl > \.meta \* \{\n\s*pointer-events: auto;\n\}/);
   /* The line fades, which makes it a layer over the buttons, and it starts after the buttons' room. */
   assert.match(CSS, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*opacity: var\(--at-stamp-opacity\);/);

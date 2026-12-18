@@ -91,7 +91,7 @@ test("an error's web addresses are links, as Codex's own page links them, withou
   const url = 'http://127.0.0.1:9/v1/responses';
   assert.deepEqual(P.webRuns(`error sending request for url (${url})`), [{ text: 'error sending request for url (' }, { text: url, href: url }, { text: ')' }]);
   assert.deepEqual(P.webRuns('See https://example.com/a_(b). Then go.'), [{ text: 'See ' }, { text: 'https://example.com/a_(b)', href: 'https://example.com/a_(b)' }, { text: '. Then go.' }],
-    'a bracket the address opens is its own');
+    'a closing bracket that matches one in the address stays in the link');
   assert.deepEqual(P.webRuns('at https://x.io/p?q=1, and http://y.io/z]'), [{ text: 'at ' }, { text: 'https://x.io/p?q=1', href: 'https://x.io/p?q=1' }, { text: ', and ' },
     { text: 'http://y.io/z', href: 'http://y.io/z' }, { text: ']' }], 'each of them');
   assert.deepEqual(P.webRuns('ftp://a.b and words'), [{ text: 'ftp://a.b and words' }], 'nothing but http and https');

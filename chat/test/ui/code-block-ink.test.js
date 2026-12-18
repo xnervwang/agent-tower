@@ -67,13 +67,13 @@ test('a Claude Code and an OpenCode page colour a code block in the kinds of a c
 /* What a span of kind `kind` holding `text` is in a block's HTML. */
 const span = (kind, text) => `<span class="cc-code-${kind}">${text}</span>`;
 
-test("a shell's block is coloured as the Claude Code panel's new look colours one, on a Claude Code and an OpenCode page", { skip: NO_HL }, () => {
+test("on a Claude Code and an OpenCode page a shell block is coloured as the Claude Code panel colours one", { skip: NO_HL }, () => {
   const line = 'node src/cli.js export --month 2026-12 --out report.csv';
   const want = `${span('function', 'node')} src/cli.js ${span('control', 'export')} ${span('constant', '--month')} ${span('number', '2026')}-${span('number', '12')} ${span('constant', '--out')} report.csv`;
   for (const agent of ['Claude Code', 'OpenCode']) {
     const page = pageFor(agent);
     for (const fence of ['bash', 'sh', 'zsh', 'shell', 'shellscript', 'BASH']) {
-      assert.equal(page.codeHtml(line, fence), want, `${agent}, ${fence}: the program a function, export a control word, the options constants, the numbers numbers, the rest plain`);
+      assert.equal(page.codeHtml(line, fence), want, `${agent}, ${fence}: the program is marked as a function, export as a control word, the options as constants and the numbers as numbers; the rest is plain`);
     }
   }
   const cases = [
@@ -95,7 +95,7 @@ test("a terminal's session, and a shell's block that starts at a prompt, are col
   const session = '$ npm test\nok 1 - "quoted\n$ echo a \\\n  --now';
   const want = `$ ${span('function', 'npm')} test\nok 1 - &quot;quoted\n$ ${span('function', 'echo')} a \\\n  ${span('constant', '--now')}`;
   for (const fence of ['console', 'shell-session', 'terminal', 'bash', 'sh']) {
-    assert.equal(CD.blockHtml(hl, session, fence), want, `${fence}: the output line stays as it is, its quote opening no string; a line a backslash goes on to is coloured`);
+    assert.equal(CD.blockHtml(hl, session, fence), want, `${fence}: the output line is left plain, and its quote does not start a string; a line continued after a backslash is coloured`);
   }
   assert.equal(CD.blockHtml(hl, 'npm test\n$ x', 'console'), `npm test\n$ x`, 'a session line before any prompt stays plain');
 });

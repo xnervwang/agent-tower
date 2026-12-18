@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ['What does it do?', [{ kind: 'file', name: 'cli.py', path: '/w/src/cli.py', opened: true }]],
     ['And these lines?', [{ kind: 'selection', name: 'README.md', path: '/w/README.md', startLine: 3, endLine: 5, opened: true,
       text: 'The user selected the lines 3 to 5 from /w/README.md:\nline three\n\nThis may or may not be related to the current task.' }]],
-  ], 'a replayed message gives the file open in the editor, or the lines selected in it with the words their block sent, as its first attachment, and not as its words');
+  ], 'a replayed message gives the file open in the editor, or the lines selected in it with the text their block sent, as its first attachment and not as part of its words');
   eq(evs.filter((e) => e.type === 'toolResult').map((e) => [e.id, e.fetched]), [['toolu_fake_f1', true], ['toolu_fake_f2', false]],
     'a replayed WebFetch result says whether it got the page, by the HTTP status the transcript keeps');
 };

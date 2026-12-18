@@ -95,11 +95,11 @@ function page() {
   return { doc, box, bar, cards, said, filled, states, ask, toggle, reset };
 }
 
-test('sent a view with no request, the page fills no card it had again, and the box and the bar are as with none', () => {
+test('when a view with no request is sent, the page does not refill any card it had, and the box and the bar look as they do with no request', () => {
   const p = page();
   const a = p.ask('dr-a1');
   assert.equal(p.states.stateOf('dr-a1'), S.OVER);
-  assert.ok(p.box.hasAttribute('aria-description'), 'over the box, the box says the request waits');
+  assert.ok(p.box.hasAttribute('aria-description'), 'with the card over the box, the box tells a screen reader that the request is waiting');
   p.filled.length = 0;
   p.reset([]);
   assert.equal(p.filled.includes(a), false, 'the card of the view before is not filled again: a question\'s would go back over the box');
@@ -122,7 +122,7 @@ test('sent the view with its request answered, after the card opened in the box\
   assert.equal(p.box.hasAttribute('aria-description'), false);
 });
 
-test('sent the view with its request still waiting, the new card keeps the state the card was in, and nothing is said again', () => {
+test('when the view is sent with its request still waiting, the new card keeps the old card\'s state and a screen reader hears nothing again', () => {
   const p = page();
   const a = p.ask('dr-a3');
   p.toggle(a);
@@ -136,7 +136,7 @@ test('sent the view with its request still waiting, the new card keeps the state
   assert.equal(p.bar.hasAttribute(S.COVERED), true);
   assert.equal(p.said.length, said, 'a screen reader hears nothing new of a request that was already waiting');
   p.toggle(b);
-  assert.equal(p.states.stateOf('dr-a3'), S.FOLDED, 'and the new card is the one its fold button folds');
+  assert.equal(p.states.stateOf('dr-a3'), S.FOLDED, 'and the fold button folds the new card');
 });
 
 test('sent another conversation whose own request waits, it comes in as any request does, not in the place the other card was', () => {
@@ -206,11 +206,11 @@ test('as a reset comes, each question card docked over the box leaves it, lettin
   assert.ok(ask.removed && codexForm.removed && !line.removed);
   assert.deepEqual(calls.map((c) => [c[0], c[1] === ask ? 'ask' : 'form', ...c.slice(2)]),
     [['room', 'ask', 'f1', false, false], ['perch', 'ask', false], ['room', 'form', 'f2', false, false], ['perch', 'form', false]],
-    'each lets go of the room held for it once it is no longer docked, and of its figure');
+    'each card, once out of the dock, gives up the room held for it and its figure');
   assert.deepEqual(forgot, [['dr-m1', 'dr-p1', 'dr-q1']], 'and the states forget the cards, told the requests the view names, waiting or answered');
 });
 
-test('the room the page held for a question docked over the box is let go of as the reset takes the card: the body is no longer held', () => {
+test('when the reset removes a question card docked over the box, the page body stops holding room for it', () => {
   const R = resetDock();
   const body = { classList: classes() };
   const win = { MutationObserver: class { observe() {} disconnect() {} }, addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, requestAnimationFrame: () => 1 };
@@ -288,7 +288,7 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
   const before = reset.indexOf('if (resetDock) resetDock.before(m.items);');
   assert.ok(before > 0 && before < reset.indexOf('nodes.clear();'), 'before the rows are forgotten, which the cards are found by');
   assert.match(reset, /if \(PM\) PM\.refresh\(\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(resetDock\) resetDock\.after\(\);\n\s*if \(m\.head\) applyHead\(m\.head\);/,
-    'in the draw once the rows are made, for the next frame, by when the view is drawn where it is shown');
+    'called in the draw after the rows are made; the measuring waits for the next frame, when the view is on screen');
   assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('log.replaceChildren();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
   assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'no card is taken out of the dock by a selector of its own');

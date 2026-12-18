@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The tab a call's input or output opens in, on every page, as the Claude Code panel's new look names it (Claude Code
+ * The tab a call's input or output opens in, on every page, as the Claude Code panel names it (Claude Code
  * 2.1.352; src/host/open-content.js partTitle, `named`; src/ui/chat-panel.js openToolPart, openFetched): titled
  * "<tool> input", "<tool> output" or "<tool> prompt", the tool by the name the panel gives it on a Claude Code page and
  * by its own name on a Codex or OpenCode page; labelled with the title alone, and " (2)" after it while a tab of that
@@ -21,7 +21,7 @@ const { createFakeConversation } = require('../ui/fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-test('a Claude Code page names the tool as the panel names it; another page by its own name', () => {
+test('a Claude Code page uses the panel\'s name for the tool; a Codex or OpenCode page uses the tool\'s own name', () => {
   /* What the panel's own title function gives for these tools (its webview's oGe), run on Claude Code 2.1.352. */
   const panel = {
     Bash: 'Bash', Read: 'Read', Grep: 'Grep', Glob: 'Glob', Monitor: 'Monitor', Agent: 'Agent', Task: 'Task', TaskOutput: 'Task',
@@ -86,14 +86,14 @@ test('every page opens a call\'s part in a tab labelled with its title alone, nu
     assert.deepEqual(await next(1), ['Bash output ', long], 'the title alone, a space after it');
     tabs.push({ label: 'Bash output ', isPreview: false, input: {} });
     claude.panel.fromPage({ type: 'openToolPart', itemId: claude.idOf('Bash'), part: 'output' });
-    assert.equal((await next(2))[0], 'Bash output (2) ', 'while a tab of that label stays open, the next opens numbered');
+    assert.equal((await next(2))[0], 'Bash output (2) ', 'the next tab with the same label gets a number while the first stays open');
     tabs.push({ label: 'Bash output (2) ', isPreview: false, input: {} });
     claude.panel.fromPage({ type: 'openToolPart', itemId: claude.idOf('Bash'), part: 'output' });
     assert.equal((await next(3))[0], 'Bash output (3) ');
     tabs.length = 0;
     tabs.push({ label: 'Bash output ', isPreview: true, input: {} });
     claude.panel.fromPage({ type: 'openToolPart', itemId: claude.idOf('Bash'), part: 'output' });
-    assert.equal((await next(4))[0], 'Bash output ', 'a preview tab in the group in front, which the document takes the place of, does not count');
+    assert.equal((await next(4))[0], 'Bash output ', 'a preview tab in the front group does not count, since the document replaces it');
     tabs.length = 0;
     claude.panel.fromPage({ type: 'openToolPart', itemId: claude.idOf('Bash'), part: 'input' });
     assert.equal((await next(5))[0], 'Bash input ');
@@ -102,7 +102,7 @@ test('every page opens a call\'s part in a tab labelled with its title alone, nu
     claude.panel.fromPage({ type: 'openToolPart', itemId: claude.idOf('NotebookEdit'), part: 'output' });
     assert.equal((await next(7))[0], 'Notebook edit output ', 'the tool as the panel names it');
     claude.panel.fromPage({ type: 'openToolPart', itemId: claude.idOf('Agent'), part: 'input' });
-    assert.deepEqual(await next(8), ['Agent prompt ', 'Read every note and say what they share.'], "an Agent's box shows its prompt and opens it alone");
+    assert.deepEqual(await next(8), ['Agent prompt ', 'Read every note and say what they share.'], "an Agent box opens only its prompt");
     claude.panel.fromPage({ type: 'openFetched', itemId: claude.idOf('WebFetch') });
     assert.deepEqual(await next(9), ['Web fetch output ', 'https://example.com/a\n\nAn example page.']);
 
@@ -130,7 +130,7 @@ test('every page opens a call\'s part in a tab labelled with its title alone, nu
     opencode.panel.fromPage({ type: 'openToolPart', itemId: opencode.idOf('bash'), part: 'command' });
     assert.deepEqual(await next(13), ['Command ', 'ls']);
     opencode.panel.fromPage({ type: 'openToolPart', itemId: opencode.idOf('task'), part: 'input' });
-    assert.deepEqual(await next(14), ['task prompt ', 'Read every note.'], "a subagent's box shows its prompt and opens it alone");
+    assert.deepEqual(await next(14), ['task prompt ', 'Read every note.'], "a subagent's box opens only its prompt");
   } finally {
     for (const c of pages) c.dispose();
   }

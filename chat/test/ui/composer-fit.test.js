@@ -51,7 +51,7 @@ function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = fa
   function layout(steps) {
     const has = (s) => steps.includes(s);
     const up = (s) => steps.length > 0 && has(s);
-    /* The page's own buttons gone up, the leftmost first: all of them with / (menu), else as many as the icon steps. */
+    /* The page's own buttons that went up, leftmost first: all of them when / (menu) went up, else as many as the icon steps. */
     const lifted = steps.filter((s) => F.ICONS.includes(s)).length;
     const ownUp = (i) => up('menu') || i < lifted;
     const part = (name, w, more = {}) => ({ name, w, ...more });
@@ -131,7 +131,7 @@ test('289 pixels wide with lines selected the pill says "3 lines" after the ring
   assert.equal(w.model, 105, 'the model\'s name whole');
 });
 
-test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up, the mode whole, and the pill, with no room left there, has a line of its own over them, whole', () => {
+test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up so the mode shows in full, and the pill, with no room left on that line, gets a line of its own above them, also in full', () => {
   const row = rowOf({ width: SIDE, pill: 135, warm: false, cold: true });
   /* With the panel's own steps alone the pill is cut short on the model's line, and the mode too. */
   const panel = row.look(['readings', 'word']);
@@ -148,7 +148,7 @@ test('289 pixels wide with the cache cold and lines selected, the ring, the watc
   assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
 });
 
-test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks: the ring takes less room than the mode lacks; then the information button, so that the mode is whole', () => {
+test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks; the ring frees less room than the mode needs, so the information button goes up next and the mode shows in full', () => {
   const row = rowOf({ width: 302, model: 197, pill: 135, warm: false, cold: false, mode: 121.3 });
   const first = row.look([]);
   assert.ok(first.readings < first.modeCut, `leaving the pill's word out first is not picked: the ring's ${first.readings}px is less than the mode's ${first.modeCut}px cut`);
@@ -186,7 +186,7 @@ test('on a Claude Code or OpenCode page the mode keeps its words whole: the page
   assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button');
   assert.equal(F.next({ ...m, off: true, modeCut: 0, icons: 1 }, []), 'icon1', 'the send button off its line takes them up too');
   assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode with its words whole moves nothing');
-  assert.equal(F.next({ ...m, whole: false }, []), null, 'a page that does not keep them whole leaves a mode that keeps most of its words as it is');
+  assert.equal(F.next({ ...m, whole: false }, []), null, 'on a page that does not keep the words whole, a mode that shows most of its words is left alone');
   assert.equal(F.next({ ...m, whole: false, modeCut: 90, modeShown: 20 }, []), 'menu', 'and takes the / button for one cut by more than it shows, its own buttons with it');
   /* + and / stay first on the buttons' line at every width of the row above, the buttons gone up being the leftmost
      of the page's own. */
@@ -217,7 +217,7 @@ function sideCellOf({ left = 22, right = 240, model, mode, whole = true }) {
   const OWN = ['info', 'focus', 'sound'];
   return (steps) => {
     const up = (s) => steps.includes(s);
-    /* The page's own buttons gone up, the leftmost first. */
+    /* The page's own buttons that went up, leftmost first. */
     const lifted = up('menu') ? OWN.length : Math.min(OWN.length, steps.filter((s) => F.ICONS.includes(s)).length);
     const before = left + (3 - (up('menu') ? 1 : 0) - (up('readings') ? 1 : 0)) * 28;
     const room = right - 26 - 4 - (before + 2 + (OWN.length - lifted) * 28);
@@ -241,7 +241,7 @@ test('at 262 pixels an OpenCode page in Ask before edits moves up the ring and t
   /* An OpenCode page as the window lays it out: its name with its variant is 197.4px and Ask before edits 121.3px, too
      wide for the buttons' line, so the send button is pushed off it. The ring has no room after the name but goes up
      anyway, onto a line over the name; then the page's own buttons go up after it, one at a time, while the mode is
-     still cut. That makes three lines, the mode whole and + and / at the bottom beside it, the / button not taken up. */
+     still cut. That makes three lines: the mode in full at the bottom with + and / beside it, and the / button does not go up. */
   const opencode = sideCellOf({ model: 197.4, mode: 121.3 });
   assert.equal(opencode([]).off, true, 'the send button off the buttons\' line before any step');
   const steps = F.lower(opencode);
