@@ -3950,7 +3950,9 @@
       });
       steps = [];
     };
-    const remarks = AGENT === 'Codex' ? new Set() : remarkRows(shown);
+    /* On an OpenCode page a reply's text stays a reply when a call comes after it, as OpenCode Agent Plus drew it: made a
+       step, its words would move right under the step's dot once the call came, after they had been read. */
+    const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
