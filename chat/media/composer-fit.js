@@ -16,6 +16,10 @@
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
  *   pills      on a Claude Code page, as agents-up, where the model's line has room for the pill though not for 8em
+ *   icon1..4   on a Claude Code or OpenCode page, the first one, two, three or four of this extension's own buttons on
+ *              the buttons' line (history, information, Focus view, sound, which the panel's footer has not) go up
+ *              after what went up before them, the leftmost first, as OpenCode Agent Plus puts its information button
+ *              on the line above
  *
  * After each step the row is measured again and the next step is picked from that measurement, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
@@ -26,10 +30,14 @@
  * for them, or the pill's last word where leaving it out would make that room (not while the agent map's pill is on the
  * buttons' line); else the agent map's pill gives up the words after its count, or goes up where the model's line has
  * room for it and the mode would not lose too much of its words with it there; the ring and the watch, or the agent
- * map's pill, go up even so where the mode would lose too much of its words. Where none of that applies, the / button
- * and its neighbours go up while the send button is off its line or the mode is cut by more than it shows, and else the
- * pill's last word goes where the pill is cut. What has no room on the model's line goes on a line over it (chat.css
- * draws the lines from the bottom). It stops at the first pick already taken. #tools's data-lowered lists the steps
+ * map's pill, go up even so where the mode would lose too much of its words. Where none of that applies and the send
+ * button is off its line or the mode's words are cut at all, on a Claude Code or OpenCode page this extension's own
+ * buttons go up one at a time, the leftmost first, so that the buttons keep their order and the mode its words whole;
+ * once they are all up, or on a Codex page where the mode is cut by more than it shows, the / button and its
+ * neighbours go up; else the pill's last word goes where the pill is cut. What has no room on the model's line goes on a line over it (chat.css
+ * draws the lines from the bottom). On a Claude Code or OpenCode page the subagent filter's pill is on the model's line
+ * in the narrow box, last there (chat.css), and is not counted in that line's room: its words change with what it shows,
+ * and coming or going it moves nothing else. It stops at the first pick already taken. #tools's data-lowered lists the steps
  * taken, which chat.css draws; they are worked out again from none whenever the box's width or the row's parts change.
  *
  * On a Codex page the agent map's pill ("goal paused") goes up to the model's line last, once the steps are taken, where
@@ -64,7 +72,9 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ComposerFit = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills']);
+  /* This extension's own buttons going up one at a time (look() marks the first of them data-up, chat.css). */
+  const ICONS = Object.freeze(['icon1', 'icon2', 'icon3', 'icon4']);
+  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills', ...ICONS]);
 
   /*
    * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
@@ -75,7 +85,9 @@
    * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
    * words are cut short; on a Claude Code page, `agents` the room the agent map's pill takes on the buttons' line (0
    * once it went up), `em8` 8em of its words' size, `rest` while it still says words after its count, and `restWidth`
-   * the room those words take.
+   * the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
+   * `whole` where the mode keeps its words whole (a Claude Code or OpenCode page): there its words cut at all take
+   * those buttons up and then the / button, where elsewhere only the mode cut by more than it shows takes the / button.
    */
   function next(m, taken) {
     const has = (s) => taken.includes(s);
@@ -102,7 +114,10 @@
       else if (pill > 0 && fits(pill) && !losesMuch(pill)) pick = 'pills';
       else if (losesMuch()) pick = readings > 0 ? 'readings' : pill > 0 ? 'pills' : null;
     }
-    if (!pick) pick = (m.off || m.modeCut > m.modeShown) && !has('menu') ? 'menu' : m.wordCut && !has('word') ? 'word' : null;
+    const short = m.off || (m.whole ? m.modeCut > 0 : m.modeCut > m.modeShown);
+    const lifted = taken.filter((s) => ICONS.includes(s)).length;
+    if (!pick && short && m.whole && (m.icons || 0) > 0 && lifted < ICONS.length && !has('menu')) pick = ICONS[lifted];
+    if (!pick) pick = short && !has('menu') ? 'menu' : m.wordCut && !has('word') ? 'word' : null;
     return pick && !has(pick) ? pick : null;
   }
 
@@ -158,7 +173,7 @@
     return need > 0 && need <= free;
   }
 
-  return { STEPS, SQUEEZES, next, lower, wide, tighter, mapFits };
+  return { STEPS, ICONS, SQUEEZES, next, lower, wide, tighter, mapFits };
 }));
 
 (function () {
@@ -168,11 +183,23 @@
   const composer = document.getElementById('composer');
   if (!F || !tools || !composer) return;
 
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
+  const whole = document.body.dataset.agent !== 'Codex';
+  /* This extension's own buttons on the buttons' line, the panel's footer having none of them, in the row's order. */
+  const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
+  const own = () => (whole ? OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools) : []);
   const set = (steps) => {
     const v = steps.join(' ');
     if (v) { if (tools.dataset.lowered !== v) tools.dataset.lowered = v; } else if (tools.dataset.lowered !== undefined) delete tools.dataset.lowered;
+    /* The first of the shown ones up, as many as the icon steps taken. */
+    let up = steps.filter((s) => F.ICONS.includes(s)).length;
+    for (const e of own()) {
+      const on = up > 0 && shown(e);
+      if (on) up--;
+      if (on) { if (!e.hasAttribute('data-up')) e.setAttribute('data-up', ''); } else if (e.hasAttribute('data-up')) e.removeAttribute('data-up');
+    }
   };
-  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   const px = (v) => parseFloat(v) || 0;
   /* The width of the words `text` in the font of `e`. */
   let ctx = null;
@@ -285,7 +312,7 @@
       const t = tools.getBoundingClientRect();
       let end = mb.right, give = 0, giveNoWord = 0;
       for (const e of tools.children) {
-        if (!shown(e)) continue;
+        if (!shown(e) || (whole && e.id === 'subBtn')) continue;
         const b = e.getBoundingClientRect();
         if (!(b.top < mb.bottom && b.bottom > mb.top)) continue;
         end = Math.max(end, b.right);
@@ -309,7 +336,9 @@
     /* The room the words after the count take, counted as the panel counts its pill's: their width and margins plus
        2px. */
     const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
-    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth };
+    /* This extension's own buttons still on the buttons' line. */
+    const icons = steps.includes('menu') ? 0 : own().filter((e) => shown(e) && !e.hasAttribute('data-up')).length;
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth, icons, whole };
   }
 
   /* A Codex page's agent map pill, which goes up to the model's line last (data-map-up); none on another page. */

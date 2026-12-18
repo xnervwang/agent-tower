@@ -4096,6 +4096,7 @@ async function main() {
     if (!real && step('restored-supervisor')) await require('./lib/restored-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, plans: path.join(p.agentHome, 'plans') });
     if (!real && step('seen-envelope')) await require('./lib/seen-envelope').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('narrow-sidebar')) await require('./lib/narrow-sidebar').run({ page, call, ext, check, shot, until, sleep, folder: p.folder });
+    if (!real && step('narrow-side-head')) await require('./lib/narrow-side-head').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('big-history')) await require('./lib/big-history').run({ page, call, check, shot, until, sleep, frameWith, out: OUT, folder: p.folder, proc: w.proc });
     /* It restarts the extension host, so the steps after it each open the pages they look at and rely on nothing an
        earlier step left. */

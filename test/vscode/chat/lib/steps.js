@@ -134,6 +134,7 @@ const NEEDS = {
   'restored-supervisor': [],
   'seen-envelope': [],
   'narrow-sidebar': [],
+  'narrow-side-head': [],
   'big-history': [],
   'kept-state': [],
   'cx-winsandbox': [],
