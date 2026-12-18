@@ -25,7 +25,9 @@
  *                            just before and just after the picture and taken only when the two agree, not from a
  *                            picture of the strip alone, which on Windows showed it 2 pixels from its box
  *   the long open's limit    claude-long-open gives Windows, whose test machine opens the conversation slower, a limit
- *                            of its own, the same share above that machine's time as Linux's
+ *                            of its own, the same share above that machine's time as Linux's, and checks the quickest
+ *                            of three conversations each opened for the first time, so that what the window does once
+ *                            is not counted against the open
  *   the read tab             claude-official-glyphs reads the tab while the window has the focus, putting the window in
  *                            front again whenever another program's window has taken the focus back
  */
@@ -138,11 +140,15 @@ test("the arrow's strip is cut out of a picture of the whole window by a box tha
   assert.match(src, /const pic = await stripPicture\(page, strip\);\n\s*if \(!check\(!!pic\.img, /);
 });
 
-test("the long conversation's limit is 2.5 s on Windows and 2 s elsewhere", () => {
+test("the long conversation's limit is 2.5 s on Windows and 2 s elsewhere, held by the quickest of three first opens", () => {
   const LO = require('./lib/claude-long-open');
   assert.deepEqual([LO.openMs('win32'), LO.openMs('linux'), LO.openMs('darwin')], [2500, 2000, 2000]);
   assert.equal(LO.OPEN_MS, LO.openMs(process.platform));
-  assert.match(fs.readFileSync(path.join(LIB, 'claude-long-open.js'), 'utf8'), /check\(!!frame && observed\.ms <= OPEN_MS, /);
+  const src = fs.readFileSync(path.join(LIB, 'claude-long-open.js'), 'utf8');
+  assert.equal(new Set(LO.IDS).size, 3, 'three conversations of their own, so that none is opened from what an earlier open left');
+  assert.match(src, /const files = IDS\.map\(\(id\) => data\.write\(home, folder, id, data\.long\(id, folder, /, 'each with a transcript of its own');
+  assert.match(src, /observed\.best = shown\.length === IDS\.length \? Math\.min\(\.\.\.shown\) : -1;/, 'the quickest is checked, and only once all three have shown');
+  assert.match(src, /check\(observed\.best >= 0 && observed\.best <= OPEN_MS, /);
 });
 
 test('the stopped tab is read while the window has the focus, the window put in front again each time it has lost it', async () => {
