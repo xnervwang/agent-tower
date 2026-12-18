@@ -11,7 +11,9 @@
  *   model/list                 `models`, else MODELS: gpt-astra the default, at its default effort low
  *   config/read                { config }: `config`, config.toml's keys as Codex gives them (model, model_provider,
  *                              model_reasoning_effort)
- *   account/read               `account` 'chatgpt' (a ChatGPT sign-in), 'apikey' (an API key) or none
+ *   account/read               `account` 'chatgpt' (a ChatGPT sign-in), 'apikey' (an API key) or none; an OpenAI
+ *                              sign-in required only on the openai provider (config.toml's model_provider openai or
+ *                              not set), as Codex says a provider of its own takes none
  *   configRequirements/read    { requirements }: `requirements`, null by default
  *   permissionProfile/list     Codex's three built-in profiles, all allowed
  *   windowsSandbox/readiness   { status: `readiness` }, where the state names one (for an engine made for win32)
@@ -77,7 +79,8 @@ function handle(method, params, fake) {
   if (method === 'model/list') { fake.reply({ data: state.models || MODELS, nextCursor: null }); return true; }
   if (method === 'account/read') {
     const a = state.account === 'chatgpt' ? { type: 'chatgpt', email: 'someone@example.com', planType: 'plus' } : state.account === 'apikey' ? { type: 'apiKey' } : null;
-    fake.reply({ account: a, requiresOpenaiAuth: true });
+    const provider = (state.config || {}).model_provider;
+    fake.reply({ account: a, requiresOpenaiAuth: provider == null || provider === 'openai' });
     return true;
   }
   if (method === 'windowsSandbox/readiness' && state.readiness) { fake.reply({ status: state.readiness }); return true; }

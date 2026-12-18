@@ -19,9 +19,10 @@
  *              ellipsis, the effort still after it on the pill, and the hover naming it whole
  *   apikey     the openai provider with an API key: config.toml's model stays, the turn carrying effort low
  *   resume     a conversation of Codex's own on gpt-test, opened again: "gpt-test High", where Codex says Custom
- *   held       configRequirements/read, then permissionProfile/list, unanswered: the send button is Codex's spinner
- *              with its hover "Loading…", a message sent stays in the box and no thread starts; answered, the message
- *              goes by itself, the thread starting then, in the box no more
+ *   held       configRequirements/read, then permissionProfile/list, unanswered, on the openai provider with an API key
+ *              (without one a page in a tab is Codex's sign-in page): the send button is Codex's spinner with its
+ *              hover "Loading…", a message sent stays in the box and no thread starts; answered, the message goes by
+ *              itself, the thread starting then, in the box no more
  *   no config  config/read unanswered: no page naming the list's default comes; after Codex's 60 seconds a
  *              notification says to try again, and tried again once Codex answers, the page names gpt-test
  *   home       the chat sidebar's home page, which the sidebar shows while New Conversation starts Codex and its new
@@ -54,8 +55,9 @@ const AUX = '#workbench\\.parts\\.auxiliarybar';
    effort beside the approval mode and IDE context, as a side bar dragged wider gives it. */
 const SIDE_HOME = 620;
 
-/* In the page: its conversation, the model pill (its words, whether its name is cut short and how wide it is, where
-   the effort is), the send button and the box, and the user's messages in the log. */
+/* In the page: its conversation, whether it shows Codex's sign-in page over it, the model pill (its words, whether its
+   name is cut short and how wide it is, where the effort is), the send button and the box, and the user's messages in
+   the log. */
 function readStart() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const m = document.getElementById('model');
@@ -65,6 +67,7 @@ function readStart() {
   const arrow = send && send.querySelector('.codicon-arrow-up');
   const r = (e) => (e ? e.getBoundingClientRect() : null);
   return { agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '', status: document.body.dataset.status || '',
+    signingIn: document.body.classList.contains('cx-signing-in'),
     state: m ? m.dataset.cxModelState || '' : '', name: text(name), effort: text(eff), own: !!name && name.dataset.cxOwn !== undefined,
     nameWidth: name ? name.clientWidth : 0, nameFull: name ? name.scrollWidth : 0, overflow: name ? getComputedStyle(name).textOverflow : '',
     effortIn: !!eff && !!m && r(eff).width > 0 && r(eff).right <= r(m).right + 0.5 && r(eff).left >= r(name).right - 0.5,
@@ -275,7 +278,7 @@ async function run(t) {
     // H. The first message while Codex has not answered the requirements, then the permission profiles.
     for (const method of ['configRequirements/read', 'permissionProfile/list']) {
       const tag = method === 'configRequirements/read' ? 'requirements' : 'profiles';
-      const c = await useCase(`held-${tag}`, { config: { model: 'gpt-5.5' } }, [method]);
+      const c = await useCase(`held-${tag}`, { config: { model: 'gpt-5.5' }, account: 'apikey' }, [method]);
       const p = await openNew();
       if (!check(!!p, `cx-modelstart: held ${tag}: New Codex Conversation opens a Codex page while Codex has not answered ${method}`)) { c.release(); continue; }
       const reading = await until(async () => { const r = await p.f.evaluate(readStart).catch(() => null); return r && r.send && r.send.reading ? r : null; }, 15000);
