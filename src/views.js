@@ -341,10 +341,12 @@ function create(host, opts = {}) {
       : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
     give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
-    /* While a conversation needs the user the entry's icon and words are in the theme's chart blue, on the status
-       bar's own background; otherwise the entry keeps the bar's own colours. The chart blue follows the theme's kind,
-       so it reads on a light bar as on a dark one. */
-    give('color', count ? 'blue' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('charts.blue') : undefined; });
+    /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
+       bar's own background; otherwise the entry keeps the bar's own colours. The colour (package.json contributes.colors)
+       is the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme
+       whose status bar is blue, on which the chart blue does not read, can be given another in
+       workbench.colorCustomizations. */
+    give('color', count ? 'attention' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());
   };
 

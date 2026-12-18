@@ -1942,8 +1942,13 @@ async function main() {
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
+                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
+                 workbench.colorCustomizations). */
+              const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',

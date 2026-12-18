@@ -56,14 +56,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   plan('b', 1);
   plan('c', 3);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta'), conv('c', 'Gamma', false)], '3 conversations need you'),
-    [true, '$(comment-discussion) 3 conversations need you', '3 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question\nGamma · 3 questions', 'charts.blue'],
-    'it counts conversations, not questions: 3 for six questions, Gamma included though it has stopped; while any needs the user the entry\'s words are in the theme\'s chart blue, with no background');
+    [true, '$(comment-discussion) 3 conversations need you', '3 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question\nGamma · 3 questions', 'agentTower.statusBar.attentionForeground'],
+    'it counts conversations, not questions: 3 for six questions, Gamma included though it has stopped; while any needs the user the entry\'s words are in Agent Tower\'s attention colour, with no background');
   eq(badge(), { value: 3, tooltip: '3 conversations need you' },
     'the Conversations view\'s badge shows the same 3, with the same tooltip');
 
   plan('b', 0);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 conversation needs you'),
-    [true, '$(comment-discussion) 1 conversation needs you', '1 conversation needs you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions', 'charts.blue'],
+    [true, '$(comment-discussion) 1 conversation needs you', '1 conversation needs you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions', 'agentTower.statusBar.attentionForeground'],
     'with one left the text is singular');
   eq(badge(), { value: 1, tooltip: '1 conversation needs you' }, 'and so is the badge\'s');
 
@@ -85,7 +85,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   vscode.env.language = 'zh-cn';
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 个对话等你'),
-    [true, '$(comment-discussion) 1 个对话等你', '1 个对话等你：\n在等你回答计划里问题的：\nAlpha · 2 个问题', 'charts.blue'],
+    [true, '$(comment-discussion) 1 个对话等你', '1 个对话等你：\n在等你回答计划里问题的：\nAlpha · 2 个问题', 'agentTower.statusBar.attentionForeground'],
     'with VS Code\'s display language set to Chinese, the entry and its tooltip use the Chinese strings');
   eq(badge(), { value: 1, tooltip: '1 个对话等你' }, 'and so does the badge');
   b.close();
@@ -120,7 +120,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['$(comment-discussion) 4 conversations need you',
         '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
         + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma',
-        'agentTower.showConversations', undefined, 'charts.blue'],
+        'agentTower.showConversations', undefined, 'agentTower.statusBar.attentionForeground'],
       'one entry counts both the conversations with a question in their plan and those waiting for the user, and its hover names each once: '
       + 'Epsilon, waiting on a plan question, under the plan questions, and Alpha, waiting to approve Bash, under the waiting ones');
     eq(q.control.state.views['agentTower.conversations'].badge, { value: 4, tooltip: '4 conversations need you' },

@@ -874,7 +874,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       page: doc.width, edge: frame ? r(frame.x + doc.edge) : null };
   };
   /* The status bar entry while a conversation needs the user, in a light and a dark theme: no background of its own,
-     its icon and words in the theme's chart blue. A close picture of the bar's right end in each theme is kept as
+     its icon and words in Agent Tower's attention colour (agentTower.statusBar.attentionForeground), which is the
+     theme's chart blue in both. A close picture of the bar's right end in each theme is kept as
      statusbar-need-you-<theme>.png. */
   await step('status-need-you-look', async () => {
     needs('question-rows');

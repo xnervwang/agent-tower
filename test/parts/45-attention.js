@@ -290,9 +290,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     seen.push(bell());
     await turn(true);
     seen.push(bell());
-    const B = 'charts.blue', W = undefined;
+    const B = 'agentTower.statusBar.attentionForeground', W = undefined;
     eq(seen, [[1, B, W], [1, B, W], [1, B, W], [2, B, W], [2, B, W]],
-      'turning the notifications off leaves the count as it was, in the theme\'s chart blue with no background, and a conversation that starts to wait while they are off is counted');
+      'turning the notifications off leaves the count as it was, in Agent Tower\'s attention colour with no background, and a conversation that starts to wait while they are off is counted');
     b.close();
   }
 
