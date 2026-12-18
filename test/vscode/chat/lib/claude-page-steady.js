@@ -25,8 +25,8 @@
  * in a dark and in a light theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
- *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn the one
- *                          lib/cx-composer-steady.js drives
+ *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn driven
+ *                          by lib/cx-composer-steady.js
  *   opencode-page-steady   an OpenCode page on the fake backend, its turn played from a script (lib/opencode-turns.js)
  * The theme, the layout and the channel settings go back as they were, and the tab closes.
  */
@@ -342,7 +342,7 @@ async function eachPage(t, d, name) {
       check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through all its phases`, phases);
       if (!check(!!got && got.samples.length > 0, `${label}: the page was read on every frame`)) continue;
       judge(check, label, got, (s) => !PAST.includes(s.phase));
-      check(pushed, `${label}: two elements are put past the page's right and bottom edges and brought into view`);
+      check(pushed, `${label}: two elements go past the page's right and bottom edges and are scrolled into view`);
       judge(check, `${label}, with elements pushed past its right and bottom edges`, got, (s) => PAST.includes(s.phase));
     }
   }

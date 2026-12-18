@@ -85,7 +85,7 @@ function kit(t) {
       return [data, path.join(t.user, 'User', STORAGE)].filter(Boolean);
     },
     /* Writes a record in Claude Code's sessions folder, which the engine watches, so that the list reads its rows
-       again. The record names a made-up process that does not run. */
+       again. The record names a process that does not run. */
     poke() {
       const dir = path.join(claudeDir, 'sessions');
       fs.mkdirSync(dir, { recursive: true });
@@ -188,7 +188,7 @@ async function run(t, which) {
         `${which}: a conversation from another working tree of the same repository is in the folder's list with the tree's name ${path.basename(tree)}`,
         { row, ids: rows.map((x) => x.id).slice(0, 20) });
       await shot('claude-list-worktree-01', { features: [which], part: SIDEBAR,
-        expect: `Agent Tower's session list with a Claude Code row "Work in the tree beside" carrying the badge "${path.basename(tree)}", the name of the other working tree it was started in.` });
+        expect: `Agent Tower's session list with a Claude Code row "Work in the tree beside" carrying the badge "${path.basename(tree)}".` });
     }
 
     if (which === 'claude-list-sent-old') {
@@ -299,7 +299,7 @@ async function run(t, which) {
       check(/Open in another VS Code window/.test(hover) && (`another VS Code window in ${t.folder}`.length > 80 || hover.includes(`another VS Code window in ${t.folder}`)),
         `${which}: its hover says it is open in another VS Code window and names that window's folder`, { hover });
       await shot('claude-list-other-panel-01', { features: [which], part: SIDEBAR,
-        expect: 'Agent Tower\'s session list with the Claude Code row "Open in the other window" dimmed, with a hollow stripe and a window icon at its end. Not: a terminal icon at its end.' });
+        expect: 'Agent Tower\'s session list with the Claude Code row "Open in the other window" dimmed, with a hollow stripe and a window icon at its end. Not: a terminal icon in its place.' });
     }
   } finally {
     for (const undo of cleanups.reverse()) { try { await undo(); } catch (_) { /* left */ } }

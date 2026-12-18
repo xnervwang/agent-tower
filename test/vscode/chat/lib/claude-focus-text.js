@@ -104,9 +104,9 @@ async function steps(t, reloaded) {
   const toggle = () => call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
   const open = (n) => c.f.evaluate(clickLine, n);
 
-  /* Plays the turn of `ask` with gate `gate`, reads the page while its last command waits at the gate and again once
-     the turn has ended, and returns whether it ended. It waits on the turn's state as the page reports it, not on the
-     layout, so that a wrong layout is still read and reported. */
+  /* Plays the turn of `ask` with gate `gate` and reads the page while its last command waits at the gate and again
+     once the turn has ended. It waits on the turn's state as the page reports it, not on the layout, so that a wrong
+     layout is still read and reported. */
   const turn = async (tag, ask, gate) => {
     await c.send(`[turn:claude-focus-text] gate=${gate} ${ask}`);
     const atGate = await until(async () => { const s = await c.state().catch(() => null); return s && s.status !== 'idle' && s.log.includes(PARAGRAPHS[3].slice(0, 60)) ? s : null; }, 30000, 200);
@@ -147,7 +147,7 @@ async function steps(t, reloaded) {
   };
 
   try {
-    // FT1. The turn runs and ends with Focus view on.
+    // FT1. A turn with Focus view on.
     if (!check(!!(await when((r) => r.focus, 15000)), 'Focus view is on in the new conversation', await read())) return c;
     if (await turn('plain', ASK, 'go1')) await opens('plain', ASK);
     await shot('claude-focus-text-01-reply-between-runs', { features: ['claude-focus-text'], part: common.EDITOR,

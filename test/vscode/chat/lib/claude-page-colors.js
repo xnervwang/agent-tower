@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The parts a Claude Code page's own sheets draw in the page's colours, the orange of Agent Tower's icon (chat.css
- * --at-page-mark, --at-page-fill, the main button's colours), for test/vscode/chat/run.js on the stand-in claude program
- * (lib/t3-replies-common.js), in Default Dark Modern, Default Light Modern, Default High Contrast and Default High
- * Contrast Light. The context ring's arc and the page's mark of a running row are read off the page itself; a switch
- * that is on, the effort slider's fill, the sign-in page's main button and its busy mark, and an MCP form's Send are
- * read off copies added to the page with the classes the page's scripts give them, so that one page serves every theme:
+ * The parts of a Claude Code page that its own style sheets paint in the page's colours, the orange of Agent Tower's
+ * icon (chat.css --at-page-mark, --at-page-fill, the main button's colours), for test/vscode/chat/run.js on the
+ * stand-in claude program (lib/t3-replies-common.js), in Default Dark Modern, Default Light Modern, Default High
+ * Contrast and Default High Contrast Light. The context ring's arc and the page's mark of a running row are read off
+ * the page itself; a switch that is on, the effort slider's fill, the sign-in page's main button and its busy mark,
+ * and an MCP form's Send are read off copies added to the page with the classes the page's scripts give them, so that
+ * one page serves every theme:
  *
  *   switch, slider  #c35422 outside a high contrast theme (claude-look.css); the theme's colour for an active option in
  *                   one
@@ -140,7 +141,7 @@ async function run(t) {
       const look = { features: ['claude page colours'], part: c.EDITOR,
         expect: `A Claude Code chat tab in ${name} with a row of controls near its top left: a switch that is on, an effort slider partly filled, a "Sign in with Claude" button and a "Send" button. `
           + (hc ? "The switch and the slider's fill are the theme's colour for an active option; Sign in with Claude is a deep orange with white words; Send has the theme's button colours."
-            : 'The switch, the slider\'s fill and Send are the same deep orange; Sign in with Claude is that orange a shade darker. Both buttons have white words. None of them is blue.') };
+            : 'The switch, the slider\'s fill and Send are the same deep orange; Sign in with Claude is that orange a shade darker. Both buttons have white text. None of them is blue.') };
       if (kind === 'dark') await shot('claude-page-colors-01-dark', look);
       else if (kind === 'light') await shot('claude-page-colors-02-light', look);
       else if (kind === 'hc') await shot('claude-page-colors-03-hc', look);

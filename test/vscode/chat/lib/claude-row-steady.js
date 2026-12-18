@@ -66,7 +66,7 @@ function pickMode(v) {
   return sel.value === v;
 }
 
-/* Checks page `f` (`what` names it). */
+/* The mode checks on page `f`, which `what` names in the messages. */
 async function modes(t, f, what) {
   const { check, until } = t;
   const settle = () => f.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -85,7 +85,7 @@ async function modes(t, f, what) {
     }, 8000, 150);
   };
   const ready = await until(async () => { const m = await f.evaluate(modeState).catch(() => null); return m && m.values.length > 1 && m.pick ? m : null; }, 30000);
-  if (!check(!!ready, `${what}: the mode picker shows, with more than one mode`, ready)) return;
+  if (!check(!!ready, `${what}: the mode picker shows more than one mode`, ready)) return;
   const startedIn = ready.value;
   const first = await read(startedIn);
   if (!check(!!first, `${what}: the row is read with the mode "${ready.words}"`)) return;
@@ -206,7 +206,7 @@ async function queueRetry(t, c, say) {
   check(frames.length > 0 && span <= tol, `Claude Code: the queue keeps its top edge (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
 }
 
-/* In the page: the selection's pill, its × and how the pill clips what is past it, or null while the pill is hidden. */
+/* In the page: the selection's pill, its × and how the pill clips what is past it. */
 function selectionPill() {
   const pill = document.getElementById('ctxPill'), x = document.getElementById('ctxDrop');
   if (!pill || pill.hidden || !pill.getClientRects().length) return null;
@@ -288,7 +288,7 @@ async function selection(t, c, file) {
       check(!off.length, `Claude Code, ${sp.width}px, from ${like} to ${what}: no other part of the row moves (${off.join(', ') || 'none'})`, { before: seen.get(like).parts, now: row.parts });
     }
   }
-  console.log(`  note  Claude Code: the selection's pill read squeezed (data-fit 1) ${cut} times, its × under it ${under} times`);
+  console.log(`  note  Claude Code: the selection's pill was read squeezed (data-fit 1) ${cut} times, with its × under it ${under} times`);
   await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 }
 

@@ -12,8 +12,8 @@
  * right; an MCP call's JSON result lists its fields, one name and value per line; a wake-up whose result gives its
  * time is "Schedule wakeup", its reason and "10m · until 09:13", and one whose result does not give it shows its
  * fields and that result; a recurring job is "Schedule", its prompt and its schedule, a box of its result; a command
- * auto mode refused says Blocked and "Auto mode:" before why. A subagent started in the background says Stopped at the
- * right of its row, after its title, and its end line has the time its session ended, not the time the program
+ * auto mode refused says Blocked and "Auto mode:" before the reason. A subagent started in the background says Stopped
+ * at the right of its row, after its title, and its end line has the time its session ended, not the time the program
  * reported it. With Focus view on, the figures of /cost, the model's line and the todo list stay in view, and the
  * folded line of the stopped command's run says what the command tried to do. The settings go back as they were.
  */
@@ -141,7 +141,7 @@ async function steps(t, reloaded) {
       'a recurring job is "Schedule", its prompt and its schedule, with its result under it', cron);
     const blocked = r.tools.find((x) => x.tool === 'Bash' && x.blocked);
     check(!!blocked && blocked.state === 'Blocked' && blocked.lead === 'Auto mode:' && blocked.out.startsWith(`Auto mode: ${LINES.blockedReason}`),
-      'a command auto mode refused says Blocked at its right and "Auto mode:" before why', blocked || r.tools.filter((x) => x.tool === 'Bash'));
+      'a command auto mode refused says Blocked at its right and "Auto mode:" before the reason', blocked || r.tools.filter((x) => x.tool === 'Bash'));
 
     // TR3a. A list of records, a stopped task's id, and the turns of nothing but a typed command.
     const recs = r.tables[0];
@@ -153,7 +153,7 @@ async function steps(t, reloaded) {
     check(!!unfolded, 'its button shows all six rows and then reads Show less', await read());
     check(r.code.some((x) => x.text === 'bgslow7' && x.font !== x.body), 'a TaskStop\'s task id is in the code font', r.code);
     check(r.cmdFigures.some((x) => /\/cost/.test(x.said)) && r.cmdFigures.some((x) => /\/model/.test(x.said)) && r.cmdFigures.every((x) => !x.figures.length),
-      'the turns of nothing but /cost and /model have no figures line', { cmd: r.cmdFigures, users: [...new Set(r.users)] });
+      'a /cost or /model typed as a message gets no figures line', { cmd: r.cmdFigures, users: [...new Set(r.users)] });
 
     // TR3b. A TaskStop, and the command it stopped.
     const stopRow = tool('TaskStop');

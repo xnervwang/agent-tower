@@ -82,8 +82,8 @@ const sessionOf = (s, k) => `0b1d${hex(s, 2)}${hex(k, 2)}-7a3c-4e21-9b8d-${hex(s
 const jobOf = (s, k) => `b1d0${hex(s, 2)}${hex(k, 2)}`;
 const resultOf = (job) => `Background session ${job} checked 42 links and found none broken.`;
 
-/* The transcript of an old conversation of kind `k` started in `cwd`: a prompt, the call it made and its result, and
-   a closing reply. */
+/* Transcript records for a conversation of kind `k` in `cwd`: a prompt, the call it made and its result, and a closing
+   reply. */
 function transcriptOf(k, { sessionId, job, cwd, at }) {
   let parent = null;
   let n = 0;
@@ -215,7 +215,7 @@ async function run(t) {
       return { trusted: t.trusted };`, folder);
     if (!check(!!trust && trust.trusted, 'old-bg-open: Claude Code\'s records show the workspace folder as trusted', trust)) return;
 
-    // O4. The corpus's bg-job conversations, opened, and opened again after a window reload.
+    // O4. The corpus's bg-job conversations, opened before and after a window reload.
     const picks = corpus ? corpusPicks(corpus, folder) : [];
     if (corpus) {
       await call('await vscode.workspace.getConfiguration().update("agentTower.tokenMode", arg, vscode.ConfigurationTarget.Global); return true;', 'all');
@@ -269,7 +269,7 @@ async function run(t) {
         const done = convs.find((c) => c.kind === 'done-days-ago');
         if (done && await open(done.sessionId)) {
           await shot('claude-old-bg-open-01-old', { features: ['claude-old-bg-open'], part: kit.EDITOR,
-            expect: 'A Claude Code chat tab of an old conversation opened some forty seconds ago: its one prompt, a Bash row "Start a background session" whose output begins "backgrounded ·", and the reply "The session checks the links in the background." as the last row. Not: a message of a background job after it, a "Finished" or a result line, or a turn of the agent.' });
+            expect: 'A Claude Code chat tab of an old conversation opened some forty seconds ago: its one prompt, a Bash row "Start a background session" whose output begins "backgrounded ·", and the reply "The session checks the links in the background." as the last row. Not: a background job\'s message after it, a "Finished" or a result line, or a turn of the agent.' });
         }
       }
     }
