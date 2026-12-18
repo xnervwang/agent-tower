@@ -1206,21 +1206,6 @@
       && (item.change.kind === 'edit' || (item.change.kind === 'write' && (item.state !== 'error' || !!outcomeOf(agent, item))));
   }
 
-  /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives
-     its result, as the Claude Code panel lists them on the call's row; [] for any other result. */
-  function searchHits(result) {
-    const m = /(?:^|\n)Links: (\[.*\])\s*(?:\n|$)/.exec(String(result || ''));
-    if (!m) return [];
-    let list = [];
-    try { list = JSON.parse(m[1]); } catch (_) { return []; }
-    return (Array.isArray(list) ? list : []).filter((h) => h && typeof h.url === 'string' && /^https?:\/\//i.test(h.url)).slice(0, 50).map((h) => {
-      let host = '';
-      try { host = new URL(h.url).hostname.replace(/^www\./, ''); } catch (_) { host = ''; }
-      return { title: typeof h.title === 'string' ? h.title.trim() : '', url: h.url, host };
-    });
-  }
-  const HITS_SHOWN = 4;
-
   /* The page an Artifact call published or opened, as Claude Code's panel links it on the call's row: its result says
      so ("Published …", "Created a new Artifact at …") and names one web address; '' for any other call. */
   const ARTIFACT_SAID = ['Published ', 'Created a new Artifact at http', 'An earlier attempt of this call already created the Artifact at http', 'Opened the Artifact at http'];
@@ -2813,7 +2798,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -3496,6 +3481,9 @@
   /* What a Grep or a Glob found, at its row's right, a button that opens its whole result or folds the list of files it
      found under the row (claude-search-count.js). */
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
+  /* A WebSearch's row as the panel draws it: no input box, what a search that lists no page gave the model from the
+     start, the sites its pages are on and the sites it keeps to under the head (claude-web-search.js). */
+  const WS = AGENT === 'Claude Code' && window.ClaudeWebSearch ? window.ClaudeWebSearch : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
   /* A background command's row and a subagent's call row as the Claude Code panel's new look draws them, on a Claude
@@ -5296,6 +5284,9 @@
   }
   function showOutput(entry, result) {
     const it = entry.item || {};
+    /* A WebSearch's text without the program's first line and its reminder to the model (claude-web-search.js; WS is
+       undeclared where a check runs this on its own). */
+    if (typeof WS !== 'undefined' && WS && it.name === 'WebSearch') result = WS.shownText(it, result);
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
@@ -5848,9 +5839,11 @@
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
     /* Not a command still running on a Codex page: Codex's page does not open its output box. A folded command's box
-       opens whatever it shows (CFD). */
+       opens whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the
+       panel's does (WS.boxOpens; WS is undeclared where a check runs this on its own). */
     const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
+        || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
@@ -8956,6 +8949,14 @@
         if (listed) entry.inBox.hidden = true;
         /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
+        /* Nor a WebSearch's, whose query is in its head; its count's sites and its limits go under the head, and one that
+           lists no page opens on what it gave the model, once, as the panel shows it (claude-web-search.js; WS is
+           undeclared where a check runs this on its own). */
+        if (typeof WS !== 'undefined' && WS && item.name === 'WebSearch') {
+          entry.inBox.hidden = true;
+          WS.paint(entry, item, { sites: listed ? SCT.sitesOf(entry.countEnd.hits || []) : [], declined: !!declined, newLook: NEW_LOOK, doc: document });
+          if (!entry.shownOnce && prompt == null && WS.opensAtOnce(item, { listed, declined: !!declined })) { entry.shownOnce = true; setOpen(entry, true); }
+        }
         /* Nor a NotebookEdit's: its input is the cell its row shows, as the panel's has no box of it. */
         if (own && own.notebook) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
@@ -8978,7 +8979,6 @@
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT) && !(HR && HR.opensDiff(item, card, AGENT));
         if (entry.diffAct && WO) WO.paint(entry.diffAct, item, { agent: AGENT, wf: WF });
         if (DF) DF.recheck(entry.diffBox);
-        if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
           const href = P.artifactLink(item);
           entry.artifactAct.hidden = !href;
@@ -11494,33 +11494,6 @@
     /* While a Codex turn runs, the send button is named for what a message does then, as Codex's own names it: Queue,
        or Steer when messages join the turn in progress; its hover stays. */
     if (AGENT === 'Codex' && caps.queue) sendBtn.setAttribute('aria-label', busy && typed ? (composerSet.followUp === 'steer' ? 'Steer' : 'Queue') : 'Send');
-  }
-
-  /* A WebSearch call's pages in its row's body (P.searchHits): a link by its title and the site beside it, the first
-     HITS_SHOWN and the rest under "N more", as the Claude Code panel lists them. */
-  function paintHits(entry, item) {
-    const hits = item.state === 'done' ? P.searchHits(item.result) : [];
-    const key = JSON.stringify(hits);
-    if (entry.hitsKey === key) return;
-    entry.hitsKey = key;
-    if (!hits.length) { if (entry.hitsBox) entry.hitsBox.hidden = true; return; }
-    if (!entry.hitsBox) { entry.hitsBox = el('div', 'tool-hits'); entry.bodyBox.prepend(entry.hitsBox); }
-    entry.hitsBox.hidden = false;
-    const row = (h) => {
-      const r = el('div', 'tool-hit');
-      const a = el('a', 'hit-title', h.title || h.host || h.url);
-      a.href = h.url;
-      a.title = h.url;
-      r.append(a, el('span', 'hit-host', h.host));
-      return r;
-    };
-    const rows = hits.slice(0, P.HITS_SHOWN).map(row);
-    if (hits.length > P.HITS_SHOWN) {
-      const more = el('details', 'hit-more');
-      more.append(el('summary', null, `${hits.length - P.HITS_SHOWN} more`), ...hits.slice(P.HITS_SHOWN).map(row));
-      rows.push(more);
-    }
-    entry.hitsBox.replaceChildren(...rows);
   }
 
   /* Learn Claude Code on a Claude Code page's empty page (learn.js), made the first time it is asked for; shown only

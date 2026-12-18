@@ -86,6 +86,8 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
+For a `WebSearch` call, the `Web search` row ends with how many pages the search found, such as `6 results`; click it to list them, each title linking to its page.
+
 These calls have rows named as in Claude Code's panel:
 
 | Call | Row | What the row shows |

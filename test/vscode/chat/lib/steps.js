@@ -525,6 +525,7 @@ const NEEDS = {
   'claude-menu-rows': [],
   'cx-cx101shared4': [],
   'claude-search-list': [],
+  'claude-web-search': [],
   'claude-other-process': [],
   'claude-list-worktree': [],
   'claude-list-sent-old': [],

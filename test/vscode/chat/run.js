@@ -5743,6 +5743,11 @@ async function main() {
        the Claude Code panel's new look draws it, in Dark 2026 and Light 2026, on the stand-in claude program
        (lib/claude-search-list.js). */
     if (!real && step('claude-search-list')) await require('./lib/claude-search-list').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code WebSearch call's row as the Claude Code panel's new look draws it: the count of the pages it found
+       folding their list, the sites they are on and the site it kept off under the head, what a search that lists no
+       page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
+       stand-in claude program (lib/claude-web-search.js). */
+    if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
          Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in

@@ -310,6 +310,9 @@ const STYLES = Object.freeze([
   /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
      claude-call-box.css, whose rules for the call's box it replaces there. */
   ['media', 'claude-search-count.css'],
+  /* A WebSearch's row: its box without OUT, the sites and limits under its head, the rows of its list of pages, after
+     claude-search-count.css, whose list it adds rows to. */
+  ['media', 'claude-web-search.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
      them it replaces and whose error inks it takes. */
@@ -567,6 +570,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-bg-started.js'],
   /* What a Claude Code Grep or Glob found, at its row's right, which chat.js reads as window.ClaudeSearchCount. */
   ['media', 'claude-search-count.js'],
+  /* A Claude Code WebSearch's row besides its count, which chat.js reads as window.ClaudeWebSearch. */
+  ['media', 'claude-web-search.js'],
   /* A Claude Code NotebookEdit's row's name and link, which chat.js reads as window.ClaudeNotebookRow. */
   ['media', 'claude-notebook-row.js'],
   ['media', 'claude-diff-name.js'],
