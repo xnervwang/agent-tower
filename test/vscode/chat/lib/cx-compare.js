@@ -602,6 +602,15 @@ async function recentMarks(t) {
     "Recent sessions on a Codex page: once agents mix, each row starts with its own agent's mark, a Codex row with Codex's; Codex's rows alone have none", rows);
   console.log(`  note  cx-compare: Recent sessions of a new Codex page: ${rows.map((r) => `${r.agent}/${r.mark || 'no mark'}`).join(', ')}`);
   await picture(t, path.join(t.out, 'compare', 'recent-sessions.png'), frame);
+  /* Whatever the folder holds, the three agents mixed, as the host would send them: a row of each. */
+  const now = Date.now();
+  const mix = [{ id: 'r1', title: 'A Codex conversation', agent: 'Codex', at: now - 60000 }, { id: 'r2', title: 'A Claude Code conversation', agent: 'Claude Code', at: now - 120000 },
+    { id: 'r3', title: 'An OpenCode conversation', agent: 'OpenCode', at: now - 180000 }];
+  await frame.evaluate((items) => window.postMessage({ type: 'recent', items }, '*'), mix).catch(() => {});
+  const mixed3 = await until(async () => { const r = await frame.evaluate(READ_RECENT).catch(() => null); return r && r.length === 3 && r[0].label.startsWith('A Codex conversation') ? r : null; }, 10000, 200);
+  t.check(!!mixed3 && mixed3.map((r) => r.mark).join(',') === 'Codex,Claude Code,OpenCode',
+    'Recent sessions on a Codex page with a row of each agent: each row starts with its own agent\'s mark, the Codex row with Codex\'s', mixed3);
+  await picture(t, path.join(t.out, 'compare', 'recent-sessions-mixed.png'), frame);
   await close(t);
 }
 
