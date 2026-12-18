@@ -456,15 +456,15 @@ async function boxOf(frame, side) {
  *                          last such on the page; { click: { official, tower } } names its words on each page, and
  *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
  *                          to last, once each (the folds of a page, say)
- *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true): three
- *                          passes over the elements of the page's tallest scroller that say they are folded
- *                          (aria-expanded false) or are a button whose words begin with `words` (a regular expression's
- *                          source, by default the words Codex's page heads its folds of work with)
+ *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true), one at a
+ *                          time, up to 80: an element not open (aria-expanded not true), a button or marked expandable,
+ *                          whose words begin with `words` (a regular expression's source, by default the words Codex's
+ *                          page heads its folds of work with) and that holds no other such
  *   { scroll: text }       scrolls the page to `text`, as a mark does
- *   { expect: { side, has, lacks, hasSelector, lacksSelector, what } }   a check of the run (t.check), on `side`
+ *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
- *                          `lacksSelector`,
+ *                          `lacksSelector`, and each text of `whole` is the words of a box shown, all in its width,
  *                          named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
@@ -496,24 +496,25 @@ async function live(t, frame, side, steps, dir, got) {
       await settled(frame, 8000);
     }
     if (s.expandAll && s.expandAll[side]) {
-      const words = typeof s.expandAll.words === 'string' ? s.expandAll.words : '^(Worked for|Read |Ran |Edited |Explored|Searched|Called|Viewed|Created|Deleted|Wrote|Updated|Thought|Generated|Spawned|Waited|Sent|Closed|Opened|Asked|Used|Finished|Started)';
-      for (let pass = 0; pass < 3; pass++) {
-        const n = await frame.evaluate((src) => {
+      const words = typeof s.expandAll.words === 'string' ? s.expandAll.words : '^(Worked for|Read |Ran |Edited |Explored|Searched|Called|Viewed|Created|Deleted|Wrote|Updated|Thought|Generated|Spawned|Waited|Sent|Closed|Opened|Asked|Used|Finished|Started|\\d+ agents? )';
+      /* One fold at a time, found again after each click: a fold whose heading and button both answer a click, or
+         that a click moves, would otherwise be clicked twice and close again. A fold is a button or anything marked
+         expandable whose words start as a fold of work does, not open yet, and holding no other such fold. */
+      for (let n = 0; n < 80; n++) {
+        const clicked = await frame.evaluate((src) => {
           const re = new RegExp(src);
-          const scrollers = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 4);
-          const area = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0] || document.body;
-          /* Each fold is clicked once: a second click would fold it again. */
-          const folds = [...area.querySelectorAll('[aria-expanded="false"], button, [role="button"]')].filter((e) => e.offsetParent !== null && !e.hasAttribute('data-cx-opened')
-            && (e.getAttribute('aria-expanded') === 'false' || (re.test(String(e.innerText || '').trim()) && e.getAttribute('aria-expanded') !== 'true')));
-          /* A fold's heading and the button in it both match: only the innermost is clicked, or the second click folds it
-             again. */
-          const inner = folds.filter((f) => !folds.some((g) => g !== f && f.contains(g)));
-          for (const f of folds) f.setAttribute('data-cx-opened', '');
-          for (const f of inner) f.click();
-          return inner.length;
-        }, words).catch(() => 0);
-        await settled(frame, 6000);
-        if (!n) break;
+          const fits = (e) => e.offsetParent !== null && !e.hasAttribute('data-cx-opened') && e.getAttribute('aria-expanded') !== 'true'
+            && re.test(String(e.innerText || '').trim());
+          const folds = [...document.querySelectorAll('[aria-expanded], button, [role="button"]')].filter(fits);
+          const f = folds.find((x) => !folds.some((g) => g !== x && x.contains(g)));
+          if (!f) return false;
+          f.setAttribute('data-cx-opened', '');
+          f.scrollIntoView({ block: 'center' });
+          f.click();
+          return true;
+        }, words).catch(() => false);
+        if (!clicked) break;
+        await settled(frame, 3000);
       }
     }
     if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
@@ -538,7 +539,11 @@ async function live(t, frame, side, steps, dir, got) {
       const lacksSel = [].concat(s.expect.lacksSelector || []);
       const found = await sel(hasSel);
       const foundLacks = await sel(lacksSel);
-      const absent = [...has.filter((x) => !shown.includes(x)), ...hasSel.filter((q, i) => found[i] !== true)];
+      /* Words in a box are not the page's text: each of `whole` is the words of a box shown, all of them in its width. */
+      const whole = [].concat(s.expect.whole || []);
+      const inBoxes = await frame.evaluate((list) => list.map((w) => [...document.querySelectorAll('input, textarea')]
+        .some((b) => b.value === w && b.offsetParent !== null && b.scrollWidth <= b.clientWidth + 1)), whole).catch(() => whole.map(() => false));
+      const absent = [...has.filter((x) => !shown.includes(x)), ...hasSel.filter((q, i) => found[i] !== true), ...whole.filter((w, i) => !inBoxes[i]).map((w) => `${w} (whole, in a box)`)];
       const present = [...lacks.filter((x) => shown.includes(x)), ...lacksSel.filter((q, i) => foundLacks[i] !== false)];
       if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
     }

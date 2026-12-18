@@ -123,7 +123,7 @@ function cases({ cwd, now }) {
     ] });
     c.turn({ user: 'Run the long test and stop it.', end: 'aborted', steps: [{ command: 'for i in $(seq 1 100); do echo test $i; sleep 0.2; done', output: 'test 1\ntest 2\n', exit: 130, status: 'failed' }] });
   }, { ready: 'Run the checks.', live: [tower('each command is a row named by what Codex read it as, with its output, its exit code when it failed, No output, the long output cut to a line count, a declined one saying so and a stopped turn ending Interrupted',
-      ['Listed', 'parser.js', 'for parse in src', 'Exit code 1', 'No output', 'npm test', 'more lines', 'The command was declined.', 'hello Ada', 'Exit code 130', 'Interrupted']),
+      ['Listed', 'parser.js', 'for parse in src', 'red error and green ok', 'Exit code 1', 'No output', 'npm test', 'more lines', 'The command was declined.', 'hello Ada', 'Exit code 130', 'Interrupted'], ['\u001b']),
     ...opened('Run the checks.', 'red error', 'npm test', 'head -c 64', 'rm -rf build', 'Run the long test')] });
 
   add('files', 6, (c) => {
@@ -136,8 +136,8 @@ function cases({ cwd, now }) {
       { patch: [{ path: 'secret.txt', add: 'do not write\n' }], status: 'declined' },
       { say: 'Four changes landed; one write failed and one you declined.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Make the changes.', live: [tower('each file change is an Edit row with its diff, a move and a deletion said so, a declined one saying so, and the turn ends with its change card',
-      ['Add notes.md', 'Update src/parser.js', 'Move to b.txt', 'Delete old.txt', 'Add src/generated.js', 'The change was declined.', 'Edited 5 files', 'Show 2 more files', 'View changes']),
+  }, { ready: 'Make the changes.', live: [tower('each file change is an Edit row with its diff, a move and a deletion said so, a failed and a declined one saying so, and the turn ends with its change card',
+      ['Add notes.md', 'Update src/parser.js', 'Move to b.txt', 'Delete old.txt', 'Add src/generated.js', 'The change could not be written:', 'The change was declined.', 'Edited 5 files', 'Show 2 more files', 'View changes']),
     ...opened('Make the changes.', 'generated.js', 'locked', 'secret.txt', 'Four changes landed')] });
 
   add('mcp', 7, (c) => {
@@ -187,7 +187,9 @@ function cases({ cwd, now }) {
     child.turn({ user: 'Count the lines in src and report the total.', steps: [{ command: 'wc -l src/*.js', output: ' 20 src/a.js\n 22 src/b.js\n 42 total\n' }, { say: 'There are 42 lines in total.', phase: 'final_answer' }] });
     child.turn({ user: 'Also say which file is longer.', steps: [{ say: 'b.js is longer, with 22 lines.', phase: 'final_answer' }] });
     return [{ id: child.id, lines: child.lines }];
-  }, { ready: 'Count the lines with a helper agent.', live: opened('Count the lines with a helper agent.', 'The helper counted') });
+  }, { ready: 'Count the lines with a helper agent.', live: [tower('each sub-agent call is a row of what it asked or did, each report the sub-agent\'s words, and the activity of one Codex started by itself a row of its name; no conversation ids or tool names of the protocol',
+      ['Count the lines in src and report the total.', 'Wait for sub-agents', 'Also say which file is longer.', 'Close a sub-agent', 'There are 42 lines in total.', 'b.js is longer, with 22 lines.', 'Verify totals', 'The helper counted 42 lines; b.js is longer.'],
+      [child.id, 'closeAgent', 'sendInput', 'spawnAgent']), ...opened('Count the lines with a helper agent.', 'The helper counted')] });
   /* The sub-agent's own conversation, opened by itself, as a click on its row opens it. */
   out.push({ name: 'agent-transcript', rollouts: [{ id: child.id, lines: child.lines }, out[out.length - 1].rollouts[0]], ready: 'There are 42 lines in total.',
     live: [tower('a sub-agent\'s own conversation shows each of its turns', ['wc -l src/*.js', 'There are 42 lines in total.', 'Also say which file is longer.', 'b.js is longer, with 22 lines.'])] });
@@ -202,7 +204,9 @@ function cases({ cwd, now }) {
       { asyncAsk: [{ title: 'Which colour should the badge be?', options: ['Green', 'Blue'] }, { title: 'Round corners?', options: ['Yes', 'No'] }] },
       { say: 'Built the release target; I asked about the badge.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Build it.', live: opened('Build it.', 'Built the release target') });
+  }, { ready: 'Build it.', live: [tower('each question Codex asked is a card with the answers given, words of your own whole in the answer\'s place, one let go saying Codex went on without it, and the questions that did not wait by their titles',
+      ['Which target should the build use?', 'Release (Recommended)', 'Run the tests after?', 'Yes (Recommended)', 'Where should the artifacts go?', 'Codex went on without your answer', 'Skip this one?', 'Which colour should the badge be?', 'Round corners?'],
+      ["Couldn't show this part"], { whole: ['Use the staging bucket instead'] }), ...opened('Build it.', 'Built the release target')] });
 
   add('context', 11, (c) => {
     c.turn({ user: 'Read the whole log.', steps: [{ command: 'cat build.log', output: LONG_LINES + '\n' }, { tokens: 236000 }, { say: 'The log is long; the context is nearly full.', phase: 'final_answer' }], input: 236000 });
