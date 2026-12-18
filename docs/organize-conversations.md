@@ -149,7 +149,11 @@ Agent Tower replaces Agent Plus, Codex Plus, OpenCode Agent Plus and Claude Code
 
 Anything you set or cleared in the list yourself stays as it is. Agent Tower skips the unread mark if the list has counted the conversation as read (for example, when you had it in front) or if you marked it read or unread in the list. If a group was folded in Claude Code, it stays that way in the Conversations sidebar until you click its header to unfold it. A group you have already folded or unfolded in the list keeps your choice.
 
+Agent Plus, Claude Code Plus and Codex Plus each kept a list of conversations you recently closed in a workspace. Once per workspace, Agent Tower adds those conversations to [Recently closed](conversations.md#reopen-a-closed-conversation) using the time you closed each one. If you closed a conversation in Agent Tower after that time, it keeps the later closing.
+
 Agent Tower writes nothing back to the earlier extensions, Claude Code, Codex or OpenCode. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces), and earlier Codex Plus releases kept their title colours there too. In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
+
+The recently closed lists for Agent Plus, Claude Code Plus and Codex Plus are in VS Code's workspace state, where VS Code keeps an extension's data for one workspace. In a remote window, VS Code keeps workspace state on your local computer too. Agent Tower on the remote machine cannot find those lists, so `Recently closed` there starts with only the conversations you close in Agent Tower.
 
 ## Settings
 
