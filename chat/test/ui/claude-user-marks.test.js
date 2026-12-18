@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Tests for the lists and fenced code of a message you typed (media/claude-user-marks.js, media/chat.js userWords and
- * codeBlock, media/claude-user-marks.css): as the Claude Code panel's new look draws such a message on a Claude Code
- * or OpenCode page, a list item's - or * is a dot and fenced code in a language the panel names, or none, is a filled
- * block with that language at its top right, every character kept; the rest of the words, a command's words, a Codex
- * page's message and one read by a screen reader are drawn as before.
+ * codeBlock, media/claude-user-marks.css): as the Claude Code panel's new look draws such a message, on every agent's
+ * page, a list item's - or * is a dot and fenced code in a language the panel names, or none, is a filled block with
+ * that language at its top right, every character kept; the rest of the words, a command's words and one read by a
+ * screen reader are drawn as before.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -142,10 +142,10 @@ test('in a block, backquotes are code as typed and a file named with an @ is its
   assert.deepEqual(draw(words, 'a `b` c'), ['"a "', 'code("b")', '" c"'], 'outside a block, code in backquotes as before');
 });
 
-test("a Codex page's message, a command's words, a message that starts with a command and one read by a screen reader are drawn as typed", () => {
+test("a command's words, a message that starts with a command and one read by a screen reader are drawn as typed; a Codex page's message is not", () => {
   const plain = (n) => !/user-bullet|user-code/.test(shape(n));
   const text = '- a\n```py\nx\n```';
-  assert.ok(page('Codex')(text).every(plain), 'Codex');
+  assert.deepEqual(page('Codex')(text).map(shape), page('Claude Code')(text).map(shape), 'a Codex page draws them as a Claude Code page does, as Codex\'s own page draws a message\'s markdown');
   assert.ok(page('OpenCode')(text).some((n) => !plain(n)), 'an OpenCode page draws them as a Claude Code page does');
   assert.ok(page('Claude Code')(text, false).every(plain), "a command's words");
   assert.ok(page('Claude Code')(`/compact ${text}`).every(plain), 'a message that starts with a command');
@@ -155,7 +155,7 @@ test("a Codex page's message, a command's words, a message that starts with a co
 test('the page draws your message with them, and a command\'s words without', () => {
   assert.match(PAGE, /const UM = window\.ClaudeUserMarks \|\| null;/);
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/, 'your message');
-  assert.match(PAGE, /const shapes = UM && shaped && !cmd && AGENT !== 'Codex'/, "a message that starts with a command, its name drawn by userWords itself, and a command's words");
+  assert.match(PAGE, /const shapes = UM && shaped && !cmd && !document/, "a message that starts with a command, its name drawn by userWords itself, and a command's words");
   assert.match(PAGE, /\? UM\.shapes\(s, X\.panelKnows\) : \[\];/);
 });
 
@@ -169,7 +169,7 @@ const decls = (sel) => {
   assert.ok(found.length, sel);
   return found.map((r) => r.body).join('\n');
 };
-const B = 'body:not([data-agent="Codex"]) .msg.user .bubble';
+const B = 'body[data-agent] .msg.user .bubble';
 
 test('a bullet is a dot in the text colour over its mark, unless the system forces its colours', () => {
   const media = /@media \(forced-colors: none\) \{([\s\S]*?)\n\}\n/.exec(CSS);
@@ -189,8 +189,8 @@ test("fenced code is the panel's block: full width, its spacing, corner, code fo
     'font-size: calc(var(--vscode-chat-font-size, 13px) * 0.9);',
     'line-height: max(calc(var(--vscode-chat-font-size, 13px) * 1.5 - 1px), 1.3em);', 'tab-size: 4;', 'vertical-align: top;',
     'direction: ltr;', 'unicode-bidi: isolate;']) assert.ok(box.includes(d), d);
-  assert.match(decls('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble .user-code-block'), /outline-color: var\(--vscode-contrastBorder, transparent\);/);
-  assert.match(decls('body[data-off~="timestamps"]:not([data-agent="Codex"]) .msg.user .user-box > .user-att[hidden] + .fold .user-code-block[data-first]'),
+  assert.match(decls('body.vscode-high-contrast[data-agent] .msg.user .bubble .user-code-block'), /outline-color: var\(--vscode-contrastBorder, transparent\);/);
+  assert.match(decls('body[data-off~="timestamps"][data-agent] .msg.user .user-box > .user-att[hidden] + .fold .user-code-block[data-first]'),
     /width: calc\(100% - 26px\);/, 'room for the button beside a block that opens the message');
 });
 
@@ -201,8 +201,8 @@ test('the fences take no room and the language is at the top right in the quiet 
   assert.match(lang, /margin-left: 8px;/);
   assert.match(lang, /color: color-mix\(in oklab, var\(--at-ink-quiet\) 75%, var\(--at-ink-strong\)\);/);
   assert.match(lang, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
-  assert.match(decls('body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble .user-code-lang'), /color: color-mix\(in oklab, var\(--at-ink-quiet\) 60%, var\(--at-ink-strong\)\);/);
-  assert.match(decls('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .bubble .user-code-block .mention-chip'),
+  assert.match(decls('body.vscode-light[data-agent] .msg.user .bubble .user-code-lang'), /color: color-mix\(in oklab, var\(--at-ink-quiet\) 60%, var\(--at-ink-strong\)\);/);
+  assert.match(decls('body:not(.vscode-high-contrast)[data-agent] .msg.user .bubble .user-code-block .mention-chip'),
     /background: color-mix\(in srgb, var\(--vscode-textLink-foreground, var\(--vscode-focusBorder\)\) 13%, var\(--own-bg\)\);/, 'a chip in a block on the message\'s fill');
 });
 

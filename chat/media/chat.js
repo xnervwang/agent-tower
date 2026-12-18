@@ -9608,17 +9608,18 @@
     }
   }
   /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
-     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. There a message you
-     typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
-     every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
-     screen reader is in use, as the panel reads it out as typed then. */
+     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. A message you typed
+     (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block, every
+     character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css), on every page: Codex's
+     own page draws a message's markdown too; not while a screen reader is in use, as the panel reads it out as typed
+     then. */
   function userWords(text, shaped = true, recorded = false) {
     const s = String(text || '');
     /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it, one the
        program recorded as a command (`recorded`) before the page knows its commands too (page-extras.js
        sentCommandName, claude-sent-command.css). */
     const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands], recorded) : '';
-    const shapes = UM && shaped && !cmd && AGENT !== 'Codex' && !document.body.classList.contains('vscode-using-screen-reader')
+    const shapes = UM && shaped && !cmd && !document.body.classList.contains('vscode-using-screen-reader')
       ? UM.shapes(s, X.panelKnows) : [];
     const inBlock = (m) => shapes.some((b) => b.shape === 'block' && m.start < b.end && b.start < m.end);
     const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true })).filter((m) => !inBlock(m));

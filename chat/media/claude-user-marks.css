@@ -2,17 +2,18 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The lists and fenced code of a message you typed on a Claude Code or OpenCode page, as the Claude Code panel's new
-   look draws them (chat.js userWords, claude-user-marks.js), every character kept as typed. After
-   claude-own-message.css, whose fill and ink of your message they use. A Codex page draws your message as Codex does. */
+/* The lists and fenced code of a message you typed, as the Claude Code panel's new look draws them (chat.js userWords,
+   claude-user-marks.js), every character kept as typed, on every agent's page as your message's box is (Codex's own
+   page draws a message's markdown as well). After claude-own-message.css, whose fill and ink of your message they use.
+   Each rule is on body[data-agent], which every page's body has, as that sheet's are. */
 
 /* A list item's - or * is a dot in the text colour in its place; with the system's forced colours, the mark as typed. */
 @media (forced-colors: none) {
-  body:not([data-agent="Codex"]) .msg.user .bubble .user-bullet {
+  body[data-agent] .msg.user .bubble .user-bullet {
     position: relative;
     color: transparent;
   }
-  body:not([data-agent="Codex"]) .msg.user .bubble .user-bullet::before {
+  body[data-agent] .msg.user .bubble .user-bullet::before {
     content: "\2022";
     position: absolute;
     inset: 0;
@@ -26,7 +27,7 @@
    font at nine tenths of the chat font on a line a pixel under one and a half of it, on the text colour as far into
    the message's fill as that fill is into the page (none in a high contrast theme, which edges it in the theme's
    border colour instead). */
-body:not([data-agent="Codex"]) .msg.user .bubble .user-code-block {
+body[data-agent] .msg.user .bubble .user-code-block {
   display: inline-block;
   box-sizing: border-box;
   width: 100%;
@@ -45,37 +46,37 @@ body:not([data-agent="Codex"]) .msg.user .bubble .user-code-block {
   direction: ltr;
   unicode-bidi: isolate;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble .user-code-block {
+body.vscode-high-contrast[data-agent] .msg.user .bubble .user-code-block {
   outline-color: var(--vscode-contrastBorder, transparent);
 }
 /* Opening a message with nothing over its words and nothing before the block in its line, it leaves room at its right
    for the button shown on pointing at the message. */
-body[data-off~="timestamps"]:not([data-agent="Codex"]) .msg.user .user-box > .user-att[hidden] + .fold .user-code-block[data-first] {
+body[data-off~="timestamps"][data-agent] .msg.user .user-box > .user-att[hidden] + .fold .user-code-block[data-first] {
   width: calc(100% - 26px);
 }
 /* The fences take no room: their characters are of no size, and those that end a line float out of the lines. */
-body:not([data-agent="Codex"]) .msg.user .bubble .user-code-mark {
+body[data-agent] .msg.user .bubble .user-code-mark {
   font-size: 0;
   line-height: 0;
   tab-size: 0;
 }
-body:not([data-agent="Codex"]) .msg.user .bubble .user-code-block > .user-code-mark,
-body:not([data-agent="Codex"]) .msg.user .bubble .user-code-lang {
+body[data-agent] .msg.user .bubble .user-code-block > .user-code-mark,
+body[data-agent] .msg.user .bubble .user-code-lang {
   float: right;
   white-space: pre;
 }
-/* The language at the block's top right, in the chat font at the size of a time, in the quiet ink three quarters of
-   the way to the strong one (three fifths in a light theme). */
-body:not([data-agent="Codex"]) .msg.user .bubble .user-code-lang {
+/* The language at the block's top right, in the page's font (the chat font on a Claude Code or OpenCode page) at the
+   size of a time, in the quiet ink three quarters of the way to the strong one (three fifths in a light theme). */
+body[data-agent] .msg.user .bubble .user-code-lang {
   margin-left: 8px;
   color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
 }
-body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble .user-code-lang {
+body.vscode-light[data-agent] .msg.user .bubble .user-code-lang {
   color: color-mix(in oklab, var(--at-ink-quiet) 60%, var(--at-ink-strong));
 }
 /* A chip in a block is the link colour at 13% on the message's fill, over the block's tint. */
-body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .bubble .user-code-block .mention-chip {
+body:not(.vscode-high-contrast)[data-agent] .msg.user .bubble .user-code-block .mention-chip {
   background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, var(--own-bg));
 }
