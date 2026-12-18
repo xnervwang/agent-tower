@@ -104,6 +104,11 @@
  *                                worktree   the folder name of the other working tree of a window folder's repository
  *                                           that holds the conversation's folder
  *                                unseen     true while Codex holds the conversation as marked unread
+ *                                detail     false while the engine has not read when the conversation's last turn
+ *                                           ended and its last reply landed (it reads most after the listing): its
+ *                                           lastActiveAt is then Codex's last write of it, and it has no lastUserAt
+ *                                processes, procs   as docs/protocol.md has them, for the processes that hold it
+ *                                           elsewhere (src/engines/codex/elsewhere.js), one place in `elsewhere` each
  *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
  *                                           for the first time waits a little for it
  *                                hover      lines for the row's hover, at most 6 of at most 200 characters, one for
