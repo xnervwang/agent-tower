@@ -352,24 +352,19 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([asInterface, afterInterface.load, afterInterface.unloadedByTokenMode, afterInterface.others, (loadsOf('agent-work-plan@elsewhere') || [])[1]],
       ['unloaded', 'not loaded', true, ['agent-work-plan@elsewhere'], 'true'],
       'and Interface features unloads this one beside a loaded other copy, which stays loaded');
-    const held = config();
-    const asked = requests().length;
-    const refusedInstall = await engine.installPlugin({ source: tree, python: S, load: true });
-    const refusedLoad = await engine.setPluginLoaded({ enabled: true });
-    eq([refusedInstall.others, /agent-work-plan@elsewhere/.test(refusedInstall.skipped || ''), refusedLoad.others, config() === held,
-      requests().slice(asked)], [['agent-work-plan@elsewhere'], true, ['agent-work-plan@elsewhere'], true, ['config/read', 'config/read']],
-    'while it is loaded, installing or loading this one asks Codex only for its configuration and writes nothing');
     const unloaded = path.join(names.planDir(home), plugin.UNLOADED_MARKER);
-    fs.writeFileSync(unloaded, 'stopped by the token mode\n');
     const r1 = await engine.pluginTokenMode({ unload: false, source: tree, python: S });
-    eq([r1, fs.existsSync(unloaded), (await engine.pluginStatus({ source: tree })).load], ['failed', true, 'not loaded'],
-      'the token mode does not load it again beside the other copy, and keeps its marker for later');
+    const after1 = await engine.pluginStatus({ source: tree });
+    eq([r1, fs.existsSync(unloaded), after1.load, after1.others], ['loaded', false, 'loaded', ['agent-work-plan@elsewhere']],
+      'the next mode loads this one again beside the other copy, which it does not hold back for, and the status still names that one');
+    const installedBeside = await engine.installPlugin({ source: tree, python: S, load: true });
+    const loadedBeside = await engine.setPluginLoaded({ enabled: true });
+    eq([installedBeside.skipped || '', installedBeside.loaded, loadedBeside], ['', true, { enabled: true }],
+      'installing or loading it while the other copy is loaded goes ahead');
     await raw((s) => s.request('config/batchWrite', { edits: [{ keyPath: 'plugins."agent-work-plan@elsewhere".enabled', value: false, mergeStrategy: 'upsert' }],
       filePath: null, expectedVersion: null, reloadUserConfig: true }));
-    const r2 = await engine.pluginTokenMode({ unload: false, source: tree, python: S });
     const after2 = await engine.pluginStatus({ source: tree });
-    eq([r2, fs.existsSync(unloaded), after2.load, after2.others], ['loaded', false, 'loaded', []],
-      'once Codex no longer loads the other copy, this one is loaded again');
+    eq([after2.load, after2.others], ['loaded', []], 'once Codex no longer loads the other copy, the status names none');
     await engine.trustPluginHooks({ shown: (await engine.pluginHooks()).review });
     const [A] = [11].map(ID);
     put(path.join(names.planDir(home), `${A}.json`), '{"nodes":[{"title":"a"}]}', 1000);

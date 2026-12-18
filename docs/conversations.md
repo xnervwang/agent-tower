@@ -18,7 +18,7 @@ The [status bar count](notifications.md#the-status-bar-count) covers every proje
 
 ## What the list shows
 
-You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. An extension that adds its own conversations decides which ones to include.
+You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
 
 The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder.
 

@@ -5695,6 +5695,9 @@ async function main() {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
     } finally { if (switched) await switched.close().catch(() => {}); }
+    /* From Agent Tower 1.1.0 with the replaced extensions kept to this build with their last releases, in a VS Code of
+       its own (lib/shells-upgrade.js); it needs no corpus. */
+    if (!real && step('shells-upgrade')) await require('./lib/shells-upgrade').run(corpusT);
     /* The Codex rows of the conversation list on the corpus, read with OpenAI's codex program through a proxy that writes
        down each request (lib/corpus-cx-list.js). */
     let cxList = null;
