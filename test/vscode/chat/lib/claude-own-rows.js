@@ -57,7 +57,21 @@ function readRows() {
   const folds = [...log.querySelectorAll('.focus-line')].filter(shown).map((r) => text(r.querySelector('.focus-words')));
   const replies = [...log.querySelectorAll('.msg.reply')].filter(shown).map((r) => text(r));
   const hooked = [...log.querySelectorAll('.notice.prompt-blocked')].filter(shown).map((r) => text(r));
-  return { tools, result, switches, lines, notices, folds, replies, hooked, focus: document.body.classList.contains('focus-view') };
+  /* Each table of records: its caption, its columns, its rows shown and the button under it. */
+  const tables = [...log.querySelectorAll('.tool-out pre[data-records]')].filter(shown).map((p) => ({
+    caption: text(p.querySelector('caption')), columns: [...p.querySelectorAll('thead th')].map(text),
+    rows: [...p.querySelectorAll('tbody tr.rec-row')].filter(shown).map((r) => [...r.querySelectorAll('td')].map(text)),
+    more: shown(p.querySelector('.rec-more')) ? text(p.querySelector('.rec-more')) : '', others: [...p.querySelectorAll('.rec-others .field')].filter(shown).map(text) }));
+  /* The id in a TaskStop's words, and whether its font is the code font. */
+  const code = [...log.querySelectorAll('.tool-summary > .says-code')].filter(shown).map((n) => ({ text: text(n), font: getComputedStyle(n).fontFamily, body: getComputedStyle(n.parentElement).fontFamily }));
+  /* The figures lines of the turns that are only a command typed in a message. */
+  const users = [...log.querySelectorAll('.msg.user')].filter(shown);
+  const cmdFigures = users.filter((u) => /^\s*(\S+\s+)?\/(cost|model)\b/.test(text(u).replace(/^\d\d:\d\d(:\d\d)?\s*/, ''))).map((u) => {
+    let n = u.nextElementSibling; const seen = [];
+    while (n && !n.classList.contains('msg')) { if (shown(n) && n.classList.contains('figures-row')) seen.push(text(n)); n = n.nextElementSibling; }
+    return seen;
+  });
+  return { tools, result, switches, lines, notices, folds, replies, hooked, tables, code, cmdFigures, focus: document.body.classList.contains('focus-view') };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root } */
@@ -130,6 +144,18 @@ async function steps(t, reloaded) {
     const blocked = r.tools.find((x) => x.tool === 'Bash' && x.blocked);
     check(!!blocked && blocked.state === 'Blocked' && blocked.lead === 'Auto mode:' && blocked.out.startsWith(`Auto mode: ${LINES.blockedReason}`),
       'a command auto mode refused says Blocked at its right and "Auto mode:" before why', blocked || r.tools.filter((x) => x.tool === 'Bash'));
+
+    // TR3a. A list of records is a table, its first rows and the rest under a button; a stopped task's id is code; a turn
+    // of nothing but a command typed in a message has no figures line.
+    const recs = r.tables[0];
+    check(!!recs && recs.caption === 'items' && JSON.stringify(recs.columns) === JSON.stringify(['id', 'title', 'state']) && recs.rows.length === 3
+      && recs.rows[0].join('|') === '1|Fix the loader|open' && recs.more === '3 more rows' && recs.others.some((x) => /^total\s*6$/.test(x)),
+      'an MCP call\'s list of records is a table: its field name, the columns, the first three rows, "3 more rows" and the object\'s other field under it', r.tables);
+    await c.f.evaluate(() => { const b = document.querySelector('#log .tool-out pre[data-records] > .rec-more'); if (b) b.click(); }).catch(() => {});
+    const unfolded = await when((x) => x.tables[0] && x.tables[0].rows.length === 6 && x.tables[0].more === 'Show less', 5000);
+    check(!!unfolded, 'its button shows all six rows and then reads Show less', await read());
+    check(r.code.some((x) => x.text === 'bgslow7' && x.font !== x.body), 'a TaskStop\'s task id is in the code font', r.code);
+    check(r.cmdFigures.length === 2 && r.cmdFigures.every((x) => !x.length), 'the turns of nothing but /cost and /model have no figures line', r.cmdFigures);
 
     // TR3b. A TaskStop is "Stop task", the task and the stopped command's words, its result listed; the command says Stopped.
     const stopRow = tool('TaskStop');
