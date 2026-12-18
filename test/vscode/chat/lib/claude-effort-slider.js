@@ -13,8 +13,8 @@
  *
  *   the track   76px by 18px with corners of 9px, its right end 13px from the popup's right edge and its foot 36px over
  *               the popup's, on the strong hairline (framed in the contrast border and not filled in high contrast)
- *   the fill    from the track's left end up to 2px past the knob, a tenth of the theme's active option colour over the
- *               accent (the accent alone in a light theme, the active option colour in high contrast)
+ *   the fill    from the track's left end up to 2px past the knob, in the page's fill, the deeper orange of Agent
+ *               Tower's icon, #c35422 (the active option colour in high contrast), as a switch that is on beside it
  *   the marks   one 4px dot a level, its centre 9px in and 14.5px apart, those under the fill in the button's text
  *               colour at 55% and the others in the menu's quiet ink at 40% (the page's colour and the contrast border
  *               in high contrast)
@@ -43,11 +43,11 @@ const LEVELS = Object.freeze(['Low', 'Medium', 'High', 'Extra high', 'Max']);
 const accentOf = (name) => EXPECT[name].accent;
 const FORMULAS = Object.freeze({
   dark: { P: EXPECT.dark.P, quiet: EXPECT.dark.quiet, track: EXPECT.dark.hairline, edge: 'transparent', accent: accentOf('dark'),
-    fill: `color-mix(in oklab, var(--vscode-inputOption-activeBorder) 10%, oklab(from ${accentOf('dark')} min(l, .66) a b))`,
+    fill: '#c35422',
     mark: 'color-mix(in srgb, oklab(from $QUIET calc(l + .03) a b) 40%, transparent)', passed: 'color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent)',
     knob: 'var(--vscode-button-foreground)', ring: 'color-mix(in srgb, $G 60%, transparent)' },
   light: { P: EXPECT.light.P, quiet: EXPECT.light.quiet, track: EXPECT.light.hairline, edge: 'transparent', accent: accentOf('light'),
-    fill: `oklab(from ${accentOf('light')} min(l, .66) a b)`,
+    fill: '#c35422',
     mark: 'color-mix(in srgb, oklab(from $QUIET min(l, .5) a b) 40%, transparent)', passed: 'color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent)',
     knob: 'var(--vscode-button-foreground)', ring: 'color-mix(in srgb, $G 60%, transparent)' },
   hc: { P: 'var(--vscode-foreground)', track: 'transparent', edge: 'var(--vscode-contrastBorder)', accent: 'var(--vscode-focusBorder)',

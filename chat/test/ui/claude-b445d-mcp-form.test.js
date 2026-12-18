@@ -49,7 +49,8 @@ test('Send and Decline sit side by side on the left, 8px apart, each at least 91
     assert.ok(b.includes(d), d);
   }
   const p = rule(`${CARD} > .perm-actions > button.primary`);
-  for (const d of ['color: var(--vscode-button-foreground);', 'background: var(--vscode-button-background);']) assert.ok(p.includes(d), d);
+  /* The main button's colours (chat.css), the page's deeper orange with white words on a Claude Code page. */
+  for (const d of ['color: var(--at-main-button-text);', 'background: var(--at-main-button-fill);']) assert.ok(p.includes(d), d);
 });
 
 test('only a form\'s card gets the class: fillMcp returns earlier for a request to open a link, and a settled card loses the rules', () => {

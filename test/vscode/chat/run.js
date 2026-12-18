@@ -82,6 +82,7 @@
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
+ * A new conversation's page keeps what it kept for it across the first reload, its tab opened again under its title (lib/views-first-reload.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -3988,6 +3989,7 @@ async function main() {
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('views-first-reload')) await require('./lib/views-first-reload').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4622,8 +4624,9 @@ async function main() {
        the stand-in claude program (lib/claude-stopped-request.js). */
     if (!real && step('claude-stopped-request')) await require('./lib/claude-stopped-request').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
     /* A Claude Code conversation whose transcript is over 5 MiB opened from it: from its last compaction, the turns
-       before it coming in above the compaction's line once the log is scrolled to its top (lib/claude-older-pages.js). */
-    if (!real && step('claude-older-pages')) await require('./lib/claude-older-pages').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
+       before it coming in above the compaction's line once Show older messages is pressed, the line staying in sight;
+       written under 5 MiB, opened whole; with a corpus, two of its compacted conversations too (lib/claude-older-pages.js). */
+    if (!real && step('claude-older-pages')) await require('./lib/claude-older-pages').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home, corpus });
     /* The same conversation with its compaction inside a turn: the page opens with the rest of that turn's reply alone
        under the compaction's line (lib/claude-older-half.js). */
     if (!real && step('claude-older-half')) await require('./lib/claude-older-half').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
@@ -5176,6 +5179,11 @@ async function main() {
        Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
        program (lib/claude-own-message.js). */
     if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The parts a Claude Code page's own sheets draw in the page's colours, the orange of Agent Tower's icon: a switch
+       that is on, the effort slider's fill, the context ring and a running row's mark in a high contrast theme, the
+       sign-in page's first way in and an MCP form's Send, in a dark, a light and two high contrast themes, on the
+       stand-in claude program (lib/claude-page-colors.js). */
+    if (!real && step('claude-page-colors')) await require('./lib/claude-page-colors').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The room a long message of yours takes under its last words, folded and opened, on a Claude Code, a Codex and an
        OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
        (lib/own-message-fold-room.js). */
@@ -5277,6 +5285,18 @@ async function main() {
     /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
        conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
     if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The subagent filter's pill first of the row's right-hand buttons, before the prompt cache's clock, so that its
+       changing words move no other part of the row, on a Claude Code page on the stand-in claude program and an OpenCode
+       page on the fake backend (lib/claude-subview-first.js). */
+    /* The row under the message box holds still as the mode picker shows another mode, on a Claude Code page on the
+       stand-in claude program and an OpenCode page on the fake backend (lib/claude-row-steady.js). */
+    if (!real && step('claude-row-steady')) await require('./lib/claude-row-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-subview-first')) await require('./lib/claude-subview-first').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* On a corpus, a Claude Code conversation with subagents opened 393 pixels wide and as wide as the editor area: no
+       part of the row under the message box and not the box moves up or down as it opens, the page's frame is shown
+       with its styles in, the agent map's and the filter's pills sit by the spacer, and the filter on a subagent the
+       corpus names moves no other part of the row (lib/claude-corpus-row.js). */
+    if (!real && step('claude-corpus-row')) await require('./lib/claude-corpus-row').run({ page, call, check, shot, until, sleep, corpus, home: p.home, folder: p.folder, root });
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5601,6 +5621,16 @@ async function main() {
        took it up, also with Focus view on and after a window reload, on the stand-in claude program
        (lib/claude-midturn-messages.js). */
     if (!real && step('claude-midturn-messages')) await require('./lib/claude-midturn-messages').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The messages nobody typed that fold to one line, a wake-up's, another conversation's, a notice it passed on and an
+       event, drawn again from the transcript in a dark and a light theme, on the stand-in claude program
+       (lib/claude-wake-line.js). */
+    if (!real && step('claude-wake-line')) await require('./lib/claude-wake-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
+       conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
+    /* The colours of other conversations' senders' marks, in turn from a fixed palette, kept after reloads, in a dark and
+       a light theme, on the stand-in claude program (lib/claude-peer-colors.js). */
+    if (!real && step('claude-peer-colors')) await require('./lib/claude-peer-colors').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    if (!real && step('tower-notice-look')) await require('./lib/tower-notice-look').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5809,6 +5839,12 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
+       line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
+       fake backend (lib/claude-page-steady.js). */
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
