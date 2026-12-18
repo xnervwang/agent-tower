@@ -1221,12 +1221,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         say({ type: 'claudeAlwaysDeliver', ...always });
       }
       /* A turn the program ended for want of a sign-in shows the sign-in page, again after its Cancel; one that ends
-         otherwise takes it away. */
+         otherwise takes it away. Before the page is up only the last turn's outcome is kept: ready() draws the page
+         from it once, so a long history's replay does not read the settings and the account for each turn. */
       if (ev.type === 'turnEnd') {
         signInFailed = ev.reason === 'error' && !!ev.error && ev.error.kind === 'auth';
         signInFailedAt = signInFailed && Number(ev.at) > 0 ? Number(ev.at) : 0;
         if (signInFailed && signInClosed) { signInClosed = false; signInShown = false; }
-        paintSignIn();
+        if (pageUp) paintSignIn();
       }
       if (pageUp && (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage')) postAuto(false);
     },

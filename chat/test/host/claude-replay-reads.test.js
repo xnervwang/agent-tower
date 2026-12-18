@@ -88,3 +88,45 @@ test('after the page is up, each event that may change the line reads the option
   assert.deepEqual(s.autos().map((m) => m.mode), ['default', 'acceptEdits'], 'the line as the page loaded, then once for the new mode');
   s.extras.dispose();
 });
+
+test('a long history replayed before the page is up reads the settings no more often than a short one', () => {
+  const readsFor = (n) => {
+    const vscode = createFakeVscode();
+    let reads = 0;
+    vscode.workspace.getConfiguration = () => { reads++; return { get: () => undefined, inspect: () => undefined, has: () => false }; };
+    vscode.workspace.textDocuments = [];
+    vscode.window.tabGroups = { all: [], close: async () => {} };
+    const panel = createFakePanel();
+    const c = createFakeConversation();
+    Object.assign(c, { engine: 'claude', id: `conv-replay-${n}`, cwd: '/w' });
+    c.sessionChanges = () => ({ count: 0, added: 0, removed: 0, at: 1 });
+    c.readSessionChanges = async () => ({ files: [], added: 0, removed: 0, at: 1 });
+    c.promptCache = () => null;
+    c.autoMode = () => ({ nudge: '', noticeSeen: true, fromDefaultFallback: false, available: 'available' });
+    c.options = () => [{ id: 'mode', value: 'default' }];
+    let chat = null;
+    const extras = X.createClaudeExtras({ vscode, conversation: c, engine: () => null, post: (m) => chat.post(m), title: () => 'Long work', active: () => true,
+      modeLineFile: path.join(ROOT, 'no-such-dir', 'mode-lines.json') });
+    chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: c, listModels: async () => [], respond() {}, claudeExtras: extras });
+    const before = reads;
+    chat.replay(turns(n));
+    const during = reads - before;
+    extras.dispose();
+    return during;
+  };
+  assert.equal(readsFor(200), readsFor(10), 'the 200 turnEnd events of a long replay read the settings as often as 10 do');
+});
+
+test('a sign-in failure in the last replayed turn shows the sign-in page once the page is up', () => {
+  const s = setup();
+  const failed = turns(3);
+  failed[failed.length - 1] = { ...failed[failed.length - 1], reason: 'error', error: { kind: 'auth', message: 'Invalid API key' } };
+  s.chat.replay(failed);
+  assert.equal(s.panel.posted.filter((m) => m.type === 'claudeSignIn').length, 0, 'nothing about signing in before the page is up');
+  s.chat.onMessage({ type: 'claudeReady' });
+  const signIns = s.panel.posted.filter((m) => m.type === 'claudeSignIn');
+  assert.equal(signIns.length, 1, 'one sign-in page once the page is up');
+  assert.equal(signIns[0].needed, true);
+  assert.equal(signIns[0].failed, true, 'it says the last turn failed for want of a sign-in');
+  s.extras.dispose();
+});
