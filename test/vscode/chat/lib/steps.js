@@ -395,6 +395,7 @@ const NEEDS = {
   'claude-ask-room': [],
   'claude-call-marks': [],
   'claude-own-message': [],
+  'claude-page-colors': [],
   'own-message-fold-room': [],
   'claude-ring-empty': [],
   'claude-reply-prose': [],

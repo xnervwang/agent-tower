@@ -5177,6 +5177,11 @@ async function main() {
        Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
        program (lib/claude-own-message.js). */
     if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The parts a Claude Code page's own sheets draw in the page's colours, the orange of Agent Tower's icon: a switch
+       that is on, the effort slider's fill, the context ring and a running row's mark in a high contrast theme, the
+       sign-in page's first way in and an MCP form's Send, in a dark, a light and two high contrast themes, on the
+       stand-in claude program (lib/claude-page-colors.js). */
+    if (!real && step('claude-page-colors')) await require('./lib/claude-page-colors').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The room a long message of yours takes under its last words, folded and opened, on a Claude Code, a Codex and an
        OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
        (lib/own-message-fold-room.js). */
