@@ -55,12 +55,10 @@ const THEME_NAMES = { dark: 'Dark Modern', light: 'Light Modern', hc: 'Default H
 const LOOK_WIDTH = 392;
 const LOOK_SLACK = 4;
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
-/* Claude's orange and its clay, as the panel writes them (--app-claude-orange, --app-claude-clay-button-orange). */
 /* A Claude Code page's orange, the extension icon's, and its deeper orange in a light theme; in high contrast its ring
-   is still drawn in Claude's own orange (claude-composer-footer.css). */
+   is drawn in that orange too, written out there (claude-composer-footer.css --ring-mark). */
 const ORANGE = [255, 138, 91];
 const CLAY = [195, 84, 34];
-const CLAUDE_HC_RING = [217, 119, 87];
 /* OpenCode's blue, the bottom right block of Agent Tower's mark, and the deeper blue a light theme takes. */
 const OC_BLUE = [90, 169, 255];
 const OC_DEEP = [42, 120, 204];
@@ -218,7 +216,7 @@ function ringWant(v, r, which, agent) {
   /* The faint light that lifts a middling dark page: white at an alpha from the page's lightness. */
   const L = oklab(r.page)[0];
   const lift = clamp(0, (L - 0.245) * 8, 0.3) * clamp(0, (0.6 - L) * 20, 1);
-  const brand = which === 'hc' && agent === 'claude' ? CLAUDE_HC_RING : brandOf(agent, which) || accent;
+  const brand = brandOf(agent, which) || accent;
   /* Half the brand into the light, as sRGB mixes a colour with a see-through one, made opaque. */
   const mark = which === 'hc' ? brand : brand.map((c) => Math.round((0.5 * c + 0.5 * lift * 255) / (0.5 + 0.5 * lift)));
   return which === 'hc' ? { track: v.contrast, alpha: 255, trackWidth: '0.75px', fill: mark } : { track: primary, alpha: Math.round(0.16 * 255), trackWidth: '1.75px', fill: mark };
