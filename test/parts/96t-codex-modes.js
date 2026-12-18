@@ -215,6 +215,29 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
+  /* Two windows that each run their own engine (agentTower.chat.runInBackground off) on one storage folder: the mode and
+     the memory switches picked in one are what the other's next new conversation starts with, without a reload. */
+  await section('the mode and memory switches picked in another window', async () => {
+    const storageDir = tmp('codex-modes-two-windows');
+    const keys = (params) => [params.permissions, params.approvalPolicy, params.approvalsReviewer];
+    const one = engineWith({ storageDir });
+    const two = engineWith({ storageDir });
+    try {
+      const first = await two.createSession('/w', { model: 'codex/gpt-test' });
+      eq(keys(sent('thread/start').pop() || {}), [':workspace', 'on-request', 'user'], 'the second window starts in Ask for approval');
+      first.dispose();
+      const conv = await one.createSession('/w', { model: 'codex/gpt-test' });
+      await conv.setOption('mode', 'full-access');
+      await conv.setMemories({ useMemories: false });
+      conv.dispose();
+      const next = await two.createSession('/w', { model: 'codex/gpt-test' });
+      const start = sent('thread/start').pop() || {};
+      eq([keys(start), (start.config || {})['memories.use_memories'], (start.config || {})['memories.generate_memories']],
+        [[':danger-full-access', 'never', 'user'], false, true], 'the second window\'s next new conversation starts with the mode and the memory switch the first window picked');
+      next.dispose();
+    } finally { await one.dispose(); await two.dispose(); }
+  });
+
   await section('plan mode', async () => {
     const collabOf = (conv) => conv.options().find((o) => o.id === 'collaborationMode');
     const mask = (mode) => ({ mode, settings: { model: 'gpt-test', reasoning_effort: 'medium', developer_instructions: null } });

@@ -201,7 +201,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 
 ## Permissions and approvals
 
-Use the approval mode menu under the message box to choose how much Codex can do before it asks you. Press Shift+Tab in the message box to move to the next mode.
+Use the approval mode menu under the message box to choose how much Codex can do before it asks you. Press Shift+Tab in the message box to move to the next mode. The mode you choose last is the one new Codex conversations start in, in every VS Code window.
 
 ![The approval mode menu: Ask for approval, Approve for me (checked) and Full access, each with its description.](../images/shots/codex-permissions.png)
 

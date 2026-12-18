@@ -122,6 +122,11 @@ function listFilesStamp(home) {
   if (!names.length) return '';
   return names.map((n) => { try { const st = fs.statSync(path.join(home, n)); return `${n}:${st.mtimeMs}:${st.size}`; } catch (_) { return `${n}:gone`; } }).join('|');
 }
+/* The modification time and size of file `f`, as one string; '' when there is none. */
+function stampOf(f) {
+  if (!f) return '';
+  try { const st = fs.statSync(f); return `${st.mtimeMs}:${st.size}`; } catch (_) { return ''; }
+}
 /* A channel's app-server is stopped once no conversation of that channel is open and nothing but background reads
    (listSessions with opts.background, the conversation host's own parts, and the engine's own scans) has used it for
    this long: a conversation host no window is attached to then has no program left running for Codex, and can end. */
@@ -643,11 +648,16 @@ function createEngine(ctx = {}) {
   const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null, approvalsReviewer: r.approvalsReviewer || 'user',
     ...(r.activePermissionProfile && r.activePermissionProfile.id ? { profile: String(r.activePermissionProfile.id) } : {}) } : null);
   /* The approval mode picked last on this machine, in any conversation, or '': Codex's composer starts new conversations
-     in it and shows it in place of an open conversation's own (conversation.js keptOver). */
+     in it and shows it in place of an open conversation's own (conversation.js keptOver). A window that runs its own
+     engine (agentTower.chat.runInBackground off) shares the file with the others, so what it read is read again once
+     the file is not as it was then (stampOf). */
   const modeFile = ctx.storageDir ? path.join(ctx.storageDir, MODE_FILE) : '';
   let keptMode = null;
+  let modeStamp = '';
   const readMode = () => {
-    if (keptMode !== null) return keptMode;
+    const stamp = stampOf(modeFile);
+    if (keptMode !== null && stamp === modeStamp) return keptMode;
+    modeStamp = stamp;
     keptMode = '';
     try { const d = JSON.parse(fs.readFileSync(modeFile, 'utf8')); if (d && MODE_SETTINGS[d.mode]) keptMode = d.mode; } catch (_) { /* none kept */ }
     return keptMode;
@@ -658,6 +668,7 @@ function createEngine(ctx = {}) {
     for (const c of open.values()) if (c && typeof c._keptModeChanged === 'function') { try { c._keptModeChanged(); } catch (e) { log(`the mode of ${c.id}: ${e.message}`); } }
     if (!modeFile) return;
     try { fs.mkdirSync(path.dirname(modeFile), { recursive: true }); fs.writeFileSync(modeFile, JSON.stringify({ mode: m })); } catch (e) { log(`the mode for new conversations could not be kept: ${e.message}`); }
+    modeStamp = stampOf(modeFile);
   };
   /*
    * The approval settings a new conversation in `cwd` starts with, as Codex's panel picks them: the mode picked last;
@@ -686,8 +697,12 @@ function createEngine(ctx = {}) {
   /* The memory switches picked last for a new conversation ({ useMemories, generateMemories }), or null. */
   const memoryFile = ctx.storageDir ? path.join(ctx.storageDir, MEMORY_FILE) : '';
   let keptMemories;
+  let memoryStamp = '';
+  /* Read again once the file is not as it was, as the approval mode is. */
   const readMemories = () => {
-    if (keptMemories !== undefined) return keptMemories;
+    const stamp = stampOf(memoryFile);
+    if (keptMemories !== undefined && stamp === memoryStamp) return keptMemories;
+    memoryStamp = stamp;
     keptMemories = null;
     try {
       const d = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
@@ -700,6 +715,7 @@ function createEngine(ctx = {}) {
     keptMemories = { useMemories: m.useMemories, generateMemories: m.generateMemories };
     if (!memoryFile) return;
     try { fs.mkdirSync(path.dirname(memoryFile), { recursive: true }); fs.writeFileSync(memoryFile, JSON.stringify(keptMemories)); } catch (e) { log(`the memory switches for new conversations could not be kept: ${e.message}`); }
+    memoryStamp = stampOf(memoryFile);
   };
   /* config.toml's memories table, as Codex's page reads it: each switch on unless set off. */
   const memoriesOfConfig = (config) => {
