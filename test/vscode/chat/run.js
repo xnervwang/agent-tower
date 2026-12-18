@@ -5386,6 +5386,9 @@ async function main() {
        the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
     if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
     if (!real && step('opencode-steady')) await require('./lib/opencode-steady').run({ page, call, check, shot, until, sleep });
+    /* How an OpenCode page draws each kind of item: your messages and their cards, calls of every kind, requests,
+       questions, errors, quiet turns, compactions and the model in the figures, live and opened again (lib/opencode-items.js). */
+    if (!real && step('opencode-items')) await require('./lib/opencode-items').run({ page, call, check, shot, until, sleep });
     /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
        which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
     if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });
