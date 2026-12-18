@@ -189,7 +189,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   const frontTab = async () => (await tabs()).find((t) => t.active) || null;
   const frontIs = (label) => until(async () => { const t = await frontTab(); return t && t.label === label && t; }, 15000, 300);
   const focused = () => call('return vscode.window.state.focused === true;');
-  const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
+  const SRC = 'const ext = vscode.extensions.getExtension("standin.window-test-source"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
   /* Agent Tower's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
      OpenCode source's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
@@ -4866,9 +4866,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const said = await until(() => {
       const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Tower\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
       const text = f ? fs.readFileSync(f, 'utf8') : '';
-      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from xnervwang\.codex-plus/.test(text) && text;
+      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from standin\.window-test-source/.test(text) && text;
     }, 10000, 300);
-    check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: xnervwang\.codex-plus 0\.0\.1 \(protocol 1\)/.test(said)
+    check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: standin\.window-test-source 0\.0\.1 \(protocol 1\)/.test(said)
       && /Token mode: All features \(agentTower\.tokenMode\)/.test(said) && said.includes(`plans in ${profile.plans}`),
     'Show Status writes the version, trust, the extensions using it, the token mode and each agent with its plans folder to the Agent Tower output', said && said.split('\n').filter((l) => /^(Agent Tower|Workspace|Extensions|Token|Source|In front|Answers)/.test(l)));
     const shown = await until(() => page.evaluate(() => { const o = document.querySelector('.part.panel .output-view, .part.panel [id="workbench.panel.output"]'); return !!o && !!o.offsetParent; }), 10000, 300);
@@ -5639,7 +5639,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       pack(CORE, { displayName: 'Earlier Core', contributes: {
         viewsContainers: { activitybar: [{ id: 'earlierCoreSessions', title: 'Earlier Core - Conversations', icon: 'images/sessions.svg' }] },
         views: { earlierCoreSessions: [{ id: 'earlierCore.sessions', name: 'Conversations' }] } } }, { 'images/sessions.svg': OLD_ICON }),
-      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE] }),
+      /* A full release, which contributes more than its settings; the last releases keep only those (src/old-extensions.js). */
+      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE], contributes: { commands: [{ command: 'earlierClaude.open', title: 'Open' }] } }),
     ];
     check(files.every((f) => f.endsWith('.vsix') && fs.existsSync(f)), 'two stand-ins are packed, under the id of the core Agent Tower replaces and of a feature extension that depends on it', files);
     if (!files.every((f) => f.endsWith('.vsix'))) return;
@@ -5708,6 +5709,35 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }
   });
 
+  /* A stand-in extension `id` with the manifest fields `pkg` and the files `extra` (path in the extension -> text), packed
+     into <dir>/<id>-1.0.0.vsix. Returns the file, or the packer's exit status and what it said. */
+  const packStandIn = (dir, id, pkg, extra = {}) => {
+    const cp = require('child_process');
+    const makeManifest = require(path.join(__dirname, '..', '..', 'shared', 'build', 'make-manifest.js'));
+    const py = process.platform === 'win32' ? 'python' : 'python3';
+    const [publisher, name] = id.split('.');
+    const stage = path.join(dir, id);
+    fs.mkdirSync(path.join(stage, 'extension'), { recursive: true });
+    const all = { 'package.json': JSON.stringify(Object.assign({ name, publisher, version: '1.0.0', description: 'A stand-in of a window test.',
+      engines: { vscode: '^1.80.0' } }, pkg), null, 2), 'README.md': '# Stand-in\n', 'LICENSE.txt': 'For a window test only.\n', ...extra };
+    for (const [rel, text] of Object.entries(all)) {
+      fs.mkdirSync(path.dirname(path.join(stage, 'extension', rel)), { recursive: true });
+      fs.writeFileSync(path.join(stage, 'extension', rel), text);
+    }
+    makeManifest.write(stage);
+    const file = path.join(dir, `${id}-1.0.0.vsix`);
+    const r = cp.spawnSync(py, ['-I', '-c', [
+      'import os, sys, zipfile',
+      'stage, dst = sys.argv[1:3]',
+      'with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:',
+      '    for top, dirs, names in os.walk(stage):',
+      '        for n in names:',
+      '            p = os.path.join(top, n)',
+      '            z.write(p, os.path.relpath(p, stage).replace(os.sep, "/"))',
+    ].join('\n'), stage, file], { encoding: 'utf8' });
+    return r.status === 0 ? file : `${r.status} ${(r.stderr || '').slice(0, 300)}`;
+  };
+
   /* The switch (src/switchover/): a home folder with the data the replaced extensions keep, two of them installed (the
      same stand-ins as above) and a stand-in for Remote - SSH that declares remote.SSH.defaultExtensions, which the user
      settings list one of them in. The window started before any of it was there, so it is reloaded: Agent Tower then
@@ -5719,32 +5749,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const { IDS } = require(path.join(__dirname, '..', '..', 'src', 'old-extensions.js'));
     const CORE = IDS[IDS.length - 1], FEATURE = IDS[0], SSH = 'switchover-test.remote-ssh-settings';
     const cp = require('child_process');
-    const makeManifest = require(path.join(__dirname, '..', '..', 'shared', 'build', 'make-manifest.js'));
     const dir = path.join(out, 'switchover');
-    const py = process.platform === 'win32' ? 'python' : 'python3';
-    const pack = (id, pkg) => {
-      const [publisher, name] = id.split('.');
-      const stage = path.join(dir, id);
-      fs.mkdirSync(path.join(stage, 'extension'), { recursive: true });
-      const all = { 'package.json': JSON.stringify(Object.assign({ name, publisher, version: '1.0.0', description: 'A stand-in of a window test.',
-        engines: { vscode: '^1.80.0' } }, pkg), null, 2), 'README.md': '# Stand-in\n', 'LICENSE.txt': 'For a window test only.\n' };
-      for (const [rel, text] of Object.entries(all)) fs.writeFileSync(path.join(stage, 'extension', rel), text);
-      makeManifest.write(stage);
-      const file = path.join(dir, `${id}-1.0.0.vsix`);
-      const r = cp.spawnSync(py, ['-I', '-c', [
-        'import os, sys, zipfile',
-        'stage, dst = sys.argv[1:3]',
-        'with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:',
-        '    for top, dirs, names in os.walk(stage):',
-        '        for n in names:',
-        '            p = os.path.join(top, n)',
-        '            z.write(p, os.path.relpath(p, stage).replace(os.sep, "/"))',
-      ].join('\n'), stage, file], { encoding: 'utf8' });
-      return r.status === 0 ? file : `${r.status} ${(r.stderr || '').slice(0, 300)}`;
-    };
+    const pack = (id, pkg) => packStandIn(dir, id, pkg);
     const files = [
-      pack(CORE, { displayName: 'Earlier Core' }),
-      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE] }),
+      /* Full releases, which contribute more than their settings. */
+      pack(CORE, { displayName: 'Earlier Core', contributes: { commands: [{ command: 'earlierCore.open', title: 'Open' }] } }),
+      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE], contributes: { commands: [{ command: 'earlierClaude.open', title: 'Open' }] } }),
       pack(SSH, { displayName: 'Remote SSH Settings Stand-in', extensionKind: ['ui'], contributes: { configuration: { properties: {
         'remote.SSH.defaultExtensions': { type: 'array', items: { type: 'string' }, default: [], scope: 'application', description: 'A stand-in of Remote - SSH\'s setting.' } } } } }),
     ];
@@ -5857,6 +5867,265 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       delete s['remote.SSH.defaultExtensions'];
       fs.writeFileSync(settingsFile, JSON.stringify(s, null, 2));
       if (still.length || !reloaded) await reloadHere().catch(() => {});
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* After the switch (src/switchover/official.js): stand-ins for the Claude Code and Codex extensions, with the activity
+     bar container, view and editor title commands the real ones contribute, are installed into the window the switch
+     left. The next window says once how to hide Claude Code's icon and the two buttons, which VS Code lets only the user
+     do. The step does what the notice says, through the menus it names; after a reload they stay hidden and nothing
+     more is said. */
+  await step('switchover-hide-official', async () => {
+    needs('switchover');
+    const cp = require('child_process');
+    const official = require(path.join(__dirname, '..', '..', 'src', 'switchover', 'official.js'));
+    const CLAUDE = official.CLAUDE_ID, CODEX = official.CODEX_ID;
+    const dir = path.join(out, 'switchover-hide');
+    const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#c96442"/></svg>\n';
+    const files = [
+      packStandIn(dir, CLAUDE, { displayName: 'Claude Code', contributes: {
+        viewsContainers: { activitybar: [{ id: 'claude-sessions-sidebar', title: 'Claude Code', icon: 'resources/claude.svg' }] },
+        views: { 'claude-sessions-sidebar': [{ id: 'claudeVSCodeSessionsList', name: 'Sessions' }] },
+        commands: [{ command: 'claude-vscode.editor.openLast', title: 'Claude Code: Open', icon: '$(sparkle)' }],
+        menus: { 'editor/title': [{ command: 'claude-vscode.editor.openLast', group: 'navigation' }] } } }, { 'resources/claude.svg': ICON }),
+      packStandIn(dir, CODEX, { displayName: 'Codex', contributes: {
+        commands: [{ command: 'chatgpt.openSidebar', title: 'Open Codex Sidebar', icon: '$(hubot)' }],
+        menus: { 'editor/title': [{ command: 'chatgpt.openSidebar', group: 'navigation' }] } } }),
+    ];
+    check(files.every((f) => f.endsWith('.vsix') && fs.existsSync(f)), 'the stand-ins of Claude Code and Codex are packed', files);
+    if (!files.every((f) => f.endsWith('.vsix'))) return;
+    const listedIds = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).map((e) => e.identifier && String(e.identifier.id).toLowerCase()).filter(Boolean); } catch (_) { return []; } };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const MESSAGE = official.wording({ claude: true, codex: true });
+    const HOW = 'you can hide what opens them';
+    const bar = () => page.evaluate(() => [...document.querySelectorAll('.part.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || ''));
+    const buttons = () => page.evaluate(() => {
+      const t = document.querySelector('.editor-group-container.active .title .editor-actions');
+      return t ? [...t.querySelectorAll('.action-item .action-label')].map((a) => a.getAttribute('aria-label') || a.title || '') : [];
+    });
+    const hasIcon = (l) => l.some((x) => /^Claude Code\b/.test(x));
+    const hasClaude = (l) => l.some((x) => /^Claude Code: Open\b/.test(x));
+    const hasCodex = (l) => l.some((x) => /^Open Codex Sidebar\b/.test(x));
+    /* The labels of the right-click menu on screen, and a click on the one that reads `label`. */
+    const menu = () => until(() => page.evaluate(() => {
+      const m = document.querySelector('.context-view .monaco-menu');
+      return m ? [...m.querySelectorAll('.action-item .action-label')].map((a) => (a.textContent || '').trim()).filter(Boolean) : null;
+    }), 5000, 200);
+    /* A right-click menu that stays open covers the window and takes the next click, so a choice waits for it to close. */
+    const closed = async () => {
+      if (await until(() => page.evaluate(() => !document.querySelector('.context-view .monaco-menu')), 5000, 200)) return true;
+      await page.keyboard.press('Escape');
+      return !!await until(() => page.evaluate(() => !document.querySelector('.context-view .monaco-menu')), 3000, 200);
+    };
+    /* A menu just opened takes no click for a moment, so the choice waits half a second, as a person's would. Resolves
+       to whether the item was there and the menu then closed. */
+    const choose = async (label) => {
+      await sleep(500);
+      let found = false;
+      for (const li of await page.$$('.context-view .monaco-menu .action-item')) {
+        const text = await li.evaluate((e) => ((e.querySelector('.action-label') || {}).textContent || '').trim()).catch(() => '');
+        if (text === label) { found = true; await li.click({ timeout: 10000 }); break; }
+      }
+      return (await closed()) && found;
+    };
+    /* Right-clicks the button at the top right of the editor whose name starts with `name`; false when there is none. */
+    const rightClickButton = async (name) => {
+      for (const a of await page.$$('.editor-group-container.active .title .editor-actions .action-item .action-label')) {
+        const label = await a.evaluate((e) => e.getAttribute('aria-label') || e.title || '').catch(() => '');
+        if (label.startsWith(name)) { await a.click({ button: 'right', timeout: 10000 }); return true; }
+      }
+      return false;
+    };
+    await exec('notifications.clearAll');
+    try {
+      const put = [];
+      for (const f of files) put.push(await call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return "";', f, 300000).catch((e) => String(e.message || e)));
+      const there = await until(() => [CLAUDE, CODEX].every((id) => listedIds().includes(id)), 30000, 300);
+      check(put.every((x) => !x) && !!there, 'the two stand-ins are installed from the window', { put, listed: listedIds() });
+      await sleep(1500);
+      await exec('notifications.clearAll');
+      check(!!await reloadHere(), 'the window reloads with them installed');
+      await openNotes();
+      const told = await toastWith(HOW, 60000);
+      check(!!told && told.text.replace(STAMP, '') === MESSAGE && sameList(told.buttons, [official.MORE]) && STAMP.test(told.text),
+        'after the reload one notice, starting with the time, says how to hide Claude Code\'s icon and both buttons, with Learn More', told || await toasts());
+      const shown = await until(async () => { const b = await bar(), t = await buttons(); return hasIcon(b) && hasClaude(t) && hasCodex(t) ? { b, t } : null; }, 20000, 300);
+      check(!!shown, 'Claude Code\'s icon is in the activity bar and both buttons at the top right of the editor', shown || { bar: await bar(), buttons: await buttons() });
+      await look('switchover-hide-official', { toasts: true, expect: `An information notification at the bottom right that starts with a time in brackets and says "${MESSAGE}", `
+        + 'with one button, Learn More. In the activity bar on the left, below the other icons, a plain round icon, the Claude Code stand-in\'s; at the top right of notes.txt\'s tab row, '
+        + 'a sparkle and a robot icon before the split editor and "..." buttons. No text cut off.' }, toastLoc(HOW));
+      if (!told || !shown) return;
+      await exec('notifications.clearAll');
+      /* What the notice says, by hand. */
+      await page.locator('.part.activitybar .action-item .action-label[aria-label^="Claude Code"]').first().click({ button: 'right' });
+      const iconMenu = await menu();
+      check(!!iconMenu && iconMenu.includes('Hide \'Claude Code\''), 'right-clicking Claude Code\'s icon gives Hide \'Claude Code\', as the notice says', iconMenu);
+      const iconClosed = iconMenu ? await choose('Hide \'Claude Code\'') : await closed();
+      const iconGone = await until(async () => !hasIcon(await bar()), 5000, 200);
+      check(iconClosed && !!iconGone, 'and choosing it takes the icon out of the activity bar', { closed: iconClosed, bar: await bar() });
+      const hidden = [];
+      for (const name of ['Claude Code: Open', 'Open Codex Sidebar']) {
+        await page.mouse.move(5, 5);
+        const clicked = await rightClickButton(name).catch((e) => String(e.message || e).split('\n')[0]);
+        const m = clicked === true ? await menu() : null;
+        const done = m && m.includes(`Hide '${name}'`) ? await choose(`Hide '${name}'`) : await closed();
+        hidden.push({ name, clicked, menu: m, closed: done });
+      }
+      check(hidden.every((h) => h.clicked === true && !!h.menu && h.menu.includes(`Hide '${h.name}'`) && h.closed), 'right-clicking each button gives a Hide item that names it', hidden);
+      await page.mouse.move(5, 5);
+      const gone = await until(async () => { const b = await bar(), t = await buttons(); return !hasIcon(b) && !hasClaude(t) && !hasCodex(t) ? { b, t } : null; }, 10000, 300);
+      check(!!gone, 'and the icon and both buttons are gone', gone || { bar: await bar(), buttons: await buttons() });
+      await look('switchover-hidden-by-hand', { expect: 'The window without the plain round icon of the Claude Code stand-in in the activity bar, and without the sparkle '
+        + 'and robot buttons at the top right of notes.txt\'s tab row, where Agent Tower\'s own button, the split editor and "..." buttons remain. No notification.' });
+      check(!!await reloadHere(), 'the window reloads');
+      await openNotes();
+      const quiet = await noToast(HOW, 15000);
+      const still = { bar: await bar(), buttons: await buttons() };
+      check(quiet && !hasIcon(still.bar) && !hasClaude(still.buttons) && !hasCodex(still.buttons), 'after the reload they stay hidden and nothing more is said', { quiet, ...still, toasts: await toasts() });
+    } finally {
+      await exec('menu.resetHiddenStates').catch(() => {});
+      const still = [CLAUDE, CODEX].filter((id) => listedIds().includes(id));
+      if (still.length) {
+        const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
+        const cliEnv = Object.assign({}, env);
+        delete cliEnv.VSCODE_IPC_HOOK_CLI;
+        const shell = process.platform === 'win32';
+        for (const id of still) {
+          const argv = ['--uninstall-extension', id, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`];
+          cp.spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((a) => `"${a}"`) : argv, { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
+        }
+        await reloadHere().catch(() => {});
+      }
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* The old extensions uninstalled before Agent Tower's first gather, with their data left and a key binding of an Agent
+     Plus command in the user's keybindings.json (src/switchover/): after a reload the gather brings the data over and
+     renames the binding to Agent Tower's command, and one notice with no buttons says what came over, that one keyboard
+     shortcut changed and where the backup is; the next reload says nothing. */
+  await step('switchover-gone', async () => {
+    needs('switchover');
+    const H = profile.home;
+    const sid = '00000000-1111-4222-8333-0000000000f1';
+    const record = path.join(H, '.agent-tower', 'switchover.json');
+    const keysFile = path.join(profile.user, 'User', 'keybindings.json');
+    const put = (file, body) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body)); };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const keysBefore = fs.existsSync(keysFile) ? fs.readFileSync(keysFile, 'utf8') : null;
+    try { fs.unlinkSync(record); } catch (_) { /* not written */ }
+    const ccp = path.join(H, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-plus');
+    put(path.join(ccp, 'data-folder.json'), {});
+    put(path.join(ccp, `${sid}.json`), { rows: [{ id: 'r1', title: 'A plan left behind' }] });
+    put(keysFile, '// mine\n[\n  { "key": "ctrl+alt+shift+f9", "command": "agentPlus.showConversations" }\n]\n');
+    const MOVED = 'Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 1 Claude Code conversation. '
+      + 'It also changed 1 keyboard shortcut in keybindings.json from Agent Plus\'s commands to Agent Tower\'s. A backup of everything as it was is in ';
+    await exec('notifications.clearAll');
+    try {
+      check(!!await reloadHere(), 'the window reloads with their data left and none of them installed');
+      const said = await toastWith('Agent Tower has copied over', 90000);
+      check(!!said && said.text.replace(STAMP, '').startsWith(MOVED) && /\.agent-tower-migration[\\/]\d{4}-/.test(said.text) && sameList(said.buttons, []) && STAMP.test(said.text),
+        'one notice starting with the time says what came over, that one keyboard shortcut changed and where the backup is, with no buttons', said || await toasts());
+      const keys = fs.readFileSync(keysFile, 'utf8');
+      check(/"agentTower\.showConversations"/.test(keys) && !/agentPlus\./.test(keys) && keys.startsWith('// mine'),
+        'the binding names Agent Tower\'s command now, the comment kept', keys);
+      const rec = (() => { try { return JSON.parse(fs.readFileSync(record, 'utf8')); } catch (_) { return null; } })();
+      check(!!rec && !!rec.done && !!rec.told && !!rec.keys && !rec.answer, 'the record is done, notes that it said so and looked at the key bindings, and keeps no answer', rec);
+      await look('switchover-gone-notice', { toasts: true, expect: `An information notification at the bottom right that starts with a time in brackets and says "${MOVED}`
+        + '<a folder under .agent-tower-migration>." with no buttons. No text cut off.' }, toastLoc('Agent Tower has copied over'));
+      await exec('notifications.clearAll');
+      check(!!await reloadHere(), 'the window reloads again');
+      check(await noToast('Agent Tower has copied over', 15000), 'and nothing more is said about it', await toasts());
+    } finally {
+      if (keysBefore === null) { try { fs.unlinkSync(keysFile); } catch (_) { /* gone */ } } else put(keysFile, keysBefore);
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* The keys Agent Tower binds as the Claude Code extension does (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), with a
+     stand-in of the Claude Code extension that binds the same key in an editor: which command VS Code runs for the key
+     pressed in an editor, read from VS Code's own keyboard shortcuts troubleshooting log (Developer: Toggle Keyboard
+     Shortcuts Troubleshooting writes each dispatch to the window's log), first with Agent Tower alone and then beside
+     the stand-in. The key is Agent Tower's when the command run is agentTower.chat.focusInput both times. */
+  await step('official-keys', async () => {
+    needs('first-start');
+    const cp = require('child_process');
+    const CLAUDE = 'anthropic.claude-code';
+    const dir = path.join(out, 'official-keys');
+    const file = packStandIn(dir, CLAUDE, { displayName: 'Claude Code', contributes: {
+      commands: [{ command: 'claude-vscode.focus', title: 'Claude Code: Focus' }],
+      keybindings: [{ command: 'claude-vscode.focus', key: 'cmd+escape', mac: 'cmd+escape', win: 'alt+y', linux: 'ctrl+escape', when: '!config.claudeCode.useTerminal && editorTextFocus' }] } });
+    check(file.endsWith('.vsix') && fs.existsSync(file), 'a stand-in of the Claude Code extension with its Ctrl+Esc in an editor is packed', file);
+    if (!file.endsWith('.vsix')) return;
+    const listedIds = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).map((e) => e.identifier && String(e.identifier.id).toLowerCase()).filter(Boolean); } catch (_) { return []; } };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const KEY = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
+    /* The commands the keyboard shortcuts troubleshooting log says were invoked, in every window log of the profile. */
+    const invoked = () => {
+      const out2 = [];
+      const walk = (d) => { let n = []; try { n = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; } for (const e2 of n) { const p = path.join(d, e2.name); if (e2.isDirectory()) walk(p); else if (/^(renderer|window)\d*\.log$/.test(e2.name)) out2.push(p); } };
+      walk(path.join(profile.user, 'logs'));
+      const lines = [];
+      for (const f2 of out2) { let text = ''; try { text = fs.readFileSync(f2, 'utf8'); } catch (_) { continue; } for (const m of text.matchAll(/Invoking command ([\w.-]*[\w-])/g)) lines.push(m[1]); }
+      return lines;
+    };
+    /* Presses the key in notes.txt with the troubleshooting log on; resolves the command it ran ('' for none). */
+    const press = async () => {
+      await exec('workbench.action.closeAllEditors');
+      await openNotes();
+      await sleep(1000);
+      await page.locator('.monaco-editor .view-lines').first().click();
+      await exec('workbench.action.toggleKeybindingsLog');
+      await sleep(500);
+      await page.locator('.monaco-editor .view-lines').first().click();
+      const before = invoked().length;
+      await page.keyboard.press(KEY);
+      const got = await until(() => { const l = invoked(); return l.length > before ? l.slice(before) : null; }, 10000, 300) || [];
+      await exec('workbench.action.toggleKeybindingsLog').catch(() => {});
+      return got.find((c) => c !== 'workbench.action.toggleKeybindingsLog') || '';
+    };
+    await exec('notifications.clearAll');
+    try {
+      const alone = await press();
+      check(alone === 'agentTower.chat.focusInput', `with Agent Tower alone, ${KEY} in an editor runs agentTower.chat.focusInput`, { alone, all: invoked().slice(-5) });
+      const put = await call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return "";', file, 300000).catch((e) => String(e.message || e));
+      const there = await until(() => listedIds().includes(CLAUDE), 30000, 300);
+      check(!put && !!there, 'the stand-in is installed from the window', { put, listed: listedIds() });
+      check(!!await reloadHere(), 'the window reloads with it installed');
+      const beside = await press();
+      check(beside === 'agentTower.chat.focusInput', `beside the stand-in of the Claude Code extension, ${KEY} in an editor is still Agent Tower's: it runs agentTower.chat.focusInput, not claude-vscode.focus`,
+        { beside, all: invoked().slice(-5) });
+      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt beside the stand-in of the Claude Code extension. No error notification.` });
+    } finally {
+      if (listedIds().includes(CLAUDE)) {
+        const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
+        const cliEnv = Object.assign({}, env);
+        delete cliEnv.VSCODE_IPC_HOOK_CLI;
+        const shell = process.platform === 'win32';
+        const argv = ['--uninstall-extension', CLAUDE, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`];
+        cp.spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((x) => `"${x}"`) : argv, { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
+        await reloadHere().catch(() => {});
+      }
+      await exec('workbench.action.closeAllEditors').catch(() => {});
       await exec('notifications.clearAll').catch(() => {});
     }
   });

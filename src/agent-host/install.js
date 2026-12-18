@@ -29,6 +29,10 @@ const COPIED = Object.freeze([
   'src/token-mode.js',
   /* Whether a conversation took a message handed to it (host.js hand). */
   'src/delivery-receipt.js',
+  /* The extensions Agent Tower replaces, whose copies of the work plan plugin no extension keeps
+     (src/engines/codex/plugin-strays.js kept), and the list of names it requires. */
+  'src/old-extensions.js',
+  'src/dependents.js',
   'chat/src/opencode',
   'chat/src/workplan',
   'chat/src/shared',

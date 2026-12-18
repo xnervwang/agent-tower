@@ -119,7 +119,7 @@ While a turn is running or the conversation is at a permission prompt, a blue li
 
 Agent Tower conversations keep a brief only while the work plan is on. Set the [token mode](token-costs.md#choose-a-token-mode) to **All features**, or choose **Custom** and turn on `agentTower.chat.conversationBrief`. Writing the summary and status [costs tokens](token-costs.md).
 
-You won't see a brief for a [Codex](codex.md) conversation if another extension's copy of the work plan plugin keeps that conversation's plans.
+You won't see a brief for a [Codex](codex.md) conversation while Codex loads another extension's copy of the work plan plugin instead of Agent Tower's.
 
 ![A conversation's brief in the Answer view, with its summary and where it stands](../images/shots/brief.png)
 

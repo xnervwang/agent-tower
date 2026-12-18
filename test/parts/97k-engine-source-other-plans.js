@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The plans of Claude Code and Codex conversations while another extension's copy of the work plan plugin keeps them
- * in Agent Tower's place: the window's pass finds that copy (chat/src/host/claude-work-plan.js and codex-work-plan.js
- * plansFrom), the chat pages' sources point planPath() into its data folder and name it in planReadDirs()
+ * in Agent Tower's place, as when this copy is not loaded and that one is: the window's pass finds that copy
+ * (chat/src/host/claude-work-plan.js and codex-work-plan.js plansFrom), the chat pages' sources point planPath() into its data folder and name it in planReadDirs()
  * (chat/src/host/engine-source.js), and the core draws the plan from there in the plan summary, the Work plan view and
  * the questions, watching that folder. Nothing is written in that folder, a plan there this build cannot read gives no
  * summary and throws nothing, and once the other copy goes the plans are read from this copy's folder again.
@@ -40,16 +40,15 @@ function digestOf(dir) {
   return h.digest('hex');
 }
 
-/* Stand-ins for the Codex engine's work plan methods that matter here: Codex loads `st.others`, and every call is
-   recorded. */
+/* Stand-ins for the Codex engine's work plan methods that matter here: Codex loads `st.others`, and this copy only once
+   `st.loads` says so, as after the user had Codex stop loading it; every call is recorded. */
 function codexEngine(codexHome) {
   const calls = [];
-  const st = { others: [CODEX_OTHER] };
-  const skipped = () => ({ skipped: `Codex loads ${st.others.join(', ')}`, others: st.others.slice() });
+  const st = { others: [CODEX_OTHER], loads: false };
   const e = {
     pluginStatus: async () => { calls.push('pluginStatus'); return { home: codexHome, installed: { current: false, why: 'not installed' }, load: 'no entry', others: st.others.slice() }; },
     dropStrayPlugins: async () => { calls.push('dropStrayPlugins'); return { dropped: [], left: [] }; },
-    installPlugin: async () => { calls.push('installPlugin'); return st.others.length ? skipped() : { version: '1.0.0', python: 'python3', loaded: true, home: codexHome }; },
+    installPlugin: async () => { calls.push('installPlugin'); return { version: '1.0.0', python: 'python3', loaded: st.loads, home: codexHome }; },
     pluginTokenMode: async () => { calls.push('pluginTokenMode'); return 'left'; },
     pluginHooks: async () => { calls.push('pluginHooks'); return { total: 0, review: [] }; },
     writePluginSettings: async () => { calls.push('writePluginSettings'); return true; },
@@ -140,11 +139,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     claude.onDidChangePlansFrom(moved);
     await claude.sync();
     eq([claude.plansFrom(), cw.listed(config, cw.REF)], [[claudeOther], false],
-      'Claude Code: while it loads another copy an installed extension keeps, this copy is not registered and the plans are read from that copy\'s folder');
+      'Claude Code: while this copy is not registered (no claude program here) and another copy is loaded, the plans are read from that copy\'s folder');
     eq([ccSource.planPath(CC), ccSource.planReadDirs()], [ccFile, [claudeOther]], 'the Claude Code source points planPath() into that folder and names it for the core');
     check(watched().includes(claudeOther), 'the core watches that folder once the source says its plans moved', watched());
-    check(b.control.state.said.some((m) => /Agent Tower shows the plans that plugin keeps, and leaves them to it/.test(m.message || '')),
-      'and the notice says the plans shown are that plugin\'s', b.control.state.said.map((m) => m.message));
 
     /* ── Codex: the window's pass ── */
     const fake = codexEngine(codexHome);
@@ -152,10 +149,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     codex.onDidChangePlansFrom(moved);
     await codex.sync();
     await codex.whenIdle();
-    const writes = () => fake.calls.filter((c) => /^(installPlugin|setPluginLoaded|pluginTokenMode|writePluginSettings|writePluginTimeZone)$/.test(c));
-    eq([codex.plansFrom(), writes(), (codex.planNotice() || {}).title], [[codexOther], [], 'Another work plan plugin is loaded in Codex'],
-      'Codex: while it loads the plugin from another marketplace, nothing is written, the row above the plan stays, and the plans are read from that copy\'s folder');
-    check(/The plans shown are the ones that copy keeps/.test((codex.planNotice() || {}).detail || ''), 'and the row says the plans shown are that copy\'s', codex.planNotice());
+    eq([codex.plansFrom(), fake.calls.includes('installPlugin'), (codex.planNotice() || {}).title], [[codexOther], true, 'Another work plan plugin is loaded in Codex'],
+      'Codex: this copy is installed whatever else Codex loads; while Codex loads the plugin from another marketplace and not this copy, the row says so and the plans are read from that copy\'s folder');
+    check(/the plans shown are the ones that copy keeps/.test((codex.planNotice() || {}).detail || ''), 'and the row says the plans shown are that copy\'s', codex.planNotice());
     eq([cxSource.planPath(CX), cxSource.planReadDirs()], [path.join(codexOther, `${CX}.json`), [codexOther]], 'the Codex source points planPath() into that folder');
     check(watched().includes(codexOther), 'and the core watches it', watched());
     const cxStatus = await codex.statusLines({ planDir: codexOwn });
