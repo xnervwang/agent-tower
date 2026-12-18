@@ -147,22 +147,31 @@ function readSide({ box, typed, layout = false }) {
 }
 
 /* Arms the page `f` (`side`'s) to read itself (readSide) the moment the key `key` that answers an approval has been
-   handled: by a listener the window gets last, in the bubbling phase after every handler of the page's own, so in the
-   same task as the answer, before anything the host sends about the request can come in, its end among it (each of the
-   host's messages is a task of its own). The reading is kept on the page until answerRead takes it; null when the
-   key never came. The readSide given is passed in as source, the page's own scripts not seeing it. */
+   handled: by listeners the window gets last, in the bubbling phase after every handler of the page's own, for the
+   key's keydown and for a click it brings (Enter on a focused button answers through the button's own click, which
+   comes after the keydown), each reading taking the place of the one before, until the key comes up. The last is in
+   the same task as the answer, so before anything the host sends about the request can come in, its end among it
+   (each of the host's messages is a task of its own). The reading is kept on the page until answerRead takes it; null
+   when the key never came. The readSide given is passed in as source, the page's own scripts not seeing it. */
 function armAnswerRead(f, side, key) {
   const src = `(() => {
     const readSide = ${readSide.toString()};
     const arg = ${JSON.stringify({ box: BOX[side], typed: TYPED })};
     const key = ${JSON.stringify(key)};
     window.__cxAnswerRead = null;
-    const take = (e) => {
+    let down = false;
+    const take = () => { window.__cxAnswerRead = readSide(arg); };
+    const onDown = (e) => { if (e.key !== key) return; down = true; take(); };
+    const onClick = () => { if (down) take(); };
+    const onUp = (e) => {
       if (e.key !== key) return;
-      window.removeEventListener('keydown', take);
-      window.__cxAnswerRead = readSide(arg);
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('click', onClick);
+      window.removeEventListener('keyup', onUp, true);
     };
-    window.addEventListener('keydown', take);
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('click', onClick);
+    window.addEventListener('keyup', onUp, true);
     return true;
   })()`;
   return f.evaluate(src).catch(() => false);

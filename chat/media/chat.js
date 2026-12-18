@@ -7543,7 +7543,7 @@
     entry.picked = c.action === 'accept' && entry.choices.length > 2 ? c.label : '';
     for (const b of entry.decide) b.disabled = true;
     api.postMessage({ type: 'question', requestId: entry.item.requestId, action: c.action, values: c.values });
-    noteAsks();
+    noteAsks(true);
   }
 
   /* The line on a question the agent answers by itself when nobody does, counting down while the agent gives the time
@@ -9752,6 +9752,10 @@
            Code page it leaves nothing either, as the Claude Code panel's card goes once it is answered. */
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
         if (decided && AGENT === 'Claude Code') entry.el.hidden = true;
+        /* On a Codex page one answered here whose call has a row of its own goes as it is answered (answer()), before
+           the host says how it went, as Codex's own page puts its card away then, the call's row showing what it
+           does. */
+        if (!decided && AGENT === 'Codex' && entry.sent && !!item.toolItem && nodes.has(item.toolItem)) entry.el.hidden = true;
         /* Its state on it, before the view is worked out from it (CS, claude-command-cap.js viewFor). */
         const inBoxPlace = !!CS && CS.paint(entry) === 'opened';
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js), on
@@ -13948,7 +13952,10 @@
     const esc = decision === 'deny' && !!opts && opts.byEscape === true && !!RC && NEW_LOOK;
     api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(command !== null ? { command } : {}), ...(read ? { readToEnd: true } : {}),
       ...(esc ? { byEscape: true } : {}) });
-    noteAsks();
+    /* On a Codex page the card is drawn again as answered here, which puts it away when its call has a row of its own
+       (fill), as Codex's own page puts its card away as it is answered; the box then takes the focus back at once. */
+    if (CH && entry.item) fill(entry, entry.item);
+    noteAsks(true);
   }
   /* The numbers of a Claude Code command card's answers once the user changed the command (CE.answerKeys): its second
      answer goes while what that one grants does not cover the changed command, and No and the box for other words
@@ -13999,7 +14006,10 @@
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
-     box of the page is open, or the page does not have the focus. `sent` marks one this page has answered. */
+     box of the page is open, or the page does not have the focus. `sent` marks one this page has answered. On a Codex
+     page an approval answered here (`here`, from answer() and answerApproval()) gives it back at once, as Codex's own
+     page does: the box is back with the keyboard in it, its words and caret as they were, before the host says the
+     request is over. */
   let asksWaiting = 0;
   let refocusTimer = 0;
   /* When the user last changed the message box's text, for P.keysAnswer. */
@@ -14009,7 +14019,7 @@
      that the page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
   let refocusedAt = -Infinity;
   if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
-  function noteAsks() {
+  function noteAsks(here) {
     if (CS) CS.sync();
     const was = asksWaiting;
     asksWaiting = 0;
@@ -14019,12 +14029,17 @@
     if (CH) { coverBox(); focusComingAsk(0); }
     if (!was || asksWaiting) return;
     clearTimeout(refocusTimer);
+    refocusTimer = 0;
+    if (CH && here === true) { refocusBox(); return; }
     refocusTimer = setTimeout(() => {
       refocusTimer = 0;
-      if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
-      input.focus();
-      refocusedAt = performance.now();
+      refocusBox();
     }, 100);
+  }
+  function refocusBox() {
+    if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
+    input.focus();
+    refocusedAt = performance.now();
   }
 
   /* On a Codex page an approval waiting with its card open takes the message box's place, as on Codex's own page

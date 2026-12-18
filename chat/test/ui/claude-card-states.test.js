@@ -472,7 +472,7 @@ test('chat.js wires the states on a Claude Code page alone: the first card\'s st
   assert.match(PAGE, /if \(CS && kept && document\.activeElement !== entry\.fold && document\.activeElement !== input\) entry\.fold\.focus\(\{ preventScroll: true \}\);/);
   assert.match(PAGE, /if \(CS\) \{ entry\.fold\.title = folded \? 'Expand' : 'Collapse'; entry\.fold\.setAttribute\('aria-label', entry\.fold\.title\); \}/);
   assert.match(PAGE, /if \(CS\) CS\.edited\(\);/);
-  assert.match(PAGE, /function noteAsks\(\) \{\n    if \(CS\) CS\.sync\(\);/);
+  assert.match(PAGE, /function noteAsks\(here\) \{\n    if \(CS\) CS\.sync\(\);/);
 });
 
 test('the page loads the states before chat.js, and their sheet after the sheets whose rules for the bar it replaces', () => {

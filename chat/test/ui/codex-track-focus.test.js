@@ -11,7 +11,9 @@
  *   an approval     one that comes in takes the focus on its first answer, Allow once, so that Enter allows it, from
  *                   anything that takes no typed text and from the message box whatever it holds, once for each
  *                   request, not from another field; while it waits with its card open it takes the message box's
- *                   place, the box out of the page with what it holds kept, until it is answered or folded
+ *                   place, the box out of the page with what it holds kept, until it is answered or folded; answered
+ *                   here, the box has the keyboard back at once and the card is put away, before the host says the
+ *                   request is over
  *   a question      one that comes in takes the focus only from what takes no typed text, or from the empty message box
  *                   the page put the focus back in, nothing typed since
  */
@@ -129,7 +131,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
     'from the message box whatever it holds, and from what takes no typed text');
   /* refocusedAt, for a question: set where the page takes the focus back to the box, cleared when the focus leaves it;
      typedAt where its text changes. */
-  assert.match(PAGE, /P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}, 100\);/);
+  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}/);
   assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; \}\);/);
   assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
@@ -176,16 +178,17 @@ function askPage(focus) {
     performance: { now: () => clock.at }, dockedAsk: () => null, cxFirstAnswers: () => [] };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
-return { noteAsks, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);
-  const { noteAsks, typed } = run(...Object.values(env));
+return { noteAsks, openPermission, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);
+  const { noteAsks, openPermission, typed } = run(...Object.values(env));
   doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : focus === 'field' ? field : null;
   const timeUp = () => { const f = timer; timer = null; if (f) f(); };
-  return { doc, box, log, field, bottom, nodes, card, noteAsks, frames, clock, typed, timeUp };
+  return { doc, box, log, field, bottom, nodes, card, noteAsks, openPermission, frames, clock, typed, timeUp, timing: () => !!timer };
 }
-/* The user allows request `e` from its card: what answer() does to it, then the page counts the requests again. */
+/* The user allows request `e` from its card: what answer() does to it, then the page counts the requests again, as one
+   answered here (noteAsks(true)). */
 function allow(p, e) {
   e.sent = true;
-  p.noteAsks();
+  p.noteAsks(true);
 }
 
 test('a Codex approval that comes in while the user types in the message box takes the focus on its Allow once, the words staying in the box', () => {
@@ -262,6 +265,85 @@ test('in a run of Codex approvals, each takes the focus on its Allow once from t
   p.noteAsks();
   assert.equal(p.doc.activeElement, three.decide[0], 'words typed since: the next takes it all the same');
   assert.equal(p.box.value, 'and then run the tests', 'the words staying in the box');
+});
+
+test('a Codex approval answered here gives the message box the keyboard back at once, before its card ends, with no timer; one answered elsewhere after 100 ms', () => {
+  const p = askPage('box');
+  p.typed('and then tell me what it printed');
+  const one = p.card('c1');
+  p.noteAsks();
+  assert.equal(p.doc.activeElement, one.decide[0], 'Allow once has the focus while it waits');
+  /* Enter, Esc or a click answers it: the host has not said yet that it is over (no decision on its item). */
+  allow(p, one);
+  assert.equal(one.item.decision, undefined, 'the card not ended yet');
+  assert.equal(p.doc.activeElement, p.box, 'the box has the keyboard at once, as on Codex\'s own page');
+  assert.equal(p.timing(), false, 'no timer left to give it later');
+  assert.equal(p.box.value, 'and then tell me what it printed', 'its words as they were');
+  /* Between the answer and the card's end the page's keys find nothing left to answer: Enter, the numbers and Esc go
+     through openPermission, which leaves out one this page answered. */
+  assert.equal(p.openPermission(), null, 'nothing for Enter, a number or Esc to answer again');
+  /* The host's word that it is over changes nothing. */
+  one.item.decision = 'allowOnce';
+  p.noteAsks();
+  assert.equal(p.doc.activeElement, p.box);
+  /* Answered elsewhere, another page or the host: the box takes the focus 100 ms later, as on the Claude Code panel. */
+  const q = askPage('log');
+  const two = q.card('c2');
+  q.noteAsks();
+  assert.equal(q.doc.activeElement, two.decide[0]);
+  two.item.decision = 'deny';
+  q.noteAsks();
+  assert.equal(q.doc.activeElement, two.decide[0], 'not at once');
+  assert.equal(q.timing(), true);
+  q.clock.at += 100;
+  q.timeUp();
+  assert.equal(q.doc.activeElement, q.box, 'then the box');
+});
+
+test('two Codex approvals one after the other: the first answered, the box has the keyboard until the second comes, which takes it on its Allow once; with two waiting at once the second takes it straight away', () => {
+  const p = askPage('box');
+  p.typed('and then tell me what it printed');
+  const one = p.card('c1');
+  p.noteAsks();
+  allow(p, one);
+  assert.equal(p.doc.activeElement, p.box, 'between the two, the box');
+  p.clock.at += 50;
+  const two = p.card('c2');
+  p.noteAsks();
+  assert.equal(p.doc.activeElement, two.decide[0], 'the second on its Allow once');
+  allow(p, two);
+  assert.equal(p.doc.activeElement, p.box, 'and the box again once it is answered');
+  assert.equal(p.box.value, 'and then tell me what it printed');
+  /* Two waiting at once: answering the first leaves the second waiting, which takes the focus, not the box. */
+  const q = askPage('log');
+  const a = q.card('a');
+  const b = q.card('b');
+  q.noteAsks();
+  assert.equal(q.doc.activeElement, a.decide[0], 'the oldest first');
+  allow(q, a);
+  assert.equal(q.doc.activeElement, b.decide[0], 'then the one left waiting');
+  assert.equal(q.timing(), false);
+});
+
+test('answer() on a Codex page draws its card again as answered, which puts it away when its call has a row, and says it was answered here', () => {
+  const i = PAGE.indexOf('  function answer(entry, decision, opts) {');
+  assert.ok(i > 0);
+  const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
+  assert.match(body, /entry\.sent = true;/);
+  assert.match(body, /api\.postMessage\(\{ type: 'permission'[\s\S]*?\}\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH && entry\.item\) fill\(entry, entry\.item\);\n\s*noteAsks\(true\);$/,
+    'drawn again, then the requests counted as answered here');
+  const j = PAGE.indexOf('  function answerApproval(entry, decision) {');
+  assert.ok(j > 0);
+  assert.match(PAGE.slice(j, PAGE.indexOf('\n  }\n', j)), /entry\.sent = true;[\s\S]*?api\.postMessage\(\{ type: 'question'[^\n]*\n\s*noteAsks\(true\);$/, 'an MCP tool\'s approval too');
+  assert.match(PAGE, /if \(CH && here === true\) \{ refocusBox\(\); return; \}\n\s*refocusTimer = setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n\s*refocusBox\(\);\n\s*\}, 100\);/,
+    'at once on a Codex page, after 100 ms otherwise');
+  /* fill: an answered request leaves no row once the host says so; on a Codex page one answered here goes at once. */
+  assert.match(PAGE, /if \(!decided && AGENT === 'Codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
+  /* codex-timeline.js: such a card is no longer marked open for its keys (cx-asking), nor shown over the next one. */
+  const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(TL, /function paintPermission\(entry, item\) \{\n\s*const open = !item\.decision && !entry\.sent;\n[\s\S]*?entry\.el\.classList\.toggle\('cx-asking', open\);/);
+  assert.match(TL, /if \(e && e\.el && e\.el\.classList\.contains\('cx-asking'\) && e\.el\.isConnected && !e\.el\.hidden/, 'the keys of codex-timeline.js look for a shown card marked open');
+  assert.match(TL, /const waitsAsk = \(e\) => waits\(e\) && \(!e\.el\.hidden \|\| !!e\.cxQueued\);/, 'one put away does not hold the next back');
 });
 
 test('a Codex approval waiting with its card open takes the message box\'s place, the words typed kept, and gives it back once answered or folded', () => {
