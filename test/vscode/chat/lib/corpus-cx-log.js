@@ -6,22 +6,28 @@
 /*
  * The step corpus-cx-log of test/vscode/chat/run.js: on a conversation corpus, Agent Tower's Codex page draws the log
  * of a conversation an older Codex wrote (a rollout of the corpus's own writer, test/corpus/codex.js, which records a
- * command only as the model's shell call and its output) as Codex's page has its parts, in a VS Code of its own with
- * OpenAI's Codex extension, whose codex program reads the conversation.
+ * command only as the model's shell call and its output, and a file change only as its call of apply_patch and its
+ * output) as Codex's page has its parts, in a VS Code of its own with OpenAI's Codex extension, whose codex program
+ * reads the conversation.
  *
- * Two conversations of the window's folder are opened in a tab each, the newest of each kind:
+ * Three conversations of the window's folder are opened in a tab each, the newest of each kind:
  *   replies    one whose last turn has a shell call between two of the model's messages;
- *   message    one whose last turn's message from the user holds fenced code, over several lines.
+ *   message    one whose last turn's message from the user holds fenced code, over several lines;
+ *   patch      one whose last turn has a call of apply_patch between two of the model's messages, which is also opened
+ *              in Codex's own page, for a picture of how that page draws it.
  *
  * Passes when:
- *   - replies: after the last turn's message, the rows of the model's messages and of its commands come in the order
- *     the rollout has them, each message a row of its own with its words alone and each command a call's row naming
- *     its command; and no row of a reply on the page holds the words of two of the conversation's messages, as when
- *     they ran together ("simple.Simple");
+ *   - replies: after the last turn's message, the rows of the model's messages, of its commands and of its file changes
+ *     come in the order the rollout has them, each message a row of its own with its words alone, each command a call's
+ *     row naming its command and each file change one naming its files; and no row of a reply on the page holds the
+ *     words of two of the conversation's messages, as when they ran together ("simple.Simple");
  *   - message: each message of the user with no time over it starts its first line where its box starts, as the lines
  *     under it do, by less than a pixel, and so does that message pinned at the top of the log once it is scrolled out
- *     of sight; its fenced code is a block in a font of its own, the fences taking no room.
- * What was read is written to <out>/corpus-cx-log.json.
+ *     of sight; its fenced code is a block in a font of its own, the fences taking no room;
+ *   - patch: after the last turn's message its rows come in the order the rollout has them, as for replies, and each
+ *     file change's row is a file change's card: it names its files and holds a change whose removed and added lines
+ *     are the patch's.
+ * What was read is written to <out>/corpus-cx-log.json; the pictures of Codex's own page to <out>/corpus-cx-log/.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,8 +40,10 @@ const SLACK = 1;
 const TRIES = 3;
 
 /* A rollout's turns, as the corpus's writer for an older Codex writes them: [{ user, users, items: [{ kind: 'M', text } |
-   { kind: 'C', command }] }], `users` the count of the turn's messages from the user (one typed while it ran and a
-   hook's words among them), or null for a rollout a newer Codex wrote (one with item_completed events). */
+   { kind: 'C', command } | { kind: 'P', files, del, add }] }], `users` the count of the turn's messages from the user
+   (one typed while it ran and a hook's words among them), a file change's `files` the names of the files its patch
+   names and `del` and `add` the lines it removes and adds; null for a rollout a newer Codex wrote (one with
+   item_completed events). */
 function turnsOf(file) {
   let text = '';
   try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return null; }
@@ -56,16 +64,38 @@ function turnsOf(file) {
       try { a = JSON.parse(p.arguments); } catch (_) { /* none */ }
       const c = Array.isArray(a.command) ? a.command : [];
       t.items.push({ kind: 'C', command: c.length === 3 && /^(ba|z)?sh$/.test(c[0]) && c[1] === '-lc' ? c[2] : c.join(' ') });
-    }
+    } else if (p.type === 'custom_tool_call' && p.name === 'apply_patch') t.items.push(patchOf(String(p.input || '')));
   }
   return turns;
 }
 
+/* A patch's files, by name, and the lines it removes and adds. */
+function patchOf(text) {
+  const lines = text.split('\n');
+  const files = lines.map((l) => /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(l)).filter(Boolean).map((m) => m[1].trim().split(/[\\/]/).pop());
+  const body = lines.filter((l) => !l.startsWith('***'));
+  return { kind: 'P', files, del: body.filter((l) => l.startsWith('-')).map((l) => l.slice(1)), add: body.filter((l) => l.startsWith('+')).map((l) => l.slice(1)) };
+}
+
 /* Whether a turn has a shell call between two of the model's messages, with nothing but shell calls between them. */
 const callBetween = (t) => /MC+M/.test(t.items.map((i) => i.kind).join(''));
+/* Whether a turn has a call of apply_patch between two of the model's messages. */
+const patchBetween = (t) => /M[CP]*P[CP]*M/.test(t.items.map((i) => i.kind).join(''));
+/* A turn's rows as the page is to show them, from its last message of the user on: a message's words, a command and the
+   names of a file change's files. */
+const rowsWanted = (turn, words) => turn.items.map((i) => (i.kind === 'M' ? `M:${words(i.text)}` : i.kind === 'C' ? `C:${i.command}` : `P:${i.files.join(',')}`));
+/* The rows the page shows, as rowsWanted() gives them where they are what it wants. */
+const rowsSeen = (got, want) => got.tail.map((r, k) => {
+  if (r.kind === 'M') return `M:${r.words}`;
+  const w = want[k] || '';
+  if (w.startsWith('C:') && r.text.includes(w.slice(2))) return w;
+  if (w.startsWith('P:') && w.slice(2).split(',').every((f) => r.text.includes(f))) return w;
+  return `C:${r.text}`;
+});
 
 /* In the page: the rows of the log shown, from the last message of the user on ({ kind: 'M', words } for a row of the
-   model's words, { kind: 'C', text } for a call's row), and the words of every reply's row. */
+   model's words, { kind: 'C', text, diff } for a call's row, `diff` the lines its change removes and adds, { del, add },
+   null for a row with no change), and the words of every reply's row. */
 const READ_ROWS = () => {
   const log = document.getElementById('log');
   const shown = (n) => n.getClientRects().length > 0;
@@ -74,8 +104,11 @@ const READ_ROWS = () => {
   let last = -1;
   rows.forEach((r, i) => { if (r.classList.contains('user')) last = i; });
   const said = (r) => words((r.querySelector('.md') || r).innerText);
+  const lines = (r, kind) => [...r.querySelectorAll(`.tool-diff .diff-row.${kind} .diff-text`)].map((e) => e.textContent);
+  const diffOf = (r) => (r.querySelector('.tool-diff') ? { del: lines(r, 'd-del'), add: lines(r, 'd-add') } : null);
   return {
-    tail: rows.slice(last + 1).map((r) => (r.classList.contains('reply') ? { kind: 'M', words: said(r) } : { kind: 'C', text: String(r.innerText || '').replace(/\s+/g, ' ').trim() })),
+    tail: rows.slice(last + 1).map((r) => (r.classList.contains('reply') ? { kind: 'M', words: said(r) }
+      : { kind: 'C', text: String(r.innerText || r.textContent || '').replace(/\s+/g, ' ').trim(), diff: diffOf(r) })),
     replies: rows.filter((r) => r.classList.contains('reply')).map(said),
   };
 };
@@ -152,11 +185,13 @@ async function run(t) {
   all.splice(0, all.length, ...all.filter((c) => lastOf(c).users === 1));
   const replies = all.filter((c) => callBetween(lastOf(c))).slice(0, TRIES);
   const message = all.filter((c) => /\n```/.test(lastOf(c).user)).slice(0, TRIES);
-  const out = { folder: here, replies: [], message: [] };
+  const patched = all.filter((c) => patchBetween(lastOf(c))).slice(0, TRIES);
+  const out = { folder: here, replies: [], message: [], patch: [] };
   const done = () => fs.writeFileSync(path.join(t.out, 'corpus-cx-log.json'), JSON.stringify(out, null, 2));
   if (!replies.length) check(false, 'corpus-cx-log: the corpus has a conversation of an older Codex in the window\'s folder with a shell call between two messages of its last turn', null);
   if (!message.length) check(false, 'corpus-cx-log: the corpus has a conversation of an older Codex in the window\'s folder whose last message holds fenced code', null);
-  if (!replies.length && !message.length) { done(); return; }
+  if (!patched.length) check(false, 'corpus-cx-log: the corpus has a conversation of an older Codex in the window\'s folder with a file change between two messages of its last turn', null);
+  if (!replies.length && !message.length && !patched.length) { done(); return; }
 
   let w = null;
   try {
@@ -187,10 +222,10 @@ async function run(t) {
       out.replies.push({ id: c.id, key: c.key, want: turn.items, got });
       if (!got || got.error) continue;
       drawn = true;
-      const want = turn.items.map((i) => (i.kind === 'M' ? `M:${words(i.text)}` : `C:${i.command}`));
-      const seen = got.tail.map((r, k) => (r.kind === 'M' ? `M:${r.words}` : want[k] && want[k].startsWith('C:') && r.text.includes(want[k].slice(2)) ? want[k] : `C:${r.text}`));
+      const want = rowsWanted(turn, words);
+      const seen = rowsSeen(got, want);
       check(JSON.stringify(seen) === JSON.stringify(want),
-        `corpus-cx-log: in "${c.title}" the last turn's messages and commands are rows of their own in the order they came, each command a call's row naming it`, { want, seen });
+        `corpus-cx-log: in "${c.title}" the last turn's messages, commands and file changes are rows of their own in the order they came, each command a call's row naming it and each file change one naming its files`, { want, seen });
       const own = new Set(c.turns.flatMap((x) => x.items.filter((i) => i.kind === 'M').map((i) => words(i.text))));
       const runTogether = got.replies.filter((r) => r && !own.has(r));
       check(!runTogether.length, `corpus-cx-log: no reply's row in "${c.title}" holds the words of two of its messages run together`, runTogether.slice(0, 4));
@@ -235,10 +270,49 @@ async function run(t) {
       break;
     }
     if (message.length && !drawn) check(false, 'corpus-cx-log: Agent Tower\'s Codex page draws a conversation whose last message holds fenced code', out.message.map((r) => r.id));
+
+    /* The file changes of a turn: Codex's own page first, for its picture, then Agent Tower's. */
+    drawn = false;
+    for (const c of patched) {
+      const turn = lastOf(c);
+      const said = turn.items.filter((i) => i.kind === 'M');
+      const ready = said[said.length - 1].text.slice(0, 30);
+      const entry = { id: c.id, key: c.key, want: turn.items };
+      out.patch.push(entry);
+      const theirs = await compare.openOfficial(at, c.id, ready).catch(() => null);
+      if (theirs) {
+        const file = await compare.picture(at, path.join(t.out, 'corpus-cx-log', `official-${c.key}.png`), theirs).catch(() => '');
+        const text = await theirs.evaluate(() => document.body.innerText).catch(() => '');
+        const files = turn.items.filter((i) => i.kind === 'P').flatMap((i) => i.files);
+        entry.official = { picture: file, names: files.filter((f) => text.includes(f)), files };
+        t.note(`corpus-cx-log: Codex's own page (${compare.official()}) on "${c.title}": names ${entry.official.names.length} of the ${files.length} file(s) its last turn's patches change; picture ${file || 'not taken'}`);
+      } else {
+        entry.official = null;
+        t.note(`corpus-cx-log: Codex's own page (${compare.official()}) did not show "${c.title}"; no picture of it`);
+      }
+      const frame = await open(c, ready);
+      const got = frame ? await frame.evaluate(READ_ROWS).catch((e) => ({ error: e.message })) : null;
+      entry.got = got;
+      if (!got || got.error) continue;
+      drawn = true;
+      const want = rowsWanted(turn, words);
+      const seen = rowsSeen(got, want);
+      check(JSON.stringify(seen) === JSON.stringify(want),
+        `corpus-cx-log: in "${c.title}" the last turn's file changes are rows of their own where they came among its messages and commands, each naming its files`, { want, seen });
+      const cards = turn.items.map((i, k) => [i, got.tail[k]]).filter(([i]) => i.kind === 'P')
+        .map(([i, r]) => ({ files: i.files, want: { del: i.del, add: i.add }, got: r && r.kind === 'C' ? r.diff : null }));
+      const same = (a, b) => a.length === b.length && a.every((x, k) => x === b[k] || (b[k].endsWith('\u2026') && x.startsWith(b[k].slice(0, -1))));
+      check(cards.length > 0 && cards.every((x) => x.got && same(x.want.del, x.got.del) && same(x.want.add, x.got.add)),
+        `corpus-cx-log: in "${c.title}" each file change's row is a file change's card, its removed and added lines the patch's`, cards);
+      await t.shot('corpus-cx-log-03-patch', { on: w.page, features: ['corpus-cx-log'],
+        expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its lines added and removed counted, as a file change of a newer Codex is drawn. Not: the replies with nothing between them.' });
+      break;
+    }
+    if (patched.length && !drawn) check(false, 'corpus-cx-log: Agent Tower\'s Codex page draws a conversation with a file change an older Codex wrote', out.patch.map((r) => r.id));
   } finally {
     done();
     await w.close().catch(() => {});
   }
 }
 
-module.exports = { run, turnsOf, callBetween };
+module.exports = { run, turnsOf, callBetween, patchBetween, patchOf };
