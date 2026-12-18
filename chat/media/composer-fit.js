@@ -379,7 +379,17 @@
     fit();
     if (box) raiseMap();
   }
+  /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
+     row's DOM stays as it was, as a theme or the editor's font does. A fitting starts from none of the steps and lands
+     on the same ones for the same sizes, so the sizes it leaves start no further fitting. */
+  let sizes = null;
+  const watched = new WeakSet();
+  function watchParts() {
+    if (!sizes) return;
+    for (const e of tools.children) if (!watched.has(e)) { watched.add(e); sizes.observe(e); }
+  }
   const later = () => {
+    watchParts();
     if (queued) return;
     queued = true;
     (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitRow);
@@ -388,11 +398,18 @@
   let width = -1;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } }).observe(composer);
+    sizes = new ResizeObserver(later);
   }
   /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. */
   if (typeof MutationObserver === 'function') {
     new MutationObserver(later).observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-cache-window', 'style'] });
+    /* The theme's and the editor's font variables on the page's root, and the body's classes. */
+    const looks = new MutationObserver(later);
+    looks.observe(document.documentElement, { attributeFilter: ['style'] });
+    if (document.body) looks.observe(document.body, { attributeFilter: ['class'] });
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(later, () => {});
+  /* A font that loads after the first ones did. */
+  if (document.fonts && typeof document.fonts.addEventListener === 'function') document.fonts.addEventListener('loadingdone', later);
   later();
 }());
