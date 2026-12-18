@@ -159,6 +159,11 @@ function noteHeard(id, turns) {
  * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
  * page has loaded.
  */
+/* The warning toasts given to a page of this window, by conversation and words: Codex's page shows Codex's warning that a
+   model has no metadata once for each model of a conversation, the first time it comes while the conversation is in
+   view, and none again once it has. */
+const warningsShown = new Set();
+
 function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {
   let disposed = false;
   const say = (msg) => { if (disposed) return; try { post(msg); } catch (_) { /* the page has gone */ } };
@@ -361,8 +366,15 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) { sendEffort(); sendHidden(); }
         else if (ev && ev.type === 'modelsChanged') { sendHidden(true); sendDefault(); }
         else if (ev && ev.type === 'turnEnd') heardTurn(ev);
-        /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
-        else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
+        /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes; a
+           warning one, as Codex's warning that a model has no metadata, at the warning level, as Codex's page shows it. */
+        else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) {
+          const key = ev.level === 'warning' ? `${String((conversation && conversation.id) || '')}\n${ev.text}` : '';
+          if (!key || !warningsShown.has(key)) {
+            if (key) warningsShown.add(key);
+            say({ type: 'note', text: ev.text.slice(0, 500), ...(ev.level === 'warning' ? { level: 'warning' } : {}) });
+          }
+        }
         if (ev && ev.type === 'turnStart') recent.record();
         /* Kept by the window as the conversation is made (chat/index.js); this page is given the list again. */
         if (typedPrompt(ev)) Promise.resolve().then(sendPrompts);

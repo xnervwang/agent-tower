@@ -39,8 +39,10 @@
  *                  that model/list marks hidden, which the host sends ('cxChromeModel'), named by its name with its
  *                  own efforts in the row and no row of the list, as Codex's composer adds it to the list it names
  *                  models from (pillKnown, hiddenOption); a model Codex
- *                  does not have named "Custom Medium" after the effort Codex runs the conversation with, which the
- *                  host sends ('cxChromeEffort'), and that effort in the row; and the pill while the models load or,
+ *                  does not have named by its own name, as config.toml or the conversation's record gives it, cut
+ *                  short with an ellipsis where it is long and named whole on the hover (pillName), after Codex's
+ *                  Custom, with the effort Codex runs the conversation with, which the host sends ('cxChromeEffort'),
+ *                  after it ("openai.gpt-oss-120b-1:0 Light") and in the row; and the pill while the models load or,
  *                  after Codex's own asks again (modelRetries), could not be listed (modelPillState), with the bolt
  *                  of the speed in use before the model's name
  *   slash menu     Codex's titles and words for its rows (Compact says how full the context is, as Codex counts it);
@@ -92,6 +94,11 @@
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
+  /* The model as the conversation's model pill names it: a listed one as Codex's composer does (modelShort), and one
+     Codex does not list by its own name, as config.toml or the conversation's record gives it, where Codex's composer
+     says Custom: a model of another provider's (a Bedrock one, a gateway's) is then named, not one Custom among them. */
+  const pillName = (id, known) => (known ? modelShort(id, known) : String(id || '').replace(/^codex\//, ''));
+  const pillWords = (id, known, effort) => ({ model: pillName(id, known), effort: effort ? effortName(effort) : '' });
   /* The model the pill names for model `id`: `known`, the window's list's, else `hidden`, the model in use that
      model/list marks hidden ({ id, name, efforts, defaultEffort }, the host's 'cxChromeModel'), which Codex's composer
      adds to the list it names models from; null for a model Codex does not have, which is Custom. */
@@ -2752,10 +2759,16 @@
       btn.setAttribute('aria-label', MODEL_BUTTON_NAME);
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
-      const w = modelWords(current, pillKnown(current, known, hidden), effort && effort.value);
+      const shown = pillKnown(current, known, hidden);
+      const w = pillWords(current, shown, effort && effort.value);
       const name = btn.querySelector('.model-name');
       const eff = btn.querySelector('.model-effort');
       if (name) name.textContent = w.model;
+      /* A model Codex does not list is named by its own name, cut short where it is long (codex-chrome.css), and the
+         hover names it whole (modelTip). */
+      pillOwn = shown ? '' : w.model;
+      if (name && pillOwn && name.dataset.cxOwn === undefined) name.dataset.cxOwn = '';
+      if (name && !pillOwn && name.dataset.cxOwn !== undefined) delete name.dataset.cxOwn;
       if (eff) eff.textContent = w.effort ? ` ${w.effort}` : '';
       else if (w.effort) btn.append(el('span', 'model-effort', ` ${w.effort}`));
       /* Fast's bolt or Ultrafast's double bolt before the name while that is the speed in use, as Codex's. */
@@ -2778,7 +2791,7 @@
       if (modelsState === 'failed') return [MODEL_STATE_WORDS.unavailable];
       const s = sliderOf({ set: defaults.set, names: defaults.names, model: modelNow(), effort: pillEffort, picked: picked === true });
       const [words, key] = modelHover(s.kind !== 'default' || !defaults.set.length);
-      return [[words, { kbd: key }]];
+      return [...(pillOwn ? [pillOwn] : []), [words, { kbd: key }]];
     };
     if ($('model')) tip($('model'), modelTip, { around: true });
     /* Codex's default slider and default model, as the host last sent them ('cxChromeDefault'), and whether the choice
@@ -2786,8 +2799,10 @@
        the first time its popup opens, the model and effort were then no pair of the set (null until then). */
     let defaults = { set: [], model: '', effort: '', names: {} };
     let picked = null;
-    /* The effort the pill names, as last painted. */
+    /* The effort the pill names, as last painted; and the name of the model it names, as painted, where Codex does not
+       list it ('' for a listed one), which its hover gives whole. */
     let pillEffort = '';
+    let pillOwn = '';
     const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
     const repaint = () => { if (typeof deps.repaintModel === 'function') deps.repaintModel(); };
     /*
@@ -3406,7 +3421,7 @@
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
-    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
+    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, askTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
