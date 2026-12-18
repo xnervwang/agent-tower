@@ -579,9 +579,9 @@ function createOpenCode(opts = {}) {
     p.stuck.ids.add(id);
     restartIfIdle();
   }
-  /* Whether conversation handle `x` has something that a stop of OpenCode would cut off: a turn (the user's, or one
-     OpenCode began itself, with the prompts it asks), or commands in the background and subagents that still run in
-     OpenCode's process (its pending list), which go with it. */
+  /* Whether stopping OpenCode would cut off something of conversation handle `x`: a turn (the user's, or one OpenCode
+     began itself, with the prompts it asks), or background commands and subagents still running in OpenCode's process
+     (its pending list), which stop with it. */
   const busyHandle = (x) => !!(x.running || x.own || (typeof x.worksNow === 'function' && x.worksNow()));
   const othersBusy = (p) => [...handles.values()].some((x) => !p.stuck.ids.has(x.id) && busyHandle(x));
   const anyBusy = () => [...handles.values()].some(busyHandle);

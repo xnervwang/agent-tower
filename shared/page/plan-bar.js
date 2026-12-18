@@ -24,9 +24,9 @@
  *
  * Each bubble, "to decide" and the supervisor label has its own hover list. The list of all open rows belongs to the
  * part at the bar's start: the list icon and the word Plan, from the bar's left edge, the full height of the bar; on a
- * compact bar, the icon alone. The rest of the bar (the room between the parts, the arrow, the edges) has none, so a
- * pointer crossing the bar on its way to the input box does not open the long list. Once a list has shown, the next
- * part the pointer moves onto shows its own at once, until the pointer leaves the bar.
+ * compact bar, the icon alone. The rest of the bar has none, so a pointer crossing the bar on its way to the input box
+ * does not open the long list. Once a list has shown, the next part the pointer moves onto shows its own at once, until
+ * the pointer leaves the bar.
  *
  * In a hover list, a waiting row with `awaits` (in the summary's `open`) gets a second line, indented to its title,
  * naming what it waits for: another conversation or another row of the plan. A hover list with such a link takes the

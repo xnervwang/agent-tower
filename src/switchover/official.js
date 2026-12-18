@@ -7,7 +7,8 @@
  * Once the switchover is done on this machine (state.js `done`, after a gather that copied something), one notice in
  * each VS Code profile says how to hide what the Claude Code and Codex extensions show beside Agent Tower: Claude Code's
  * icon in the activity bar, and the button each of them puts at the top right of an editor. It names only those of the
- * two that run in this window. What is hidden is kept per profile, as the notice is (in `memento`, the globalState).
+ * two that run in this window. VS Code keeps what is hidden per profile, so the notice is recorded per profile too
+ * (in `memento`, the globalState).
  *
  * VS Code gives an extension no way to hide these for the user. The Hide items of the activity bar's and the editor
  * title's right-click menus are actions of those menus, not commands, and what they change is the workbench's own state
@@ -57,8 +58,8 @@ function wording({ claude, codex }) {
 /*
  * Tells this profile once, if one of the two is installed. Resolves to { told, why, picked }: `told` false with `why`
  * 'told before' or 'none installed'; else `picked`, a promise of the button pressed, which opens the chapter for Learn
- * More. The profile is marked told before the notice shows, so a window that is closed with it open does not bring it
- * back.
+ * More. The profile is marked as told before the notice shows, so a window that is closed with it open does not bring
+ * it back.
  */
 async function offer({ vscode, memento, say = () => {} }) {
   if (!memento || memento.get(TOLD_KEY)) return { told: false, why: 'told before' };

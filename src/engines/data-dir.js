@@ -14,12 +14,12 @@
  *   profileStorageDirs(storageDir)  the engine's storage folder of each VS Code profile beside `storageDir`
  *                                 (<User>/globalStorage/<extension>/<engine>): the default profile's, then each of
  *                                 <User>/profiles/<name>/globalStorage/<extension>/<engine> that exists
- *   mergeOnce({ to, from, log })  copies into `to` the files of each folder of `from` it has not merged before, keeping
- *                                 every file `to` already has and, where two folders of `from` hold the same file, the
- *                                 newer; nothing is deleted. The folders already merged are listed in `to`/MARK, so
- *                                 each is merged only once: an engine calls it as it starts keeping its files in `to`,
- *                                 after which the old folders are left as they were. Resolves { copied, merged }
- *                                 (merged: the folders merged this time); never rejects.
+ *   mergeOnce({ to, from, log })  copies into `to` the files of each folder in `from` that it has not merged yet,
+ *                                 keeping every file `to` already has and, where two folders of `from` hold the same
+ *                                 file, the newer; nothing is deleted. The folders already merged are listed in
+ *                                 `to`/MARK, so each is merged only once: an engine calls it as it starts keeping its
+ *                                 files in `to`, after which the old folders are left as they were. Resolves
+ *                                 { copied, merged } (merged: the folders merged this time); never rejects.
  */
 const fs = require('fs');
 const path = require('path');
@@ -75,7 +75,7 @@ async function mergeOnce({ to, from = [], log = () => {} } = {}) {
     if (!sources.length) return out;
     fs.mkdirSync(target, { recursive: true, mode: 0o700 });
     const had = new Set(filesOf(target));
-    /* The time of each file copied in this merge, so that of two sources the newer copy stays. */
+    /* The modification time of each file copied in this merge, so that the newer of two sources' copies wins. */
     const taken = new Map();
     for (const src of sources) {
       for (const rel of filesOf(src)) {

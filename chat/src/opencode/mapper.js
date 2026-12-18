@@ -68,7 +68,7 @@ const DEFAULT_TITLE = /^(New session|Child session) - \d{4}-\d\d-\d\dT[\d:.]+Z$/
 const TOOLS_KEPT = 2000;
 const INPUT_KEPT = 2000;
 const RETRY_META = 'opencode/retry';
-/* The events that end a thought the model is writing (timeThoughts()), besides a chunk of another reply's thinking. */
+/* The kinds of event that end the thought the model is writing (timeThoughts()). */
 const ENDS_THOUGHT = new Set(['text', 'toolCall', 'toolResult', 'userMessage', 'compaction', 'permission', 'turnEnd']);
 
 function normalizeTitle(t) {
@@ -136,7 +136,7 @@ const PLUGIN_NOTE = /^\s*<system-update>/;
 const KIND_TOOL = Object.freeze({ execute: 'bash', edit: 'edit', delete: 'delete', move: 'move', read: 'read', search: 'search', fetch: 'webfetch', think: 'think' });
 
 /* 2.x names the tool; 1.x puts the name in the first title of a live call but a human title (`ls -la`) in replays. */
-/* Whether call `t` runs a shell command: OpenCode 1's bash, OpenCode 2's shell, or a call of the execute kind. */
+/* Whether call `t` runs a shell command: OpenCode 1's bash, OpenCode 2's shell, or any call of kind 'execute'. */
 const SHELL_TOOLS = new Set(['bash', 'shell']);
 const isShell = (t) => SHELL_TOOLS.has(t.name) || t.kind === 'execute';
 
@@ -304,7 +304,7 @@ function retryReason(pe, e) {
 }
 
 /* AgentEvent retry from the value of _meta["opencode/retry"]: { attempt, nextRetryAt, error: { type, message, status } },
-   with the `reason` retryReason() gives, or else the error's words as `cause`. */
+   with the `reason` retryReason() gives, or else the error message as `cause`. */
 function retryEvent(r, at) {
   if (!r || typeof r !== 'object') return { type: 'retry', attempt: 0, at };
   const e = r.error;

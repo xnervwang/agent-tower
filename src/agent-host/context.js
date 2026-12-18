@@ -134,7 +134,6 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   /* Each window's settings, keyed by the environment it sent in each configure; one record per window, which the
      window's next configure updates and links its new environment to. */
   const windowOf = new WeakMap();
-  /* The value of setting `id` in the window whose environment the current work runs with; null outside such work. */
   const ownSettings = (id) => {
     const s = scope.getStore();
     const w = s && s.env ? windowOf.get(s.env) : null;

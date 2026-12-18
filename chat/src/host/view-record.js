@@ -21,7 +21,6 @@
 
 const KEY = 'agentTower.chat.conversationViews';
 const MAX = 500;
-/* A subagent filter: all, main, or the id of a subagent. */
 const SUB = /^[A-Za-z0-9_.:-]{1,200}$/;
 
 function createViewRecord({ memo, key = KEY, max = MAX } = {}) {

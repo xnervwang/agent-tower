@@ -197,10 +197,10 @@ function fillTurns(events, metas, lookup) {
  * { mid, call }. A user message names its own id (messageId); a turn starts when its user message was written and ends
  * when the last reply it holds was completed; text and reasoning take their message's time, tool calls their own, and
  * no event is dated earlier than the one before it.
- * Events that cannot be placed keep the time of the one before (src/host/history.js). A reasoning event whose part
- * says when it started and ended gets `durationMs`, how long the model thought, timed as a live thought is
- * (mapper.js): from the start of the first reasoning event of its thinking row (the reasoning events of the same reply
- * right before it) to the end of its own, so that the row says "Thought for Ns" as it did live. Returns a new array.
+ * Events that cannot be placed keep the time of the one before (src/host/history.js). A reasoning event whose part says
+ * when it started and ended gets `durationMs`, timed as a live thought is (mapper.js): from the start of the first
+ * reasoning event of its thinking row (the reasoning events of the same reply right before it) to the end of its own,
+ * so that the row says "Thought for Ns" as it did live. Returns a new array.
  */
 function fillTimes(events, metas, lookup) {
   if (!lookup || !Array.isArray(events)) return Array.isArray(events) ? events.slice() : [];

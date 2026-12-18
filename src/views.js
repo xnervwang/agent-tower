@@ -343,9 +343,9 @@ function create(host, opts = {}) {
     give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
-       bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors)
-       is the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme
-       whose status bar is blue, on which the chart blue does not read, can be given another in
+       bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors) is
+       the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme with
+       a blue status bar, where the chart blue is hard to read, can set another colour in
        workbench.colorCustomizations. */
     give('color', count ? 'attention' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());

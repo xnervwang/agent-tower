@@ -2380,8 +2380,8 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* An event from outside the conversation: its words, without the <channel> tags they came in and with their source
-     in front, fold under a line of the program's that says what it is. */
+  /* An event from outside the conversation: its words (channelText()) fold under a line of the program's that says
+     what it is. */
   if (ev.origin === 'event') {
     const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(channelText(text)), origin: ev.origin,
       system: true, raw: clip(channelText(text)) });
