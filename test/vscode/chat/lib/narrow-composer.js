@@ -7,12 +7,13 @@
  * The row under the message box with lines selected in an editor beside the chat, for test/vscode/chat/run.js. With the
  * chat about 360 pixels wide, as the Claude Code panel's new look lays out a narrow box (chat/media/chat.css, @container
  * composer): the model's name and the pill for the selection on one line, the pill whole after the name, and the
- * buttons under them with the mode and the send button at their end, two lines in all. Wider, as the panel fits its
- * footer (chat/media/composer-fit.js wide()): one line where the row fits on it, squeezed where it fits only so, the
- * pill then "3 lines" with no mark and nothing cut short, and the narrow box's two lines where it does not fit even so;
- * at no width one line with the pill's words cut short. With the chat wide the model, the pill and the buttons stay on
- * one line, the pill drawn as the panel's selection chip: a fill with corners of 6px 20px high, its lines mark 12px
- * and a 24px ×.
+ * buttons under them with the mode and the send button at their end, two lines in all; with the model's name made
+ * wider by a style alone, the row worked out again as it would be afresh, the two lines back once the style is gone,
+ * and the row at rest fitted again fewer than 10 times in 3 seconds. Wider, as the panel fits its footer (chat/media/composer-fit.js wide()): one line where the row fits on it,
+ * squeezed where it fits only so, the pill then "3 lines" with no mark and nothing cut short, and the narrow box's two
+ * lines where it does not fit even so; at no width one line with the pill's words cut short. With the chat wide the
+ * model, the pill and the buttons stay on one line, the pill drawn as the panel's selection chip: a fill with corners
+ * of 6px 20px high, its lines mark 12px and a 24px ×.
  */
 
 const fs = require('fs');
@@ -142,6 +143,32 @@ function roughNow() {
   return { problems, cut, lines: rows.map((r) => r.parts.map(name)) };
 }
 
+/* Runs in the page; touches a class on the model's pill and puts it back, which composer-fit.js's MutationObserver
+   takes as a change to the row, so that it works the row out again from none on its next frame. Resolves with
+   'frames' once two frames have passed, or with 'no frame' if none came within a second. */
+function refitRow() {
+  const model = document.querySelector('#tools .model-pill');
+  if (!model) return Promise.resolve('no model pill');
+  model.classList.add('nc-refit');
+  model.classList.remove('nc-refit');
+  const frames = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('frames'))));
+  return Promise.race([frames, new Promise((done) => setTimeout(() => done('no frame'), 1000))]);
+}
+
+/* Runs in the page; with `px` above 0 puts a rule at the end of the page's first style sheet that widens the model's
+   pill by that many pixels, as a theme or the editor's font can widen it, the row's DOM and the box's width staying as
+   they were; with 0 takes the rule away. Resolves after three frames with what the row's fitting holds then
+   (composer-fit.js data-lowered). */
+function widenModel(px) {
+  const sheet = [...document.styleSheets].find((s) => { try { return !!s.cssRules; } catch (_) { return false; } });
+  if (!sheet) return Promise.resolve(null);
+  const at = [...sheet.cssRules].findIndex((r) => r.selectorText === '#tools .model-pill:not(.nc-unused)');
+  if (at >= 0) sheet.deleteRule(at);
+  if (px > 0) sheet.insertRule(`#tools .model-pill:not(.nc-unused) { padding-right: ${px}px !important; }`, sheet.cssRules.length);
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+  return frame().then(frame).then(frame).then(() => document.getElementById('tools').dataset.lowered || '');
+}
+
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, folder } = t;
@@ -178,7 +205,8 @@ async function run(t) {
       send: box(document.getElementById('send')), first: box(shown.find((e) => !e.matches('.model-pill, .ctx-pill')) || null),
       fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', rows: document.getElementById('composer').dataset.fit || '',
       modelCut: (() => { const m = document.getElementById('model'); return !!m && m.scrollWidth > m.clientWidth + 1; })(),
-      words: btn && !btn.hidden ? btn.innerText.trim() : '' };
+      words: btn && !btn.hidden ? btn.innerText.trim() : '', lowered: tools.dataset.lowered || '',
+      labelWidths: btn ? [btn.scrollWidth, btn.clientWidth] : null };
   });
   const pillLook = () => chat.evaluate(pillLookNow);
   const same = (a, b) => !!a && !!b && Math.abs(a.mid - b.mid) <= 4;
@@ -194,6 +222,40 @@ async function run(t) {
   if (narrow) {
     await picture('n01-narrow-selection', { features: ['narrow message box with a selection'], part: EDITOR,
       expect: 'The chat on the left, about 400 pixels wide, a little over a third of the editor area, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box: on one line the model\'s name and, after it, a pill "3 lines selected" with its lines icon and a ×, the words whole; on the line under it the buttons (+, /, the context ring, information, Focus view, sound) and, at the right end, the mode and the send button. No third line, and nothing cut short with an ellipsis.' });
+  }
+  /* What the row's fitting took (composer-fit.js data-lowered) and what is rough in it as the check read it, then the
+     same once the row has been worked out again, which tells a fit that went stale from one that lays the row out so. */
+  if (chat) {
+    const rough = await chat.evaluate(roughNow).catch(() => null);
+    const refit = await chat.evaluate(refitRow).catch((e) => `failed: ${e.message}`);
+    const again = await rowNow().catch(() => null);
+    const roughAgain = await chat.evaluate(roughNow).catch(() => null);
+    const brief = (r, g) => (r ? { lowered: r.lowered, words: r.words, whole: r.whole, label: r.labelWidths, pill: r.pill, cut: g && g.cut, lines: g && g.lines } : null);
+    console.log(`  note  narrow composer: about 360 pixels wide, as read ${JSON.stringify(brief(n, rough))}; worked out again (${refit}) ${JSON.stringify(brief(again, roughAgain))}`);
+  }
+
+  // N2. A style alone widens the model's name, as a theme or the editor's font does: the row is worked out again, and
+  // once the style is gone it is the two lines with "3 lines selected" whole again.
+  if (narrow) {
+    /* Wide enough that the model's name and the whole pill no longer fit on their line. */
+    const room = n.composer - (n.pill.right - n.model.left);
+    const wider = Math.max(40, room + 40);
+    const held = await chat.evaluate(widenModel, wider).catch(() => null);
+    await chat.evaluate(refitRow).catch(() => null);
+    const afresh = await rowNow().catch(() => null);
+    check(held !== null && !!afresh && held === afresh.lowered && afresh.lowered !== n.lowered,
+      'with the model\'s name made wider by a style alone, the row is worked out again: it takes what working it out afresh takes, which is not what it took before',
+      { wider, held, afresh: afresh && afresh.lowered, before: n.lowered, words: afresh && afresh.words });
+    await chat.evaluate(widenModel, 0).catch(() => null);
+    const back = await until(async () => { const r = await rowNow(); return r.lowered === n.lowered && r.whole && /^3 lines selected$/.test(r.words) && r.lines === 2 ? r : null; }, 5000);
+    check(!!back, 'with that style gone, the row is again the two lines with "3 lines selected" whole after the model\'s name', back || await rowNow().catch(() => null));
+    /* At rest it is fitted again only now and then: a fitting and the watch on its parts' sizes starting each other would
+       fit it on every frame (composer-fit.js F.fits). */
+    const fits = () => chat.evaluate(() => (window.ComposerFit && window.ComposerFit.fits) || 0).catch(() => null);
+    const fitsAt = await fits();
+    await sleep(3000);
+    const fitsNow = await fits();
+    check(fitsAt !== null && fitsNow !== null && fitsNow - fitsAt < 10, 'and at rest the row is fitted again fewer than 10 times in 3 seconds', { fitsAt, fitsNow });
   }
 
   // N3. From just over 400 pixels to wide: one line with every part whole, squeezed where only that fits (the pill
