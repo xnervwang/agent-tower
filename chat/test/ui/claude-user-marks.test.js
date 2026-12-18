@@ -7,8 +7,8 @@
  * Tests for the lists and fenced code of a message you typed (media/claude-user-marks.js, media/chat.js userWords and
  * codeBlock, media/claude-user-marks.css): as the Claude Code panel's new look draws such a message, on every agent's
  * page, a list item's - or * is a dot and fenced code with no language or one the panel names is a filled block with
- * that language at its top right, every character kept; the rest of the words, a command's words and one read by a
- * screen reader are drawn as typed.
+ * its language, if it has one, at its top right, every character kept; the rest of the words, a command's words and a
+ * message read by a screen reader are drawn as typed.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

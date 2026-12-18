@@ -7,12 +7,13 @@
  * Tests for what a Claude Code WebSearch call's row reads from the program besides the result text, as the Claude Code
  * panel 2.1.352 reads it (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
  *   - a result not marked an error whose text ends on "Web search error: <code>" with no Links line is a failed call:
- *     its row says Failed, and a subagent's call that made it ends Failed, both live and from the transcript;
+ *     its row says Failed, and when a subagent ran the search, its step ends Failed, both live and from the transcript;
  *   - the row lists no page where a plugin rewrote the result, where the call ran a query other than its input's, or
- *     where a plugin may have screened the result and its text does not carry the pages, both live and from the
+ *     where a plugin may have screened the result and its text does not list the pages, both live and from the
  *     transcript;
- *   - a first line in words other than the program's own is taken for the program's only when the query the account
- *     says the call ran is the input's query; a result the program marked an error is shown as it is.
+ *   - a first line worded otherwise than the program's own heading is taken as that heading only when the query the
+ *     program's account of the call says it ran is the input's query; a result the program marked an error is shown as
+ *     it is.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -123,7 +124,7 @@ test('a subagent\'s failed search ends Failed among its calls', () => {
   assert.equal(r.end, 'Failed', 'its end is Failed, not Done');
   assert.equal(r.failed, true);
   const done = childResultOf(live({ text: TEXT, parent: 'toolu_agent1' }));
-  assert.equal(done.end, undefined, 'a search that found its pages is Done');
+  assert.equal(done.end, undefined, 'a search that found its pages has no end of its own, so it shows Done');
 });
 
 test('a conversation opened again shows the same search as failed', async () => {
@@ -182,7 +183,7 @@ test('the query in the first line is the one the account says ran, for the conve
   assert.equal(queryOf(await replayed({ extra: NEW })), QUERY, 'opened again');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.331' } })), undefined, 'not from an older program');
   assert.equal(queryOf(await replayed({ extra: {} })), undefined, 'not a record with no version');
-  assert.equal(queryOf(await replayed({ extra: { version: '2.1.332-dev.20261124.t000100' } })), QUERY, 'a build after the first that keeps it');
+  assert.equal(queryOf(await replayed({ extra: { version: '2.1.332-dev.20261124.t000100' } })), QUERY, 'a 2.1.332 dev build from after the first one that keeps the query');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.332-dev.20261101.t000100' } })), undefined, 'not one before it');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.332' } })), QUERY, 'its release');
   assert.equal(queryOf(await replayed({ extra: { ...NEW, toolResultRewritten: true } })), undefined, 'not where a plugin rewrote the result');
