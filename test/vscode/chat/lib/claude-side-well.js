@@ -415,7 +415,8 @@ async function run(t) {
     }
     const hc = await boxes(f, 'Default High Contrast', 'vscode-high-contrast');
     if (check(!!hc, '(High Contrast, side bar) the page takes the theme', hc)) {
-      check(!!hc.line && hc.line.width >= Math.min(1, PX) - 0.02 && hc.line.width <= 2 && hc.line.style === 'solid' && near(hc.line.color, hc.want.contrast),
+      const lineW = hc.line ? parseFloat(hc.line.width) : NaN;
+      check(!!hc.line && lineW >= Math.min(1, PX) - 0.02 && lineW <= 2 && hc.line.style === 'solid' && near(hc.line.color, hc.want.contrast),
         '(High Contrast, side bar) a thin line in the contrast border parts the command from what it printed, as the panel draws it there', { line: hc.line, want: hc.want.contrast });
     }
     if (g) {
