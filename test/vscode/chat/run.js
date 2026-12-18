@@ -5272,6 +5272,9 @@ async function main() {
     /* An open command request on a Codex page 262 and 400 pixels wide, its fold button on the title's first line
        (lib/cx-cardfold.js). */
     if (!real && step('cx-cardfold')) await require('./lib/cx-cardfold').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A command's long output folded back by Show less once shown, on a Claude Code, an OpenCode and a Codex page, and
+       Copy output clear of the Codex box's scroll bar (lib/out-fold-back.js). */
+    if (!real && step('out-fold-back')) await require('./lib/out-fold-back').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A code review on a Codex page, in a tab and in the side bar: its prompt drawn as a message of yours, and the review's
        work folded into Worked under it, on the stand-in app-server (lib/cx-cxreview.js). */
     if (!real && step('cx-cxreview')) await require('./lib/cx-cxreview').run({ page, call, ext, check, shot, until, sleep, frameWith });
