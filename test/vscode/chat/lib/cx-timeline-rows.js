@@ -577,8 +577,7 @@ async function tabWords(t) {
         expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its whole words "Ask for approval" with no icon before them and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
     }
-    /* The share of the window in use, after the context ring as the official panel's meter shows it, read 786 and 541
-       pixels wide. */
+    /* The share of the window in use, after the context ring as the official panel's meter shows it. */
     const used = viewOf(events, now);
     await post(chat, { ...used, head: { ...used.head, contextPct: 2 } });
     for (const want of [786, 541]) {
@@ -1137,7 +1136,7 @@ async function oneFileCard(t, chat, now) {
   const sides = shown.at ? [shown.at.left - shown.cardBox.left, shown.cardBox.left + shown.cardBox.width - (shown.at.left + shown.at.width)] : [];
   check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && shown.headOwn && shown.at.bottom <= shown.card.top + 2 && sides.every((x) => x >= -0.5) && Math.abs(sides[0] - sides[1]) <= 1
     && shown.before === false && shown.after !== null && shown.after >= 790,
-    "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page above the card, the card's head left uncovered, in the middle of the card's box and no wider than it", { ...shown, sides });
+    "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff opens over the page above the card, leaves the card's head uncovered, and is centred on the card's box and no wider than it", { ...shown, sides });
   console.log(`  note  the one-file card's preview opened ${shown.after} ms after the pointer came on the card`);
   /* Fails for a box the page shows through (a background alpha under 0.8), whose lines would lie over the page's. */
   check(!!shown.at && alphaOf(shown.fill) >= 0.8 && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
@@ -1219,8 +1218,7 @@ async function undoSpinner(t, chat) {
     'and keeps turning, or stands still where motion is reduced', r && { name: r.name, duration: r.duration, timing: r.timing, count: r.count, reduced: r.reduced });
 }
 
-/* In the light themes Light 2026 and Light Modern too, View changes takes a different fill under the pointer. Each
-   theme is known to be in use by its colour for a list row under the pointer. */
+/* In the light themes Light 2026 and Light Modern too, View changes takes a different fill under the pointer. */
 async function viewChangesLight(t, chat) {
   const { call, check, until, sleep } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -1272,7 +1270,7 @@ async function viewChangesRing(t, chat) {
     keyed = await ring();
   }
   check(keyed.focused && keyed.visible && keyed.style !== 'none' && parseFloat(keyed.width) > 0 && keyed.colour === keyed.focus && alphaOf(keyed.colour) > 0,
-    'with the keys\' focus on it, a ring of the theme\'s focus colour that shows: the ring is the keyboard\'s focus, not the pointer\'s', keyed);
+    'with the keys\' focus on it, a ring of the theme\'s focus colour that shows', keyed);
   await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
 }
 

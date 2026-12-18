@@ -625,7 +625,7 @@ async function pageStep(t) {
     'the card can open its written file and takes another shade while the pointer is on it', { off: looks && [looks.shade, looks.bg], on: hovered && [hovered.shade.slice(0, 120), hovered.bg] });
   await pasteOff();
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box is empty, with one card over it: in a rounded grey square centred in the card\'s height, a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it: in a rounded grey square centred in the card\'s height, a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it.' });
   await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
   const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
   check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());
