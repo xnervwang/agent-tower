@@ -138,7 +138,7 @@ async function steps(t, reloaded) {
     await c.ended(MID.done, 30000);
     const timed = await until(async () => { const r = await read(); if (!r) return null; const at = r.rows.findIndex((x) => x.k === 'user' && x.text.includes(AGAIN));
       const reply = at < 0 ? null : r.rows.slice(at).find((x) => x.k === 'reply' && x.text.includes(MID.done)); return reply ? reply : null; }, 15000, 200);
-    const secs = timed ? Number((/^\d{2}:\d{2}:\d{2}\s*(\d+)s/.exec(timed.text) || [])[1]) : NaN;
+    const secs = timed ? Number((/\b\d{2}:\d{2}:\d{2}\s*(\d+)s/.exec(timed.text) || [])[1]) : NaN;
     check(!!timed && Number.isFinite(secs) && secs < 6, 'the turn your message began after the notice is timed from your message, not from the notice six seconds before', timed);
 
     // MT5. Reloaded and drawn again from the transcript: the two messages in the same place.
