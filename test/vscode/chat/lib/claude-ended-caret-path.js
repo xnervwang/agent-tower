@@ -246,15 +246,15 @@ async function run(t) {
       { differing: diff, size: [p.own.width, p.own.height] });
     const ink = inkOf(p.own, PX > 1 ? 1 / PX : p.own.width / 12, rgb);
     ink.at = await caretOf(name(e)).boundingBox().then((b) => (b ? [Math.round(b.x * 100) / 100, Math.round(b.y * 100) / 100] : null)).catch(() => null);
-    /* How much of the line each pixel takes turns on where the line falls among the pixels: where the window is zoomed
-       out it lies on screen pixels 1.44 page pixels wide, and the panel's own caret there reads about .82 at most and
-       8.2 to 8.5 pixels' worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7 at
-       level 0; at level 0 on Windows the folded caret, the same line on the same place, has read .66 and 9.4 in one
-       run and .86 and 12.2 in another. So the picture is to hold the caret's ink clearly, at least half the panel's at
-       level 0, and to be no heavier than it, rather than the panel's to the pixel. */
+    /* How much of each pixel the line covers depends on where the line falls on the pixel grid: where the window is
+       zoomed out it lies on screen pixels 1.44 page pixels wide, and the panel's own caret there reads about .82 at most
+       and 8.2 to 8.5 pixels' worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7
+       at level 0; at level 0 on Windows the folded caret (the same line in the same place) has read .66 and 9.4 in one
+       run and .86 and 12.2 in another. So the check asks for the caret's ink to be clear, at least half the panel's at
+       level 0, and no heavier than the panel's, rather than equal to it pixel for pixel. */
     const like = ink.peak >= panel.peak / 2 && ink.sum >= panel.sum / 2 && ink.sum <= panel.sum + 0.6;
     check(like,
-      `${at}: the caret after ${what} is drawn clearly and no heavier than the panel's own caret (at least half its largest share ${panel.peak} and of its ${panel.sum} pixels' worth, at most that)`, { ink, panel });
+      `${at}: the caret after ${what} is drawn clearly and no heavier than the panel's own caret (at least half of its largest share ${panel.peak} and of its ${panel.sum} pixels' worth, and at most that sum)`, { ink, panel });
     return ink;
   };
   const inks = {};

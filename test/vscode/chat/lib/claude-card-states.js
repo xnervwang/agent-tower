@@ -172,8 +172,8 @@ async function run(t) {
 
     /* Folded with the pointer: its title, the whole page its view, the focus in the box. */
     await f.locator('.permission:not(.settled) button.perm-fold').first().click();
-    /* The card's --view is written a frame after its size changes (claude-command-cap.js measure()), so it is waited for
-       along with the fold. */
+    /* The card's --view is written a frame after its size changes (claude-command-cap.js measure()), so the step waits
+       for it along with the fold. */
     const folded = await once((y) => !!y.card && y.card.state === 'folded' && y.active === 'box' && near(y.card.view, wholeView(y)));
     check(folded.card && folded.card.state === 'folded' && near(folded.card.height, FOLDED_HEIGHT * folded.chat / 13),
       `folded with the pointer the card is its title, ${FOLDED_HEIGHT}px high`, folded.card);

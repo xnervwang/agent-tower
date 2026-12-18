@@ -6,10 +6,11 @@
 /*
  * The characters a Claude Code page's call row marks on a long line it cuts short, as the Claude Code panel's new look
  * marks them, for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-long-word-marks.js;
- * chat/media/claude-card-diff.js changedIn, claude-line-cut.js cutTo): an Edit gives a line of 60 characters a comment
- * of 240 letters. On a page about 262 pixels wide the row shows little of the comment, and what it shows of it ("# "
- * and the letters) is marked as added; on one about 541 pixels wide it shows more of it, the two lines are not alike
- * enough, and nothing is marked. In Dark 2026; the layout and the tab are put back.
+ * chat/media/claude-card-diff.js changedIn, claude-line-cut.js cutTo): an Edit adds a comment of 240 letters to the end
+ * of a 60-character line. On a page about 262 pixels wide the row shows only the start of the comment, and that part
+ * ("# " and the letters) is marked as added; on one about 541 pixels wide it shows more of the comment, the two lines
+ * as shown are no longer alike enough, and nothing is marked. The step runs in Dark 2026 and puts the layout and the
+ * tab back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -20,8 +21,8 @@ const { widthTo } = require('./editor-room');
 const NARROW = 262;
 const WIDE = 541;
 
-/* In the page: the added line of the call row for file `file`, its text drawn (without the words a cut adds), the words
-   after it and the characters marked in it. */
+/* In the page, for the call row of file `file`: the text drawn on its added line (without the words a cut adds), the
+   words after that text, and the characters marked in it. */
 function readLine(file) {
   const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
   const tool = [...document.querySelectorAll('#log .tool')].find((t) => shown(t.querySelector('.tool-diff.cc-row')) && (t.querySelector('.tool-head') || t).textContent.includes(file));
@@ -67,14 +68,14 @@ async function run(t) {
     const narrow = await lineAt((v) => !!v.end && v.marked.length > 0);
     const shownComment = narrow ? narrow.text.slice(MARKS.old.length) : '';
     check(!!narrow && MARKS.new.startsWith(narrow.text) && narrow.text.length < MARKS.new.length && /^… [\d,]+ more characters, with changes$/.test(narrow.end),
-      `${NARROW}px: the added line is cut short off its end, "… N more characters, with changes" after it`, narrow);
+      `${NARROW}px: the added line is cut short at its end, "… N more characters, with changes" after it`, narrow);
     check(!!narrow && shownComment.length > 4 && narrow.marked === shownComment,
-      `${NARROW}px: what it shows of the comment it gained, "  # " and the letters, is marked as added, and nothing else`, narrow && { marked: narrow.marked, comment: shownComment });
+      `${NARROW}px: the part of the new comment it shows, "  # " and the letters, is marked as added, and nothing else`, narrow && { marked: narrow.marked, comment: shownComment });
     await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
     await shot('claude-long-word-marks-01-narrow-dark', { features: ['claude-long-word-marks'], part: common.EDITOR,
       expect: `A Claude Code conversation in a dark theme, its page about ${NARROW} pixels wide. The row "Edit total.py": a red removed line "TOTAL = sum(item.price * item.count for item in basket_list)", a green added line that starts the same and goes on "# aaaa…" over a row or two, then "… N more characters, with changes" in grey. The "# aaaa…" part sits on a brighter green ground than the rest of the line, its letters white rather than the grey of a comment. Not: the letters grey on the line's own green.` });
 
-    // LW2. Wide: more of it shown, not alike enough, nothing marked.
+    // LW2. Wide: more of the comment shown, the lines no longer alike enough, nothing marked.
     got = await sizeTo(WIDE);
     check(Math.abs(got.width - WIDE) <= 2, `the chat's page is about ${WIDE} pixels wide`, got);
     const wide = await lineAt((v) => v.text.length > (narrow ? narrow.text.length : 0));

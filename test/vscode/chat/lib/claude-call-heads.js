@@ -14,10 +14,10 @@
  *       of the odd character's colour, its hover the same; the PowerShell call is open on its command after "> ",
  *       its output under it and Copy command on its row, as a Bash call is.
  *   CH2 narrowed to 214px, the failed command's words wrap from the row's left with its exit code at the end of the
- *       first line only; the words of the MCP call's tool and of the problems' tool stay whole on one line, after the
- *       dot where the name's line has room for them or from the row's left on the next, the dot staying at the end of
- *       the name's line, what the call works on after them or from the row's left on the line under them; Request
- *       stays at the end of the first line, clear of the words on it.
+ *       first line only; in the MCP call's row and the problems' row the tool's words stay whole on one line, after
+ *       the dot where the name's line has room for them or from the row's left on the next, the dot staying at the
+ *       end of the name's line, and what the call works on follows them on their line or starts the next one from the
+ *       row's left; Request stays at the end of the first line, clear of the words on it.
  *   CH3 Request opened: no IN and no OUT in sight, both still read out; the input a field to a line, the names in the
  *       page's font and the quiet ink, the values in one column 2ch past the longest name, in the panel's primary ink,
  *       no colon; a copy of the input has a name, a space and its value on a line; Request's caret level with
@@ -207,19 +207,19 @@ async function run(t) {
         check(sl.length >= 3 && near(sl[1].left, s.name.left) && near(sl[2].left, s.name.left), `${kind}: the failed command's words wrap from the row's left, under its name`, { lines: sl, name: s.name });
         check(!!s.exit && sl.length >= 2 && s.exit.bottom <= sl[1].top + 1 && s.exit.left > sl[0].right && sl[1].right > s.exit.left,
           `${kind}: its exit code is at the end of the first line only, the lines under it reaching past it`, { exit: s.exit, lines: sl });
-        /* Where a part goes once the row is narrow: on the line of the part before it, after it, or on a line of its own
-           under it from the row's left. Which of the two turns on the fonts' widths (a narrower font keeps the tool's
-           words on the name's line), so either passes; a part split over two lines, starting a line elsewhere than the
-           row's left or drawn over the part before it does not. */
+        /* Where a part goes once the row is narrow: after the part before it on that part's line, or on a line of its
+           own under it from the row's left. Which of the two depends on the fonts' widths (a narrower font keeps the
+           tool's words on the name's line), so either passes; a part split over two lines, starting a line anywhere but
+           the row's left or drawn over the part before it does not. */
         const follows = (p, before, left) => (near(p.top, before.top, 4) && p.left >= before.right - 0.5) || (p.top > before.top + 5 && near(p.left, left));
         for (const [what, r] of [['the MCP call\'s', n.mcp], ['the problems\'', n.diag]]) {
           /* The name's boxes are on one line (its words and the dot after them may each have a box of their own). */
           const name = { left: r.name.left, top: r.nameBoxes.length ? r.nameBoxes[0].top : NaN, right: Math.max(...r.nameBoxes.map((b) => b.right)) };
           check(r.nameBoxes.length >= 1 && r.nameBoxes.every((b) => near(b.top, name.top)) && r.summaryLines.length === 1 && follows(r.summary, name, r.name.left),
-            `${kind}: ${what} tool's words stay whole on one line, after the dot on the name's line or from the row's left on the next, the dot left at the end of the name's line`, { name: r.nameBoxes, words: r.summary, lines: r.summaryLines });
+            `${kind}: ${what} tool's words stay whole on one line, after the dot or from the row's left on the next line, the dot staying at the end of the name's line`, { name: r.nameBoxes, words: r.summary, lines: r.summaryLines });
           check(!!r.about && follows(r.about.rect, r.summary, r.name.left), `${kind}: what ${what === 'the MCP call\'s' ? 'it works on' : 'they are asked for'} follows the tool's words on their line, or starts the next one from the row's left`, { about: r.about, words: r.summary });
         }
-        /* Request on the first line, after whatever of the row's words is on that line, and inside the row. */
+        /* Request on the first line, after any of the row's words on that line, and inside the row. */
         const m = n.mcp;
         const firstRight = Math.max(m.name.right, near(m.summary.top, m.name.top, 4) ? m.summary.right : -Infinity,
           !!m.about && near(m.about.rect.top, m.name.top, 4) ? m.about.rect.right : -Infinity);
@@ -250,11 +250,11 @@ async function run(t) {
           check(r.copied === 'query groceries\nregion us-west\nlimit 3', `${kind}: a copy of the input has a name, a space and its value on a line`, r.copied);
           check(r.outText.includes('rate: 0.07'), `${kind}: the result is under the input`, r.outText);
           const h = await f.evaluate(readHeads);
-          /* Level with Request's words: its middle within 2px of theirs (it sits 1px under their middle, and the fonts'
-             line boxes differ by a pixel or two from one system to another), and inside the row's line of words. */
+          /* Level with Request's words: the caret's middle within 2px of theirs (it sits 1px lower, and the fonts' line
+             boxes differ by a pixel or two from one system to another), and its top not above the first line's words. */
           const hc = h && h.mcp.caret, hw = h && h.mcp.reqWords, hl = h && h.mcp.nameLines[0];
           check(!!hc && !!hw && !!hl && near((hc.top + hc.bottom) / 2, (hw.top + hw.bottom) / 2, 2) && hc.top >= Math.min(hw.top, hl.top) - 0.5,
-            `${kind}: Request's caret is level with Request's words, its middle within 2px of theirs`, h && { caret: hc, words: hw, name: hl });
+            `${kind}: Request's caret is level with its words, the caret's middle within 2px of theirs`, h && { caret: hc, words: hw, name: hl });
           await pointerAway(page, f, until);
           await f.evaluate(() => { const x = document.querySelector('#log .tool.mcp-row'); if (x) (x.previousElementSibling || x).scrollIntoView({ block: 'start' }); });
           await shot('claude-call-heads-03-request-dark', { features: ['claude-call-heads'], part: EDITOR,

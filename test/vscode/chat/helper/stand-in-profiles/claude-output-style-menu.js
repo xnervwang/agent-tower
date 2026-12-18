@@ -4,8 +4,8 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-output-style-menu.js:
-   the program lists /output-style among its commands and offers three output styles, the default in use; a style
-   written with update_settings is the one get_settings then says is in effect. */
+   the program lists /output-style among its commands and offers three output styles, with the default in use; after
+   update_settings writes a style, get_settings reports that style as in effect. */
 const STYLES = Object.freeze(['default', 'Explanatory', 'Learning']);
 
 let style = '';

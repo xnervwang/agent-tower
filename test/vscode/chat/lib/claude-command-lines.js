@@ -18,8 +18,8 @@
  * the count of the two hundred shows forty more and still counts the others, with Show less after it; the count in
  * the script shows its lines, the row between them goes and Show less is under the box; Show more on the long line
  * shows all its rows; Open in editor opens the script alone in an editor tab titled command. On an OpenCode page, from a
- * turn posted to it: the commands are written as on a Claude Code page, the twelve lines and the script fold the same
- * way, and the count shows the twelve under Show less.
+ * turn posted to it: the commands are drawn as on a Claude Code page, the twelve lines and the script fold the same
+ * way, and the count of the twelve lines shows them under Show less.
  * The theme is put back.
  */
 const path = require('path');
@@ -35,7 +35,7 @@ const KEYS = Object.freeze(['twelve', 'script', 'wide', 'many']);
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
 const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
-/* One screen pixel in the page's pixels: an edge is drawn on whole screen pixels where the window is zoomed out
+/* The size of one screen pixel in page pixels: when the window is zoomed out, an edge is drawn on whole screen pixels
    (screen-px.js). */
 let PX = 1;
 
@@ -180,7 +180,7 @@ async function run(t) {
       check(sc.shown.map((x) => x.text).join('|') === [...st.slice(0, 3), st[12]].join('|'), `${tag}: the script shows its first three lines and the python3 line that runs it`, sc.shown.map((x) => x.text));
       if (check(!!sc.mid && sc.mid.words.join('|') === '9 more lines|Open in editor', `${tag}: between them a row with "9 more lines" and Open in editor`, sc.mid)) {
         check(near(sc.mid.top, sc.shown[2].bottom + 1) && near(sc.shown[3].top, sc.mid.bottom + 2), `${tag}: the row 1px under the third line and 2px over the python3 line`, { mid: sc.mid, rows: sc.shown });
-        check(sc.mid.line === v.hairline && SP.isEdge(sc.mid.lineBox, 1, PX), `${tag}: a line across it in the page's hairline, ${v.hairline}`, { line: sc.mid.line, width: sc.mid.lineBox });
+        check(sc.mid.line === v.hairline && SP.isEdge(sc.mid.lineBox, 1, PX), `${tag}: a line across the row in the page's hairline colour, ${v.hairline}`, { line: sc.mid.line, width: sc.mid.lineBox });
         check(near(sc.mid.more.left + 8, sc.pre.left + sc.pre.pad[2]), `${tag}: its count where the lines' words start`, { more: sc.mid.more, pre: sc.pre });
         check(near(sc.mid.open.right, sc.shown[0].right), `${tag}: its Open in editor at the box's right`, { open: sc.mid.open, row: sc.shown[0] });
         quietRow(`${tag}: the row between the script's lines`, sc.mid);
@@ -267,9 +267,9 @@ async function run(t) {
         const ot = row('twelve')(o);
         const os = row('script')(o);
         check(await oc.evaluate(() => document.body.dataset.agent) === 'OpenCode', 'the page is an OpenCode page');
-        /* Its commands are written as a Claude Code page's (claude-shell-words.js), which stamps each box it writes. */
+        /* Its commands go through the Claude Code page's code (claude-shell-words.js), which sets data-words on each box it writes. */
         const painted = await oc.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell .tool-in pre')].map((p) => p.dataset.words !== undefined));
-        check(painted.length >= 2 && painted.every(Boolean), 'OpenCode: each command is written as a Claude Code page writes it, its hyphenated words kept on one row', painted);
+        check(painted.length >= 2 && painted.every(Boolean), 'OpenCode: each command is drawn as on a Claude Code page, its hyphenated words kept on one row', painted);
         check(!!ot && ot.lines && ot.shown.map((x) => x.text).join('|') === text('twelve').slice(0, 3).join('|') && !!ot.foot && ot.foot.words.join('|') === '9 more lines|Open in editor',
           'OpenCode: the twelve lines show their first three, "9 more lines" and Open in editor under them', ot && { shown: ot.shown.map((x) => x.text), foot: ot.foot });
         check(!!os && os.shown.map((x) => x.text).join('|') === [...text('script').slice(0, 3), text('script')[12]].join('|') && !!os.mid && os.mid.words.join('|') === '9 more lines|Open in editor' && os.shown[3].starts,

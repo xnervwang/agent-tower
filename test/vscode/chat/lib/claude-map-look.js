@@ -98,8 +98,8 @@ function read() {
   };
 }
 
-/* In the page: the baselines of the title and of the time of the map's row named `full`, each the bottom of an empty
-   inline block put on the words' baseline for the moment. */
+/* In the page: the baselines of the title and the time in the map's row named `full`, each read as the bottom of an
+   empty inline block briefly placed on the words' baseline. */
 function levels(full) {
   const c = [...document.querySelectorAll('#background .map-card.map-row')].find((x) => (x.querySelector('.map-name') || {}).dataset?.full === full);
   const at = (e) => {
@@ -155,8 +155,8 @@ async function run(t) {
       const watch = m && row(m, RUN.watch.description), cmd = m && row(m, RUN.command.description), agent = m && row(m, RUN.agent.description);
       check(!!watch && watch.meta === 'shell' && !!cmd && cmd.meta === 'shell', `${tag}: the Monitor's row and the command's both say "shell", as the panel counts a Monitor that runs a script`, m && m.rows);
       check(!!agent && agent.meta === 'Finished', `${tag}: the subagent's row says "Finished"`, agent);
-      /* Level with the title: its words on the title's baseline (the two are in sizes of their own, so their boxes'
-         tops differ by what the fonts' heights do), and its box over the second line's. */
+      /* Level with the title: the time's words sit on the title's baseline (the two use different font sizes, so the
+         tops of their boxes differ), and its box ends above the second line's top. */
       const lv = watch ? await c.f.evaluate(levels, RUN.watch.description) : null;
       check(!!watch && !!watch.time && !!watch.line && !!watch.second && !!lv && typeof lv.name === 'number' && typeof lv.time === 'number'
         && Math.abs(lv.time - lv.name) <= 1 && watch.time.top + watch.time.height <= watch.second.top + 1,

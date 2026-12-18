@@ -4,9 +4,8 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-composer-row.js: the
-   models and settings of claude-look-sizes.js, and a program that says what becomes of each message it is sent
-   (lifecycle), as the program does, so that a message sent while a turn runs is one the engine can take back or send
-   now. */
+   models and settings of claude-look-sizes.js, and the lifecycle reports the real program gives for each message it is
+   sent, so that the engine can take back or send now a message sent while a turn runs. */
 const LOOK = require('./claude-look-sizes');
 
 module.exports = { control: LOOK.control, lifecycle: true };

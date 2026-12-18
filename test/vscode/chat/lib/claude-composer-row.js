@@ -5,7 +5,8 @@
 'use strict';
 /*
  * A Claude Code page's message box and its row of buttons as the Claude Code panel's new look has them, for
- * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js, with its profile), in Dark Modern and Light Modern:
+ * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js, with its profile), in Dark Modern
+ * and Light Modern:
  * the / button's tooltip is "Show command menu (/)"; with nothing to send, the send button is in Plan the theme's
  * accent at 18% with its arrow the accent 70% over the box's raised background, and in Accept edits the text's ink at
  * 10% (7% in a light theme) with its arrow the ink 40% over it, each unlike the orange of Manual; the mode button, with
@@ -15,7 +16,7 @@
  * no ring (Default High Contrast). While a turn runs (helper/stand-in-turns/t1-menu-hold.js) with the box empty only the
  * stop button shows; with words typed only the send button, and the working line says "Esc to stop", drawn and for a
  * screen reader; a message sent then waits in the queue with Remove from queue and Send now only. Colours are compared
- * as the page resolves them, against the same mixes of the theme's variables worked out in the page. The theme and the
+ * as the page resolves them, against the same mixes of the theme's variables computed there. The theme and the
  * channel setting are put back as they were.
  */
 const fs = require('fs');
@@ -52,9 +53,9 @@ function sendIn(mode) {
   if (was === undefined) delete document.body.dataset.clMode; else document.body.dataset.clMode = was;
   return out;
 }
-/* Whether `width`, a computed outline width, is a 1px line as the page drew it at device pixel ratio `dpr`: the
-   browser draws it whole device pixels wide, at least one, so 1px reads back as that many device pixels in CSS pixels
-   (1.44px at a ratio of about 0.69). */
+/* Whether `width`, a computed outline width, is the page's 1px line at device pixel ratio `dpr`: the browser rounds
+   the line down to whole device pixels, at least one, so 1px reads back as that width in CSS pixels (1.44px at a ratio
+   of about 0.69). */
 function oneDevicePixel(width, dpr) {
   const w = parseFloat(width), r = Number(dpr) || 1;
   return w === 1 || Math.abs(w - Math.max(1, Math.floor(r)) / r) < 0.01;
@@ -72,8 +73,8 @@ function modeRing() {
   return out;
 }
 
-/* In the page: while a turn may run, which of the stop and send buttons shows, the working line's two copies of
-   "Esc to stop" (the one for a screen reader and the one drawn, with its key), and each queued message's buttons. */
+/* In the page, while a turn may be running: which of the stop and send buttons shows, the working line's two copies
+   of "Esc to stop" (one for a screen reader, one drawn with its key), and each queued message's buttons. */
 function readRunning() {
   const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -88,9 +89,9 @@ function readRunning() {
     log: (document.getElementById('log') || {}).textContent || '' };
 }
 
-/* In the page: the message box's edge on its bottom and left sides, its outline and the ring drawn under the auto mode
-   line, the box's mode colour and the contrast border as the page resolves them, which menu is open and where the
-   keyboard is, and whether no transition runs in the box. */
+/* In the page: the colours of the message box's bottom and left edges, its outline and the ring drawn under the auto
+   mode line, the box's mode colour and the contrast border as the page resolves them, which menu is open and where the
+   focus is, and whether every transition in the box has finished. */
 function readEdge() {
   const box = document.getElementById('composer');
   const s = getComputedStyle(box);
@@ -158,7 +159,7 @@ async function run(t) {
       }
     }
 
-    /* The message box's edge while a menu of the box is open. */
+    /* The message box's edge while one of its menus is open. */
     const themed = async (idOf, test) => { await setting('workbench.colorTheme', idOf); return !!await until(async () => (await f.evaluate(test)) || null, 15000, 200); };
     const edgeWhen = (pred) => until(async () => { const x = await f.evaluate(readEdge); return x.settled && pred(x) ? x : null; }, 5000, 100);
     const closed = (key) => until(async () => { const x = await f.evaluate(readEdge); return !x[key] ? x : null; }, 5000, 100);
@@ -167,7 +168,7 @@ async function run(t) {
       await f.click('#slashBtn');
       const e = await edgeWhen((x) => x.menu && x.inFilter);
       check(!!e && e.bottom === e.mode && e.left === e.mode && e.mode !== e.rest,
-        "(dark) with the / button's menu open and the keyboard in its filter, the message box keeps its mode's colour on its edge, as the panel's", e || await f.evaluate(readEdge));
+        "(dark) with the / button's menu open and the keyboard in its filter, the message box keeps its mode's colour on its edge, as in the panel", e || await f.evaluate(readEdge));
       await shot('claude-composer-row-02-menu-edge-dark', { features: ['claude-composer-row'],
         expect: 'A Claude Code conversation in Dark Modern with the command menu open over the message box and its filter field at the top of the menu holding the keyboard. The message box under the menu keeps the orange edge it has while it is being typed in; it is not the faint grey edge of a box at rest.' });
       await f.press('#menu .menu-filter', 'Escape').catch(() => {});
@@ -178,29 +179,29 @@ async function run(t) {
       await f.click('#model');
       const e = await edgeWhen((x) => x.models);
       check(!!e && e.bottom === e.rest && e.left === e.rest && e.outline === 'none' && e.ring === 'none',
-        '(high contrast) with the model menu open from a click, the message box has the contrast border for its edge and no focus ring, as the panel\'s', e || await f.evaluate(readEdge));
+        '(high contrast) with the model menu open from a click, the message box has the contrast border for its edge and no focus ring, as in the panel', e || await f.evaluate(readEdge));
       await f.press('#model', 'Escape').catch(() => {});
       if (!await closed('models')) await f.click('#input');
     }
 
-    /* While a turn runs: the buttons in the send button's place, "Esc to stop", and the queued message's buttons. */
+    /* While a turn runs: which button takes the send button's place, "Esc to stop", and the queued message's buttons. */
     if (await themed('Default Dark Modern', () => document.body.classList.contains('vscode-dark') && !document.body.classList.contains('vscode-high-contrast'))) {
       const release = path.join(root, 'claude-composer-row-release');
       const sent = await k.send(f, log, `[turn:t1-menu-hold] ${release}`);
       const holding = await until(async () => { const x = await f.evaluate(readRunning); return x.working && x.log.includes(HOLD.HOLDING) ? x : null; }, 30000, 200);
-      if (check(sent && !!holding, "a message plays the stand-in's turn that runs until the step lets it go", holding || await f.evaluate(readRunning))) {
+      if (check(sent && !!holding, "a message starts the stand-in's turn that runs until the step releases it", holding || await f.evaluate(readRunning))) {
         check(holding.stop && !holding.send && holding.said === null && holding.hint === null,
           'while the turn runs with the box empty only the stop button shows, and the working line has no "Esc to stop"', holding);
         await f.fill('#input', QUEUED);
         const typed = await until(async () => { const x = await f.evaluate(readRunning); return x.input === QUEUED && !x.stop && x.send && x.said && x.hint ? x : null; }, 5000, 100);
         check(!!typed && typed.said === 'Esc to stop' && typed.hint === 'Esc to stop' && typed.key === 'Esc',
-          'with words typed while the turn runs only the send button shows, and the working line says "Esc to stop" (Esc drawn as a key) and tells a screen reader the same, as the panel\'s', typed || await f.evaluate(readRunning));
+          'with words typed while the turn runs only the send button shows, and the working line says "Esc to stop" (Esc drawn as a key) and tells a screen reader the same, as in the panel', typed || await f.evaluate(readRunning));
         await shot('claude-composer-row-03-typed-running', { features: ['claude-composer-row'],
           expect: `A Claude Code conversation in Dark Modern with a turn running: the reply "${HOLD.HOLDING}", under it the working line with its three dots and a verb, and at that line's right end, in small grey words, "Esc to stop" with Esc drawn as a key. The message box holds "${QUEUED}" and has one button in the send button's place, the up arrow; there is no square stop button beside it.` });
         await f.press('#input', 'Enter');
         const queued = await until(async () => { const x = await f.evaluate(readRunning); return x.queued.length === 1 && x.queued[0].length > 0 && !x.input ? x : null; }, 10000, 200);
         check(!!queued && JSON.stringify(queued.queued[0]) === JSON.stringify(['Remove from queue', 'Send now']) && queued.stop && !queued.send && queued.hint === null && queued.said === null,
-          'the message sent while the turn runs waits in the queue with two buttons, Remove from queue and Send now, as the panel\'s, not Edit; with the box empty again the stop button is back and "Esc to stop" is gone', queued || await f.evaluate(readRunning));
+          'the message sent while the turn runs waits in the queue with two buttons, Remove from queue and Send now, as in the panel, not Edit; with the box empty again the stop button is back and "Esc to stop" is gone', queued || await f.evaluate(readRunning));
         await f.hover('#queued .queued-msg').catch(() => {});
         await shot('claude-composer-row-04-queued', { features: ['claude-composer-row'],
           expect: `The same conversation, its turn still running, with the pointer over the queued message "${QUEUED}" at the end of the conversation: at the queued row's right there are exactly two small buttons, a bin (Remove from queue) and an up arrow (Send now); no pencil (Edit). The message box is empty and the square stop button is back in the send button's place; the working line has no "Esc to stop".` });

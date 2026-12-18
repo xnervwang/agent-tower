@@ -22,8 +22,8 @@ const LIGHT = 'Default Light Modern';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
 /* The box as the page draws it, or null while it is hidden: its words, whether Details is open, the rows it opens to,
-   the gaps around its well, and the well's background beside the one its theme's variables give (`wellWant`: in a
-   light theme the page's well where the page is, claude-look.css --cc-well). */
+   the gaps around its well, and the well's background beside the one the theme's variables give (`wellWant`: in a
+   light theme the page's well colour, claude-look.css --cc-well, which depends on where the page is). */
 function readBox() {
   const b = document.getElementById('exitBox');
   if (!b || b.hidden) return null;
@@ -80,7 +80,7 @@ async function run(t) {
       check(!!box && box.mono && near(box.sizes.detail, box.sizes.title * 0.85),
         `${where}: the well in the editor's monospaced font at 0.85 of the words' size`, box && { sizes: box.sizes, mono: box.mono });
       check(!!box && !!box.well && box.well === box.wellWant,
-        `${where}: the well is ${dark ? "the panel's for an error's output in a dark theme, black at 0.24" : "the page's well in a tab, black at 0.03, as the panel's in an editor tab"}, as the theme's variables give it`, box && { well: box.well, want: box.wellWant });
+        `${where}: the well is ${dark ? "black at 0.24, the panel's well for an error's output in a dark theme" : "black at 0.03, the page's well in a tab, as in the panel in an editor tab"}, computed from the theme's variables`, box && { well: box.well, want: box.wellWant });
       check(!!box && box.acts === 'Show logsTroubleshooting', `${where}: Show logs and Troubleshooting under the well`, box && box.acts);
       if (box) {
         await pointerAway(page, c.f, until);
