@@ -44,9 +44,9 @@
  *                                         one loads the engines, and one whose environment differs from OpenCode's in
  *                                         what OpenCode reads from it starts OpenCode again (envForOpenCode)
  *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders. The
- *                                         listings run one at a time, shared by a connection's asks with the same
- *                                         options, and wait while a message handed to a conversation lately has not
- *                                         reached its program (listings.js)
+ *                                         listings of each set of engines (opts.engines) run one at a time, shared by a
+ *                                         connection's asks with the same options, and wait a little while a message
+ *                                         handed to a conversation lately has not reached its program (listings.js)
  *   createSession { cwd, opts }, open { id, cwd, folders? }
  *                                         a record: { key, id, engine, epoch, seq, snap }
  *   attach { key, since, epoch }          { epoch, seq, snap, full, events, pending, work }: with full, every event so
@@ -174,7 +174,8 @@ const MAX_ENDED_WORK = 20;
 const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
-/* How long after a message was handed to a conversation the listings wait for the conversation to give it back (listings.js). */
+/* How long after a message was handed to a conversation the listings wait for the conversation to give it back; each
+   listing waits so for at most listings.js HOLD_MAX_MS after it was asked. */
 const LISTING_HOLD_MS = 10000;
 /* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
    that they ended to be written, before it closes its connections. */
@@ -332,6 +333,9 @@ function createHost(deps) {
   let listingKeys = 0;
   /* A listing shared by the asks of one connection with the same options (listings.js). */
   const listingKey = (c, opts) => { if (c && !c.listingKey) c.listingKey = String(++listingKeys); return `${c ? c.listingKey : 'host'}\0${JSON.stringify(opts || {})}`; };
+  /* The lane of a listing: the engines it names (list-wanted.js), so that Claude Code's and Codex's listings do not
+     wait for each other; '' for one that names none. */
+  const laneOf = (opts) => (opts && Array.isArray(opts.engines) ? [...new Set(opts.engines.map(String))].sort().join(',') : '');
   const handoff = createHandoff({
     log,
     now,
@@ -1002,7 +1006,7 @@ function createHost(deps) {
     listSessions(p, c) {
       const opts = (p && p.opts) || {};
       const env = (c && c.env) || null;
-      return listings.run(listingKey(c, opts), () => withEnv(env, () => backendOrThrow().listSessions(opts)));
+      return listings.run(listingKey(c, opts), () => withEnv(env, () => backendOrThrow().listSessions(opts)), laneOf(opts));
     },
     async createSession(p, c) { const rec = await createRecord(String((p && p.cwd) || ''), p && p.opts); if (c && c.env) rec.env = c.env; return recordOut(rec); },
     /* A conversation opened again from another window goes on with that window's environment. */
@@ -1414,7 +1418,7 @@ function createHost(deps) {
     if (!moduleParts) {
       moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
-        listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
+        listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts), laneOf(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
     }
     return moduleParts;
