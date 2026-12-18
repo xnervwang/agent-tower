@@ -762,6 +762,13 @@ function createEngine(ctx = {}) {
   const threadModels = new Map();
   const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
   const modelIdOfConv = (c) => String((c && typeof c.getModel === 'function' && c.getModel()) || '').replace(/^codex\//, '');
+  /* The effort `c` runs with, as its options name it; '' where they name none. */
+  const effortOfConv = (c) => {
+    try {
+      const o = (c && typeof c.options === 'function' ? c.options() : []).find((x) => x && x.id === 'effort');
+      return o && typeof o.value === 'string' ? o.value : '';
+    } catch (_) { return ''; }
+  };
   /* The model `id` runs with: as last seen, else as Codex records it; '' when neither says. */
   async function modelOf(s, id) {
     if (threadModels.has(id)) return threadModels.get(id);
@@ -891,9 +898,11 @@ function createEngine(ctx = {}) {
       },
       /* How /review is delivered: ctx.codexSettings().reviewDelivery, 'inline' (Codex's default) or 'detached'. */
       reviewDelivery: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).reviewDelivery) || ''); } catch (_) { return ''; } },
-      /* A review in a conversation of its own, as Codex's panel starts a detached one: Promise of { id, cwd }. */
+      /* A review in a conversation of its own, as Codex's panel starts a detached one, with this conversation's model and
+         effort: Promise of { id, cwd }. */
       reviewElsewhere: async (text) => {
-        const other = await engine.createSession(conv.cwd, { model: modelIdOfConv(conv), channel: conv._channel, threadSource: 'code_review' });
+        const effort = effortOfConv(conv);
+        const other = await engine.createSession(conv.cwd, { model: modelIdOfConv(conv), ...(effort ? { effort } : {}), channel: conv._channel, threadSource: 'code_review' });
         other._startReview(text).catch((e) => log(`the review in ${other.id}: ${e.message}`));
         return { id: other.id, cwd: other.cwd };
       },

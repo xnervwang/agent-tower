@@ -1088,8 +1088,9 @@ function start(context, log, gate, channel, core) {
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onModel: () => chat.showModel(conv.getModel()),
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
-    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
-    if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
+    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a tab, before its
+       first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
+    if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m), waiting: () => typeof conv.standsBy === 'function' && conv.standsBy() === true });
     /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
     /* A new chat from a safer suggestion after a request Codex refused (src/host/codex-timeline.js recoursePage). */

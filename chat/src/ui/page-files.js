@@ -95,6 +95,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-review-offer.css'],
   ['media', 'signin-page.css'],
   ['media', 'claude-signin.css'],
+  /* Codex's sign-in page over a new Codex conversation's page in a tab (media/codex-signin.js). */
+  ['media', 'codex-signin.css'],
   ['media', 'send-blocked.css'],
   ['media', 'resume-failed.css'],
   ['media', 'mermaid-view.css'],
@@ -488,6 +490,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-review-offer.js'],
   ['media', 'signin-page.js'],
   ['media', 'claude-signin.js'],
+  ['media', 'codex-signin.js'],
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
   ['media', 'claude-find.js'],

@@ -65,6 +65,9 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
+/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn): its title bar then has no Session History
+   and no New Session (package.json), as Codex's own view has none before a sign-in. */
+const SIGN_IN = 'agentTower.chat.sidebarSignIn';
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
@@ -579,6 +582,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   const flag = () => {
     lookChanged.fire();
+    markSignIn();
     const on = !!holder && !standing;
     if (on === flagged) return;
     flagged = on;
@@ -735,6 +739,14 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
+  /* SIGN_IN set while the view shows the home page and that page is Codex's sign-in page. */
+  let signInFlag = null;
+  function markSignIn() {
+    const on = !!view && !holder && !!homeInfo && homeInfo.signIn === true;
+    if (on === signInFlag) return;
+    signInFlag = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', SIGN_IN, on)).catch(() => { signInFlag = null; });
+  }
   function tellHome() {
     if (!view || holder || typeof home !== 'function') return;
     const w = view.webview;
@@ -742,6 +754,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     Promise.resolve().then(() => home()).catch((e) => { log(`the sidebar's home page: ${(e && e.message) || e}`); return null; }).then((info) => {
       if (n !== homeSeq || !view || view.webview !== w || holder) return;
       homeInfo = info && Array.isArray(info.modes) ? info : null;
+      markSignIn();
       const said = homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
         ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}),

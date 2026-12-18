@@ -1915,3 +1915,15 @@ body[data-agent="Codex"] #tools .model-pill #model {
   line-height: 26px;
   border-radius: 6px;
 }
+/* The model button's keyboard focus ring, 2px as Codex's own, inside the button: the pill around it hides what is
+   drawn outside it (chat.css #tools .model-pill), which left the ring every button has 1px outside it unseen. */
+body[data-agent="Codex"] #tools .model-pill #model:focus-visible {
+  outline: 2px solid var(--at-theme-accent, var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+
+/* The slash menu as wide as the message box, as Codex's own command list is: the 44em that every agent's page keeps it
+   to (chat.css #menu[data-kind="slash"]) left it short of the box's right edge on a wide page. */
+body[data-agent="Codex"] #menu[data-kind="slash"] {
+  max-width: 100%;
+}

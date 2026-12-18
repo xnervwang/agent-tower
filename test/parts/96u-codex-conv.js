@@ -460,7 +460,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     engine = engineWith({ settings: { reviewDelivery: 'detached' } });
     try {
-      const conv = await engine.createSession(repo, { model: 'codex/gpt-test' });
+      const conv = await engine.createSession(repo, { model: 'codex/gpt-test', effort: 'high' });
       const evs = watch(conv);
       const n = sent('thread/start').length;
       eq(await conv.send('/review'), null, 'with reviewDelivery at detached');
@@ -470,6 +470,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'the review starts in a new conversation of its own, as Codex\'s panel starts a detached one, and a row names it for the page to open');
       await until(() => sent('turn/start').some((x) => x.threadId === row.detail.sessionId));
       eq((sent('turn/start').find((x) => x.threadId === row.detail.sessionId) || {}).turnTrigger, 'code_review', 'it runs there');
+      eq((sent('turn/start').find((x) => x.threadId === row.detail.sessionId) || {}).effort, 'high', 'with the effort of the conversation it was asked for in, as its model');
       eq(evs.filter((e) => e.type === 'userMessage').length, 0, 'and nothing of it in this one');
       conv.dispose();
     } finally { await engine.dispose(); }

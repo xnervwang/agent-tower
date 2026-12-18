@@ -674,15 +674,21 @@
     return off;
   }
   /*
-   * Lays out the row under a message box wider than 400px, as the official panel fits its controls into Codex's
-   * composer footer. A row that does not fit on one line moves the information, Focus view and sound buttons, the
-   * context ring and the agent map's pill to a line of their own under it (codex-chrome.css data-cx-line). `fits(line,
-   * off)` lays the row out, with that second line when `line` is true and the labels in `off` hidden, and says whether
-   * the row fits.
+   * Lays out the row under a message box wider than 400px, as Codex's composer footer keeps its controls on one line
+   * and gives up their words as it narrows. A row that does not fit on one line first gives up the words of Codex's
+   * own buttons (wordsOff), and only where it still does not fit with them all given up moves the information, Focus
+   * view and sound buttons, the context ring and the agent map's pill to a line of their own under it (codex-chrome.css
+   * data-cx-line), so that the buttons do not take another line, and the message box grow, as the page narrows or as
+   * the pill comes and goes. `fits(line, off)` lays the row out, with that second line when `line` is true and the
+   * labels in `off` hidden, and says whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
-    if (fits(false, [])) return { line: false, off: [] };
-    return { line: true, off: wordsOff((off) => fits(true, off), shown) };
+    /* wordsOff asks first for the row as it is, which `whole` keeps. */
+    let whole = null;
+    const off = wordsOff((o) => { const ok = fits(false, o); if (whole === null) whole = ok; return ok; }, shown);
+    if (whole) return { line: false, off: [] };
+    if (off.length && fits(false, off.slice())) return { line: false, off };
+    return { line: true, off: wordsOff((o) => fits(true, o), shown) };
   }
   /* The least room, in pixels, the official panel keeps between the controls on either side of the spacer in Codex's
      composer footer before it moves controls to a second line under the row. */
@@ -800,6 +806,11 @@
     mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning', persistent: 'Persistent mode',
     approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
+  /* The icons of the slash menu's rows of Codex's own commands, which the page has none of its own for (its own
+     commands have the host's), as Codex's composer leads every row with one: Compact a ring, Init a file. Any other
+     such row is led by a blank as wide (chat.js), so that every row's name starts at the same place. */
+  const SLASH_ICONS = Object.freeze({ compact: 'circle-large-outline', init: 'file' });
+  const slashIcon = (it) => (it && !it.page && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_ICONS, it.name) ? SLASH_ICONS[it.name] : '');
   /* Codex's id of a speed's row, which its slash menu scores the words on with the row's title: service-tier:<tier>,
      the tier being the one of `speeds` (the host's 'codexSpeeds' tiers) whose command the row is; '' for any other. */
   function slashIdOf(it, speeds) {
@@ -3383,6 +3394,7 @@
       paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
+      slashIcon,
       /* Codex's id of a speed's row, from the speeds the page was told (slashIdOf). */
       slashId: (it) => slashIdOf(it, speedsNow),
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
@@ -3403,7 +3415,7 @@
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, askTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
