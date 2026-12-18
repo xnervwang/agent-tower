@@ -7,14 +7,14 @@
  * Conversations open in another process (src/engines/codex/holders.js), the Codex engine's part kept in a file of its
  * own (src/engines/codex/features.js):
  *
- *   host record        this window's record in <storage folder>/hosts/<machine>: the conversations open here, the
+ *   host record        this window's record in <engine folder>/hosts/<machine>: the conversations open here, the
  *                      ones closed here in the last minutes, and `stopping` once the engine is disposed, so that
  *                      another window can tell this one is letting a conversation go rather than keeping it open.
  *                      Written each time a conversation opens or closes here, with the pids of this window's
  *                      app-servers, and once a record is there, again every RECORD_BEAT_MS while the engine runs, so
  *                      that where there is no /proc one not written for longer is known to be of a window that has
  *                      gone, whichever process has its id by then (holders.js). Another machine's records are left
- *                      alone: machines that share a home folder share the storage folder, and its process ids mean
+ *                      alone: machines that share a home folder share the engine folder, and its process ids mean
  *                      nothing here.
  *                      A beat more than BEAT_LATE_MS late, whether the beat itself or a reader of the records finds it
  *                      so, tells this window it was not running meanwhile: the machine slept or the process was
@@ -101,7 +101,8 @@ function create(api) {
   const { ctx, log } = api;
   const proc = ctx.proc || '/proc';
   const hostPid = Number(ctx.hostPid) || process.pid;
-  const hosts = ctx.storageDir ? path.join(ctx.storageDir, H.HOSTS_DIR) : '';
+  /* The holders' records, in the engine's own folder for the whole machine (index.js). */
+  const hosts = (ctx.dataDir || ctx.storageDir) ? path.join(ctx.dataDir || ctx.storageDir, H.HOSTS_DIR) : '';
   const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
   const clock = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
   const beatMs = Number.isFinite(ctx.recordBeatMs) ? ctx.recordBeatMs : H.RECORD_BEAT_MS;
@@ -475,7 +476,8 @@ function create(api) {
  */
 function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   const proc = ctx.proc || '/proc';
-  const hosts = ctx.storageDir ? path.join(ctx.storageDir, H.HOSTS_DIR) : '';
+  /* The holders' records, in the engine's own folder for the whole machine (index.js). */
+  const hosts = (ctx.dataDir || ctx.storageDir) ? path.join(ctx.dataDir || ctx.storageDir, H.HOSTS_DIR) : '';
   const env = ctx.env || process.env;
   /* Codex's home of channel `name`, as an app-server of it names its own: the channel's CODEX_HOME, else the window's. */
   const homeOf = (name) => {

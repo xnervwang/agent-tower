@@ -49,7 +49,7 @@ function scratchFoldersOf(codexHome, id) {
 
 function create(api) {
   const log = (line) => { try { api.log(line); } catch (_) { /* not logged */ } };
-  const unsent = createUnsentIds({ dir: api.ctx && api.ctx.storageDir, log });
+  const unsent = createUnsentIds({ dir: api.ctx && (api.ctx.dataDir || api.ctx.storageDir), log });
   const result = (sessionId, outcome, reason, more = {}) => ({ sessionId, outcome, reason, gone: false, children: [], removed: [], ...more });
 
   /* Why `x`, `who` of the conversation being deleted, cannot be deleted now, or ''. */
