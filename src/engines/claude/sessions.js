@@ -614,7 +614,55 @@ function titlesBack(fd, from, to) {
   }
   return out;
 }
+/*
+ * What olderTitles() found is also kept in a file of the engine's folder (setOlderFile), so that an engine started
+ * again reads back only what a transcript gained since, not every long transcript again: the file is read once, at the
+ * first read back after it is named, and written OLDER_SAVE_MS after a change, with what other processes wrote in it
+ * meanwhile kept. While a file is named, the readings of up to OLDER_KEPT transcripts are kept, else of 500.
+ */
+const OLDER_KEPT = 20000;
+const OLDER_SAVE_MS = 2000;
+const older = { file: '', loaded: false, timer: null };
+const olderEntry = (v) => !!v && typeof v === 'object' && Number.isFinite(v.end) && v.end >= 0 && typeof v.custom === 'string' && typeof v.ai === 'string'
+  && (typeof v.ino === 'number' || typeof v.ino === 'string') && (typeof v.dev === 'number' || typeof v.dev === 'string');
+function readOlderFile(file) {
+  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && d.format === 1 && d.files && typeof d.files === 'object' ? d.files : {}; } catch (_) { return {}; }
+}
+function setOlderFile(file) {
+  if (older.file === String(file || '')) return;
+  older.file = String(file || '');
+  older.loaded = false;
+}
+function loadOlder() {
+  if (older.loaded || !older.file) return;
+  older.loaded = true;
+  for (const [k, v] of Object.entries(readOlderFile(older.file))) if (!olderSeen.has(k) && olderEntry(v)) olderSeen.set(k, v);
+}
+function saveOlder() {
+  if (!older.file) return;
+  const files = { ...readOlderFile(older.file) };
+  for (const [k, v] of olderSeen) files[k] = v;
+  const keys = Object.keys(files);
+  for (const k of keys.slice(0, Math.max(0, keys.length - OLDER_KEPT))) delete files[k];
+  try {
+    fs.mkdirSync(path.dirname(older.file), { recursive: true });
+    require('../../files').writeAtomic(older.file, JSON.stringify({ format: 1, files }));
+  } catch (_) { /* read back again next time */ }
+}
+/* Writes what is kept now when a write is due, as the engine stops. */
+function flushOlder() {
+  if (!older.timer) return;
+  clearTimeout(older.timer);
+  older.timer = null;
+  saveOlder();
+}
+function saveOlderSoon() {
+  if (!older.file || older.timer) return;
+  older.timer = setTimeout(() => { older.timer = null; saveOlder(); }, OLDER_SAVE_MS);
+  if (older.timer && typeof older.timer.unref === 'function') older.timer.unref();
+}
 function olderTitles(fd, file, end, st) {
+  loadOlder();
   const key = String(file);
   const had = olderSeen.get(key);
   let out;
@@ -625,8 +673,10 @@ function olderTitles(fd, file, end, st) {
   } else {
     out = { ino: st.ino, dev: st.dev, end, ...titlesBack(fd, end, Math.max(0, end - OLDER_SCAN_MAX)) };
   }
-  if (!olderSeen.has(key) && olderSeen.size >= 500) olderSeen.delete(olderSeen.keys().next().value);
+  if (!olderSeen.has(key) && olderSeen.size >= (older.file ? OLDER_KEPT : 500)) olderSeen.delete(olderSeen.keys().next().value);
+  const same = had && had.ino === out.ino && had.dev === out.dev && had.end === out.end && had.custom === out.custom && had.ai === out.ai;
   olderSeen.set(key, out);
+  if (!same) saveOlderSoon();
   return out;
 }
 
@@ -1465,7 +1515,7 @@ const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
-  summarize, sidecarTitleOf, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  summarize, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

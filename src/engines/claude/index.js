@@ -189,6 +189,7 @@ const PROC_IDLE_MS = (() => {
   return Number.isInteger(n) && n >= 1000 ? n : 2 * 60000;
 })();
 const MODELS_FILE = 'claude-models.json';
+const OLDER_FILE = 'claude-titles-back.json';
 const WINDOWS_FILE = 'claude-windows.json';
 /* The window of a model named with the [1m] mark. */
 const WINDOW_LONG = 1000000;
@@ -276,6 +277,8 @@ function createEngine(ctx = {}) {
     mergeEntries({ to: ctx.dataDir, from: profiles, log });
     mergeOnce({ to: ctx.dataDir, from: profiles, log });
   }
+  /* How far each long transcript was read back for a rename, kept for the next start (sessions.js setOlderFile). */
+  sessions.setOlderFile(dataDir ? path.join(dataDir, OLDER_FILE) : '');
   const unsent = createUnsentIds({ dir: dataDir, log });
   const sent = createSentIds({ dir: dataDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
@@ -1561,6 +1564,7 @@ function createEngine(ctx = {}) {
     accountChanged: async () => { account.accountChanged(); return true; },
     dispose: async () => {
       listingOver = true;
+      sessions.flushOlder();
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
@@ -1575,6 +1579,7 @@ function createEngine(ctx = {}) {
        on, and the engine lets go of the rest as dispose() does, the conversations left as they are. */
     suspend: async () => {
       listingOver = true;
+      sessions.flushOlder();
       let kept = 0;
       for (const c of open.values()) {
         try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }

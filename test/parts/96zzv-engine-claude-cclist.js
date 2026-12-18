@@ -287,5 +287,38 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     eq([await kinds(t.engine), await kinds(hostEngine)], [['user'], ['user']],
       'the engine in a window and the one in the conversation host read the same record of the conversations made here');
   }
+
+  /* ---------- a long transcript read back once, not again at each start ---------- */
+  {
+    const t = setup('back');
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    /* Three transcripts of some megabytes with no rename in their tails, one renamed far from its end. */
+    const long = (id, renamed) => {
+      const file = conversation(t.config, folder, id, at(1), {}, 'A long one');
+      const filler = line({ type: 'user', isSidechain: false, cwd: folder, sessionId: id, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'x'.repeat(30000) }] }, timestamp: at(2) });
+      fs.appendFileSync(file, (renamed ? line({ type: 'custom-title', customTitle: 'Far back', sessionId: id }) : '') + filler.repeat(100) + reply(id, `${id.slice(0, 8)}-aaaa-4aaa-8aaa-000000000009`, null, 'Done.', at(3), folder));
+      return file;
+    };
+    const ids = [ID(95), ID(96), ID(97)];
+    ids.forEach((id, i) => long(id, i === 0));
+    /* A process of its own for each start, as an engine started again has none of what an earlier one read. */
+    const script = `
+      const fs = require('fs'), path = require('path');
+      const { createEngine } = require(${JSON.stringify(path.join(root, 'src', 'engines', 'claude', 'index.js'))});
+      const config = ${JSON.stringify(t.config)};
+      let bytes = 0; const mine = new Set(); const { openSync, closeSync, readSync } = fs;
+      fs.openSync = function (p, ...r) { const fd = openSync.call(fs, p, ...r); if (typeof p === 'string' && p.startsWith(config + path.sep)) mine.add(fd); return fd; };
+      fs.closeSync = function (fd) { mine.delete(fd); return closeSync.call(fs, fd); };
+      fs.readSync = function (fd, ...r) { const n = readSync.call(fs, fd, ...r); if (mine.has(fd)) bytes += n; return n; };
+      const e = createEngine({ env: { ...process.env, CLAUDE_CONFIG_DIR: config }, storageDir: ${JSON.stringify(t.storageDir)}, channels: () => [{ name: 'Fake', program: process.execPath, args: ['-e', ''], env: {} }], log: () => {} });
+      e.listSessions({ folders: [${JSON.stringify(folder)}] }).then(async (rows) => { await e.dispose(); console.log(JSON.stringify({ bytes, titles: rows.map((r) => r.title).sort() })); });`;
+    const start = () => JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...t.env } }).trim().split('\n').pop());
+    const size = ids.reduce((n, id) => n + fs.statSync(path.join(t.config, 'projects', S.projectName(folder), `${id}.jsonl`)).size, 0);
+    const first = start();
+    const again = start();
+    eq([first.titles, again.titles, first.bytes >= size * 0.9, again.bytes < size * 0.3], [['A long one', 'A long one', 'Far back'], ['A long one', 'A long one', 'Far back'], true, true],
+      `a rename far back names its conversation, and an engine started again reads a long transcript's head and tail, not all of it back again (${first.bytes} then ${again.bytes} bytes of ${size})`);
+  }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };
