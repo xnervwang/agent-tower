@@ -136,7 +136,7 @@ test('the two settings are Claude Code\'s own, machine-wide, and a change of eit
   assert.match(allow.description, /Use it only in a sandbox with no internet access\.$/);
   const e = (k) => ({ affectsConfiguration: (x) => x === k });
   assert.deepEqual([affects(e(KEYS.initialPermissionMode)), affects(e(KEYS.allowDangerouslySkipPermissions))], [true, true]);
-  assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value\)\)/,
+  assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value, \{ cycle: o \? o\.cycle : undefined \}\)\)/,
     'a Claude Code conversation\'s choices are noted once its program took them, unless the change was not the user\'s');
 });
 

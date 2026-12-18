@@ -334,6 +334,7 @@ const CHILD_FLUSH_MS = 200;
 const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const { createModePicks } = require('../host/claude-mode-picks');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
@@ -2375,8 +2376,11 @@ ${files.scripts}
     /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
        (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
     const policy = codexPolicy.policyOf(this.conversation);
-    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }),
-      ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
+    /* A Claude Code conversation's mode picked in the page and not yet answered, with how many picks the page had sent
+       (claude-mode-picks.js). */
+    const picks = this.conversation.engine === 'claude' ? this.modePicks || (this.modePicks = createModePicks()) : null;
+    this.post({ type: 'options', options: picks ? picks.shown(this.options) : this.options, ...(picks ? { modePicks: picks.heard() } : {}),
+      ...(policy === undefined ? {} : { policy }), ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -3528,19 +3532,25 @@ ${files.scripts}
       case 'setOption': {
         const id = String(msg.id || '');
         const value = String(msg.value || '');
+        /* A Claude Code page numbers its mode picks (`pick`), and the latest one shows until it is answered, one the
+           conversation does not offer too (claude-mode-picks.js); a Shift+Tab press says when its run began (`cycle`). */
+        const claudeMode = id === 'mode' && this.conversation.engine === 'claude';
+        const pick = claudeMode ? (this.modePicks || (this.modePicks = createModePicks())).pick(value, msg.pick) : null;
+        const cycle = claudeMode && typeof msg.cycle === 'number' && Number.isFinite(msg.cycle) ? msg.cycle : undefined;
         const opt = this.options.find((o) => o && o.id === id);
-        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
+        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) { if (pick) { this.modePicks.answered(pick); this.postOptions(); } break; }
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return this.conversation.setOption(id, value);
+          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
         }).then(
-          () => { if (moves) this.movingTo = ''; this.options = this.readOptions(); this.postOptions(); },
+          () => { if (moves) this.movingTo = ''; if (pick) this.modePicks.answered(pick); this.options = this.readOptions(); this.postOptions(); },
           (err) => {
             if (moves) this.movingTo = '';
+            if (pick) this.modePicks.answered(pick);
             this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
             this.options = this.readOptions();
             this.postOptions();

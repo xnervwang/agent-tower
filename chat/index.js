@@ -662,13 +662,13 @@ function start(context, log, gate, channel, core) {
       if (keptModel) await Promise.resolve().then(() => conv.setModel(keptModel)).catch((e) => log(`starting ${id} on the OpenCode model picked last failed: ${(e && e.message) || e}`));
       if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
-         in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
-         choose, is not kept. */
+         in Claude Code (src/host/claude-settings.js noteChoice, which a mode reached by Shift+Tab tells when its run of
+         presses began: `cycle`); a change with `keep: false`, which the user did not choose, is not kept. */
       if ((inner.engine || 'opencode') === 'claude') {
         const set = conv.setOption.bind(conv);
         conv.setOption = (optionId, value, o) => Promise.resolve(set(optionId, value)).then((r) => {
           if (o && o.keep === false) return r;
-          Promise.resolve(noteClaudeChoice(context.globalState, optionId, value)).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
+          Promise.resolve(noteClaudeChoice(context.globalState, optionId, value, { cycle: o ? o.cycle : undefined })).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
           return r;
         });
       }

@@ -549,6 +549,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-model-name.js'],
   /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
   ['media', 'claude-start-pills.js'],
+  /* Which mode a Claude Code page keeps as Shift+Tab goes round faster than the program answers (window.ClaudeModePicks),
+     before chat.js. */
+  ['media', 'claude-mode-picks.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],

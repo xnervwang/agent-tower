@@ -252,7 +252,7 @@ Click the mode pill under the message box to open the **Mode** menu. You see the
 | Don’t ask | Denies actions that need approval |
 | Bypass permissions | Runs even dangerous commands without asking |
 
-To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. Without a previous choice, Claude Code uses its own default, usually **Auto**.
+To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. When Shift+Tab passes **Accept edits** or **Auto** on the way to **Plan** or **Bypass permissions**, the mode you had before those presses stays the one used last. Without a previous choice, Claude Code uses its own default, usually **Auto**.
 
 **Bypass permissions** runs even dangerous commands without asking. Use it only in a sandbox with no internet access. The menu offers it only when `agentTower.chat.claude.allowDangerouslySkipPermissions` is on. While it's off, new conversations use **Manual** even when `agentTower.chat.claude.initialPermissionMode` is `bypassPermissions`.
 

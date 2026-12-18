@@ -14326,6 +14326,14 @@
   const keepsModelName = (id) => AGENT === 'Claude Code' && P.namesOneModel(modelSel.dataset.current, id)
     && !(modelPicked && (modelPicked === id || P.namesOneModel(modelPicked, id)));
   const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
+  /* A Claude Code page's mode picks (media/claude-mode-picks.js): the number of the latest one sent and when it was sent,
+     and the run of Shift+Tab presses the latest press belongs to, whose start `stepCycle` holds while stepMode() sends
+     the change. */
+  const MPK = AGENT === 'Claude Code' && window.ClaudeModePicks ? window.ClaudeModePicks : null;
+  let modePicksSent = 0;
+  let modePickAt = 0;
+  let modeCycle = null;
+  let stepCycle;
 
   /* Whether the model's pill has a line of its own over the buttons: in a narrow box (chat.css, @container composer,
      which draws #tools::before) or where composer-fit.js has the row on lines. The pill's tooltip is written again when
@@ -14959,16 +14967,20 @@
   function stepMode() {
     const sel = optionSels.mode;
     const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+    /* On a Claude Code page the change says when the run of presses began (MPK.cycleOf). */
+    const step = (value) => {
+      sel.value = value;
+      if (MPK) { modeCycle = MPK.cycleOf(modeCycle, Date.now()); stepCycle = modeCycle.startedAt; }
+      try { sel.dispatchEvent(new Event('change')); } finally { stepCycle = undefined; }
+    };
     /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
     if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
-      sel.value = 'default';
-      sel.dispatchEvent(new Event('change'));
+      step('default');
       return 'set';
     }
     if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) return 'asked';
     if (!next) return '';
-    sel.value = next;
-    sel.dispatchEvent(new Event('change'));
+    step(next);
     return 'set';
   }
   /* The pill's icon is the mode's, and its tooltip the mode's line and the key that moves on from it. */
@@ -15213,7 +15225,14 @@
     sel.addEventListener('change', () => {
       if (sel.value === sel.dataset.current) return;
       if (id === 'mode' && perm.shown && AGENT === 'OpenCode') { if (sel.value) api.postMessage({ type: 'setPermissionMode', mode: sel.value }); }
-      else api.postMessage({ type: 'setOption', id, value: sel.value, ...(id === 'mode' && AGENT === 'Codex' && CH ? { inPage: true } : {}) });
+      else if (id === 'mode' && MPK) {
+        /* A Claude Code page numbers its mode picks and goes on from the latest one, so that a press that comes back to
+           the mode the host named last, before the host has answered, is sent too (claude-mode-picks.js). */
+        modePicksSent += 1;
+        modePickAt = Date.now();
+        api.postMessage({ type: 'setOption', id, value: sel.value, pick: modePicksSent, ...(stepCycle === undefined ? {} : { cycle: stepCycle }) });
+        sel.dataset.current = sel.value;
+      } else api.postMessage({ type: 'setOption', id, value: sel.value, ...(id === 'mode' && AGENT === 'Codex' && CH ? { inPage: true } : {}) });
     });
   }
 
@@ -17773,7 +17792,8 @@
       if (wasAtBottom) scheduleEnd();
     } else if (m.type === 'options') {
       modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
-      applyOptions(CX ? CX.namedOptions(m.options) : m.options);
+      applyOptions(CX ? CX.namedOptions(m.options)
+        : MPK ? MPK.keptPick(m.options, { heard: m.modePicks, sent: modePicksSent, picked: optionSels.mode.value, age: Date.now() - modePickAt }) : m.options);
       if (CH) CH.channelMoving(m.moving);
       if (CL) CL.modeChanged();
       if (PM) PM.refresh();
