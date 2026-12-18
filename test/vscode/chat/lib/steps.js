@@ -117,6 +117,7 @@ const NEEDS = {
   'old-settings': [],
   'official-move': [],
   'shared-page': [],
+  'new-once': [],
   'timeline-rows': [],
   'page-files': [],
   'restored-supervisor': [],

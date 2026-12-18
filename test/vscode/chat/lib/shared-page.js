@@ -26,7 +26,9 @@
  *   - a question answered in the page keeps its answer picked when its tab is closed and the conversation opened
  *     again from Agent Tower;
  *   - with agentTower.chat.model empty, the first message asks for a model: dismissed, the words go back to the box
- *     unsent with a notice; picked, the model is kept in the setting and the message goes. The setting is set back.
+ *     unsent with a notice; picked, the model is kept in the setting and the message goes. At agentTower.chat.engine
+ *     auto the model picked stays out of the setting, and the next new OpenCode conversation starts with it without
+ *     asking. The settings and the model kept are set back.
  */
 const path = require('path');
 const zlib = require('zlib');
@@ -70,9 +72,12 @@ async function run(t) {
     parts.push(what);
   };
 
-  /* A new conversation in a tab of its own, alone in the window: its id and its page once the page's scripts have run. */
-  const openNew = async () => {
-    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+  /* A new conversation in a tab of its own, alone in the window: its id and its page once the page's scripts have run.
+     `start`, the call that starts it: New Conversation, or New OpenCode Conversation where the engine setting is auto. */
+  const NEW = 'return vscode.commands.executeCommand("agentTower.chat.newConversation");';
+  const NEW_OPENCODE = 'return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");';
+  const openNew = async (start = NEW) => {
+    await call(`await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); ${start}`).catch(() => {});
     const id = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? t.input.uri.path.split("/")[1] : null;'), 30000);
     const f = id ? await frameWith(page, '#input', 30000, id) : null;
     if (f) await until(() => f.evaluate(() => !!document.body.dataset.status).catch(() => false), 20000);
@@ -481,20 +486,29 @@ async function run(t) {
       expect: 'The conversation opened again in a tab: its answered question box reads "Answered" with the Blue choice ticked and Red not, and the reply under it reads "Blue".' });
   });
 
+  /* VS Code's quick pick over the window while it is open: its title, its box's placeholder and its rows. */
+  const picker = () => page.evaluate(() => {
+    const w = document.querySelector('.quick-input-widget');
+    if (!w || !w.getClientRects().length || getComputedStyle(w).display === 'none') return null;
+    return { title: (w.querySelector('.quick-input-title') || {}).textContent || '', placeholder: (w.querySelector('input') || {}).placeholder || '',
+      rows: [...w.querySelectorAll('.monaco-list-row')].map((r) => r.getAttribute('aria-label') || r.textContent) };
+  });
+  /* The OpenCode model the window keeps for new OpenCode conversations; with `model`, keeps that one ('' to forget it). */
+  const kept = (model) => ext(model === undefined ? 'return api.test.openCodeKept();' : 'return api.test.openCodeKept(arg);', model);
+  /* Whether a reply in `f`'s log has `word` once the turn is over. */
+  const replied = (f, word) => until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((r) => r.innerText.includes(w))) || null, word), 30000);
+
   // PT8. With agentTower.chat.model empty, the first message asks for a model.
   await part('the first model checks', async () => {
     const was = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
+    const keptWas = await kept();
     try {
       await setting('agentTower.chat.model', undefined);
+      /* A model kept from a pick before this step would be taken without asking. */
+      await kept('');
       const { f } = await openNew();
       if (!f) return;
       const words = 'Reply with only the word chosen.';
-      const picker = () => page.evaluate(() => {
-        const w = document.querySelector('.quick-input-widget');
-        if (!w || !w.getClientRects().length || getComputedStyle(w).display === 'none') return null;
-        return { title: (w.querySelector('.quick-input-title') || {}).textContent || '', placeholder: (w.querySelector('input') || {}).placeholder || '',
-          rows: [...w.querySelectorAll('.monaco-list-row')].map((r) => r.getAttribute('aria-label') || r.textContent) };
-      });
       await f.fill('#input', words);
       await f.press('#input', 'Enter');
       const asked = await until(async () => { const p = await picker(); return p && p.rows.length ? p : null; }, 20000) || await picker();
@@ -515,10 +529,54 @@ async function run(t) {
         await page.keyboard.press('Enter');
       }
       const ran = await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((r) => /chosen/.test(r.innerText))) || null), 30000);
-      const kept = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
-      check(!!again && !!ran && kept === 'fake/fake-large', 'picked, the model is kept in agentTower.chat.model and the message goes on it', { again: !!again, ran, kept });
+      const inSetting = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
+      check(!!again && !!ran && inSetting === 'fake/fake-large', 'picked, the model is kept in agentTower.chat.model and the message goes on it', { again: !!again, ran, inSetting });
     } finally {
       await setting('agentTower.chat.model', was || 'fake/fake-small');
+      await kept(keptWas).catch(() => {});
+    }
+  });
+
+  // PT9. At agentTower.chat.engine auto the model picked at the first message is kept apart from agentTower.chat.model,
+  // where an OpenCode model would make New Conversation start OpenCode; the next new OpenCode conversation takes it.
+  await part('the first model kept apart', async () => {
+    const was = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
+    const engineWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;');
+    const keptWas = await kept();
+    try {
+      await setting('agentTower.chat.engine', 'auto');
+      await setting('agentTower.chat.model', undefined);
+      await kept('');
+      const first = await openNew(NEW_OPENCODE);
+      if (!first.f) return;
+      await first.f.fill('#input', 'Reply with only the word apart.');
+      await first.f.press('#input', 'Enter');
+      const asked = await until(async () => { const p = await picker(); return p && p.rows.length ? p : null; }, 20000);
+      if (asked) {
+        await page.keyboard.type('Fake Large');
+        await sleep(400);
+        await page.keyboard.press('Enter');
+      }
+      const ran = await replied(first.f, 'apart');
+      const inSetting = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
+      const keptNow = await kept();
+      check(!!asked && asked.title === 'Choose a model' && !!ran && !inSetting && keptNow === 'fake/fake-large',
+        'at engine auto the model picked at the first message is kept for OpenCode conversations and agentTower.chat.model stays empty', { asked, ran, inSetting, keptNow });
+
+      const next = await openNew(NEW_OPENCODE);
+      if (!next.f) return;
+      const onModel = await until(async () => { const s = await ext('return api.test.snapshot(arg);', next.id); return s && s.model === 'fake/fake-large' ? s.model : null; }, 10000);
+      await next.f.fill('#input', 'Reply with only the word again.');
+      await next.f.press('#input', 'Enter');
+      const went = await replied(next.f, 'again');
+      const askedAgain = await picker();
+      check(!!onModel && !!went && !askedAgain && (await users(next.f)) === 1,
+        'the next new OpenCode conversation starts on the model picked before, and its first message goes without asking', { onModel, went: !!went, askedAgain });
+    } finally {
+      if (await picker()) await page.keyboard.press('Escape');
+      await setting('agentTower.chat.engine', engineWas === undefined ? null : engineWas);
+      await setting('agentTower.chat.model', was || 'fake/fake-small');
+      await kept(keptWas).catch(() => {});
     }
   });
 

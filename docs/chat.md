@@ -284,7 +284,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `opencode`, `claude` or `codex`. See [Start a conversation](#start-a-conversation) |
-| `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, OpenCode asks for a model at the first message and Claude Code and Codex use their default |
+| `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, Claude Code and Codex use their default, and an OpenCode conversation asks for a model at its first message. Later OpenCode conversations use that model. The choice is saved here only when `agentTower.chat.engine` is `opencode` |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it with the pill under the message box or Alt+K. In a Codex conversation the selection is part of the IDE context |
