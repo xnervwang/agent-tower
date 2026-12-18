@@ -1794,6 +1794,47 @@
 
   /* ---------- the page ---------- */
 
+  /*
+   * The keys of a dialog over a Codex page while it is open, as Codex's dialogs take them: the focus stays among its
+   * controls, Tab from the last going on to the first and Shift+Tab from the first back to the last, and Esc dismisses
+   * it wherever the focus is; a focus that comes to rest outside it some other way is brought back to the control
+   * that had it last. holdDialog(doc, box, { controls, dismiss }): `controls()` gives the dialog's controls in their
+   * order, `dismiss()` is run for Esc. Returns the function that lets the keys and the focus go, to run as it closes.
+   */
+  function holdDialog(doc, box, { controls, dismiss }) {
+    let last = null;
+    const usable = () => (typeof controls === 'function' ? controls() : []).filter((c) => c && !c.disabled && !c.hidden && c.isConnected !== false);
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof dismiss === 'function') dismiss();
+        return;
+      }
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+      const list = usable();
+      if (!list.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at = list.indexOf(doc.activeElement);
+      const next = at < 0 ? (e.shiftKey ? list.length - 1 : 0) : (at + (e.shiftKey ? list.length - 1 : 1)) % list.length;
+      list[next].focus();
+    };
+    const onIn = (e) => {
+      const t = e && e.target;
+      if (t && box.contains(t)) { last = t; return; }
+      const back = last && box.contains(last) && usable().includes(last) ? last : usable()[0];
+      if (back) back.focus();
+    };
+    doc.addEventListener('keydown', onKey, true);
+    doc.addEventListener('focusin', onIn, true);
+    return () => {
+      if (typeof doc.removeEventListener !== 'function') return;
+      doc.removeEventListener('keydown', onKey, true);
+      doc.removeEventListener('focusin', onIn, true);
+    };
+  }
+
   function create(deps) {
     const { api, el, icon } = deps;
     if (typeof document !== 'object' || !document || !document.body) return null;
@@ -3195,6 +3236,7 @@
      * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
+     * While it is open Tab and Shift+Tab go round Learn more, Cancel and Confirm (holdDialog).
      */
     let fullAccess = null;
     function askFullAccess(m) {
@@ -3244,10 +3286,12 @@
       foot.append(cancel, ok);
       d.append(foot);
       cover.append(d);
+      let release = null;
       const handle = {
         close(yes) {
           if (fullAccess !== handle) return;
           fullAccess = null;
+          if (release) release();
           cover.remove();
           api.postMessage({ type: 'fullAccessAnswer', id, ok: yes === true });
           if (fromBox && from.isConnected) from.focus();
@@ -3258,10 +3302,10 @@
       cancel.addEventListener('click', () => handle.close(false));
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
-      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handle.close(false); } });
       document.body.append(cover);
-      /* As in Codex, Learn more has the focus when the dialog opens. */
+      /* As in Codex, Learn more has the focus when the dialog opens, and the focus stays in the dialog until it closes. */
       learn.focus();
+      release = holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
     /* The page's content security policy lets it fetch nothing, so the data: URL is decoded here. */
     function addImage(img) {
@@ -3460,5 +3504,5 @@
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
-    FOCUS_KEYS, keyboardFocus, create };
+    FOCUS_KEYS, keyboardFocus, holdDialog, create };
 }));
