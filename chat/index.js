@@ -2451,8 +2451,12 @@ function start(context, log, gate, channel, core) {
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
+    /* A Claude Code conversation no message was sent in has no transcript, and none Agent Tower's list knows. A Codex
+       tab that names its conversation has one: Codex's page starts the thread with the first message. */
+    const hasRecord = (engine, id) => engine !== 'claude' || !!backend.engineOf(id) || !!claudeSessions.transcriptOf(id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
-      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState };
+      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState,
+      hasRecord, openNew: async (engine, viewColumn) => !!(await newConversationId({ engine, waits: true, viewColumn })) };
     const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
     /* Whether Agent Tower's first gather on this machine ran while they were installed (src/switchover/state.js). */
     const oldBefore = () => { try { return require('../src/switchover/state').read().gathers.some((g) => g && g.final === false); } catch (_) { return false; } };
