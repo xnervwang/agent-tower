@@ -4940,6 +4940,11 @@ async function main() {
        switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
        without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while three
+       blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark at its
+       row's right end show under the pointer, take it at their centres and bookmark the block into the Bookmarks panel,
+       whose entry brings the log back to it (lib/reply-row-marks.js). */
+    if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
        held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */

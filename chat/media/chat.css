@@ -1637,12 +1637,15 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 /* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
    turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
-   else not, keeping their place. Each rule is on body[data-agent], which every chat page's body has, so that it keeps
-   the specificity it had when it left Codex pages out. */
+   else not, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them, the last
+   reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still coming in.
+   Each rule is on body[data-agent], which every chat page's body has, so that it keeps the specificity it had when it
+   left Codex pages out. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
 body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;

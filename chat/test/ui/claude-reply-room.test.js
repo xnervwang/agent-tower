@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * The row of Copy and Bookmark under a reply of a Claude Code page and the room it keeps, as the Claude Code panel's new
- * look keeps their row (media/chat.js replyRooms and markLines, media/claude-reply-room.css): a row 24px high 3px under
- * the words under the last reply (last; last-later with 5px under it when a row follows) and before your next message
- * (turn-end, its box 37px under the words, its date line 8px under the row on a new day); a row 20px high 3px into the
- * words' line when another row of its turn follows (in-turn, the switch line 22px under the words); its buttons 24px
- * wide, as high as the row up to 24px, their icons 16px.
- * The row keeps its place at rest, so that the pointer, the focus or a bookmark
- * shows Copy and Bookmark without moving anything; Codex and OpenCode pages keep chat.css's room.
+ * The row of Copy and Bookmark under a reply of a Claude Code or OpenCode page (media/chat.js replyActions, replyRooms
+ * and markLines, media/claude-reply-room.css): each block of a reply has them, at the right end of its time line's row,
+ * the line starting at the words' edge and ending 6px before them. A reply that ends its turn keeps the room the Claude
+ * Code panel's new look keeps for their row: a row 24px high 3px under the words under the last reply (last; last-later
+ * with 5px under it when a row follows) and before your next message (turn-end, its box 37px under the words, its date
+ * line 8px under the row on a new day); a row 20px high 3px into the words' line when another row of its turn follows
+ * (in-turn, the switch line 22px under the words); its buttons 24px wide, as high as the row up to 24px, their icons
+ * 16px. The row keeps its place at rest, so that the pointer, the focus or a bookmark shows Copy and Bookmark without
+ * moving anything; a Codex page keeps chat.css's room.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,7 +52,7 @@ function value(css, sel, prop) {
 const px = (v) => { assert.match(String(v), /^-?\d+(\.\d+)?px$|^0$/, `a length in px: ${v}`); return parseFloat(v); };
 const CC = 'body:not([data-agent="Codex"]) .msg.reply.tl';
 
-test('replyRooms gives each reply with Copy and Bookmark the room of what follows it', () => {
+test('replyRooms gives each reply that ends its turn with Copy and Bookmark the room of what follows it', () => {
   const user = { reply: false, ends: true, acts: false, user: true, row: true };
   const R = { reply: true, ends: true, acts: true, user: false, row: true };
   const bare = { reply: true, ends: true, acts: false, user: false, row: true };
@@ -70,14 +71,17 @@ test('replyRooms gives each reply with Copy and Bookmark the room of what follow
   assert.deepEqual(P.replyRooms([]), []);
 });
 
-test('a Claude Code or OpenCode page marks that room as it marks the last replies, only on replies whose own row holds Copy and Bookmark', () => {
+test('a Claude Code or OpenCode page gives each block of a reply Copy and Bookmark, and marks the room only on a reply that ends its turn', () => {
+  assert.match(PAGE, /if \(item\.kind === 'text' && AGENT !== 'Codex'\) replyActions\(entry\);/, 'each block of a reply, as it is filled');
+  assert.match(PAGE, /function replyActions\(host, tail\) \{\n\s*if \(tail\) host\.el\.classList\.add\('turn-tail'\);/, 'a reply that ends its turn is marked so');
+  assert.match(PAGE, /if \(entry\.row\) \{ entry\.row\.remove\(\); entry\.row = null; \}\n\s*replyActions\(host, true\);/, 'the reply with the turn\'s figures ends its turn');
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
   const at = body.indexOf("if (AGENT !== 'Codex') {");
   assert.ok(at >= 0, 'the Claude Code and OpenCode branch of markLines');
   const branch = body.slice(at);
   assert.match(branch, /const rooms = P\.replyRooms\(kids\.map\(/);
-  assert.match(branch, /acts: reply && !!n\.querySelector\(':scope > \.reply-acts'\)/);
+  assert.match(branch, /acts: reply && c\.contains\('turn-tail'\) && !!n\.querySelector\(':scope > \.reply-acts'\)/, 'the other blocks keep their time line\'s row');
   assert.match(branch, /user: c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)/);
   assert.match(branch, /row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c\.contains\('queued-msg'\) && shown\(n\)/, 'a row after it is one the log shows, not the working line nor the queue');
   assert.match(branch, /n\.dataset\.actsRoom = rooms\[i\]/);
@@ -90,31 +94,39 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   const ROOMED = `${CC}[data-acts-room]`;
   /* The last reply keeps the room before it has the buttons, as it streams in. */
   const KEPT = `${CC}:is([data-acts-room], .last-reply)`;
+  /* Every block of a reply, its time line's row. */
+  const ROW = `${CC}:not(.remark)`;
   const v = (sel, prop) => value(ROOM, sel, prop);
+  assert.equal(v(ROW, '--acts-height'), '20px', 'a block\'s row as high as chat.css\'s time line under it');
+  assert.equal(v(ROW, '--acts-below'), '0px');
+  assert.equal(v(ROW, '--meta-end'), '54px', 'the time line ends 6px before the two 24px buttons at the row\'s right end');
+  assert.equal(v(`${ROW} > .meta`, 'margin-right'), 'var(--meta-end)', 'the time line is not under the buttons');
+  assert.ok(ROOM.indexOf(`\n${ROW} {`) < ROOM.indexOf(`\n${KEPT} {`), 'a reply that ends its turn, as specific, sets its own row after');
   assert.equal(v(KEPT, 'padding-bottom'), '0', 'the room ends with the row and what is under it');
   assert.equal(v(KEPT, '--acts-height'), 'max(24px, 1.2em)', 'a row 24px high, as the panel\'s --actions-height');
   assert.equal(v(KEPT, '--acts-gap'), '3px');
   assert.equal(v(KEPT, '--acts-below'), '0px');
-  assert.equal(v(KEPT, '--meta-start'), '49px', 'the time line 6px after the two buttons, which start 5px out of the words\' edge');
   assert.match(ROOM, /@property --acts-height \{\n  syntax: '<length>';\n  inherits: true;\n  initial-value: 24px;\n\}/,
     'the height a length worked out on the reply, so that the time line in its smaller type is as high as the buttons\' row');
   assert.equal(v(`${CC}[data-acts-room="last-later"]`, '--acts-below'), '5px', 'the last reply with a row after it: 5px under the row');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-height'), 'max(20px, 1.2em)', 'in-turn: 20px high');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-gap'), '-3px', 'in-turn: 3px into the words\' line');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-below'), '3px');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'height'), 'var(--acts-height)');
+  assert.equal(v(`${ROW} > .reply-acts`, 'height'), 'var(--acts-height)');
   assert.equal(v(`${KEPT} > .meta`, 'height'), 'var(--acts-height)', 'the time line is the row: as high as it');
   assert.equal(v(`${KEPT} > .meta`, 'line-height'), 'var(--acts-height)');
-  assert.equal(v(`${KEPT} > .meta`, 'margin'), 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px))', 'in the row\'s place under the words, the room under it');
-  assert.equal(v(`${KEPT} > .meta`, 'padding-left'), 'var(--meta-start)', 'after the buttons');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px',
-    'the buttons drawn back up onto the time line, which comes before them, 5px out of the words\' left edge, the same room under them');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'width'), 'max-content', 'no wider than the buttons, so that the time line beside them is not under them');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
+  assert.equal(v(`${KEPT} > .meta`, 'margin'), 'var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0',
+    'in the row\'s place under the words, the room under it, short of the buttons');
+  assert.ok(!rules(ROOM).some(([sel, d]) => /> \.meta$/.test(sel) && /padding-left/.test(d)), 'the time line starts at the words\' edge, as every other row\'s time');
+  assert.equal(v(`${ROW} > .reply-acts`, 'margin'), 'calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto',
+    'the buttons drawn back up onto the time line, which comes before them, at the row\'s right end, the same room under them');
+  assert.equal(v(`${ROW} > .reply-acts`, 'width'), 'max-content', 'no wider than the buttons');
+  assert.equal(v(`${ROW} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
+  assert.equal(v(`${CC}.remark > .reply-acts`, 'display'), 'none', 'a remark, whose line is before its words, has none');
   assert.ok(!ROOM.includes('[data-acts-room="in-turn"] > .reply-acts'), 'in-turn the buttons go up 3px into the words\' line with the time line, which nothing floats beside');
-  assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'width'), '24px');
-  assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'height'), 'min(var(--acts-height), 24px)', '24 by 24, or 24 by 20 in-turn');
-  assert.equal(v(`${ROOMED} > .reply-acts > .reply-act .codicon`, 'font-size'), '16px');
+  assert.equal(v(`${ROW} > .reply-acts > .reply-act`, 'width'), '24px');
+  assert.equal(v(`${ROW} > .reply-acts > .reply-act`, 'height'), 'min(var(--acts-height), 24px)', '24 by 24, or 24 by 20 in-turn and on a block\'s row');
+  assert.equal(v(`${ROW} > .reply-acts > .reply-act .codicon`, 'font-size'), '16px');
   const user = px(v(`${CC}[data-acts-room="turn-end"] + .msg.user`, 'margin-top'));
   assert.equal(3 + 24 + user, 37, 'turn-end: your message\'s box 37px under the words, as on the panel');
   const dayUser = px(v(`${CC}[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child)`, 'margin-top'));
@@ -129,14 +141,15 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   for (const [sel] of rules(ROOM)) {
     if (sel.startsWith('@property')) continue;
     for (const one of sel.replace(/:is\(\[data-acts-room\], \.last-reply\)/g, '[data-acts-room]').split(',')) {
-      assert.ok(one.trim().startsWith(`${CC}[data-acts-room`), `${one.trim()}: a Claude Code or OpenCode reply's room`);
+      assert.ok([`${CC}[data-acts-room`, `${CC}:not(.remark)`, `${CC}.remark`].some((x) => one.trim().startsWith(x)), `${one.trim()}: a Claude Code or OpenCode reply's row`);
       assert.doesNotMatch(one, /:hover|:focus|\.on\b|reply-mark/, `${one.trim()}: the same room at rest, under the pointer, with the focus and bookmarked`);
     }
   }
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {
-  const shown = rule(CSS, 'body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+  const shown = rule(CSS, 'body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+    + 'body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'
     + 'body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
     + 'body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
   assert.ok(shown, 'the rule that shows them under the pointer, with the focus and bookmarked');
@@ -168,6 +181,6 @@ test('a turn you stopped keeps Copy and Bookmark under its reply, its Interrupte
   assert.match(marks, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
     'the Interrupted row is no step that ends the replies before it');
   assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c, n\)/g) || []).length, 2, 'the last-reply marks and the reply rooms use the same rule');
-  assert.match(PAGE, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped\); \}/,
+  assert.match(PAGE, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped, true\); \}/,
     'the stopped turn\'s reply gets its Copy and Bookmark row');
 });

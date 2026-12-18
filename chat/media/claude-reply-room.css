@@ -2,11 +2,15 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The row of Copy and Bookmark under a reply of a Claude Code or OpenCode page, as the Claude Code panel's new look keeps it:
-   chat.js markLines puts data-acts-room on each reply that has it (P.replyRooms), and the room sets three things, as
-   the panel's do (--actions-height, --actions-gap, --actions-below): the row's height, its place under the words and
-   the room under it, the reply's room ending with that. Hidden at rest except under the last reply, the row keeps its
+/* The row of Copy and Bookmark under a reply of a Claude Code or OpenCode page. Each block of a reply has them
+   (chat.js replyActions), on the row of its time line, which is under its words: the line starts at the words' edge, as
+   the time of every other row of the log does, and ends 6px before the two buttons at the row's right end, whether or
+   not they show (--meta-end). Hidden at rest except under the last reply that ends its turn, the buttons keep their
    place, so that the pointer on the reply, the focus in it or a bookmark on it shows them and moves nothing.
+   A reply that ends its turn (chat.js turn-tail) keeps the room of the Claude Code panel's row under it: chat.js
+   markLines puts data-acts-room on it (P.replyRooms), and the room sets three things, as the panel's do
+   (--actions-height, --actions-gap, --actions-below): the row's height, its place under the words and the room under
+   it, the reply's room ending with that.
    - last, the last reply with no row after it, and turn-end, your next message right after the reply, as under the
      last row of a turn: a row 24px high, 3px under the words, nothing under it; your message's box 10px under the
      row, 37px under the words (37.5px on the panel under a reply whose height ends on a half pixel, as the panel
@@ -17,25 +21,27 @@
    - in-turn, another row of the reply's turn after it, as under a row of a turn that other rows follow: a row 20px
      high, 3px into the words' line, 3px under it.
    With the line saying the model switched right after the reply (data-acts-line), the reply's room is 2px more, as
-   the panel's line has that much over it.
-   Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other, the first
-   5px out of the words' left edge, as the panel's.
-   The reply's time line, and on the turn's last reply the turn's figures, are the rest of that row (chat.js puts the
-   line under the words and the buttons after it): the line is the row, as high as it and in its place, and starts 6px
-   after the buttons, 49px from the words' edge, the buttons drawn back up onto it. The last reply keeps that room
-   before it has the buttons, while it is still coming in, so that neither its words nor the line move when the
-   buttons and the figures come in at the turn's end. The row's height is a length worked out on the reply, so that
-   the line, in the stamp's smaller type, is exactly as high as the buttons' row. */
+   the panel's line has that much over it. The last reply keeps the room of the last before the turn ends, while it is
+   still coming in, so that neither its words nor its line move when the turn's figures come in. Any other block keeps
+   its time line's row as chat.css has it, 20px high, 3px under its words.
+   Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other at the row's
+   right end. The row's height is a length worked out on the reply, so that the line, in the stamp's smaller type, is
+   exactly as high as the buttons' row. A remark's line is before its words, with no room for the buttons: a remark
+   has none. */
 @property --acts-height {
   syntax: '<length>';
   inherits: true;
   initial-value: 24px;
 }
+body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) {
+  --acts-height: 20px;
+  --acts-below: 0px;
+  --meta-end: 54px;
+}
 body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply) {
   --acts-height: max(24px, 1.2em);
   --acts-gap: 3px;
   --acts-below: 0px;
-  --meta-start: 49px;
   padding-bottom: 0;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="last-later"] {
@@ -46,25 +52,30 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="in-turn"] {
   --acts-gap: -3px;
   --acts-below: 3px;
 }
+body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .meta {
+  margin-right: var(--meta-end);
+}
 body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply) > .meta {
   height: var(--acts-height);
-  margin: var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px));
-  padding-left: var(--meta-start);
+  margin: var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0;
   line-height: var(--acts-height);
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts {
+body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .reply-acts {
   box-sizing: border-box;
   width: max-content;
   height: var(--acts-height);
   gap: 0;
-  margin: calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px;
+  margin: calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
+body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
   width: 24px;
   height: min(var(--acts-height), 24px);
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act .codicon {
+body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
   font-size: 16px;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl.remark > .reply-acts {
+  display: none;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
   margin-top: 10px;

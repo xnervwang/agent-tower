@@ -1558,8 +1558,8 @@
     }
     return out.reverse();
   }
-  /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply with Copy and Bookmark under
-     it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
+  /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply that ends its turn, with Copy
+     and Bookmark under it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
      still queued), the room each reply with Copy and Bookmark keeps for them, by index, as the Claude Code panel's new
      look keeps their row: under a reply lastReplies picks, 'last' when no row follows it, as under the last row of the
      resting turn, and 'last-later' when one does (the line saying the model switched); under any other, 'turn-end'
@@ -4145,7 +4145,8 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply), marked here,
+    /* The replies a page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply; on a Claude Code or
+       OpenCode page, where every block of a reply has them, only a reply that ends its turn), marked here,
        where each change to the log's rows ends up. A style rule that asked each reply about the rows after it would
        have the browser ask every reply of the log again each time a row goes in. A Codex page marks them the same way,
        since Codex shows a turn's actions at rest under the latest turn alone; there a row of a turn that the page keeps
@@ -4168,11 +4169,12 @@
         return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c, n) || (c.contains('msg') && c.contains('reply'))) };
       }));
       for (const n of kids) if (n.classList.contains('turn-error')) n.classList.toggle('last-fail', n === kids[latest]);
-      /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
+      /* And the room of the panel's row that Copy and Bookmark keep under a reply that ends its turn (replyActions'
+         turn-tail, P.replyRooms, claude-reply-room.css); the other blocks of a reply keep their time line's row. */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
         return { reply, ends: ends(c, n),
-          acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
+          acts: reply && c.contains('turn-tail') && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
           row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c.contains('queued-msg') && shown(n) };
       }));
       kids.forEach((n, i) => {
@@ -7800,11 +7802,11 @@
       const line = host.stamp || host.meta;
       if (entry.el.parentElement !== line) line.appendChild(entry.el);
       if (entry.row) { entry.row.remove(); entry.row = null; }
-      replyActions(host);
+      replyActions(host, true);
       return;
     }
     /* A turn you stopped keeps Copy and Bookmark under its reply, as the panel's new look keeps them there. */
-    if (NEW_LOOK && item.reason === 'aborted') { const stopped = figuresHost(item); if (stopped) replyActions(stopped); }
+    if (NEW_LOOK && item.reason === 'aborted') { const stopped = figuresHost(item); if (stopped) replyActions(stopped, true); }
     if (!entry.row) {
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
@@ -7903,7 +7905,11 @@
      Copy response, its name for a screen reader Copy response to clipboard, both kept while it shows it copied; an
      OpenCode page's says Copy the reply, then Copied. */
   const REPLY_COPY = AGENT === 'OpenCode' ? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' ? REPLY_COPY : `${REPLY_COPY} to clipboard`;
-  function replyActions(host) {
+  /* `tail`: the reply ends its turn, with the turn's figures or its Interrupted row (placeFigures): on a Claude Code or
+     OpenCode page it alone keeps the room of the panel's row under it (P.replyRooms, claude-reply-room.css) and shows
+     Copy and Bookmark at rest as the last reply (chat.css .last-reply). */
+  function replyActions(host, tail) {
+    if (tail) host.el.classList.add('turn-tail');
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
@@ -8582,6 +8588,9 @@
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
         if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
+        /* On a Claude Code or OpenCode page each block of a reply has Copy and Bookmark, as the Claude Code panel has
+           them under each of its messages, not only the turn's last; a Codex page has them under a turn's reply. */
+        if (item.kind === 'text' && AGENT !== 'Codex') replyActions(entry);
         if (item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
