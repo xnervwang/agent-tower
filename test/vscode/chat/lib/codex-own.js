@@ -116,9 +116,7 @@ function readPage() {
    later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
    around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
    gives the focus up again. */
-/* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, its words against its row, its
-   time, and the Hook feedback block with its hook icon, its word (where it is and whether it is cut) and the Copy
-   message button beside it. */
+/* How a hook's feedback is drawn (chat/media/codex-timeline.css). */
 function hookLook() {
   const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
   if (!row) return null;
@@ -238,12 +236,12 @@ async function run(t) {
   check(!!hook && !!hook.link && !!hook.svg && !!hook.word && !hook.wordCut && hook.link.y >= hook.fold.y + hook.fold.h - 0.5
     && hook.svg.x >= hook.link.x - 0.5 && hook.word.x + hook.word.w <= hook.link.x + hook.link.w + 0.5 && hook.svg.x + hook.svg.w <= hook.word.x + 0.5
     && Math.abs(midOf(hook.svg) - midOf(hook.word)) <= d,
-    'Hook feedback is under the feedback\'s words, not over them, its icon and its word inside it, the icon before the word and level with it, the word whole', hook && { link: hook.link, svg: hook.svg, word: hook.word, cut: hook.wordCut, fold: hook.fold });
+    'Hook feedback is below the feedback\'s words, with its icon and label inside it, the icon before the label and level with it, the label whole', hook && { link: hook.link, svg: hook.svg, word: hook.word, cut: hook.wordCut, fold: hook.fold });
   const hookIcon = hook && ICONS.against(hook.svgMark, 'hook');
   check(!!hookIcon && hookIcon.same, 'the icon before Hook feedback is Codex\'s hook, its frame and path', hookIcon);
   check(!!hook && !!hook.copy && hook.copy.w > 0 && hook.copyLabel === 'Copy message' && hook.copyVis === 'hidden'
     && hook.copy.x + hook.copy.w <= hook.link.x + 0.5 && Math.abs(midOf(hook.copy) - midOf(hook.link)) <= d,
-    'a Copy message button is left of it, level with it and not over it, shown only with the pointer on the feedback', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
+    'a Copy message button is left of it and level with it, hidden while the pointer is away', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
   check(!!hook && hook.color === hook.labelColor, 'its words are in the dim colour of Hook feedback', hook && { words: hook.color, label: hook.labelColor });
   check(!!hook && hook.linkTag === 'A' && hook.linkHref === '#' && hook.underline === 'none', 'Hook feedback is a link, as on Codex\'s page, with no line under its words',
     hook && { tag: hook.linkTag, href: hook.linkHref, underline: hook.underline });

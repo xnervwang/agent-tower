@@ -10,8 +10,8 @@
  *   a speed           turned on or off by its / command or from the Speed rows shows no note, as in Codex's composer; a
  *                     refusal from Codex shows one (src/host/codex-composer.js setSpeed)
  *   MCP servers       in the Codex Settings tab a server's row shows its name and state and no command line, the rows
- *                     config.toml's servers by name, then the plugins' servers by name, and Add server is Codex's
- *                     secondary button in its toolbar size
+ *                     config.toml's servers and then the plugins' servers, each group by name, and Add server is
+ *                     Codex's secondary button at the size of Codex's toolbar buttons
  *                     (media/codex-settings.js and .css)
  *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames the
  *                     conversation through the page's /rename, and a Codex sub-agent's title is a heading
@@ -125,7 +125,7 @@ const SERVERS = [
   { name: 'Alpha', configured: false, enabled: true, status: 'connected', tools: [] },
 ];
 
-test("MCP servers: each server's row shows its name and state and no command line, and the rows are config.toml's servers by name, then the plugins' servers by name, as on Codex's page", () => {
+test("MCP servers: each server's row shows its name and state and no command line, and the rows are config.toml's servers and then the plugins' servers, each group by name, as on Codex's page", () => {
   const p = settingsPage();
   p.say({ type: 'show', section: 'mcp' });
   p.say({ type: 'section', section: 'mcp', data: { servers: SERVERS, can: { writeMcpServer: true } } });

@@ -8,10 +8,10 @@
  * the approval mode's menu and hovers as Codex's page draws them:
  *
  *   the menu's edge        a ring or a shadow round its surface, which is opaque or blurs what it stands over; its
- *                          question whole, on lines no shorter than its letters are high
+ *                          question whole, its line height no smaller than its font size
  *   Full access            picked in the menu, Codex's dialog in the page over the page dimmed, modal and of a fixed
- *                          size, with its title, its three kinds each with a coloured icon, all of one size in one
- *                          column and before the kind's name, not over it, Learn more, Cancel and Confirm; the button
+ *                          size, with its title, its three kinds each after a coloured icon (the icons of one size, in
+ *                          one column and clear of the names), Learn more, Cancel and Confirm; the button
  *                          still the mode in use while it is open; Cancel and a click beside it leave the mode, Confirm
  *                          turns it on, and no VS Code dialog asks
  *   a hover in a light     in Light 2026 the approval mode's hover reads: its words stand out from its ground, and its
@@ -31,7 +31,8 @@ function readEdge() {
   if (!box) return null;
   const s = getComputedStyle(box);
   const title = box.querySelector('.cx-pop-title');
-  /* The surface as rgba(), as a canvas paints it, whichever way the page writes it; '' where the canvas does not take it. */
+  /* The surface colour as rgba(), read back from a canvas so that any way of writing it gives one form; '' where the
+     canvas rejects it. */
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const ink = cv.getContext('2d', { willReadFrequently: true });
@@ -88,7 +89,8 @@ function channels(c) {
   m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
   return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
-/* Whether colour `a` shows on colour `b`: not see-through, and some channel apart by more than one step. */
+/* Whether colour `a` shows on colour `b`: it is not see-through and differs from `b` by more than one step in some
+   channel. */
 function standsOut(a, b) {
   const x = channels(a), y = channels(b);
   return !!x && !!y && x[3] > 0 && x.some((v, i) => i < 3 && Math.abs(v - y[i]) > 1);
@@ -121,9 +123,9 @@ async function run(t) {
     const edge = await chat.evaluate(readEdge);
     const alpha = edge ? (channels(edge.bg) || [0, 0, 0, 0])[3] : 0;
     check(!!edge && (parseFloat(edge.border) > 0 || (!!edge.shadow && edge.shadow !== 'none')) && (alpha >= 0.999 || /blur\(\s*[1-9]/.test(edge.blur)),
-      'the menu has a ring or a shadow round it, so that its edge shows on the page, and its surface is opaque or blurs what it stands over, so that nothing under it shows through sharply', edge);
+      'the menu has a ring or a shadow round it, and its surface is opaque or blurs what it stands over', edge);
     check(!!edge && !edge.titleCut && !(parseFloat(edge.titleLine) < parseFloat(edge.titleSize)),
-      'its question is whole, on lines no shorter than its letters are high', edge && { size: edge.titleSize, line: edge.titleLine, cut: edge.titleCut });
+      'its question is whole, its line height no smaller than its font size', edge && { size: edge.titleSize, line: edge.titleLine, cut: edge.titleCut });
     await shot('cx101menu-1-menu', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A new Codex conversation in a tab, its approval mode menu open over the message box\'s row: round corners, a hairline of a slightly lighter shade all round it and a soft shadow under it, no hard border. At its top a grey "How should Codex actions be approved?" and "Learn more", then "Ask for approval" with a check, "Approve for me" and a yellow "Full access", each over a smaller grey line.' });
     await page.keyboard.press('Escape');
@@ -138,7 +140,7 @@ async function run(t) {
     check(!!d && d.caps.length === 3 && d.caps.map((c) => c.title).join(', ') === 'Files and folders, Terminal commands, Internet and connected apps'
       && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] > 0 && Math.abs(c.iconBox[0] - capOne.iconBox[0]) <= 1 && Math.abs(c.iconBox[1] - capOne.iconBox[1]) <= 1
         && c.iconAt && c.titleAt && Math.abs(c.iconAt.left - capOne.iconAt.left) <= 1 && c.iconAt.right <= c.titleAt.left + 0.5),
-      'it lists Codex\'s three kinds, each after its coloured icon, the icons all of one size in one column and none over its kind\'s name', d && d.caps);
+      'it lists Codex\'s three kinds, each after its coloured icon; the icons are of one size, in one column, and none is over its kind\'s name', d && d.caps);
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm with its warning mark', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog opens instead', { before, now: await dialogs() });
@@ -184,7 +186,7 @@ async function run(t) {
     await chat.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
     const tip = await until(() => chat.evaluate(readTip), 5000);
     check(!!tip && tip.light && standsOut(tip.colour, tip.bg) && standsOut(tip.bg, tip.page),
-      'in Light 2026 the approval mode\'s hover reads: its words stand out from its ground, and its ground from the page under it', tip);
+      'in Light 2026 the approval mode\'s hover is legible: its words stand out from its ground, and its ground from the page under it', tip);
     await shot('cx101menu-3-light-hover', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A Codex conversation in a tab in a light theme; over the approval mode\'s button in the row under the message box a small rounded hover box, dark with light words, "Change permissions".' });
   } finally {
