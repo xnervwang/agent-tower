@@ -6073,8 +6073,9 @@ async function main() {
        into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
     if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
-       <out>/compare (lib/cx-compare.js). */
-    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+       <out>/compare (lib/cx-compare.js): cx-compare those as written, cx-compare-work-items the work items. */
+    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare');
+    if (!real && step('cx-compare-work-items')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare-work-items');
     /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
        conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). After cx-compare: its live cases
        send turns into the long conversation, which cx-compare pictures as it was written. */

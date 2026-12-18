@@ -1482,7 +1482,9 @@ function dropAchieved(s) {
 }
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
-   says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
+   says its command still runs, which marked the row stopped, and so does a live turn whose command the engine learns
+   runs on only once the turn is over (a Codex command not of its unified exec, which Codex lists then); it runs again
+   until its result comes, with what it printed so far, since a stopped row's result is only that. One that ends with
    no result coming, as when the agent's program exits, is drawn as ended. The row keeps how its command ended
    (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs again. */
 function leftRunning(s, id, status, at, outcome) {
@@ -1491,7 +1493,7 @@ function leftRunning(s, id, status, at, outcome) {
   if (!item || item.kind !== 'tool') return s;
   const ended = status === 'running' ? (item.backgroundOutcome ? { backgroundOutcome: undefined } : {})
     : outcome && outcome !== item.backgroundOutcome ? { backgroundOutcome: outcome } : {};
-  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
+  if (status === 'running' && item.state === 'aborted') return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
   if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at, ...ended });
   return Object.keys(ended).length ? replace(s, itemId, ended) : s;
 }
