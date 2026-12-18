@@ -502,6 +502,18 @@ async function main() {
   };
 
   const stopNetWatch = codexNetGuard.watch(netGuard, (e) => check(false, `codex-net-guard: ${codexNetGuard.describe(e)}`, e));
+  /* Once the windows are closed: what the guard recorded last, its record in <out>/codex-net-guard.json, and a note. */
+  let netDone = false;
+  const finishNetGuard = () => {
+    if (netDone) return;
+    netDone = true;
+    stopNetWatch();
+    netGuard.stop();
+    const netEvents = netGuard.events();
+    fs.writeFileSync(path.join(OUT, 'codex-net-guard.json'), JSON.stringify({ path: guarded.path, wrapped: guarded.wrapped, skipped: guarded.skipped, events: netEvents }, null, 2));
+    console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
+      + `${netEvents.filter((e) => e.kind !== 'local').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine (<out>/codex-net-guard.json)`);
+  };
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
@@ -830,6 +842,7 @@ async function main() {
       try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
     } finally {
       await closeWindow();
+      finishNetGuard();
       if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
@@ -847,6 +860,7 @@ async function main() {
       try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
     } finally {
       await closeWindow();
+      finishNetGuard();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -863,6 +877,7 @@ async function main() {
       try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
     } finally {
       await closeWindow();
+      finishNetGuard();
       console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
@@ -5729,12 +5744,7 @@ async function main() {
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
   } finally {
     await closeWindow();
-    stopNetWatch();
-    netGuard.stop();
-    const netEvents = netGuard.events();
-    fs.writeFileSync(path.join(OUT, 'codex-net-guard.json'), JSON.stringify({ path: guarded.path, wrapped: guarded.wrapped, skipped: guarded.skipped, events: netEvents }, null, 2));
-    console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
-      + `${netEvents.filter((e) => e.kind !== 'local').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine (<out>/codex-net-guard.json)`);
+    finishNetGuard();
     if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
     /* Each run's folders, VS Code's profile among them, take tens of megabytes; a failed run's stay for its logs. */
     if (failed) console.log(`  note  the temporary root is kept for its logs: ${root}`);
