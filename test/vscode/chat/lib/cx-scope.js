@@ -23,6 +23,8 @@
  *                conversation open beside it keeps its own, as each page shows
  *   attachment   a text attached over the box of one conversation is that page's alone: not over the box of another
  *                conversation of window A, nor of window B's
+ *   usage banner a usage banner dismissed on one page stays away there when Codex sends it again, and shows on another
+ *                conversation's page of either window
  *   meter        Codex pages follow agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and
  *                then that one
  *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
@@ -53,6 +55,9 @@ const DRAFT = 'Words left for the other window';
 const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 /* The text attached over a page's box (step 1c''). */
 const ATTACHED = Object.freeze({ name: 'Notes for the scope check', text: 'Kept over this box alone.\n' });
+/* A usage banner as Codex's rateLimitUpsell has it, for step 1c'''. */
+const UPSELL = Object.freeze({ title: 'Usage limit almost reached', markdown: '', dismissible: true, dismissal: { key: 'cx-scope-usage', resetAt: null },
+  ctas: [{ label: 'Upgrade', url: 'https://example.com/upgrade' }] });
 /* The stand-in's models, the first with a speed, and its ChatGPT sign-in, which has speeds (test/fake-codex/chatgpt.js). */
 const CHATGPT = path.join(ROOT, 'test', 'fake-codex', 'chatgpt.js');
 const efforts = (...names) => names.map((reasoningEffort) => ({ reasoningEffort, description: '' }));
@@ -248,6 +253,19 @@ async function run(t) {
         "cx-scope: a text attached over one conversation's box is that page's alone, not over another conversation's in either window",
         { attached, besideA, besideB });
       await x2.f.evaluate(() => { for (const b of document.querySelectorAll('#attachments .att-remove')) b.click(); }).catch(() => {});
+
+      // 1c'''. A usage banner, as the host passes on Codex's rateLimitUpsell ('codexUpsell'), dismissed on one page.
+      const banner = (f) => f.evaluate(() => !!document.querySelector('.cx-upsell')).catch(() => null);
+      const sendBanner = (f, u) => f.evaluate((v) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'codexUpsell', upsell: v } })), u).catch(() => {});
+      const shownX = await until(async () => { if (await banner(x.f)) return true; await sendBanner(x.f, UPSELL); return null; }, 10000);
+      await x.f.click('.cx-upsell-x', { timeout: 5000 }).catch(() => {});
+      for (const f of [x.f, x2.f, y.f]) await sendBanner(f, UPSELL);
+      await sleep(300);
+      const after = { here: await banner(x.f), beside: await banner(x2.f), b: await banner(y.f) };
+      check(!!shownX && after.here === false && after.beside === true && after.b === true,
+        "cx-scope: a usage banner dismissed on one page stays away there when it comes again, and shows on another conversation's page of either window",
+        { shown: !!shownX, after });
+      for (const f of [x.f, x2.f, y.f]) await sendBanner(f, null);
     }
 
     // 1d. The context meter of Codex pages.
