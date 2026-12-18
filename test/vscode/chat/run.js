@@ -111,7 +111,8 @@
  * no conversation without a message listed (lib/corpus-empty-rows.js), the sidebar's Session History finding a renamed
  * Codex conversation with a sub-agent, archived on its own, by its name and its first message (lib/corpus-history.js),
  * the switch from the extensions Agent Tower replaces (lib/corpus-switch.js) and their Recently closed after it
- * (lib/corpus-closed-carry.js), and the Codex rows of the conversation list (lib/corpus-cx-list.js).
+ * (lib/corpus-closed-carry.js), the Codex rows of the conversation list (lib/corpus-cx-list.js), and the log of a
+ * conversation an older Codex wrote on the Codex page (lib/corpus-cx-log.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -4187,6 +4188,8 @@ async function main() {
     if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* A turn the stand-in runs live, a row of each kind, and a conversation opened again (lib/cx-timeline-rows.js live). */
+    if (!real && step('cx-tl-live')) await require('./lib/cx-timeline-rows').live({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A question Codex's model asks with request_user_input, on codex itself with a model stand-in on 127.0.0.1 that
        config.toml names (lib/cx-ask-live.js): a card to answer, in a tab and in the side bar, and the turn going on. */
     if (!real && step('cx-ask-live')) await require('./lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root,
@@ -6114,6 +6117,9 @@ async function main() {
     try {
       if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
     } finally { if (cxList) await cxList.close().catch(() => {}); }
+    /* The log of a conversation an older Codex wrote on Agent Tower's Codex page, read with OpenAI's codex program: its
+       replies apart, the commands between them, your message's first line and its fenced code (lib/corpus-cx-log.js). */
+    if (!real && step('corpus-cx-log')) await require('./lib/corpus-cx-log').run(corpusT);
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

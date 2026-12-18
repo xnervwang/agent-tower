@@ -6,8 +6,8 @@
 /*
  * The conversation host keeps each window's own Claude Code and Codex settings (src/agent-host/context.js): what a
  * conversation does reads those of the window it was created or opened from, not those of the window that configured
- * last. First on the contexts alone: two windows' configures, the settings each conversation's work reads, a later
- * configure of the same window followed by work it started before, and the last window's values outside any work. Then
+ * last. First on the contexts alone: two windows that each configure, the settings each conversation's work reads, the
+ * same window configuring again while work it started earlier runs, and the last window's values outside any work. Then
  * in a host with the fake engine of test/fake-host-engine.js and two windows: a message sent in each window's
  * conversation reads that window's settings, also after the other window configured again, and after its own window
  * changed them.
@@ -39,14 +39,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([ctx.withEnv(a, () => c.claude.claudeSettings().windowName), ctx.withEnv(b, () => c.claude.claudeSettings().windowName)], ['A', 'B'],
       "each window's conversation reads that window's Claude Code settings");
     eq([ctx.withEnv(a, () => c.claude.claudeSettings().promptSuggestions), ctx.withEnv(b, () => c.claude.claudeSettings().promptSuggestions)], [true, false],
-      'so a setting one workspace turned off stays off only there');
+      'a setting one workspace turned off stays off only in that workspace');
     eq([ctx.withEnv(a, () => c.codex.codexSettings().followUpQueueMode), ctx.withEnv(b, () => c.codex.codexSettings().followUpQueueMode)], ['queue', 'steer'],
-      "and its Codex settings");
-    eq(c.claude.claudeSettings().windowName, 'B', 'outside any conversation the window that configured last gives them');
+      "each window's conversation reads that window's Codex settings");
+    eq(c.claude.claudeSettings().windowName, 'B', 'outside any conversation, the Claude Code settings come from the window that configured last');
     const later = ctx.withEnv(a, async () => { await wait(20); return c.claude.claudeSettings().windowName; });
     configure('A2', a);
-    eq(await later, 'A2', "work a window's conversation started before reads that window's newer settings after it configures again");
-    eq(ctx.withEnv(b, () => c.claude.claudeSettings().windowName), 'B', 'and the other window keeps its own');
+    eq(await later, 'A2', "work started before its window configures again reads the window's newer settings");
+    eq(ctx.withEnv(b, () => c.claude.claudeSettings().windowName), 'B', 'the other window keeps its own settings');
   }
 
   /* ── In a host, two windows ── */
@@ -86,12 +86,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await ca.send('one');
     await cb.send('two');
     await ca.send('three');
-    eq(seen, ['one:A', 'two:B', 'three:A'], "a message in each window's conversation reads that window's settings, after the other window configured too");
+    eq(seen, ['one:A', 'two:B', 'three:A'], "each window's conversation uses that window's settings, even after the other window configured again");
     A.change('A2');
     await until(() => contexts.withEnv(contexts.lastEnv(), () => contexts.contexts().claude.claudeSettings().windowName) === 'A2');
     await ca.send('four');
     await cb.send('five');
-    eq(seen.slice(3), ['four:A2', 'five:B'], 'a window that changed its settings has its conversation follow, the other keeps its own');
+    eq(seen.slice(3), ['four:A2', 'five:B'], 'after a window changes its settings its conversation uses the new ones, and the other window\'s conversation keeps its own');
     ca.dispose();
     cb.dispose();
   } finally {

@@ -379,6 +379,7 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const { whereOf: codexWhereOf } = require('../host/codex-chrome');
 const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
@@ -1179,8 +1180,12 @@ class ChatPanel {
     let focusOn = false;
     /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
     try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
+    /* A Codex page that opens on a conversation's messages holds back the whole page until they are drawn and the message
+       box's row with them ('rows'), Codex's mark in its middle meanwhile, as Codex's page opens one: its first frame is
+       then the page as it stays, not its header without the title, an empty log and an empty message box. */
+    const wholePage = engine === 'codex' && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
-      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
+      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
        placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
        conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
@@ -1194,6 +1199,10 @@ class ChatPanel {
     /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
        they do, its header, log and message box all moving: it stays hidden until the last of them
        (media/page-shown.css) shows it. */
+    /* A Codex page is given where the conversation's folder is (src/host/codex-chrome.js whereOf) in its HTML, so that
+       its Work locally row and its header in the sidebar are as they will stay from its first frame
+       (media/codex-chrome.js): the host's word after the page has loaded can come after the page's first frames. */
+    const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1205,8 +1214,8 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}>
-${pageHead}<div id="worktreeBar" role="status" hidden></div>
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>

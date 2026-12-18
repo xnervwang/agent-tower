@@ -43,8 +43,8 @@ module.exports = async ({ eq, root }) => {
   const d4 = await api.deliver(rec.key, text);
   eq([d4.outcome, asked.length, sent.length], ['submitted', 0, 1], 'a conversation no window shows is sent to straight away');
 
-  /* Another conversation's message while a question its plan put to the user since the user's last message waits is
-     not received. */
+  /* Another conversation's message is not received while the plan has a question waiting that it put to the user
+     after the user's last message. */
   {
     const { planOf } = require(path.join(root, 'src', 'agent-host', 'module-api.js'));
     const id = '7c000000-0000-4000-8000-0000000000b2';

@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * What a Codex conversation is told of the `claude --bg` sessions it launched when it is opened again
+ * What a Codex conversation, when opened again, is told about the `claude --bg` sessions it launched
  * (src/engines/codex/background.js observeSessions() and tell(), claude-left.js changedAt()), against a folder standing
- * in for /proc, a Claude Code folder of the check's own and stand-in conversations:
+ * in for /proc, a Claude Code folder made for the check, and stand-in conversations:
  *   - opening an old conversation tells it nothing of its sessions: one that finished days ago, one whose record still
  *     says it works with its process long gone, one that waits for an answer with its process alive, one that finished
  *     half a minute before it was opened;
- *   - a session it launches while it is open that then finishes is told once, and not again when it is opened again;
- *   - one it launches while it is open that has already failed when it is first found is told.
+ *   - a session it launches while open is reported once when it finishes, and not again when the conversation is
+ *     reopened;
+ *   - one it launches while open that has already failed when first found is reported.
  * Ids, pids and times are made up.
  */
 const fs = require('fs');
@@ -70,7 +71,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const bgNotices = (id) => (notices.get(id) || []).filter((n) => n.includes('claude --bg'));
 
   try {
-    /* A window that has looked a while already: another conversation is open, with nothing launched. */
+    /* A window that has been scanning for a while: another conversation is open, with nothing launched. */
     opened(P);
     await scan();
     await scan(10e3);
@@ -88,7 +89,7 @@ module.exports = async ({ eq, tmp, root }) => {
     opened(O);
     for (let i = 0; i < 4; i++) await scan(bg.BATCH_QUIET_MS + 1000);
     await scan(bg.BATCH_MS);
-    eq(bgNotices(O), [], 'opening an old conversation tells it nothing of the claude --bg sessions it launched: finished days ago, still working by a record whose process is long gone, waiting for an answer, finished half a minute before it was opened');
+    eq(bgNotices(O), [], 'opening an old conversation reports none of the four claude --bg sessions it launched earlier');
     shut(O);
     opened(O);
     await scan(bg.BATCH_QUIET_MS + 1000);
@@ -104,12 +105,12 @@ module.exports = async ({ eq, tmp, root }) => {
     job('0d1e0007', { state: 'done', output: { result: 'All 40 links work.' }, createdAt: iso(clock - 10e3), updatedAt: iso(clock), lastTerminalAt: iso(clock) });
     await scan(10e3);
     await scan(bg.BATCH_QUIET_MS + 1000);
-    eq(bgNotices(P).filter((n) => n.includes('(0d1e0007) finished')).length, 1, 'a session the conversation launched while open that then finishes is told once');
+    eq(bgNotices(P).filter((n) => n.includes('(0d1e0007) finished')).length, 1, 'a session the conversation launched while open is reported once when it finishes');
     shut(P);
     opened(P);
     await scan(bg.BATCH_QUIET_MS + 1000);
     await scan(bg.BATCH_MS);
-    eq(bgNotices(P).filter((n) => n.includes('0d1e0007')).length, 1, 'and not again when it is opened again');
+    eq(bgNotices(P).filter((n) => n.includes('0d1e0007')).length, 1, 'and not again when the conversation is reopened');
 
     /* ── one that has failed already when first found ── */
     await scan(bg.BATCH_MS);
@@ -118,7 +119,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await scan(2000);
     await scan(bg.BATCH_QUIET_MS + 1000);
     await scan(bg.BATCH_MS);
-    eq(bgNotices(P).filter((n) => n.includes('(0d1e0008) failed')).length, 1, 'a session launched while the conversation is open that has failed when it is first found is told');
+    eq(bgNotices(P).filter((n) => n.includes('(0d1e0008) failed')).length, 1, 'a session that had already failed when first found is reported to the conversation that launched it');
   } finally {
     part.dispose();
   }

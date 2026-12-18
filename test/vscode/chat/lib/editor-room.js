@@ -37,11 +37,11 @@ const EDITOR = '#workbench\\.parts\\.editor';
    leaves it. */
 const PAGE_SLACK = 1;
 const FRAME_SLACK = 0.5;
-/* Whether a page `page` wide (or high) is as large as its frame, `frame`. In a window zoomed out (`px`, one screen
-   pixel in page pixels, over 1) the page's viewport is laid out to whole screen pixels and read as whole page pixels,
-   so the page can be short of its frame by up to a screen pixel more. In a window drawn at another scale (`scaled`,
-   see drawnScaled()) the page's viewport is its frame with both sides moved to the nearest screen pixel, which can
-   leave it wider than the frame, so there the page can also be past its frame by up to a screen pixel more. */
+/* Whether a page whose width (or height) is `page` fills its frame of size `frame`. In a window zoomed out (`px`, one
+   screen pixel in page pixels, over 1) the page's viewport is laid out to whole screen pixels and read as whole page
+   pixels, so the page can fall short of its frame by up to one more screen pixel. In a window drawn at another scale
+   (`scaled`, see drawnScaled()) the page's viewport is its frame with both sides moved to the nearest screen pixel,
+   which can also leave it wider than the frame by up to a screen pixel. */
 const pageFits = (page, frame, px = 1, scaled = false) => page - frame < PAGE_SLACK + (scaled && px > 1 ? px : 0) && frame - page < PAGE_SLACK + (px > 1 ? px : 0);
 
 /* Whether the window, where a screen pixel (`px`) is more than a page pixel, is drawn at another scale (a screen's
@@ -191,10 +191,11 @@ async function painted(f) {
 const splitAt = (call) => (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
 
 /* t: { page, call, until }; `most` and `least` the largest and smallest share the chat's group may take, `start` the
-   share to try first, `layout` what lays the chat's group out to a share where splitAt() is not the step's layout,
-   `hit` whether a page `w` wide is the width `px` asked for, where a step takes a width a pixel off as that width.
-   Besides the widths it gives back whether the window is drawn at another scale (`scaled`) and one screen pixel in
-   page pixels (`screen`): there the page's width moves a screen pixel at a time and can step over the width asked. */
+   share to try first, `layout` a function that gives the chat's group a share, for steps that do not lay it out with
+   splitAt(), `hit` whether a page `w` wide is the width `px` asked for, where a step takes a width a pixel off as that
+   width. Besides the widths it gives back whether the window is drawn at another scale (`scaled`) and one screen pixel
+   in page pixels (`screen`): there the page's width moves a screen pixel at a time and can step over the width asked.
+   */
 async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 0, layout = null, hit = null } = {}) {
   const { page, call } = t;
   const lay = layout || splitAt(call);

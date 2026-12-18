@@ -8,8 +8,8 @@
  * outside the window, so it writes a request file into the control folder (AGENT_TOWER_UI_CONTROL) and this extension
  * runs the request's body with `vscode` in scope and writes the result back. Files rather than a socket, because the
  * window is closed and opened again during the run, and a request left in the folder waits for the next extension host.
- * Each extension host writes host-<pid>.json when it is up. A copy of this folder with a control.json in it serves one
- * more window of the same VS Code on a control folder of its own (lib/window.js openWindow()).
+ * Each extension host writes host-<pid>.json when it is up. A copy of this folder with a control.json in it serves
+ * another window of the same VS Code on a control folder of its own (lib/window.js openWindow()).
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,8 +17,8 @@ const vscode = require('vscode');
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-/* The control folder of this copy of the helper: the one control.json beside it names, for a copy lib/window.js made for
-   one more window of the same VS Code (each window loads its own copy and so answers its own requests), else the one
+/* The control folder of this copy of the helper. A copy that lib/window.js made has a control.json beside it that names
+   the folder (each window loads its own copy and so answers its own requests); otherwise it is the folder
    AGENT_TOWER_UI_CONTROL names. */
 function controlDir() {
   try {

@@ -8,14 +8,14 @@
  * own, for test/vscode/chat/run.js on the stand-ins (a Claude Code conversation on helper/claude-stand-in.js, a Codex one
  * on test/fake-codex-app-server.js, an OpenCode one on the fake backend). Each page beside an empty editor group, at the
  * width the panel was measured at, in Dark Modern, Light Modern and Default High Contrast; every colour read as the
- * 8-bit sRGB a canvas paints it in and compared with the colour the panel's own formula gives from the theme's colours,
+ * 8-bit sRGB a canvas paints it in and compared with the colour the panel's formula derives from the theme's colours,
  * worked out here (boxWant), a channel off by two at most:
  *
  *   the ground      the page's raised surface: the page's ground .05 lighter and at least .195 in a dark theme, white
  *                   40% into it in a light one, the page's own in high contrast
  *   the edge        1px of the page's mark 30% into the ground, the contrast border in high contrast; while the
  *                   focus is in the box, the mode's colour: Claude's orange on a Claude Code page
- *                   (its clay in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme),
+ *                   (its clay in a light theme), OpenCode's blue on an OpenCode page (deeper in a light theme),
  *                   the green of the extension icon on a Codex page (its deep green in a light theme), the theme's
  *                   accent in high contrast, which also rings the focused box 2px
  *   the modes       on a Claude Code page: the text colour with edits accepted, the accent in plan mode with 30% of it
@@ -143,8 +143,8 @@ function readDocked(arg) {
 }
 
 /* The context ring after the page is told that `arg` (a head) holds: its circles' strokes, as 8-bit sRGB with alpha, their
-   widths and radius, the share's dash, and the page's own ground, which the faint light that lifts a middling dark page
-   is worked out from. */
+   widths and radius, the share's dash, and the page's own ground, which the white overlay for a mid-dark page is worked
+   out from. */
 function readRing(arg) {
   const paint4 = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
     x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
@@ -213,7 +213,7 @@ function boxWant(v, which, agent, mode = 'default') {
  */
 function ringWant(v, r, which, agent) {
   const { accent, primary } = boxParts(v, which);
-  /* The faint light that lifts a middling dark page: white at an alpha from the page's lightness. */
+  /* The white overlay the panel puts on a mid-dark page: white at an alpha that depends on the page's lightness. */
   const L = oklab(r.page)[0];
   const lift = clamp(0, (L - 0.245) * 8, 0.3) * clamp(0, (0.6 - L) * 20, 1);
   const brand = brandOf(agent, which) || accent;
@@ -375,7 +375,7 @@ async function run(t) {
         const rest = await read(false);
         const restWant = rest && boxWant(rest, which, agent);
         check(!!rest && !boxOff(rest, restWant, which, false).length,
-          `composer look, ${where}, ${rest ? rest.vw : '?'} pixels wide: the box at rest is the page's raised surface edged with the page's mark 30% into it (the contrast border in high contrast), 12px corners, no shadow`,
+          `composer look, ${where}, ${rest ? rest.vw : '?'} pixels wide: the box at rest has the raised surface, the edge tinted with the page's mark, 12px corners and no shadow`,
           { off: rest ? boxOff(rest, restWant, which, false) : null, seen: rest, want: restWant });
         const focused = await read(true);
         const focusWant = focused && boxWant(focused, which, agent);

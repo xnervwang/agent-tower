@@ -12,7 +12,7 @@
  *     background task stands under its main agent: its chevron ends where the conversation's does, its time, where it
  *     has one, just before it, and its dot is on the same line down as the conversation's.
  *   - While a subagent it started waits on a permission request, the conversation is listed as waiting, and its row's
- *     dot is the red of a request that waits on you, as the tab's dot is, not the running mark.
+ *     dot is the red used for a request waiting on you, like the tab's dot, and not the running mark.
  * The request is then allowed, so that the turn ends, and the tab is closed.
  */
 const oc = require('./opencode-turns');
@@ -111,7 +111,7 @@ async function run(t) {
     check(!!asking, "while the subagent's request waits, the conversation is listed as waiting, which its tab marks red", { activity: await activity(), page: await now().catch(() => null) });
     const red = await openMap();
     check(!!red && red.dot.cls.includes('dot-waiting') && red.dot.fill === red.red,
-      `then the map's own row's dot is the red of a request that waits on you, ${red ? red.red : '?'}, as the tab's is, not the running mark`, red || await now());
+      `then the map's own row's dot is the red of a request waiting on you, ${red ? red.red : '?'}, like the tab's, and not the running mark`, red || await now());
     await shot('opencode-map-me-dot-01-waiting', { features: ['opencode-map-me-dot'], part: oc.EDITOR,
       expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a red dot, and under it the subagent \"Wait for a go\" that needs input. Behind the dimmed page, a permission request for sleep 1 from the subagent. No error is shown." });
     await shutMap();

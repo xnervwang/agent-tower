@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Claude Code's own panel and Agent Tower's Claude Code page, side by side, for test/vscode/chat/run.js: each page
- * state is made on both, in the same window, at the same width and in the same theme, and pictured on each; the two
+ * state is set up on both pages in the same window, width and theme, and pictured on each; the two
  * pictures are joined into one, Claude Code's panel on the left and Agent Tower's page on the right.
  *
  * Both pages run the stand-in claude program (helper/claude-stand-in.js): Claude Code's panel through its process
@@ -17,7 +17,7 @@
  *
  * The steps, each taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
  * extension (OFFICIAL) from the marketplace beside Agent Tower:
- *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide: shows that each state can be made
+ *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide, to check each state can be made
  *   cc-compare-side   every state in each of the four themes, in the secondary side bar about 300px wide
  *   cc-compare-mid    the same in an editor tab about 700px wide
  *   cc-compare-wide   the same in an editor tab as wide as the editor area (the side bars closed): 1200px or more
@@ -25,17 +25,16 @@
  * changes what each of them takes (the keys of STATES, THEMES and PLACES). Step cc-probe (lib/cc-probe.js) runs on the
  * same preparation and opens its states through `internals`.
  *
- * They run on a conversation corpus (test/vscode/lib/corpus.js): the one run.js is given, else one they make with the
+ * They run on a conversation corpus (test/vscode/lib/corpus.js): the one given to run.js, or else one made with the
  * test corpus's generator, its defaults and a few long conversations (makeCorpus(): test/corpus/generate.js, seed 1).
  *
  * The states (STATES): empty (a new conversation); history, midturn, compacted and subagent (of the corpus's plain,
  * mid-turn, compacted and subagent shapes, the one in the window's folder written last; without a corpus the made-up
  * conversation of every entry); entries (that made-up conversation); tools (a made-up conversation where each tool's
- * call ends well, fails and is refused); long (of the corpus's long shape the one in the folder written last; with
- * none, of its twenty largest transcripts the one written last with 2000 records or more, else a made-up one of 120
- * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval,
- * question, plan, retrying and error (live turns); queued (the running turn with QUEUED sent while it runs); and steer
- * (QUEUED sent while a turn runs, then taken up into the turn, which runs on).
+ * call succeeds, fails and is refused); long (the corpus's newest long-shaped conversation in the folder, or a made-up
+ * one of 120 turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls,
+ * approval, question, plan, retrying and error (live turns); queued (QUEUED sent during the running state's turn and
+ * left waiting); and steer (QUEUED sent during a turn and taken up into it as it goes on).
  * A subagent state is pictured once its subagent's row has been clicked open.
  *
  * The made-up conversations of every entry and of every tool are pictured too scrolled to each entry and each tool,
@@ -54,9 +53,10 @@
  * window (Claude Code's archiving of old conversations as it starts) is cleared before each picture.
  *
  * Pictures go to <out>/cc-compare/<place>/<state>/: official-<theme>[-<mark>].png and tower-<theme>[-<mark>].png, cut
- * to the editor group (a tab) or the secondary side bar (the side bar) the page is in, each with a .txt of what the
- * page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists every picture, what
- * did not come, the widths measured and how long each state took to make on each page.
+ * to the editor group when the page is in a tab, or to the secondary side bar when it is in the side bar, each with a
+ * .txt of what the page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists
+ * every picture, the ones that could not be made, the widths measured and how long each state took to make on each
+ * page.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -93,10 +93,9 @@ const PLACES = Object.freeze({
   wide: { label: 'editor tab, 1200px or more', where: 'tab', width: 0 },
 });
 const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running', 'calls', 'queued', 'steer', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
-/* The heading of the latest conversations on a new conversation's page, and how long it may take to come. */
+/* The heading of the latest conversations on a new conversation's page, and how long to wait for it. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
-/* A message the user sends while the running state's turn runs, for the queued state. */
 const QUEUED = 'Also update the changelog once the build is done.';
 const STEPS = Object.freeze({
   'cc-compare': { states: STATE_NAMES, themes: ['dark'], places: ['mid'] },
@@ -110,7 +109,6 @@ const OPEN_MS = 90000;
 const GAP = 8;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* Where a corpus with no long shape has its largest transcript taken for the long state, in records. */
 const LONG_RECORDS = 2000;
 /* The share of the test corpus's long shape in a corpus the steps make: about 6 of 12000 conversations. */
 const LONG_MIX = 'claude:long=0.0005';
@@ -123,7 +121,7 @@ function plan(name, env = process.env) {
     if (m) p[m[1]] = m[2].split(',').map((s) => s.trim()).filter(Boolean);
   }
   const bad = [...p.states.filter((s) => !STATE_NAMES.includes(s)), ...p.themes.filter((s) => !THEMES[s]), ...p.places.filter((s) => !PLACES[s])];
-  if (bad.length) throw new Error(`AGENT_TOWER_CHAT_CC_COMPARE names what there is not: ${bad.join(', ')}`);
+  if (bad.length) throw new Error(`AGENT_TOWER_CHAT_CC_COMPARE names unknown states, themes or places: ${bad.join(', ')}`);
   return p;
 }
 
@@ -141,16 +139,17 @@ function makeCorpus(root) {
 }
 
 /*
- * Before the window starts (run.js): the wrapper Claude Code's panel starts the stand-in through, a folder of gates for
- * each page, the conversations with history, each with Agent Tower's copy, and the user settings Claude Code's panel
- * needs from its start. `corpus` is run.js's (test/vscode/lib/corpus.js install()), or null.
+ * Before the window starts (run.js): the wrapper through which Claude Code's panel starts the stand-in, a folder of
+ * gates for each page, the conversations with history and Agent Tower's copy of each, and the user settings Claude
+ * Code's panel needs from its start. `corpus` is the corpus run.js installed (test/vscode/lib/corpus.js install()), or
+ * null.
  */
 function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const dir = path.join(root, 'cc-compare');
   const gates = { official: path.join(dir, 'gates-official'), tower: path.join(dir, 'gates-tower') };
   for (const d of Object.values(gates)) fs.mkdirSync(d, { recursive: true });
   const logs = { official: path.join(dir, 'stand-in-official.jsonl'), tower: path.join(dir, 'stand-in-tower.jsonl') };
-  /* The wrapper starts the stand-in for a session (a start with --input-format) and the bundled program, its first
+  /* The wrapper starts the stand-in for a session (started with --input-format) and the bundled program, its first
      argument, for anything else Claude Code's extension runs through it (its folder trust check, --version), each call
      a line of wrapper-calls.txt. */
   const wrapper = path.join(dir, process.platform === 'win32' ? 'claude-wrapper.cmd' : 'claude-wrapper');
@@ -166,14 +165,15 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
       'esac', 'exec "$bundled" "$@"', ''].join('\n'));
     fs.chmodSync(wrapper, 0o755);
   }
-  /* The conversations with history: the corpus's of each shape when there is one, else the made-up one of every entry.
+  /* The conversations with history: for each shape the corpus's conversation when it has one, otherwise the made-up
+     conversation of every entry.
      The made-up ones are of the last day: Claude Code's extension deletes transcripts older than its cleanupPeriodDays
      (30 by default) as it starts. */
   const at = now - 3 * 3600000;
   const made = { entries: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c3', long: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c4', tools: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c5' };
   data.write(home, folder, made.entries, data.entries(made.entries, folder, at));
   data.write(home, folder, made.tools, data.tools(made.tools, folder, at + 600000));
-  /* Of a shape's conversations, the one in the window's folder written last: Agent Tower's history list, through which
+  /* The newest of a shape's conversations in the window's folder: Agent Tower's history list, through which
      its side bar opens one, holds the latest 2000. */
   const pd = data.projectDir(home, folder);
   const mtime = (id) => { try { return fs.statSync(path.join(pd, `${id}.jsonl`)).mtimeMs; } catch (_) { return 0; } };
@@ -184,8 +184,8 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     return ids.sort((a, b) => mtime(b) - mtime(a))[0] || '';
   };
   const history = { history: pickShape('plain'), midturn: pickShape('mid-turn'), compacted: pickShape('compacted'), subagent: pickShape('subagent') };
-  /* Of the corpus's long shape, the one in the folder written last; with none, of its twenty largest transcripts in the
-     folder the one written last that has LONG_RECORDS records or more; else a made-up one. */
+  /* The corpus's newest long-shaped conversation in the folder; failing that, the newest of its twenty largest
+     transcripts there with LONG_RECORDS records or more; failing that, a made-up one. */
   let longest = pickShape('long');
   if (!longest && corpus && fs.existsSync(pd)) {
     const big = fs.readdirSync(pd).filter((n) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i.test(n) && !data.isCopy(n.slice(0, -6)))
@@ -193,7 +193,8 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
       .sort((a, b) => b.size - a.size).slice(0, 20).sort((a, b) => b.at - a.at);
     longest = (big.find((x) => data.shapeOf(path.join(pd, `${x.id}.jsonl`)).lines >= LONG_RECORDS) || {}).id || '';
   }
-  /* Of the last hours too, ahead of the corpus's conversations in Agent Tower's history list. */
+  /* Dated within the last hours too, so that it sorts ahead of the corpus's conversations in Agent Tower's history
+     list. */
   if (!longest) data.write(home, folder, made.long, data.long(made.long, folder, now - 2.5 * 3600000));
   const sources = {
     history: history.history || made.entries, midturn: history.midturn || made.entries, entries: made.entries, tools: made.tools, compacted: history.compacted || made.entries,
@@ -226,7 +227,7 @@ const exec = (t, command, ...a) => t.call(`await vscode.commands.executeCommand(
 const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
 const boxOf = (t, sel) => t.page.locator(sel).first().boundingBox().catch(() => null);
 
-/* The region a page of `place` is looked for in: the side bar, or the editor area. */
+/* Where to look for a page of `place`: the side bar or the editor area. */
 async function regionOf(t, place) {
   const sel = place.where === 'sidebar' ? SIDE : EDITOR;
   return { sel, box: await boxOf(t, sel) };
@@ -240,7 +241,7 @@ async function outerBox(f) {
   return el ? el.boundingBox().catch(() => null) : null;
 }
 
-/* What a picture of page `f` at `place` is cut to: the side bar, or the editor group the page is in, marked
+/* The area a picture of page `f` at `place` is cropped to: the side bar, or the page's editor group, marked
    data-cc-compare-group. */
 async function pictureRegion(t, place, f) {
   if (place.where === 'sidebar') return { sel: SIDE, box: await boxOf(t, SIDE) };
@@ -299,8 +300,8 @@ async function sideWidth(t, width) {
   return b ? Math.round(b.width) : 0;
 }
 
-/* The page frame of side `side` whose webview lies in `region` and is shown: Claude Code's panel (its webview's
-   content frame), or Agent Tower's chat page. */
+/* The shown frame in `region` that holds `side`'s page: Claude Code's panel (its webview's content frame), or Agent
+   Tower's chat page. */
 async function frameIn(t, side, region) {
   const r = region.box;
   if (!r) return null;
@@ -333,8 +334,8 @@ const shown = (t, side, region, text, ms = OPEN_MS) => until(async () => {
   return (await f.evaluate((x) => !!document.body && document.body.innerText.includes(x), text)) ? f : null;
 }, ms, 400);
 
-/* Agent Tower's copy of a conversation opened in the side bar, through Agent Tower's history list (what its row's Open
-   in Sidebar does), once its session list lists it: the outcome the list gives, or '' when it never listed it. */
+/* Agent Tower's copy of a conversation, opened in the side bar from its history list (what its row's Open
+   in Sidebar does), once it appears in the session list. Resolves to the list's outcome, or '' if it never appeared. */
 async function towerSidebarOpen(t, id) {
   const key = await until(() => t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
       const h = ex.agentTower.sessionHistory.snapshot(); const row = h && h.rows.find((x) => x.id === arg);
@@ -345,7 +346,7 @@ async function towerSidebarOpen(t, id) {
     return String(await ex.agentTower.sessionHistory.open(arg, "sidebar"));`, key).catch((e) => String(e.message || e));
 }
 
-/* Opens state `state` on page `side` at `place`: the conversation with history, or a new conversation (and its live
+/* Opens `state` on page `side` at `place`: the conversation with history, or a new conversation (and its live
    turn sent). Resolves to { frame, region, ready, why }. */
 async function open(t, prep, side, place, state) {
   const region = await regionOf(t, place);
@@ -361,13 +362,14 @@ async function open(t, prep, side, place, state) {
       if (id) await exec(t, 'claude-vscode.editor.open', id, undefined, undefined, undefined, undefined, { programmatic: 'honor-preferred-location' }).catch(() => {});
       else { await exec(t, 'claude-vscode.sidebar.open').catch(() => {}); await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {}); }
     } else {
-      /* Asked for as a pinned panel: opened plainly, a conversation its side bar has held shows in the side bar again. */
+      /* Opened as a pinned panel: opened the plain way, a conversation the side bar has shown before goes back to the
+         side bar. */
       await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg || undefined, undefined, vscode.ViewColumn.One, undefined, undefined, { programmatic: "pin-to-panel" }); return true;', id).catch(() => {});
     }
   } else if (place.where === 'sidebar') {
     if (id) {
       const how = await towerSidebarOpen(t, id);
-      if (!how) return { frame: null, region, ready, why: "Agent Tower's history list did not list the conversation within 60 s" };
+      if (!how) return { frame: null, region, ready, why: "the conversation did not appear in Agent Tower's history list within 60 s" };
     } else {
       await setting(t, 'agentTower.chat.engine', 'claude');
       await exec(t, 'agentTower.chat.newConversationInSidebar').catch(() => {});
@@ -375,7 +377,7 @@ async function open(t, prep, side, place, state) {
   } else if (id) await exec(t, 'agentTower.chat.openConversation', id).catch(() => {});
   else await exec(t, 'agentTower.chat.newClaudeConversation').catch(() => {});
   /* Claude Code's panel opens its tab in an editor group of its own (claudeCode.lockEditorGroups): the groups are joined
-     into one, so that its tab is laid out as the step lays out Agent Tower's. */
+     into one, so that its tab gets the same layout as Agent Tower's. */
   if (side === 'official' && place.where === 'tab') {
     await until(() => t.call('return vscode.window.tabGroups.all.some((g) => g.tabs.some((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")));'), 30000, 300);
     await t.call('if (vscode.window.tabGroups.all.length > 1) await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;').catch(() => {});
@@ -407,7 +409,7 @@ async function open(t, prep, side, place, state) {
       if (!(await send(t, frame, side, QUEUED))) return { frame, region, ready, why: 'no message box to send the queued message from' };
       wait = QUEUED;
     }
-    /* steer: once the message waits as queued, gate `steer` lets the turn take it up and run on. */
+    /* steer: once the message is queued, gate `steer` lets the turn take it up and continue. */
     if (state === 'steer') {
       frame = await shown(t, side, region, wait, 30000) || frame;
       await cx.settled(frame);
@@ -579,7 +581,7 @@ async function inTheme(t, frame, key) {
   return !!ok;
 }
 
-/* Ends what a live state left running: its gate opened, a card waiting for an answer declined with Escape. */
+/* Ends what a live state left running: opens its gate, and declines with Escape a card waiting for an answer. */
 async function finish(t, prep, side, place, state, frame) {
   if (state === 'running' || state === 'calls' || state === 'queued' || state === 'retrying') fs.writeFileSync(path.join(prep.gates[side], state === 'queued' ? 'running' : state), 'go');
   if (state === 'steer') fs.writeFileSync(path.join(prep.gates[side], 'steer-end'), 'go');
@@ -591,12 +593,12 @@ async function finish(t, prep, side, place, state, frame) {
   if (LIVE[state] || state === 'queued' || state === 'steer' || state === 'retrying') await sleep(1500);
   if (side === 'tower' && place.where === 'sidebar') await exec(t, 'agentTower.chat.closeSidebarConversation').catch(() => {});
   /* Claude Code's side bar lets go of the conversation for a new one: a conversation its side bar holds opens there
-     wherever it is asked for, a tab of a later step's included. */
+     wherever it is asked for, even in a tab of a later step. */
   if (side === 'official' && place.where === 'sidebar') await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {});
   await cx.dismissDialogs(t.page);
 }
 
-/* What the window held when a page did not come: a picture of it and, for each frame, its address, its parent's,
+/* What the window showed when a page did not appear: a picture of it and, for each frame, its address, its parent's,
    whether its webview is shown and where, and the start of its text; to <file>.png and <file>.json. */
 async function keepWhy(t, file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -623,7 +625,7 @@ async function run(t, step) {
   if (!check(!!installed, `Claude Code's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
-  check(trust === true, `${step}: the folder is trusted for Claude Code as Claude Code records it, so that its panel does not ask`, trust);
+  check(trust === true, `${step}: Claude Code's record marks the folder as trusted, so its panel does not ask`, trust);
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     engine: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;').catch(() => undefined),

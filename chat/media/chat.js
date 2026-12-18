@@ -3088,14 +3088,24 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  function opened(part) {
+  /* Whether the conversation's first rows have been drawn, which the page says once they are (rowsDrawn). */
+  let rowsIn = false;
+  function rowsDrawn() {
+    rowsIn = true;
+    opened('rows');
+  }
+  function opened(part, late = false) {
     if (!opening.has(part) || showing.has(part)) return;
     const show = () => {
       showing.delete(part);
       if (!opening.delete(part)) return;
       if (opening.size) document.body.dataset.opening = [...opening].join(' ');
       else delete document.body.dataset.opening;
+      if (part === 'tools' && rowsIn) opened('rows');
     };
+    /* A Codex page's whole page ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and the message
+       box's row with them, or `late`, when OPENING_MS have passed whatever came. */
+    if (part === 'rows' && !late && (!rowsIn || opening.has('tools'))) return;
     if (part !== 'tools') { show(); return; }
     showing.add(part);
     whenFitted(show);
@@ -3104,7 +3114,7 @@
      host sends it once git has answered or failed, so the log waits longer for it than for the rest. */
   const OPENING_WORKTREE_MS = 6000;
   if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
-  if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part); }, OPENING_MS);
+  if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part, true); }, OPENING_MS);
   /* The second answer on the Claude Code panel when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
@@ -4051,6 +4061,21 @@
     const ms = typeof item.durationMs === 'number' ? item.durationMs
       : entry.thoughtLive && entry.thoughtEnd != null && typeof item.at === 'number' ? entry.thoughtEnd - item.at : null;
     put(entry.label, P.thoughtLabel(running, ms));
+    if (AGENT === 'Codex') liveThought(entry, running);
+  }
+  /* On a Codex page a thinking row is open while the model thinks, so that its summary is in sight as it streams, as
+     Codex's page writes it under your message, and folds again once the model is done, as a finished thought's row is
+     drawn. Once the user opens or folds it themselves (a click, Ctrl+O), it stays as they left it. `cxLive` is the state
+     this set it to, null once the user changed it. */
+  function liveThought(entry, running) {
+    const d = entry.el;
+    if (!d || d.tagName !== 'DETAILS') return;
+    if (!entry.cxLiveWatch) {
+      entry.cxLiveWatch = true;
+      d.addEventListener('toggle', () => { if (entry.cxLive != null && d.open !== entry.cxLive) entry.cxLive = null; });
+    }
+    if (running && entry.cxLive === undefined && !d.open) { entry.cxLive = true; d.open = true; }
+    else if (!running && entry.cxLive === true) { entry.cxLive = false; d.open = false; }
   }
   /* The model after a thinking row's time and delay on a Claude Code or OpenCode page
      (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
@@ -11962,6 +11987,12 @@
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
+    /* On a Codex page a thinking row that came with its turn's start was drawn before this head said the turn runs: it
+       is drawn again with it, so that it says Thinking… and is open while the model thinks (liveThought). */
+    if (AGENT === 'Codex' && h.status !== 'idle') {
+      const last = ordered[ordered.length - 1];
+      if (last && last.item && last.item.kind === 'reasoning' && !thinking.has(last)) paintThought(last);
+    }
     document.title = h.title || 'New conversation';
     paintPageHead();
     document.body.dataset.status = h.status;
@@ -17528,6 +17559,9 @@
         log.replaceChildren();
         if (loadBar && !loadBar.hidden) log.prepend(loadBar);
         keepQueuedLast();
+        /* A page held back until its rows were drawn (opened 'rows') shows with them: the rest of this, its place in
+           the log among it, is done before the page is next drawn. */
+        rowsDrawn();
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();
