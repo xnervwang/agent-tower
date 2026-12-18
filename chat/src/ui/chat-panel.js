@@ -1061,7 +1061,7 @@ class ChatPanel {
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
-      onBuild: () => { this.ready = false; this.builtAt = this.now(); },
+      onBuild: () => { this.ready = false; },
       log: (line) => { try { if (log) log(`the chat page${who} ${line}`); } catch (_) { /* not logged */ } },
       /* As Claude Code's panel says it couldn't load: the page looks whole but will never work. */
       gaveUp: () => {
@@ -1070,8 +1070,6 @@ class ChatPanel {
           .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
       },
     });
-    /* When the page was last built, which chat/index.js retitleTab compares with the conversation's last message and reply. */
-    this.builtAt = this.now();
     if (!adopt) webview.html = build();
     else {
       /* The first message shows as it sends, as it did on the page, until the conversation gives it back, at the time it
@@ -2213,7 +2211,9 @@ ${files.scripts}
         if (!refs.length && !draft) return;
       }
     }
-    const msg = { type: 'compose', refs, draft };
+    /* `pastes`, the words of Pasted text cards to put in the box again, as a restored tab's draft held them. */
+    const pastes = Array.isArray(payload.pastes) ? payload.pastes.filter((t) => typeof t === 'string' && t).slice(0, 20) : [];
+    const msg = { type: 'compose', refs, draft, ...(pastes.length ? { pastes } : {}) };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 

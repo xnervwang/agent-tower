@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Tests for Focus view's rows and words (media/focus-view.js) and their wiring in the page: a turn's folded row worded
- * as the Claude Code panel words it while a call runs and once none does, for each kind of call and for all three
- * agents' tool names; the Collapse row and Run in background under the row; the working line's right end and the Focus
+ * Tests for Focus view's rows and words (media/focus-view.js) and their wiring in the page: the words of a turn's
+ * folded row, matching the Claude Code panel both while a call runs and after the last one ends, for each kind of call
+ * and for all three agents' tool names; the Collapse row and Run in background under the row; the working line's right end and the Focus
  * button's name; and a call's row staying hidden while it runs.
  */
 const test = require('node:test');
@@ -110,7 +110,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([call('Edit', { state: 'error', outcome: 'declined', file: { path: 'a' } })]), 'Tried to edit a file · declined');
   assert.equal(words([call('Edit', { state: 'error', file: { path: 'a' }, result: 'no' })], { declined: () => true }), 'Tried to edit a file · declined', 'as the page reads a decline');
   assert.equal(words([call('ExitPlanMode', { state: 'error', outcome: 'declined' })]), 'Proposed a plan · declined', 'a plan you turned down was proposed');
-  assert.equal(words([call('Bash', { state: 'aborted' })]), 'Tried to run a command · stopped', 'a command you stopped is a try');
+  assert.equal(words([call('Bash', { state: 'aborted' })]), 'Tried to run a command · stopped', 'a command you stopped reads as tried');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).state, 'error');
   assert.equal(FV.lineWords([call('Edit', { state: 'error', outcome: 'declined' })]).state, 'done', 'a decline is not a failure');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).collapse, 'Collapse ran a command · failed');
@@ -118,7 +118,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([]), '0 tool calls');
 });
 
-test("the working line's right end names the call that runs and since when, else the last one", () => {
+test("the right end of the working line names the running call and when it started, or the last call when none runs", () => {
   const dur = (ms) => `${Math.round(ms / 1000)}s`;
   const clock = (ms) => `t${ms}`;
   assert.deepEqual(FV.clockWords([call('Bash', { state: 'running', at: 4000 })], 1000, 14000, dur, clock), { long: 'Bash running for 10s (since t4000)', short: 'Bash 10s' });
@@ -257,14 +257,14 @@ test("the working line's right end takes the long words where they fit, else the
 
 test("a call's row stays hidden in Focus view when it is drawn again while it runs", () => {
   assert.match(PAGE, /markSubOut\(entry\);\n\s*markFocusOut\(entry\);/, 'every drawing of a row, which sets its class names again');
-  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && !P\.thoughtSaid\(e\.item\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && !P\.thoughtSaid\(e\.item\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from the first time it is drawn');
   assert.match(PAGE, /function focusRunKey\(e\) \{\n\s*const key = focusRunOf\.get\(e\.item\.id\);\n\s*if \(key !== undefined\) return key;\n\s*const prev = ordered\[ordered\.length - 1\] === e \? ordered\[ordered\.length - 2\] : null;\n\s*return prev && prev\.item && prev\.item\.turn === e\.item\.turn \? focusRunOf\.get\(prev\.item\.id\) : undefined;/, 'in the run of the row drawn just before it');
   const P = require('../../media/chat.js');
   const items = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'k', kind: 'reasoning', turn: 't' }, { id: 'c', kind: 'tool', turn: 't', state: 'running' }, { id: 'x', kind: 'text', turn: 't' }];
   const hidden = P.focusHidden(items);
   assert.ok(hidden.has('k') && hidden.has('c'), 'as Focus view hides every call and thought');
   assert.match(PAGE, /focusOut = out;\n\s*placeFocusLines\(out\);/, 'from the set the rail last worked out');
-  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(focusRunKey\(entry\)\);/, "and its run's row is worded again");
+  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(focusRunKey\(entry\)\);/, "and its run's row is repainted");
 });
 
 test('the page loads the words before chat.js and draws them in its log, working line and button', () => {

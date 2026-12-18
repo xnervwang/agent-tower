@@ -291,15 +291,17 @@ function clientTimeText(zone, now = new Date()) {
 }
 
 /* A message's UserInput with `text` in place of its words, as Codex's panel edits one: the first text keeps what comes
-   before its "## My request:" (the IDE's context, say), and everything else the message carried stays as it was. */
+   before its last "## My request:" (or "## My request for Codex:", as Codex's own page wrote it), the files and the
+   IDE's context, and everything else the message carried stays as it was. */
 function editedInput(content, text) {
   const words = String(text == null ? '' : text);
   const list = Array.isArray(content) ? content.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : [];
   const at = list.findIndex((c) => c && c.type === 'text');
   if (at < 0) return [{ type: 'text', text: words, text_elements: [] }, ...list];
   const old = String(list[at].text || '');
-  const head = old.lastIndexOf('## My request:');
-  list[at] = { type: 'text', text: head >= 0 ? `${old.slice(0, head)}## My request:\n${words}` : words, text_elements: [] };
+  const heads = [...old.matchAll(/^## My request(?: for Codex)?:/gm)];
+  const head = heads.length ? heads[heads.length - 1] : null;
+  list[at] = { type: 'text', text: head ? `${old.slice(0, head.index)}${head[0]}\n${words}` : words, text_elements: [] };
   return list;
 }
 
@@ -414,7 +416,8 @@ function markAsks(events) {
  * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
  * started with no folder refuses each message with, '' for one that sends: no-folder.js); standby (true for one made
  * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
- * standsBy); memories ({ useMemories,
+ * standsBy); picks and picksRead (Codex's requirements and permission profiles for its folder, where they were read
+ * before it was made: permission-picks.js readPicks); memories ({ useMemories,
  * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
  * first message, for the next new conversation); codexHome() (the CODEX_HOME of its app-server, under which a
  * message's text documents are written: documents.js); outputSchedule(fn, ms) (in place of setTimeout for the waits of
@@ -462,8 +465,13 @@ function createConversation(opts) {
   /* The mode's settings for each turn/start, where the app-server cannot keep them in the conversation's settings. */
   let turnSettings = null;
   /* Codex's permission profiles, requirements and config.toml for the conversation's folder (permission-picks.js), read
-     once it opens and again after the model or the folder changes, or null where Codex lists no profiles. */
-  let picks = null;
+     once it opens and again after the model or the folder changes, or null where Codex lists no profiles; and whether
+     the first reading has ended (picksSettled, picksRead() then resolved), which a conversation made with them
+     (opts.picksRead) has from the start. */
+  let picks = opts.picksRead === true && opts.picks && typeof opts.picks === 'object' ? opts.picks : null;
+  let picksSettled = opts.picksRead === true;
+  let settlePicks = () => {};
+  const picksRead = picksSettled ? Promise.resolve() : new Promise((resolve) => { settlePicks = resolve; });
   const menuNow = () => (picks ? permissionPicks.menuOf({ ...picks, model }) : null);
   /*
    * Read only while Codex's Windows sandbox is not set up or must be updated, which windows-sandbox.js says with
@@ -477,7 +485,9 @@ function createConversation(opts) {
    */
   let sandboxWants = false;
   let sandboxLeft = false;
-  const sandboxReadOnly = (menu = menuNow()) => sandboxWants && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
+  /* Not before the permission choices have been read: whether the requirements allow Read only is not known then, and
+     what starts a turn waits for them (windows-sandbox.js gate). */
+  const sandboxReadOnly = (menu = menuNow()) => sandboxWants && picksSettled && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
   const readOnlyNow = () => !!policy && permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user',
     sandbox: policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null }) === 'read-only';
   /*
@@ -783,6 +793,13 @@ function createConversation(opts) {
   /* The model and effort picked here, kept in the conversation's own settings, which Codex records with it: a pick
      made before the next message is not lost when the window reloads, and Codex's own panel shows it too. Each
      turn/start carries them as well. */
+  /* A model picked in the model menu is also the one the conversations started after it run, as Codex's composer saves it
+     to config.toml with its effort (opts.keepModel, index.js); on a page that waits for its first message, a new
+     chat's, an effort picked is saved too. The Persistent effort is not, as Codex's composer does not save it. */
+  function keepForNew() {
+    if (typeof opts.keepModel !== 'function' || disposed || opts.noFolder || !model || effort === 'persistent') return;
+    Promise.resolve().then(() => opts.keepModel({ model, effort })).catch((e) => log(`codex model ${model} for new conversations: ${e.message}`));
+  }
   function keepSettings() {
     if (!settingsKept || disposed || (!model && !effort)) return;
     const params = { threadId: id, ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
@@ -2355,15 +2372,26 @@ function createConversation(opts) {
 
   /* Reads the permission choices (permission-picks.js) and gives the page the menu; where the requirements make the
      model run with automatic review, the conversation is moved to Approve for me, as Codex's panel moves it. */
+  /* The first reading has ended, however it went: the options are sent again where nothing else sends them. */
+  function picksDone(told) {
+    if (picksSettled || disposed) return;
+    picksSettled = true;
+    settlePicks();
+    if (!told) emit({ type: 'options', options: options() });
+  }
   function loadPicks() {
     if (disposed) return;
     Promise.resolve().then(live).then((s) => permissionPicks.readPicks(s, String(thread.cwd || ''), { now })).then(async (p) => {
-      if (disposed || !p) return;
+      if (disposed) return;
+      if (!p) { picksDone(false); return; }
       picks = p;
       const menu = menuNow();
       if (menu.required && mode !== menu.required && MODE_SETTINGS[menu.required]) await setMode(menu.required).catch((e) => log(`codex mode ${menu.required} for ${id}: ${e.message}`));
+      if (disposed) return;
+      const first = !picksSettled;
+      if (first) { picksSettled = true; settlePicks(); }
       emit({ type: 'options', options: options() });
-    }).catch((e) => log(`codex permission profiles for ${id}: ${e.message}`));
+    }).catch((e) => { log(`codex permission profiles for ${id}: ${e.message}`); picksDone(false); });
   }
 
   async function setOption(optionId, value) {
@@ -2389,6 +2417,7 @@ function createConversation(opts) {
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();
+      if (opts.standby) keepForNew();
     } else if (optionId === 'mode' && value === 'custom') {
       /* Custom picked from the menu, where config.toml's settings are offered; the conversation's own Custom, which
          the menu does not list, is nothing to set. */
@@ -2425,8 +2454,10 @@ function createConversation(opts) {
     _isDisposed: () => disposed,
     send,
     abort,
-    /* The effort goes with the model as Codex's composer has it (effort-pick.js). */
-    async setModel(m) {
+    /* The effort goes with the model as Codex's composer has it (effort-pick.js). `how.forNew` false: a model set for this
+       conversation alone, not picked in its model menu, which the conversations started after it do not take
+       (keepForNew). */
+    async setModel(m, how = {}) {
       const was = model;
       model = modelIdOf(m);
       notePick(was);
@@ -2435,6 +2466,7 @@ function createConversation(opts) {
       const entry = entryOf(model);
       if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
       keepSettings();
+      if (model !== was && !(how && how.forNew === false)) keepForNew();
       emit({ type: 'options', options: options() });
       const menu = menuNow();
       if (menu && menu.required && mode !== menu.required && MODE_SETTINGS[menu.required]) {
@@ -2580,6 +2612,16 @@ function createConversation(opts) {
        thread and sends nothing, and its window starts a conversation of its own for that message, with the model,
        effort and modes picked here. */
     standsBy: () => opts.standby === true,
+    /* Whether its page holds back its first message: it waits for it (standsBy) and Codex has not yet given the
+       requirements and permission profiles of its folder, as Codex's composer holds a new chat's message until it has.
+       Its options are sent again once they are read. */
+    holdsFirstMessage: () => opts.standby === true && !picksSettled,
+    /* For the engine (windows-sandbox.js): whether the first reading of the permission choices is still under way, and a
+       Promise that resolves once it has ended. */
+    _picksPending: () => !picksSettled,
+    _picksRead: () => picksRead,
+    /* For the engine (index.js, page-info.js): the effort it runs with, also for a model whose options give none. */
+    _effort: () => effort,
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
     queued: () => { const ev = queueEvent(); delete ev.type; return ev; },

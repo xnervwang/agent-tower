@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The working line while OpenCode retries a model call: the engine names why, as the Claude Code panel's new look does
- * (src/opencode/mapper.js retryReason), so the row says "Server overloaded" or "Server error"; for an error it names
- * no reason for, the view model keeps the error's words (`cause`) and the note under the row ends with them, cut to a
- * line (media/retry-note.js). A Claude Code retry gives no such words, and its note stays as it was.
+ * The working line while OpenCode retries a model call: the engine gives the reason, as the Claude Code panel's new look
+ * does (src/opencode/mapper.js retryReason), so the row says "Server overloaded" or "Server error"; for an error with no
+ * named reason, the view model keeps the error's text (`cause`) and the note under the row ends with it, cut to a line
+ * (media/retry-note.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ const RN = require('../../media/retry-note.js');
 
 const AT = Date.parse('2026-12-01T10:00:00.000Z');
 const due = new Date(AT + 4000).toISOString();
-/* The retry state the page gets for OpenCode's retry of attempt 2 after `error`. */
+/* The retry state the page gets when OpenCode makes its second attempt after `error`. */
 function retryState(error, engine = 'opencode') {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: AT }, AT);
@@ -25,7 +25,7 @@ function retryState(error, engine = 'opencode') {
   return vm.head(s).retry;
 }
 
-test('a rate limit or a server\'s failure is named on the row, and the note gives no words of the error', () => {
+test('a rate limit or a server\'s failure is named on the row, and the note leaves out the error text', () => {
   const limited = retryState({ type: 'provider.rate-limit', message: 'Too many requests', status: 429 });
   assert.equal(limited.reason, 'overloaded');
   assert.equal('cause' in limited, false);
@@ -36,7 +36,7 @@ test('a rate limit or a server\'s failure is named on the row, and the note give
   assert.equal(RN.noteWords(failed, AT), 'Retrying in 4s · attempt 2');
 });
 
-test('an error of no named reason leaves the row its word, and the note ends with the error\'s words', () => {
+test('an error with no named reason puts no reason on the row, and the note ends with the error\'s text', () => {
   const r = retryState({ type: 'provider.auth', message: 'The security token included\n  in the request is expired', status: 403 });
   assert.equal('reason' in r, false);
   assert.equal(r.cause, 'The security token included in the request is expired', 'on one line');
@@ -44,7 +44,7 @@ test('an error of no named reason leaves the row its word, and the note ends wit
   assert.equal(RN.noteWords(r, AT), 'Retrying in 4s · attempt 2 · The security token included in the request is expired');
   assert.equal(RN.noteWords(r, AT + 4000), 'Retrying · attempt 2 · The security token included in the request is expired');
   const kept = { attempt: Infinity, reason: '' };
-  assert.equal(RN.speech(kept, r), 'Retrying · attempt 2 · The security token included in the request is expired', 'a screen reader is told the words too');
+  assert.equal(RN.speech(kept, r), 'Retrying · attempt 2 · The security token included in the request is expired', 'the screen reader text has the error too');
 });
 
 test('long words are cut to a line with an ellipsis', () => {
@@ -56,7 +56,7 @@ test('long words are cut to a line with an ellipsis', () => {
   assert.equal(RN.noteWords(r, AT), `Retrying in 4s · attempt 2 · ${shown}`);
 });
 
-test('a reason wins over words, and a Claude Code retry, which gives none, keeps its note', () => {
+test('a named reason replaces the error text, and a Claude Code retry keeps its note', () => {
   assert.equal(RN.noteWords({ at: 0, waitMs: 4000, attempt: 2, reason: 'serverError', cause: 'Internal error' }, 0), 'Retrying in 4s · attempt 2');
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: AT }, AT);

@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * When media/composer-fit.js fits the row under the message box, run in a stand-in page: it fits the row in the frame that
- * shows a change, not on the frame after it. A change to the row's parts or the page's looks (its mutation observers) is
- * fitted at once, in the microtask after it, also where the page made it while drawing in an animation frame, as chat.js
- * shows the sub-agent filter there; a fitting put off to an animation frame then came a frame late. A new width, as the
- * page resizes with its tab or the side bar, is fitted in the resize event's frame: the event asks for the frame's
- * animation frame callbacks, which run before that frame is laid out, where the box's ResizeObserver hears of the width
- * only after it was laid out with the old one; the observer then fits nothing more for that width. A new width the
- * observer hears of with no resize still gets its fitting on the next frame. The window step narrow-row-frames reads the
- * row on every frame on each agent's page.
+ * When media/composer-fit.js fits the row under the message box, run here in a stand-in page: the row is fitted in the
+ * same frame that shows a change. A change to the row's parts or the page's looks (its mutation observers) is fitted at
+ * once, in the microtask after it, even when the page makes the change while drawing in an animation frame, as chat.js
+ * does when it shows the sub-agent filter; fitting it in a later animation frame would show the change a frame late. A
+ * new width, as the page resizes with its tab or the side bar, is fitted in the resize event's frame: the event
+ * requests an animation frame callback, which runs before that frame is laid out, while the box's ResizeObserver
+ * reports the width only after the frame was laid out with the old one; the observer then fits nothing more for that
+ * width. A new width the observer reports with no resize still gets its fitting on the next frame. The window step
+ * narrow-row-frames reads the row on every frame on each agent's page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,7 +42,7 @@ function page(agent) {
   class MutationObserver { constructor(cb) { this.cb = cb; mutations.push(this); } observe() {} }
   const document = { getElementById: (id) => byId[id] || null, body: { dataset: { agent } }, documentElement: {}, fonts: null, activeElement: null,
     createElement: () => ({ getContext: () => null }) };
-  /* The box is wider than the narrow box (no break before the buttons' line), so a fitting only takes the marks off. */
+  /* The box is wider than the narrow box (no break before the buttons' line), so fitting the row only removes its marks. */
   const getComputedStyle = () => ({ content: 'none', columnGap: '0px', paddingRight: '0px', borderRightWidth: '0px', fontSize: '12px', order: '0',
     position: 'static', display: 'block', maxWidth: 'none', marginLeft: '0px', marginRight: '0px' });
   Object.assign(window, { document, getComputedStyle, ResizeObserver, MutationObserver });
@@ -58,7 +58,7 @@ function page(agent) {
 test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const p = page(agent);
-    assert.equal(p.mutations.length, 2, `${agent}: the row's parts and the page's looks are watched`);
+    assert.equal(p.mutations.length, 2, `${agent}: both the row's parts and the page's look are observed`);
     const was = p.fits();
     p.composer.dataset.fit = 'probe';
     p.changed();
@@ -73,19 +73,19 @@ test('a change to the row\'s parts is fitted at once, with no animation frame as
 
 test('a new width is fitted in the resize event\'s frame, and the box\'s observer then fits nothing more for it', () => {
   const p = page('OpenCode');
-  assert.equal(p.resized.length, 1, 'the page\'s resize is listened to');
+  assert.equal(p.resized.length, 1, 'the page listens for resize');
   p.composer.clientWidth = 262;
   p.composer.dataset.fit = 'probe';
   p.resize();
-  assert.equal(p.frames.length, 1, 'the resize asks for the frame\'s animation frame callbacks');
+  assert.equal(p.frames.length, 1, 'the resize requests an animation frame callback');
   p.run();
-  assert.equal(p.composer.dataset.fit, undefined, 'which fit the row before the frame is laid out');
+  assert.equal(p.composer.dataset.fit, undefined, 'the callbacks fit the row before the frame is laid out');
   p.sized();
-  assert.equal(p.frames.length, 0, 'the observer, told of the same width after the layout, asks for no more');
+  assert.equal(p.frames.length, 0, 'when the observer then reports the same width, it asks for no more frames');
   p.resize();
-  assert.equal(p.frames.length, 0, 'nor does a resize that leaves the box as wide');
+  assert.equal(p.frames.length, 0, 'a resize that keeps the box\'s width asks for none either');
   p.composer.clientWidth = 300;
   p.sized();
-  assert.equal(p.frames.length, 1, 'a width the observer hears of first is fitted on the next frame');
+  assert.equal(p.frames.length, 1, 'a width the observer reports first is fitted on the next frame');
   p.run();
 });

@@ -66,7 +66,7 @@ test("under a reply the plain line takes the 16px the reply keeps under it once 
   const reply = 'body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply)';
   assert.equal(css.of(ROOM, reply)['padding-bottom'], '0');
   assert.equal(css.of(ROOM, reply)['--acts-below'], '0px');
-  assert.equal(css.of(ROOM, `${reply} > .meta`).margin, 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px))');
+  assert.equal(css.of(ROOM, `${reply} > .meta`).margin, 'var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0');
   /* A row 20px high holds the line's words, a line of the log's 1.5 at the chat's 13px, and the Esc to stop hint. */
   assert.equal(css.of(CHAT, '#log')['line-height'], '1.5');
   assert.ok(13 * 1.5 <= l.height);

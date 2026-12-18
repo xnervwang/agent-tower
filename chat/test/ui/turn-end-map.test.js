@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * As a turn ends with a command it started still running, the page's head stops counting the turn's commands
- * (view-model.js head().runningInTurn) and the agent map lists the command the turn left running. The panel
- * (src/ui/chat-panel.js flush) sends the two in one 'update', the map as its `agentMap`, so that the page draws the
- * background pill from both at once: sent one after the other, the page drew a frame between them whose pill had lost
- * the command, or had gone. A map that changes on its own still goes as an 'agentMap' of its own, and one that did not
- * change is not sent again. The page (media/chat.js) keeps the map of an update before it draws the head, and draws the
- * pill from both. The window step turn-end-pill reads the pill on every frame as such a turn ends, on each agent's page.
+ * When a turn ends while a command it started is still running, the page's head stops counting the turn's commands
+ * (view-model.js head().runningInTurn) and the agent map lists that command. The panel (src/ui/chat-panel.js flush)
+ * sends the two in one 'update', the map as its `agentMap`, so that the page draws the background pill from both at
+ * once: sent one after the other, the page would draw a frame between them whose pill has lost the command, or is gone.
+ * A map that changes at any other time still goes alone, as an 'agentMap', and one that did not change is not sent
+ * again. The page (media/chat.js) keeps the map of an update before it draws the head.
+ * The window step turn-end-pill reads the pill on every frame as such a turn ends, on each agent's page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,10 +48,10 @@ function panelFor(engine, work) {
 }
 const LEFT = { kind: 'command', id: 'call_serve', title: 'npm run serve', pid: 0, since: T0 + 1000 };
 const commandsOf = (map) => (map && map.shown ? map.background.map((b) => b.command) : []);
-/* The agent maps the page was given, alone or with an update. */
+/* Every agent map posted to the page, on its own or inside an update. */
 const maps = (posted) => posted.flatMap((m) => (m.type === 'agentMap' ? [m] : m.type === 'update' && m.agentMap ? [m.agentMap] : []));
 
-test('a turn that ends with a command left running sends the head and the map that lists the command in one update', async () => {
+test('a turn that ends with a command still running sends the head and the map in one update', async () => {
   for (const engine of ['codex', 'claude', 'opencode']) {
     const work = { background: [] };
     const { panel, chat, conv } = panelFor(engine, work);
@@ -67,7 +67,7 @@ test('a turn that ends with a command left running sends the head and the map th
     const during = panel.posted.filter((m) => m.type === 'update').pop();
     assert.equal(during.head.runningInTurn, engine === 'codex' ? 1 : undefined, `${engine}: the head counts the running turn's commands`);
     const from = panel.posted.length;
-    /* The turn ends: the command it left running is a background event just before its end. */
+    /* Just before the turn ends, the command it left running arrives as a background event. */
     work.background = [LEFT];
     if (engine === 'codex') conv.fire({ type: 'runningInTurn', count: 0, at: T0 + 2000 });
     conv.fire({ type: 'background', id: LEFT.id, kind: 'shell', title: LEFT.title, status: 'running', at: T0 + 1000 });
@@ -78,27 +78,27 @@ test('a turn that ends with a command left running sends the head and the map th
     assert.equal(updates.length, 1, `${engine}: one update for the turn's end`);
     const [end] = updates;
     assert.equal(end.head.status, 'idle', `${engine}: its head says the turn is over`);
-    assert.equal(end.head.runningInTurn, undefined, `${engine}: and no longer counts the turn's commands`);
+    assert.equal(end.head.runningInTurn, undefined, `${engine}: its head no longer counts the turn's commands`);
     if (engine === 'codex') {
-      assert.deepEqual(commandsOf(end.agentMap), ['npm run serve'], 'codex: the map that now lists the command left running comes in that update');
-      assert.equal(after.filter((m) => m.type === 'agentMap').length, 0, 'codex: and not again on its own');
+      assert.deepEqual(commandsOf(end.agentMap), ['npm run serve'], 'codex: that update carries the map, which now lists the command');
+      assert.equal(after.filter((m) => m.type === 'agentMap').length, 0, 'codex: no agentMap of its own follows');
     } else {
-      assert.equal(end.agentMap, undefined, `${engine}: a map that did not change does not come with it`);
-      assert.deepEqual(commandsOf(maps(panel.posted).pop()), ['npm run serve'], `${engine}: the page still has the map that lists the command, from the update of its start`);
+      assert.equal(end.agentMap, undefined, `${engine}: an unchanged map is not sent with it`);
+      assert.deepEqual(commandsOf(maps(panel.posted).pop()), ['npm run serve'], `${engine}: the page still has the map that lists the command, sent when the command started`);
     }
-    /* The command ends between turns: the map that no longer lists it comes with the update for its end. */
+    /* The command ends between turns, and the update for its end carries a map without it. */
     const from2 = panel.posted.length;
     work.background = [];
     conv.fire({ type: 'background', id: LEFT.id, kind: 'shell', title: LEFT.title, status: 'done', at: T0 + 9000 });
     await settle();
     const gone = panel.posted.slice(from2);
-    assert.equal(maps(gone).length, 1, `${engine}: the map that no longer lists it is sent once`);
-    assert.equal(maps(gone)[0].shown, false, `${engine}: with nothing left in it`);
+    assert.equal(maps(gone).length, 1, `${engine}: one map is sent for the command's end`);
+    assert.equal(maps(gone)[0].shown, false, `${engine}: that map is empty`);
     chat.dispose();
   }
 });
 
-test('a map that changes on its own, without an update, still goes to the page as an agentMap', async () => {
+test('a map that changes between updates still goes to the page as an agentMap', async () => {
   const work = { background: [] };
   const { panel, chat } = panelFor('claude', work);
   panel.fromPage({ type: 'ready' });
@@ -114,10 +114,9 @@ test('a map that changes on its own, without an update, still goes to the page a
   chat.dispose();
 });
 
-test('the page keeps the map of an update before it draws the head, and then draws the pill from both', () => {
+test('the page keeps an update\'s map first, then draws the head and the pill', () => {
   const body = PAGE.slice(PAGE.indexOf("} else if (m.type === 'update') {"), PAGE.indexOf("} else if (m.type === 'adopt') {"));
-  assert.match(body, /const map = m\.agentMap && typeof m\.agentMap === 'object' \? m\.agentMap : null;\n\s*if \(map\) takeMap\(map, false\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(map\) takeMap\(map\);/,
-    'kept first, the head drawn with it, then the map drawn');
+  assert.match(body, /const map = m\.agentMap && typeof m\.agentMap === 'object' \? m\.agentMap : null;\n\s*if \(map\) takeMap\(map, false\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(map\) takeMap\(map\);/);
   const take = PAGE.slice(PAGE.indexOf('function takeMap(m, draw = true) {'), PAGE.indexOf('  const gate = P.messageGate('));
   assert.match(take, /agentMap = m\.shown === true \? m : null;[^]*if \(!draw\) return;\n\s*drawMap\(\);/, 'kept, then drawn unless told not to');
   assert.match(PAGE, /\} else if \(m\.type === 'agentMap'\) \{\n\s*takeMap\(m\);/, 'a map alone is taken the same way');

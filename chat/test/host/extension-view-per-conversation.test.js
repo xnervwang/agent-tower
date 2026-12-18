@@ -5,11 +5,11 @@
 'use strict';
 /*
  * Through extension.js: each conversation keeps its own Focus view and subagent filter (src/host/view-record.js). The
- * Focus button on one conversation's page and Toggle Focus View on the conversation in front turn that conversation
+ * Focus button on one conversation's page and Toggle Focus View on the conversation in front switch that conversation
  * alone, and the filter set on one page goes to that conversation's other pages alone; a page opened again, and the
  * same conversations after the extension starts again, show what was kept; agentTower.chat.focusView is what a
- * conversation with none kept shows, and changing it leaves the kept ones as they are; a deleted conversation's goes
- * with it.
+ * conversation shows until it has its own, and changing the setting leaves the ones already set as they are; deleting
+ * a conversation deletes its record.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -52,13 +52,13 @@ const until = async (fn, ms = 10000) => {
     await settle(30);
   }
 };
-/* The Focus view each 'view' message to a page said, in order. */
+/* The Focus view sent in each 'view' message to a page, in order. */
 const views = (p) => p.webview.posted.filter((m) => m.type === 'view').map((m) => m.focus);
 const last = (p) => views(p)[views(p).length - 1];
 /* The subagent filter of the last 'view' message to a page. */
 const subOf = (p) => { const v = p.webview.posted.filter((m) => m.type === 'view'); return v.length ? v[v.length - 1].sub : undefined; };
 
-test('the Focus button and Toggle Focus View turn one conversation, the filter goes to its own pages; the setting is what a new one starts with; reopened and after a restart each keeps its own; deleted, its own goes', async () => {
+test('each conversation keeps its own Focus view and subagent filter across reopening and restarts; the setting applies to new ones; deleting a conversation drops them', async () => {
   let api = extension.activate(context);
   await api.test.registered;
   const run = (c, arg) => control.state.handlers[`agentTower.chat.${c}`](arg);
@@ -77,7 +77,7 @@ test('the Focus button and Toggle Focus View turn one conversation, the filter g
   const a = await make();
   const b = await make();
   assert.notStrictEqual(a.id, b.id);
-  assert.deepStrictEqual([last(a.panel), last(b.panel)], [false, false], 'both start as the setting says, off');
+  assert.deepStrictEqual([last(a.panel), last(b.panel)], [false, false], 'both start off, following the setting');
 
   // The Focus button on A's page: A alone.
   const bSeen = views(b.panel).length;
@@ -88,7 +88,7 @@ test('the Focus button and Toggle Focus View turn one conversation, the filter g
   assert.strictEqual(kept.get(KEY)[b.id], undefined, 'nothing for B');
   await settle();
   assert.strictEqual(views(b.panel).length, bSeen, 'B\'s page is not told anything');
-  assert.strictEqual(views(a.panel).length, aSeen, 'A\'s page, which turned it, is not told again');
+  assert.strictEqual(views(a.panel).length, aSeen, 'A\'s page made the change, so nothing is sent back to it');
   assert.strictEqual(control.state.config['agentTower.chat.focusView'], undefined, 'the setting is not written');
 
   // A's tab closed and opened again: on.
@@ -96,9 +96,9 @@ test('the Focus button and Toggle Focus View turn one conversation, the filter g
   a.panel = await tabOf(a.uri);
   assert.strictEqual(last(a.panel), true, 'A reopened shows Focus view on');
 
-  // Toggle Focus View (Ctrl+Alt+F) with B in front: B alone; then with A in front: A alone.
+  // Toggle Focus View (Ctrl+Alt+F) switches only B while B is in front, then only A while A is in front.
   front(a, b);
-  assert.strictEqual(await run('toggleFocusView'), true, 'it answers that Focus view is on in B now');
+  assert.strictEqual(await run('toggleFocusView'), true, 'the command returns true: Focus view is now on in B');
   assert.deepStrictEqual([last(a.panel), last(b.panel)], [true, true]);
   front(b, a);
   assert.strictEqual(await run('toggleFocusView'), false);
@@ -124,7 +124,7 @@ test('the Focus button and Toggle Focus View turn one conversation, the filter g
   assert.strictEqual(await run('toggleFocusView', { where: 'sidebar' }), false);
   assert.deepStrictEqual([last(side), last(a.panel)], [false, false]);
 
-  // The subagent filter set on B's page: kept for B, so B's page opened again shows it; A is not told.
+  // The subagent filter set on B's page is saved for B, so B's reopened page shows it; A's page gets nothing.
   assert.deepStrictEqual([subOf(a.panel), subOf(b.panel)], ['all', 'all']);
   const aViews = views(a.panel).length;
   b.panel.fromPage({ type: 'setSubView', view: 'main' });
@@ -135,12 +135,12 @@ test('the Focus button and Toggle Focus View turn one conversation, the filter g
   b.panel = await tabOf(b.uri);
   assert.deepStrictEqual([subOf(b.panel), last(b.panel)], ['main', true], 'B opened again shows Main, Focus view still on');
 
-  // The setting changed: a conversation never turned follows it, A and B keep theirs.
+  // The setting changed: a conversation whose view was never switched follows it; A and B keep theirs.
   control.setConfig('agentTower.chat.focusView', true);
   await settle();
   assert.deepStrictEqual([last(a.panel), last(b.panel)], [false, true], 'A and B keep their own');
   const c = await make();
-  assert.strictEqual(last(c.panel), true, 'a new conversation starts as the setting says, on');
+  assert.strictEqual(last(c.panel), true, 'a new conversation starts on, following the setting');
   control.setConfig('agentTower.chat.focusView', false);
   await settle();
   assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'C follows the setting back, A and B do not');
@@ -152,10 +152,10 @@ test('the Focus button and Toggle Focus View turn one conversation, the filter g
   await api.test.registered;
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   for (const x of [a, b, c]) x.panel = await tabOf(x.uri);
-  assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'A off, B on, C as the setting says');
+  assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'A off, B on, C following the setting');
   assert.deepStrictEqual([subOf(a.panel), subOf(b.panel)], ['all', 'main'], 'B\'s filter too');
 
-  // A deleted: what was kept for it goes; B's stays.
+  // A deleted: its record is removed; B's stays.
   a.panel.dispose();
   await until(() => !api.test.snapshot(a.id));
   assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [a.id], {})).results, [{ sessionId: a.id, outcome: 'done' }]);

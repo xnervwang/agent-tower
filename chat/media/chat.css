@@ -1637,12 +1637,15 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 /* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
    turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
-   else not, keeping their place. Each rule is on body[data-agent], which every chat page's body has, so that it keeps
-   the specificity it had when it left Codex pages out. */
+   else not, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them, the last
+   reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still coming in.
+   Each rule is on body[data-agent], which every chat page's body has, so that it keeps the specificity it had when it
+   left Codex pages out. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
 body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
@@ -9747,10 +9750,17 @@ body #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
-/* Nor do the rows scrolling under it show past its round corners: under its shadow, a ring of the page's background
-   as wide as the corners leave room (a 12px corner leaves at most 5px). */
-body:not([data-agent="Codex"]) #pinned {
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 5px var(--page-bg);
+/* Nor do the rows scrolling under it show past its round corners, on every agent's page: under its shadow, a ring of
+   the page's background as wide as the corners leave room (a 12px corner leaves at most 5px), and a pixel more for a
+   zoomed window, whose edges land on screen pixels. */
+body #pinned {
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 6px var(--page-bg);
+}
+/* On a Codex page the strip over it reaches the log's top: it starts 8px above the 1px top edge the pin keeps in every
+   theme but a high contrast one (claude-own-message.css), so it covers that pixel too. */
+body:not(.vscode-high-contrast)[data-agent="Codex"] #pinned::before {
+  top: -9px;
+  height: 9px;
 }
 /* A high contrast theme keeps its frame, as your messages in the log keep theirs, and the strip over it and the band
    under it start outside the frame again. */
@@ -10137,6 +10147,16 @@ body .notice.level-error.turn-error.tl > .meta {
 .turn-error .error-words {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* A web address in the error is a link in the link colour, underlined under the pointer, as Codex's own page links one
+   (chat.js linksIn). */
+.turn-error .error-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.turn-error .error-link:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
 }
 .turn-error .error-ways {
   clear: both;

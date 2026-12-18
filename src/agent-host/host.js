@@ -1128,7 +1128,11 @@ function createHost(deps) {
       return r;
     },
     abort(p) { recordOrThrow(p && p.key).conv.abort(); return true; },
-    async setModel(p) { const rec = recordOrThrow(p && p.key); await rec.conv.setModel(p.model); return true; },
+    async setModel(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (p && p.how && typeof p.how === 'object') await rec.conv.setModel(p.model, p.how); else await rec.conv.setModel(p.model);
+      return true;
+    },
     preferEffort(p) { const rec = recordOrThrow(p && p.key); if (typeof rec.conv.preferEffort === 'function') rec.conv.preferEffort(p.value); return true; },
     async setOption(p) {
       const rec = recordOrThrow(p && p.key);

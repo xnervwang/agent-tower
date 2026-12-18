@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * Drops a folder's files from the system's file cache, so that the next reading of them comes from the disk, as on a
- * machine whose transcripts outgrow its memory or that has just started. A corpus that was just made or copied is all
- * in the cache, and Agent Tower lists it in a fraction of the time it takes from the disk (test/corpus/list-probe.js
- * --cold measures both).
+ * Drops a folder's files from the system's file cache, so that they are next read from the disk, as on a machine that
+ * has just started or whose transcripts do not fit in its memory. A corpus that was just made or copied is all in the
+ * cache, and Agent Tower lists it in a fraction of the time it takes from the disk (test/corpus/list-probe.js --cold
+ * measures both).
  *
- * Linux only, through python3: each file is written out (fdatasync) and then dropped (posix_fadvise DONTNEED), which
- * needs no root. Pages of a file that a process keeps open and reads again come back as it reads them.
+ * Linux only, through python3: each file is flushed with fdatasync and then dropped with posix_fadvise DONTNEED, which
+ * needs no root. A process that keeps a file open and reads it brings its pages back into the cache.
  *
- *   evict(dir)   { files, ms }, or { error } where it could not be done (no python3, another system)
+ *   evict(dir)   { files, ms }, or { error }
  */
 const cp = require('child_process');
 

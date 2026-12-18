@@ -1,0 +1,291 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A new Codex conversation's model and first message, for test/vscode/chat/run.js (step cx-modelstart), against the
+ * stand-in app-server (test/fake-codex-app-server.js with test/fake-codex/cxmodelfix.js), each case a channel of its own
+ * as the only Codex channel; New Codex Conversation opens each page in a tab. As Codex's composer starts a new chat
+ * (openai.chatgpt 26.1215), with the pill naming a model Codex does not list by its own name where Codex says Custom:
+ *
+ *   custom     config.toml's gpt-test on a provider of its own, which model/list does not have: the pill reads
+ *              "gpt-test Light" (the default model's default effort), marked as a name of its own, its hover naming it;
+ *              the first message starts the thread on gpt-test and the turn carries effort low; Codex's warning that
+ *              gpt-test has no metadata shows as one orange toast in Codex's words, after a second message too
+ *   picked     5.5 picked from the model list of a new conversation's page: saved in config.toml, so the next new
+ *              conversation's page names 5.5
+ *   bedrock    openai.gpt-oss-120b-1:0 whole; and a Bedrock name too long for the pill, cut short at 200px with an
+ *              ellipsis, the effort still after it on the pill, and the hover naming it whole
+ *   apikey     the openai provider with an API key: config.toml's model stays, the turn carrying effort low
+ *   resume     a conversation of Codex's own on gpt-test, opened again: "gpt-test High", where Codex says Custom
+ *   held       configRequirements/read, then permissionProfile/list, unanswered: the send button is Codex's spinner
+ *              with its hover "Loading…", a message sent stays in the box and no thread starts; answered, the message
+ *              goes by itself, the thread starting then, in the box no more
+ *   no config  config/read unanswered: no page naming the list's default comes; after Codex's 60 seconds a
+ *              notification says to try again, and tried again once Codex answers, the page names gpt-test
+ *
+ * Pictures: the cut-short name with its hover, and the page holding its first message back. The channel setting goes
+ * back as it was and the tabs close.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const EXTRA = path.join(ROOT, 'test', 'fake-codex', 'cxmodelfix.js');
+const BEDROCK = 'openai.gpt-oss-120b-1:0';
+const LONG = 'us.anthropic.claude-sonnet-4-5-20250929-v1:0';
+const OLD_THREAD = '01a2ffff-0000-7000-8000-000000000001';
+const READING_WORDS = 'Loading\u2026';
+const METADATA = (model) => `Model metadata for \`${model}\` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.`;
+const EDITOR = '#workbench\\.parts\\.editor';
+
+/* In the page: its conversation, the model pill (its words, whether its name is cut short and how wide it is, where
+   the effort is), the send button and the box, and the user's messages in the log. */
+function readStart() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const m = document.getElementById('model');
+  const name = m && m.querySelector('.model-name');
+  const eff = m && m.querySelector('.model-effort');
+  const send = document.getElementById('send');
+  const arrow = send && send.querySelector('.codicon-arrow-up');
+  const r = (e) => (e ? e.getBoundingClientRect() : null);
+  return { agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '', status: document.body.dataset.status || '',
+    state: m ? m.dataset.cxModelState || '' : '', name: text(name), effort: text(eff), own: !!name && name.dataset.cxOwn !== undefined,
+    nameWidth: name ? name.clientWidth : 0, nameFull: name ? name.scrollWidth : 0, overflow: name ? getComputedStyle(name).textOverflow : '',
+    effortIn: !!eff && !!m && r(eff).width > 0 && r(eff).right <= r(m).right + 0.5 && r(eff).left >= r(name).right - 0.5,
+    send: send ? { reading: send.dataset.cxReading !== undefined, title: send.title || '', busy: send.getAttribute('aria-busy') || '',
+      spinner: !!send.querySelector('.cx-send-reading.codicon-loading'), arrow: !!arrow && getComputedStyle(arrow).display !== 'none' } : null,
+    box: (document.getElementById('input') || {}).value || '',
+    users: [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].map(text) };
+}
+/* In the page: from now on, each toast that shows over it, as { level, text }, in window.__cxToasts. Toasts go after a few
+   seconds, so they are noted as they come. */
+function watchToasts() {
+  window.__cxToasts = [];
+  new MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) {
+      if (n.nodeType === 1 && n.classList.contains('cx-toast')) {
+        window.__cxToasts.push({ level: [...n.classList].filter((c) => c !== 'cx-toast').join(' '), text: (n.querySelector('.cx-toast-text') || {}).textContent || '' });
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+  return true;
+}
+/* The words of the hover box on the page, '' for none. */
+const readTip = () => [...document.querySelectorAll('.cx-tip')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
+const notices = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
+  .map((n) => (n.querySelector('.notification-list-item-message') || n).textContent.trim())).catch(() => []);
+
+/* t: { page, call, check, shot, until, sleep, frameWith } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const { setting } = require('./window').helpers(call);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-modelstart-'));
+  const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
+  const clearAll = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  let n = 0;
+  /* A channel of its own for a case: its stand-in's state, the answers it holds back from the start, and its log. */
+  const useCase = async (name, state, hold = []) => {
+    n += 1;
+    const log = path.join(dir, `${n}-${name}.jsonl`);
+    const holdFile = path.join(dir, `${n}-${name}.hold`);
+    fs.writeFileSync(log, '');
+    fs.writeFileSync(holdFile, hold.join('\n'));
+    await clearAll();
+    await setting('agentTower.chat.codex.channels', [{ name: `Model start ${n}`, program: process.execPath, args: [FAKE],
+      env: { FAKE_CODEX_EXTRA: EXTRA, FAKE_CODEX_LOG: log, FAKE_CXMF_STATE: JSON.stringify(state), FAKE_CXMF_HOLD: holdFile } }]);
+    await sleep(500);
+    const sent = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+      .filter((r) => r.method === method).map((r) => r.params || {});
+    return { sent, release: () => fs.writeFileSync(holdFile, '') };
+  };
+  /* New Codex Conversation's page once its pill names a model and an effort, as { f, r }; null when none comes in `ms`. */
+  const openNew = async (ms = 45000) => {
+    await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    return until(async () => {
+      const f = await frameWith(page, 'body[data-agent="Codex"] #input', 2000);
+      const r = f ? await f.evaluate(readStart).catch(() => null) : null;
+      return r && r.status && r.name && r.effort && r.state !== 'loading' && r.name !== 'Loading models…' ? { f, r } : null;
+    }, ms);
+  };
+  const openOld = async (id) => {
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
+    return until(async () => {
+      const f = await frameWith(page, '#input', 2000, id);
+      const r = f ? await f.evaluate(readStart).catch(() => null) : null;
+      return r && r.agent === 'Codex' && r.name && r.state !== 'loading' && r.effort ? { f, r } : null;
+    }, 45000);
+  };
+  const hover = async (f) => {
+    await f.evaluate(() => { const m = document.getElementById('model'); if (m) m.dispatchEvent(new MouseEvent('mouseenter')); }).catch(() => {});
+    const words = await until(() => f.evaluate(readTip).catch(() => ''), 5000);
+    await f.evaluate(() => { const m = document.getElementById('model'); if (m) m.dispatchEvent(new MouseEvent('mouseleave')); }).catch(() => {});
+    return words || '';
+  };
+  /* Sends `words` from the page's box, as the user types them and presses Enter. */
+  const sendFrom = async (f, words) => {
+    await f.fill('#input', words);
+    await f.press('#input', 'Enter');
+  };
+  /* The conversation the first message started, once its page shows `words` among the user's messages. */
+  const sentShown = (words, ms = 30000) => until(async () => {
+    const f = await frameWith(page, 'body[data-agent="Codex"] #input', 2000);
+    const r = f ? await f.evaluate(readStart).catch(() => null) : null;
+    return r && r.users.some((u) => u.includes(words)) ? { f, r } : null;
+  }, ms);
+
+  try {
+    // C. A provider of its own, on a model model/list does not have.
+    {
+      const c = await useCase('custom', { config: { model: 'gpt-test', model_provider: 'local' } });
+      const p = await openNew();
+      if (check(!!p, 'cx-modelstart: custom: New Codex Conversation opens a Codex page')) {
+        check(p.r.name === 'gpt-test' && p.r.effort === 'Light' && p.r.own,
+          'cx-modelstart: custom: the pill names config.toml\'s model, which Codex does not list, by its own name, at the default model\'s default effort ("gpt-test Light"), not Custom', p.r);
+        const tip = await hover(p.f);
+        check(tip.includes('gpt-test'), 'cx-modelstart: custom: its hover names the model', tip);
+        await p.f.evaluate(watchToasts).catch(() => false);
+        await sendFrom(p.f, 'Custom provider first message');
+        const went = await until(() => c.sent('turn/start').length > 0, 30000);
+        const start = c.sent('thread/start').pop() || {};
+        const turn = c.sent('turn/start').pop() || {};
+        check(!!went && start.model === 'gpt-test' && turn.model === 'gpt-test' && turn.effort === 'low',
+          'cx-modelstart: custom: the first message starts the thread on gpt-test, and the turn carries effort low', { start: { model: start.model }, turn: { model: turn.model, effort: turn.effort } });
+        const first = await sentShown('Custom provider first message');
+        const replied = (n) => until(async () => {
+          const f = await frameWith(page, 'body[data-agent="Codex"] #input', 2000);
+          const r = f ? await f.evaluate(() => ({ status: document.body.dataset.status || '', replies: document.querySelectorAll('#log .msg.reply').length })).catch(() => null) : null;
+          return r && r.status === 'idle' && r.replies >= n ? { f, r } : null;
+        }, 30000);
+        const one = first ? await replied(1) : null;
+        if (one) {
+          await sendFrom(one.f, 'Custom provider second message');
+          await until(() => c.sent('turn/start').length > 1, 30000);
+          const two = await replied(2);
+          const toasts = two ? await two.f.evaluate(() => window.__cxToasts || null).catch(() => null) : null;
+          const warned = (toasts || []).filter((x) => x.text.includes('Model metadata for'));
+          check(warned.length === 1 && warned[0].text === METADATA('gpt-test') && /\bwarning\b/.test(warned[0].level),
+            'cx-modelstart: custom: Codex\'s warning that gpt-test has no metadata shows as one warning toast in Codex\'s words, a second message bringing no other', { toasts, turns: c.sent('turn/start').length });
+        } else check(false, 'cx-modelstart: custom: the first message is answered', first && first.r);
+      }
+    }
+
+    // B. Bedrock's names: one whole, one too long for the pill.
+    {
+      const c = await useCase('bedrock', { config: { model: BEDROCK, model_provider: 'bedrock' } });
+      const p = await openNew();
+      if (check(!!p, 'cx-modelstart: bedrock: New Codex Conversation opens a Codex page')) {
+        check(p.r.name === BEDROCK && p.r.effort === 'Light' && p.r.nameFull <= p.r.nameWidth + 1, `cx-modelstart: bedrock: the pill reads "${BEDROCK} Light", the name whole`, p.r);
+        await sendFrom(p.f, 'Bedrock first message');
+        await until(() => c.sent('turn/start').length > 0, 30000);
+        const turn = c.sent('turn/start').pop() || {};
+        check(turn.model === BEDROCK && turn.effort === 'low', 'cx-modelstart: bedrock: the turn goes to that model at effort low', { model: turn.model, effort: turn.effort });
+      }
+      await useCase('bedrock-long', { config: { model: LONG, model_provider: 'bedrock' } });
+      const q = await openNew();
+      if (check(!!q, 'cx-modelstart: bedrock-long: New Codex Conversation opens a Codex page')) {
+        check(q.r.name === LONG && q.r.own && q.r.nameWidth <= 200 && q.r.nameFull > q.r.nameWidth && q.r.overflow === 'ellipsis' && q.r.effort === 'Light' && q.r.effortIn,
+          'cx-modelstart: bedrock-long: a name too long for the pill is cut short at 200px with an ellipsis, and the effort stays after it on the pill', q.r);
+        const tip = await hover(q.f);
+        check(tip.includes(LONG), 'cx-modelstart: bedrock-long: the hover names it whole', tip);
+        await q.f.evaluate(() => { const m = document.getElementById('model'); if (m) m.dispatchEvent(new MouseEvent('mouseenter')); }).catch(() => {});
+        await until(() => q.f.evaluate(readTip).catch(() => ''), 5000);
+        await shot('cx-modelstart-1-long-name', { features: ['codex new chat model'], part: EDITOR, settle: 0,
+          expect: `A new Codex conversation's page in a tab, its message box empty. On the box's toolbar the model pill reads the start of "${LONG}" cut short with an ellipsis, then "Light" in the quieter ink right after it; nothing of the pill runs over the buttons beside it. Over the pill a hover box names the model whole, "${LONG}", over Codex's "Select model" with its key.` });
+        await q.f.evaluate(() => { const m = document.getElementById('model'); if (m) m.dispatchEvent(new MouseEvent('mouseleave')); }).catch(() => {});
+      }
+    }
+
+    // P. A model picked on a new conversation's page, for the next one.
+    {
+      const c = await useCase('picked', { config: { model: 'gpt-test', model_provider: 'local' } });
+      const p = await openNew();
+      if (check(!!p, 'cx-modelstart: picked: New Codex Conversation opens a Codex page')) {
+        await p.f.click('#model', { timeout: 5000 }).catch(() => {});
+        const rowShown = await until(() => p.f.evaluate(() => [...document.querySelectorAll('#modelMenu .model-list .model-row')].some((r) => (r.querySelector('.menu-name') || r).textContent.trim() === '5.5')).catch(() => false), 10000);
+        await p.f.evaluate(() => { const r = [...document.querySelectorAll('#modelMenu .model-list .model-row')].find((x) => (x.querySelector('.menu-name') || x).textContent.trim() === '5.5'); if (r) r.click(); }).catch(() => {});
+        const saved = await until(() => c.sent('config/batchWrite').find((w) => (w.edits || []).some((e) => e.keyPath === 'model' && e.value === 'gpt-5.5')) || null, 15000);
+        check(!!rowShown && !!saved, 'cx-modelstart: picked: 5.5 picked from the model list is saved in config.toml for new conversations, with its effort', { rowShown, writes: c.sent('config/batchWrite') });
+        await page.keyboard.press('Escape').catch(() => {});
+        await clearAll();
+        const q = await openNew();
+        check(!!q && q.r.name === '5.5' && !q.r.own, 'cx-modelstart: picked: the next new conversation\'s page names 5.5, not config.toml\'s model before the pick', q && q.r);
+      }
+    }
+
+    // A. The openai provider with an API key.
+    {
+      const c = await useCase('apikey', { config: { model: 'gpt-test', model_provider: 'openai' }, account: 'apikey' });
+      const p = await openNew();
+      if (check(!!p, 'cx-modelstart: apikey: New Codex Conversation opens a Codex page')) {
+        check(p.r.name === 'gpt-test' && p.r.effort === 'Light', 'cx-modelstart: apikey: with an API key config.toml\'s model stays ("gpt-test Light")', p.r);
+        await sendFrom(p.f, 'API key first message');
+        await until(() => c.sent('turn/start').length > 0, 30000);
+        const turn = c.sent('turn/start').pop() || {};
+        check(turn.model === 'gpt-test' && turn.effort === 'low', 'cx-modelstart: apikey: the turn carries gpt-test at effort low', { model: turn.model, effort: turn.effort });
+      }
+    }
+
+    // R. A conversation of Codex's own on a model it does not list, opened again.
+    {
+      await useCase('resume', { config: {} });
+      const p = await openOld(OLD_THREAD);
+      check(!!p && p.r.name === 'gpt-test' && p.r.effort === 'High' && p.r.own,
+        'cx-modelstart: resume: a conversation recorded on a model Codex does not list names it by its own name ("gpt-test High"), not Custom', p && p.r);
+    }
+
+    // H. The first message while Codex has not answered the requirements, then the permission profiles.
+    for (const method of ['configRequirements/read', 'permissionProfile/list']) {
+      const tag = method === 'configRequirements/read' ? 'requirements' : 'profiles';
+      const c = await useCase(`held-${tag}`, { config: { model: 'gpt-5.5' } }, [method]);
+      const p = await openNew();
+      if (!check(!!p, `cx-modelstart: held ${tag}: New Codex Conversation opens a Codex page while Codex has not answered ${method}`)) { c.release(); continue; }
+      const reading = await until(async () => { const r = await p.f.evaluate(readStart).catch(() => null); return r && r.send && r.send.reading ? r : null; }, 15000);
+      check(!!reading && reading.send.spinner && !reading.send.arrow && reading.send.title === READING_WORDS && reading.send.busy === 'true',
+        `cx-modelstart: held ${tag}: the send button is Codex's spinner in place of its arrow, its hover "${READING_WORDS}"`, reading || await p.f.evaluate(readStart).catch(() => null));
+      const words = `Held ${tag}: sent at once`;
+      await sendFrom(p.f, words);
+      const held = await p.f.evaluate(readStart).catch(() => null);
+      check(!!held && held.box === words && !held.users.some((u) => u.includes(words)) && c.sent('thread/start').length === 0,
+        `cx-modelstart: held ${tag}: a message sent meanwhile stays in the box, is not in the log, and starts no thread`, { held, starts: c.sent('thread/start').length });
+      if (tag === 'requirements') {
+        await page.mouse.move(2, 450);
+        await shot('cx-modelstart-2-held', { features: ['codex new chat first message held'], part: EDITOR, settle: 0,
+          expect: `A new Codex conversation's page in a tab. The message box holds the words "${words}"; no message of the user's is in the log above it. The send button at the box's bottom right shows Codex's turning spinner in place of its arrow. The model pill reads "5.5 Medium".` });
+      }
+      c.release();
+      const went = await until(() => c.sent('turn/start').length > 0, 30000);
+      const shown = await sentShown(words);
+      const after = shown ? shown.r : null;
+      check(!!went && !!after && after.box === '' && after.send && !after.send.reading && c.sent('thread/start').length === 1,
+        `cx-modelstart: held ${tag}: once Codex answers, the message goes by itself, the thread starting then, and the box is empty`, { after, starts: c.sent('thread/start').length, turns: c.sent('turn/start').length });
+    }
+
+    // N. config/read unanswered.
+    {
+      const c = await useCase('no-config', { config: { model: 'gpt-test', model_provider: 'local' } }, ['config/read']);
+      const asked = Date.now();
+      await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+      const said = await until(async () => {
+        const all = await notices(page);
+        return all.find((x) => /did not give its settings for this folder/.test(x)) || null;
+      }, 90000);
+      const named = await (async () => { const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000); return f ? f.evaluate(readStart).catch(() => null) : null; })();
+      check(!!said && /Try again\./.test(said) && !(named && named.name),
+        'cx-modelstart: no config: while Codex does not answer config/read no page names a model, and once it has not in time a notification says to try again',
+        { said, named, notices: await notices(page), seconds: Math.round((Date.now() - asked) / 1000), starts: c.sent('thread/start').length });
+      c.release();
+      await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+      const p = await openNew();
+      check(!!p && p.r.name === 'gpt-test' && p.r.effort === 'Light', 'cx-modelstart: no config: tried again once Codex answers, the page names config.toml\'s model ("gpt-test Light")', p && p.r);
+    }
+  } finally {
+    await clearAll();
+    await setting('agentTower.chat.codex.channels', was).catch(() => {});
+  }
+}
+
+module.exports = { run, readStart };

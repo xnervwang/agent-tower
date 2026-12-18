@@ -396,6 +396,16 @@ function createTracker() {
         const run = p.run || {};
         if (run.status !== 'running') noteHookRun(turnId, run);
         const blocked = run.status === 'blocked';
+        /* A message a UserPromptSubmit hook blocked, which Codex keeps no item of and the page shows as sent: the row a
+           Claude Code conversation gives such a message (kind 'promptBlocked', src/engines/claude/mapper.js
+           promptBlockedOf), its reason the run's feedback, as Codex's own page marks the message "Hook blocked this
+           message" with it. */
+        if (blocked && run.eventName === 'userPromptSubmit') {
+          const said = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.kind === 'feedback' && e.text).map((e) => e.text);
+          const reason = lineOf(said[said.length - 1] || run.statusMessage || '');
+          return [other('promptBlocked', reason ? `A UserPromptSubmit hook blocked this message: ${short(reason)}` : 'A UserPromptSubmit hook blocked this message.', at,
+            { id: `hook:${run.id || turnId}`, status: 'failed', detail: detailOf({ reason, sourcePath: run.sourcePath }) })];
+        }
         const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.text && (blocked || !QUIET_HOOK_ENTRIES.has(e.kind)));
         const status = HOOK_STATUS[run.status] || 'done';
         if (!entries.length && run.status !== 'failed' && run.status !== 'blocked' && run.status !== 'stopped') return [];
@@ -440,11 +450,14 @@ function createTracker() {
         const b = approvals.bufferingOf(p);
         return [other(method, b.title, at, { id, status: b.status, text: b.text, detail: detailOf(b.detail) })];
       }
-      /* Codex's panel takes none of Codex's warnings about a conversation (the warning notification), such as the one
-         about under-development features turned on in config.toml, or the one sent with a rerouted request, whose row
-         says it already: it draws nothing for them, in the conversation or elsewhere. */
+      /* Codex's panel takes one of Codex's warnings about a conversation (the warning notification): that the model has
+         no metadata in Codex's catalog, as for a model of config.toml's that Codex does not list, which it shows as a
+         warning toast in Codex's words (openai.chatgpt 26.1215), each time Codex sends it here; a page shows it once for
+         each model of the conversation (src/host/codex-chrome.js). It draws nothing for the others, such as the one about
+         under-development features turned on in config.toml, or the one sent with a rerouted request, whose row says it
+         already. */
       case 'warning':
-        return [];
+        return METADATA_MISSING.test(String(p.message || '')) ? [{ type: 'toast', level: 'warning', text: String(p.message), at }] : [];
       case 'guardianWarning':
         /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
         if (/^Automatic approval review\b/.test(String(p.message || ''))) return [];
@@ -662,6 +675,9 @@ function choiceOf(d) {
   return null;
 }
 
+/* Codex's warning that a model has no metadata in its catalog, with the model, as Codex's panel matches it. */
+const METADATA_MISSING = /^Model metadata for `([^`\r\n]+)` not found\. Defaulting to fallback metadata; this can degrade performance and cause issues\.$/;
+
 /* Warnings an app-server gives about itself, with no conversation named: they go to Show Status, not into a
    conversation, since they repeat for every one (a deprecated call the engine makes is one of them). */
 const SELF_WARNINGS = new Set(['configWarning', 'deprecationNotice', 'warning']);
@@ -701,5 +717,5 @@ function modelLabel(name) {
 }
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
-module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionPathsOf, permissionWords,
+module.exports = { modelLabel, create, createTracker, METADATA_MISSING, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionPathsOf, permissionWords,
   questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, userInputFormOf, diffFiles, words, rawReasoningOf, other };
