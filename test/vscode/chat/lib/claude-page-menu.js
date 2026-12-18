@@ -7,8 +7,8 @@
  * The right-click menu of a Claude Code page as Claude Code's panel has it, for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-page-menu.js), in Dark Modern and in Light Modern:
  *
- *   page        on the conversation: VS Code's Cut, Copy and Paste, then, after the line between groups, Mark Session as
- *               Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, in that order
+ *   page        on the conversation: VS Code's Cut, Copy and Paste, then a line between groups, then Mark Session as
+ *               Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation
  *   web link    on a link to a web page: Open in Integrated Browser and Copy Link, and nothing else (no Cut, Copy and
  *               Paste, no item of the conversation's)
  *   file link   on a link to a file: Reveal in Explorer View and Copy Link, and nothing else
@@ -152,7 +152,7 @@ async function run(t) {
       const box = await f.locator('#log').boundingBox();
       const onPage = await menuOn(f.locator('#log'), { x: 30, y: Math.max(10, Math.round((box ? box.height : 60) - 12)) }, 'Mark Session as Unread');
       check(onPage.length === 2 && onPage[0].join('|') === CLIPBOARD.join('|') && onPage[1].join('|') === SESSION.join('|'),
-        `${tag}: a right click on the conversation shows Cut, Copy and Paste, then after a line Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, as Claude Code's panel has its session items under them`, onPage);
+        `${tag}: a right click on the conversation shows Cut, Copy and Paste, then after a line Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation`, onPage);
       const pageLook = { features: ['claude-page-menu-order'], part: EDITOR,
         expect: `A Claude Code chat tab in ${tag} with VS Code's context menu open over the conversation: Cut, Copy and Paste in the first group; under a line, Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, in that order. No group above Cut, and no item of the conversation's above the line.` };
       if (name === 'dark') await shot('claude-page-menu-01-page-dark', pageLook);

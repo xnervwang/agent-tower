@@ -18,8 +18,9 @@
  *                  writes it then, and its lines those of the value written whole; its places to break back once the
  *                  mode is off, the dialog still open
  *
- * Before that, each section's rows are held to twice the width of the widest word of its names: its names are then
- * as wide as that word, past 40% of the section, as the panel's new look lays them out, and none runs out of its cell.
+ * Before that, each section's rows are held to twice the width of the widest word in its names. The names column is
+ * then as wide as that word, more than 40% of the section, as the panel's new look lays it out, and no name overflows
+ * its cell.
  *
  * The dialog's values are first held to a little more than the width of the value's first piece (a style the test adds
  * to the page and takes away), so that the line has a slash to end at, and the value written whole none, whatever width
@@ -133,10 +134,10 @@ function holdWidth({ box, value, pieces, id }) {
   return { one, two, to };
 }
 
-/* In the page: each section of the dialog with its rows held, by a style of id `id`, to twice the width of the widest
-   word of its names, so that 40% of them is narrower than that word; the width of that word, of the rows, of their
-   first column, and how far the widest name reaches past its cell. The style is taken away before it returns. Null
-   while no section is drawn. */
+/* In the page: holds each section of the dialog, with a style of id `id`, to twice the width of the widest word in
+   its names, so that 40% of the section is narrower than that word. Returns, for each section, the width of that
+   word, of the rows and of their first column, and the most any name overflows its cell; removes the style before
+   returning. Returns null while no section is drawn. */
 function labelColumns({ box, id }) {
   const b = document.querySelector(box);
   const dls = b ? [...b.querySelectorAll('dl.cl-rows')] : [];
@@ -194,11 +195,11 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const first = await until(() => f.evaluate(readValue, ARG), 15000, 300);
     if (!check(!!first, "/status opens the Status dialog with the program's long value", first)) return;
-    /* As the panel's new look: a section's names as wide as their widest word even where that is past 40% of the
-       section, so that no name runs out of its cell. */
+    /* As in the panel's new look, a section's names column is as wide as its widest word, even when that is more
+       than 40% of the section, so no name overflows its cell. */
     const cols = await f.evaluate(labelColumns, { box: BOX, id: `${HOLD}-names` });
     check(!!cols && cols.length === 2 && cols.every((c) => c.word > c.rows * 0.4 + 1 && near(c.first, c.word, 1) && c.over <= 1),
-      "held to twice the width of their widest word, each section's names are as wide as that word, past 40% of the section, and none runs out of its cell", cols);
+      "with each section held to twice the width of its widest name word, the names column is as wide as that word, more than 40% of the section, and no name overflows its cell", cols);
     const held =await f.evaluate(holdWidth, { ...ARG, id: HOLD });
     if (!check(!!held && held.to < held.two, "the dialog's values are held to just past the width of the value's first piece", held)) return;
 

@@ -120,8 +120,8 @@ async function run(t) {
       return c.ended(DONE, 20000);
     };
     const outside = require('path').join(require('path').dirname(folder), OUTSIDE);
-    /* The folder as the program names it: on Windows the working folder VS Code gives it may have its drive letter in
-       the other case, which names the same folder. */
+    /* The folder as the program may name it: on Windows the drive letter of the working folder VS Code passes in can
+       be in either case. */
     const outsides = process.platform === 'win32' ? [outside, outside[0].toLowerCase() + outside.slice(1), outside[0].toUpperCase() + outside.slice(1)] : [outside];
 
     /* ---------- searches ---------- */
@@ -129,7 +129,7 @@ async function run(t) {
       await inTheme(key);
       let x = await ask('grep', (y) => !!y.card && !!y.card.box);
       const card = x && x.card;
-      check(!!card && !!card.file && outsides.includes(card.file.text) && squash(card.title) === squash(`Allow grep in ${card.file.text}?`), `${key}: a grep outside the folder reads "Allow grep in <folder>?"`, card && { title: card.title, file: card.file });
+      check(!!card && !!card.file && outsides.includes(card.file.text) && squash(card.title) === squash(`Allow grep in ${card.file.text}?`), `${key}: the card for a grep outside the folder asks "Allow grep in <folder>?"`, card && { title: card.title, file: card.file });
       check(!!card && card.file.font === x.vars.mono && card.file.weight === '700' && card.file.breaks > 0, `${key}: the folder in the editor's font in bold, with places to wrap`, card && { file: card.file, mono: x.vars.mono });
       check(!!card && card.box.rows.map((r) => r.join('=')).join('|') === 'Pattern=^total|Glob=*.txt|Type=txt' && !card.path && !card.what,
         `${key}: the box with its search terms, Pattern, Glob and Type, and no folder line or JSON`, card && { rows: card.box.rows, path: card.path, what: card.what });

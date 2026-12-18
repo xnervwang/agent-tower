@@ -137,8 +137,8 @@ async function run(t) {
         `${tag}: "Bash" is followed by 3px and a space in the chat's font before what the command does`, { gap: L.wordsLeft - L.nameRight, space: L.space });
       check(!!L.lead && L.lead.display === 'block' && L.lead.words === 'inline' && near(L.lead.left, L.lead.nameLeft),
         `${tag}: "Bash" and the command's description are one run of words from the row's start, so that their second line starts under "Bash"`, L.lead);
-      /* The row held narrow for a moment so that the command's description wraps: its second line starts under
-         "Bash". How narrow that takes turns on the font's widths, so the row is narrowed 4px at a time from its own
+      /* The row is held narrow for a moment so that the command's description wraps and its second line starts under
+         "Bash". The width that makes it wrap depends on the font, so the row is narrowed 4px at a time from its own
          width until the description takes two lines. */
       if (cls === 'vscode-dark') {
         const wrap = await c.f.evaluate((cmd) => {

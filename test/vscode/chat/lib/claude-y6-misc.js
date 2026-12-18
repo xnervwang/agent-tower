@@ -6,8 +6,9 @@
 /*
  * A few parts of a Claude Code page, as in the Claude Code panel's new look, for test/vscode/chat/run.js, on the
  * stand-in claude program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels:
- *   /reset lists no Clear session, which the panel finds by its own words alone, its /clear by reset being the
- *       program's; /copy is described "Copy the last response to clipboard (/copy 2 for the one before)";
+ *   /reset does not list Clear session, which the panel matches only by its own name; when reset finds /clear, that
+ *       /clear comes from the program; /copy is described "Copy the last response to clipboard (/copy 2 for the one
+ *       before)";
  *   a table of long snake_case words, once the page's word breaks are in it, is no wider than the reply (media/
  *       claude-word-breaks.js);
  *   Needs input in the empty page's list of recent conversations is a pill: weight 500, its ends round (1em), half its
@@ -91,15 +92,15 @@ async function run(t) {
     if (!check(!!a.f, 'New Claude Code Conversation opens a chat page in a tab of its own', a.id)) return;
     const f = a.f;
 
-    // Y1. /reset does not find Clear session; /copy's words are the panel's.
-    /* The panel's actions have no other names: its /clear found by reset is the program's (unit checks,
-       chat/test/ui/claude-command-menu2.test.js), which this program does not list. The menu "/" opens holds Clear
-       session, so its absence is the filter's. */
+    // Y1. /reset does not find Clear session, and /copy has the panel's description.
+    /* The panel's own actions have no aliases. Typing reset finds /clear only when the program lists /clear with that
+       alias (unit checks, chat/test/ui/claude-command-menu2.test.js), and this program does not. The menu that "/"
+       opens does hold Clear session, so its absence here comes from the filter. */
     const reset = await k.menuFor(f, '/reset', (x) => x.open && x.kind === 'slash' && !rows(x).some((r) => r.name === 'Clear session'), 15000);
-    check(!!reset, '/reset lists no Clear session, which the Claude Code panel finds by its own words alone', rows(reset || await f.evaluate(readMenu)).map((r) => [r.name, r.active]));
+    check(!!reset, '/reset lists no Clear session: the Claude Code panel matches that action only by its own name', rows(reset || await f.evaluate(readMenu)).map((r) => [r.name, r.active]));
     if (reset) {
       await shot('claude-y6-misc-01-reset', { features: ['claude-y6-misc'], part: EDITOR,
-        expect: 'A Claude Code chat tab, the message box holding "/reset" with the command menu open over it, saying "No matching commands" or listing rows other than "Clear session".',
+        expect: 'A Claude Code chat tab whose message box holds "/reset", with the command menu open over it showing "No matching commands" or rows other than "Clear session".',
         avoid: 'No "Clear session" row, lit or not.' });
     }
     const copy = await k.menuFor(f, '/copy', (x) => x.open && rows(x).some((r) => r.name === '/copy'), 15000);

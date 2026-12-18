@@ -21,9 +21,9 @@
  *   breakpoint, they are 20px wide and the row 3px out; in place of a .png that is no picture, a 9 MB .png and a .txt
  *   named as an image, the page says why in Claude Code
  *       Plus's words.
- * Colours are compared as the page resolves the theme's variables; every length within half a pixel, the dashed frame
- * on whole screen pixels where the window is zoomed out. The theme, the
- * editor layout and the tab are put back as they were.
+ * Colours are compared with the theme's variables as the page resolves them; every length is within half a pixel,
+ * and the dashed frame lies on whole screen pixels where the window is zoomed out. The theme, the editor layout and
+ * the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -31,8 +31,8 @@ const shotPlace = require('./shot-place');
 const { widthTo } = require('./editor-room');
 const SP = require('./screen-px');
 
-/* One screen pixel in the page's pixels: the frame under the pointer is drawn on whole screen pixels where the window
-   is zoomed out (screen-px.js). */
+/* The size of a screen pixel in page pixels. When the window is zoomed out, the frame under the pointer is drawn on
+   whole screen pixels (screen-px.js). */
 let PX = 1;
 /* The narrow page, under the panel's (max-width: 380px) breakpoint. */
 const NARROW = 346;
@@ -92,8 +92,8 @@ function readActs() {
     copy: box(reply.querySelector(':scope > .reply-acts > .reply-copy')), mark: box(reply.querySelector(':scope > .reply-acts > .reply-mark')) };
 }
 
-/* In the page: the last reply's Copy scrolled to the middle of the log, or as near it as the log scrolls; once two
-   frames are drawn, the middle of Copy in the page and the element there. */
+/* In the page: scrolls the last reply's Copy to the middle of the log, or as close as the log can scroll, and after
+   two frames returns the centre of Copy and whether the element at that point is part of Copy. */
 function copyInView() {
   const b = [...document.querySelectorAll('#log .msg.reply > .reply-acts > .reply-copy')].pop();
   const log = document.getElementById('log');
@@ -151,16 +151,17 @@ async function run(t) {
         const a = await c.f.evaluate(readActs);
         check(!!a && a.inner > 380 && actsAre(a, 24, 5), `${name}: on a page ${a && a.inner}px wide Copy and Bookmark are 24px wide, the row 5px left of the words`, a);
       }
-      /* The pointer onto Copy from the window, the page scrolled first: a hover that scrolls Copy into view itself can
-         also scroll the div that holds the webview's frame (lib/shot-place.js), which moves the page under the pointer
-         as it lands. So Copy is put in view in the page, that div put back at 0, and the pointer moved after. */
+      /* Moves the window's pointer onto Copy after scrolling the page. A hover that scrolls Copy into view by itself
+         can also scroll the div that holds the webview's frame (lib/shot-place.js), which moves the page under the
+         pointer as it lands. So the page scrolls Copy into view, that div is scrolled back to 0, and only then does the
+         pointer move. */
       const at = await c.f.evaluate(copyInView);
       await shotPlace.overlayScroll(t.page);
       const frameBox = at && await (await c.f.frameElement()).boundingBox();
       if (frameBox) await t.page.mouse.move(frameBox.x + at.x, frameBox.y + at.y);
       const lit = await t.until(async () => { const x = await c.f.evaluate(readBody); return x && x.copy && x.copy.pointed ? x : null; }, 5000, 200);
       check(!!lit && lit.copy.fill === lit.hoverWant, `${name}: under the pointer Copy has the hover fill (${lit && lit.copy.fill})`, lit ? { fill: lit.copy.fill, want: lit.hoverWant } : { at, frameBox });
-      if (r.hc) check(!!lit && lit.copy.outline.startsWith(`dashed ${lit.accent} `) && SP.isEdge(lit.copy.inside, 1, PX), `${name}: under the pointer Copy has a dashed frame 1px inside, in the theme's focus colour (${lit && lit.copy.outline})`, lit && { outline: lit.copy.outline, accent: lit.accent });
+      if (r.hc) check(!!lit && lit.copy.outline.startsWith(`dashed ${lit.accent} `) && SP.isEdge(lit.copy.inside, 1, PX), `${name}: under the pointer Copy also has a dashed frame in the theme's focus colour, 1px inside its edge (${lit && lit.copy.outline})`, lit && { outline: lit.copy.outline, accent: lit.accent });
       await take(key, { features: ['claude-reply-text'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name} with one reply, the pointer on its Copy button: a first paragraph starting "BODY-FIRST" over two or more lines; "See the docs and run inline code in it." with "the docs" in the link colour followed by a small arrow out of a rounded box, and "inline code" in a small rounded fill${key === 'hcl' ? ' of dark blue with white letters' : ''}; a wide table in a rounded box, its right side fading out; a code block with "plain words in a block"; three dashed boxes saying "The file is not a PNG, JPEG, GIF, WebP or SVG image.", "The file is 9.0 MB; images up to 8 MB are shown." and "This is not a PNG, JPEG, GIF, WebP or SVG image file.", each with its path under the words; then "${LAST_LINE}" and under it Copy (two rounded squares, the front one at the top left) with a faint fill${key === 'hc' || key === 'hcl' ? ' and a dashed frame' : ''}, and Bookmark. Not: the words "over the 8 MB limit" or "does not end in", a square codicon arrow, a red error card.` });
       await pointerAway(t.page, c.f, t.until);

@@ -7,10 +7,10 @@
  * A Claude Code page in plan mode with a plan waiting for review, as the Claude Code panel draws it, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t6-asks-claude.js): with the mode set to Plan while a turn
  * runs, the stop button is filled in the theme's button colour with the button's ink instead of Claude's orange
- * (media/claude-plan-states.css), and the mode pill shows plan mode's drawn icon, the panel's page rolled up at its
- * foot (chat.js DRAWN_ICONS), not a codicon; the plan's title on its line wraps to as many lines as it needs instead of being cut at the line's end (the
- * title itself is held to 80 characters, as the panel holds it, P.planRowTitle). The step gives the page
- * a plan request as the plan preview step does (api.test.dispatchTo), puts the mode back and closes the conversation.
+ * (media/claude-plan-states.css), and the mode pill shows plan mode's drawn icon, a page rolled up at its foot as on
+ * the panel (chat.js DRAWN_ICONS), not a codicon. The plan's title wraps onto as many lines as it needs; only the
+ * title itself is cut, at 80 characters, as the panel cuts it (P.planRowTitle). The step gives the page a plan
+ * request as the plan preview step does (api.test.dispatchTo), puts the mode back and closes the conversation.
  */
 const { open } = require('./t6-asks-claude');
 const PLAN = '# Add a version flag to the command line tool and print the version and the build date of the package\n\nOne step.\n';
@@ -65,7 +65,7 @@ async function run(t) {
   check(!!seen && !!seen.link && seen.link.white === 'normal' && !seen.link.cut,
     'the plan\'s title wraps whole instead of being cut', seen && seen.link);
   await shot('claude-plan-states-01-plan-mode', { features: ['plan mode states'], part: '#workbench\\.parts\\.editor',
-    expect: 'A Claude Code conversation with a plan request card "Accept this plan?" at the bottom; its line "Claude\'s plan Add a version flag to the command line tool and print the version and the…" in the link colour, wrapped onto a second line; the title is cut with "…" only after its 80th character, as the panel cuts it, not at the end of the first line. Under the message box the mode pill shows a page icon rolled up at its foot, drawn in thin lines, and "Plan"; the stop button at the right is filled in the theme\'s blue button colour with a light square, not orange.' });
+    expect: 'A Claude Code conversation with a plan request card "Accept this plan?" at the bottom; its line "Claude\'s plan Add a version flag to the command line tool and print the version and the…" in the link colour, wrapped onto a second line; the title is cut with "…" only after its 80th character, not at the end of the first line. Under the message box the mode pill shows a page icon rolled up at its foot, drawn in thin lines, and "Plan"; the stop button at the right is filled in the theme\'s blue button colour with a light square, not orange.' });
   await c.evaluate((v) => { const s = document.getElementById('mode'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, before);
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnEnd', turnId: 'plan-states', reason: 'endTurn', at: Date.now() } });
   await conv.close();

@@ -16,10 +16,10 @@
  *   SP3  in a dark theme and a light one; colours are compared with what the page makes of its quiet ink
  *   SP4  once the folder is trusted the program starts, lists its model and is switched to auto mode, and the mode
  *        button goes from "Mode" to "Auto" without ever reading "Manual" between them
- * A mode picked in an earlier step's conversation is the one new conversations start in (chat/src/host/claude-settings.js
- * noteChoice), which would name the mode: it is forgotten for the step and kept again after it, through the window
- * tests' handle (api.test.claudeLastMode) where the window has it. The theme, the channel setting and the tab are put
- * back as they were.
+ * New conversations start in the mode picked in an earlier step's conversation (chat/src/host/claude-settings.js
+ * noteChoice), and that would name the mode. So the step clears the remembered mode and restores it afterwards,
+ * through the window tests' handle api.test.claudeLastMode when the window has it. The theme, the channel setting and
+ * the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
