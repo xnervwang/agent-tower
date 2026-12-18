@@ -35,8 +35,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
   {
-    /* A supervisor's label or badge (onlyOpen) does not open here one that no window shows and the host does not hold,
-       as Claude Code Plus opens a supervisor: that it is open nowhere is said. */
+    /* A supervisor's label or badge (onlyOpen) does not open here one that no window shows and the host does not hold:
+       that it is open nowhere is said. */
     const b = boot(root, tmp, { viewOptions });
     const revealed = [], here = [];
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['openHere'], listConversations: async () => [],

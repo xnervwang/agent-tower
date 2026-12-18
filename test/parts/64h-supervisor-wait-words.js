@@ -20,11 +20,11 @@ module.exports = async ({ eq, root }) => {
     waitingWords(CL, { kind: 'question', text: 'Which day?' }), waitingWords(CL, { kind: 'plan' }), waitingWords(CL, { kind: 'choice' })],
   ['the user\'s answer to a permission prompt for Bash: rm -rf build', 'the user\'s answer to a permission prompt for Write',
     'an answer to a question it asked the user: Which day?', 'the user\'s approval of its plan', 'the user\'s answer to a dialog'],
-  'a Claude Code conversation\'s wait, as Claude Code Plus words it');
+  'a Claude Code conversation\'s wait');
   const tail = '; only the user can answer it there, and a message from you does not reach it meanwhile';
   eq([waitingWords('codex:Cx01', { kind: 'permission', tool: 'shell' }), waitingWords('codex:Cx01', { kind: 'question' }), waitingWords('codex:Cx01', { kind: 'planQuestion' })],
     [`the user to approve shell in its window${tail}`, `the user's answer to a question in its window${tail}`, `the user in its window${tail}`],
-    'another agent\'s, as Claude Code Plus words it for a conversation of another agent');
+    'another agent\'s, which only the user can answer in its window');
   eq(waitingWords(CL, { kind: 'heldMessage' }), '', 'a message held in the box is not a wait the notice names');
 
   const rec = { key: `claude:${CL}`, id: CL, engine: 'claude', conv: { status: 'waiting', waitingKind: 'permission', waitingTool: 'Bash', waitingInput: 'npm\n test' }, clients: new Set() };

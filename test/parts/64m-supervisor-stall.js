@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The notice that a managed conversation has been stopped 20 minutes with plan rows in progress
- * (src/supervisors/notices.js), as Claude Code Plus gives it: one already stopped when this place first saw it, as after
+ * (src/supervisors/notices.js): one already stopped when this place first saw it, as after
  * a reload, counts from when it was last active; none while something of its own will wake it (`alarm`, a scheduled
  * prompt or an alarm its window reports, chat/src/host/engine-source.js toConversation, src/attention.js).
  */

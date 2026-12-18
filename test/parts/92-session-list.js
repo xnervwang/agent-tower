@@ -251,7 +251,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
-  /* ── The conversation in front is not seen while the window does not have the focus, as Codex Plus counts it ── */
+  /* ── The conversation in front is not seen while the window does not have the focus ── */
   {
     const t = setup();
     const codex = source('codex', [conv('a', { title: 'Alpha', lastReplyAt: now0 - 60e3 })]);
