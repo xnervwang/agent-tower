@@ -3290,6 +3290,9 @@
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
+  /* A Codex page's sign-in page, which a new conversation's page in a tab shows over it while Codex wants a sign-in, as
+     Codex's own page in a tab shows its sign-in page (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
+  const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -11766,11 +11769,12 @@
   let queuedNow = [];
   /* Codex's own queue (head.agentQueue), at the end of the log as the Claude Code panel draws the messages its program
      holds for a turn (heldRows): your message's box with its time, its words and Queued at its top right, which gives
-     way on hover to its buttons, Delete, Edit message (its words edited in the box), Steer (Codex's own: sent into the
-     turn in progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in progress, so
-     that only the other key queued this one); after a stop, the line saying the queue waits, with Resume, over them. */
+     way on hover to its buttons, Delete (the message goes, the message box as it was), Edit message (as on Codex's own
+     page, the message comes out of the queue into the message box, to be sent again only by you), Steer (Codex's own:
+     sent into the turn in progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in
+     progress, so that only the other key queued this one); after a stop, the line saying the queue waits, with Resume,
+     over them. */
   let agentQueueNow = null;
-  let queueEditing = '';
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
     const rows = [];
@@ -11790,21 +11794,8 @@
       const { meta, time } = metaRow();
       time.textContent = it.at ? stamp(it.at) : '';
       const clip = el('div', 'fold-clip');
-      if (queueEditing === it.id) {
-        const edit = el('input', 'chip-edit');
-        edit.type = 'text';
-        edit.value = it.text;
-        edit.setAttribute('aria-label', W.edit);
-        edit.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); queueEditing = ''; if (edit.value.trim()) api.postMessage({ type: 'queueAction', action: 'edit', id: it.id, text: edit.value }); paintAgentQueue(agentQueueNow || q); }
-          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); queueEditing = ''; paintAgentQueue(agentQueueNow || q); input.focus(); }
-        });
-        clip.append(meta, edit);
-        setTimeout(() => { if (edit.isConnected) { edit.focus(); edit.setSelectionRange(edit.value.length, edit.value.length); } }, 0);
-      } else {
-        const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-        clip.append(meta, el('div', 'bubble', words));
-      }
+      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
+      clip.append(meta, el('div', 'bubble', words));
       box.append(clip);
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
@@ -11820,7 +11811,7 @@
         return b;
       };
       acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        act('edit', 'edit', W.edit, () => { queueEditing = it.id; paintAgentQueue(agentQueueNow || q); }),
+        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       row.append(box, el('span', 'queued-state', W.label), acts);
@@ -11909,7 +11900,7 @@
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
-      const key = JSON.stringify([agentQueueNow, queueEditing]);
+      const key = JSON.stringify(agentQueueNow);
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
@@ -15935,7 +15926,10 @@
         row.title = it.description || '';
         row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
       } else if (menu.kind === 'slash') {
-        if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
+        /* On a Codex page every row is led by an icon, as on Codex's own page: Codex's own commands by the icons
+           codex-chrome.js has for them (slashIcon), and one it has none for by a blank as wide. */
+        const lead = it.page ? it.icon || 'symbol-event' : CH ? CH.slashIcon(it) : '';
+        if (grouped || it.page || CH) row.append(lead ? icon(lead) : el('span', 'menu-icon-space'));
         /* On a Codex page the rows that Codex's own panel shows by title (IDE context, Branch chat) are named by their
            title too, and the Goal row by the title it takes from the words typed (C.goalTitle). */
         const title = CH ? (typeof it.displayTitle === 'string' && it.displayTitle) || CH.slashTitle(it) : '';
@@ -17519,6 +17513,7 @@
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (CSI && (m.type === 'homeCodex' || m.type === 'homeSignInState' || m.type === 'homeSignInKey')) { CSI.onMessage(m); return; }
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }

@@ -302,13 +302,18 @@ async function menu(t) {
     const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, mid: r.top + r.height / 2 }; };
     const cut = (n) => n.scrollWidth > n.clientWidth + 1;
     const heads = [...menu.querySelectorAll('.model-group-label')].filter((n) => n.textContent.trim()).map((n) => ({ text: n.textContent.trim(), cut: cut(n) }));
-    const rows = [...menu.querySelectorAll('.menu-item.slash')].map((r) => {
+    let section = '';
+    const rows = [];
+    for (const r of menu.querySelectorAll('.model-group-label, .menu-item.slash')) {
+      if (r.classList.contains('model-group-label')) { section = r.textContent.trim(); continue; }
       const name = r.querySelector('.menu-name'), desc = r.querySelector('.menu-desc');
       const lead = r.firstElementChild && r.firstElementChild !== name ? r.firstElementChild : null;
-      return { text: name ? name.textContent.trim() : '', name: name ? { ...box(name), cut: cut(name) } : null, led: !!lead && lead.getBoundingClientRect().width > 0,
-        desc: desc && desc.textContent.trim() ? { ...box(desc), cut: cut(desc), ellipsis: getComputedStyle(desc).textOverflow } : null };
-    });
-    return { heads, rows };
+      rows.push({ section, text: name ? name.textContent.trim() : '', name: name ? { ...box(name), cut: cut(name) } : null, led: !!lead && lead.getBoundingClientRect().width > 0,
+        icon: !!lead && lead.classList.contains('codicon'),
+        desc: desc && desc.textContent.trim() ? { ...box(desc), cut: cut(desc), ellipsis: getComputedStyle(desc).textOverflow } : null });
+    }
+    const m = menu.getBoundingClientRect(), c = document.getElementById('composer').getBoundingClientRect();
+    return { heads, rows, menu: { left: m.left, right: m.right }, box: { left: c.left, right: c.right }, page: innerWidth };
   });
   const named = words.rows.filter((r) => r.name);
   const column = named.filter((r) => r.led).map((r) => r.name.left);
@@ -318,6 +323,16 @@ async function menu(t) {
     'the words beside a row\'s name start after it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
   check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
     'the names of the rows led by an icon start at one left edge', column);
+  /* Codex's own section as Codex's own command list draws it: every row led by an icon, Compact and Init too, so that
+     every name starts at one left edge; and the list as wide as the message box. */
+  const own = named.filter((r) => r.section === 'Codex');
+  const ownLeft = own.map((r) => r.name.left);
+  check(own.length > 2 && own.every((r) => r.led) && own.filter((r) => /^(Compact|Init)$/.test(r.text)).every((r) => r.icon)
+    && own.some((r) => /^Compact$/.test(r.text)) && ownLeft.every((x) => SP.near(x, ownLeft[0], px, 1)),
+  'in the "/" menu\'s Codex section every row is led by an icon, Compact and Init by icons of their own, and every name starts at one left edge',
+    own.map((r) => ({ text: r.text, led: r.led, icon: r.icon, left: r.name.left })));
+  check(!!words.menu && SP.near(words.menu.left, words.box.left, px, 1) && SP.near(words.menu.right, words.box.right, px, 1),
+    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, its left and right edges on the box's`, { menu: words.menu, box: words.box });
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
     expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
@@ -380,9 +395,44 @@ async function menu(t) {
     check(!!gone && gone.focus === 'input', `after a click on its ${how} the message box has the focus`, gone);
   }
   await reasoningIcons(t, chat);
+  await modelRing(t, chat);
   await sleep(200);
   await chat.fill('#input', '').catch(() => {});
   await leave(t, 1);
+}
+
+/* The model button under the message box, given the keyboard's focus: its focus ring shows, drawn inside the pill
+   around it, whose overflow hides what is drawn outside it, as Codex's own model button shows a 2px ring. */
+async function modelRing(t, chat) {
+  const { page, check, until } = t;
+  await page.keyboard.press('Escape');
+  await chat.focus('#input').catch(() => {});
+  await page.keyboard.press('Shift');
+  await chat.evaluate(() => document.getElementById('model').focus());
+  const ring = await until(() => chat.evaluate(() => {
+    const m = document.getElementById('model');
+    if (!m || document.activeElement !== m || !m.matches(':focus-visible')) return null;
+    const c = getComputedStyle(m), pill = m.closest('.model-pill');
+    /* What a 2px outline computes to in this window: a window drawn smaller than its size (macOS's, zoomed out to fit)
+       rounds an outline's width to its device pixels, so the ring is compared with a probe's 2px outline. */
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:4px;height:4px;outline:2px solid currentColor';
+    document.body.append(probe);
+    const two = parseFloat(getComputedStyle(probe).outlineWidth) || 2;
+    probe.remove();
+    const width = parseFloat(c.outlineWidth) || 0, offset = parseFloat(c.outlineOffset) || 0;
+    const b = m.getBoundingClientRect(), p = pill ? pill.getBoundingClientRect() : b;
+    const clip = pill ? getComputedStyle(pill).overflow !== 'visible' : false;
+    /* The ring's outer edge, as far outside the button as the offset and the width take it. */
+    const out = offset + width;
+    return { style: c.outlineStyle, width, offset, two, color: c.outlineColor, clip,
+      inside: b.left - out >= p.left - 0.5 && b.right + out <= p.right + 0.5 && b.top - out >= p.top - 0.5 && b.bottom + out <= p.bottom + 0.5 };
+  }), 5000);
+  check(!!ring && ring.style !== 'none' && ring.width >= ring.two - 0.01 && (ring.inside || !ring.clip),
+    'the model button under the message box, given the keyboard\'s focus, shows a focus ring 2px wide that the pill around it does not hide', ring);
+  await t.shot('cx-composer-model-ring', { features: ['codex model focus ring'], part: EDITOR,
+    expect: 'A new Codex conversation\'s message box; under it the model button ("GPT Test" or the model\'s name with its effort) has a 2px ring in the theme\'s focus colour around its rounded box, fully visible, inside the row of buttons.' });
+  await chat.evaluate(() => { const m = document.getElementById('model'); if (m) m.blur(); });
 }
 
 /* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and

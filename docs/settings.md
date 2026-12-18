@@ -49,7 +49,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.contextWindow` | `{}` | User | [Codex](codex.md#context-window) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
 | `agentTower.chat.codex.disabledSkills` | `[]` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
-| `agentTower.chat.codex.contextMeter` | `true` | User or Workspace | [Codex](codex.md#codex-settings) |
+| `agentTower.chat.codex.contextMeter` | `false` | User or Workspace | [Codex](codex.md#codex-settings) |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | User or Workspace | [Codex](codex.md#settings) |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | User | [Codex](codex.md#how-much-of-each-turn-the-log-shows) |
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |

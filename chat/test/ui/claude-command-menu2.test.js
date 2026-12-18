@@ -375,7 +375,8 @@ test("the sidebar's history button is Hide Session History while its list is ope
   assert.deepEqual(c.commands.filter((x) => x.command === 'agentTower.chat.hideHistory'), [{ command: 'agentTower.chat.hideHistory', title: 'Hide Session History', category: 'Agent Tower', icon: '$(history)' }]);
   assert.deepEqual(c.commands.filter((x) => x.command === 'agentTower.chat.showHistory').map((x) => x.title), ['Session History'], 'and Session History while it is closed, as Claude Code\'s sidebar names it');
   const bar = (id) => c.menus['view/title'].filter((m) => m.command === id).map((m) => m.when);
-  assert.deepEqual(bar('agentTower.chat.showHistory'), ['(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted']);
+  assert.deepEqual(bar('agentTower.chat.showHistory'), ['(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn'],
+    'not while the view shows Codex\'s sign-in page (codex-cmds-tabsignin.test.js)');
   assert.deepEqual(bar('agentTower.chat.hideHistory'), ['(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory == open && isWorkspaceTrusted']);
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.hideHistory`, \(\) => \{\n\s*const webview = sidebar\.webview\(\);\n\s*if \(!webview \|\| !sidebar\.historyOpen\(\)\) return false;\n\s*return history\.show\(webview, \{ at: 'top', toggle: true \}\);/,
     'it closes the open list, and does nothing when none is open');

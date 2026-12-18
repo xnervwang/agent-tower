@@ -3121,7 +3121,7 @@ ${files.scripts}
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
       case 'queueAction':
-        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200), typeof msg.text === 'string' ? msg.text.slice(0, 20000) : '').catch((err) => this.showError(err));
+        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
         break;
       case 'setIdeContext':
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
@@ -3776,7 +3776,7 @@ ${files.scripts}
       .then((pick) => (pick === PAUSED_ASK.clear ? 'clear' : pick === PAUSED_ASK.send ? 'send' : ''), () => '');
   }
 
-  async queueAction(action, id, text) {
+  async queueAction(action, id) {
     const c = this.conversation;
     if (!this.takesQueue()) return;
     if (action === 'steer' && typeof c.steerQueued === 'function') {
@@ -3784,10 +3784,17 @@ ${files.scripts}
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
     } else if (action === 'delete') {
+      /* Delete, as on Codex's own page: the message goes and the message box is left as it is. */
+      await c.unqueue(id);
+    } else if (action === 'edit') {
+      /* Edit message, as on Codex's own page: the message comes out of the queue and its words and images go into the
+         message box, after what the box holds, so that it is sent again only when you send it. */
       const got = await c.unqueue(id);
-      if (got && typeof got.text === 'string' && got.text) this.post({ type: 'draft', text: got.text });
-    } else if (action === 'edit' && typeof c.editQueued === 'function' && text.trim()) {
-      await c.editQueued(id, text);
+      if (!got) return;
+      if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });
+      const images = (Array.isArray(got.images) ? got.images : []).filter((im) => im && /^image\/[a-z0-9.+-]+$/.test(String(im.mediaType || '')) && typeof im.data === 'string' && im.data)
+        .slice(0, 20).map((im, i) => ({ name: `image-${i + 1}.${String(im.mediaType).slice(6).replace(/\+.*$/, '').replace('jpeg', 'jpg')}`, dataUrl: `data:${im.mediaType};base64,${im.data}` }));
+      if (images.length) this.post({ type: 'attachPicked', images });
     } else if (action === 'resume' && typeof c.resumeQueue === 'function') {
       await c.resumeQueue();
     } else if (action === 'turnOff' || action === 'turnOn') {

@@ -576,6 +576,10 @@ const GROUP_ROOM = 4;
    cut to a letter ("I.") and to half of them and an ellipsis ("IDE cont..."), and the others the official footer was
    read at. */
 const TAB_WIDTHS = [541, 500, ...ROW_WIDTHS.filter((w) => w !== 541 && w !== 500)];
+/* Pages wider than the narrow box at which the row is read for one line, and those of them at which a pill comes into
+   it: at 440 the row with every word given up has no room left for one more part. */
+const ONE_LINE_WIDTHS = [440, 541, 786];
+const PILL_WIDTHS = [541, 786];
 
 /* A new Codex conversation in an editor tab, a turn in it, an empty editor group beside it, its page TAB_WIDTHS
    pixels wide: each of IDE context, Plan and the approval mode shows its words whole or its icon alone (wordsWhole),
@@ -637,8 +641,40 @@ async function tabWords(t) {
       if (want !== 541 && want !== 500) continue;
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
-        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its whole words "Ask for approval" with no icon before them and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
+        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field one line of buttons, inside the box and level: +, /, the model's whole name, IDE context as its icon alone or with its whole words "IDE context", the information, Focus view and sound buttons and the round context ring, then at the right end the approval mode as its whole words "Ask for approval" or a small hand icon alone, and the round send button. No second line of buttons under it, and no button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
+    }
+    /* Wider than the narrow box the row stays on one line, as Codex's composer footer does from 1074 down to 274 pixels:
+       Codex's own buttons give up their words before any part takes a line under the row. A pill the agent map shows
+       of its own ("1 agent") coming into the row leaves it on one line and the message box as high as it was. */
+    const boxHigh = () => chat.evaluate(() => Math.round(document.getElementById('composer').getBoundingClientRect().height * 10) / 10);
+    const mapOf = (subs) => chat.evaluate((list) => window.postMessage({ type: 'agentMap', shown: list.length > 0, me: { title: 'This one', dot: 'stopped' },
+      subagents: list.map((x) => ({ ...x, startMs: Date.now() - 5000, lastActiveMs: Date.now() })), background: [], detached: [], runs: [], now: Date.now() }, '*'), subs);
+    const pillWords = () => chat.evaluate(() => {
+      const bg = document.getElementById('background');
+      const summary = bg ? bg.querySelector(':scope > summary') : null;
+      return bg && !bg.hidden && summary && bg.getBoundingClientRect().width > 0 ? summary.textContent.replace(/\s+/g, ' ').trim() : '';
+    });
+    for (const want of ONE_LINE_WIDTHS) {
+      await toWidth(want);
+      await pointerAway(chat);
+      const laid = (r) => r && Math.abs(r.page - want) <= 3 && rowClean(r) && wordsWhole(r);
+      const one = (await until(async () => { const r = await chat.evaluate(readWords); return laid(r) && r.layout === 'row' ? r : null; }, 8000)) || await chat.evaluate(readWords);
+      check(!!one && laid(one) && one.layout === 'row',
+        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit, rather than some parts taking a line under it`,
+        one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room });
+      if (!PILL_WIDTHS.includes(want)) continue;
+      const high = await boxHigh();
+      await mapOf([{ key: 'subagent:cl-explorer', kind: 'subagent', id: 'cl-explorer', title: 'Explorer', dot: 'running', ended: false }]);
+      const words = await until(async () => { const w = await pillWords(); return /^1 agent$/.test(w) ? w : null; }, 5000);
+      const withPill = (await until(async () => { const r = await chat.evaluate(readWords); return words && laid(r) && r.layout === 'row' ? r : null; }, 5000)) || await chat.evaluate(readWords);
+      const highWith = await boxHigh();
+      check(!!words && !!withPill && laid(withPill) && withPill.layout === 'row' && Math.abs(highWith - high) <= 0.5,
+        `there the agent map's pill "1 agent" coming into the row keeps it on one line and the message box ${high}px high`,
+        { pill: words || await pillWords(), high, highWith, layout: withPill && withPill.layout, lines: withPill && withPill.lines, icons: withPill && withPill.icons });
+      if (withPill) console.log(`  note  editor tab ${withPill.page}px with the pill "${words}": ${withPill.layout}, lines ${JSON.stringify(withPill.lines)}, icons "${withPill.icons}", box ${high} -> ${highWith}`);
+      await mapOf([]);
+      await until(async () => (!(await pillWords()) ? true : null), 5000);
     }
     /* The share of the window in use, after the context ring as the official panel's meter shows it. */
     const used = viewOf(events, now);

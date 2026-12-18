@@ -58,9 +58,13 @@
  *                                           are the conversation's goal, its first message "/goal <the words>" as on
  *                                           Codex's page
  *
- * page(composer, { panel, post }) wraps a Codex page's part of src/host/codex-composer.js: the page says
+ * page(composer, { panel, post, waiting }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
  * 'codexEnter' { behavior, followUp } and 'codexPlace' { where: 'tab' | 'sidebar' }, where the page is, whose background it takes.
+ * A page in a tab whose conversation waits for its first message (`waiting()`) while Codex has no credentials and its
+ * provider takes an OpenAI sign-in shows the home page's sign-in page over it (media/codex-signin.js), as Codex's own
+ * page in a tab shows its sign-in page: it hears homeCodex { on, signIn } and the sign-in's states, and asks with
+ * homeSignIn as the home page does, until Codex is signed in.
  * followUp is 'queue' or 'steer', agentTower.chat.codex.followUpQueueMode as Codex's page reads it ('interrupt' is 'steer'),
  * by which the page names its send button while a turn runs; the page hears 'codexEnter' again when that setting changes.
  */
@@ -521,12 +525,44 @@ function createCodexCmds(deps) {
         const mine = signing && c && c.loginId && c.loginId === signing.loginId;
         if (mine) {
           signing = null;
-          if (c.success) homeSays({ type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: seenKinds() });
-          else homeSays(c.error ? failedState(c.error) : { type: 'homeSignInState', state: 'idle' });
-        } else if (c && c.success && !signing && deps.sidebar && typeof deps.sidebar.refreshHome === 'function') deps.sidebar.refreshHome();
+          if (c.success) signInSays({ type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: seenKinds() });
+          else signInSays(c.error ? failedState(c.error) : { type: 'homeSignInState', state: 'idle' });
+        } else if (c && c.success && !signing) {
+          if (deps.sidebar && typeof deps.sidebar.refreshHome === 'function') deps.sidebar.refreshHome();
+          for (const p of [...signInPages]) void signInAgain(p);
+        }
       });
       if (signSub && typeof signSub.dispose === 'function') subs.push(signSub);
     } catch (_) { signSub = null; }
+  }
+  /* The pages in tabs that show the sign-in page (page() below), each { post }: a sign-in's state goes to them as well
+     as to the home page. */
+  const signInPages = new Set();
+  const signInSays = (msg) => {
+    homeSays(msg);
+    for (const p of signInPages) { try { p.post(msg); } catch (_) { /* the page is gone */ } }
+  };
+  /* Whether Codex wants a sign-in now: false where that cannot be learnt. */
+  async function signInNeeded() {
+    const e = codexEngine();
+    if (!e || typeof e.signInState !== 'function') return false;
+    followAccount();
+    try { return (await e.signInState({})).needed === true; } catch (err) { log(`codex commands: whether Codex is signed in: ${(err && err.message) || err}`); return false; }
+  }
+  /* Page `p` in a tab shows the sign-in page while Codex wants a sign-in, and the conversation's page once it is
+     signed in. */
+  async function signInAgain(p) {
+    const needed = await signInNeeded();
+    if (needed) { signInPages.add(p); followSignIn(); } else signInPages.delete(p);
+    try { p.post({ type: 'homeCodex', on: true, signIn: needed }); } catch (_) { /* the page is gone */ }
+  }
+  /* A homeSignIn of the sign-in page in a tab: as the home page's (homeSignIn), its answer to that page; the sign-in
+     done and its step seen, the conversation's page; the device code's toast as the page's note. */
+  async function tabSignIn(p, m) {
+    if (m && m.how === 'refresh') { await signInAgain(p); return; }
+    const said = await homeSignIn(m);
+    if (!said) return;
+    try { p.post(said.type === 'homeToast' ? { type: 'note', text: String(said.text || '') } : said); } catch (_) { /* the page is gone */ }
   }
   /* Codex's account changed: once it wants a sign-in where it did not, as after Log out, the sidebar's empty view is
      drawn again while Codex is the agent of new conversations, so that it shows Codex's sign-in page, as Codex's page
@@ -879,7 +915,7 @@ function createCodexCmds(deps) {
      * part's messages first and let it go with the page; the composer part is returned, else this part on its own.
      * `panel` is the page's panel, the sidebar's when panel.inSidebar is true; `post(msg)` sends to the page.
      */
-    page(composer, { panel = null, post = () => {} } = {}) {
+    page(composer, { panel = null, post = () => {}, waiting = () => false } = {}) {
       const me = { post };
       pages.add(me);
       const inSidebar = () => !!panel && panel.inSidebar === true;
@@ -900,13 +936,21 @@ function createCodexCmds(deps) {
           if (msg && msg.type === 'codexCmdsReady') {
             tellEnter(me);
             try { post({ type: 'codexPlace', where: inSidebar() ? 'sidebar' : 'tab' }); } catch (_) { /* the page is gone */ }
+            let fresh = false;
+            try { fresh = !inSidebar() && waiting() === true; } catch (_) { fresh = false; }
+            if (fresh) void signInAgain(me);
             return true;
           }
           if (msg && msg.type === 'codexComposerFocus') { focus(msg.on === true); return true; }
+          if (msg && msg.type === 'homeSignIn') {
+            if (signInPages.has(me)) void tabSignIn(me, msg).catch((err) => log(`codex commands: the sign-in page in a tab: ${(err && err.message) || err}`));
+            return true;
+          }
           return inner && typeof inner.onMessage === 'function' ? inner.onMessage(msg) : false;
         },
         dispose() {
           pages.delete(me);
+          signInPages.delete(me);
           focus(false);
           if (viewSub) { try { viewSub.dispose(); } catch (_) { /* gone */ } }
           if (inner && typeof inner.dispose === 'function') inner.dispose();

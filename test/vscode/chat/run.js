@@ -324,6 +324,10 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
+    /* The context meter on every page, Codex pages too, which have none in a new setup as Codex's own page has none
+       (src/host/codex-settings-panel.js codexContextMeter): the steps read the row under the box with its ring.
+       cx-scope looks at a Codex page with neither setting set. */
+    'agentTower.chat.contextMeter': true,
     ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));
