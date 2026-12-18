@@ -48,7 +48,9 @@ async function run(t) {
     await ext('return api.test.retitleTabs(true);');
     const known = ((await tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
-    id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
+    /* The new tab, in front or not: another tab of a step before this one can come back to the front as it opens. */
+    id = await until(async () => { const x = ((await tabs()) || []).find((y) => !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
+    if (id && !((await tabs()) || []).some((y) => y.id === id && y.active)) await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
     let f = id ? await until(() => pageOf(id), 30000) : null;
     if (!check(!!f, 'views across the first reload: a new Claude Code conversation opens in a tab', { id })) return;
     const opened = ((await tabs()) || []).find((x) => x.id === id);
