@@ -39,7 +39,7 @@
  * scan read, and a worker's session record (sessions/<pid>.json), read again, must still be this machine's and give the
  * worker's session id and that start time as procStart. A detached command that leads a process group (setsid) is ended
  * with its group, any other with the processes under it: SIGTERM, then SIGKILL to what is still there GRACE_MS later. A
- * worker gets SIGTERM, its group when it leads one, as Claude Code Plus stops one. This process, its ancestors and its
+ * worker gets SIGTERM, its group when it leads one. This process, its ancestors and its
  * process group are never signalled. It counts as stopped once the process is gone, read again for up to STOP_WAIT_MS.
  *
  * Off Linux only workers are listed (left-running.js namedSnapshot()). On macOS one is stopped the same way, its start

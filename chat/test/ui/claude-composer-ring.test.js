@@ -8,7 +8,7 @@
  * chat.js applyHead), drawn as the Claude Code panel's new look draws its ring: strokes of 1.75px on a circle 6/16 of a
  * mark's size across, the track the text colour at 16%, the share in use in the panel's working mark from the top, at
  * least 6 hundredths of the circle once anything is used and flat at its ends, the error red once the window is full;
- * in high contrast a 0.75px track in the contrast border. A Codex page keeps the ring Codex Plus draws.
+ * in high contrast a 0.75px track in the contrast border. A Codex page keeps its own ring.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

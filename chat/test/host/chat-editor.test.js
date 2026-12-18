@@ -395,13 +395,13 @@ test("an elsewhere error with no where of its own, worded as the engines' router
   assert.strictEqual(whereOf('This conversation is open in another Codex process'), '', 'any other wording names nothing');
   const s = heldSetup({ error: { retryable: true, engine: 'codex' } });
   s.held.error = null;
-  const routed = Object.assign(new Error('This conversation is open in Codex Plus. Close it there to continue it here.'), { code: 'elsewhere' });
+  const routed = Object.assign(new Error('This conversation is open in Codex\'s panel in another editor window. Close it there to continue it here.'), { code: 'elsewhere' });
   const manager = s.provider.deps.manager;
   const open0 = manager.open.bind(manager);
   manager.open = async (id) => { const r = await open0(id); return r.ok ? { ok: false, pid: 0, error: routed.message, code: 'elsewhere' } : r; };
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
-  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in Codex Plus. This tab opens it here once it is closed there.', retry: true, busy: false });
+  assert.deepStrictEqual(s.views[0].banners[0], { text: 'Open in Codex\'s panel in another editor window. This tab opens it here once it is closed there.', retry: true, busy: false });
 });
 
 test("picking a conversation again opens it again in a tab that shows only why it did not open", async () => {

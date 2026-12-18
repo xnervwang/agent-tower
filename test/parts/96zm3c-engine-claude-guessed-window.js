@@ -7,7 +7,7 @@
  * The share over a Claude Code page's calls in a conversation's first turn, when the model list gives the window
  * Claude Code's list gives a model it knows no window of (200,000) and the model's own is a million: the calls wait
  * for the window the program reports (chat/src/ui/view-model.js callWindow, the turn's windowGuessed) and then have
- * their share of it, as Claude Code Plus writes no share without a window. A turn after one that reported its window
+ * their share of it; no share is written without a window. A turn after one that reported its window
  * counts in it at once; an OpenCode page counts in its list's window. With made-up ids.
  */
 const path = require('path');

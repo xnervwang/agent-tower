@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for the parts of a Codex conversation's page that the shared page draws as Codex Plus or Codex's own page
- * does: keys on an approval card, a form's fields and the sentences that say what is wrong with them.
+ * Tests for the parts of a Codex conversation's page that the shared page draws: keys on an approval card, a form's
+ * fields and the sentences that say what is wrong with them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -63,7 +63,7 @@ test('a Codex conversation takes no /compact while a turn runs: the note says so
   assert.match(PAGE, /if \(AGENT === 'Codex' && head && head\.status !== 'idle' && \/\^\\\/compact\(\\s\|\$\)\/\.test\(text\.trim\(\)\)\) \{\n\s*closeMenu\(\);\n\s*showNote\('Compact is disabled while a chat is in progress'\);\n\s*return;/);
 });
 
-test('a Codex conversation\'s ring: Codex Plus\'s label, no warning colour, an outline from 80% of the window, 1px out with corners of 4px', () => {
+test('a Codex conversation\'s ring: its label, no warning colour, an outline from 80% of the window, 1px out with corners of 4px', () => {
   assert.match(PAGE, /`Context: \$\{pct\}% of the window in use\.\$\{caps\.compact === true \? ' Click to compact this conversation now\.' : ''\}`/);
   /* Only the other pages' ring changes colour, once the window is full, as the Claude Code panel's new look draws its ring. */
   assert.match(PAGE, /ring\.classList\.toggle\('full', AGENT !== 'Codex' && pct != null && Math\.round\(pct\) >= 100\);/);

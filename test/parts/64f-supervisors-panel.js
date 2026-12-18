@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The Supervisor panel (src/supervisors/view.js), drawn as Claude Code Plus draws its own: the heading "Managed by
+ * The Supervisor panel (src/supervisors/view.js): the heading "Managed by
  * <title>: N, M not open, K observed" with the switches and their hovers; only the open conversations listed, grouped by
  * the VS Code window that shows them, the window of the conversation in front first, then by agent, each group with a
  * box that ticks it whole and its count; a ticked row with its plan's doing row and questions for the user, Lead or
@@ -63,7 +63,7 @@ module.exports = async ({ eq, tmp, root }) => {
   'the heading names the supervisor with its crown and counts the list, how many are not open with why that still counts; a line unticks them');
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
     /title="Ticks every conversation that starts from now on, except supervisors\. Conversations open now keep their ticks\."><input type="checkbox" data-switch="new">/.test(h0)], [true, true],
-  'the two switches have Claude Code Plus\'s hovers');
+  'the two switches have their hovers');
 
   /* ── Agents in a fixed order ── */
   {
@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /<span class="doing">Port the lexer<\/span><span class="questions">1 question for you<\/span>/.test(h2),
     /<span class="role observer" data-why="Led by &quot;Other supervisor&quot;; this supervisor only observes it and does not act on it">Observer<\/span>/.test(h2),
     /<span class="take" data-why="Makes this supervisor its lead once you confirm; &quot;Other supervisor&quot; then observes it"><button data-lead="codex:A2">Lead it from here<\/button><\/span>/.test(h2),
-    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'its words and hovers are Claude Code Plus\'s');
+    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here with their hovers, and the count of the observed');
   eq(/<span class="eyes"[^>]*>.*<span class="pophead">Also managed by 1 other supervisor<\/span><span class="poplead"><a href="#" data-open="codex:O2">Other supervisor<\/a><span class="tag">lead<\/span><\/span>/.test(h2), true,
     'the eye lists the other supervisors, the lead first and marked, each a link');
   const pending = view.model(svc({ 'codex:S1': sup(['codex:A2']), 'codex:O2': sup(['codex:A2']) }, { 'codex:A2': { lead: 'codex:O2', term: 1, pending: { to: 'codex:S1', at: NOW } } }), front, { windows });
@@ -207,7 +207,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([said.length, said[0], said[1][0], said[1][1].replace(stamp, ''), stamp.test(said[1][1])],
     [2, ['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
       'info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.', true],
-  'Lead it from here asks in Claude Code Plus\'s words, and says when the lead hands it over first, with the time before it as other notices have');
+  'Lead it from here asks before the lead changes, and says when the lead hands it over first, with the time before it as other notices have');
   said.length = 0;
   acting.panel.tick = async () => ({ outcome: 'full', reason: 'this list is full' });
   await panel.act({ type: 'tick', key: 'codex:A1', on: true });
@@ -230,5 +230,5 @@ module.exports = async ({ eq, tmp, root }) => {
     /background:var\(--vscode-editorHoverWidget-background/.test(page), /border:1px solid var\(--vscode-editorHoverWidget-border/.test(page),
     /closest\('\[data-why\]'\)[\s\S]*tips\.show\(t, t\.dataset\.why\)/.test(page), /const apply = \(html\) => \{ away\(\);/.test(page)],
   [true, true, true, true, true, true],
-  'an explanation on data-why shows in a box the page draws in VS Code\'s hover colours, as Claude Code Plus\'s panel shows it, and a new list takes it away');
+  'an explanation on data-why shows in a box the page draws in VS Code\'s hover colours, and a new list takes it away');
 };

@@ -11,8 +11,8 @@
  * Codex's own page takes a block's code. An image a reply names by a relative path, which the page does not read: on a
  * Claude Code page, as the panel's new look draws one, an image file is a link that opens it, "[Image: <alt or file
  * name>]" with no hover, and any other path is no link, "[Image: <alt>]" or "[Image]" with the hover "Image blocked:
- * <path>"; on the other pages a link that opens the file, its words with its path as the hover, as OpenCode Agent Plus
- * has it. Only an image at a web address says web images are not loaded here.
+ * <path>"; on the other pages a link that opens the file, its words with its path as the hover.
+ * Only an image at a web address says web images are not loaded here.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

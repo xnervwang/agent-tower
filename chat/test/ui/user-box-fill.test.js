@@ -6,7 +6,7 @@
 /*
  * Tests for chat.css's box around your messages on every agent's page. Its fill is the one the Claude Code panel's new
  * look gives a message (10% of the panel's text colour over the page, 7% in a light theme, none in a high contrast
- * one), laid under Claude Code Plus's blue (18% of it, 12% in a light theme, none in a high contrast one). The words
+ * one), laid under a blue (18% of it, 12% in a light theme, none in a high contrast one). The words
  * have 7px of room above and below them, 11px after them, and 8px after the bar.
  */
 const test = require('node:test');
@@ -23,7 +23,7 @@ const block = (head, from = 0) => {
 const FILL = 'body .msg.user, body #pinned';
 const fillAt = () => CSS.indexOf(`${FILL} {\n`);
 
-test('your messages lie on the panel\'s fill under Claude Code Plus\'s blue', () => {
+test('your messages lie on the panel\'s fill under a blue', () => {
   assert.ok(fillAt() > 0);
   const dark = block(FILL);
   assert.match(dark, /--own-fill: color-mix\(in srgb, oklab\(from var\(--vscode-foreground\) max\(l, clamp\(0, \(l - 0\.45\) \* 1000, 0\.79\)\) a b\) 10%, var\(--page-bg\)\);/);

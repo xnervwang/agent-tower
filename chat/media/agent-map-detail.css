@@ -137,7 +137,7 @@
    of 8px for the scroll bar (drawn by these rules, which a scroll bar colour set on the page would turn off), and 16px
    into its foot. It is on the raised surface of a dialog inside its edge, the text colour at 16% (the contrast border
    in a high contrast theme), with the shadow of a dialog under it; its title in the strong ink; × and the back button
-   in the dialog's quiet ink, in the text colour under the pointer. A Codex page keeps the map Codex Plus draws
+   in the dialog's quiet ink, in the text colour under the pointer. A Codex page keeps its own map
    (chat.css). */
 body:not([data-agent="Codex"]) #background > .bg-list {
   --map-top: 8px;

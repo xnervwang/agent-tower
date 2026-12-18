@@ -11,7 +11,7 @@
    find bar and the box of a program that quit; the rows, the replies, the pinned message and the find bar end as far
    from the page's right side as the message box does, the log's scrollbar (--sb, chat.js) counted in that margin as
    the panel counts its own. While the rail can show (agentTower.chat.conversationNavigation) the right side keeps at
-   least the rail's room: 35px beside the scrollbar, as Claude Code Plus keeps beside the panel's for its own rail, so
+   least the rail's room: 35px beside the scrollbar, so
    that no line runs under the rail in a narrow page; in a page wider than the column by 70px and twice the scrollbar
    the margin is wider than that. An open request is as wide as the message box: wider than the log's column by what
    the rail's room takes past the margin. */

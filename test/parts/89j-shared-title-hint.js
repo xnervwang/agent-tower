@@ -27,7 +27,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const hooks = path.join(tmp(`hint-hooks-${agent}`), 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    /* Claude Code Plus ships the supervisor scripts beside the hooks; Codex Plus does not. */
+    /* Claude Code's part ships the supervisor scripts beside the hooks; the other agents' part here has only its plan_agent.py. */
     if (agent === 'claude') for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
     else fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
     const turn = agent === 'claude' ? 'prompt_id' : 'turn_id';
@@ -142,7 +142,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.writeFileSync(file, JSON.stringify({ nodes: rows().concat([{ title: 'Port the parser', state: 'todo' }]) }));
     return run();
   };
-  const led = grows('led', { lead: { sourceId: 'claude-code-plus', sessionId: LEAD, title: 'Lead', open: true } });
+  const led = grows('led', { lead: { sourceId: 'claude-code', sessionId: LEAD, title: 'Lead', open: true } });
   const watched = grows('watched', { lead: null });
   const alone = grows('alone', null);
   eq([/work plan/.test(led), HINT.test(led), HINT.test(watched), HINT.test(alone)], [true, false, true, true],
