@@ -225,7 +225,8 @@ test('a copy left registered by an extension no longer installed is disabled, th
   assert.ok(fs.existsSync(path.join(cw.planDir(t.config), 'config.json')), 'the hooks get their settings');
   const notices = t.control.state.said.filter((s) => s.message.includes(stray));
   assert.equal(notices.length, 1);
-  assert.match(notices[0].message, /no installed extension keeps up to date\. It is disabled, and Agent Tower's work plan plugin is loaded instead/);
+  assert.match(notices[0].message, /disabled agent-work-plan@left-market in Claude Code, since no installed extension keeps that work plan plugin up to date\. Claude Code conversations started from now on load Agent Tower's instead/);
+  assert.deepEqual(notices[0].buttons, ['OK'], 'with a button, so that VS Code shows it whole');
   await t.plan.sync();
   assert.equal(t.control.state.said.filter((s) => s.message.includes(stray)).length, 1, 'told once');
   t.plan.dispose();
