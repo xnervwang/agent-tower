@@ -22,7 +22,7 @@
  * environment of the window that configured last.
  *
  * Claude Code's and Codex's own settings (claudeSettings, codexSettings) are kept for each window the same way: what a
- * conversation does reads those of the window whose environment it runs with, so a workspace's value of a window
+ * conversation does reads the settings of the window whose environment it runs with, so a workspace's value of a window
  * setting, or the window's own name, applies only to work that runs with that window. A window that configures again
  * carries its earlier environment along (update's `previous`), so a program started before reads that window's newer
  * values. Outside a conversation's work, as for a wake-up, they come from the same window as ctx.env does then.

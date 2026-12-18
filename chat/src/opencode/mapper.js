@@ -303,8 +303,7 @@ function retryReason(pe, e) {
   return '';
 }
 
-/* AgentEvent retry from the value of _meta["opencode/retry"]: { attempt, nextRetryAt, error: { type, message, status } },
-   with the `reason` retryReason() gives, or else the error message as `cause`. */
+/* AgentEvent retry from _meta["opencode/retry"]: { attempt, nextRetryAt, error: { type, message, status } }. */
 function retryEvent(r, at) {
   if (!r || typeof r !== 'object') return { type: 'retry', attempt: 0, at };
   const e = r.error;
