@@ -27,9 +27,10 @@
  * The mode menu of the same pages, as the panel's mode menu: it opens with the keys left on the mode button, and Down,
  * Up, Home and End move them on to a row, which takes the focus, and so does Tab from the button, to the first row.
  *
- * modeStep(key, at, count)    the place among `count` rows that Down, Up, Home or End takes the keys to from the row
- *                             at place `at` (-1 for none), or undefined for any other key
- * modeTarget(e, how)          the row a press `e` on the mode button or on a row of its menu moves the keys to, or null
+ * modeStep(key, at, count)    the index among `count` rows that Down, Up, Home or End moves the keys to from row `at`
+ *                             (-1 for none), or undefined for any other key
+ * modeTarget(e, how)          the row that key press `e` on the mode button or on a row of its menu moves the keys to,
+ *                             or null
  */
 (function (root, factory) {
   const api = factory();
@@ -130,7 +131,6 @@
     watchPointer({ doc, menu, area });
   }
 
-  /* Down to the next row and Up to the one before, round at the ends; Home to the first and End to the last. */
   function modeStep(key, at, count) {
     if (!(count > 0)) return undefined;
     switch (key) {

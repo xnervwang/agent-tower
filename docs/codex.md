@@ -322,7 +322,7 @@ In a git repository or a project folder, type `/review` and choose **Review unco
 
 ![The /review menu: Review uncommitted changes, and the branch main under Review against a base branch.](../images/shots/codex-review.png)
 
-Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation, unless a turn is running there; then the review starts in a new conversation, as with `detached`. Set it to `detached` to have `/review` always start a new conversation in its own tab; the conversation where you typed `/review` then shows nothing about the review. In either mode, the `Code review` row shows the findings in the log of the conversation where the review runs.
+Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation, unless a turn is running there; then the review starts in a new conversation. With `detached`, `/review` always starts a new conversation in its own tab, and the conversation where you typed `/review` shows nothing about the review. To read the findings, look for the `Code review` row in the log of the conversation where the review runs.
 
 ## Skills, plugins and AGENTS.md
 
@@ -520,7 +520,7 @@ Agent Tower skips `codexPlus.enabled`, `loadRestoredTabs` and `manageCodexUpdate
 
 ### What the conversation list brings over
 
-Your archived, grouped and pinned conversations come over, except where you already changed that conversation in Agent Tower's list or in the Agent Plus list it shares: an archive, group, pin or colour you set or cleared there stays as you left it. Whether your title colours come over depends on which Codex Plus release set them and whether you use a remote window.
+Your archived, grouped and pinned conversations come over, but the import keeps any changes you've made to those settings or to title colours in Agent Tower's list or the Agent Plus list it shares. Whether your title colours come over depends on which Codex Plus release set them and whether you use a remote window.
 
 The first time the Conversations sidebar lists a project, it imports that project's list from Codex. It keeps your archived conversations and the time each was archived. Codex's sections become groups in the same order. Conversations in Codex's `Pinned` section or with its pin mark stay pinned.
 

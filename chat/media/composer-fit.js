@@ -15,26 +15,22 @@
  *   menu       the / button goes up too, the information, history, Focus view, sound and sub-agent buttons with it
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
- *   pills      on a Claude Code page, the agent map's pill goes up after the model's name where the model's line has
- *              room for the pill though not for 8em
+ *   pills      on a Claude Code page, as agents-up, where the model's line has room for the pill though not for 8em
  *
- * After each step the row is read again and the next step is picked from what it reads then, as the panel does: the
+ * After each step the row is measured again and the next step is picked from that measurement, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
- * where it is itself wider than that room; then, while
- * the send button is off its line or the mode's words are cut, the cache's minutes go first; then the agent map's pill,
- * still on the buttons' line, where it takes no less room than the mode lacks and the ring and the watch take less:
- * up where the model's line has room for it, or without the words after its count where that alone makes the room;
- * then the ring and the
- * watch where the model's line has room for them, or the pill's last word where leaving it out would make that room
- * (not while the agent map's pill is on the buttons' line); else the agent map's pill gives up the words after its
- * count, or goes up where the model's line has room for it and the mode would not lose too much of its words with it
- * there; the ring and the watch, or the agent map's pill, go up even so where the mode would lose too much of its
- * words. Where none of that applies,
- * the / button and its neighbours go up while the send button is off its line or the mode is cut by more than it
- * shows, and else the pill's last word goes where the pill is cut. What has no room on the model's line goes on a line
- * over it (chat.css draws the lines from the bottom). It stops at the first pick already taken.
- * #tools's data-lowered lists the steps taken, which chat.css draws; they are worked out again from none whenever the
- * box's width or the row's parts change.
+ * where it is itself wider than that room; then, while the send button is off its line or the mode's words are cut, the
+ * cache's minutes go first; then the agent map's pill, still on the buttons' line, where it takes at least the room the
+ * mode lacks and the ring and the watch take less than that: up where the model's line has room for it, or without the
+ * words after its count where that alone makes the room; then the ring and the watch where the model's line has room
+ * for them, or the pill's last word where leaving it out would make that room (not while the agent map's pill is on the
+ * buttons' line); else the agent map's pill gives up the words after its count, or goes up where the model's line has
+ * room for it and the mode would not lose too much of its words with it there; the ring and the watch, or the agent
+ * map's pill, go up even so where the mode would lose too much of its words. Where none of that applies, the / button
+ * and its neighbours go up while the send button is off its line or the mode is cut by more than it shows, and else the
+ * pill's last word goes where the pill is cut. What has no room on the model's line goes on a line over it (chat.css
+ * draws the lines from the bottom). It stops at the first pick already taken. #tools's data-lowered lists the steps
+ * taken, which chat.css draws; they are worked out again from none whenever the box's width or the row's parts change.
  *
  * On a Codex page the agent map's pill ("goal paused") goes up to the model's line last, once the steps are taken, where
  * that line has room left for it whole, as Codex's composer footer keeps the pill on a line with its other parts rather
@@ -50,15 +46,16 @@
  *
  * A wider box's row, on a Claude Code or OpenCode page, is fitted as the panel's new look picks its footer's fit stage:
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
- * the selection's pill without its mark and its last word, and cut short down to its least width), and where even
- * that does not fit, taking the squeezes the row has one at a time (data-squeeze): the warm cache's watch without its
- * mark, the agent map's pill without the words after its count, then the watch without its minutes, the pill cut short
- * down to its least width again before each next one, as the panel counts its chip at its least width at fit stage 1; else the narrow box's lines (#composer data-fit="lines", to which
- * chat.css's rules for the narrow box answer too), with the steps above. Each is read from stage 0, with no mark, each
- * time. The parts fit where none of them but the squeezed pill is cut short and the last ends inside the row, to the
- * fraction of a pixel. A file's pill, unlike a selection's, fits only with its name whole: a row that would cut it short
- * to stay squeezed onto one line goes on to the next squeeze, and to the narrow box's lines, where the pill has a line
- * of its own (chat.css). A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
+ * the selection's pill without its mark and its last word, and cut short down to its least width), and where even that
+ * does not fit, taking the squeezes the row has one at a time (data-squeeze): the warm cache's watch without its mark,
+ * the agent map's pill without the words after its count, then the watch without its minutes, the pill cut short down
+ * to its least width again before each next one, as the panel counts its chip at its least width at fit stage 1; else
+ * the narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with
+ * the steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them but the
+ * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A file's pill, unlike a
+ * selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto one line goes on to
+ * the next squeeze, and to the narrow box's lines, where the pill has a line of its own (chat.css). A Codex page keeps
+ * Codex's footer and is never marked (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -88,8 +85,8 @@
     }
     const cut = m.off ? Infinity : m.modeCut;
     const fits = (w) => w > 0 && w <= m.room;
-    /* The mode loses too much of its words to stay as it is, once `w` more pixels are its: (cut - w + font size) x 3 >
-       shown + w - font size. */
+    /* The mode loses too much of its words to stay as it is, once it is given `w` more pixels: (cut - w + font size) x
+       3 > shown + w - font size. */
     const losesMuch = (w = 0) => m.off || (m.modeCut > w && (m.modeCut - w + m.font) * 3 > m.modeShown + w - m.font);
     let pick = null;
     if (cut > 0) {
@@ -120,8 +117,8 @@
     return taken;
   }
 
-  /* The squeezes of a row wider than the narrow box, in the panel's order: the agent map's pill gives up the words
-     after its count ('agents', claude-map-look.css) after the watch's mark and before its minutes. */
+  /* The squeezes of a row wider than the narrow box, in the panel's order: the watch's mark, then the agent map's
+     pill's words after its count ('agents', claude-map-look.css), then the watch's minutes. */
   const SQUEEZES = Object.freeze(['clock', 'agents', 'countdown']);
 
   /*
@@ -210,13 +207,13 @@
     }
     return most;
   }
-  /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but a selection's pill at
-     stage 1, which is cut short there down to its least width, its × out of sight once it has no room (the panel counts
-     its chip at that width at fit stage 1), not a file's, whose name is kept whole; and the last of them, with its
-     margin, ending inside the row's padding, by its
-     real edge rather than a whole pixel of slack. The page is laid out in 64ths of a device pixel and the row's
-     padding is read as it is set, so the edge is allowed two of them: in a window zoomed out, as on a macOS runner,
-     5px of padding is laid out as 4.995px, and a send button flush with it would read 0.005px past it. */
+  /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, except a selection's
+     pill at stage 1, which is cut short there down to its least width with its × out of sight once it has no room (the
+     panel counts its chip at that width at fit stage 1); a file's pill keeps its name whole. The last of them, with its
+     margin, must end inside the row's padding, by its real edge rather than a whole pixel of slack. The page is laid
+     out in 64ths of a device pixel and the row's padding is read as it is set, so the edge is allowed two of them: in a
+     window zoomed out, as on a macOS runner, 5px of padding is laid out as 4.995px, and a send button flush with it
+     would read 0.005px past it. */
   const GRAIN = 2 / 64;
   function lineFits(stage) {
     const s = getComputedStyle(tools);
@@ -234,8 +231,8 @@
     return end <= edge + GRAIN / (window.devicePixelRatio || 1);
   }
   const warmClock = () => shown(tools.querySelector('.cl-cache[data-cache-window="warm"]'));
-  /* Whether the row has squeeze `s` to take: the warm watch for 'clock' and 'countdown', the words after the agent
-     map pill's count for 'agents' (chat.js paintMap). */
+  /* Whether squeeze `s` applies to the row: the warm watch for 'clock' and 'countdown', the words after the agent map
+     pill's count for 'agents' (chat.js paintMap). */
   const hasSqueeze = (s) => (s === 'agents' ? [...tools.querySelectorAll('#background:not(.solo) > summary [data-pill-rest]')].some((e) => !!e.textContent && shown(e.closest('#background'))) : warmClock());
 
   function look(steps) {
@@ -253,8 +250,8 @@
     const select = tools.querySelector('.send-group .mode-pick select');
     let modeCut = 0, modeShown = 0, font = 0;
     if (shown(select) && select.selectedIndex >= 0) {
-      /* In plan mode on a Claude Code page the words keep the room of "Auto" (claude-mode-pill.css, claude-mode-hold.js),
-         and the panel counts what is cut of them from that room, as its words hold it. */
+      /* In plan mode on a Claude Code page the words keep the room of "Auto" (claude-mode-pill.css,
+         claude-mode-hold.js), and what is cut of them is counted from that room, as the panel counts it. */
       const hold = document.body.dataset.agent === 'Claude Code' && document.body.dataset.clMode === 'plan' && window.ClaudeModeHold
         ? wordsWidth(select, window.ClaudeModeHold.HOLD) : 0;
       const need = Math.max(wordsWidth(select, select.options[select.selectedIndex].text), hold);
@@ -292,14 +289,15 @@
       roomNoWord = edge - end + giveNoWord;
       free = edge - end;
     }
-    /* The agent map's pill of a Claude Code page, on the buttons' line until it goes up. */
+    /* On a Claude Code page, the agent map's pill, on the buttons' line until it goes up. */
     const bg = document.body.dataset.agent === 'Claude Code' ? document.getElementById('background') : null;
     const pillShown = !!bg && shown(bg) && !bg.classList.contains('solo');
     const agents = pillShown && !steps.includes('agents-up') && !steps.includes('pills') ? takes(bg) : 0;
     const em8 = pillShown ? 8 * px(getComputedStyle(bg).fontSize) : 0;
     const restWords = pillShown ? [...bg.querySelectorAll(':scope > summary [data-pill-rest]')].filter((e) => !!e.textContent) : [];
     const rest = !steps.includes('agents') && restWords.length > 0;
-    /* What the words after the count take, as the panel counts its pill's: their width and margins and 2px. */
+    /* The room the words after the count take, counted as the panel counts its pill's: their width and margins plus
+       2px. */
     const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
     return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth };
   }
@@ -369,7 +367,7 @@
       set(F.lower(look));
     }
   }
-  /* The row fitted from a row with the pill off the model's line, then, on a Codex page in the narrow box, the pill up
+  /* Fits the row starting with the pill off the model's line, then, on a Codex page in the narrow box, raises the pill
      where that line has room for it. */
   function fitRow() {
     const box = !!map && narrow();

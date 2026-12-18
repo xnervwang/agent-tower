@@ -2491,21 +2491,22 @@ function start(context, log, gate, channel, core) {
      conversation as a chat page does, in the sidebar for the sidebar's page. */
   const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });
   subs.push(history);
-  /* The sidebar's empty view as a new conversation's page, as Claude Code's panel has its sidebar, while New Conversation
-     starts Claude Code or Codex. A Claude Code one is made with no program, which Claude Code's engine starts with the
-     first message, and its page waits for the user before starting it (ChatPanel waitToStart). A Codex one is made with
-     no thread (the engine's createSession opts.standby), as Codex's thread/start takes no id of ours and runs the MCP
-     servers of config.toml for each thread it starts: its first message starts a conversation of its own, which takes the
-     view (startFromStandby). key() names the agent, model and folder it starts with, and for Claude Code the mode the
-     window's setting starts new conversations in (claude.initialPermissionMode, not the mode used last, which a pick on
-     the view's own page changes), so that one made with other choices is not shown again, as the Claude Code panel's
-     new conversation follows that setting; '' while the view draws its home page instead, OpenCode's, as OpenCode makes
-     a conversation only by starting its program and lists it from then on. start(kept) resolves { id, key, at,
-     startsAnew?, picks? }: for Claude Code `kept` itself while it was made with the choices of now and the engine still
-     keeps it as made (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one let go of has nothing to
-     open again, which while `kept` was made with the choices of now takes over what was picked on its page and the
-     draft left in its box (codexStandby), as a Claude Code one has them after a reload; null when none starts, and for
-     Codex while it wants a sign-in, for the home page, which is Codex's sign-in page then. */
+  /* The sidebar's empty view as a new conversation's page, as Claude Code's panel has its sidebar, while New
+     Conversation starts Claude Code or Codex. A Claude Code one is made with no program, which Claude Code's engine
+     starts with the first message, and its page waits for the user before starting it (ChatPanel waitToStart). A Codex
+     one is made with no thread (the engine's createSession opts.standby), as Codex's thread/start takes no id of ours
+     and runs the MCP servers of config.toml for each thread it starts: its first message starts a conversation of its
+     own, which takes the view (startFromStandby). key() names the agent, model and folder it starts with, and for
+     Claude Code the mode the window's setting starts new conversations in (claude.initialPermissionMode, not the mode
+     used last, which a pick on the view's own page changes), so that one made with other choices is not shown again, as
+     the Claude Code panel's new conversation follows that setting; '' while the view draws its home page instead,
+     OpenCode's, as OpenCode makes a conversation only by starting its program and lists it from then on. start(kept)
+     resolves { id, key, at, startsAnew?, picks? }: for Claude Code `kept` itself while it was made with the current
+     choices and the engine still keeps it as made (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one
+     let go of has nothing to open again, which while `kept` was made with the current choices takes over what was
+     picked on its page and the draft left in its box (codexStandby), as a Claude Code one has them after a reload; null
+     when none starts, and for Codex while it needs a sign-in, so that the view shows its home page, which is then
+     Codex's sign-in page. */
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
   const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
@@ -3914,8 +3915,9 @@ function start(context, log, gate, channel, core) {
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
-      /* The mode a Claude Code conversation started last time remembers (''), or with `mode` that mode to remember ('' to
-         forget it), so that a step can start from what the window would have with nothing chosen before it. */
+      /* The mode remembered from the last Claude Code conversation started ('' for none); with `mode`, remembers that
+         mode instead ('' to forget it), so that a test step can start from the state a window has when nothing was
+         chosen before it. */
       claudeLastMode: (mode) => (mode === undefined ? String(context.globalState.get(CLAUDE_MEMO.lastMode) || '') : Promise.resolve(context.globalState.update(CLAUDE_MEMO.lastMode, mode || undefined)).then(() => true)),
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
