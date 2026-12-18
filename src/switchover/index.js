@@ -16,7 +16,11 @@
  * kept in the record, so no window asks again; closing the notice without a pick leaves it to the next window. The old
  * extensions are known by their ids alone (old-extensions.js), and Keep Them for Now covers each at the version it was
  * picked for: a later release, such as the last one that only undoes what the earlier ones changed, is warned about
- * once more by old-extensions.js.
+ * once more by old-extensions.js. With none of them left to ask about, a notice of its own says what came over and where
+ * the backup is, once on this machine (tellMoved). Either says how many key bindings of Agent Plus's commands the gather
+ * renamed (gather.js gatherKeys); a machine whose switch was done before that step existed has it done once on its own,
+ * and says so in a notice; a remote window says once that the key bindings of the computer it is shown on are out of
+ * reach (tellLocalKeys).
  *
  * remote.SSH.defaultExtensions is an application setting of Remote - SSH, which runs where the window is shown. Written
  * with ConfigurationTarget.Global it goes into the user settings there, also from a remote window, whose extension host
@@ -135,6 +139,18 @@ function movedText(counts = {}) {
   return nameList(parts);
 }
 
+/* What a gather's `counts.keys` says it changed in the key bindings: '' for none. */
+const keysText = (counts = {}) => {
+  const n = Number.isFinite(counts.keys) && counts.keys > 0 ? counts.keys : 0;
+  return n ? ` It also changed ${plural(n, 'keyboard shortcut')} in keybindings.json from Agent Plus's commands to Agent Tower's.` : '';
+};
+/* What the window says when only the key bindings were renamed (run.js keysAlone): `counts` and `stamp` as a gather's. */
+const keysAloneText = ({ counts, stamp, home = '~' }) => `Agent Tower changed ${plural(counts.keys, 'keyboard shortcut')} in keybindings.json from Agent Plus's `
+  + `commands to Agent Tower's. A copy of the file as it was is in ${path.join(home, '.agent-tower-migration', stamp)}.`;
+/* What a remote window says about the key bindings of the computer it is shown on. */
+const LOCAL_KEYS = 'Agent Tower runs on the remote machine in this window, so it cannot change the keyboard shortcuts of the computer you are using. '
+  + 'If you set any there for Agent Plus commands, run Preferences: Open Keyboard Shortcuts (JSON) and replace agentPlus. with agentTower. in them.';
+
 /* remote.SSH.defaultExtensions in the user settings with the old ids replaced by Agent Tower's, once: { list, old, next },
    `next` null when it lists none of them. */
 function sshDefaults(vscode) {
@@ -182,11 +198,12 @@ function opensIn(list) {
 }
 
 /* The notice's text and buttons for the old extensions installed (`list`, old-extensions found()), what came over
-   (`counts`), the backup's `stamp`, the Remote - SSH setting `ssh` and whether the uninstall syncs. */
+   (`counts`), the backup's `stamp`, the Remote - SSH setting `ssh` and whether the uninstall syncs. With neither old
+   extensions nor the setting to ask about, only what came over, with no buttons. */
 function wording({ list, counts, stamp, ssh, syncs, home = '~' }) {
   const moved = movedText(counts);
   const where = stamp ? ` A backup of everything as it was is in ${path.join(home, '.agent-tower-migration', stamp)}.` : '';
-  const head = moved ? `Agent Tower has copied over what the extensions it replaces kept on this machine: ${moved}.${where}` : '';
+  const head = moved ? `Agent Tower has copied over what the extensions it replaces kept on this machine: ${moved}.${keysText(counts)}${where}` : '';
   const single = list.length === 1;
   const sshIds = ssh && ssh.next ? ssh.old : [];
   if (list.length) {
@@ -199,6 +216,7 @@ function wording({ list, counts, stamp, ssh, syncs, home = '~' }) {
     if (sshIds.length) parts.push(`Uninstalling also puts Agent Tower in ${single ? 'its' : 'their'} place in ${SSH_SETTING}.`);
     return { message: parts.filter(Boolean).join(' '), go: single ? 'Uninstall It' : 'Uninstall Them', keep: single ? 'Keep It for Now' : 'Keep Them for Now', warn: true };
   }
+  if (!sshIds.length) return { message: head, go: '', keep: '', warn: false };
   const one = sshIds.length === 1;
   const parts = [head, `${SSH_SETTING} lists ${nameList(sshIds)}, so Remote - SSH installs ${one ? 'it' : 'them'} on every remote it connects to.`];
   return { message: parts.filter(Boolean).join(' '), go: 'Use Agent Tower There', keep: one ? 'Leave It' : 'Leave Them', warn: false };
@@ -218,9 +236,10 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
 
   async function gatherOnce() {
     const st = record.read(home);
-    if (st.done) return { outcome: 'done' };
-    if (!mayHaveOld({ home, env, storage })) {
-      try { record.update((d) => { d.done = d.done || new Date().toISOString(); }, home); } catch (e) { say(`switchover record: ${(e && e.message) || e}`); }
+    /* A record done before the key bindings step existed has that step run once (run.js keysAlone). */
+    if (st.done && st.keys) return { outcome: 'done' };
+    if (!st.done && !mayHaveOld({ home, env, storage })) {
+      try { record.update((d) => { const now = new Date().toISOString(); d.done = d.done || now; d.keys = d.keys || now; }, home); } catch (e) { say(`switchover record: ${(e && e.message) || e}`); }
       return { outcome: 'none' };
     }
     const installed = oldExtensions.found(vscode.extensions.all).map((x) => x.id);
@@ -251,6 +270,13 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
    * the question is answered on this machine, a window of another profile does not warn about the extensions kept.
    */
   async function ask(result) {
+    if (result && result.outcome === 'keys') {
+      if (result.counts && result.counts.keys > 0) {
+        say(`switchover: ${result.counts.keys} key binding(s) of Agent Plus's commands renamed`);
+        Promise.resolve(noticeTime.info(vscode, keysAloneText({ counts: result.counts, stamp: result.stamp, home }))).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+      }
+      return 'keys';
+    }
     if (result && result.outcome === 'blocked') await lockGone();
     const st = record.read(home);
     if (st.answer) {
@@ -264,11 +290,11 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (!last) return 'nothing';
     const list = oldExtensions.found(vscode.extensions.all);
     const ssh = sshDefaults(vscode);
-    if (!list.length && !ssh.next) return 'nothing';
+    if (!list.length && !ssh.next) return tellMoved(last);
     const syncs = list.length > 0 && uninstallSyncs(vscode, result && result.sync, list.map((x) => x.id));
     const w = wording({ list, counts: last.counts, stamp: last.stamp, ssh, syncs, home });
     quiet();
-    record.update((d) => { d.asking = { pid: process.pid, host: os.hostname(), at: new Date().toISOString() }; }, home);
+    record.update((d) => { d.asking = { pid: process.pid, host: os.hostname(), at: new Date().toISOString() }; d.told = d.told || new Date().toISOString(); }, home);
     let pick;
     try { pick = await (w.warn ? noticeTime.warning : noticeTime.info)(vscode, w.message, w.go, w.keep); } finally {
       const answered = pick === w.go || pick === w.keep;
@@ -310,6 +336,35 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     return 'told';
   }
 
+  /*
+   * With none of the old extensions here to ask about, what came over (`last`, the newest gather that copied anything)
+   * and where the backup is are said in a notice of their own, once on this machine (the record's `told`), as the
+   * question says them when there is one. The notice is not waited for.
+   */
+  function tellMoved(last) {
+    let first = false;
+    record.update((d) => { if (!d.told) { d.told = new Date().toISOString(); first = true; } }, home);
+    if (!first) return 'nothing';
+    const w = wording({ list: [], counts: last.counts, stamp: last.stamp, ssh: null, syncs: false, home });
+    say('switchover: telling what came over');
+    Promise.resolve(noticeTime.info(vscode, w.message)).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+    return 'told';
+  }
+
+  /*
+   * In a remote window, the key bindings of the computer the window is shown on are out of reach of the gather, which
+   * runs on the remote machine: once on that machine, a notice says how to rename Agent Plus's commands there, when
+   * something of the old extensions came over. The notice is not waited for.
+   */
+  function tellLocalKeys() {
+    if (!(vscode.env && vscode.env.remoteName) || !record.read(home).gathers.length) return 'not remote';
+    let first = false;
+    record.update((d) => { if (!d.localKeys) { d.localKeys = new Date().toISOString(); first = true; } }, home);
+    if (!first) return 'told before';
+    Promise.resolve(noticeTime.info(vscode, LOCAL_KEYS)).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+    return 'told';
+  }
+
   /* Gathers once in this window and asks once on this machine, then lets the old extensions' warning look as it does. */
   async function check() {
     if (!gathered) gathered = gatherOnce().catch((e) => ({ outcome: 'failed', why: String((e && e.message) || e) }));
@@ -317,6 +372,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (!asked) {
       asked = true;
       try { await ask(result); } catch (e) { say(`switchover notice: ${(e && e.message) || e}`); }
+      try { tellLocalKeys(); } catch (e) { say(`switchover notice: ${(e && e.message) || e}`); }
       try { await tellHiding(); } catch (e) { say(`official buttons notice: ${(e && e.message) || e}`); }
     }
     return olds ? olds.check() : 'none';
@@ -325,4 +381,5 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
   return { check, gathered: () => gathered, hiding: () => hiding };
 }
 
-module.exports = { create, runGather, mayHaveOld, userDirOf, movedText, sshDefaults, uninstallSyncs, wording, TOWER_ID, SSH_SETTING, GATHER_WAIT_MS };
+module.exports = { create, runGather, mayHaveOld, userDirOf, movedText, keysText, keysAloneText, LOCAL_KEYS, sshDefaults, uninstallSyncs, wording, TOWER_ID, SSH_SETTING,
+  GATHER_WAIT_MS };

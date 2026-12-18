@@ -429,3 +429,26 @@ test('where VS Code does not tell the local and the remote value apart, a machin
   assert.equal(gone.memo.get(KEPT).some((k) => k.startsWith('agentTower.chat.opencode.path') || k.startsWith('agentTower.chat.bedrock.profile')), false,
     'and it is looked at again next time');
 });
+
+test('Agent Plus\'s own settings each go to Agent Tower\'s of the same name, once, unless the user set Agent Tower\'s; Agent Plus keeps its values', async () => {
+  const { AGENT_PLUS_TAKEN } = require('../../src/host/plus-settings');
+  /* Agent Plus 1.27.0's manifest, where the repository has its tag. */
+  let AP = {};
+  try { AP = JSON.parse(require('child_process').execFileSync('git', ['-C', ROOT, 'show', 'v1.27.0:package.json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch (_) { AP = {}; }
+  const old = Object.keys(Object.assign({}, ...[].concat((AP.contributes || {}).configuration || []).map((c) => c.properties || {})));
+  if (old.length) assert.deepEqual(old.map((k) => k.slice('agentPlus.'.length)).sort(), Object.keys(AGENT_PLUS_TAKEN).sort(), 'every setting of Agent Plus 1.27.0 is carried');
+  for (const [name, to] of Object.entries(AGENT_PLUS_TAKEN)) assert.ok(PROPS[to], `${name} -> ${to}`);
+  const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.archiveAfterDays': 30, 'agentPlus.notifications.enabled': false,
+    'agentTower.sessions.recentlyClosed': 3, 'agentPlus.sessions.recentlyClosed': 20, 'agentPlus.messages.maxInARow': -5,
+    'agentPlus.conversationsView': false, 'claudeCodeWorkPlan.conversations': true });
+  const done = await takePlusSettings(f);
+  assert.deepEqual(done.map(([from, to, v]) => [from, to, v]), [
+    ['agentPlus.tokenMode', 'agentTower.tokenMode', 'custom'],
+    ['agentPlus.conversationsView', 'agentTower.conversationsView', false],
+    ['agentPlus.notifications.enabled', 'agentTower.notifications.enabled', false],
+    ['agentPlus.sessions.archiveAfterDays', 'agentTower.sessions.archiveAfterDays', 30],
+  ], 'each to the same name; one the user set in Agent Tower, and a value out of range, are left; Agent Plus\'s comes before an older extension\'s of the same effect');
+  assert.equal(f.user['agentPlus.tokenMode'], 'custom', 'Agent Plus\'s own value stays');
+  f.user['agentTower.tokenMode'] = undefined;
+  assert.deepEqual(await takePlusSettings(f), [], 'carried once: put back afterwards, it stays');
+});

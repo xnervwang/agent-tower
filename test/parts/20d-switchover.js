@@ -523,6 +523,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await watch({ vscode: none.vscode, memento: fake.memento(), home: quiet }).w.check();
     eq([asked(none.control).length, warned(none.control).length], [0, 1], 'when nothing came over, the old warning is given as before');
 
+    /* None of them installed and nothing to change in Remote - SSH's list: what came over is said once on the machine. */
+    {
+      const gone = machine();
+      const first = fake.create();
+      first.control.state.extensions = [SELF()];
+      await watch({ vscode: first.vscode, memento: fake.memento(), home: gone }).w.check();
+      const said = asked(first.control);
+      eq([said.length, said[0] && said[0].kind, said[0] && said[0].message, said[0] && said[0].buttons, !!S.read(gone).told, S.read(gone).answer],
+        [1, 'info', `${MOVED} A backup of everything as it was is in ${path.join(gone, '.agent-tower-migration', STAMP)}.`, [], true, null],
+        'with none of them installed, one notice says what came over and where the backup is, with no buttons, and the record notes it was said');
+      const second = fake.create();
+      second.control.state.extensions = [SELF()];
+      await watch({ vscode: second.vscode, memento: fake.memento(), home: gone }).w.check();
+      eq(asked(second.control).length, 0, 'a later window does not say it again');
+      const askedFirst = machine();
+      const a = fake.create();
+      a.control.state.extensions = olds();
+      await watch({ vscode: a.vscode, memento: fake.memento(), home: askedFirst }).w.check();
+      const b = fake.create();
+      b.control.state.extensions = [SELF()];
+      await watch({ vscode: b.vscode, memento: fake.memento(), home: askedFirst }).w.check();
+      eq([asked(a.control).length, !!S.read(askedFirst).told, asked(b.control).length], [1, true, 0],
+        'once the question has said what came over, a window after the old extensions went, with no answer kept, does not say it again');
+    }
+
     /* A window whose gather found another one gathering waits for that one, then asks about what it copied. */
     const late = fs.realpathSync(tmp('switch-late'));
     put(late, { '.agent-plus/switch.json': {} });
@@ -539,12 +564,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([before, asked(lw.control).length, warned(lw.control).length], [[0, 0], 1, 0], 'a window that found another gather running says nothing until it ends, then asks about what it copied');
 
     const done = fs.realpathSync(tmp('switch-done'));
-    S.update((d) => { d.done = 'then'; }, done);
+    S.update((d) => { d.done = 'then'; d.keys = 'then'; }, done);
     const d = fake.create();
     const dw = watch({ vscode: d.vscode, memento: fake.memento(), home: done });
     await dw.w.check();
     await dw.w.check();
-    eq(dw.calls.length, 0, 'once the record is done no gather starts');
+    eq(dw.calls.length, 0, 'once the record is done, the key bindings looked at too, no gather starts');
+    const before1 = fs.realpathSync(tmp('switch-done-before-keys'));
+    S.update((d) => { d.done = 'then'; }, before1);
+    const k = fake.create();
+    const kw = watch({ vscode: k.vscode, memento: fake.memento(), home: before1, result: { outcome: 'keys', counts: { keys: 2 }, stamp: STAMP } });
+    await kw.w.check();
+    const keySaid = k.control.state.said.filter((s) => s.message.startsWith('Agent Tower changed'));
+    eq([kw.calls.length, keySaid.map((s) => [s.kind, s.message, s.buttons])], [1, [['info', 'Agent Tower changed 2 keyboard shortcuts in keybindings.json from Agent Plus\'s '
+      + `commands to Agent Tower's. A copy of the file as it was is in ${path.join(before1, '.agent-tower-migration', STAMP)}.`, []]]],
+    'a record done before the key bindings step existed has the gather process run it once, and the window says what it changed and where the copy is');
     const two = fake.create();
     two.control.state.extensions = olds();
     const tw = watch({ vscode: two.vscode, memento: fake.memento(), home: makeHome(tmp).home });
@@ -592,7 +626,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([told(control).length, s && s.kind, s && s.message, s && s.buttons, !!s && !!s.stamp, pick, control.state.external, !!memento.get(T.TOLD_KEY)],
       [1, 'info', BOTH, ['Learn More'], true, 'Learn More', [T.DOC], true],
       'once the record is done after a gather that copied something, one notice starting with the time says how to hide them, and Learn More opens the chapter');
-    eq([asked(control).length, warned(control).length, uninstalls(control)], [0, 0, []], 'nothing else is asked, and nothing is uninstalled or hidden by Agent Tower');
+    eq([asked(control).map((x) => [x.kind, x.buttons]), warned(control).length, uninstalls(control)], [[['info', []]], 0, []],
+      'nothing else is asked, and nothing is uninstalled or hidden by Agent Tower: what came over is said in a notice of its own, with no buttons');
     await w.check();
     const next = fake.create();
     next.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];

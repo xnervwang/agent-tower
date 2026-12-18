@@ -77,7 +77,9 @@ Select **Don't Show Again** to stop the warning for those releases of the extens
 
 If you used Claude Code Plus, Agent Tower copies the user settings you changed to its own equivalents the next time it starts. For example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Agent Tower copies each setting once, and only if you have not set its new setting yourself. A setting you later put back to its default stays there, and Claude Code Plus keeps its own values.
 
-Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`.
+Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`. Each of Agent Plus's own settings goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`, and `agentPlus.sessions.archiveAfterDays` becomes `agentTower.sessions.archiveAfterDays`.
+
+If your `keybindings.json` has keyboard shortcuts for Agent Plus commands, Agent Tower changes `agentPlus.` to `agentTower.` in them when it copies the old extensions' data, including in `when` clauses and command arguments. Agent Tower's commands have the same names. The backup holds the file as it was, and the notice says how many shortcuts changed. On a machine where Agent Tower had already finished copying before it renamed shortcuts, it renames them once on its next start, backs the file up into a backup of its own and says so in a notice. In a Remote - SSH window, your shortcuts are on the computer you use, out of Agent Tower's reach on the remote machine. A notice says so once; run **Preferences: Open Keyboard Shortcuts (JSON)** there and make the same change yourself.
 
 Five OpenCode settings apply to the machine: `opencode.path`, `opencode.askPermissions`, `opencode.environment`, `bedrock.profile` and `bedrock.region`. In a Remote - SSH window, Agent Tower copies the OpenCode Agent Plus values to the matching `agentTower.chat` settings once per machine. Both sets of settings are in the remote machine's Remote settings. It copies these values from your local user settings only in a local window.
 
@@ -97,7 +99,7 @@ When a window starts, VS Code may reopen conversations in Claude Code's panel or
 
 While the extensions Agent Tower replaces (Claude Code Plus, Codex Plus, OpenCode Agent Plus and Agent Plus) are installed, opening conversations from their list opens tabs in Claude Code's panel or Codex's page. Those tabs can be open after Agent Tower has already asked.
 
-If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. After that second question, Agent Tower does not ask again on startup.
+If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. This includes a workspace where Agent Tower 1.1.0 asked while they were installed, if they were on the machine when Agent Tower first started there. After that second question, Agent Tower does not ask again on startup.
 
 Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. **Cancel** leaves them where they are.
 

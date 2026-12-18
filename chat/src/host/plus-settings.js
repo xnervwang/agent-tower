@@ -31,6 +31,10 @@
  * writes them into config.toml, where that extension left the same values, and keeps them as its own
  * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
  *
+ * Agent Plus, the core the three of them depend on, named its own settings agentPlus.*, and each of them is carried to
+ * Agent Tower's of the same name under agentTower. (AGENT_PLUS_TAKEN), before the older prefixes' two of OLD_ONLY,
+ * which name the same settings.
+ *
  * OpenCode Agent Plus named its settings opencodeAgentPlus.*, and each it had but loadRestoredTabs, which Agent Tower has
  * no setting for, is carried to Agent Tower's of the same name under agentTower.chat (OPENCODE_TAKEN). A page setting
  * more than one of the three had is carried from the first of Claude Code Plus, Codex Plus and OpenCode Agent Plus that
@@ -121,6 +125,13 @@ const CODEX_TAKEN = Object.freeze({
   infoButton: 'agentTower.chat.infoButton',
 });
 
+const AGENT_PLUS_PREFIX = 'agentPlus.';
+const AGENT_PLUS_ID = 'xnervwang.agent-plus';
+/* Agent Tower's setting for each of Agent Plus's, by the name after its prefix: the same name under agentTower. */
+const AGENT_PLUS_TAKEN = Object.freeze(Object.fromEntries(['tokenMode', 'skillSearch', 'workPlanView', 'conversationsView', 'notifications.enabled',
+  'notifications.finished', 'notifications.waiting', 'webviewRequestLimit', 'sessions.archiveAfterDays', 'sessions.deleteArchived', 'sessions.deleteAfterDays',
+  'sessions.recentlyClosed', 'sessions.hideBackground', 'temporaryConversations.deleteAfterMinutes', 'messages.maxInARow'].map((name) => [name, `agentTower.${name}`])));
+
 const OPENCODE_PREFIX = 'opencodeAgentPlus.';
 const OPENCODE_ID = 'xnervwang.opencode-agent-plus';
 
@@ -199,7 +210,8 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
       if (i.globalValue !== undefined) log(`not carried over: ${key}, as VS Code does not tell here whether it is set on this machine`);
       return undefined;
     };
-    const all = [...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)]),
+    const all = [...Object.entries(AGENT_PLUS_TAKEN).map(([name, to]) => [name, to, [AGENT_PLUS_PREFIX], AGENT_PLUS_ID]),
+      ...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)]),
       ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, CODEX_PREFIXES]),
       ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, CODEX_PREFIXES.slice(1)]),
       ...Object.entries(OPENCODE_TAKEN).map(([name, to]) => [name, to, [OPENCODE_PREFIX], OPENCODE_ID])];
@@ -241,5 +253,5 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
   return done;
 }
 
-module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX,
-  OPENCODE_PREFIX, OPENCODE_ID, KEPT };
+module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENT_PLUS_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX,
+  OPENCODE_PREFIX, OPENCODE_ID, AGENT_PLUS_PREFIX, AGENT_PLUS_ID, KEPT };

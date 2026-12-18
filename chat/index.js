@@ -2363,9 +2363,11 @@ function start(context, log, gate, channel, core) {
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
       chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } };
     const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
+    /* Whether Agent Tower's first gather on this machine ran while they were installed (src/switchover/state.js). */
+    const oldBefore = () => { try { return require('../src/switchover/state').read().gathers.some((g) => g && g.final === false); } catch (_) { return false; } };
     let offering = Promise.resolve(null);
     offerOfficialTabs = (force = false) => {
-      const run = () => officialTabs.offer({ ...moving, state: context.workspaceState, oldInstalled, force })
+      const run = () => officialTabs.offer({ ...moving, state: context.workspaceState, oldInstalled, oldBefore, force })
         .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
       offering = offering.then(run, run);
       return offering;
