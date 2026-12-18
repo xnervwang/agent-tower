@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, while
- * the turn runs and replayed, for each kind of failure the program tells of: a call that timed out, a rate limit, a
- * prompt too long, a key that was refused and an overloaded provider. The program gives such a failure as a reply of
- * its own making that it marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an
- * error with the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row.
- * A reply that is not so marked but says just what the turn's error says, as the last row of a turn that ends in that
- * error, is the same words again: the page draws the failed row alone (chat/src/ui/view-model.js endTurn), and leaves
- * the reply out of Try again's words (chat.js againWords) and of Copy as Markdown. Other replies stay.
- * Messages and records are shaped like those of Claude Code 2.1.352 against an API that fails; ids are made up.
+ * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, both
+ * live and in a replay, for each kind of failure the program reports: a call that timed out, a rate limit, a prompt too
+ * long, a key that was refused and an overloaded provider. The program gives such a failure as a reply of its own
+ * making that it marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an error with
+ * the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row. A reply
+ * that is not so marked but has the same words as the turn's error, as the last row of a turn that ends in that error,
+ * is the same words again: the page draws the failed row alone (chat/src/ui/view-model.js endTurn), and leaves the
+ * reply out of the words Try again sends (chat.js againWords) and of Copy as Markdown. Other replies stay. Messages and
+ * records are shaped like those of Claude Code 2.1.352 against an API that fails; ids are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -55,7 +55,7 @@ module.exports = async ({ eq, tmp, root }) => {
     stop_sequence: '', type: 'message', usage: { input_tokens: 0, output_tokens: 0 }, content: [{ type: 'text', text: words }] },
   parent_tool_use_id: null, session_id: SID, uuid: `fu-${n}`, timestamp: iso(1), error, is_api_error_message: true, ...(status ? { api_error_status: status } : {}) });
   const stream = (id, event) => ({ type: 'stream_event', event, parent_tool_use_id: null, session_id: SID, uuid: `se-${++n}`, api_message_id: id });
-  /* A reply of the model, streamed and then sent whole: one the program does not mark as a failure. */
+  /* A model reply, streamed and then sent whole, that the program does not mark as a failure. */
   const said = (words, s = 1) => {
     const id = `msg_fake_${++n}`;
     const whole = { type: 'assistant', message: { model: 'claude-fake-1', id, type: 'message', role: 'assistant', content: [{ type: 'text', text: words }] },
@@ -77,7 +77,6 @@ module.exports = async ({ eq, tmp, root }) => {
   const goodResult = (words) => ({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', num_turns: 1, total_cost_usd: 0.01,
     result: words, usage: { input_tokens: 2, output_tokens: 9 }, modelUsage: {}, session_id: SID, uuid: `rs-${++n}` });
 
-  /* A transcript's records. */
   const ID = (k) => `00000000-7777-4777-8777-${String(k).padStart(12, '0')}`;
   const rec = (o) => `${JSON.stringify({ isSidechain: false, userType: 'external', entrypoint: 'sdk-cli', cwd: '/w', sessionId: SID, version: '2.1.352', gitBranch: 'HEAD', ...o })}\n`;
   const typed = (uuid, parent, text, s) => rec({ parentUuid: parent, type: 'user', message: { role: 'user', content: text }, uuid, timestamp: iso(s), permissionMode: 'default', promptSource: 'sdk' });
@@ -93,9 +92,9 @@ module.exports = async ({ eq, tmp, root }) => {
 
     /* A reply the program does not mark, then the turn's error with the same words. */
     const plain = pageOf(mapped([requesting(), ...said(words), failedResult(words, status)]));
-    eq(rows(plain, words), ['failed'], `${what}: a reply that says just what the turn's error says shows once, as the turn's failed row`);
-    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under it sends what it sends under the marked failure`);
-    eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves those words out, as it does a marked failure's`);
+    eq(rows(plain, words), ['failed'], `${what}: a reply with the same words as the turn's error shows once, as the turn's failed row`);
+    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under the failed row sends the same words as under the marked failure`);
+    eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves the error\'s words out, as it does for a marked failure`);
 
     /* Replayed, from the record the program keeps of the failed call. */
     const kept = { isApiErrorMessage: true, error, ...(status ? { apiErrorStatus: status } : {}) };
@@ -107,9 +106,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const [, WORDS, , STATUS] = FAILURES[4];
   const OTHER = 'I will look at the build first.';
   const before = pageOf(mapped([requesting(), ...said(OTHER), failedResult(WORDS, STATUS)]));
-  eq([rows(before, OTHER), rows(before, WORDS)], [['reply'], ['failed']], 'a reply with other words before the turn\'s error stays, and the error is its failed row');
+  eq([rows(before, OTHER), rows(before, WORDS)], [['reply'], ['failed']], 'a reply with other words before the turn\'s error stays, and the error shows as the turn\'s failed row');
   const notLast = pageOf(mapped([requesting(), ...said(WORDS), calls(2), failedResult(WORDS, STATUS)]));
-  eq(rows(notLast, WORDS), ['reply', 'failed'], 'a reply with the error\'s words that the turn went on after, with a call, stays: it is not the turn\'s last row');
+  eq(rows(notLast, WORDS), ['reply', 'failed'], 'a reply with the error\'s words that the turn went on after, with a tool call, stays: it is not the turn\'s last row');
   const fine = pageOf(mapped([requesting(), ...said(WORDS), goodResult(WORDS)]));
   eq(rows(fine, WORDS), ['reply'], 'a reply with those words in a turn that does not end in an error stays a reply');
   const oldReplay = pageOf(await historyOf(transcript('api-once-unmarked', [typed(ID(11), null, 'Say hello.', 0),
