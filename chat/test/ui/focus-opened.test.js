@@ -23,5 +23,5 @@ test('the button marks opened calls and says what a click does then', () => {
 
 test('a click then folds the opened calls and leaves Focus view on; opening or folding a line paints the button again', () => {
   assert.match(PAGE, /focusBtn\.addEventListener\('click', \(\) => \{\s*if \(view\.focus && focusOpen\.size\) \{\s*focusOpen\.clear\(\);\s*renderSide\(\);\s*paintFocus\(\);\s*return;\s*\}\s*view = \{ \.\.\.view, focus: !view\.focus \};/);
-  assert.match(PAGE, /if \(focusOpen\.has\(turn\)\) focusOpen\.delete\(turn\); else focusOpen\.add\(turn\);\s*renderSide\(\);\s*paintFocus\(\);/);
+  assert.match(PAGE, /if \(focusOpen\.has\(key\)\) focusOpen\.delete\(key\); else focusOpen\.add\(key\);\s*renderSide\(\);\s*paintFocus\(\);/);
 });

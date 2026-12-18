@@ -178,7 +178,7 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, a single line takes the place of a turn's hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Click the line to show the turn's rows.
+In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason beside the button.
 
@@ -301,8 +301,8 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
 | `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
-| `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
-| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model; each tool call shows the share, cost and model at that call |
+| `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons |
+| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, first in its figures |
 | `agentTower.chat.contextShare` | `true` | Shows how much of the context window the turn used, such as `ctx 5%` |
 | `agentTower.chat.cost` | `true` | Shows what the turn cost, such as `cost $0.19`, where the agent reports it |
@@ -311,7 +311,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.focusViewButton` | `true` | Shows the **Focus** button in the message box's toolbar; Ctrl+Alt+F works either way |
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them. Without it, `,` and `.` do not move between messages either |
-| `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
+| `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light fill in the page's colour: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page |
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, where the transcript is and the [token mode](token-costs.md#choose-a-token-mode). In an OpenCode conversation it also shows the version of OpenCode running it |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |

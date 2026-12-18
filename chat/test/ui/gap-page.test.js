@@ -398,7 +398,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   } finally { bare.panel.dispose(); }
 });
 
-test('Focus view keeps your messages, the last text of each turn and what waits for you; it hides the rest', () => {
+test('Focus view keeps your messages, every text and what waits for you; it hides the rest', () => {
   const items = [
     { id: 'i1', kind: 'user', turn: 't1' }, { id: 'i2', kind: 'reasoning', turn: 't1' }, { id: 'i3', kind: 'text', turn: 't1' },
     { id: 'i4', kind: 'tool', turn: 't1' }, { id: 'i5', kind: 'permission', turn: 't1', decision: 'allowOnce' }, { id: 'i6', kind: 'text', turn: 't1' },
@@ -406,7 +406,7 @@ test('Focus view keeps your messages, the last text of each turn and what waits 
     { id: 'i10', kind: 'permission', turn: 't2', decision: null }, { id: 'i11', kind: 'question', turn: 't2', decision: null },
     { id: 'i12', kind: 'notice', level: 'info', turn: 't2' }, { id: 'i13', kind: 'notice', level: 'error', turn: 't2' }, { id: 'i14', kind: 'compaction' },
   ];
-  assert.deepEqual([...P.focusHidden(items)], ['i2', 'i3', 'i4', 'i5', 'i9', 'i12']);
+  assert.deepEqual([...P.focusHidden(items)], ['i2', 'i4', 'i5', 'i9', 'i12']);
   assert.deepEqual([...P.focusHidden([])], []);
   assert.match(CSS, /body\.focus-view \.focus-out \{\s*display: none !important;/);
 });

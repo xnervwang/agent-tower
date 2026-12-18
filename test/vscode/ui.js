@@ -826,9 +826,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const tab = counted ? counted.b : await badge();
     const st = counted ? counted.s : await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
-      'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
+      'the status bar entry, with no background, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
-    await look('question-rows', { expect: 'Asked about the release branch has a red dot; its title may fill the row, leaving no room for what follows it. Where a row has room after its title, what follows starts with its count, such as 1 question on Asked days ago. Under Asked about the release branch are the question Release from main or from the hotfix branch? (amber question mark; it may be cut short, and asked 1m ago after it with it) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 1, and the status bar has 1 conversation needs you in the bar\'s own colours, with no yellow or red behind it.' },
+    await look('question-rows', { expect: 'Asked about the release branch has a red dot; its title may fill the row, leaving no room for what follows it. Where a row has room after its title, what follows starts with its count, such as 1 question on Asked days ago. Under Asked about the release branch are the question Release from main or from the hotfix branch? (amber question mark; it may be cut short, and asked 1m ago after it with it) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 1, and the status bar has 1 conversation needs you with no yellow or red behind it, its icon and words in the theme\'s chart blue.' },
       pane('agentTower.conversations'));
   });
 
@@ -873,6 +873,52 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     return { shown: shown === null ? null : r(shown), pane: p ? [r(p.x), r(p.x + p.width)] : null, frame: frame ? [r(frame.x), r(frame.x + frame.width)] : null,
       page: doc.width, edge: frame ? r(frame.x + doc.edge) : null };
   };
+  /* The status bar entry while a conversation needs the user, in a light and a dark theme: no background of its own,
+     its icon and words in Agent Tower's attention colour (agentTower.statusBar.attentionForeground), which is the
+     theme's chart blue in both. A close picture of the bar's right end in each theme is kept as
+     statusbar-need-you-<theme>.png. */
+  await step('status-need-you-look', async () => {
+    needs('question-rows');
+    const read = () => page.evaluate(() => {
+      const e = document.getElementById('xnervwang.agent-tower.agentTower.conversations');
+      if (!e || !e.offsetParent) return null;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position: absolute; width: 0; height: 0; color: var(--vscode-charts-blue);';
+      /* The theme's colours are set on the workbench, not on the document's body. */
+      (document.getElementById('workbench.parts.statusbar') || document.body).append(probe);
+      const want = { fg: getComputedStyle(probe).color };
+      probe.remove();
+      const label = e.querySelector('.statusbar-item-label') || e;
+      return { text: e.innerText.trim(), warning: e.classList.contains('warning-kind'), error: e.classList.contains('error-kind'), bg: getComputedStyle(e).backgroundColor,
+        fg: getComputedStyle(label).color, want };
+    });
+    try {
+      for (const [key, name] of [['light', THEMES.light], ['dark', THEMES.dark]]) {
+        await theme(name);
+        const plain = (r) => r && !r.warning && !r.error && /rgba\(0, 0, 0, 0\)|transparent/.test(r.bg);
+        const got = await until(async () => { const r = await read(); return r && /1 conversation needs you/.test(r.text) && plain(r) && r.fg === r.want.fg ? r : null; }, 15000, 300) || await read();
+        check(!!got && /1 conversation needs you/.test(got.text) && plain(got) && got.fg === got.want.fg,
+          `in ${name} the entry saying 1 conversation needs you has no background, its icon and words in the theme's chart blue`, got);
+        await page.mouse.move(5, 5);
+        await clearToasts();
+        await sleep(400);
+        const box = await entryLoc('conversations').boundingBox().catch(() => null);
+        const bar = await page.locator('#workbench\\.parts\\.statusbar').boundingBox().catch(() => null);
+        if (box && bar) {
+          const vp = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+          const x = Math.max(0, Math.floor(box.x - 220)), y = Math.max(0, Math.floor(bar.y - 1));
+          const clip = { x, y, width: Math.min(vp.width, Math.ceil(box.x + box.width + 220)) - x, height: Math.min(vp.height, Math.ceil(bar.y + bar.height + 1)) - y };
+          await page.screenshot({ path: path.join(shotsDir, `statusbar-need-you-${key}.png`), clip, animations: 'disabled' }).catch(() => null);
+        }
+        const said = { expect: `The status bar at the bottom right in the ${name} theme: the entry with the speech-bubble icon reads 1 conversation needs you with no background of its own, its icon and words in blue, readable on the bar and not cut off.` };
+        if (key === 'light') await look('status-need-you-light', said, page.locator('#workbench\\.parts\\.statusbar'));
+        else await look('status-need-you-dark', said, page.locator('#workbench\\.parts\\.statusbar'));
+      }
+    } finally {
+      await theme(THEMES.dark);
+    }
+  });
+
   const answers = () => src('return src.state.answers;');
   let answer = null;
 
@@ -2284,14 +2330,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!counted, 'a conversation that starts to wait adds one to the count in the status bar', { before, now: await bell() });
     const tip = await entry('conversations');
     check(!!tip && tip.label.includes('Waiting for you to approve something or answer') && tip.label.includes(NWAIT) && !tip.warning,
-      'its hover lists it under Waiting for you to approve something or answer, and the entry keeps the status bar\'s own colours', tip);
+      'its hover lists it under Waiting for you to approve something or answer, and the entry has no warning background', tip);
     if (!canFocus) {
       check(await noToast(NWAIT, 6000), `with no window focused (this ${process.platform} runner gave the window none), no notification is shown`);
       return;
     }
     const t = await toastWith(`"${NWAIT}" is waiting for you.`, 10000);
     check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'the focused window shows a notification that it is waiting for you, with Open and Dismiss', t || await toasts());
-    await look('notify-waiting', { toasts: true, expect: 'A notification at the bottom right with the buttons Open and Dismiss, reading "Waits for permission" is waiting for you. In the status bar, N conversations need you, in the status bar\'s own colours with no yellow or red behind it.' },
+    await look('notify-waiting', { toasts: true, expect: 'A notification at the bottom right with the buttons Open and Dismiss, reading "Waits for permission" is waiting for you. In the status bar, N conversations need you, with no yellow or red behind it, its icon and words in blue.' },
       toastLoc(`"${NWAIT}" is waiting for you.`));
     await press(`"${NWAIT}" is waiting for you.`, 'Dismiss');
     check(await until(async () => !(await toasts()).some((x) => x.text.includes(NWAIT)), 5000, 200) && (await bell()) === before + 1,
@@ -2435,7 +2481,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await settle();
     check((await bell()) === before, 'and once another tab is in front it is still not counted', { before, now: await bell() });
     check(await noToast(NFRONT, 4000), 'but not announced after the fact');
-    await look('attention-count', { expect: 'The status bar at the bottom right has N conversations need you in the bar\'s own colours; there is no separate bell entry of Agent Tower, and no notification is on screen.' },
+    await look('attention-count', { expect: 'The status bar at the bottom right has N conversations need you, its icon and words in blue with no background behind it; there is no separate bell entry of Agent Tower, and no notification is on screen.' },
       page.locator('#workbench\\.parts\\.statusbar'));
   });
 

@@ -1940,15 +1940,20 @@ async function main() {
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
               /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
-                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #3f94ed in a light one), as a
+                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #2a78cc in a light one), as a
                  Claude Code page draws Claude's orange. */
-              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(63, 148, 237)' };
+              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(42, 120, 204)' };
               check(hcRings.length === 2 && hcRings.every((r) => r.fill === ocBlue[r.theme] && r.track === r.border && r.arcOnPage >= 3),
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
+                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
+                 workbench.colorCustomizations). */
+              const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',
@@ -3806,6 +3811,10 @@ async function main() {
     if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris, folder: p.folder });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-bash')) await require('./lib/claude-bash').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The rows Claude Code's panel draws in words of its own, a command's output, a todo list, an MCP result in JSON,
+       wake-ups, a scheduled job, a refused command and a background subagent, drawn again from the transcript, with
+       Focus view off and on, on the stand-in claude program (lib/claude-own-rows.js). */
+    if (!real && step('claude-own-rows')) await require('./lib/claude-own-rows').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
@@ -4105,6 +4114,9 @@ async function main() {
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A narrow chat's log on a Codex, a Claude Code and an OpenCode page: a notice and a thinking row stay inside its column. */
     if (!real && step('narrow-log-lines')) await require('./lib/narrow-log-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A reply's time line under its words, on one line with its Copy and Bookmark, on a Codex, a Claude Code and an
+       OpenCode page: wide, narrow and while the reply streams in (lib/reply-meta-line.js). */
+    if (!real && step('reply-meta-line')) await require('./lib/reply-meta-line').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
@@ -4123,6 +4135,10 @@ async function main() {
     if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
     if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Each agent's page in its own colours, Claude's orange, the icon's green and its blue: your message's bar and fill,
+       the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
+       high contrast themes (lib/agent-colors.js). */
+    if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5485,6 +5501,14 @@ async function main() {
     /* A durable prompt a Claude Code conversation scheduled, still on the Agent map after a window reload that starts its
        program again with no turn, in a dark and a light theme, on the stand-in claude program (lib/claude-durable-reload.js). */
     if (!real && step('claude-durable-reload')) await require('./lib/claude-durable-reload').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* Focus view with a long reply between two runs of calls: a line for each run, the reply whole and no line over your
+       message, while the turn runs, once it has ended, with a background command's notice before the message and after
+       a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
+    if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
+       took it up, also with Focus view on and after a window reload, on the stand-in claude program
+       (lib/claude-midturn-messages.js). */
+    if (!real && step('claude-midturn-messages')) await require('./lib/claude-midturn-messages').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

@@ -143,7 +143,7 @@ test('Focus view keeps a proposed plan, and folds narration away once the answer
   ];
   assert.deepEqual([...P.focusHidden(items)], ['i2', 'i3', 'i5', 'i7'], 'the answer, the plan and a turn with narration alone keep their rows');
   const plain = [{ id: 'i1', kind: 'text', turn: 't1', text: 'a' }, { id: 'i2', kind: 'text', turn: 't1', text: 'b' }];
-  assert.deepEqual([...P.focusHidden(plain)], ['i1'], 'without phases the last text is kept');
+  assert.deepEqual([...P.focusHidden(plain)], [], 'without phases every text is kept');
 });
 
 test('an image Codex generated shows under its row, by the path its result gives', () => {
