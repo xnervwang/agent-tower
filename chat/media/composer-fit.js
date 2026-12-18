@@ -26,6 +26,8 @@
  *   more-up    the … button goes up after what went up before it, where that line has room for it
  *   more-swap  where it has not, the … button takes the place of the last of this extension's buttons that went up,
  *              which goes into the menu too
+ *   more-swap2..4  where the / button has no room on that line, the next of those buttons, from the last that went up,
+ *              goes into the menu too, one at a time, to give it theirs
  *
  * After each step the row is measured again and the next step is picked from that measurement, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
@@ -40,7 +42,8 @@
  * Code or OpenCode page this extension's own buttons go up one at a time, the leftmost first, each where the line it
  * goes to has room for it, so that the buttons keep their order and the mode its words whole; the ones left, on every
  * page, go into the … button's menu, and the … button goes up where that line has room for it, or else takes the place
- * of the last of them that went up; then the / button and its neighbours go up, where that line has room for them.
+ * of the last of them that went up; then the / button and its neighbours go up, where that line has room for them,
+ * the buttons that went up going into the menu one at a time, the last first, where it has not.
  * Only once none of those is left do the ring and the watch, or the agent map's pill, go up where the model's line has
  * no room for them, as they do where the mode would lose too much of its words; they then take a line over the model's
  * (chat.css draws the lines from the bottom), and the … button can still go up after them. Else the pill's last word
@@ -89,7 +92,9 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   /* This extension's own buttons going up one at a time (look() marks the first of them data-up, chat.css). */
   const ICONS = Object.freeze(['icon1', 'icon2', 'icon3', 'icon4']);
-  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', 'more-swap', 'agents-up', 'agents', 'pills', ...ICONS]);
+  /* The buttons gone up that go into the menu again, the last first: the … button in the first one's place. */
+  const SWAPS = Object.freeze(['more-swap', 'more-swap2', 'more-swap3', 'more-swap4']);
+  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', ...SWAPS, 'agents-up', 'agents', 'pills', ...ICONS]);
 
   /*
    * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
@@ -144,9 +149,15 @@
        would otherwise have the ring go up with no room for it. */
     const tight = short || !!over;
     const lifted = taken.filter((s) => ICONS.includes(s)).length;
+    const swaps = taken.filter((s) => SWAPS.includes(s)).length;
     if (!pick && tight && (m.icons || 0) > 0 && !has('fold') && !has('menu')) pick = m.whole && lifted < ICONS.length && goes(m.ownNext) ? ICONS[lifted] : 'fold';
-    if (!pick && tight && has('fold') && !has('more-up') && !has('more-swap')) pick = goes(m.more) ? 'more-up' : lifted > 0 ? 'more-swap' : null;
+    if (!pick && tight && has('fold') && !has('more-up') && !swaps) pick = goes(m.more) ? 'more-up' : lifted > 0 ? 'more-swap' : null;
     if (!pick && short && !has('menu') && goes(m.slash)) pick = 'menu';
+    /* The / button with no room on that line, where buttons went up there: they go into the menu, the last first, each
+       giving it its room, the … button coming first if it has not, and taking the first one's place. */
+    if (!pick && short && !has('menu') && (m.slash || 0) > 0 && lifted - swaps > 0 && swaps < SWAPS.length) {
+      pick = !has('fold') ? 'fold' : !has('more-up') && !swaps ? 'more-swap' : SWAPS[swaps];
+    }
     if (!pick && over && !has(over)) pick = over;
     if (!pick) pick = m.wordCut && !has('word') ? 'word' : null;
     return pick && !has(pick) ? pick : null;
@@ -227,7 +238,7 @@
     return need > 0 && need <= free;
   }
 
-  return { STEPS, ICONS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits, cutOf };
+  return { STEPS, ICONS, SWAPS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits, cutOf };
 }));
 
 (function () {
@@ -337,8 +348,8 @@
     /* The first of the shown ones up, as many as the icon steps taken, less the one whose place the … button takes;
        with the fold step, the others go into the menu. Read with none of them in it. */
     const fold = steps.includes('fold');
-    const swap = steps.includes('more-swap');
-    let up = steps.filter((s) => F.ICONS.includes(s)).length - (swap ? 1 : 0);
+    const swaps = steps.filter((s) => F.SWAPS.includes(s)).length;
+    let up = steps.filter((s) => F.ICONS.includes(s)).length - swaps;
     const mine = own();
     for (const e of mine) mark(e, 'data-folded', false);
     for (const e of mine) {
@@ -350,7 +361,7 @@
     }
     const menuHas = fold || listed().length > 0;
     if (menuHas) { if (tools.dataset.more === undefined) tools.dataset.more = ''; } else if (tools.dataset.more !== undefined) delete tools.dataset.more;
-    mark(more, 'data-up', steps.includes('more-up') || swap);
+    mark(more, 'data-up', steps.includes('more-up') || swaps > 0);
     if (!menuHas) closeMenu(false);
   };
   const px = (v) => parseFloat(v) || 0;

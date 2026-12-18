@@ -40,10 +40,10 @@ const WIDTHS = [400, 300, 260, 248, 230];
 
 /* The lines from the top down at each width, without the spacer. */
 const EXPECTED = {
-  'OpenCode': {
+  OpenCode: {
     false: [[['model'], ['attach', 'slash', 'info', 'focus', 'sound', 'send']], [['model', 'info'], ['attach', 'slash', 'focus', 'sound', 'send']],
       [['model', 'info', 'focus', 'sound'], ['attach', 'slash', 'send']], [['model', 'info', 'focus', 'sound'], ['attach', 'slash', 'send']],
-      [['model', 'info', 'more'], ['attach', 'slash', 'send']]],
+      [['model', 'slash', 'more'], ['attach', 'send']]],
     true: [[['model'], ['attach', 'slash', 'ring', 'info', 'focus', 'sound', 'send']], [['model', 'ring', 'info'], ['attach', 'slash', 'focus', 'sound', 'send']],
       [['model', 'ring', 'info', 'more'], ['attach', 'slash', 'send']], [['model', 'ring', 'info', 'more'], ['attach', 'slash', 'send']],
       [['model', 'ring', 'more'], ['attach', 'slash', 'send']]],
@@ -76,7 +76,8 @@ for (const page of Object.keys(PAGES)) {
         const at = `${width}px (${steps.join(' ') || 'no step'})`;
         assert.deepEqual(lines, EXPECTED[page][ring][i], `${at}: ${JSON.stringify(lines)}`);
         const bottom = lines[lines.length - 1];
-        assert.deepEqual(bottom.slice(0, 2), ['attach', 'slash'], `${at}: + and / first on the buttons' line`);
+        assert.equal(bottom[0], 'attach', `${at}: + first on the buttons' line`);
+        assert.ok(bottom[1] === 'slash' || (steps.includes('menu') && !bottom.includes('slash')), `${at}: / right after it, or gone up after the model's name`);
         assert.equal(bottom[bottom.length - 1], 'send', `${at}: the send button last on it`);
         const model = lines.find((l) => l.includes('model'));
         assert.equal(model[0], 'model', `${at}: the model's name first on its line`);
@@ -94,14 +95,26 @@ for (const page of Object.keys(PAGES)) {
         assert.ok(lines.length === 2 || (lines.length === 3 && lines[0].every((n) => n === 'ring' || n === 'more')), `${at}: ${lines.length} lines`);
         const m = row.look(steps);
         assert.ok(!m.off, `${at}: the send button on the buttons' line`);
-        /* An OpenCode page 230px wide has no two lines with Ask before edits whole: the mode is cut short there, and only
-           there. */
-        if (page === 'OpenCode' && width === 230) assert.ok(m.modeCut > 0 && m.modeCut < m.modeShown, `${at}: the mode cut by ${m.modeCut}px, less than it shows`);
+        /* An OpenCode page 230px wide with the ring has no two lines with Ask before edits whole: the mode is cut short
+           there, and only there. Without the ring, the / button goes up for it, the page's buttons into the menu. */
+        if (page === 'OpenCode' && width === 230 && ring) assert.ok(m.modeCut > 0 && m.modeCut < m.modeShown, `${at}: the mode cut by ${m.modeCut}px, less than it shows`);
         else assert.equal(m.modeCut, 0, `${at}: the mode's words whole`);
       });
     });
   }
 }
+
+test('where the / button has no room after the model\'s name, the buttons that went up there go into the … button\'s menu, the last first, until it has: an OpenCode page in a side bar 240px wide', () => {
+  for (const ring of [false, true]) {
+    const row = narrowRow({ width: 193, page: 'OpenCode', parts: PAGES.OpenCode(ring) });
+    const steps = F.lower(row.look);
+    const lines = row.lines(steps).map((l) => l.filter((n) => n !== 'spacer'));
+    assert.deepEqual(lines, ring ? [['model', 'slash', 'ring', 'more'], ['attach', 'send']] : [['model', 'slash', 'info', 'more'], ['attach', 'send']], JSON.stringify({ steps, lines }));
+    assert.equal(row.look(steps).modeCut, 0, 'Ask before edits whole');
+    assert.ok(steps.includes('more-swap2') && steps[steps.length - 1] === 'menu', `the second button gone up went into the menu, then / went up (${steps})`);
+  }
+  assert.deepEqual(F.SWAPS, ['more-swap', 'more-swap2', 'more-swap3', 'more-swap4']);
+});
 
 test("a Codex page's information, Focus view and sound buttons go into the … button's menu where the narrow row has no room for them, rather than giving way at a fixed width", () => {
   const CHROME = read('media', 'codex-chrome.css');

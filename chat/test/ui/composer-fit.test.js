@@ -140,7 +140,10 @@ test('on a Claude Code or OpenCode page the mode keeps its words whole: the page
   assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'fold']), 'more-swap', 'else it takes the place of the last button that went up');
   assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['fold']), null, 'with none gone up, it stays where the buttons were, and the / button has no room either');
   assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button where it has room');
-  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3']), null, 'and not where it has none');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3']), 'fold', 'where it has none, the buttons that went up make it room: first the … button comes');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3', 'fold']), 'more-swap', 'in the place of the last of them');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3', 'fold', 'more-swap']), 'more-swap2', 'then the one before it goes into the menu too');
+  assert.equal(F.next({ ...m, icons: 0, spare: 48 }, ['icon1', 'icon2', 'icon3', 'fold', 'more-swap', 'more-swap2']), 'menu', 'and / goes up in its room');
   assert.equal(F.next({ ...m, off: true, modeCut: 0, icons: 1 }, []), 'icon1', 'the send button off its line takes them up too');
   assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode whose words show in full moves nothing');
   assert.equal(F.next({ ...m, whole: false }, []), null, 'on a page that does not keep the words whole, a mode that shows most of its words is left alone');
@@ -283,7 +286,7 @@ test('each step is picked from the row as it reads after the steps before it, an
   const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, spare: 28, slash: 28 };
   assert.deepEqual(F.lower((steps) => { seen.push(steps.join(' ')); return m; }), ['menu']);
   assert.deepEqual(seen, ['', 'menu'], 'each look has the steps taken before it, and menu picked again ends it');
-  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', 'more-swap', 'agents-up', 'agents', 'pills', 'icon1', 'icon2', 'icon3', 'icon4']);
+  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', 'more-swap', 'more-swap2', 'more-swap3', 'more-swap4', 'agents-up', 'agents', 'pills', 'icon1', 'icon2', 'icon3', 'icon4']);
   const base = { off: false, modeCut: 20, modeShown: 40, font: 13, warm: false, readings: 28, room: 0, roomNoWord: 0, wordCut: false, spare: 28, slash: 28 };
   assert.equal(F.next({ ...base, warm: true }, []), 'countdown', 'the warm minutes first');
   assert.equal(F.next({ ...base, room: 28 }, []), 'readings', 'the ring where the model\'s line has room for it');

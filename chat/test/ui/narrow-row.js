@@ -41,8 +41,8 @@ function narrowRow({ width, page = 'OpenCode', parts, gap = 2, pillFont = 13 }) 
   function layout(steps) {
     const has = (s) => steps.includes(s);
     const lowered = steps.length > 0;
-    const swap = has('more-swap');
-    let up = steps.filter((s) => ICONS.includes(s)).length - (swap ? 1 : 0);
+    const swaps = steps.filter((s) => /^more-swap\d?$/.test(s)).length;
+    let up = steps.filter((s) => ICONS.includes(s)).length - swaps;
     const shownParts = [];
     for (const [i, p] of parts.entries()) {
       const q = { ...p, i };
@@ -52,7 +52,7 @@ function narrowRow({ width, page = 'OpenCode', parts, gap = 2, pillFont = 13 }) 
         if (has('fold') && !q.up) continue;
       }
       if (p.kind === 'more' && !has('fold')) continue;
-      if (p.kind === 'more') q.up = has('more-up') || swap;
+      if (p.kind === 'more') q.up = has('more-up') || swaps > 0;
       if (p.kind === 'clock' && p.warm && has('countdown')) continue;
       if (p.kind === 'pill') q.need = p.w - (has('word') ? p.word || 0 : 0);
       shownParts.push(q);
