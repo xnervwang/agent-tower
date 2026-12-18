@@ -47,7 +47,7 @@ function page(c, raises) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
-test('a page\'s message puts the ask up on every page, which are told at once and again once they load', async () => {
+test('a page\'s message puts the ask up on every page, and the pages are told at once and again when they load', async () => {
   const c = core();
   const one = page(c), two = page(c);
   assert.deepEqual([one.posted, two.posted], [[], []], 'nothing is asked as the pages open');
@@ -94,7 +94,7 @@ test('the pages answer it with their buttons, and only with those three', async 
   one.stop();
   c.up = true;
   c.change();
-  assert.equal(one.ask(), null, 'a page that has gone is told nothing more');
+  assert.equal(one.ask(), null, 'a page that has closed gets no more messages');
   two.stop();
 });
 

@@ -53,7 +53,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'xhigh' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: else the default\'s own');
     eq(pick({ config: { model: 'gpt-test', model_provider: 'local' }, chatgpt: true }), ['gpt-test', 'low', false], 'new-choice: a ChatGPT sign-in with another provider keeps config.toml\'s model');
     eq(pick({ asked: 'codex/gpt-test', config: {}, chatgpt: true }), ['gpt-test', 'low', false], 'new-choice: a model asked for is kept');
-    eq(pick({ config: { model: 'gpt-5.5' } }), ['gpt-5.5', '', false], 'new-choice: a listed model gets no effort made up (its options give its default)');
+    eq(pick({ config: { model: 'gpt-5.5' } }), ['gpt-5.5', '', false], 'new-choice: a listed model gets no invented effort (its options give its default)');
     eq(pick({ config: {} }), ['gpt-astra', '', false], 'new-choice: with no model in config.toml, the list\'s default');
     eq(newChoice({ config: { model: 'gpt-test' }, models: [], chatgpt: true }), { model: 'gpt-test', effort: '', replaced: false }, 'new-choice: without a list nothing is replaced or made up');
     eq(newChoice({ config: { model: 'gpt-test' }, models: [MODELS[1]] }).effort, 'medium', 'new-choice: with no default in the list, medium');
