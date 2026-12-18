@@ -587,8 +587,9 @@ async function run(t) {
       await closeTab(id);
     }
 
-    // AL6. The editor title bar of a text file: the Agent Tower button with Agent Tower's own icon and the Codex button
-    // with Codex's logo in one colour, while the Agent Tower button opens a tab and while it opens the sidebar.
+    // AL6. The editor title bar of a text file: the Agent Tower button and the Codex button with Codex's logo in one
+    // colour, while the Agent Tower button opens a tab, as Agent Tower: Open drawn as the figure of Agent Tower's
+    // Marketplace icon, and while it opens the sidebar, as Open the Chat Sidebar drawn as the views' icon.
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
     await call('const d = await vscode.workspace.openTextDocument({ content: "A text file whose title bar has the buttons.\\n" }); await vscode.window.showTextDocument(d, { preview: false }); return true;');
     const iconOf = (label) => page.evaluate((l) => {
@@ -596,22 +597,24 @@ async function run(t) {
       return a ? getComputedStyle(a).backgroundImage || '' : null;
     }, label);
     const bars = [
-      ['tab', 'Agent Tower: Open', 'New Codex Conversation in a Tab', 'editor-title'],
-      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex Sidebar', 'editor-title'],
+      ['tab', 'Agent Tower: Open', 'New Codex Conversation in a Tab', 'open',
+        "the figure of Agent Tower's Marketplace icon in outline, a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines"],
+      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex Sidebar', 'editor-title',
+        "the icon of Agent Tower's views, three small circles one above another on the left joined by short lines, each with a long line to its right, like a list"],
     ];
-    for (const [where, ours, codex] of bars) {
+    for (const [where, ours, codex, file, looks] of bars) {
       await setting('agentTower.chat.tabBarButton', where === 'tab' ? undefined : where);
       for (const which of ['light', 'dark']) {
         await theme(which);
         const icons = await until(async () => {
           const o = await iconOf(ours).catch(() => null), c = await iconOf(codex).catch(() => null);
-          return o && c && o.includes(`editor-title-${which}.svg`) && c.includes(`editor-title-codex-${which}.svg`) ? { ours: o, codex: c } : null;
+          return o && c && o.includes(`/${file}-${which}.svg`) && c.includes(`editor-title-codex-${which}.svg`) ? { ours: o, codex: c } : null;
         }, 20000);
-        check(!!icons, `logos, ${which} theme, the Agent Tower button opening ${where === 'tab' ? 'a tab' : 'the sidebar'}: ${ours} draws Agent Tower's icon and ${codex} Codex's logo, the files of the ${which} theme`,
+        check(!!icons, `logos, ${which} theme, the Agent Tower button opening ${where === 'tab' ? 'a tab' : 'the sidebar'}: ${ours} draws ${where === 'tab' ? "the figure of Agent Tower's Marketplace icon" : "the views' icon"} and ${codex} Codex's logo, the files of the ${which} theme`,
           icons || { ours: await iconOf(ours).catch(() => null), codex: await iconOf(codex).catch(() => null) });
         await page.mouse.move(5, 5);
         await clear();
-        const expect = `The tab row of a text file in a ${which} theme. At its right end, among the editor's own buttons (split editor, "..."), are two buttons this extension adds: "${ours}", drawn as Agent Tower's icon, three small circles one above another on the left joined by short lines, each with a long line to its right, like a list; and "${codex}", drawn as Codex's logo, a knot of six interlaced loops, filled in one colour. Both are ${which === 'light' ? 'dark grey' : 'light grey'} like the buttons beside them, about their size, and neither is an upright rectangular frame or curly braces round a dot.${where === 'tab' ? '' : ' They look as they do while the Agent Tower button opens a tab: the commands are others, their icons the same. Which command a button runs shows only in its hover, which is not open here; the step finds each button by that name.'}`;
+        const expect = `The tab row of a text file in a ${which} theme. At its right end, among the editor's own buttons (split editor, "..."), are two buttons this extension adds: "${ours}", drawn as ${looks}; and "${codex}", drawn as Codex's logo, a knot of six interlaced loops, filled in one colour. Both are ${which === 'light' ? 'dark grey' : 'light grey'} like the buttons beside them, about their size, and neither is an upright rectangular frame or curly braces round a dot.${where === 'tab' ? '' : ' The Codex button looks as it does while the Agent Tower button opens a tab, under another command; the Agent Tower button does not: opening a tab it is drawn as three panels, opening the sidebar as this list. Which command a button runs shows only in its hover, which is not open here; the step finds each button by that name.'}`;
         if (where === 'tab' && which === 'light') await shot('agent-logos-13-title-tab-light', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
         else if (where === 'tab') await shot('agent-logos-14-title-tab-dark', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-15-title-sidebar-light', { on: page, part: TAB_ROW, features: ['agent logos'], expect });

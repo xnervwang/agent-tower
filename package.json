@@ -195,8 +195,8 @@
         "command": "agentTower.chat.openLastConversation",
         "title": "Agent Tower: Open",
         "icon": {
-          "light": "chat/images/editor-title-light.svg",
-          "dark": "chat/images/editor-title-dark.svg"
+          "light": "chat/images/open-light.svg",
+          "dark": "chat/images/open-dark.svg"
         }
       },
       {
