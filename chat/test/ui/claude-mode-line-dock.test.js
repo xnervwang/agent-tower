@@ -64,9 +64,9 @@ test("the line takes the box's edge and corners at its top and sides, and the bo
   assert.deepEqual([line.margin, line.border, line['border-bottom'], line['border-radius'], line.background],
     ['0', '1px solid var(--cl-mode-at-rest, var(--at-hairline-strong))', 'none', '12px 12px 0 0', 'var(--at-raised)']);
   /* The box's edge at rest, as chat.css works it out for #composer (--box-at-rest) and for the trust line over it
-     (--cc-trust-at-rest): the page's mark 30% into the raised surface, the strong hairline in high contrast. */
+     (--cc-trust-at-rest): the page's mark mixed 30% into the raised surface, or the strong hairline in high contrast. */
   assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock > .cl-mode-line')['--cl-mode-at-rest'],
-    'color-mix(in srgb, var(--at-page-mark) 30%, var(--at-raised))', "at rest the line's edge is the box's, outside high contrast");
+    'color-mix(in srgb, var(--at-page-mark) 30%, var(--at-raised))', "at rest the line's edge matches the box's edge, outside high contrast");
   const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
   assert.match(chat, /--box-at-rest: color-mix\(in srgb, var\(--at-page-mark, var\(--at-fg\)\) 30%, var\(--box-raised\)\);/, "the box's own edge at rest is the same mix");
   assert.match(chat, /--cc-trust-at-rest: color-mix\(in srgb, var\(--at-page-mark\) 30%, var\(--at-raised\)\);/, 'and so is the trust line\'s');

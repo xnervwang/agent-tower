@@ -146,8 +146,7 @@ async function run(t) {
       else await shot('claude-row-figures-03-high-contrast', opts);
     }
 
-    /* The page narrowed beside an empty group: the words' lines keep the context share alone of their figures, and the
-       thinking row's line wraps between its figures. */
+    /* The page narrowed beside an empty group. */
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
     /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it; laid out
@@ -164,14 +163,13 @@ async function run(t) {
       const v = await read();
       for (const r of [rowOf(v, 'words', WORDS.one), rowOf(v, 'thinking'), rowOf(v, 'words', WORDS.again)]) {
         const what = r ? (r.kind === 'thinking' ? 'the thinking row' : `the words "${r.label}"`) : 'a row';
-        /* The words' line: the context share alone of its figures; the thinking row's: its figures, the model among them. */
+        /* The thinking row's line keeps its figures, the model among them. */
         const kept = !!r && (r.kind === 'thinking' ? r.parts.length >= 2 : r.parts.length >= 1 && r.parts.every((p) => /^ctx \d+%$/.test(p.text)));
         check(kept && r.parts.every((p) => p.lines === 1) && r.right <= v.right + NEAR && r.left >= v.left - NEAR,
           `${px} pixels wide: the line over ${what} keeps each figure whole and stays inside the log's column${r && r.kind !== 'thinking' ? ', the context share alone of its figures' : ''}`, r && { column: [v.left, v.right], row: { left: r.left, right: r.right, lines: r.lines, parts: r.parts.map((p) => [p.text, p.lines]) } });
       }
       check(!v.sideways, `${px} pixels wide: the log does not scroll sideways`, v.sideways);
-      /* At the narrower width the Read's line wraps, and the words' line beside it, the context share alone of its
-         figures, keeps one line. */
+      /* At the narrower width the Read's line wraps, while the words' line beside it keeps one line. */
       const words = rowOf(v, 'words', WORDS.again), beside = rowsOf(v, 'call', `Read ${path.basename(FILES[0].file)}`).pop();
       const gap = (r) => (r && r.tops.length >= 2 ? Math.round((r.tops[1] - r.tops[0]) * 10) / 10 : null);
       if (px === WIDTHS[0]) {

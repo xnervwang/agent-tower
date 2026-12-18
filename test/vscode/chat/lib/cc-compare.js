@@ -96,6 +96,9 @@ const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running
 /* The heading of the latest conversations on a new conversation's page, and how long to wait for it. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
+/* How long after a step's start the made-up latest conversations are written again, so that the three of them fit,
+   RECENT_LEAST apart, between it and two seconds before now. */
+const RECENT_ROOM_MS = 15000;
 const QUEUED = 'Also update the changelog once the build is done.';
 const STEPS = Object.freeze({
   'cc-compare': { states: STATE_NAMES, themes: ['dark'], places: ['mid'] },
@@ -103,7 +106,7 @@ const STEPS = Object.freeze({
   'cc-compare-mid': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['mid'] },
   'cc-compare-wide': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['wide'] },
 });
-const wanted = (picked) => !!picked && (Object.keys(STEPS).some((s) => picked.has(s)) || picked.has('cc-probe'));
+const wanted = (picked) => !!picked && (Object.keys(STEPS).some((s) => picked.has(s)) || picked.has('cc-probe') || picked.has('claude-esc-official'));
 /* The longest a page may take to show a state. */
 const OPEN_MS = 90000;
 const GAP = 8;
@@ -621,6 +624,7 @@ async function run(t, step) {
     console.log(`  note  ${step} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
     return;
   }
+  const stepStart = Date.now();
   const p = plan(step);
   const installed = await t.call(`const e = vscode.extensions.getExtension(${JSON.stringify(OFFICIAL_ID)}); return e ? e.packageJSON.version : "";`).catch(() => '');
   if (!check(!!installed, `Claude Code's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
@@ -646,7 +650,22 @@ async function run(t, step) {
       for (const state of p.states) {
         const dir = path.join(out, 'cc-compare', placeKey, state);
         const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [], scroll: { official: {}, tower: {} }, off: [] };
-        if (state === 'empty') cell.recent = { waited: await minuteStart(prep) };
+        /* The made-up latest conversations were written before the window started, which Claude Code's side bar needs.
+           A step earlier in the run may have made conversations since, later than them: in the folder, which both pages
+           would list first (data.newerThanRecent), or another agent's, or Claude Code ones of a stand-in that writes no
+           transcript, which Agent Tower's page lists among its recent sessions and Claude Code's panel does not. After
+           another step, then, they are written again, later than when this step started, by which those had all been
+           active, once there is room for them after it. */
+        if (state === 'empty') {
+          const newer = data.newerThanRecent(prep.home, prep.folder, prep.recent);
+          const after = typeof t.stepsBefore === 'function' && t.stepsBefore() > 0 ? stepStart : 0;
+          if (newer.length || after) {
+            const left = after + RECENT_ROOM_MS - Date.now();
+            if (left > 0) await sleep(left);
+            prep.recent = data.writeRecent(prep.home, prep.folder, Date.now(), after);
+          }
+          cell.recent = { waited: await minuteStart(prep), ...(newer.length || after ? { rewritten: { newer, after: after ? new Date(after).toISOString() : '' } } : {}) };
+        }
         for (const side of ['official', 'tower']) {
           for (const g of ['running', 'calls', 'retrying', 'steer', 'steer-end']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
           const t0 = Date.now();

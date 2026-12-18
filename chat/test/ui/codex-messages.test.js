@@ -760,3 +760,10 @@ test('on Codex\'s page Copy, Edit, Fork and Rewind are a row under your message,
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'));
 });
+
+test('a list inside an item of a reply\'s list keeps no room under it when it ends the item, so the next item is as far from it as the items are apart', () => {
+  assert.match(cssRule('body[data-agent="Codex"] .md li > :is(ul, ol):last-child'), /margin-bottom: 0;/);
+  /* The 8px chat.css gives every list stays under a list that does not end its item, and under the outer list. */
+  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.match(CHAT, /\n\.md ul, \.md ol \{\n  margin: 0 0 8px;/);
+});

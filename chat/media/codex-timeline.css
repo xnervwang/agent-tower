@@ -2147,6 +2147,19 @@ body[data-agent="Codex"] details.reasoning > summary > .elapsed,
 body[data-agent="Codex"] .cx-ranged .meta > .time + .elapsed {
   display: none;
 }
+/* In a narrow log a thinking row leaves out the model after its time, with the "·" before it, as the time line under
+   the reply leaves out the model there (chat.css, a narrow log's time line under a reply): the row keeps to one line,
+   its time and its words with their arrow, rather than wrapping after a "·" that ends its first line. The time keeps
+   the 8px from the words that the model keeps where it shows; the time's own room is none here, where the hidden delay
+   follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
+@container (max-width: 600px) {
+  body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .call-figures {
+    display: none;
+  }
+  body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .time {
+    margin-right: 8px;
+  }
+}
 /* At the top right of the result, over the end of its first line, so that it takes no line of its own: shown only
    while the pointer is over the result, it would otherwise leave an empty band under it. */
 .cx-mcp-raw {

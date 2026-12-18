@@ -147,11 +147,11 @@
  *
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
- * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
- * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it and sets
- * it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`, Switch
- * models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to the
- * user's settings.json.
+ * setting the next start applies again), Thinking (`thinking`, unless the model's entry says supportsThinkingOff
+ * false: off starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it
+ * and sets it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`,
+ * Switch models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to
+ * the user's settings.json.
  *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
@@ -460,8 +460,8 @@ function readFromText(text, f, cwd) {
  * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), a
  * document with its name, media type and size and none of the file, but a paste with its whole text, and a file, or
  * lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the
- * message's words as a page shows them: as typed, without the lines and blocks that went after them for its files
- * (withoutNamedFiles()), which show as the cards alone, as on Claude Code's panel and as a replay shows them.
+ * message's words as typed, without the lines and blocks added after them for its files (withoutNamedFiles()); a page
+ * shows those files and selections only as cards, as Claude Code's panel and a replay do.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
@@ -470,7 +470,7 @@ function contentOf(text, extra, { cwd = '' } = {}) {
   const files = all.filter((f) => f.opened !== true);
   const images = (Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i.data === 'string' && typeof i.mediaType === 'string');
   const parts = [String(text || '')];
-  /* What went to the program for each selection, for its card's Show the text that was sent. */
+  /* What went to the program for each selection the user added, for its card's Show the text that was sent. */
   const said = new Map();
   for (const f of files) {
     if (readFromText(text, f, cwd)) continue;
@@ -745,6 +745,13 @@ function createConversation(opts) {
   let initMode = '';
   /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
   let modeHeld = false;
+  /* The latest mode picked ({ value, n }) while the program has yet to answer its set_permission_mode, else null. The
+     options name it meanwhile, as Claude Code's panel shows a mode from the moment it is picked, so that the answer to
+     an earlier pick (Shift+Tab pressed again before the program answered) does not bring the earlier mode back.
+     `modePicks` numbers the picks and `modeAnswered` is the number of the latest one whose answer set `mode`. */
+  let modeAsked = null;
+  let modePicks = 0;
+  let modeAnswered = 0;
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
@@ -1483,9 +1490,9 @@ function createConversation(opts) {
     const toolId = req.tool_use_id ? String(req.tool_use_id) : undefined;
     if (isQuestion) {
       const form = questionForm(req.input);
-      /* The second answer the panel's question card offers under Submit answer, on the same terms as a request's
-         (grantOffer()). The program suggests nothing to keep for this tool, so a card has it only for a request that
-         brings suggestions. */
+      /* The second answer the panel's question card offers under Submit answer ("Yes, and don't ask again"), on the
+         same terms as a permission request's (grantOffer()). The program suggests nothing to keep for this tool, so a
+         card has it only for a request that brings suggestions. */
       const grant = grantOffer(req);
       emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId, ...(grant ? { grant } : {}) });
       return;
@@ -2197,13 +2204,14 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const named = mode || initMode;
+    /* A mode picked is shown from the pick on, before the program has answered it (modeAsked). */
+    const named = (modeAsked && modeAsked.value) || mode || initMode;
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` where its menu gives a reason (none where no model runs auto mode, which its menu leaves out
-       then), and Bypass permissions while the settings allow it, marked `bypassRefused` while the program that runs
-       has refused it. */
+       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
+       `bypassRefused` while the program that runs has refused it. Where no model is marked as supporting auto mode
+       (supportsAutoMode), the menu leaves Auto out and gives no reason. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
@@ -2218,7 +2226,12 @@ function createConversation(opts) {
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
-    if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
+    /* As Claude Code's panel offers Thinking in its command menu: unless the model's row says supportsThinkingOff:
+       false, so also before the program has listed its models. The panel's model menu has no Thinking; the page's
+       lists it there only for a row that says true (`modelMenu`). */
+    if (!now_ || now_.supportsThinkingOff !== false) {
+      out.push({ ...toggle('thinking', !thinkingOff), ...(now_ && now_.supportsThinkingOff === true ? { modelMenu: true } : {}) });
+    }
     if (info) out.push(toggle('switchModelsOnFlag', applied.switchModelsOnFlag));
     return out;
   };
@@ -2255,9 +2268,12 @@ function createConversation(opts) {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
       if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
       let took = true;
+      const pick = { value, n: ++modePicks };
       if (proto && !proto.closed) {
         const asked = proto;
+        modeAsked = pick;
         try { await asked.request('set_permission_mode', { mode: value }); } catch (e) {
+          if (modeAsked === pick) modeAsked = null;
           if (value !== 'bypassPermissions') throw e;
           /* Refused, as by a program started without allowing it: the mode stays, and unless "Switch to bypass
              permissions?" is on offer the conversation says so, as Claude Code's panel does. */
@@ -2270,8 +2286,10 @@ function createConversation(opts) {
           }
         }
       }
-      /* A mode picked ends the engine's hold on it (holdMode()). */
-      if (took) { mode = value; modeHeld = false; }
+      if (modeAsked === pick) modeAsked = null;
+      /* A mode picked ends the engine's hold on it (holdMode()). An answer that comes after a later pick's answer does
+         not undo that pick. */
+      if (took && pick.n > modeAnswered) { modeAnswered = pick.n; mode = value; modeHeld = false; }
     } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
       if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
       const on = value === 'on';
@@ -2489,10 +2507,11 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    /* A question the user cancels or declines on its card is answered as Claude Code's panel answers one cancelled with
-       Esc or its close button: no, in the words of a denied call the user gave no reason for, asking the program to
-       interrupt, as the user's rejection. How the turn then ends is the program's to say: one it stops ends with its
-       stopped mark, one it goes on with ends as any other, without an Interrupted row of the conversation's own. */
+    /* Cancel and decline on a question's card answer the program as Claude Code's panel does when its card is closed
+       with Esc or the close button: a denial in the words of a call the user turned down without a reason, an
+       interrupt, and a decision classed as the user's rejection. The program decides how the turn ends: a turn it stops
+       ends with its stopped mark ("[Request interrupted by user for tool use]"), and one it goes on with ends as usual,
+       with no Interrupted row added here. */
     if (!answer || answer.action !== 'accept') {
       return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
     }
@@ -2511,9 +2530,9 @@ function createConversation(opts) {
        conversation host keeps shows the form as it was filled in. */
     const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
     ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
-    /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with the answers given so
-       far, none needed, and keeps what the request suggests, where `answer.destination` says when it is one of the
-       places, as Claude Code's card does: with no answer the call's input goes unchanged. */
+    /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with whatever answers were
+       given so far, even none, and keeps what the request suggests, where `answer.destination` says when it is one of
+       the grant's `places`, as Claude Code's card does: with no answers given, the call's input goes unchanged. */
     const always = answer.always === true && !!grantOffer(ask.req);
     const updatedInput = always && !Object.keys(answers).length ? input : { ...input, answers };
     if (!always) return settle(requestId, 'accept', { behavior: 'allow', updatedInput });

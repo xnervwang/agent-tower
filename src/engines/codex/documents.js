@@ -4,20 +4,23 @@
 
 'use strict';
 /*
- * The text files a Codex conversation's message is sent with (send's extra.documents, contract.js DocumentAttachment).
+ * The files dropped or pasted into a Codex conversation's message box that its message is sent with (send's
+ * extra.documents, contract.js DocumentAttachment).
  *
  * Codex takes no file's content with a message: its UserInput is text, an image, a sound, a skill or a mention. Codex's
- * own panel sends a file the user attaches, a text file or a PDF, by its path alone, in the message's text under
+ * own panel sends a file the user picks with its "+", of any type, by its path alone, in the message's text under
  * "# Files mentioned by the user:" as "## <name>: <path>" (mapper.js filesHead), and Codex reads it itself; a file it
  * is given with no path, dropped or pasted into its box, it does not take. A document comes from the page with no path,
- * so a text one goes as Codex's panel sends an attached file: written to a folder of the conversation's own,
+ * so it goes as Codex's panel sends a picked file: written to a folder of the conversation's own,
  * <CODEX_HOME>/scratch/<its working folder, every character but a letter or digit made "-">/<its id>/documents/<a new
  * id>/<its file name (fileNameOf)>, and named by its own name and that path in the message, after the
  * files the message names. A long paste is kept the same way, under attachments/ (chat/src/host/codex-files.js);
- * documents/ keeps the two apart. A PDF is not taken: Codex has no way to read one, so attachments() gives no `pdf`
- * and the page takes none.
+ * documents/ keeps the two apart. The page sends a text file as kind 'text' and a file of any other type, a PDF among
+ * them, as kind 'file' (attachments() gives `text` and `anyFile`), so that a file dropped goes as the same file picked
+ * with "+" does; a 'pdf', which is for an agent that reads a PDF's content, is not taken.
  *
- * The file holds the document's words as UTF-8, decoded as Claude Code's panel decodes a text file it attaches:
+ * A 'file' document's file holds its bytes as they came. A text document's holds its words as UTF-8, decoded as
+ * Claude Code's panel decodes a text file it attaches:
  * UTF-16 big- or little-endian by its byte-order mark, otherwise UTF-8, or windows-1252 when the bytes read as a
  * single-byte encoding (more high bytes outside UTF-8 sequences than such sequences, and none of the bytes or runs
  * that windows-1252 text does not have); bytes that do not decode become U+FFFD, as there.
@@ -25,11 +28,13 @@
  * A replayed message names such a file in its list of files; that path, under "# Files mentioned by the user:" and in
  * that shape, is what makes it a document rather than a file the user named: nothing else writes there.
  *
- *   write(docs, folder)        writes each text document of `docs` (DocumentAttachment) under `folder` (folderOf);
+ *   write(docs, folder)        writes each document of `docs` (DocumentAttachment) of kind 'text' or 'file' under
+ *                              `folder` (folderOf);
  *                              resolves [{ path, name, shown, size }] in their order, `name` the file's name
  *                              (fileNameOf), `shown` the document's own (shownNameOf), `size` the bytes written
  *   folderOf(codexHome, cwd, id)  the conversation's documents/ folder, '' for an id that is not a Codex conversation's
- *   documentOf(path)           { name, size? } of a file write() made, by its path (`size` while it is there), or null
+ *   documentOf(path)           { name, text, size? } of a file write() made, by its path (`size` while it is there,
+ *                              `text` false when its start does not read as UTF-8 text), or null
  *   foldersOf(codexHome, id)   the folders write() made for conversation `id`, under any working folder
  *   drop(codexHome, id)        removes them, and the folders around them left empty; resolves those removed
  *   decode(bytes)              a text file's words from its bytes, as above
@@ -39,6 +44,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const DIR = 'documents';
+/* The kinds of document write() keeps: a text file, decoded, and a file of any other type, as it is. */
+const KINDS = Object.freeze(['text', 'file']);
 /* The name of a document that had none, as the page names its card. */
 const UNNAMED = 'Document';
 /* How long, in bytes, a document's file name may be: under the 255 of common file systems. */
@@ -110,7 +117,7 @@ function folderOf(codexHome, cwd, id) {
 }
 
 async function write(docs, folder) {
-  const list = (Array.isArray(docs) ? docs : []).filter((d) => d && d.kind === 'text' && typeof d.data === 'string');
+  const list = (Array.isArray(docs) ? docs : []).filter((d) => d && KINDS.includes(d.kind) && typeof d.data === 'string');
   if (!list.length) return [];
   if (!folder) throw new Error('This conversation has no folder of its own yet.');
   const out = [];
@@ -119,9 +126,10 @@ async function write(docs, folder) {
     const dir = path.join(folder, crypto.randomUUID());
     await fs.promises.mkdir(dir, { recursive: true });
     const file = path.join(dir, name);
-    const words = Buffer.from(decode(Buffer.from(d.data, 'base64')), 'utf8');
-    await fs.promises.writeFile(file, words);
-    out.push({ path: file, name, shown: shownNameOf(d.name), size: words.length });
+    const bytes = Buffer.from(d.data, 'base64');
+    const kept = d.kind === 'text' ? Buffer.from(decode(bytes), 'utf8') : bytes;
+    await fs.promises.writeFile(file, kept);
+    out.push({ path: file, name, shown: shownNameOf(d.name), size: kept.length });
   }
   return out;
 }
@@ -135,12 +143,28 @@ function madeFolder(dir, codexHome) {
   return !codexHome || scratch === path.resolve(codexHome, 'scratch');
 }
 
+/* How much of a document's file documentOf() reads to tell a text one, which write() keeps as UTF-8, from another. */
+const SNIFF_BYTES = 4096;
 function documentOf(file) {
   const f = typeof file === 'string' ? file : '';
   if (!f || !path.isAbsolute(f) || !madeFolder(path.dirname(f))) return null;
   let size;
-  try { const st = fs.statSync(f); if (st.isFile()) size = st.size; } catch (_) { size = undefined; }
-  return { name: path.basename(f), ...(size !== undefined ? { size } : {}) };
+  let text = true;
+  try {
+    const st = fs.statSync(f);
+    if (st.isFile()) {
+      size = st.size;
+      const fd = fs.openSync(f, 'r');
+      try {
+        const b = Buffer.alloc(Math.min(size, SNIFF_BYTES));
+        const n = fs.readSync(fd, b, 0, b.length, 0);
+        const start = b.subarray(0, n);
+        /* A cut at the end of what was read may split a character, which the stream option leaves out. */
+        text = !start.includes(0) && (() => { try { new TextDecoder('utf-8', { fatal: true }).decode(start, { stream: n < size }); return true; } catch (_) { return false; } })();
+      } finally { fs.closeSync(fd); }
+    }
+  } catch (_) { size = undefined; }
+  return { name: path.basename(f), text, ...(size !== undefined ? { size } : {}) };
 }
 
 const dirsIn = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch (_) { return []; } };
@@ -169,4 +193,4 @@ async function drop(codexHome, id) {
   return removed;
 }
 
-module.exports = { write, folderOf, documentOf, foldersOf, drop, decode, fileNameOf, shownNameOf, UNNAMED, DIR };
+module.exports = { write, folderOf, documentOf, foldersOf, drop, decode, fileNameOf, shownNameOf, UNNAMED, DIR, KINDS };

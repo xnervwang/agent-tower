@@ -7,7 +7,7 @@
  * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
  * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
  * for the tool, a server's own form still a question, a server asking to open a page as an Action required card, the suggestion of Approve for me after the third approval by
- * hand, a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has
+ * hand in Codex's default mode and none in its Read only or granular mode, a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has
  * to answer answered when its time is up.
  */
 const fs = require('fs');
@@ -27,6 +27,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
   const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
+  /* An engine whose stand-in reports the settings of Codex's mode `mode` for its conversations (FAKE_CODEX_MODE: auto,
+     Codex's default, or granular; Read only's for ''), for `fn`. */
+  const inMode = async (mode, fn) => {
+    const eng = createEngine({ channels: () => [{ ...channel, env: { ...channel.env, ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } }], env: process.env });
+    try { await fn(eng); } finally { await eng.dispose(); }
+  };
 
   const engine = createEngine({ channels: () => [channel], env: process.env });
   try {
@@ -110,8 +116,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.dispose();
     });
 
-    await section('the suggestion of Approve for me', async () => {
-      const conv = await engine.createSession('/w');
+    await section('the suggestion of Approve for me', () => inMode('auto', async (eng) => {
+      const conv = await eng.createSession('/w');
+      /* Codex's panel counts nothing until it has read the conversation's settings. */
+      await conv._picksRead();
       const evs = watch(conv);
       const end = conv.send('three');
       const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
@@ -121,7 +129,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
       }
       await end;
-      eq(nudges().map((e) => e.title), ['Want fewer approval prompts?'], 'the third approval by hand in Ask for approval mode suggests Approve for me, as Codex\'s panel does');
+      eq(nudges().map((e) => e.title), ['Want fewer approval prompts?'], 'the third approval by hand in Codex\'s default mode suggests Approve for me, as Codex\'s panel does');
       evs.length = 0;
       const more = conv.send('three');
       for (let i = 1; i <= 3; i++) {
@@ -131,7 +139,71 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await more;
       eq(nudges().length, 0, 'once in a conversation');
       conv.dispose();
+    }));
+
+    await section('no suggestion of Approve for me in Codex\'s Read only or granular mode, and the count from a change of mode', async () => {
+      const WORKSPACE = { type: 'workspaceWrite', writableRoots: ['/w'], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false };
+      const GRANULAR = { granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } };
+      const nudges = (evs) => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge').length;
+      /* `n` requests of the conversation's own to run a command, each allowed once by hand when it shows. */
+      const allow = async (conv, evs, tag, n) => {
+        for (let k = 1; k <= n; k++) {
+          const requestId = `${tag}-${k}`;
+          const answer = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: conv.id, itemId: `${tag}-c${k}`, kind: 'command', command: `echo ${k}`, cwd: '/w' }, requestId, null);
+          await until(() => evs.some((e) => e.type === 'permission' && e.requestId === requestId));
+          conv.respondPermission(requestId, 'allowOnce');
+          await answer;
+        }
+      };
+      /* Codex reporting that the conversation's settings changed, as when another client changes them. */
+      const settings = (conv, approvalPolicy) => conv._onNotification('thread/settings/updated', { threadId: conv.id,
+        threadSettings: { approvalPolicy, approvalsReviewer: 'user', sandboxPolicy: WORKSPACE } });
+      for (const [name, mode] of [['Read only', ''], ['granular', 'granular']]) {
+        await inMode(mode, async (eng) => {
+          const conv = await eng.createSession('/w');
+          await conv._picksRead();
+          const evs = watch(conv);
+          eq((conv.options().find((o) => o.id === 'mode') || {}).value, 'ask', `a conversation in Codex's ${name} mode is in Ask for approval`);
+          await allow(conv, evs, mode || 'ro', 3);
+          eq(nudges(evs), 0, `three approvals by hand in Codex's ${name} mode suggest nothing, as Codex's panel counts them only in its default mode`);
+          conv.dispose();
+        });
+      }
+      await inMode('', async (eng) => {
+        const conv = await eng.createSession('/w');
+        await conv._picksRead();
+        const evs = watch(conv);
+        await allow(conv, evs, 'before', 2);
+        settings(conv, 'on-request');
+        await allow(conv, evs, 'after', 2);
+        eq(nudges(evs), 0, 'once the conversation is in Codex\'s default mode, the approvals given before, in Read only, are not counted');
+        settings(conv, GRANULAR);
+        await allow(conv, evs, 'granular', 2);
+        settings(conv, 'on-request');
+        eq(nudges(evs), 0, 'nor those given in its granular mode');
+        await allow(conv, evs, 'back', 1);
+        eq(nudges(evs), 1, 'and the change of mode clears no count: the third approval given in the default mode suggests Approve for me, as Codex\'s panel counts it');
+        conv.dispose();
+      });
     });
+
+    await section('no suggestion of Approve for me while the Windows sandbox has the conversation run in Read only', () => inMode('auto', async (eng) => {
+      const conv = await eng.createSession('/w');
+      const evs = watch(conv);
+      /* As windows-sandbox.js tells it while Codex's Windows sandbox is not set up: the conversation, in Codex's default
+         mode, runs in Read only. */
+      await until(() => { conv._sandboxReadOnly(true); const p = conv.policy(); return !!p && p.profile === ':read-only'; });
+      eq(conv.policy() && conv.policy().profile, ':read-only', 'the conversation runs in Read only while the Windows sandbox is not set up');
+      const end = conv.send('three');
+      for (let i = 1; i <= 3; i++) {
+        await until(() => evs.filter((e) => e.type === 'permission').length >= i);
+        conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
+      }
+      await end;
+      eq(evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge').length, 0,
+        'three approvals by hand while the Windows sandbox is not set up suggest nothing, as Codex\'s panel suggests Approve for me only in its default mode');
+      conv.dispose();
+    }));
 
     await section('a review that denies an action', async () => {
       const conv = await engine.createSession('/w');

@@ -354,7 +354,7 @@ test('every line wraps set in, its errors in the error ink, a held one to its ro
   assert.ok(rules.every((r) => /^body(?:\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\)/.test(r.selector)), 'a Codex page keeps its own box');
   /* The row's exit code is that span in its head (chat.js), hidden while it has none. */
   assert.match(PAGE, /entry\.exit = el\('span', 'exit-code'\);/);
-  assert.match(PAGE, /entry\.exit\.hidden = code == null;/);
+  assert.match(PAGE, /entry\.exit\.hidden = shown == null;/);
   /* The error ink is the panel's, worked out in claude-error-ink.css for these pages. */
   const ink = fs.readFileSync(path.join(ROOT, 'media', 'claude-error-ink.css'), 'utf8');
   assert.match(ink, /body:not\(\[data-agent="Codex"\]\) \{\s*--cc-error:[^}]*--cc-error-text:/);
@@ -366,7 +366,7 @@ test('the page draws a failed command\'s output so on a Claude Code or OpenCode 
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
-  assert.match(body, /const FO = AGENT !== 'Codex' && it\.state === 'error' && window\.ClaudeFailedOut\s*&& window\.ClaudeFailedOut\.takes\(it\.name, shell && entry\.exitAtEnd, result\) \? window\.ClaudeFailedOut : null;/);
+  assert.match(body, /const FO = AGENT !== 'Codex' && it\.state === 'error' && !ended && window\.ClaudeFailedOut\s*&& window\.ClaudeFailedOut\.takes\(it\.name, shell && \(entry\.exitAtEnd \|\| entry\.exitKept\), result\) \? window\.ClaudeFailedOut : null;/);
   assert.match(body, /if \(!FO && window\.ClaudeFailedOut\) window\.ClaudeFailedOut\.clear\(entry\);/, 'any other box is cleared of its lines');
   assert.match(body, /if \(!FO\) setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'and gets its text as one run');
   const paint = "if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });";

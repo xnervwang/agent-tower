@@ -27,15 +27,15 @@ test('the page /fork row runs when picked on a Claude Code or OpenCode page, not
   assert.equal(X.runsWhenPicked(fork, 'Codex'), false, "Codex's page forks from its own menu");
 });
 
-test('no other row runs at once by this rule but /copy, Report a problem and Sandbox: the agent\'s own /fork, /goal, a row without run', () => {
+test('besides the page\'s /fork, runsWhenPicked runs only /copy, Report a problem and Sandbox at once', () => {
   assert.equal(X.runsWhenPicked({ page: false, name: 'fork', run }, 'Claude Code'), false, "an agent's command named fork is the agent's");
   assert.equal(X.runsWhenPicked({ page: true, name: 'goal', args: true, run }, 'Claude Code'), false, '/goal waits for its objective');
   assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Claude Code'), true, '/copy copies the last response when picked, as the panel runs it');
   assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Codex'), false);
   assert.equal(X.runsWhenPicked({ page: true, name: 'feedback', action: 'report-problem', args: true, run }, 'Claude Code'), true, 'Report a problem opens its box or says reports are off at once');
   assert.equal(X.runsWhenPicked({ page: true, name: 'sandbox', action: 'sandbox', args: true, run }, 'Claude Code'), true,
-    'Sandbox opens its dialog at once, as the panel runs its action, though /sandbox exclude <pattern> takes words');
-  assert.equal(X.runsWhenPicked({ page: true, name: 'memory', action: 'memory', args: true, run }, 'Claude Code'), false, 'not every action of the panel by this rule');
+    'Sandbox opens its dialog at once');
+  assert.equal(X.runsWhenPicked({ page: true, name: 'memory', action: 'memory', args: true, run }, 'Claude Code'), false, 'runsWhenPicked does not run every action of the panel');
   assert.equal(X.runsWhenPicked({ page: true, name: 'fork' }, 'Claude Code'), false, 'a row with nothing to run');
   assert.equal(X.runsWhenPicked(null, 'Claude Code'), false);
 });

@@ -119,3 +119,17 @@ test('pixel(): a move of one screen pixel is no move where page pixels are small
   assert.deepStrictEqual(JW.moved(zoomed, ['start'], ['box.bottom'], JW.pixel(zoomed)), []);
   assert.deepStrictEqual(JW.moved(zoomed, ['start'], ['row.top'], JW.pixel(zoomed)), [{ key: 'row.top', min: 807.82, max: 810.7 }]);
 });
+
+test('trace(): the frames around a jump, with what moved on each and the row the last gap was read from', () => {
+  const got = { ...watch(40, [[1, 'log.lastGap', 7.5], [1, 'foot.top', 700], [10, 'log.lastGap', 0.8], [10, 'box.top', 650], [12, 'log.lastGap', 8.8], [12, 'foot.top', 699]],
+    [[10, ['log', 'row']]], [[1, 'running'], [8, 'status']]), lasts: [{ f: 1, name: 'status' }, { f: 10, name: 'queued' }, { f: 12, name: 'status' }] };
+  const [j] = JW.jumps(got, { only: ['log.lastGap'] });
+  assert.deepStrictEqual({ kind: j.kind, f: j.f, till: j.till }, { kind: 'flicker', f: 10, till: 12 });
+  const lines = JW.trace(got, j, { only: ['log.', 'foot.'], before: 2, after: 1 });
+  assert.deepStrictEqual(lines, [
+    'frame 8: last row status',
+    '144ms f10 "status" heard log+row last row queued: log.lastGap=0.8',
+    '176ms f12 "status" last row status: log.lastGap=8.8 foot.top=699',
+  ]);
+  assert.deepStrictEqual(JW.trace(got, { kind: 'back' }), [], 'a jump without its frame has no trace');
+});

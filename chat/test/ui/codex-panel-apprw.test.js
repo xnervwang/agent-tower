@@ -10,9 +10,9 @@
  * room for every part whole (codex-panel-idewidth.test.js): there it shows only its icon too, so that the send button
  * stays in the box. Its hover is Change permissions at every width. In a side bar 240 pixels wide the buttons still
  * fit on one line under the model's name, with IDE context moved up to the model's line; the information, Focus view
- * and sound buttons give way there. Side bars 262 and 289
- * pixels wide keep them, with the context ring moved up after the model's name. The figures are read from the rules
- * themselves. The window step cx-tl-plan reads the same row at those widths.
+ * and sound buttons go into the … button's menu there (media/composer-fit.js, composer-fold.test.js). Side bars 262
+ * and 289 pixels wide keep them, with the context ring moved up after the model's name. The figures are read from the
+ * rules themselves. The window step cx-tl-plan reads the same row at those widths.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,14 +51,6 @@ const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m
 const NARROW = '@container tools (max-width: 440px)';
 const MODE = 'body.cx-chrome #tools .cx-mode';
 const WORDS = 'body.cx-chrome #tools .cx-mode .cx-mode-words';
-const THREE = 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)';
-/* The rule that has the information, Focus view and sound buttons give way, and the width under which it does. */
-function threeGiveWay() {
-  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
-  if (!m) return null;
-  const body = atRule(CHROME, m[0].trim().replace(/ \{$/, ''));
-  return value(rule(body, THREE), 'display') === 'none' ? Number(m[1]) : null;
-}
 
 test('where the row is no wider than 440px, the approval mode shows only its icon, in a 30px button like Codex\'s permissions button', () => {
   const narrow = atRule(CHROME, NARROW);
@@ -91,7 +83,7 @@ test('its hover is Change permissions at every width, and a screen reader is giv
   assert.doesNotMatch(CHROME, /\.cx-mode(?![\w-])[^{]*\{[^}]*pointer-events:\s*none/, 'nothing takes the pointer off it');
 });
 
-test('in a side bar 240 pixels wide the buttons fit on one line under the model\'s name; at 262 and 289 pixels the information, Focus view and sound buttons fit as well', (t) => {
+test('in a side bar 240 pixels wide the buttons fit on one line under the model\'s name, the information, Focus view and sound buttons in the … button\'s menu; at 262 and 289 pixels those three fit as well', (t) => {
   /* A side bar this wide puts the model's name on a line of its own: its message box is no wider than 400px. */
   assert.ok(atRule(CSS, '@container composer (max-width: 400px) or style(--fit-lines: 1)'), "the box where the model's name takes a line of its own");
   const side = px(value(rule(CSS, ':root'), '--page-side'));
@@ -111,19 +103,18 @@ test('in a side bar 240 pixels wide the buttons fit on one line under the model\
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   /* How wide the buttons' line of a new conversation is with IDE context on: +, /, the spacer, and the send button's
      group (the approval mode, the gap and the send button); `three` adds the information, Focus view and sound
-     buttons, and `ring` the context ring while it has not gone up after the model's name. */
-  const line = ({ three, ring }) => {
-    const parts = [button, button, 0, mode + gap + send, ...(three ? [button, button, button] : []), ...(ring ? [button] : [])];
+     buttons, `more` the … button in their place, and `ring` the context ring while it has not gone up after the
+     model's name. */
+  const line = ({ three, more, ring }) => {
+    const parts = [button, button, 0, mode + gap + send, ...(three ? [button, button, button] : []), ...(more ? [button] : []), ...(ring ? [button] : [])];
     return parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
   };
-  const giveWay = threeGiveWay();
   const at240 = rowOf(240), at262 = rowOf(262), at289 = rowOf(289);
-  const withThree = line({ three: true, ring: false });
-  t.diagnostic(`rows ${at240}px, ${at262}px and ${at289}px; the line is ${withThree}px with the three and ${line({ three: false, ring: true })}px with the ring instead; the three give way below ${giveWay}px`);
+  const withThree = line({ three: true });
+  t.diagnostic(`rows ${at240}px, ${at262}px and ${at289}px; the line is ${withThree}px with the three and ${line({ more: true, ring: true })}px with the … button and the ring instead`);
   assert.ok(ideUp, 'IDE context on the model\'s line in the narrow box');
   assert.ok([side, border, pad, gap, button, mode, send].every(Number.isFinite), 'every figure read from the rules');
   assert.ok(withThree > at240, `240 pixels wide the line has no room for the three (${withThree}px of ${at240}px)`);
-  assert.equal(giveWay, withThree, 'so they give way exactly where the line has no room for them');
-  assert.ok(at240 < giveWay && line({ three: false, ring: true }) <= at240, 'there, without them, the line has room for the rest, the ring too');
-  assert.ok(at262 >= giveWay && at289 >= giveWay, 'at 262 and 289 pixels they fit, because the ring has gone up after the model\'s name');
+  assert.ok(line({ more: true, ring: true }) <= at240, 'there, with the … button in their place, the line has room for the rest, the ring too');
+  assert.ok(at262 >= withThree && at289 >= withThree, 'at 262 and 289 pixels they fit, because the ring has gone up after the model\'s name');
 });

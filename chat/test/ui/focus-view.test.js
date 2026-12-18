@@ -90,6 +90,10 @@ test("an edit says the lines it added and removed, a write that made its file cr
   assert.equal(words([made]), 'Created a file +2', 'counted from its rows');
   assert.equal(words([made, edit('n', 1, 1)]), 'Created a file +3 −1', 'a file the turn made and then edited was created');
   assert.equal(words([call('Write', { file: { path: 'o' }, result: 'The file o has been updated.' })]), 'Edited a file', 'a write over a file is an edit');
+  /* OpenCode's write says the same words for a file it made and one it wrote over; its engine marks the one it made. */
+  const ocMade = call('write', { file: { path: 'src/export.js' }, result: 'Wrote file successfully.', display: { created: true }, change: { kind: 'write', path: 'src/export.js', rows: [{ k: '+', t: 'x' }] } });
+  assert.equal(words([call('bash'), ocMade]), 'Ran a command, created a file +1', "OpenCode's write of a file that was not there created it");
+  assert.equal(words([call('write', { file: { path: 'o' }, result: 'Wrote file successfully.' })]), 'Edited a file', "and one over a file is an edit");
   assert.equal(words([call('apply_patch', { file: { path: 'q' }, change: { kind: 'patch', path: 'q', rows: [], added: 2, removed: 2 } })]), 'Edited a file +2 −2', "Codex's patch");
   assert.equal(words([call('Write', { file: { path: '/h/.claude/plans/p.md' } })]), '1 tool call', 'the plan file is no edit the row counts');
   assert.equal(words([edit('a', 1, 0), call('Task')]), 'Ran an agent, edited a file', 'with an agent the lines are not known');

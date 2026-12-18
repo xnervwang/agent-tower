@@ -81,6 +81,9 @@ const KEY = 'agentTower.chat.sidebarConversation';
 const STANDBY_KEY = 'agentTower.chat.sidebarStandby';
 /* The empty page the view waits on while that conversation is made. */
 const WAITING = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body></body></html>';
+/* The sidebar's home page, as the record of which page has the keyboard names it (page-keys.js). */
+const HOME = Object.freeze({ page: 'sidebar home' });
+
 /* The home page's words: the heading over the conversations active last, their link to the whole list, the message
    box's placeholder, and the send button's name. */
 const EMPTY = 'Chats';
@@ -114,12 +117,19 @@ const DIALOG_END = '/* ---- Share feedback dialog: end ---- */';
    (codex-chrome.js pickerShell). */
 const PICKER_START = '/* ---- Model popup: start ----';
 const PICKER_END = '/* ---- Model popup: end ---- */';
+/* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
+   theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
+   body's data-agent, set on homeCodex), so that Codex's sign-in page over it has the green it has in a tab
+   (codex-signin.css), and the home page's own send button and main buttons have it too (emptyPage). */
+const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
+const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
 let dialogStyle = null;
-const partOf = (file, start, end) => {
+/* The part of `file` from `start` to `end`, with `end` (or, `upTo`, without it). */
+const partOf = (file, start, end, upTo = false) => {
   try {
     const css = fs.readFileSync(path.join(MEDIA, file), 'utf8');
-    const from = css.indexOf(start), to = css.indexOf(end);
-    return from >= 0 && to > from ? css.slice(from, to + end.length).replace(/<\/style/gi, '<\\/style') : '';
+    const from = css.indexOf(start), to = css.indexOf(end, from);
+    return from >= 0 && to > from ? css.slice(from, upTo ? to : to + end.length).replace(/<\/style/gi, '<\\/style') : '';
   } catch (_) { return ''; }
 };
 /* All of media/signin-page.css, media/codex-signin.css and media/codex-mcp-reauth.css: Codex's sign-in page over the home
@@ -127,7 +137,7 @@ const partOf = (file, start, end) => {
    conversation's page has it. */
 const signInStyle = () => ['signin-page.css', 'codex-signin.css', 'codex-mcp-reauth.css'].map((f) => { try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (_) { return ''; } }).join('\n');
 const embeddedStyle = () => {
-  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${signInStyle()}`;
+  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${partOf('chat.css', ACCENT_START, ACCENT_END, true)}\n${signInStyle()}`;
   return dialogStyle;
 };
 /* The most files the home page holds for its message. */
@@ -242,6 +252,13 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #start { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
+/* On Codex's home page its send button, the main buttons of its Share feedback dialog and of its prompt to reconnect an
+   MCP server, and its message box's edge with the focus in it are in a Codex page's green, as on a Codex conversation's
+   page (chat.css, a Codex page's accent, whose tokens are embedded below): the theme's button colours are pointed at the
+   green on those parts alone, not on the whole page. The keyboard's focus rings keep the theme's colour, as on a Codex
+   page; a high contrast theme keeps its own colours. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts) { --vscode-button-background: var(--cx-accent-fill); --vscode-button-foreground: var(--cx-on-accent); --vscode-button-hoverBackground: var(--cx-accent-hover); }
+body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-color: var(--cx-accent); }
 .home-icon { position: absolute; top: 6px; right: 10px; width: 24px; height: 24px; border: none; border-radius: 4px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
 .home-icon:hover, .home-tool:hover { background: var(--vscode-toolbar-hoverBackground); }
 .home-icon[hidden], #homeTools[hidden], #homeChips[hidden] { display: none; }
@@ -436,9 +453,11 @@ window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
 const RA = window.CodexMcpReauth ? window.CodexMcpReauth.create({ api: vscode, document, el: (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; },
   icon: (n) => { const e = document.createElement('span'); e.className = 'home-glyph'; e.innerHTML = (${JSON.stringify({ info: ICONS.info, close: ICONS.close })})[n] || ''; return e; } }) : null;
 window.addEventListener('message', (ev) => { const m = ev.data; if (!RA || !m) return; if (m.type === 'homeCodex' && m.on) vscode.postMessage({ type: 'homeMcpReauth' }); else RA.onMessage(m); });
-/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not. */
+/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not.
+   While the page is Codex's, its body says so as a conversation's page does, for the green's tokens embedded above. */
 window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
-  if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext; });
+  if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
+  if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(CX && CX.menuOpen())) { e.preventDefault(); go(); } });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
@@ -473,6 +492,7 @@ window.addEventListener('message', (ev) => {
   drawChats();
 });
 window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
+window.addEventListener('blur', () => vscode.postMessage({ type: 'pageBlurred' }));
 /* The box takes the keyboard's focus as the page loads only when the page has it already, and when VS Code gives the
    page the focus with nothing on it focused, as the chat page's box does (media/chat.js focusBack): the view restored
    as the window reloads would otherwise take the focus from the part of the window that has it. */
@@ -549,9 +569,11 @@ function viewPanel(vscode, view, show) {
  *                   `kept` the one it gave before or null, or null when the view shows its home page after all;
  *                   startsAnew true for one whose first message starts another conversation in its place; `kept`
  *                   has the picks noted for it since (noteStandbyPicks())
+ *   keys            optional: the extension's record of which of its pages has the keyboard (page-keys.js), told
+ *                   when the home page takes the keyboard and lets it go
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -744,8 +766,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       }
       /* Retry loading models: the page is told again, Codex asked for its models again. */
       else if (m.type === 'homeRetryModels') tellHome();
-      /* The home page took the focus; a conversation's chat page tells pageFocused(). */
-      else if (m.type === 'pageFocused') setAhead(true);
+      /* The home page took the focus, or let it go; a conversation's chat page tells pageFocused(). */
+      else if (m.type === 'pageFocused') { setAhead(true); if (keys) keys.took(HOME); }
+      else if (m.type === 'pageBlurred') { if (keys) keys.left(HOME); }
       else if (m.type === 'homeSettings') {
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));

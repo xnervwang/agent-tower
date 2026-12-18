@@ -334,6 +334,7 @@ const CHILD_FLUSH_MS = 200;
 const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const { createModePicks } = require('../host/claude-mode-picks');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
@@ -710,9 +711,10 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
-/* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
-   page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
-   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
+/* The PDF, text and other files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from
+   the page's: of the kinds the agent takes (`takes`, its attachments(): `pdf`, `text`, and `anyFile` for a 'file'),
+   each a file's name without a folder and the base64 of a file that is not empty, within the page's limits
+   (media/composer.js documentFits), counted again here.
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
    folder.
@@ -725,13 +727,14 @@ function documentsOf(list, takes) {
   const out = [];
   const sizes = [];
   for (const d of Array.isArray(list) ? list : []) {
-    if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || !takes || takes[d.kind] !== true) continue;
+    if (!d || !takes || (d.kind === 'file' ? takes.anyFile !== true : (d.kind !== 'pdf' && d.kind !== 'text') || takes[d.kind] !== true)) continue;
     if (typeof d.data !== 'string' || !d.data || d.data.length % 4 !== 0 || !BASE64.test(d.data)) continue;
     const size = base64Bytes(d.data);
     if (!size || pageLogic.documentFits(size, sizes)) continue;
     sizes.push(size);
     const editor = d.kind === 'text' && d.context === 'editor';
-    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
+    const mediaType = d.kind === 'pdf' ? 'application/pdf' : d.kind === 'file' ? 'application/octet-stream' : 'text/plain';
+    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType, data: d.data,
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
@@ -2375,8 +2378,11 @@ ${files.scripts}
     /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
        (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
     const policy = codexPolicy.policyOf(this.conversation);
-    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }),
-      ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
+    /* A Claude Code conversation's mode picked in the page and not yet answered, with how many picks the page had sent
+       (claude-mode-picks.js). */
+    const picks = this.conversation.engine === 'claude' ? this.modePicks || (this.modePicks = createModePicks()) : null;
+    this.post({ type: 'options', options: picks ? picks.shown(this.options) : this.options, ...(picks ? { modePicks: picks.heard() } : {}),
+      ...(policy === undefined ? {} : { policy }), ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -2428,7 +2434,7 @@ ${files.scripts}
         /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
         const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
-          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
+          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}), ...(c.filterOnly === true ? { filterOnly: true } : {}) };
       });
     /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
     const version = String(this.read('programVersion', '') || '').trim();
@@ -2438,7 +2444,7 @@ ${files.scripts}
   postCaps() {
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
-      pdf: a.pdf === true, text: a.text === true,
+      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
@@ -2837,8 +2843,9 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
-         Claude Code's card does, with the place its grant is kept in when the page names one. */
+      /* The second answer ("Yes, and don't ask again") of a question that offers one (`grant`) sends the answers given
+         so far, as Claude Code's card does, and `destination`, where to keep the grant, when the page names one of
+         GRANT_PLACES. */
       const always = msg.always === true && !!item.grant;
       if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
@@ -2879,8 +2886,8 @@ ${files.scripts}
        (src/engines/claude/conversation.js modelSelection, media/composer.js claudeCurrent). */
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
-    /* While a model picked in the page is being set, the conversation's choice is still the one from before the pick: the
-       list checks the pick (setModel). */
+    /* While a model picked in the page is being set, the conversation still reports the earlier model; the list marks
+       the pick as chosen meanwhile (setModel). */
     if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
     this.pickResolves(selection);
@@ -3505,15 +3512,14 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
-        /* The model the list checks until the pick is set, the latest pick's (postModels). */
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
           () => {
             settled();
             this.dispatch({ type: 'ui.model', model });
-            /* A Claude Code page's list checks the conversation's choice as it is once the pick is set, rather than the
-               pick a list given meanwhile checked. */
+            /* Once the pick is set, a Claude Code page gets its list again, marking the conversation's choice as it
+               now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
           },
           (err) => {
@@ -3528,19 +3534,25 @@ ${files.scripts}
       case 'setOption': {
         const id = String(msg.id || '');
         const value = String(msg.value || '');
+        /* A Claude Code page numbers its mode picks (`pick`), and the latest one shows until it is answered, one the
+           conversation does not offer too (claude-mode-picks.js); a Shift+Tab press says when its run began (`cycle`). */
+        const claudeMode = id === 'mode' && this.conversation.engine === 'claude';
+        const pick = claudeMode ? (this.modePicks || (this.modePicks = createModePicks())).pick(value, msg.pick) : null;
+        const cycle = claudeMode && typeof msg.cycle === 'number' && Number.isFinite(msg.cycle) ? msg.cycle : undefined;
         const opt = this.options.find((o) => o && o.id === id);
-        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
+        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) { if (pick) { this.modePicks.answered(pick); this.postOptions(); } break; }
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return this.conversation.setOption(id, value);
+          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
         }).then(
-          () => { if (moves) this.movingTo = ''; this.options = this.readOptions(); this.postOptions(); },
+          () => { if (moves) this.movingTo = ''; if (pick) this.modePicks.answered(pick); this.options = this.readOptions(); this.postOptions(); },
           (err) => {
             if (moves) this.movingTo = '';
+            if (pick) this.modePicks.answered(pick);
             this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
             this.options = this.readOptions();
             this.postOptions();
@@ -3864,8 +3876,16 @@ ${files.scripts}
     else return;
     if (pm && typeof pm.set === 'function') { try { pm.set(auto); } catch (err) { this.showError(err); } }
     const after = () => { this.options = this.readOptions(); this.postOptions(); this.postPermissionMode(); };
-    if (!want || (modeOpt && modeOpt.value === want) || typeof this.conversation.setOption !== 'function') { after(); return; }
-    Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(after, (err) => { this.showError(err); after(); });
+    /* Modes asked for one after another, as Shift+Tab pressed again before the program has answered: each goes to the
+       program in turn, and the page is given the mode only once the last of them is answered, so that the answer to an
+       earlier one does not put back on the page a mode the user has moved on from. While one is on its way, the mode
+       the options say is not yet the program's, so a mode asked for is sent even when they name it. */
+    const asking = (this.modeAsking || 0) > 0;
+    if (!want || (!asking && modeOpt && modeOpt.value === want) || typeof this.conversation.setOption !== 'function') { after(); return; }
+    const ask = (this.modeAsks = (this.modeAsks || 0) + 1);
+    this.modeAsking = (this.modeAsking || 0) + 1;
+    const answered = () => { this.modeAsking -= 1; if (ask === this.modeAsks) after(); };
+    Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(answered, (err) => { this.showError(err); answered(); });
   }
 
   /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
@@ -4090,10 +4110,10 @@ ${files.scripts}
   /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
      conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
      request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is
-     made the active one again, once. VS Code may have done so already, before the open answered: that is checked at
-     once too, as Claude Code's panel checks its diff's place once it opened and again as the conversation's view state
-     changes. A request answered in the diff's title bar no longer waits there: closing its tab makes the conversation
-     the active editor, and that is left as it is. */
+     made the active one again, once. VS Code may have made the conversation the active editor already, before the open
+     answered: that is checked at once too, as Claude Code's panel checks its diff's place once it opened and again as
+     the conversation's view state changes. A request answered in the diff's title bar no longer waits there: closing
+     its tab makes the conversation the active editor, and that is left as it is. */
   keepDiffAhead(right) {
     if (this.aheadWatch) this.aheadWatch();
     if (typeof this.panel.onDidChangeViewState !== 'function') return;
@@ -4104,8 +4124,8 @@ ${files.scripts}
       if (timer) { this.clearTimer(timer); timer = null; }
       if (this.aheadWatch === stop) this.aheadWatch = null;
     };
-    /* `now` for the check as the watch starts: only once the diff's group is known not to be the active one, so that
-       the once is kept for a hand back still to come. */
+    /* `now` is the check made as the watch starts: it reactivates only when the diff's group is known not to be the
+       active one, so that the single reactivation is not spent before VS Code hands the active place back. */
     const check = (now) => {
       if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
       if (answeredInDiff.has(right.path)) { stop(); return; }

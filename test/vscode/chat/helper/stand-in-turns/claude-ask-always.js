@@ -4,10 +4,11 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-ask-always]`, for the window test of
-   the question card's second answer (lib/claude-ask-always.js): the model asks ASK.questions with AskUserQuestion, its
-   request suggesting what the stand-in suggests for another tool's request that names nothing (UNNAMED), or nothing at
-   all when the words say `none`, as the program's own questions do; it ends the turn with a line that says what the
-   program was told, toldLine(): the behaviour, the answers and the permission updates, as JSON. */
+   the question card's second answer, "Yes, and don't ask again" (lib/claude-ask-always.js): the model asks
+   ASK.questions with AskUserQuestion, its can_use_tool request suggesting UNNAMED (../claude-stand-in.js), or no update
+   at all when the words after the tag say `none`, as the program's own questions have none; it ends the turn with a
+   line that says what the program was told, toldLine(): the behaviour, the answers and the permission updates, as JSON.
+   */
 const { UNNAMED } = require('../claude-stand-in');
 
 const ASK = Object.freeze({

@@ -114,7 +114,7 @@ test('the caches of coloured code and of images drop their oldest entries when t
 });
 
 test("a closed tool row gets its input and output once it is opened; a subagent's call shows them while closed", () => {
-  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\n\s*else if \(feedback\) showPlanFeedback\(entry, feedback\);\n\s*else showOutput\(entry, result\);/,
+  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !result && !feedback\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\n\s*else if \(feedback\) showPlanFeedback\(entry, feedback\);\n\s*else showOutput\(entry, result\);/,
     'after a failed call has opened its row');
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]*?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'the output goes in whole or folded');
   assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ entry\.touched = true; setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
@@ -847,8 +847,8 @@ test('files dropped anywhere on the page go with the message, and a cover shows 
   assert.doesNotMatch(PAGE, /overBar|onBar/, 'not only on the bottom bar');
   assert.match(PAGE, /document\.addEventListener\('dragover', \(e\) => \{\n\s*if \(takesDrag\(e\.dataTransfer\)\) e\.preventDefault\(\);/);
   assert.match(PAGE, /document\.addEventListener\('drop', \(e\) => \{\n\s*const dt = e\.dataTransfer;/, 'the document takes the drop wherever it lands');
-  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text\)\) \|\| \(k\.resources && caps\.files\);/,
-    'files from the system if the page takes images, PDF or text files, and VS Code\'s files if it takes @ files');
+  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text \|\| caps\.anyFile\)\) \|\| \(k\.resources && caps\.files\);/,
+    'files from the system if the page takes images, PDF, text or any files, and VS Code\'s files if it takes @ files');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'dropFiles', paths \}\);/, 'VS Code\'s files go to the extension, which makes their @ references');
   assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files\);/,
     'files from the system are told apart as a pasted or picked one is (addFiles)');
@@ -1012,4 +1012,12 @@ test('on Codex\'s page a note goes to a region named Notifications alt+T at the 
   assert.match(reauth, /if \(e\.code !== 'KeyT' && String\(e\.key\)\.toLowerCase\(\) !== 't'\) return;/);
   assert.match(reauth, /t\.hidden = i >= VISIBLE;/, 'past three the oldest wait, hidden');
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'codex-mcp-reauth.css'), 'utf8'), /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
+});
+
+test('when the message box grows or shrinks and the log follows its end, the pin is placed again in the same frame, before it is drawn, not a frame later', () => {
+  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); \}\);/,
+    'the observer of the log, the bottom bar and the status line places the pin itself');
+  const now = /function placePinNow\(\) \{([\s\S]*?)\n  \}/.exec(PAGE);
+  assert.ok(now, 'placePinNow');
+  assert.match(now[1], /if \(pinFrame\) \{ cancelAnimationFrame\(pinFrame\); pinFrame = 0; \}\s*updatePin\(\);/, 'a placing waiting for the next frame is dropped, and the pin placed now');
 });

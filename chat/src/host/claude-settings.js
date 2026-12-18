@@ -185,15 +185,32 @@ function onDidChangeSettings(vscode, fn) {
   return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
 }
 
+/* The latest permission mode noted in each memo, { mode, cycle, before }: `cycle` the start of the run of Shift+Tab
+   presses it was reached in (undefined for a mode picked otherwise), `before` the mode used last before that run. */
+const switches = new WeakMap();
+
 /*
  * Keeps in `memo` what option `id` of a Claude Code conversation was set to, when it is one claudeSettings() gives new
- * conversations: Thinking, and the permission mode as the one used last. Resolves with whether anything changed.
+ * conversations: Thinking, and the permission mode as the one used last. Of the modes, as Claude Code keeps them, Manual,
+ * Accept edits and Auto are kept; Plan and Bypass permissions are not and leave the one used last as it was, except
+ * when Shift+Tab reaches one of them in the run of presses that went through a kept mode on the way (o.cycle, the
+ * run's start: media/claude-mode-picks.js), which puts back the one used last before the run, so that Accept edits
+ * passed over on the way to Plan is not what the next conversation starts in. Resolves with whether anything changed.
  */
-async function noteChoice(memo, id, value) {
+async function noteChoice(memo, id, value, o = {}) {
   if (!memo || typeof memo.update !== 'function') return false;
   let key = '', next;
   if (id === 'thinking' && (value === 'on' || value === 'off')) { key = MEMO.thinkingLevel; next = value === 'off' ? 'off' : 'default_on'; }
-  else if (id === 'mode' && KEPT_MODES.includes(value)) { key = MEMO.lastMode; next = value; }
+  else if (id === 'mode' && typeof value === 'string' && value) {
+    const now = memo.get(MEMO.lastMode) || undefined;
+    const cycle = o && typeof o.cycle === 'number' ? o.cycle : undefined;
+    const last = switches.get(memo);
+    const before = cycle !== undefined && last && last.cycle === cycle && last.mode === now ? last.before : now;
+    switches.set(memo, { mode: value, cycle, before });
+    key = MEMO.lastMode;
+    next = KEPT_MODES.includes(value) ? value : before;
+    if (!next && !now) return false;
+  }
   if (!key || memo.get(key) === next) return false;
   await memo.update(key, next);
   for (const fn of [...noted]) { try { fn(); } catch (_) { /* the listener's own */ } }

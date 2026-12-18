@@ -21,7 +21,8 @@
  *                     conversation of its own, the first approval of the stand-in's "three", typed in the message box and
  *                     sent with Enter, nothing typed since, takes the focus on Allow once too, and Enter allows it
  *   the suggestion    Codex's suggestion of Approve for me, which comes in the message box's place after the third
- *                     request allowed by hand, takes the focus onto Approve for me as an approval does, but not from
+ *                     request allowed by hand in Codex's default mode, which the stand-in reports for the conversation
+ *                     of "four", takes the focus onto Approve for me as an approval does, but not from
  *                     the Find in session bar's field, where Enter would choose it; waited for before the fourth request
  *                     is let come. Esc then closes the bar and puts the keyboard on Approve for me, in the hidden
  *                     message box's place, and Keep manual approvals puts the box back. A Keep
@@ -124,7 +125,7 @@ function readSideHead() {
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
-  await CC.standIn(t);
+  await CC.standIn(t, { mode: 'auto' });
   /* With Keep manual approvals kept (src/host/codex-composer.js NUDGE_OFF_KEY) no suggestion of Approve for me comes. */
   const manualWas = await ext('return api.test.keepManualApprovals();').catch(() => null);
   try {

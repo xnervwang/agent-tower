@@ -42,12 +42,16 @@ async function run(t) {
     let front = c.f;
     /* The Output view of the bottom panel takes the keyboard as a channel of it is shown. */
     const OUTPUT = 'const ch = globalThis.__newFromPageFocus || (globalThis.__newFromPageFocus = vscode.window.createOutputChannel("Ctrl+N step")); ch.appendLine("Ctrl+N with the keyboard here"); ch.show(false); return true;';
-    for (const [where, code, look] of [['the Explorer', 'await vscode.commands.executeCommand("workbench.files.action.focusFilesExplorer"); return true;', 1],
-      ['the bottom panel\'s Output', OUTPUT, 2]]) {
+    /* Where the keyboard goes: the part of the window that then holds the focused element. A page that loads takes
+       the focus only when it has it (chat/media/chat.js), so the chat page not having it says nothing of where the
+       keyboard is yet; the key is pressed once the part has it. */
+    for (const [where, code, look, part] of [['the Explorer', 'await vscode.commands.executeCommand("workbench.files.action.focusFilesExplorer"); return true;', 1, '#workbench\\.parts\\.sidebar'],
+      ['the bottom panel\'s Output', OUTPUT, 2, '#workbench\\.parts\\.panel']]) {
       const known = ((await k.tabs()) || []).map((x) => x.id);
       await call(code);
-      const away = await until(async () => ((await front.evaluate(() => document.hasFocus())) === false) || null, 10000, 100);
-      check(!!away, `the keyboard leaves the chat tab's page for ${where}, the tab still in front`, { where });
+      const inPart = () => page.evaluate((sel) => { const a = document.activeElement; return !!a && !!a.closest(sel); }, part).catch(() => false);
+      const away = await until(async () => ((await front.evaluate(() => document.hasFocus())) === false && (await inPart())) || null, 10000, 100);
+      check(!!away, `the keyboard leaves the chat tab's page for ${where}, the tab still in front`, { where, inPart: await inPart() });
       await page.keyboard.press(`${mod}+n`);
       const fresh = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 15000, 200);
       if (fresh) made.push(fresh);

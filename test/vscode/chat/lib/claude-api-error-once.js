@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, for
+ * A Claude Code turn that ends in an API error shows the error's words once, as in Claude Code's panel, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js):
- *   live       a turn of helper/stand-in-turns/claude-api-error-once.js for each failure the program tells of (a call
- *              that timed out, a rate limit, a prompt too long, a refused key, an overloaded provider), each given as the
- *              program gives it (marked) and as an ordinary reply of the model followed by the same error (plain): its
- *              words show in one row of the log, the turn's failed row, once the turn has ended and with all ten turns
- *              in the log; after a refused key the page shows the sign-in page over the conversation, as Claude Code's
- *              panel does, which Esc puts away before the next message
+ *   live       a turn of helper/stand-in-turns/claude-api-error-once.js for each failure the program reports (a call
+ *              that timed out, a rate limit, a prompt too long, a refused key, an overloaded provider), each given as
+ *              the program gives it (marked) and as an ordinary reply of the model followed by the same error (plain):
+ *              its words show only in the turn's failed row (the row of the error it ended with) once the turn has
+ *              ended, and still with all ten turns in the log; after a refused key the page shows the sign-in page over
+ *              the conversation, as Claude Code's panel does; Esc puts the sign-in page away before the next message
  *   replayed   a conversation opened from a transcript of Claude Code's records, one failed call of each kind kept as
- *              the program keeps it and one reply of the program's own making that it did not mark: each failure's
- *              words show in its failed row alone, and the unmarked reply once, as a reply
+ *              the program keeps it and one reply the program wrote itself without marking it as an error: each
+ *              failure's words show in its failed row alone, and the unmarked reply once, as a reply
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +22,7 @@ const common = require('./t3-replies-common');
 const { FAILURES, SHAPES } = require('../helper/stand-in-turns/claude-api-error-once');
 
 const TAG = '[turn:claude-api-error-once]';
-/* The replayed conversation: its made-up id, and the made-up version of the program that wrote its transcript. */
+/* The replayed conversation: its id and the version of the program that wrote its transcript, both made up. */
 const REPLAYED = 'c0ffee00-4a1b-4c2d-8e3f-a1b2c3d4e5f6';
 const VERSION = '2.1.352';
 const projectName = (cwd) => String(cwd).replace(/[^a-zA-Z0-9]/g, '-');
@@ -38,19 +38,19 @@ function rowsWith(words) {
     .map((n) => (n.classList.contains('turn-error') ? 'failed' : n.matches('.msg.reply') ? 'reply' : n.className)));
 }
 
-/* In the page: whether the sign-in page covers the conversation, and whether the message box takes words. */
+/* In the page: whether the sign-in page covers the conversation, and whether the message box can be typed in. */
 function signInState() {
   const box = document.getElementById('clSignIn');
   const input = document.getElementById('input');
   return { up: !!box && !box.hidden, typing: !!input && !input.closest('[inert]') };
 }
-/* In the page: Esc, heard on the body as the sign-in page hears it. */
+/* In the page: an Esc press on the body, where the sign-in page listens for it. */
 function pressEscape() {
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 }
 
 /* The records of the replayed conversation in folder `cwd`: for each kind of FAILURES a message and its failed call as
-   the program keeps it, then a message and a reply of the program's own making that it did not mark. */
+   the program keeps it, then a message and the program's unmarked reply. */
 function transcriptOf(cwd, at) {
   let parent = null, n = 0;
   const rec = (o) => {
@@ -127,7 +127,7 @@ async function run(t) {
       replayed = await read(f, [...failures, FAILURES.overloaded.plain]);
       return replayed && JSON.stringify(replayed) === JSON.stringify(want) ? replayed : null;
     }, 20000, 300);
-    check(!!drawn, 'replayed, each failed call\'s words show once, in its failed row, and a reply the program did not mark once, as a reply',
+    check(!!drawn, 'replayed, each failed call\'s words show once, in its failed row, and the unmarked reply shows once, as a reply',
       replayed && [...failures, FAILURES.overloaded.plain].map((w, i) => [w.slice(0, 40), replayed[i]]));
     await shot('claude-api-error-once-02-replayed', { features: ['claude-api-error-once'], part: common.EDITOR,
       expect: `A Claude Code chat tab opened from its transcript: the messages "Replayed timeout." to "Replayed overloaded.", each with one red failed row under it (a red dot, its time and the error's words: "${FAILURES.overloaded.marked}" under the last), then "Replayed without a mark." with "${FAILURES.overloaded.plain}" once, as a reply in the text's colour. Not: any error's words twice.` });

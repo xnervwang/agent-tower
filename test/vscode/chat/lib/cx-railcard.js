@@ -445,13 +445,18 @@ async function run(t) {
         }
         return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
       };
-      const widthWas = await page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
+      const sideWidth = () => page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
+      /* The side bar's width as the step found it, or, where it was closed, the width it shows at before it is dragged,
+         which VS Code keeps for the next time it is shown: put back either way, so that a step after this one that shows
+         the side bar has it as wide as before. */
+      let widthWas = await sideWidth();
       await cx.useStandIn(call, {}, 'Rail and request stand-in');
       await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       await setEngine('codex');
       await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
       try {
         const f = await inSide('#input', 45000);
+        if (!widthWas) widthWas = await sideWidth();
         if (check(!!f, "with Codex for new conversations, the side bar shows a new Codex conversation's page", await state())) {
           for (const want of SIDE_WIDTHS) {
             const got = await widthTo(want);
@@ -461,7 +466,10 @@ async function run(t) {
           }
         }
       } finally {
-        if (widthWas) await widthTo(widthWas);
+        if (widthWas) {
+          const back = await widthTo(widthWas);
+          check(Math.abs(back - widthWas) <= 1, `the secondary side bar is put back to ${widthWas} pixels, the width it had before it was dragged`, back);
+        }
         await setEngine(engineWas);
         await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       }

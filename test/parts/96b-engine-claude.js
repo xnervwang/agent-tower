@@ -1133,8 +1133,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
-        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,bypassPermissions'], ['switchModelsOnFlag', 'on,off']], 'claude/claude-fake-1', 'idle'],
-        'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice, and no auto mode, since no listed model supports it');
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,bypassPermissions'], ['thinking', 'on,off'], ['switchModelsOnFlag', 'on,off']], 'claude/claude-fake-1', 'idle'],
+        'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice, and no auto mode, since no model in that answer runs it; Thinking, the model\'s row not saying it cannot be turned off');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
       const models = await engine.listModels();
@@ -1316,7 +1316,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
     {
       await c.setModel('claude/claude-fake-2');
-      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode', 'switchModelsOnFlag']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
+      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode', 'thinking', 'switchModelsOnFlag']],
+        'a model is changed in the running program, and a model without effort levels gets no effort option; Thinking stays, its row not saying it cannot be turned off');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
       eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
       const proj = path.join(config, 'projects', require(path.join(root, 'src', 'engines', 'claude', 'sessions.js')).projectName(cwd));

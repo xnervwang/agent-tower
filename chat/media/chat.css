@@ -1305,6 +1305,21 @@ body[data-agent="Claude Code"] .tool-head .tool-name {
   border-radius: 3px;
   padding: 2px 4px;
 }
+/* Where an inline code of a reply does not break (chat.js keepOptions), as the Claude Code panel keeps it, on every
+   agent's page: an option is kept whole, going to the next line as one, and a narrow table grows and scrolls in its box
+   instead; the hyphens that start an option in a longer code stay with the word after them, joined to it by a word
+   joiner that a copy and a screen reader leave out, but not in a table, as the panel's table leaves them. Above the
+   spaces a Claude Code or OpenCode page keeps in inline code (claude-reply-body.css). */
+:root .md code[data-whole],
+.md code [data-hyphens] {
+  white-space: nowrap;
+}
+.md code [data-hyphens]::after {
+  content: "\2060" / "";
+}
+.md .md-table code [data-hyphens]::after {
+  content: none;
+}
 .md pre {
   margin: 0;
   padding: 8px;
@@ -6723,8 +6738,9 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
 }
 
 /* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
-   page sets both as it opens the menu). */
-#subMenu {
+   page sets both as it opens the menu); the … button's menu (composer-fit.js) is drawn the same, 4px above the button
+   with its left edge at the button's where the dock has room for it. */
+#subMenu, #toolsMenu {
   position: absolute;
   z-index: 20;
   min-width: 160px;
@@ -6739,10 +6755,14 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   box-shadow: var(--at-float-shadow);
 }
-#subMenu:focus {
+#subMenu:focus, #toolsMenu:focus {
   outline: none;
 }
-#subMenu .menu-name {
+#toolsMenu .menu-item .codicon-check {
+  margin-left: auto;
+  color: inherit;
+}
+#subMenu .menu-name, #toolsMenu .menu-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -8576,9 +8596,11 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 }
 /* A page with the header has no history button in the row under the message box, as the Claude Code panel's has
    none: the conversation list opens the folder's other conversations. The header and the bottom bar are both children
-   of the body; a :has() rule on the body would have the browser check the whole page again after any change in it. */
+   of the body; a :has() rule on the body would have the browser check the whole page again after any change in it.
+   Hidden so whatever the row's width, it has not given way, and the … button's menu does not list it (composer-fit.js). */
 #pageHead ~ #bottom #tools #historyBtn {
   display: none;
+  --given-way: 0;
 }
 /* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
    page lays out its log and its message box, the page's sides. Codex's More and Settings (codex-chrome.js) are as
@@ -10930,13 +10952,13 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   }
 }
 /* Where the buttons do not fit on their line even so, as in a side bar, composer-fit.js takes parts of it up to the
-   model's line one at a time (#tools data-lowered), as the Claude Code panel's new look fits its footer: the prompt
-   cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
-   before the selection's pill; the pill says "3 lines" for "3 lines selected"; and the / button goes up after the
-   model's name as well, with the information, history, Focus view, sound and sub-agent buttons, as the buttons beside
-   the panel's / button go up with it. On a Claude Code or OpenCode page, before the / button, this extension's own
-   buttons go up one at a time, the leftmost first ([data-up]), wherever the mode's words are cut at all, so that the
-   mode keeps them whole and the buttons their order. The lines are then drawn from the bottom, the buttons' line
+   model's line one at a time (#tools data-lowered), each where that line has room for it, as the Claude Code panel's
+   new look fits its footer: the prompt cache's minutes are left out while it is warm; the context ring and the cache's
+   watch go after the model's name, before the selection's pill; the pill says "3 lines" for "3 lines selected"; and
+   the / button goes up after the model's name as well, with the sub-agent filter. On a Claude Code or OpenCode page,
+   before the / button, this extension's own buttons go up one at a time, the leftmost first ([data-up]), wherever the
+   mode's words are cut at all, so that the mode keeps them whole and the buttons their order; those with no room there
+   go into the … button's menu ([data-folded], above). The lines are then drawn from the bottom, the buttons' line
    lowest, so that what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps
    its words before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the
    line, except on a Claude Code or OpenCode page, where it keeps its words whole on a line of its own (below). */
@@ -10955,6 +10977,10 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     order: 3;
   }
   body:not([data-agent="Codex"]) #tools[data-lowered] > [data-up] {
+    order: 3;
+  }
+  /* The … button gone up (composer-fit.js), after what went up before it, on every agent's page. */
+  body[data-agent] #tools[data-lowered] > #toolsMore[data-up] {
     order: 3;
   }
   body[data-agent] #tools[data-lowered] .ctx-pill {
@@ -11006,15 +11032,31 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     flex: 0 1 auto;
   }
 }
+/* The two give way where the row is narrow, and the … button's menu lists them then (composer-fit.js, which reads
+   --given-way). */
 @container tools (max-width: 290px) {
   body[data-agent] #tools .cl-review {
     display: none;
+    --given-way: 1;
   }
 }
 @container tools (max-width: 250px) {
   body[data-agent] #tools #historyBtn {
     display: none;
+    --given-way: 1;
   }
+}
+/* The … button (composer-fit.js), on every agent's page: shown while its menu lists any of this extension's own buttons,
+   those the row has no room for (data-folded) being left out of the row; in their place on the buttons' line, or once
+   it goes up, after what went up before it (data-up). */
+#tools > #toolsMore {
+  display: none;
+}
+#tools[data-more] > #toolsMore {
+  display: inline-flex;
+}
+#tools > [data-folded] {
+  display: none;
 }
 
 /* An answered question's row (chat.js answeredRow): its time and figures on a line of their own, "Question" in the

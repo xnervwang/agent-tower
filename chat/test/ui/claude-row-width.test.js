@@ -8,7 +8,9 @@
  * (media/claude-row-look.css), as the Claude Code panel's new look lays its column out: centred, its right margin the
  * same as its left with the scrollbar inside it, 1280px at most, so that the rows end where the message box does. While
  * the rail on the page's right edge is on, the right margin is at least the rail's room (--rail-room: 35px beside the
- * scrollbar); turned off, the right margin is the panel's. The declarations are evaluated for pages of many widths and compared with where the panel puts the box of an
+ * scrollbar), but on a page 400px wide or narrower (media/rail-peek.js RAIL_NARROW), where the rail keeps no room and
+ * the margin is the panel's; turned off, the right margin is the panel's. The declarations are evaluated for pages of
+ * many widths and compared with where the panel puts the box of an
  * edit's change at those widths; an open request stays as wide as the message box and the pinned message as wide as the
  * column.
  */
@@ -24,6 +26,8 @@ const CHAT_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
 const PAGE = 'body:not([data-agent="Codex"])';
 const OFF = `${PAGE}[data-off~="conversationNavigation"]`;
+const { RAIL_NARROW } = require('../../media/rail-peek.js');
+const NARROW_W = Number((/max-width: (\d+)px/.exec(RAIL_NARROW) || [])[1]);
 /* The width of the log's scrollbar (chat.js gutter() puts it in --sb), as VS Code's pages draw it. */
 const BAR = 10;
 /* How far two edges may be apart and still be the same edge, in pixels. */
@@ -64,7 +68,22 @@ function splitList(s) {
   out.push(s.slice(from).trim());
   return out;
 }
-const SHEET_RULES = rules(SHEET);
+/* The sheet's block for the pages that keep no room for the rail, and the sheet without it. */
+function narrowSplit(css) {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = flat.indexOf(`@media ${RAIL_NARROW} {`);
+  assert.ok(at >= 0, `the sheet has a block for ${RAIL_NARROW}`);
+  let i = flat.indexOf('{', at);
+  const start = i + 1;
+  for (let depth = 0; i < flat.length; i++) {
+    if (flat[i] === '{') depth++;
+    else if (flat[i] === '}' && --depth === 0) break;
+  }
+  return { block: flat.slice(start, i), rest: flat.slice(0, at) + flat.slice(i + 1) };
+}
+const SPLIT = narrowSplit(SHEET);
+const SHEET_RULES = rules(SPLIT.rest);
+const NARROW_RULES = rules(SPLIT.block);
 /* The declarations for `selector`, those of its later rules over its earlier ones, as the cascade has them. */
 function decls(selector) {
   const found = SHEET_RULES.filter((r) => r.selectors.includes(selector));
@@ -101,7 +120,8 @@ const EDGE = decls(PAGE)['--chat-edge'];
    (the row's words and its box start the row's indent into the column and end at its right), the message box, an open
    request (from the column's left edge) and the pinned message. */
 function layout(width, rail) {
-  const page = rail ? decls(PAGE) : { ...decls(PAGE), ...declsIf(OFF) };
+  const narrow = width <= NARROW_W ? Object.assign({}, ...NARROW_RULES.filter((r) => r.selectors.includes(PAGE)).map((r) => r.decls)) : {};
+  const page = rail ? { ...decls(PAGE), ...narrow } : { ...decls(PAGE), ...narrow, ...declsIf(OFF) };
   const vars = { '--dock': `${DOCK}px`, '--chat-edge': EDGE, '--sb': `${BAR}px`, '--rail-room': page['--rail-room'] };
   const log = rail ? decls(`${PAGE} #log`) : { ...decls(`${PAGE} #log`), ...declsIf(`${OFF} #log`) };
   const left = px(log['padding-left'], vars, width);
@@ -131,11 +151,17 @@ test('with the rail turned off an edit\'s box is where the panel draws it on a p
   }
 });
 
-test('with the rail on the column keeps 35px beside the scrollbar at its right until the panel\'s margin is wider, from where it is the panel\'s', () => {
+test('with the rail on the column keeps 35px beside the scrollbar at its right until the panel\'s margin is wider, from where it is the panel\'s, and on a page 400px wide or narrower it is the panel\'s', () => {
+  assert.equal(NARROW_W, 400);
+  assert.ok(PANEL.some((p) => p.page <= NARROW_W) && PANEL.some((p) => p.page > NARROW_W), 'pages on both sides of it');
   for (const p of PANEL) {
     const l = layout(p.page, true);
     const margin = Math.max(16, (p.page - DOCK) / 2);
     assert.ok(near(l.box.left, p.left), `${p.page}px: the box starts at ${l.box.left}, the panel's at ${p.left}`);
+    if (p.page <= NARROW_W) {
+      assert.ok(near(l.box.right, p.right) && near(l.box.right, l.message.right), `${p.page}px: no room kept for the rail, the box ends where the panel's and the message box do`);
+      continue;
+    }
     assert.ok(near(p.page - l.box.right, Math.max(35 + BAR, margin)), `${p.page}px: ${p.page - l.box.right}px right of the box`);
     if (margin >= 35 + BAR) assert.ok(near(l.box.right, p.right) && near(l.box.right, l.message.right), `${p.page}px: the box ends where the panel's and the message box do`);
     else assert.ok(l.box.right < p.right && l.box.right < l.message.right, `${p.page}px: the rail's room is kept`);

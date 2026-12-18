@@ -128,9 +128,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('the suggestion of Approve for me', async () => {
-    const engine = engineWith();
+    /* The stand-in reports Codex's default mode, the one mode in which Codex's panel counts approvals. */
+    const engine = engineWith({ env: { FAKE_CODEX_MODE: 'auto' } });
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      await conv._picksRead();
       const evs = watch(conv);
       const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
       const child = '01a2cccc-0000-7000-8000-0000000000c1';

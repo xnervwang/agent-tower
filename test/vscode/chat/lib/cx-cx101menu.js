@@ -12,7 +12,8 @@
  *   Full access            picked in the menu, Codex's dialog in the page over the page dimmed, modal and of a fixed
  *                          size, with its title, its three kinds each after a coloured icon (the icons of one size, in
  *                          one column and clear of the names), Learn more, Cancel and Confirm; the button
- *                          still the mode in use while it is open; Cancel and a click beside it leave the mode, Confirm
+ *                          still the mode in use while it is open; Tab and Shift+Tab go round Learn more, Cancel and
+ *                          Confirm, the focus never leaving it; Cancel and a click beside it leave the mode, Confirm
  *                          turns it on, and no VS Code dialog asks
  *   a hover in a light     in Light 2026 the approval mode's hover reads: its words stand out from its ground, and its
  *   theme                  ground from the page under it
@@ -65,6 +66,65 @@ function readDialog() {
     confirmMark: !!(ok && ok.querySelector('.cx-fa-ok-mark svg')), confirmBg: ok ? getComputedStyle(ok).backgroundColor : '',
     inPage: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1, focus: document.activeElement && document.activeElement.className,
     coverTakes: cover ? getComputedStyle(cover).pointerEvents : '', resize: getComputedStyle(d).resize };
+}
+/* In the page: which of the Full access dialog's controls has the keyboard's focus, and whether the page has the focus
+   at all. */
+function readFaFocus() {
+  const d = document.querySelector('.cx-fa');
+  const a = document.activeElement;
+  const of = [['cx-fa-learn', 'Learn more'], ['cx-fa-cancel', 'Cancel'], ['cx-fa-confirm', 'Confirm']].find(([c]) => !!a && !!a.classList && a.classList.contains(c));
+  return { open: !!d, at: of ? of[1] : `outside (${a ? a.id || String(a.className || '') || a.tagName : 'none'})`, page: document.hasFocus() };
+}
+const FA_ROUND = Object.freeze(['Learn more', 'Cancel', 'Confirm']);
+/*
+ * Presses `key` (Tab or Shift+Tab) `n` times in the open Full access dialog of chat page `chat`, each time waiting for
+ * the focus to move; resolves with where it was after each press, and where it was to be (`want`): the control after
+ * the one it was on, or before it for Shift+Tab, round the three.
+ */
+async function faKeys(t, chat, key, n) {
+  const { page, until } = t;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const was = await chat.evaluate(readFaFocus);
+    const k = FA_ROUND.indexOf(was.at);
+    const want = k < 0 ? null : FA_ROUND[(k + (key === 'Shift+Tab' ? FA_ROUND.length - 1 : 1)) % FA_ROUND.length];
+    await page.keyboard.press(key);
+    const now = await until(async () => { const x = await chat.evaluate(readFaFocus); return x.at !== was.at || !x.page ? x : null; }, 2000, 50) || await chat.evaluate(readFaFocus);
+    out.push({ ...now, want });
+  }
+  return out;
+}
+const wentRound = (presses) => presses.length > 0 && presses.every((x) => x.open && x.page && x.want !== null && x.at === x.want);
+/* In the page: the last drawn dialog matching `sel`, its controls in the order Tab goes through them (taken as the page
+   takes them, codex-chrome.js focusables), which of them has the keyboard's focus, and whether the page has it at all. */
+function readBoxFocus(sel) {
+  const ds = [...document.querySelectorAll(sel)].filter((d) => d.getClientRects().length > 0);
+  const d = ds[ds.length - 1] || null;
+  const a = document.activeElement;
+  const name = (n) => (n.getAttribute('aria-label') || n.textContent || n.placeholder || n.className || n.tagName).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const ring = d ? [...d.querySelectorAll('button, a[href], [tabindex], input, select, textarea')]
+    .filter((n) => !n.disabled && !(n.tabIndex < 0) && n.getClientRects().length > 0) : [];
+  const i = ring.indexOf(a);
+  return { open: !!d, at: i >= 0 ? `${i} ${name(a)}` : `outside (${a ? a.id || String(a.className || '') || a.tagName : 'none'})`,
+    ring: ring.map((n, k) => `${k} ${name(n)}`), page: document.hasFocus() };
+}
+/*
+ * Presses `key` (Tab or Shift+Tab) `n` times in the open dialog `sel` of chat page `chat`; resolves with where the focus
+ * was after each press, and where it was to be (`want`): the control after the one it was on, or before it for
+ * Shift+Tab, round the dialog's controls (the same one again in a dialog of one control).
+ */
+async function boxKeys(t, chat, sel, key, n) {
+  const { page, until } = t;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const was = await chat.evaluate(readBoxFocus, sel);
+    const k = was.ring.indexOf(was.at);
+    const want = k < 0 ? null : was.ring[(k + (key === 'Shift+Tab' ? was.ring.length - 1 : 1)) % was.ring.length];
+    await page.keyboard.press(key);
+    const now = await until(async () => { const x = await chat.evaluate(readBoxFocus, sel); return x.at === want || x.at !== was.at || !x.page ? x : null; }, 2000, 50) || await chat.evaluate(readBoxFocus, sel);
+    out.push({ ...now, want });
+  }
+  return out;
 }
 /* In the page: the hover of one of Codex's controls, its ground and words, and the ground of the page under it (the
    body's fill, or the editor's where the body has none). */
@@ -145,6 +205,13 @@ async function run(t) {
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm with its warning mark', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog opens instead', { before, now: await dialogs() });
     check(!!d && d.coverTakes === 'auto' && d.resize === 'none', 'it is modal: the dimmed layer takes the clicks beside it, and it cannot be resized', d && { cover: d.coverTakes, resize: d.resize });
+    if (d) {
+      const on = await faKeys(t, chat, 'Tab', 4);
+      const back = await faKeys(t, chat, 'Shift+Tab', 4);
+      const held = await chat.evaluate(readDialog);
+      check(wentRound(on) && wentRound(back) && held.open && held.button === 'Ask for approval',
+        'in it Tab and Shift+Tab go round Learn more, Cancel and Confirm, the focus never leaving it, and the mode stays as it was', { on, back, button: held.button });
+    }
     await shot('cx101menu-2-full-access', { features: ['codex-full-access-dialog'], part: EDITOR,
       expect: 'A Codex conversation in a tab, dimmed, with a dialog in the middle of the page: a warning triangle and "Turn on Full Access?", a grey paragraph, a rounded panel with three rows, a blue folder, a grey terminal and a green globe, each before a bold name over a grey line ("Files and folders", "Terminal commands", "Internet and connected apps"), then "This comes with risks like loss or exposure of sensitive data and prompt injection. You can turn this off. Learn more" and at the bottom "Cancel" and a dark red "Confirm" with a warning triangle. Under the dim the toolbar still reads "Ask for approval".' });
     await chat.click('.cx-fa-cancel', { timeout: 5000 }).catch(() => {});
@@ -196,4 +263,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readEdge, readDialog, readTip };
+module.exports = { run, readEdge, readDialog, readTip, readFaFocus, faKeys, wentRound, readBoxFocus, boxKeys };

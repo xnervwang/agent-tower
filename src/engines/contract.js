@@ -878,11 +878,14 @@
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
- *                    it rather than by what the program told the model.
- *                    Claude Code's `failed: true` marks a result not marked an error whose words say the call failed as
- *                    the program writes it (a WebSearch's "Web search error: <code>" with no Links line), which a page
- *                    draws as a failed call; a WebSearch's `display.query` is the query the program's account says the
- *                    call ran, where the Claude Code panel reads it (src/engines/claude/web-search-hits.js).
+ *                    it rather than by what the program told the model. A declined one also has `unrecorded: true`
+ *                    when the program's entry for the result does not say why the call did not run (an older
+ *                    transcript), for which the Claude Code panel does not write Declined at the row's end.
+ *                    Claude Code's `failed: true` is set on a result whose `isError` is false but whose words, as the
+ *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no
+ *                    `Links:` line); a page draws it as a failed call. A WebSearch's `display.query` is the query the
+ *                    program's account says the call ran, where the Claude Code panel reads it
+ *                    (src/engines/claude/web-search-hits.js).
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
@@ -890,6 +893,9 @@
  *                    removed, more?, written? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`)
  *                    and the new (`n`), { k: '@', t: '' } between two runs; a Write's also has `written`, the text its
  *                    result says it wrote, left out over 20000 characters; a declined edit and an older transcript give none.
+ *                    A Write that ended done without `display.patch` and without an account that says it made the file
+ *                    has `uncounted: true`: its result tells no lines it added or removed, and a page counts the text
+ *                    of its input by its lines alone, as the Claude Code panel does.
  *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
  *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
  *                    { content: its result's content blocks as the tool gave them, a block too large marked
@@ -956,12 +962,13 @@
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
  *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
- *                    parent when `title` is ''), which leaves its state as it was. A Claude Code subagent whose call the user declined,
- *                    or that did not get to its end, ends 'stopped', not 'failed' (src/engines/claude/call-end.js agentStopped()).
+ *                    parent when `title` is ''), which leaves the subagent's state as it was. A Claude Code subagent
+ *                    whose call the user declined, or that did not get to its end, ends 'stopped', not 'failed'
+ *                    (src/engines/claude/call-end.js agentStopped()).
  *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said, `replayed` (replayed only) on a step read
- *                    back from its own transcript,
+ *                    task runs in the background once the program has said so, `replayed` (replayed only) on a
+ *                    nested `event` read back from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -993,8 +1000,8 @@
  *                    (cancel), none of which stops the turn. Its `serverTitle`, when Codex has listed the server, is the
  *                    title the server gives itself (serverInfo), by which Codex's page names it.
  *                    Its `grant`, from Claude Code, marks a question whose card offers a second answer under Submit
- *                    answer, as on a request: { allowSession?, places? } as a PermissionRequest carries them, which
- *                    respondQuestion's `always` gives.
+ *                    answer, as on a request: { allowSession?, places? } as a PermissionRequest carries them;
+ *                    respondQuestion's `always` gives that answer.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
@@ -1155,8 +1162,9 @@
  * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed. Codex's long
  * paste is a 'paste' named by its start, and the first message of a Codex subagent that took over its parent's turns
  * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
- * A 'document' is a PDF or a text file sent with the message (send's extra.documents): `name` is the file's name
- * ('Document' when it had none), `mediaType` 'application/pdf' or 'text/plain', and `size` its bytes; it carries
+ * A 'document' is a file sent with the message (send's extra.documents): `name` is the file's name ('Document' when
+ * it had none), `mediaType` 'application/pdf', 'text/plain' or, for a file of another type, 'application/octet-stream',
+ * and `size` its bytes; it carries
  * none of the file, live or replayed, but a long paste of a Claude Code message (DocumentAttachment `pasted`), which
  * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
@@ -1170,15 +1178,18 @@
 
 /**
  * A PDF or a text file the user attached to a message, as Claude Code's panel takes one: `kind` 'pdf' with
- * `mediaType` 'application/pdf', or 'text' with 'text/plain'; `name` the file's name without a folder; `data` the
- * file's bytes in base64, as they were (a text file is not decoded on the page: the engine decodes it as its agent
- * needs). The page sends one only to an engine whose attachments() says `pdf` or `text`, at most 8 with a message,
- * each at most 32 MB and together at most 64 MB, and none that is empty. An engine sends them after the message's
- * images and before its words, in the order given, and gives each a 'document' Attachment on the userMessage.
- * Codex's takes `text` alone, since Codex has no way to read a PDF and takes no file's content with a message: each
- * text file is written, decoded to UTF-8, to a folder of the conversation's own and named by its path in the message's
- * list of files, after the files the message names and before its words, as Codex's panel sends a file attached; the
- * message's images go as their own items after its text, as ever (src/engines/codex/documents.js).
+ * `mediaType` 'application/pdf', or 'text' with 'text/plain'; or, for an engine whose attachments() says `anyFile`,
+ * 'file' with 'application/octet-stream', a file of any other type; `name` the file's name without a folder; `data`
+ * the file's bytes in base64, as they were (a text file is not decoded on the page: the engine decodes it as its agent
+ * needs). The page sends one only to an engine whose attachments() says `pdf`, `text` or `anyFile` for its kind, at
+ * most 8 with a message, each at most 32 MB and together at most 64 MB, and none that is empty. An engine sends them
+ * after the message's images and before its words, in the order given, and gives each a 'document' Attachment on the
+ * userMessage.
+ * Codex's takes `text` and `anyFile`, and no `pdf`, since Codex takes no file's content with a message: each file is
+ * written to a folder of the conversation's own, a text one decoded to UTF-8 and any other as it is, and named by its
+ * path in the message's list of files, after the files the message names and before its words, as Codex's panel sends
+ * a file picked with its "+"; the message's images go as their own items after its text, as ever
+ * (src/engines/codex/documents.js).
  * `context` 'editor' marks a text an editor command attached (a notebook cell, the problems at a place, a failed
  * test), named as its card shows it rather than by a file; a Claude Code message sends it with the context Claude
  * Code's panel gives such a text (src/engines/claude/attachments.js EDITOR_CONTEXT), and the other engines as any text
@@ -1187,7 +1198,7 @@
  * Code's panel sends a paste, as a text block in its place and listed in the message's inline_pastes, so that Claude
  * Code tells the model it was pasted (src/engines/claude/attachments.js wireContentOf()), and the other engines as any
  * text file.
- * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string, context?: 'editor', pasted?: true }} DocumentAttachment
+ * @typedef {{ kind: 'pdf' | 'text' | 'file', name: string, mediaType: string, data: string, context?: 'editor', pasted?: true }} DocumentAttachment
  */
 
 /**
@@ -1266,8 +1277,9 @@
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open. With `always`, on a
- *                    question that carries a `grant`, it is its second answer: it allows with the answers given so far
- *                    and keeps what the grant names, where `destination` says when it is one of the grant's `places`.
+ *                    question that carries a `grant`, it gives the card's second answer: it accepts with the answers
+ *                    given so far and keeps what the grant names in `destination`, when that is the `destination` of
+ *                    one of the grant's `places`.
  *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
  *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.
@@ -1463,7 +1475,7 @@
  *   options(): ConfigOption[],
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
- *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
+ *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean, anyFile?: boolean },
  *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object, always?: true, destination?: string } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,

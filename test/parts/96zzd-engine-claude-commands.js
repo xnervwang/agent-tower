@@ -343,7 +343,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       reloadOutputStyles: async () => { calls.push(['reload']); return ['default', 'Terse']; },
     };
     eq(hostOf({ conv }).x.pageCommands().filter((c) => ['tags', 'output-style'].includes(c.name)).map((c) => [c.name, !!c.bare]), [['output-style', true]],
-      'while the program lists neither, /output-style still, as Claude Code\'s panel always offers Output styles, and no /tags');
+      'while the program lists neither, /output-style is still offered, as Claude Code\'s panel always offers Output styles, and /tags is not');
     {
       const quiet = hostOf({ conv });
       quiet.x.run('output-style', '');
