@@ -528,6 +528,8 @@ const NEEDS = {
   'claude-output-style-menu': [],
   'model-name-steady': [],
   'cx-composer-steady': [],
+  'turn-end-pill': [],
+  'narrow-row-frames': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
