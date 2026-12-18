@@ -266,9 +266,8 @@ async function chatStep(t) {
       && !!b.icon && Math.abs(b.icon.midX - b.box.midX) <= 1 && Math.abs(b.icon.midY - b.box.midY) <= 1)
       && Math.abs(look.text.midY - bs[0].box.midY) <= 1 && look.text.top >= look.bar.top - 0.5 && look.text.bottom <= look.bar.bottom + 0.5,
       "the goal's row has its buttons square and alike, each icon in the middle of its button, and its words level with them inside the bar", look);
-    check(!!look && !!look.where && look.where.top >= look.bar.bottom - 0.5 && !/•/.test(look.figure), "Work locally's words stand under the goal's row, clear of it", look);
-    /* The row at 220, 304 and 499 pixels wide (the bar at pages 262, 346 and 541), and in a bar with room for the
-       label alone. */
+    check(!!look && !!look.where && look.where.top >= look.bar.bottom - 0.5 && !/•/.test(look.figure), "Work locally's label is below the goal's row, clear of it", look);
+    /* The row at 220, 304 and 499 pixels wide (the bar at pages 262, 346 and 541). */
     const room = await chat.evaluate((widths) => {
       const g = document.querySelector('.goal-bar');
       if (!g) return null;
@@ -316,7 +315,7 @@ async function chatStep(t) {
     "the goal's row draws Codex's icons, square and all of one size: its target, and the trash, the pause in a ring and the pencil", drawn);
     /* Their colours, a pressed button's spinner and Goal achieved's icon. The extension answers a press at once here
        and no turn achieves a goal, so the last two are read off what the page draws for them (goal-bar.js draw,
-       chat.js paintAchieved): a button given a press's codicon and a line with codicon pass. */
+       chat.js paintAchieved). */
     const goalLook = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
       if (!g) return null;
@@ -354,11 +353,11 @@ async function chatStep(t) {
     check(!!spinOf && spinOf.same && goalLook.spin.content === '""' && square(goalLook.spin.box) && !!goalLook.button
       && goalLook.spin.box[0] <= goalLook.button[0] + 0.5 && goalLook.spin.box[1] <= goalLook.button[1] + 0.5
       && goalLook.spin.name === 'codicon-spin' && parseFloat(goalLook.spin.time) > 0 && goalLook.spin.still === 'none',
-    "a button pressed while the extension answers turns Codex's spinner, square and no bigger than the button, the button itself still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, button: goalLook.button, spinOf });
+    "a button pressed while the extension answers turns Codex's spinner, square and no bigger than the button, while the button itself stays still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, button: goalLook.button, spinOf });
     const achievedOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.achieved.mask), 'achieved');
     /* An icon taller than a line of the log's words would push its line apart. */
     check(!!achievedOf && achievedOf.same && goalLook.achieved.content === '""' && square(goalLook.achieved.box) && goalLook.line > 0 && goalLook.achieved.box[1] <= goalLook.line,
-      "Goal achieved's icon is Codex's check in a ring, square and no taller than a line of the log's words", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, line: goalLook.line, achievedOf });
+      "Goal achieved's icon is Codex's check in a ring, square and no taller than the log's line height", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, line: goalLook.line, achievedOf });
     /* The objective sent as the goal is marked Sent as goal under it, with Codex's target before the words. */
     const sentGoal = await until(() => chat.evaluate(() => {
       const m = document.querySelector('#log .sent-goal');
@@ -430,7 +429,7 @@ async function chatStep(t) {
     }), 10000);
     const play = resumed && ICONS.against(resumed.svg, 'goalResume');
     check(!!play && play.same && !resumed.codicon && square(resumed.box) && resumed.others.length > 0 && resumed.others.every((w) => Math.abs(w - resumed.box[0]) <= 1) && resumed.label === 'Paused goal',
-      "paused, the goal's row offers Resume, Codex's play in a ring, square and the size of the row's other icons", { label: resumed && resumed.label, box: resumed && resumed.box, others: resumed && resumed.others, play });
+      "paused, the goal's row offers Resume, drawn as Codex's play in a ring, square and as large as the row's other icons", { label: resumed && resumed.label, box: resumed && resumed.box, others: resumed && resumed.others, play });
     await chat.evaluate(() => { const b = [...document.querySelectorAll('.goal-bar button')].find((x) => (x.title || x.getAttribute('aria-label')) === 'Clear goal'); if (b) b.click(); });
     const cleared = await until(() => chat.evaluate(() => { const g = document.querySelector('.goal-bar'); return !g || g.hidden ? true : null; }), 10000);
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });

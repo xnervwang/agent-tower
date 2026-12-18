@@ -68,7 +68,7 @@ function readRail() {
   };
 }
 const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
-/* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...); null for none. */
+/* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...). */
 function channels(c) {
   const s = String(c || '');
   let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s);
@@ -82,7 +82,7 @@ function standsOut(a, b) {
   return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1);
 }
 
-/* In the page: the Goal achieved line under the reply, the row it is in and that row's buttons, its colours and the
+/* In the page: the Goal achieved line under the reply, its row and that row's buttons, its colours and the
    background they are drawn on (the first visible fill of the line or of an element it is in). */
 function readAchieved() {
   const line = document.querySelector('#log .goal-achieved');
@@ -196,7 +196,7 @@ async function run(t) {
     check(a.there && a.text === 'Goal achieved in 23m 25s' && standsOut(a.colourRgb, a.ground) && a.ruleWidth > 0 && standsOut(a.ruleRgb, a.ground),
       'Goal achieved and the rule before it are in colours that show on the page', a);
     check(a.there && near(a.mid, a.lastMid, 3) && a.left >= a.lastRight + 0.5 && !a.cut,
-      '541px: it is on the buttons\' line, after them and clear of them, whole', a);
+      '541px: it is on the buttons\' line after them, clear of them and not cut off', a);
     const n = at[262];
     check(n.there && n.top >= n.lastBottom - 0.5 && near(n.left, n.rowLeft) && !n.cut,
       '262px: where the row has no room for it after the buttons, it is on a line of its own under them, from the row\'s start, whole, as on Codex\'s page', n);
@@ -220,7 +220,7 @@ async function run(t) {
     await shot('cxg2-2-goal-rail-541', { features: ['codex goal rail'], part: EDITOR,
       expect: 'A Codex conversation tab whose page is 541px wide at its left. Over the message box, a panel of two rows a little narrower than the box, as far in at the left as at the right, with no visible edge, only its fill, its top corners round: "Pursuing goal Tidy the categories" with a target icon before it and three small icons at its right, and under it "Work locally" with its icon; the panel meets the box with no notch at the box\'s top corners. The reply above no longer has "Goal achieved" under it.' });
     await chat.evaluate(widen, 0);
-    /* The new goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step
+    /* Clear the new goal with its bar's Clear goal before the tab closes, so that a Codex conversation a later step
        starts does not come with it. */
     await chat.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
     const left = await until(() => chat.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);

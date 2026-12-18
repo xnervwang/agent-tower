@@ -11,13 +11,13 @@
  * in a colour of its own that reads on the menu; each mode's icon Codex's own drawing (lib/cx-icons.js), all of one
  * size in one column and ending before the words; the words of every row starting at the same left edge; rows of
  * one line of description all of one height; the mode in use checked with Codex's checkmark, inside its row and clear
- * of its words; and, opened by a click, no row lit and the arrows still moving through the rows; and the button that
- * opens it, as Codex's permissions button, its name alone at 541px and Codex's hand alone at 262px, square and in the
- * button's middle. At 541 pixels it opens again with Agent Tower's plan bar over the message box, and covers the
- * bar's "to decide" and supervisor label at the bar's right end: the menu is the element on top there, and its
- * surface hides them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the two high contrast
- * themes, the same checks of the menu's edge and surface and of Full access's colour. The conversation is a new Codex
- * conversation on the stand-in app-server (lib/cx-timeline-rows.js).
+ * of its words; and, when a click opens it, no row lit and the arrows still moving through the rows. The button that
+ * opens it is drawn as Codex's permissions button: its name alone at 541px and Codex's hand alone at 262px, square and
+ * in the button's middle. At 541 pixels the menu opens again with Agent Tower's plan bar over the message box, and
+ * covers the bar's "to decide" and supervisor label at the bar's right end: the menu is the element on top there,
+ * and its surface hides them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the two high
+ * contrast themes, the same checks of the menu's edge and surface and of Full access's colour. The conversation is a
+ * new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
 const ICONS = require('./cx-icons');
@@ -25,7 +25,6 @@ const OB = require('./menu-over-bar');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const SP = require('./screen-px');
-/* The body's class in each of the themes the menu is read in. */
 const KIND_OF = Object.freeze({ 'Dark 2026': 'vscode-dark', 'Light 2026': 'vscode-light', 'Default High Contrast': 'vscode-high-contrast',
   'Default High Contrast Light': 'vscode-high-contrast-light', 'Dark Modern': 'vscode-dark' });
 /* In the page: the theme's input surface at 90%, as the menu is to be drawn on it, and the theme's chart orange. */
@@ -131,7 +130,6 @@ const clear = (c) => /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(String(c || ''));
 /* Whether colour `a`, laid over colour `b` with its own alpha, can be told from `b`: some channel apart by more than one
    step. */
 const standsOut = (a, b) => { const x = channels(a), y = channels(b); return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1); };
-/* Whether boxes `a` and `b` share any area, half a pixel of touching allowed. */
 const overlap = (a, b) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 /* Whether the menu `m` has an edge or a shadow round it, and a surface that is opaque or blurs what is under it. */
 const setOff = (m) => !!m && (parseFloat(m.border) > 0 || (!!m.shadow && m.shadow !== 'none')) && (alphaOf(m.bg) >= 0.999 || /blur\(\s*[1-9]/.test(m.blur));

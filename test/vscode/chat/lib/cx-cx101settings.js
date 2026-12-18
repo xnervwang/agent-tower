@@ -152,8 +152,8 @@ function readAskFit() {
     sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
   };
 }
-/* The question's sides within 1px of the box's, and its × all on the page with nothing over its middle: a × cut by
-   the page's side still has its middle on the page until half of it is past the side. */
+/* A × cut by the page's side still has its middle on the page until half of it is past the side, so closeOwn alone
+   does not show it whole. */
 const askFits = (r) => !!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1 && r.closeWhole && r.closeOwn;
 /* The pages the question is read on: 0 for the editor's own width. */
 const ASK_WIDTHS = [262, 393, 541, 0];
@@ -176,8 +176,6 @@ function askEvents(at, { answered = false } = {}) {
   return out;
 }
 
-/* Whether the parts in `kept` stand level like a row of buttons of one kind: each within 1px of the first's height,
-   its middle within 1px of the first's. */
 const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
   && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
 /* In the page: each call's row in the log, its head's parts (their boxes and the styles that place them), the lines its
@@ -258,10 +256,8 @@ function readCallRows() {
     };
   });
 }
-/* A row with no word broken across its lines, its words given the room the row leaves them or all they need of it,
-   and crossing neither the state at the row's right nor its arrow. */
 const rowRoomy = (r) => !!r && r.wordsWhole && r.summary.width >= Math.min(r.textWidth, r.room) - 1 && r.overlaps.length === 0;
-/* The row of the command the question's turn asks to run. */
+/* The command held back behind the question. */
 const COMMAND = 'touch report.md';
 const rowOf = (rows, words) => (Array.isArray(rows) ? rows.find((r) => r.words === words) || null : null);
 const commandRow = (rows) => rowOf(rows, COMMAND);
@@ -391,9 +387,8 @@ async function run(t) {
     await cx.pointerAway(chat);
     await shot('cxst-5-ask-first', { features: ['codex-request-one-at-a-time'], part: EDITOR,
       expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, over the message box area, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
-    /* The question over the box is as wide as the box and its × is whole with nothing over its middle, at each width
-       of the page and in a dark and a light theme. Each width is set by splitting the editor into the conversation's
-       group and an empty group beside it. */
+    /* The question read at each width in a dark and a light theme, each width set by splitting the editor into the
+       conversation's group and an empty group beside it. */
     const full = await chat.evaluate(() => innerWidth);
     const all = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
@@ -427,7 +422,7 @@ async function run(t) {
             || await chat.evaluate(readAskFit);
           console.log(`  note  question over the box, ${where}: ${JSON.stringify(r)}`);
           check(!!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1,
-            `${where}: the question over the message box is as wide as the box, its left and right sides within 1px of the box's`, r && { card: r.card, box: r.box, page: r.page });
+            `${where}: the question over the message box has its left and right sides within 1px of the box's`, r && { card: r.card, box: r.box, page: r.page });
           check(!!r && !!r.close && r.closeWhole && r.closeOwn, `${where}: the question's × is whole on the page with nothing over its middle`, r && { close: r.close, at: r.at, page: r.page });
           /* The row of the command held back behind the question: its words have the room the row leaves them, whole
              words on each line, clear of Command and of the arrow at its right. */
@@ -463,17 +458,17 @@ async function run(t) {
         for (const [what, w] of CALL_ROWS) {
           const r = rowOf(all, w);
           console.log(`  note  ${what}'s row, 262px, ${theme}: ${JSON.stringify(r)}`);
-          check(rowRoomy(r), `262px, ${theme}: a ${what}'s row breaks no word across lines, its words have the room the row leaves them, and they cross neither its state nor its arrow`,
+          check(rowRoomy(r), `262px, ${theme}: the row of a ${what} breaks no word across lines, its words have the room the row leaves them, and they cross neither its state nor its arrow`,
             r ? { lines: r.lines, summary: r.summary, room: r.room, textWidth: r.textWidth, overlaps: r.overlaps } : { words: w, rows: (all || []).map((x) => x.words) });
         }
         for (const [what, w] of CALL_ROWS) {
           const pointed = await pointAtRow(chat, until, w);
-          check(copyClear(pointed), `262px, ${theme}: with the pointer on a ${what}'s row, its Copy command is inside the row with nothing over its middle, clear of its state, its arrow and its exit code`,
+          check(copyClear(pointed), `262px, ${theme}: with the pointer on the row of a ${what}, its Copy command is inside the row with nothing over its middle, clear of its state, its arrow and its exit code`,
             pointed ? { copy: pointed.copy, parts: pointed.parts.filter((x) => x.seen).map((x) => `${x.part} ${x.left}-${x.right}`) } : { words: w });
         }
         await cx.pointerAway(chat);
         const look = { features: ['codex-call-rows-narrow'], part: EDITOR,
-          expect: `A Codex conversation whose page is 262px wide at the editor's left, in the ${theme} theme, an empty group beside it: rows "Read monthly-report.md" (its folder after it), "Searched for quarterly_total in src/reports", "Shell touch report.md" with No output at its right, "Shell python3 scripts/build_monthly_report.py …" and "Shell ls missing-report-folder" with Exit code 2 at its right, each on one line, its words cut short with an ellipsis where the row is too narrow for them, what is at its right whole. No row has words broken one or two letters to a line, or running into what is at its right.` };
+          expect: `A Codex conversation whose page is 262px wide at the editor's left, in the ${theme} theme, an empty group beside it: rows "Read monthly-report.md" (its folder after it), "Searched for quarterly_total in src/reports", "Shell touch report.md" with No output at its right, "Shell python3 scripts/build_monthly_report.py …" and "Shell ls missing-report-folder" with Exit code 2 at its right, each on one line, its words cut short with an ellipsis where the row is too narrow for them, and what is at its right shown in full. No row has words broken one or two letters to a line, or running into what is at its right.` };
         if (kind === 'vscode-light') await shot('cxst-7b-rows-262-light', look);
         else await shot('cxst-7-rows-262-dark', look);
       }

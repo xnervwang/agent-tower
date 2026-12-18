@@ -112,7 +112,7 @@ function readWhere() {
    the button shows only its icon, and on a wider page its words, "Work locally". */
 const whereAsOfficial = (r, w) => !!r && r.there && r.icon && (w <= 348 ? r.words === '' : r.words === 'Work locally');
 
-/* The row `m` laid out as the official footer has it with the pill at that width, the pill inside the row. */
+/* Whether the row `m` has the official footer's layout at its width, the pill included and inside the row. */
 function placed(m) {
   if (!m || m.layout !== LAYOUT_AT(m.w)) return false;
   const last = m.lines[m.lines.length - 1] || [];
@@ -250,8 +250,7 @@ async function run(t) {
     }
   } finally {
     /* The goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step starts
-       does not come with it. Under the pointer first, the button should take a visible fill other than the one at
-       rest, which tells the user it can be clicked. */
+       does not come with it. */
     const f = chat ? ((await frame()) || chat) : null;
     if (f && await f.evaluate(() => !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) {
       await page.mouse.move(2, 450);
