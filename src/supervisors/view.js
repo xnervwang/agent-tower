@@ -53,6 +53,10 @@ function agoOf(ms, at) {
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/* A row's title as HTML that may also wrap after a colon, a slash, a backslash or an underscore, as it does after a space
+   or a hyphen: a title such as "[turn:corpus-wait]" or a path is otherwise one long word, which a narrow row can only
+   break between two of its letters. */
+const breakable = (s) => esc(s).replace(/([:/\\_])(?=\S)/g, '$1<wbr>');
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
@@ -290,7 +294,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
+      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -341,9 +345,14 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
    where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
-   What a row says after its title (a ticked one's state or plan, "a supervisor") keeps its width while the title has
-   room to wrap: the title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. Where the
-   panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the
+   What a ticked row says after its title (its state or plan) keeps its width while the title has room to wrap: the
+   title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. A supervisor's row is the
+   other way round: its "a supervisor" gives way first, down to 4em, so that a title that has room on its line with its
+   crown keeps them there. It takes the room the line leaves after the title (a flex basis of 0, grown up to its own
+   width), so the title is not shrunk at all, by however little, while the words still have 4em; any shrinking would
+   wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
+   line by itself: the title keeps room for it at its right (.name.sup), into which it reaches from after the last word.
+   Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the
    row, from under its role, where they have the panel's width less that: beside the title they would be squeezed to a
    letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the row's time stays at the
    end of its first line. */
@@ -379,7 +388,8 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
-.by{flex:0 .01 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.name.sup{padding-right:19px}.name .crown{margin-right:-19px}
+.by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:0 .01 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
@@ -448,8 +458,22 @@ const fitTitle = () => {
   t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
   t.title = t.dataset.full;
 };
-const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); };
+const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); };
 window.addEventListener('resize', fitTitle);
+/* No scroll bar while the list fits without one. The bar takes its width from the list, whose titles then wrap onto
+   more lines, so a list that fits only without it kept the bar once it had one, for instance after the panel was
+   shorter for a moment, and was drawn narrower than the same list drawn afresh at that size. Whether it fits is
+   measured with the bar away when a list is drawn, and each time the page's size or its content's changes, once the
+   size observer's turn is over, so that the change it makes itself is not reported back to it as another. */
+const root = document.documentElement;
+const fitScroll = () => {
+  root.style.overflowY = 'hidden';
+  root.style.overflowY = root.scrollHeight <= root.clientHeight ? 'hidden' : '';
+};
+let fitDue = false;
+const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); }, 0); };
+if (typeof ResizeObserver === 'function') new ResizeObserver(fitSoon).observe(document.body);
+window.addEventListener('resize', fitSoon);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
    close it under the pointer. A choice there blurs it, so the list for the choice is drawn at once. */
 let held = null;
@@ -459,6 +483,7 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body'
 document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('select[data-subject]')) setTimeout(release, 0); });
 mixed();
 fitTitle();
+fitScroll();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('select[data-subject]')) { held = null; vscode.postMessage({ type: 'subject', key: t.value }); t.blur(); return; }

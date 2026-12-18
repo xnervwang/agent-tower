@@ -7,20 +7,27 @@
  * The Supervisor panel's rows at 300 and 500 pixels, for test/vscode/chat/run.js. The panel's own page in the bottom
  * panel draws, in place of what it lists, the rows src/supervisors/view.js makes for a fixed list (FIXTURE): a
  * supervisor in front that leads "Cursor quick", whose reply is not read yet, and observes "Prior method context
- * layer", which is working; another supervisor, "Manage global move note"; a conversation with a long title; and a new
- * one with no message yet. The page's body is made that wide, as a panel that wide is, so its narrow rules apply.
+ * layer", which is working; two other supervisors, "Manage global move note" and "Flag reduce back find allow value";
+ * a conversation with a long title, one whose title is "[turn:corpus-wait] acc-closed-running", and a new one with no
+ * message yet. The page's body is made that wide, as a panel that wide is, so its narrow rules apply.
  *
- * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") and every "a supervisor"
- * is drawn whole, neither cut nor squeezed to nothing, nothing of a row is past the page's right edge, and each row's
- * time is beside its title; and the
+ * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") is drawn whole, neither
+ * cut nor squeezed to nothing, and every "a supervisor" is too, or gives way only as far as 4em beside a title on one
+ * line; nothing of a row is past the page's right edge, and each row's time is beside its title; and the
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
- * is only an id. What was read is written to <out>/supervisor-narrow.json; the page then shows its own list again.
+ * is only an id. Then at every width from SWEEP's first to its last: no supervisor's crown is on a line by itself, no
+ * title is broken between two letters of a word, and where the panel is wider than 420px no supervisor's title wraps
+ * while its "a supervisor" still has more than 4em. Last, in the panel's own page at its own size, a list that fits
+ * only without a scroll bar, drawn after one that needed the bar, has none (the bar's width would wrap the probe's two
+ * boxes onto two lines, which no longer fit then). What was read is written to <out>/supervisor-narrow.json; the page
+ * then shows its own list again.
  */
 const fs = require('fs');
 const path = require('path');
 const view = require('../../../../src/supervisors/view');
 
 const WIDTHS = [300, 500];
+const SWEEP = { from: 280, to: 640, step: 2 };
 const BARE_ID = /^\s*(?:[a-z-]+[:/])?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*(?:\([^)]*\))?\s*$/i;
 
 /* The panel's model and body for the fixed list. */
@@ -31,9 +38,10 @@ function fixture() {
     activity: 'stopped', lastActiveAt: NOW - n * 60000, supervises: true, ...extra });
   const list = [cl(1, 'Say the single word REPLY'), cl(2, 'Cursor quick', { unseen: true }), cl(3, 'Manage global move note'),
     cl(4, 'Prior method context layer', { activity: 'working' }), cl(5, 'Guess either apply label write reason back expand ahead kind area branch always against.'),
-    cl(6, 'New conversation', { empty: true, cwd: '/nowhere' })];
+    cl(6, 'New conversation', { empty: true, cwd: '/nowhere' }), cl(7, 'Flag reduce back find allow value'),
+    cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' })];
   const sup = (manages) => ({ manages, names: {}, all: false, since: {} });
-  const table = { [id(1)]: sup([id(2), id(4)]), [id(3)]: sup([id(4)]) };
+  const table = { [id(1)]: sup([id(2), id(4)]), [id(3)]: sup([id(4)]), [id(7)]: sup([id(2)]) };
   const leads = { [id(2)]: { lead: id(1) }, [id(4)]: { lead: id(3) } };
   const svc = { sessions: () => list, titleOf: (k) => (list.find((c) => c.key === k) || {}).title || '', roomOf: () => [],
     state: () => ({ table, leads }), now: () => NOW };
@@ -67,6 +75,8 @@ function drawAndRead({ html, width }) {
     const n = name ? name.getBoundingClientRect() : null, w = when ? when.getBoundingClientRect() : null;
     return {
       title: name ? name.textContent : '',
+      lines: name ? window.__supTitleLines(name).lines : 0,
+      em: parseFloat(getComputedStyle(li).fontSize) || 13,
       says: [...li.querySelectorAll('.doing, .by')].map(part),
       past: [...li.children].filter((c) => c.getBoundingClientRect().width > 0).some((c) => c.getBoundingClientRect().right > edge + 0.5),
       /* Its time beside its title, not on a line of its own under it. */
@@ -75,6 +85,102 @@ function drawAndRead({ html, width }) {
   });
   const sel = holder.querySelector('select[data-subject]');
   return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null };
+}
+
+/* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
+   nothing of this file with it): how a row's title `name` is laid out, its crown left out: { lines, breaks, crownAlone }, `breaks`
+   the two characters around each line break, `crownAlone` whether its crown is on a line of its own. A break is
+   within a word when the character before it is none of a space, a hyphen and the characters the title may also
+   wrap after (src/supervisors/view.js breakable). */
+function titleLines(name) {
+  const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('.crown')) nodes.push(walker.currentNode);
+  let top = null, before = '', lines = 0, mid = 0;
+  const breaks = [];
+  for (const node of nodes) {
+    for (let i = 0; i < node.length; i++) {
+      const ch = node.data[i];
+      if (ch === ' ') { before = ' '; continue; }
+      const r = document.createRange();
+      r.setStart(node, i);
+      r.setEnd(node, i + 1);
+      const b = r.getBoundingClientRect();
+      if (top === null) lines = 1;
+      else if (b.top > top + 4) { lines++; breaks.push(`${before}|${ch}`); }
+      top = b.top; before = ch; mid = (b.top + b.bottom) / 2;
+    }
+  }
+  const crown = name.querySelector('.crown');
+  let crownAlone = false;
+  if (crown && lines) { const c = crown.getBoundingClientRect(); crownAlone = Math.abs((c.top + c.bottom) / 2 - mid) > 6; }
+  return { lines, breaks, crownAlone };
+}
+
+/* In the panel's page: `html` drawn at each width from `from` to `to`, and where a row was laid out wrong (the checks
+   of run()'s sweep), at most 40 of them. */
+function sweep({ html, from, to, step }) {
+  const own = document.getElementById('body');
+  if (!window.__supNarrowWas) window.__supNarrowWas = { width: document.body.style.width, display: own.style.display };
+  let holder = document.getElementById('sup-narrow');
+  if (!holder) { holder = document.createElement('div'); holder.id = 'sup-narrow'; own.after(holder); }
+  own.style.display = 'none';
+  holder.innerHTML = html;
+  const WORD_ENDS = new Set([' ', '-', ':', '/', '\\', '_']);
+  const bad = [];
+  for (let width = from; width <= to && bad.length < 40; width += step) {
+    document.body.style.width = `${width}px`;
+    const edge = document.body.getBoundingClientRect().right;
+    for (const li of holder.querySelectorAll('li.row')) {
+      const name = li.querySelector('.name');
+      if (!name) continue;
+      const t = window.__supTitleLines(name);
+      const title = name.textContent;
+      if (t.crownAlone) bad.push({ width, title, what: 'its crown is on a line by itself' });
+      for (const b of t.breaks) if (!WORD_ENDS.has(b[0])) bad.push({ width, title, what: `broken within a word at ${b}` });
+      const by = li.querySelector('.by');
+      const em = parseFloat(getComputedStyle(li).fontSize) || 13;
+      if (by && width > 420 && t.lines > 1 && by.getBoundingClientRect().width > 4 * em + 1.5) {
+        bad.push({ width, title, what: `wraps while "a supervisor" has ${Math.round(by.getBoundingClientRect().width)}px` });
+      }
+      if ([...li.children].some((c) => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().right > edge + 0.5)) bad.push({ width, title, what: 'runs past the right edge' });
+    }
+  }
+  return bad;
+}
+
+/* In the panel's page, at its own size: a list that needs a scroll bar drawn with the page's own apply(), then one that
+   fits only without the bar, and whether the bar went. The second list is a probe of two boxes whose width together
+   is the page's less half the bar's, so that with the bar they wrap onto two lines, and a spacer that leaves the probe
+   2px of room at the bottom. Resolves to what it saw; the page's own list is drawn again after. */
+async function scrollBack() {
+  const de = document.documentElement, own = document.getElementById('body');
+  if (typeof apply !== 'function') return { error: 'the page has no apply()' };
+  const was = own.innerHTML;
+  const settle = () => new Promise((r) => setTimeout(r, 400));
+  const bar = () => window.innerWidth - de.clientWidth;
+  /* Measured with the bar away, the page's room for content. */
+  const without = (f) => { const s = de.style.overflowY; de.style.overflowY = 'hidden'; try { return f(); } finally { de.style.overflowY = s; } };
+  const bottom = () => Math.ceil(document.body.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(document.body).marginBottom) || 0));
+  try {
+    apply(`<div style="height:${3 * de.clientHeight}px"></div>`);
+    await settle();
+    const barWidth = bar();
+    if (barWidth <= 0) return { error: 'a list three times the page\'s height drew no scroll bar', barWidth };
+    const room = without(() => own.getBoundingClientRect().width);
+    const first = Math.floor(room - barWidth / 2 - 20);
+    const probe = `<div id="sb-probe" style="line-height:0"><span style="display:inline-block;width:${first}px;height:20px"></span><span style="display:inline-block;width:20px;height:20px"></span></div>`;
+    apply(probe);
+    const left = without(() => de.clientHeight - bottom());
+    apply(`<div style="height:${3 * de.clientHeight}px"></div>`);
+    await settle();
+    /* Read, so that the page is laid out with the bar before the next list comes. */
+    const barBefore = bar();
+    apply(`${probe}<div style="height:${Math.max(0, left - 2)}px"></div>`);
+    await settle();
+    const boxes = [...document.querySelectorAll('#sb-probe span')].map((x) => Math.round(x.getBoundingClientRect().top));
+    return { barWidth, room: Math.round(room), left, barBefore, barAfter: bar(), oneLine: boxes.length === 2 && boxes[0] === boxes[1], overflowY: de.style.overflowY };
+  } finally { apply(was); }
 }
 
 /* In the panel's page: its own list again, as before drawAndRead. */
@@ -99,15 +205,17 @@ async function run(t) {
     return null;
   }, 20000, 300);
   if (!check(!!f, 'supervisor-narrow: the Supervisor panel\'s page is drawn in the bottom panel', null)) return;
+  await f.evaluate(`window.__supTitleLines = ${titleLines.toString()}`);
   const read = [];
   try {
     for (const width of WIDTHS) {
       const got = await f.evaluate(drawAndRead, { html, width });
       read.push(got);
-      const says = got.rows.flatMap((r) => r.says.map((s) => ({ row: r.title, ...s })));
-      const bad = says.filter((s) => s.cut || s.width < 8 || s.past);
+      const says = got.rows.flatMap((r) => r.says.map((s) => ({ row: r.title, lines: r.lines, em: r.em, ...s })));
+      /* "a supervisor" may give way down to 4em, beside a title on one line; a state may not. */
+      const bad = says.filter((s) => s.past || (/\bby\b/.test(s.cls) ? s.width < 4 * s.em - 1 || (s.cut && s.lines > 1) : s.cut || s.width < 8));
       check(says.some((s) => s.text === 'finished, not read yet') && says.some((s) => s.text === 'a supervisor') && !bad.length,
-        `supervisor-narrow: at ${width}px every row's state ("finished, not read yet", "working") and every "a supervisor" is drawn whole`, { bad, says });
+        `supervisor-narrow: at ${width}px every row's state ("finished, not read yet", "working") is drawn whole, and every "a supervisor" too or cut only beside a title on one line`, { bad, says });
       const past = got.rows.filter((r) => r.past).map((r) => r.title);
       check(!past.length, `supervisor-narrow: at ${width}px nothing of a row is past the panel's right edge`, past);
       const alone = got.rows.filter((r) => !r.timeBeside).map((r) => r.title);
@@ -118,6 +226,15 @@ async function run(t) {
           + 'the row Manage global move note says "a supervisor" in full. Not: a state cut to one or two letters, "a supervisor" missing, a row running past the right edge.' };
       if (width === 300) await shot('supervisor-narrow-300', look); else await shot('supervisor-narrow-500', look);
     }
+    const swept = await f.evaluate(sweep, { html, ...SWEEP });
+    read.push({ sweep: SWEEP, bad: swept });
+    check(!swept.length, `supervisor-narrow: at every width from ${SWEEP.from} to ${SWEEP.to}px no crown is on a line by itself, no title is broken within a word, `
+      + 'no supervisor\'s title wraps while its "a supervisor" has more than 4em, and nothing runs past the right edge', swept);
+    await f.evaluate(restore).catch(() => {});
+    const back = await f.evaluate(scrollBack).catch((e) => ({ error: String(e && e.message) }));
+    read.push({ scrollBack: back });
+    check(!back.error && back.barBefore > 0 && back.barAfter === 0 && back.oneLine,
+      'supervisor-narrow: a list that fits only without a scroll bar, drawn after one that needed it, has no scroll bar and keeps the width it has without one', back);
     const opts = (read[0] && read[0].options) || [];
     const freshOpt = opts.find((o) => o.value === fresh);
     const freshRow = model.groups.flatMap((g) => g.rows).find((r) => r.key === fresh);
@@ -131,4 +248,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, fixture, drawAndRead, BARE_ID };
+module.exports = { run, fixture, drawAndRead, sweep, scrollBack, titleLines, BARE_ID };
