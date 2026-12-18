@@ -65,10 +65,10 @@ function watchOpen() {
     if (!log || !box || !tools) return;
     const parts = [...tools.children].filter((e) => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none' && !e.classList.contains('spacer'))
       .map((e) => [name(e), Math.round(e.getBoundingClientRect().top)]);
-    const name = document.querySelector('#model .model-name');
+    const words = document.querySelector('#model .model-name');
     const older = log.querySelector(':scope > .earlier');
     const r = { rows: log.querySelectorAll(':scope > [data-id]').length, box: Math.round(box.getBoundingClientRect().top), parts,
-      model: name ? name.textContent : '', older: !!older && !older.hidden };
+      model: words ? words.textContent : '', older: !!older && !older.hidden };
     const k = JSON.stringify(r);
     if (k === st.last) return;
     st.last = k;
