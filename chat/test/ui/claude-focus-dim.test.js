@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The Focus view button under the message box of a Claude Code or OpenCode page (media/claude-composer-footer.css), at
- * 0.6 of its opacity while Focus view is off and whole while it is on. A Codex page keeps its own row.
+ * 0.6 opacity while Focus view is off and at full opacity while it is on. A Codex page keeps its own row.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,7 +19,7 @@ const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
 const P = 'body:not([data-agent="Codex"])';
 
-test('the Focus view button is at 0.6 of its opacity while Focus view is off and whole while it is on', () => {
+test('the Focus view button is at 0.6 opacity while Focus view is off and at full opacity while it is on', () => {
   assert.deepEqual(css.of(RULES, `${P} #focusBtn:not([aria-pressed="true"])`), { opacity: '0.6' });
   /* Nothing else sets the button's opacity. */
   for (const r of [...RULES, ...css.rulesOf(CHAT_CSS)]) if (/#focusBtn/.test(r.selector) && 'opacity' in r.decl) {

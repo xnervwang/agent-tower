@@ -6,9 +6,9 @@
 /*
  * The cost on the time line of a Claude Code page's Edit and Write rows, for test/vscode/chat/run.js, on the stand-in
  * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-cost.js and the profile of the same name,
- * which runs on Amazon Bedrock and answers get_usage), written on the line over each call: the
- * conversation's cost so far while the call's reply is the newest (src/engines/claude/conversation.js readCost(),
- * chat/src/ui/view-model.js newestCalls()):
+ * which runs on Amazon Bedrock and answers get_usage), written on the line over each call: the conversation's cost so
+ * far while the call's reply is the newest (src/engines/claude/conversation.js readCost(), chat/src/ui/view-model.js
+ * newestCalls()):
  *   the Edit that waits      its line has no cost: no answer has asked for the count yet
  *   the Edit answered        "cost $0.043", the count once it is allowed, between the share of the context and the model
  *   the Write answered       "cost $0.047", the count once it is allowed; the Edit's stays

@@ -8,21 +8,20 @@
  * stream-json input and output (conversation.js), listed and replayed from Claude Code's own transcripts
  * (sessions.js).
  *
- * listSessions({ folders }) lists, for each folder, every transcript written there or in the worktrees Claude Code makes
- * in it, not in the folders below it (sessions.js folderProjects): the project folders named after the folder and after
- * its real path are read, and a transcript whose cwd is in neither does not count. A listing that has read transcripts
- * for LIST_READ_MS answers with those, and the rest are read after it, after which the list is read again (inFolder). A row found under the real path is given the cwd in the
- * form of the folder asked for, so that the folder's list keeps it. Without folders the list holds the LIST_MAX
- * transcripts written most recently in any project folder. A transcript is read again only when its size or
- * modification time changed. A conversation the engine runs reports its own status and times. In a folder's list,
- * `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted apart
- * from the user's, so that the session list shows them only when it is set to, a `claude --bg` session one of this
- * engine's conversations started with that conversation as its `parentId` (startersBySession); the list without folders, which the
- * conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. The program writes
- * the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was sent in from
- * here, or a copy made here, is kept in a file of the engine's folder for the machine (sent-ids.js) and listed as the user's all
- * the same. A file under a project folder that cannot be read as a transcript is left out of the list and named in the
- * log, once.
+ * listSessions({ folders }) lists, for each folder, every transcript written there or in the worktrees Claude Code
+ * makes in it, not in the folders below it (sessions.js folderProjects): the project folders named after the folder and
+ * after its real path are read, and a transcript whose cwd is in neither does not count. A row found under the real
+ * path is given the cwd in the form of the folder asked for, so that the folder's list keeps it. Without folders the
+ * list holds the LIST_MAX transcripts written most recently in any project folder. A transcript is read again only when
+ * its size or modification time changed. A conversation the engine runs reports its own status and times. In a folder's
+ * list, `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted
+ * apart from the user's, so that the session list shows them only when it is set to; the list without folders, which
+ * the conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. A `claude --bg`
+ * session one of this engine's conversations started has that conversation as its `parentId` (startersBySession). The
+ * program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was
+ * sent in from here, or a copy made here, is kept in a file of the engine's folder for the machine (sent-ids.js) and
+ * listed as the user's all the same. A file under a project folder that cannot be read as a transcript is left out of
+ * the list and named in the log, once.
  *
  * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
@@ -31,31 +30,31 @@
  * while the channel's folder has its transcript, else on the first channel whose folder has it.
  *
  * Claude Code writes a conversation's transcript with its first message. A conversation started here that has none yet
- * is kept in the engine's folder for the machine (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
- * this engine's and starts as a new conversation under the same id, folder and channel.
+ * is kept in the engine's folder for the machine (src/engines/unsent-ids.js), so that its tab, restored after a reload,
+ * is still this engine's and starts as a new conversation under the same id, folder and channel.
  *
- * `claude --resume` starts with the program's own model, effort and permission mode, not the ones the conversation
- * last ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice)
- * are kept in the engine's folder for the machine (choices.js) and passed each time the conversation starts again. A model or
- * effort never kept here is the one Claude Code Plus kept for the conversation, if it did (choices.js plusChoice).
+ * `claude --resume` starts with the program's own model, effort and permission mode, not the ones the conversation last
+ * ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice) are
+ * kept in the engine's folder for the machine (choices.js) and passed each time the conversation starts again. A model
+ * or effort never kept here is the one Claude Code Plus kept for the conversation, if it did (choices.js plusChoice).
  *
  * A conversation is started again in the folder it is asked for, else the one its last message was written in, else
  * the one it began in, whichever of them exists: `claude --resume` finds a transcript by its id in any project folder.
  *
- * The replay (history.js) gives each turn's context share. The context window of a model is kept in the engine's
- * storage folder by model, as the program reports it: with each turn run here, and in its get_usage answer, which has
+ * The replay (history.js) gives each turn's context share. The context window of a model is kept in the engine's folder
+ * for the machine by model, as the program reports it: with each turn run here, and in its get_usage answer, which has
  * the window of each model the session used and which Claude Code's extension asks for as the program starts and after
- * each turn (account.js asks for it the same way), so that a conversation run elsewhere has its models' windows once its
- * program has started here. A replayed turn of that model gets it, and one of a model named with the [1m] mark, the
+ * each turn (account.js asks for it the same way), so that a conversation run elsewhere has its models' windows once
+ * its program has started here. A replayed turn of that model gets it, and one of a model named with the [1m] mark, the
  * pick's included (conversation.js), a million; a conversation whose newest reply had none gets it once it is known
  * (conversation.js windowsChanged).
  *
- * A folder's list also has the conversations of the other working trees of the folder's Git repository, the main one
+ * A folder's list also has the conversations of the other working trees of its Git repository, the main one
  * and the linked ones wherever they are (worktrees.js), as the lists of the other agents have them. A row has the Git
  * branch its conversation's last message was written on (`branch`), and, listed for a folder, the name of the Claude
- * Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf), or of the other working tree it is in. The row of a
- * conversation whose program this engine runs now has `live` true, whether a window shows it or not; in the
- * conversation host one that no window shows stops its program once it has had nothing to do for a while
+ * Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf), or of the other working tree it is in.
+ * The row of a conversation whose program this engine runs now has `live` true, whether a window shows it or not; in
+ * the conversation host one that no window shows stops its program once it has had nothing to do for a while
  * (conversation.js setShown), and its row then has no `live`.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
@@ -97,8 +96,8 @@
  * watchOpen): when the processes in them change, the list is read again, and each conversation open here that runs
  * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
- * The figures under each reply of a turn run here are kept in the engine's folder for the machine, a file per conversation
- * (reply-figures.js), and a conversation's history shows them again (conversation.js).
+ * The figures under each reply of a turn run here are kept in the engine's folder for the machine, a file per
+ * conversation (reply-figures.js), and a conversation's history shows them again (conversation.js).
  *
  * Deleting a conversation deletes its transcript in every project folder of every Claude Code folder, a conversation
  * continued from another folder having a copy in each, and what Claude Code keeps for it besides (its file checkpoints,
@@ -125,8 +124,8 @@
  * transcript given as it comes until it exits (conversation.js history(), left-turn.js), and a message sent to it waits
  * for that program to exit. adopt() stops a runner kept otherwise.
  *
- * The models a program offers come with its answer to initialize, so they are known once a conversation of that
- * channel has started; they are kept in the engine's folder for the machine for the next time. Before that the list has the
+ * The models a program offers come with its answer to initialize, so they are known once a conversation of that channel
+ * has started; they are kept in the engine's folder for the machine for the next time. Before that the list has the
  * program's aliases (default, opus, sonnet, haiku), marked as not known.
  */
 const fs = require('fs');
@@ -166,10 +165,10 @@ const replyFigures = require('./reply-figures');
 const earlierLists = require('./earlier-lists');
 const { createTrees } = require('./worktrees');
 
-/* The most rows of the list of every folder (listSessions without folders). */
+/* The most rows the list without folders has (listSessions). */
 const LIST_MAX = 200;
-/* How long one listing of folders reads transcripts not read before, at most, before it answers with those it has read
-   and reads the rest after (inFolder); and how long it reads at a stretch before it lets the event loop turn. */
+/* LIST_READ_MS: how long one listing of folders reads transcripts it has not read before (inFolder). SLICE_MS: how
+   long it reads at a stretch before the event loop turns. */
 const LIST_READ_MS = 3000;
 const SLICE_MS = 15;
 /* How many times in one run the import answers null for a state database it cannot read, so that the session list asks
@@ -177,11 +176,10 @@ const SLICE_MS = 15;
 const IMPORT_TRIES = 3;
 /* How old a reading of what the conversations left running may be before a list asks for another (leftOf). */
 const LEFT_ROW_MS = 60000;
-/* How long a `claude --bg` job whose record names no session yet is left before its record is read again. */
+/* How long before the record of a `claude --bg` job that names no session yet is read again. */
 const JOB_RECHECK_MS = 10 * 60000;
 const HOVER_MAX = 6;
 const HOVER_LINE_MAX = 200;
-/* How old a reading of the processes idleProcess() looks for a process's shells in may be. */
 const SHELLS_FRESH_MS = 2000;
 /* How long a process that has a conversation open has to be idle before its row says so (idleProcess, ownIdle). The
    chat window test shortens it with AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS, which is read only beside
@@ -267,11 +265,11 @@ function createEngine(ctx = {}) {
   /* The clock of the processes' idle times (idleProcess, ownIdle); ctx.now for the checks. */
   const clock = typeof ctx.now === 'function' ? ctx.now : Date.now;
   /* The engine's own files are kept in its folder for the whole machine (ctx.dataDir, src/engines/data-dir.js), one
-     record for every window, VS Code product and profile, in a window and in the conversation host alike. What the
-     storage folders of the profiles held is brought into it once, as the engine first starts with it: the files that
-     hold an entry per conversation entry by entry (data-merge.js), the rest by mergeOnce, which has copied what it
-     copies before it returns. Without ctx.dataDir, as in the checks, the storage folder serves.
-     ctx.storageDir stays where VS Code's own storage beside it is read from: Claude Code Plus's choices (choices.js
+     record for every window, VS Code product and profile, in a window and in the conversation host alike. The
+     storage folders of the profiles are merged into it once, the first time the engine starts with it: the files with
+     an entry per conversation are merged one entry at a time (data-merge.js), and mergeOnce copies the rest before it
+     returns. Without ctx.dataDir, as in the checks, the storage folder serves.
+     ctx.storageDir is still used to read VS Code's own storage beside it: Claude Code Plus's choices (choices.js
      plusFolderOf) and the lists the replaced extensions kept (earlier-lists.js). */
   const dataDir = ctx.dataDir || ctx.storageDir || '';
   if (ctx.dataDir && ctx.storageDir) {
@@ -279,7 +277,6 @@ function createEngine(ctx = {}) {
     mergeEntries({ to: ctx.dataDir, from: profiles, log });
     mergeOnce({ to: ctx.dataDir, from: profiles, log });
   }
-  /* How far each long transcript was read back for a rename, kept for the next start (sessions.js setOlderFile). */
   sessions.setOlderFile(dataDir ? path.join(dataDir, OLDER_FILE) : '');
   const unsent = createUnsentIds({ dir: dataDir, log });
   const sent = createSentIds({ dir: dataDir, log });
@@ -296,7 +293,6 @@ function createEngine(ctx = {}) {
   const processes = ctx.processes || createProcesses({ dir: dataDir, log, background: () => towerHost.pids() });
   /* The `claude --bg` sessions the conversations handed out here started, by job id (processes.js createLaunches). */
   const launches = createLaunches({ dir: dataDir, log });
-  /* The other working trees of the repositories of a list's folders (worktrees.js). */
   const trees = createTrees();
   let found = null;
   /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
@@ -507,7 +503,7 @@ function createEngine(ctx = {}) {
       onEffortCommand: (effort) => { if (remember.effort && !fixedEffort(c.channel(), c.cwd)) choices.set(c.id, { effort: EFFORTS.includes(effort) ? effort : '' }); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
       /* The conversation was let go for another window that took it over (handOver()): the background work that ended
-         with its process is kept in the storage folder, which the other window's follower reads (follow.js), unless the
+         with its process is kept in the engine's folder for the machine, which the other window's follower reads (follow.js), unless the
          end notices are off. */
       onWorkStopped: (sid, work, pid) => {
         let s = null;
@@ -654,8 +650,9 @@ function createEngine(ctx = {}) {
 
   /*
    * The pids of the claude processes another window's extension host drives: processes.js keeps the ones the engine
-   * starts in the storage folder, each with the extension host that started it and its start time. A process whose
-   * host is gone is one an earlier window left finishing a turn, which processes.left() gives as this window's.
+   * starts in the engine's folder for the machine, each with the extension host that started it and its start time. A
+   * process whose host is gone is one an earlier window left finishing a turn, which processes.left() gives as this
+   * window's.
    */
   /* What a list asks of the processes, from one reading of the processes file and one look at each process
      (processes.js snapshot()); a stand-in without snapshots answers as it is. */
@@ -748,8 +745,8 @@ function createEngine(ctx = {}) {
     let written = 0;
     try { const file = sessions.transcriptOf(id, { cwd: p.cwd || undefined, env }); written = file ? fs.statSync(file).mtimeMs : 0; } catch (_) { written = 0; }
     if (!(clock() - written > PROC_IDLE_MS)) return false;
-    /* A command it runs in the background, a Bash shell under it while it says it is idle, would stop with it: it is not
-       idle until that has ended (where the processes can be read, Linux). */
+    /* A Bash shell under the process while it says it is idle is a command it runs in the background, which would stop
+       with it: the process is not idle until that has ended (where the processes can be read, Linux). */
     try { if (typeof shellsOf === 'function' && shellsOf(p.pid).length) return false; } catch (_) { /* taken as none */ }
     return true;
   };
@@ -974,22 +971,20 @@ function createEngine(ctx = {}) {
      not found, the folder its last record was written in. */
   const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
   const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
-  /* Whether transcript `t` ({ file, size, mtimeMs }) has been read since it last changed (summary()). */
+  /* Whether summary() has read transcript `t` since it last changed. */
   const readNow = (t) => { const k = summaries.get(t.file); return !!k && k.key === `${t.size}:${t.mtimeMs}`; };
-  /* What one listing has read of transcripts not read before: { start, slice, later }, `later` those it leaves for
-     after its answer (readLater). */
   const pace = () => ({ start: Date.now(), slice: Date.now(), later: [] });
   /* LIST_READ_MS, or ctx.listReadMs for the checks. */
   const listReadMs = Number.isFinite(ctx.listReadMs) && ctx.listReadMs >= 0 ? ctx.listReadMs : LIST_READ_MS;
   /*
    * The transcripts of `folder` in home `h`, most recently written first: every one whose row folder (rowFolder) is in
-   * the folder, the user's and the background sessions (sessions.js listKindOf; `keep(id)`'s are the user's), as Claude
-   * Code Plus listed every one. [{ t, cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code
-   * worktree of the folder it runs in, '' for none (sessions.js worktreeOf). A conversation with copies in other project
-   * folders is listed from its live one (sessions.js liveCopy), wherever that is, as the list of all conversations has it.
-   * A transcript is read only when it changed since it was last read (summary()); the reading `p` (pace()) lets the
-   * event loop turn every SLICE_MS of it, and once LIST_READ_MS have gone in the listing, leaves the rest for after the
-   * answer (`p.later`), newest first, so that a folder of thousands of transcripts first read answers in time.
+   * the folder, the user's and the background sessions (sessions.js listKindOf; `keep(id)`'s are the user's). [{ t,
+   * cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code worktree of the folder it runs in,
+   * '' for none (sessions.js worktreeOf). A conversation with copies in other project folders is listed from its live
+   * one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. The reading
+   * `p` (pace()) lets the event loop turn every SLICE_MS of it, and once
+   * LIST_READ_MS have gone in the listing, leaves the rest for after the answer (`p.later`), newest first, so that the
+   * list of a folder with thousands of transcripts not read yet comes back in time.
    */
   const inFolder = async (folder, h, keep, p) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
@@ -1016,9 +1011,8 @@ function createEngine(ctx = {}) {
     }
     return out;
   };
-  /* Reads the transcripts a listing left for after its answer (inFolder), SLICE_MS at a time, one pass at once, and
-     then has the list read again; a pass that is running when another listing leaves some takes those up through the
-     listing its end brings. Nothing is read once the engine is disposed. */
+  /* Reads the transcripts a listing left for after its answer (inFolder), SLICE_MS at a time, then has the list read
+     again. One pass runs at a time. Nothing is read once the engine is disposed. */
   let readingLater = null;
   let listingOver = false;
   const readLater = (list) => {
@@ -1128,10 +1122,6 @@ function createEngine(ctx = {}) {
     }
     return out;
   };
-  /* The conversation of this engine that started each `claude --bg` session, by the session's id in lower case: a Map
-     from the launches, by the session id kept once the session's process was seen, else by its job's record in a
-     Claude Code folder (processes.js jobSessionOf), kept once it names one and read again at most every JOB_RECHECK_MS
-     while it does not. */
   const jobSessions = new Map();
   const startersBySession = () => {
     const out = new Map();
@@ -1243,7 +1233,6 @@ function createEngine(ctx = {}) {
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
         found = found.slice(0, LIST_MAX);
       }
-      /* A `claude --bg` session a conversation of this engine started is that conversation's, as the list indents it. */
       const starters = found.some((x) => x.kind === 'background') ? startersBySession() : new Map();
       for (const { t, h, cwd, kind, worktree } of found) {
         const s = summary(t);
@@ -1252,7 +1241,7 @@ function createEngine(ctx = {}) {
         const row = { id: s.id, title: s.title, cwd: cwd || rowFolder(t, s), createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
         if (s.titleFrom) row.titleFrom = s.titleFrom;
-        /* Its first prompt, when the title is a rename or Claude Code's: the history list's search finds it by that too. */
+        /* The first prompt, so that the history list's search also finds the conversation by it. */
         if (s.prompt) row.prompt = s.prompt;
         /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */
         if (s.branch) row.branch = s.branch;
@@ -1625,16 +1614,16 @@ function createEngine(ctx = {}) {
        conversations come back in the order given, and one that fails to take its program on, or throws, stops that
        program alone. */
     adopt: async (children) => {
-      /* A program an earlier host left running that is not taken on here, as when its checkpoint is of another format or
-         its conversation is open here already, or the take-over failed: it was left because it had something going, so
-         it is not killed. Its input closes, and it finishes what it runs and exits; the processes file names it let go
-         of, so that a conversation that opens meanwhile waits for it as for one an earlier window left (processes.js). */
+      /* A program an earlier host left running that is not taken on here (its checkpoint is of another format, its
+         conversation is open here already, or the take-over failed) is not killed: it was left because it had something
+         going. The processes file marks it as let go so that a conversation opened meanwhile waits for it as for a
+         program an earlier window left (processes.js). */
       const letFinish = (child, k) => {
         try { if (!child.following) child.follow(Number.MAX_SAFE_INTEGER); } catch (_) { /* not read */ }
         try { if (child.stdin && !child.stdin.writableEnded) child.stdin.end(); } catch (_) { /* closed */ }
         try { processes.letGo(child.pid, true); } catch (_) { /* the entry stays as it was */ }
         if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
-        log(`claude (pid ${child.pid}), which an earlier host left running ${(k && k.sessionId) || 'a conversation'}, is not taken on here: its input closed, it finishes what it runs, then exits`);
+        log(`claude (pid ${child.pid}), which an earlier host left running ${(k && k.sessionId) || 'a conversation'}, is not taken on here: its input is closed and it is left to finish its work`);
       };
       let n = 0;
       const taking = [];

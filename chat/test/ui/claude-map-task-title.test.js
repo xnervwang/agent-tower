@@ -9,7 +9,7 @@
  * hover text and over its details, which wrap it to at most three lines. The engine keeps the whole description where
  * the program names the task by the start of it (src/engines/claude/background.js wholeName()), the agent map keeps it
  * (src/host/agent-map.js), and the page (media/chat.js workItem, taskRow) draws it whole. A Codex conversation keeps the
- * Codex card, its title cut as before. The page's functions are taken as they are and run here on a small
+ * Codex card, its title cut to 120 characters. The page's functions are taken as they are and run here on a small
  * stand-in for the document's elements; the ids are made up.
  */
 const test = require('node:test');

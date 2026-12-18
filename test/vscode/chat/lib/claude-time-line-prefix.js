@@ -6,8 +6,7 @@
 /*
  * The time line of a Claude Code reply at the start of the reply's first line, for test/vscode/chat/run.js on the
  * stand-in claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-time-line-prefix.js;
- * chat/media/claude-time-line.css), in Dark 2026
- * and Light 2026:
+ * chat/media/claude-time-line.css), in Dark 2026 and Light 2026:
  *   a reply that starts with a heading
  *                        the heading's first word on the time line's line, 0.7 of the time line's type after its last
  *                        figure; the time line in the heading's ink; with the row so narrow that only the heading's

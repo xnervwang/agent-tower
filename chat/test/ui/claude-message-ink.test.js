@@ -49,9 +49,8 @@ test('on every agent\'s page your message\'s text, in the log and pinned, is in 
 });
 
 test('the strong ink is the panel\'s message words: 233 on Dark 2026\'s foreground of 191, 15 on Light 2026\'s of 32', () => {
-  /* The panel's new look (Claude Code 2.1.348) draws a message's words at most 233 bright in
-     Dark 2026, its time beside them the same, and at least 15 dark in Light 2026; Dark 2026's foreground is 191 and
-     Light 2026's 32. */
+  /* In the panel's new look (Claude Code 2.1.348) the brightest pixels of a message's words, and of its time beside
+     them, are 233 in Dark 2026, and the darkest 15 in Light 2026; Dark 2026's foreground is 191 and Light 2026's 32. */
   assert.equal(strongInk(':root', 191), 233);
   assert.equal(strongInk('body.vscode-light', 32), 15);
 });

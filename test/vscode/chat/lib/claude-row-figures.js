@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The figures over a Claude Code page's rows of words and thinking, for test/vscode/chat/run.js, on the stand-in claude
- * program (lib/t3-replies-common.js and the turn helper/stand-in-turns/claude-row-figures.js), written over
- * each row, the page drawing each block of a reply as a message of its own as the official panel does:
+ * program (lib/t3-replies-common.js and the turn helper/stand-in-turns/claude-row-figures.js). As in the official
+ * panel, each block of a reply is a message of its own:
  *   words and two Reads side by side       the words have the figures their Reads have, "ctx 10% · stand-in-1"
  *   a thought, words and a command         the thinking row and the words have the command's, "ctx 15% · stand-in-1"
  *   the reply that ends the turn           its line has the turn's figures, the row's own are not shown

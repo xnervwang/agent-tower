@@ -25,8 +25,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id and the class VS Code puts on the page's body for it. */
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['hc', 'Default High Contrast', 'vscode-high-contrast'], ['hc-light', 'Default High Contrast Light', 'vscode-high-contrast-light']]);
-/* The fill of a switch that is on: the page's fill in a dark or a light theme (chat.css --at-page-fill, the deeper
-   orange of Agent Tower's icon, #c35422), the theme's colour for an active option in a high contrast one. */
+/* The fill of a switch that is on: chat.css --at-page-fill in a dark or a light theme, the theme's colour for an
+   active option in a high contrast one. */
 const FILL = Object.freeze({
   dark: '#c35422',
   light: '#c35422',

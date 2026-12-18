@@ -135,7 +135,7 @@ test('the dot is that blue with a ring of it 1px wide, 1.5px off the dot, the pa
   assert.match(view, /`focus-line tl state-\$\{w\.state\}\$\{w\.waiting \? ' waiting' : ''\}/, "the focus view's line takes the same rule");
 });
 
-test("a Codex page keeps its ringed dot in the theme's own focus colour, not the page's green, and an OpenCode page has a Claude Code page's", () => {
+test("a Codex page keeps its ringed dot in the theme's own focus colour, not the page's green, and an OpenCode page has a Claude Code page's dot", () => {
   for (const sel of [CX_ROW, CX_ASK]) {
     const d = decls(sel);
     assert.equal(d.background, 'var(--at-theme-focus, var(--vscode-focusBorder))', `${sel}: the theme's own focus colour`);

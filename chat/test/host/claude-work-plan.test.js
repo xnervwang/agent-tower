@@ -231,19 +231,19 @@ test('a copy left registered by an extension no longer installed is disabled, th
   t.plan.dispose();
 });
 
-test('a copy an installed extension keeps does not hold this one back: this one is registered and loaded beside it, and its own plans are read', async () => {
+test('beside a copy an installed extension keeps, this one is registered and loaded, and its own plans are read', async () => {
   const other = 'agent-work-plan@kept-market';
   const t = withCopies({ [other]: storageOf('pub.installed') }, (id) => id === 'pub.installed');
   await t.plan.start();
   assert.deepEqual([cw.listed(t.config, cw.REF), cw.enabledIn(t.config, cw.REF), cw.enabledIn(t.config, other)], [true, true, true],
-    'this copy is registered and loaded, and the kept one is left as it is');
+    'the kept copy is left enabled');
   assert.equal(t.plan.problem(), null);
   assert.equal(t.control.state.said.filter((s) => s.message.includes(other)).length, 0, 'nothing is said about the kept copy');
   assert.deepEqual(t.plan.plansFrom(), [], 'the plans are this copy\'s');
   t.plan.dispose();
 });
 
-test('a copy one of the extensions Agent Tower replaces registered is disabled even while that extension is installed, and this one loaded in its place', async () => {
+test('a copy registered by an extension Agent Tower replaces is disabled even while that extension is installed, and this one is loaded in its place', async () => {
   const old = 'agent-work-plan@claude-code-plus';
   const t = withCopies({ [old]: storageOf('xnervwang.claude-code-plus') }, () => true);
   await t.plan.start();
@@ -252,7 +252,7 @@ test('a copy one of the extensions Agent Tower replaces registered is disabled e
   t.plan.dispose();
 });
 
-test('a copy an earlier build disabled this one beside is loaded again by the next pass, and its mark taken away', async () => {
+test('this copy, which an earlier build disabled beside another one, is loaded again by the next pass and its marker removed', async () => {
   const t = withCopies({});
   await t.plan.start();
   const other = 'agent-work-plan@kept-market';
@@ -266,7 +266,7 @@ test('a copy an earlier build disabled this one beside is loaded again by the ne
   fs.writeFileSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER), 'an earlier build\n');
   await t.plan.sync();
   assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER)), cw.enabledIn(t.config, other)], [true, false, true]);
-  assert.deepEqual(t.plan.plansFrom(), [], 'loaded again, its own plans are read');
+  assert.deepEqual(t.plan.plansFrom(), [], 'once loaded, it reads its own plans');
   t.plan.dispose();
 });
 
@@ -292,11 +292,11 @@ test('an extension installed or uninstalled in this window runs a pass a few sec
   assert.deepEqual([cw.listed(t.config, cw.REF), cw.enabledIn(t.config, stray)], [true, true], 'registered beside the other copy while its extension is installed');
   present = false;
   for (const fn of listeners) fn();
-  assert.ok(await until(() => !cw.enabledIn(t.config, stray)), 'the other copy is disabled soon after its extension went');
+  assert.ok(await until(() => !cw.enabledIn(t.config, stray)), 'the other copy is disabled soon after its extension is uninstalled');
   t.plan.dispose();
 });
 
-test('another extension registering its copy beside this one leaves this one loaded', async () => {
+test('this one stays loaded when another extension registers its copy beside it', async () => {
   const t = withCopies({}, () => true, { opts: { soonMs: 50, watchMs: 100 } });
   await t.plan.start();
   assert.equal(cw.enabledIn(t.config, cw.REF), true);

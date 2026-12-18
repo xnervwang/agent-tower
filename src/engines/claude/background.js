@@ -470,7 +470,7 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     tracker: (sessionId) => (track ? track(sessionId)
       : createTracker({ sessionId, home: () => home(), now, transcript: (sid) => transcript(home(), sid) })),
     /* The sessions conversation `sessionId`'s transcript says it launched, watched from now on: their first events,
-       each with `found` set, since what they say is how the session is now and not a change seen as it happened. */
+       each with `found` set: they give the session's present state, not a change seen as it happened. */
     fromTranscript(sessionId) {
       const file = transcript(home(), sessionId);
       if (!file) return [];

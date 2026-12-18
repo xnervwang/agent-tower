@@ -4,31 +4,30 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-page-steady]`, for the window test of
- * a Claude Code page that holds still sideways while a turn runs (lib/claude-page-steady.js). The turn starts and does
- * nothing until the step tells it what to do next: it does what each line the step adds to the file
- * CLAUDE_PAGE_STEADY names says, one line at a time, in order:
- *   stream <id> <n>   an answer whose words come in as n text deltas, DELTA_MS apart, then the answer whole
- *   retry <ms>        the program retries a model call in <ms> milliseconds, the provider overloaded (api_retry), which
- *                     the page's working line names with a note under it until the retry is under way
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-page-steady]`, used by the window test
+ * of a Claude Code page that does not shift sideways while a turn runs (lib/claude-page-steady.js). The turn carries
+ * out the lines the step appends to the file named by CLAUDE_PAGE_STEADY, one at a time:
+ *   stream <id> <n>   an answer streamed as n text deltas DELTA_MS apart, followed by the whole answer
+ *   retry <ms>        the program retries a model call in <ms> milliseconds because the provider is overloaded
+ *                     (api_retry), which the page's working line shows with a note under it until the retry starts
  *   line              an answer of one short line (LINE), its message left open
- *   call              a Bash call in that same message, which then ends, and the call's result
- *   end               the turn ends, its result the last answer's words
- * The lines in the file when the turn starts are an earlier turn's. A turn the step leaves waiting for LONGEST_MS ends.
+ *   call              a Bash call added to that same message, which then ends, followed by the call's result
+ *   end               the turn ends, with the last answer's words as its result
+ * Lines already in the file when the turn starts belong to an earlier turn and are skipped. A turn left waiting for
+ * LONGEST_MS ends.
  */
 const fs = require('fs');
 
-/* How far apart an answer's words come, how often the file is read, and how long a turn waits for a line at most. */
+/* The gap between an answer's text deltas, how often the file is read, and the longest a turn waits for a line. */
 const DELTA_MS = 40;
 const LOOK_MS = 25;
 const LONGEST_MS = 5 * 60000;
 
-/* The one line of `line`, and the command of `call`. */
 const LINE = 'Reading the notes file first.';
 const COMMAND = 'cat notes.txt';
 
-/* The word at place `i` of an answer `id` of `n` words: a paragraph ends after each ninth word, and the last says the
-   answer is done. */
+/* Word `i` of the `n`-word answer `id`: a paragraph ends after every ninth word, and the last word says the answer is
+   done. */
 const wordOf = (id, i, n) => (i === n - 1 ? `done-${id}.` : `word${i}${i % 9 === 8 ? '\n\n' : ' '}`);
 
 function play(ctx) {
@@ -36,7 +35,6 @@ function play(ctx) {
   const lines = () => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let last = '';
-  /* The message `line` left open, for `call`: its id. */
   let open = null;
   async function act(line) {
     const [what, a, b] = line.split(' ');

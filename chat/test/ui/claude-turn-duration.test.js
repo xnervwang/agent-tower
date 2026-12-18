@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * Where a turn's duration counts from: the duration the reply's line ends with counts from the turn's latest message at
- * its time as the message's row shows it, the time each of the turn's rows counts its delay from (chat.js delayIn), a
- * reply timed from the
- * latest prompt before it (view-model turnFrom). A Claude Code message shows the time the program recorded it at once
- * the program says so (userMessageTime), which a slow start puts seconds after the moment the engine began the turn;
- * drawn again from the same events the duration is the same. A turn no message began counts from its start, and so
- * does a Codex turn; a duration the engine measured itself stands.
+ * Where a turn's duration counts from. The duration at the end of the reply's line counts from the turn's latest
+ * message, at the time the message's row shows: the time each of the turn's rows counts its delay from (chat.js
+ * delayIn), as a reply is timed from the latest prompt before it (view-model turnFrom). A Claude Code message shows the
+ * time the program recorded it at once the program says so (userMessageTime), which a slow start puts seconds after the
+ * moment the engine began the turn; drawn again from the same events the duration is the same. A turn no message began
+ * counts from its start, and so does a Codex turn; a duration the engine measured itself stands.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

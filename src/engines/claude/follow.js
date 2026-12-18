@@ -99,7 +99,7 @@ function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, hom
       return !s || s.detachedEndNotices !== false;
     };
     /* The work that stopped with another window's process of the conversation is kept in the engine's folder
-       (index.js onWorkStopped), and what was told is claimed there, so that every window tells it once. */
+       (index.js onWorkStopped). */
     const dir = ctx.dataDir || ctx.storageDir || '';
     f = createNotices({ enabled, log, onRows, stoppedDir: dir, toldDir: dir });
     followers.set(c.id, f);
