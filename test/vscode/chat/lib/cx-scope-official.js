@@ -19,6 +19,8 @@ const path = require('path');
 
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
 const PROBE = 'History probe one';
+/* Codex's configuration for the official extension's codex: a provider on this machine, which nothing answers, and no
+   analytics, metrics export or plugin directory sync, which would reach beyond it. */
 const CONFIG = [
   'model = "gpt-5.5"',
   'model_provider = "local"',
@@ -29,6 +31,7 @@ const CONFIG = [
   'wire_api = "responses"',
   'requires_openai_auth = false',
   '',
+  '[analytics]', 'enabled = false', '', '[otel]', 'metrics_exporter = "none"', '', '[features]', 'plugins = false', '',
 ].join('\n');
 
 /* The text of a frame and what its composer holds. */
