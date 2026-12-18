@@ -194,6 +194,6 @@ test("the work plan's offer and quiet pattern: their settings, and the values ev
 
 test("on every page a reply's time line lets the pointer through to the Copy and Bookmark buttons drawn up onto its row, while its own parts keep the pointer for their hover", () => {
   assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*pointer-events: none;\n\}\nbody \.msg\.reply\.tl > \.meta \* \{\n\s*pointer-events: auto;\n\}/);
-  /* The line fades, which makes it a layer over the buttons, and it starts after the buttons' room. */
+  /* The line fades, which makes it a layer over the buttons, and it starts after the space the buttons take. */
   assert.match(CSS, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*opacity: var\(--at-stamp-opacity\);/);
 });

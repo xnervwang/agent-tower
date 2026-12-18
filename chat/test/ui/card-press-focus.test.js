@@ -26,8 +26,8 @@ const RC = require('../../media/claude-request-card.js');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-/* Whether stand-in `n` matches one simple selector of a list: a tag, a tag or nothing with an attribute, the
-   attribute with a value or not. */
+/* Whether stand-in `n` matches one simple selector of a list: a tag, an attribute with or without a tag, and the
+   attribute with or without a value. */
 function matchesOne(n, sel) {
   const m = /^([a-z]*)(?:\[([a-z-]+)(?:="([^"]*)")?\])?$/.exec(sel.trim());
   if (!m) return false;

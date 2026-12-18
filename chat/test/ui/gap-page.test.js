@@ -594,7 +594,7 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
   assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
   assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
-    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself, and one to another row clear of the pin');
+    'a jump to your message puts it where the pin would stand, so it is not pinned over itself; a jump to another row puts that row clear of the pin');
   assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
     'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
   const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
@@ -634,7 +634,7 @@ test('your message is pinned only where the log shows room for the pin and for i
 
 test('the pin of a Claude Code or OpenCode page is placed again when its rows are laid out again with no scroll', () => {
   /* A theme or a font of VS Code's changes the rows' heights with no scroll and no change of the log's size: the pin
-     would go on showing the message it showed, whose turn is no longer the one under it. */
+     would keep showing its old message, though that message's turn is no longer the one under the pin. */
   const looks = /if \(typeof MutationObserver === 'function'\) \{\n\s*const looks = new MutationObserver\(([^\n]*)\);\n([^\n]*)\n([^\n]*)\n\s*\}/.exec(PAGE);
   assert.ok(looks, 'an observer of the theme and fonts');
   assert.equal(looks[1], '() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); })', 'a log at its end stays there and the pin is placed again, once laid out');
@@ -659,7 +659,7 @@ test("a folded message of yours does not scroll its words inside the fold: scrol
   assert.match(body, /let off = clip\.getBoundingClientRect\(\)\.top - was;/);
   assert.match(body, /const lift = Math\.min\(off, Math\.max\(0, Math\.floor\(room\)\)\);/, 'the log moves first, as far as the message\'s top stays in sight');
   assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'then the opened box, when it scrolls');
-  assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log by the rest');
+  assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log scrolls by whatever is left');
   assert.match(CSS, /\.msg\.user \.fold-clip\.folded \{\s*overflow: hidden;/, 'the fold stays a box that clips its words and measures them whole (measureFold reads its scrollHeight)');
 });
 

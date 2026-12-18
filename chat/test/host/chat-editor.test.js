@@ -511,7 +511,7 @@ test('a page whose conversation has nothing to show yet has a panel of its own, 
   assert.strictEqual(tab.title, 'Port the parser', 'the tab takes the title of the conversation it now shows');
   tab.dispose();
   other.dispose();
-  assert.deepStrictEqual(ended, ['n1', 'h1', 'h2'], 'closing the tab lets go of the one it shows');
+  assert.deepStrictEqual(ended, ['n1', 'h1', 'h2'], 'closing the tab releases the conversation it shows');
 });
 
 test('a tab that shows the history of a conversation another program has open takes the title the window learns for it', async () => {

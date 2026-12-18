@@ -130,7 +130,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const conv = await h.engine.createSession('/w', {});
       const start = h.sent('thread/start').pop() || {};
       const turn = await turnOf(h, conv, 'hello');
-      eq(['model' in start, turn.model, turn.effort], [false, 'gpt-test', 'low'], 'a conversation started with no model asked for leaves it to Codex, and its turns carry that effort');
+      eq(['model' in start, turn.model, turn.effort], [false, 'gpt-test', 'low'], 'a conversation started without asking for a model lets Codex choose, and its turns use that effort');
       conv.dispose();
       page.dispose();
     });
@@ -222,7 +222,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq(next.getModel(), 'codex/gpt-5.5', 'and the next new conversation starts on it, in place of the model config.toml named before');
       await next.setOption('effort', 'high');
       await until(() => writes().length > 1);
-      eq(writes()[1], [['model', 'gpt-5.5'], ['model_reasoning_effort', 'high']], 'on a new conversation\'s page an effort picked is saved too');
+      eq(writes()[1], [['model', 'gpt-5.5'], ['model_reasoning_effort', 'high']], 'on a new conversation\'s page the picked effort is saved too');
       next.dispose();
       const open = await h.engine.session(OLD_THREAD, { cwd: '/w' });
       await open.setOption('effort', 'low');

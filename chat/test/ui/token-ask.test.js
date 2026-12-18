@@ -90,7 +90,7 @@ test('the pages answer it with their buttons, and only with those three', async 
   c.change();
   two.say({ type: 'tokenAskAnswer', pick: 'choose' });
   await tick();
-  assert.deepEqual([c.answers.slice(-1), one.ask()], [['choose'], null], 'as Choose a Mode... does once a mode is picked');
+  assert.deepEqual([c.answers.slice(-1), one.ask()], [['choose'], null], 'Choose a Mode... answers it the same way once a mode is picked, and the card goes');
   one.stop();
   c.up = true;
   c.change();
