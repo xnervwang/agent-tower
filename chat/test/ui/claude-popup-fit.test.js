@@ -96,7 +96,7 @@ test("a dialog's add button sits in the title bar and shows only its mark on a n
 
 test('the add button ends 3px before the close button, and against it on a narrow page, without overlapping it', () => {
   const css = read('claude-extras.css');
-  /* The right margin of a margin shorthand whose top value is a calc(). */
+  /* The right value of a margin shorthand whose top value is a calc(). */
   const right = (m) => parseFloat(/\) (\S+) \S+ \S+$/.exec(m)[1]);
   const slot = parseFloat(rule(css, `${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot`)['margin-right']);
   const gap = parseFloat(rule(css, `${SCOPE}.cl-cover > .cl-dialog-box > .cl-dialog-head`).gap);

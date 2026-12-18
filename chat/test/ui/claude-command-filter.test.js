@@ -235,17 +235,17 @@ test('the field and its list are drawn as the panel\'s new look draws them', () 
   assert.ok(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:focus:not([aria-activedescendant*="-option-"])').includes('border-color: var(--at-accent);'));
   const list = rule('body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list');
   assert.ok(list.includes('overflow-y: auto;') && list.includes('padding: 4px 0 var(--inset, 5px);'));
-  assert.ok(list.includes('background: inherit;'), 'the list in the menu\'s fill, which its end fades are drawn in');
-  /* The fades at the ends of the list (claude-menu-look.css): on the list under the field, which scrolls, not on the
-     menu, whose column would shrink them and pull the field up past its top. */
+  assert.ok(list.includes('background: inherit;'), 'the list has the menu\'s background, the colour its end fades are drawn in');
+  /* The fades at the ends of the list (claude-menu-look.css) are on the list under the field, which is what scrolls.
+     On the menu, its column would shrink them and pull the field up past its top. */
   const look = fs.readFileSync(path.join(MEDIA, 'claude-menu-look.css'), 'utf8');
   const fades = look.split('}').filter((r) => /position: sticky;/.test(r) && /animation-timeline: scroll\(nearest\);/.test(r));
   assert.equal(fades.length, 1, 'one rule draws the fades');
   const sels = fades[0].slice(0, fades[0].indexOf('{')).split(',').map((s) => s.trim().replace(/^[^#]*/, ''));
   for (const end of ['::before', '::after']) {
-    assert.ok(sels.includes(`#menu[data-kind="slash"]:not([data-filter])${end}`), `the / list's own ${end} fade, not while the menu holds the field`);
+    assert.ok(sels.includes(`#menu[data-kind="slash"]:not([data-filter])${end}`), `the / list's own ${end} fade, only while the menu has no field`);
     assert.ok(sels.includes(`#menu[data-kind="slash"][data-filter] > .menu-list${end}`), `the ${end} fade on the list under the field`);
-    assert.equal(sels.includes(`#menu[data-kind="slash"]${end}`), false, `no ${end} fade of the menu while it holds the field`);
+    assert.equal(sels.includes(`#menu[data-kind="slash"]${end}`), false, `no ${end} fade on the menu itself while it holds the field`);
   }
   const box = rule('body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter]');
   assert.ok(box.includes('overflow: hidden;') && box.includes('padding: 0;') && box.includes('flex-direction: column;'));

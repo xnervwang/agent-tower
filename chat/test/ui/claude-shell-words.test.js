@@ -117,7 +117,7 @@ test('paint() writes the command in its box once, its programs and odd character
   assert.deepEqual(pre.children, ['echo one'], 'a command of one part is its words alone');
 });
 
-test('chat.js writes a shell call\'s command with it on every page, an OpenCode page\'s as a Claude Code page\'s, a PowerShell\'s without programs', () => {
+test('chat.js paints a shell call\'s command with ClaudeShellWords on every page, the same on an OpenCode page as on a Claude Code page, and a PowerShell call\'s without marking programs', () => {
   assert.match(PAGE, /const SW = window\.ClaudeShellWords \|\| null;/);
   assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), item\.name !== 'PowerShell'\);/,
     'after the row writes its input as it is');

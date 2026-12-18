@@ -123,9 +123,9 @@ test('on a Claude Code or OpenCode page the runs of blank lines outside code are
     assert.deepEqual(draw(words, 'one\n\ntwo\n\n\nthree'), ['"one\\n"', 'span[emptyLines]("\\n")', '"two\\n"', 'span[emptyLines]("\\n\\n")', '"three"'], agent);
     assert.deepEqual(draw(words, 'Run:\n```\n\nls -l\n\n```\n\ndone'),
       ['"Run:\\n"', 'span.user-code-block[span.user-code-mark("```\\n\\n") "ls -l\\n" span.user-code-mark("\\n```")]', '"\\n"', 'span[emptyLines]("\\n")', '"done"'],
-      'not those in a block of code; after the block, its line break ends the block\'s line');
+      'not those in a block of code; the first line break after the block only ends the block\'s line');
     assert.deepEqual(draw(words, '/compact\n\nnow'), ['span.sent-cmd[commandName]("/compact")', '"\\n"', 'span[emptyLines]("\\n")', '"now"'],
-      'after a command\'s name, the line break that ends its line');
+      'after a command\'s name, the first line break only ends the command\'s line');
     for (const t of ['one\n\ntwo\n\n\nthree', '\n\nfirst', 'a\n\nb\n\nc\n\nd\n\ne\n\nf'])
       assert.equal(typed(words, t), t, `every character is kept: ${JSON.stringify(t)}`);
     assert.equal(words('a\n\nb\n\nc\n\nd\n\ne\n\nf').filter((n) => n.dataset && 'emptyLines' in n.dataset).length, 4, 'at most four runs');

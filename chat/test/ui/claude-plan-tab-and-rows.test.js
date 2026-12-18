@@ -177,7 +177,7 @@ test('Interrupted is at 12/13 of the chat\'s size on an OpenCode page too, as on
   const sels = rulesOf(sheet).map((r) => r.selector);
   assert.deepEqual(sels.slice(0, 3), ['body:not([data-agent="Codex"]) .interrupted-row', 'body:not([data-agent="Codex"]) .interrupted-row::before',
     'body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after']);
-  assert.ok(sels.every((s) => s.startsWith('body:not([data-agent="Codex"]) ')), 'every rule, the room round it too, on every page but a Codex one', sels);
+  assert.ok(sels.every((s) => s.startsWith('body:not([data-agent="Codex"]) ')), 'every rule, the spacing around the row included, on every page but a Codex one', sels);
   assert.doesNotMatch(sheet, /data-agent="Claude Code"/, 'no rule for a Claude Code page alone');
 });
 

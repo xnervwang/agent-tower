@@ -109,9 +109,9 @@ test('a card rises only while what is over its answers can give way to the least
   assert.ok(q.card.hasAttribute('data-rises'), 'within a room of 266px the 114px left take the least, and the card rises');
 });
 
-test('a card with a file\'s change rises only while its folder line, its change at its least and the row under it fit over its answers with its title', () => {
-  /* A write card whose title has 4px under it, its folder line 2px over the change, the change at the 3.4 em it keeps
-     under 400 and 1px into the row under it. */
+test('a card with a file change rises only while its title, its folder line, its change at its smallest and the row under it fit above its answers', () => {
+  /* A write card: 4px under its title, its folder line 2px above the change, the change at the 3.4em it is held to
+     under 400, and the change 1px into the row under it. */
   const change = ({ title = 42, ...opts }) => {
     const p = page(opts);
     const block = (cls, height, margins = {}) => ({ classes: new Set(cls.split(' ')), hidden: false, offsetHeight: height, margins });
@@ -131,15 +131,15 @@ test('a card with a file\'s change rises only while its folder line, its change 
   /* A Codex page's card in a 259px side bar 494px high: its title and its answers on two lines each. */
   const p = change({ view: 259, natural: 303, room: 263, bottom: 305, logTop: 30, answers: 147 });
   R.paint(p.card);
-  assert.ok(!p.card.hasAttribute('data-rises'), `within a room of 263px, its answers 155px with the margin over them, 16px of padding leave 92px, under the ${42 + 4 + rest}px`);
+  assert.ok(!p.card.hasAttribute('data-rises'), `with 263px of space, its answers 155px with the margin above them and 16px of padding leave 92px, under the ${42 + 4 + rest}px`);
   assert.equal(p.card.style.props['--risen'], undefined);
   const lowest = R.lowestOf(p.card, p.doc.defaultView);
-  assert.ok(Math.abs(lowest - (42 + 4 + rest)) < 0.01, `the title, the folder line, the change and the row under it: ${lowest}`);
-  /* A title of nine lines, of which the panel keeps 7.5: the rest of it gives way, and the card rises. */
+  assert.ok(Math.abs(lowest - (42 + 4 + rest)) < 0.01, `lowestOf sums the four with their margins: ${lowest}`);
+  /* A title of nine lines: the panel counts 7.5 of them and lets the rest give way, so the card rises. */
   const q = change({ view: 340, natural: 366, room: 320, bottom: 380, title: 153, answers: 99 });
-  assert.ok(Math.abs(R.lowestOf(q.card, q.doc.defaultView) - (7.5 * 13 + rest)) < 0.01, 'the title counts 7.5 of its lines');
+  assert.ok(Math.abs(R.lowestOf(q.card, q.doc.defaultView) - (7.5 * 13 + rest)) < 0.01, '7.5 of the title\'s lines are counted');
   R.paint(q.card);
-  assert.ok(q.card.hasAttribute('data-rises'), `within a room of 320px, its answers 107px with the margin over them leave 197px, over the ${7.5 * 13 + rest}px`);
+  assert.ok(q.card.hasAttribute('data-rises'), `with 320px of space, its answers 107px with the margin above them leave 197px, over the ${7.5 * 13 + rest}px`);
 });
 
 test('with the chat\'s text larger the step a card rises under grows with it, up to 600', () => {

@@ -48,7 +48,7 @@ function pageOf(agent) {
   const apply = PAGE.slice(at, PAGE.indexOf('\n  }\n', at) + 4);
   const listed = /const listedName = \(m\) => .*;/.exec(PAGE)[0];
   const keeps = /\n  const keepsModelName = \(id\) => [\s\S]*?;\n/.exec(PAGE)[0];
-  assert.ok(branch.length > 0 && apply.length > 0 && listed && keeps, 'the page holds the switch branch, applyModels, listedName and keepsModelName');
+  assert.ok(branch.length > 0 && apply.length > 0 && listed && keeps, 'chat.js contains the switch branch, applyModels, listedName and keepsModelName');
   // eslint-disable-next-line no-new-func
   return new Function('C', 'P', 'N', 'AGENT', `
     let models = { list: [], free: false, error: '', selection: '' };
