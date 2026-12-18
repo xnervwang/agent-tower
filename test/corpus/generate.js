@@ -225,6 +225,8 @@ function main(argv) {
     const { writeOpenCode } = require('./opencode');
     const dataDir = path.join(o.out, '.local', 'share');
     const oc = writeOpenCode(dataDir, plan.opencode, { now, seed: o.seed });
+    /* Its modification time too is the corpus's, not the clock's. */
+    for (const f of [oc.db, `${oc.db}-wal`, `${oc.db}-shm`]) if (fs.existsSync(f)) fs.utimesSync(f, new Date(now), new Date(now));
     for (const c of plan.opencode) add('opencode', c, oc.ids.get(c.key) || '', oc.db, c.parent ? oc.ids.get(c.parent) : '');
     agents.opencode = { seconds: seconds(t), files: 1, bytes: fs.statSync(oc.db).size, sessions: oc.sessions, messages: oc.messages, parts: oc.parts };
   } else agents.opencode = { seconds: 0, files: 0, bytes: 0 };
@@ -296,7 +298,7 @@ function main(argv) {
   };
   lists.put(path.join(o.out, 'conversations.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n', now);
   manifest.seconds = seconds(started);
-  fs.writeFileSync(path.join(o.out, 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+  lists.put(path.join(o.out, 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n', now);
   const mb = (b) => `${Math.round(b / 1048576)} MB`;
   console.log(`corpus in ${o.out}: Claude Code ${agents.claude.conversations} (+${agents.claude.children}) in ${mb(agents.claude.bytes)}, Codex ${agents.codex.conversations} `
     + `(+${agents.codex.children}) in ${mb(agents.codex.bytes)}, OpenCode ${agents.opencode.conversations} (+${agents.opencode.children}) in ${mb(agents.opencode.bytes)}; `
