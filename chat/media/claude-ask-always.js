@@ -20,7 +20,8 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   /* The panel's words for a second answer that names nothing it grants. */
   const WORDS = "Yes, and don't ask again";
-  /* Marks the card's row of answers while it holds the second answer, for the sheet to put it on a row of its own. */
+  /* Marks the card while it shows the second answer: the sheet puts the answer on a row of its own and takes that row
+     from the room of the questions' box (claude-ask-room.css), so that the box scrolls rather than the card. */
   const MARK = 'data-always';
 
   /* The button of question card `entry` (chat.js ccAskCard), made with the page's `el`, after its main button and
@@ -59,7 +60,7 @@
     if (!b) return;
     const on = !!(item && item.grant && !item.decision);
     b.hidden = !on;
-    entry.actions.toggleAttribute(MARK, on);
+    entry.el.toggleAttribute(MARK, on);
     if (!on) return;
     if (!entry.sent) b.disabled = false;
     const words = wordsOf(item, o.P, o.agent, placeOf(item, o.P, o.kept));

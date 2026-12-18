@@ -34,7 +34,7 @@ function card() {
   const submit = mk('button', 'primary q-submit', 'Submit answer');
   const cancel = mk('button', 'q-cancel', 'Cancel');
   actions.append(submit, cancel);
-  return { actions, submit, cancel, sent: false };
+  return { el: mk('div', 'question cc-ask'), actions, submit, cancel, sent: false };
 }
 const NAMED = [{ type: 'addRules', rules: [{ toolName: 'AskUserQuestion' }], behavior: 'allow', destination: 'localSettings' }];
 const named = grantOffer({ permission_suggestions: NAMED });
@@ -62,7 +62,7 @@ test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel
   AA.paint(b, entry, { grant: {}, decision: null }, o());
   assert.equal(b.hidden, false);
   assert.equal(b.textContent, "Yes, and don't ask again");
-  assert.equal(entry.actions.getAttribute(AA.MARK), '', 'the row is marked for the button to stand on a row of its own');
+  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, for the button to stand on a row of its own and the box to give up its room');
   assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and it names no place to keep it in');
 });
 
@@ -84,7 +84,7 @@ test('no grant, or the question answered, and there is no second answer', () => 
   AA.paint(b, entry, { grant: {}, decision: null }, o());
   AA.paint(b, entry, { grant: {}, decision: 'answered' }, o());
   assert.equal(b.hidden, true);
-  assert.equal(entry.actions.getAttribute(AA.MARK), null);
+  assert.equal(entry.el.getAttribute(AA.MARK), null);
   AA.paint(b, entry, { decision: null }, o());
   assert.equal(b.hidden, true, 'a request that suggests nothing, as the program sends with its questions, has none');
 });
