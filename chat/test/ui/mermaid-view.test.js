@@ -253,9 +253,10 @@ function page({ library = 'https://fake.webview/ext/node_modules/@mermaid-js/tin
     doc.body.append(box);
     return box;
   };
-  const deco = (box) => win.ChatMermaid.decorate(box, { icon: (n) => Object.assign(make('i'), { className: `codicon codicon-${n}` }), post: (m) => posted.push(m) });
+  const grown = [];
+  const deco = (box) => win.ChatMermaid.decorate(box, { icon: (n) => Object.assign(make('i'), { className: `codicon codicon-${n}` }), post: (m) => posted.push(m), grew: () => grown.push(box.dataset.diagram) });
   const scripts = () => doc.head.children.filter((e) => e.tagName === 'SCRIPT');
-  return { win, doc, block, deco, posted, scripts };
+  return { win, doc, block, deco, posted, scripts, grown };
 }
 const imgOf = (box) => box.byClass('diagram-picture').children.find((e) => e.tagName === 'IMG') || null;
 const svgOf = (img) => decodeURIComponent(img.src.slice(img.src.indexOf(',') + 1));
@@ -291,6 +292,7 @@ test('a Mermaid block waits with "Drawing diagram…", loads mermaid once from t
   assert.equal(box.byClass('diagram-open').getAttribute('aria-disabled'), 'false');
   assert.ok(box.byClass('codicon-screen-full'));
   assert.equal(box.byClass('diagram-note').hidden, true);
+  assert.deepEqual([...new Set(p.grown)], ['waiting', 'picture'], 'the page is told each time the block may have changed its height');
   assert.equal(mermaid.inits.length, 1);
   const cfg = mermaid.inits[0];
   assert.deepEqual([cfg.startOnLoad, cfg.securityLevel, cfg.theme, cfg.darkMode], [false, 'strict', 'base', true]);
@@ -416,8 +418,10 @@ test('without an address for mermaid the page leaves Mermaid blocks as code', ()
 
 test('chat.js hands each Mermaid code block it draws to the diagram, with its icons and a way to post', () => {
   const fn = PAGE.slice(PAGE.indexOf('function renderMarkdown('), PAGE.indexOf('function wrapTables('));
-  assert.match(fn, /if \(lang && lang\[1\]\.toLowerCase\(\) === 'mermaid' && window\.ChatMermaid\) window\.ChatMermaid\.decorate\(wrap, \{ icon, post: \(m\) => api\.postMessage\(m\) \}\);/);
+  assert.match(fn, /if \(closed && closed\[1\]\.toLowerCase\(\) === 'mermaid' && window\.ChatMermaid\) window\.ChatMermaid\.decorate\(wrap, \{ icon, post: \(m\) => api\.postMessage\(m\), grew: \(\) => scheduleEnd\(\) \}\);/,
+    'and keeps a log at its end there as the block grows');
   assert.ok(fn.indexOf('window.ChatMermaid.decorate') > fn.indexOf("el('span', 'code-lang', langName)"), 'after the block has its copy button and its language');
+  assert.match(fn, /const closed = code && \/\(\?:\^\|\\s\)language-/, 'a block still open, named by its fence on its <code> alone, is not drawn as a diagram yet');
   assert.match(PAGE, /function markdownHtml\(md, src, plainOpen\)[\s\S]*?tokens\[i\]\.info = ''/, 'a block still open has no language, so it is not drawn');
 });
 
@@ -530,4 +534,11 @@ test('the build needs no eval, so the page\'s policy stays as it is, and it puts
   for (const m of src.matchAll(/\bFunction\(/g)) assert.ok(src.startsWith('Function("return this")()', m.index), 'only lodash\'s fallback for the global, after self');
   assert.match(src, /globalThis\["mermaid"\] = /);
   assert.equal(JSON.parse(fs.readFileSync(path.join(TOP, 'node_modules', '@mermaid-js', 'tiny', 'package.json'), 'utf8')).version, '12.4.1');
+});
+
+test('while its picture is drawn, a Mermaid block keeps the room of its code, unseen, under the words that say so', () => {
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'mermaid-view.css'), 'utf8');
+  assert.doesNotMatch(CSS, /\.code\[data-diagram="waiting"\] > pre,/, 'its code is not taken out of the block');
+  assert.match(CSS, /\.code\[data-diagram="waiting"\] > pre \{\s*visibility: hidden;\s*\}/);
+  assert.match(CSS, /\.code\[data-diagram="waiting"\] > \.diagram-picture \{\s*position: absolute;\s*inset: 0;/);
 });

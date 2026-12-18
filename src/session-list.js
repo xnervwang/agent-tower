@@ -1103,8 +1103,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* With `temporary`, a source that cannot tell the new id yet answers '' and registers the conversation itself once
-     it knows it (addTemporary), so the list does not guess which new conversation it was. */
-  async function create(sourceId, where, groupId, { temporary = false } = {}) {
+     it knows it (addTemporary), so the list does not guess which new conversation it was. The same create asked for
+     again while it still runs, as by a double click on the New bar (actions on a source run one after another, so the
+     second would start once the first had its tab), starts no other: it answers as the first does. */
+  const creating = new Map();
+  function create(sourceId, where, groupId, { temporary = false } = {}) {
+    const k = JSON.stringify([String(sourceId || ''), String(where || ''), String(groupId || ''), temporary === true]);
+    if (creating.has(k)) return creating.get(k);
+    const p = createOne(sourceId, where, groupId, { temporary }).finally(() => creating.delete(k));
+    creating.set(k, p);
+    return p;
+  }
+  async function createOne(sourceId, where, groupId, { temporary = false } = {}) {
     const e = entryOf(sourceId);
     if (!e) return 'gone';
     const caps = capsOf(e.source);
