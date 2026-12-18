@@ -514,6 +514,23 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
   assert.deepEqual(at([{ top: -100, bottom: -64, end: 30 }]), { index: 0, up: 30 }, 'the end of the last turn coming up pushes the pin up');
   assert.equal(at([{ top: -100, bottom: -64, end: 0 }]), null, 'the whole last turn scrolled out');
   assert.deepEqual(at([{ top: -100, bottom: -64 }]), { index: 0, up: 0 }, 'the last message with nothing of its turn shown yet');
+  /* In a window zoomed by a factor that is not a whole number, a message scrolled a CSS pixel past the pin's place is
+     pinned at once: the box lands within a screen pixel of the place asked for, and its edges and the pin's land on
+     screen pixels apart, so the box can be up to a screen pixel taller than the pin showing the same words. */
+  for (const zoom of [0.5, 0.694, 0.8, 1, 1.25, 1.5, 2]) {
+    const px = 1 / zoom;
+    const snap = (y) => Math.round(y / px) * px;
+    for (const asked of [9, 8.5]) {
+      const top = snap(asked) + (asked === 9 ? 0 : px / 2 - 0.01);
+      for (const taller of [0, px / 2, px]) {
+        const box = { top, bottom: top + 36 + taller };
+        const got = P.pinPlace([box, { top: 400, bottom: 436 }], 36, 10, 14);
+        assert.deepEqual(got, top < 9.5 ? { index: 0, up: 0 } : null,
+          `at a zoom of ${zoom}, a box ${Math.round(taller * 100) / 100}px taller than the pin, its top at ${Math.round(top * 1000) / 1000}px: pinned once past the pin's place`);
+      }
+    }
+  }
+  assert.equal(at([{ top: 9, bottom: 48 }, { top: 300, bottom: 336 }]), null, 'a box more than 2px taller than the pin is a taller box, pinned only once no more of it is in sight than the pin covers');
   /* The height is that of the pin showing the message it would pin, asked for that message alone. */
   const asked = [];
   assert.deepEqual(P.pinPlace([{ top: -100, bottom: -64 }, { top: 300, bottom: 336 }], (i) => { asked.push(i); return 55; }, 10, 14), { index: 0, up: 0 });
@@ -539,7 +556,7 @@ test('the pin of a Claude Code or OpenCode page reads only the boxes it needs, s
   const oneByOne = (rects, room) => {
     let at = -1;
     for (let i = 0; i < rects.length && rects[i].top < 9.5; i++) at = i;
-    if (at < 0 || rects[at].bottom >= 9.5 + room) return null;
+    if (at < 0 || rects[at].bottom >= 9.5 + room + 2) return null;
     const next = rects[at + 1];
     const { end } = rects[at];
     if (!next && typeof end !== 'number') return { index: at, up: 0 };

@@ -397,6 +397,15 @@ async function run(t) {
               await chat.click('.marks-close', { timeout: 5000 }).catch(() => {});
             }
             await chat.evaluate(pressMark, 'Batch 2 is read').catch(() => false);
+            /* The panel gone, the log is wider and its rows lay out again: the checks after this go on once the log has
+               stopped moving, three readings 200ms apart the same. */
+            let last = null, same = 0;
+            await until(async () => {
+              const now = await chat.evaluate(() => document.getElementById('log').scrollTop).catch(() => null);
+              same = now !== null && now === last ? same + 1 : 0;
+              last = now;
+              return same >= 2 || null;
+            }, 5000, 200);
           }
         }
 

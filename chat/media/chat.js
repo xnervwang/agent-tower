@@ -749,7 +749,11 @@
      above where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from
      another conversation, whose sender's name is over its box, or else its box's `top`), or for the last message,
      `below` above the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects`
-     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. */
+     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message.
+     A box at most PIN_SNAP taller than the pin is as tall as it: in a zoomed window the box's edges and the pin's land
+     on screen pixels apart, which can leave the box a screen pixel taller than the pin showing the same words, and a
+     screen pixel is up to 2 CSS pixels (a zoom of 0.5). */
+  const PIN_SNAP = 2;
   function pinPlace(rects, height, top, below) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
@@ -760,7 +764,7 @@
     if (!out) return null;
     const [at, box] = out;
     const room = typeof height === 'function' ? height(at) : height;
-    if (box.bottom >= past + room) return null;
+    if (box.bottom >= past + room + PIN_SNAP) return null;
     const next = pinShown(list, at + 1, 1, n - 1);
     const end = next ? undefined : list.end(at);
     if (!next && typeof end !== 'number') return { index: at, up: 0 };
