@@ -1574,8 +1574,8 @@
     }
     return out.reverse();
   }
-  /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply with Copy and Bookmark under
-     it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
+  /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply that ends its turn, with Copy
+     and Bookmark under it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
      still queued), the room each reply with Copy and Bookmark keeps for them, by index, as the Claude Code panel's new
      look keeps their row: under a reply lastReplies picks, 'last' when no row follows it, as under the last row of the
      resting turn, and 'last-later' when one does (the line saying the model switched); under any other, 'turn-end'
@@ -3508,6 +3508,12 @@
   /* A background command's row and a subagent's call row as the Claude Code panel's new look draws them, on a Claude
      Code page that uses that look (claude-running-rows.js). */
   const CLR = AGENT === 'Claude Code' && window.ClaudeRunningRows ? window.ClaudeRunningRows : null;
+  /* A subagent's steps under its call's row while the turn that waits for it runs, as the Claude Code panel's new look
+     draws a subagent's own messages, on a Claude Code page (claude-agent-steps.js). */
+  const CAS = AGENT === 'Claude Code' && window.ClaudeAgentSteps ? window.ClaudeAgentSteps : null;
+  /* The names the Claude Code panel's new look gives the rows of calls it draws no row of its own for, and the row of a
+     call that moves the session into a worktree or out of it, on a Claude Code page (claude-tool-names.js). */
+  const TN = AGENT === 'Claude Code' && window.ClaudeToolNames ? window.ClaudeToolNames : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -4186,7 +4192,8 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply), marked here,
+    /* The replies a page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply; on a Claude Code or
+       OpenCode page, where every block of a reply has them, only a reply that ends its turn), marked here,
        where each change to the log's rows ends up. A style rule that asked each reply about the rows after it would
        have the browser ask every reply of the log again each time a row goes in. A Codex page marks them the same way,
        since Codex shows a turn's actions at rest under the latest turn alone; there a row of a turn that the page keeps
@@ -4209,11 +4216,12 @@
         return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c, n) || (c.contains('msg') && c.contains('reply'))) };
       }));
       for (const n of kids) if (n.classList.contains('turn-error')) n.classList.toggle('last-fail', n === kids[latest]);
-      /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
+      /* And the room of the panel's row that Copy and Bookmark keep under a reply that ends its turn (replyActions'
+         turn-tail, P.replyRooms, claude-reply-room.css); the other blocks of a reply keep their time line's row. */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
         return { reply, ends: ends(c, n),
-          acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
+          acts: reply && c.contains('turn-tail') && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
           row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c.contains('queued-msg') && shown(n) };
       }));
       kids.forEach((n, i) => {
@@ -5542,7 +5550,15 @@
     if (says) return { name: says.name, summary: says.summary, says };
     const mcp = mcpRow(item);
     if (mcp) return mcp;
-    return CLOUD ? CLOUD.ownRow(item) : null;
+    /* An EnterWorktree's and an ExitWorktree's row, "Enter worktree" and its words, its box opened once the call ended,
+       listing the input's other fields and the result without the program's sentence after it (TN.worktreeRow). */
+    const wt = TN ? TN.worktreeRow(item) : null;
+    if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
+    const cloud = CLOUD ? CLOUD.ownRow(item) : null;
+    if (cloud) return cloud;
+    /* Any other call of a tool the panel names in words of its own: "Send message", "Create task" (TN.rowName). */
+    const named = TN ? TN.rowName(item.name) : '';
+    return named ? { name: named, summary: String(item.summary || '') } : null;
   }
   /* The words of the call that started background task `id`, which a TaskStop's row names: a command's or a monitor's
      whose result gave that id; '' for none on the page. */
@@ -7869,11 +7885,11 @@
       const line = host.stamp || host.meta;
       if (entry.el.parentElement !== line) line.appendChild(entry.el);
       if (entry.row) { entry.row.remove(); entry.row = null; }
-      replyActions(host);
+      replyActions(host, true);
       return;
     }
     /* A turn you stopped keeps Copy and Bookmark under its reply, as the panel's new look keeps them there. */
-    if (NEW_LOOK && item.reason === 'aborted') { const stopped = figuresHost(item); if (stopped) replyActions(stopped); }
+    if (NEW_LOOK && item.reason === 'aborted') { const stopped = figuresHost(item); if (stopped) replyActions(stopped, true); }
     if (!entry.row) {
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
@@ -7972,7 +7988,11 @@
      Copy response, its name for a screen reader Copy response to clipboard, both kept while it shows it copied; an
      OpenCode page's says Copy the reply, then Copied. */
   const REPLY_COPY = AGENT === 'OpenCode' ? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' ? REPLY_COPY : `${REPLY_COPY} to clipboard`;
-  function replyActions(host) {
+  /* `tail`: the reply ends its turn, with the turn's figures or its Interrupted row (placeFigures): on a Claude Code or
+     OpenCode page it alone keeps the room of the panel's row under it (P.replyRooms, claude-reply-room.css) and shows
+     Copy and Bookmark at rest as the last reply (chat.css .last-reply). */
+  function replyActions(host, tail) {
+    if (tail) host.el.classList.add('turn-tail');
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', REPLY_COPY);
@@ -8651,6 +8671,9 @@
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
         if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
+        /* On a Claude Code or OpenCode page each block of a reply has Copy and Bookmark, as the Claude Code panel has
+           them under each of its messages, not only the turn's last; a Codex page has them under a turn's reply. */
+        if (item.kind === 'text' && AGENT !== 'Codex') replyActions(entry);
         if (item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
         if (item.text !== entry.text) {
@@ -8778,6 +8801,8 @@
         fromSubagent(entry.from, item.subagent);
         /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
         entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
+        /* A worktree call's box has its result in the text's type (claude-tool-names.css). */
+        entry.el.classList.toggle('worktree-row', !!own && !!own.worktree && !asking);
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
@@ -8785,7 +8810,7 @@
            (P.outcomeOf). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
         const blocked = CL ? CL.blockOf(item) : null;
         const declined = blocked ? null : P.outcomeOf(AGENT, item);
-        const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : item.result || '';
+        const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : own && own.worktree ? own.worktree.said : item.result || '';
         /* A plan kept with comments shows them as a list, as the Claude Code panel's new look reads them back: with the
            words the user gave (`reason`), or after the program's own sentence when the user gave only comments, which
            is not shown. */
@@ -8941,6 +8966,9 @@
         /* An MCP call on a Claude Code page shows its result under its row once the call has ended, as the Claude Code
            panel's new look shows one; closed by the user, it stays closed. */
         if (mcp && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
+        /* So does the row of a call that moved the session into a worktree or out of it, as the panel shows such a call's
+           box (TN.worktreeRow). */
+        if (own && own.worktree && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         /* So does a scheduled job's row, and a wake-up's whose result does not say when it comes, as the panel shows their
            fields and result under the row (claude-call-says.js). */
         if (own && own.says && own.says.opens && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
@@ -8978,6 +9006,8 @@
         }
         /* Nor a NotebookEdit's: its input is the cell its row shows, as the panel's has no box of it. */
         if (own && own.notebook) entry.inBox.hidden = true;
+        /* Nor a worktree call's with no field but the one its row's words say. */
+        if (own && own.worktree && !own.worktree.fields) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
         const listsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined;
@@ -9102,6 +9132,10 @@
             HD.fields(entry.inPre, item.input, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
           if (HD && (fieldsOut || recordsOut || (own && own.says && own.says.fields))) { if (!nameWidth) nameWidth = HD.nameWidth(document); }
+          if (HD && own && own.worktree && own.worktree.fields && prompt == null) {
+            if (!nameWidth) nameWidth = HD.nameWidth(document);
+            HD.fields(entry.inPre, own.worktree.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
+          }
           if (HD && own && own.says && own.says.fields && prompt == null) {
             HD.fields(entry.inPre, own.says.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
@@ -12351,6 +12385,9 @@
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
     });
+    /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says. */
+    if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
+      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN && TN.rowName(tool)) || tool });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
