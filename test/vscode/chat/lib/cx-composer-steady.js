@@ -15,7 +15,11 @@
  * before the message to a while after the turn has ended, without touching the box: the box's bottom edge and the top
  * of its row of buttons each move by no more than a screen pixel (a page pixel, or one screen pixel of a zoomed
  * window), and no room opens in the box under the send button's line or under the box; on the page as wide as the
- * editor area, where the row has room for it, the agent map's pill says "1 terminal" while that command runs. The box grows only as the user types, attaches or widens the
+ * editor area, where the row has room for it, the agent map's pill says "1 terminal" while that command runs. Then the
+ * same, with a turn that runs one unified exec command, while the host's map has a pill of its own: first a paused goal's
+ * ("goal paused", set with /goal and paused in a turn of test/fake-codex/goals.js), then, the goal cleared, a command an
+ * earlier turn left running ("1 terminal"); on the page as wide as the editor area the pill counts the turn's command
+ * with its own ("1 terminal · goal paused", "2 terminals"). The box grows only as the user types, attaches or widens the
  * page; nothing else the turn shows is to make it taller or shorter. The theme, the layout and the channel setting go
  * back as they were, and the tab closes.
  */
@@ -25,6 +29,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Steady box stand-in';
 const QUIET = 'agentTower.notifications.waiting';
@@ -39,6 +44,9 @@ const THEMES = Object.freeze([['Dark 2026', 'vscode-dark'], ['Light 2026', 'vsco
 const WORD = 'Hold steady';
 /* The frames read in a phase before the step goes on to the next. */
 const FRAMES = 30;
+/* The pills the host's map has of its own before the turn, each with the words the pill has while the turn runs one
+   unified exec command, where the row has room for them. */
+const HOSTS = Object.freeze([['goal paused', '1 terminal · goal paused'], ['1 terminal', '2 terminals']]);
 
 /* ---- the stand-in's side ---- */
 
@@ -52,14 +60,35 @@ const FRAMES = 30;
  *   exec <id>           a command starts through Codex's unified exec and runs, which the page counts among the
  *                       turn's terminals (src/engines/codex/conversation.js runningInTurn)
  *   execend <id>        that command ends
+ *   run <id>            a command named after <id> starts through Codex's unified exec and runs
+ *   runend <id>         that command ends
+ *   keep <id>           a command named after <id> starts through Codex's unified exec and runs on after the turn's end,
+ *                       listed by thread/backgroundTerminals/list, as Codex runs a command the model stopped waiting on
+ *   bgend <id>          that command ends, its item/completed naming the turn it started in
  *   plan <n>            the plan, with step n in progress
  *   usage <tokens>      the thread's tokens in use, of a 400000-token window
  *   end                 the turn ends
  * The lines in the file when the turn starts are an earlier turn's.
  */
+/* The commands kept running after their turn (keep), by item id: { threadId, turnId, item }. */
+const kept = new Map();
 function handle(method, params, fake) {
   if (method === 'thread/list') {
     fake.reply({ data: [], nextCursor: null });
+    return true;
+  }
+  if (method === 'thread/backgroundTerminals/list') {
+    fake.reply({ data: [...kept.values()].filter((c) => c.threadId === params.threadId)
+      .map((c) => ({ itemId: c.item.id, processId: c.item.processId, command: c.item.command, cwd: '/w', osPid: null, cpuPercent: null, rssKb: null })), nextCursor: null });
+    return true;
+  }
+  if (method === 'thread/backgroundTerminals/clean' || method === 'thread/backgroundTerminals/terminate') {
+    fake.reply({});
+    for (const [k, c] of [...kept]) {
+      if (c.threadId !== params.threadId || (method.endsWith('terminate') && c.item.processId !== params.processId)) continue;
+      kept.delete(k);
+      fake.send({ method: 'item/completed', params: { threadId: c.threadId, turnId: c.turnId, item: { ...c.item, status: 'failed', exitCode: null }, completedAtMs: Date.now() } });
+    }
     return true;
   }
   if (method !== 'turn/start') return false;
@@ -72,9 +101,9 @@ function handle(method, params, fake) {
   const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
   const lines = () => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const cmd = (id, unified) => ({ type: 'commandExecution', id, command: unified ? 'npm run build' : 'npm test', cwd: '/w', status: 'inProgress',
-    commandActions: [{ type: 'unknown', command: unified ? 'npm run build' : 'npm test' }], aggregatedOutput: null, exitCode: null, durationMs: null,
-    processId: unified ? '5300' : '5200', source: unified ? 'unifiedExecStartup' : 'agent' });
+  const cmd = (id, unified, title = unified ? 'npm run build' : 'npm test', pid = unified ? '5300' : '5200') => ({ type: 'commandExecution', id, command: title, cwd: '/w',
+    status: 'inProgress', commandActions: [{ type: 'unknown', command: title }], aggregatedOutput: null, exitCode: null, durationMs: null,
+    processId: pid, source: unified ? 'unifiedExecStartup' : 'agent' });
   const PLAN = ['Read the parser', 'Fix the totals', 'Run the tests'];
   async function act(line) {
     const [what, a, b] = line.split(' ');
@@ -103,6 +132,18 @@ function handle(method, params, fake) {
       n('item/started', { item: cmd(a, true), startedAtMs: Date.now() });
     } else if (what === 'execend') {
       n('item/completed', { item: { ...cmd(a, true), status: 'completed', aggregatedOutput: 'built\n', exitCode: 0, durationMs: 1500 }, completedAtMs: Date.now() });
+    } else if (what === 'run' || what === 'keep') {
+      const item = cmd(a, true, `npm run ${what === 'run' ? 'watch' : 'serve'} ${a}`, `53-${a}`);
+      if (what === 'keep') kept.set(a, { threadId, turnId, item });
+      n('item/started', { item, startedAtMs: Date.now() });
+    } else if (what === 'runend') {
+      n('item/completed', { item: { ...cmd(a, true, `npm run watch ${a}`, `53-${a}`), status: 'completed', aggregatedOutput: 'watched\n', exitCode: 0, durationMs: 1200 }, completedAtMs: Date.now() });
+    } else if (what === 'bgend') {
+      const c = kept.get(a);
+      if (c) {
+        kept.delete(a);
+        fake.send({ method: 'item/completed', params: { threadId: c.threadId, turnId: c.turnId, item: { ...c.item, status: 'completed', aggregatedOutput: 'served\n', exitCode: 0, durationMs: 9000 }, completedAtMs: Date.now() } });
+      }
     } else if (what === 'plan') {
       const at = Number(a) || 0;
       n('turn/plan/updated', { explanation: null, plan: PLAN.map((step, i) => ({ step, status: i < at ? 'completed' : i === at ? 'inProgress' : 'pending' })) });
@@ -169,9 +210,9 @@ function startReading() {
     /* The buttons' line is the send button's: what is under it inside the box is room the row gives nothing else. */
     const g = composer.querySelector('#tools .send-group');
     const line = g && shown(g) ? g.getBoundingClientRect().bottom : t.bottom;
-    /* The agent map's pill's words where it shows in the row. */
+    /* The agent map's pill's words where it shows in the row, as it draws them. */
     const bg = $('background');
-    const pill = shown(bg) && !bg.classList.contains('solo') ? bg.querySelector('summary').textContent : '';
+    const pill = shown(bg) && !bg.classList.contains('solo') ? bg.querySelector('summary').innerText.trim() : '';
     const s = { at: Math.round(performance.now()), phase: st.phase, status: document.body.dataset.status || '', boxBottom: r1(c.bottom), boxHeight: r1(c.height),
       rowTop: r1(t.top), rowHeight: r1(t.height), footHeight: r1(b.height), under: r1(inner - line), below: r1(innerHeight - c.bottom), width: innerWidth, pill };
     st.samples.push(s);
@@ -277,7 +318,8 @@ function summary(got) {
   const base = idle.length ? { under: Math.min(...idle.map((s) => s.under)), below: Math.min(...idle.map((s) => s.below)) } : null;
   const terminal = phases.terminal || [];
   return { all: of(all), base, phases: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, of(v)])), px: got.px,
-    moved: got.changes.filter((c) => c.phase !== 'typing'), pill: { frames: terminal.length, shown: terminal.filter((x) => !!x.pill).length, words: [...new Set(terminal.map((x) => x.pill))] } };
+    moved: got.changes.filter((c) => c.phase !== 'typing'), pill: { frames: terminal.length, shown: terminal.filter((x) => !!x.pill).length, words: [...new Set(terminal.map((x) => x.pill))] },
+    idlePill: [...new Set(idle.map((x) => x.pill))] };
 }
 const move = (sp) => (sp ? Math.round((sp.max - sp.min) * 100) / 100 : null);
 
@@ -300,7 +342,8 @@ async function run(t) {
   let chat = null, k = 0;
   await setting(QUIET, false).catch(() => {});
   try {
-    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename, FAKE_CODEX_STEADY: ctl } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE],
+      env: { FAKE_CODEX_EXTRA: [__filename, GOALS].join(path.delimiter), FAKE_CODEX_STEADY: ctl, FAKE_CODEX_GOALS: path.join(dir, 'goals.json') } }]);
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1000);
@@ -360,24 +403,46 @@ async function run(t) {
       const got = await until(() => chat.evaluate(framesOf, name).then((c) => (c >= n ? c : null)).catch(() => null), Math.max(5000, n * 200));
       return ok && !!got;
     };
+    /* The page made `want` pixels wide in theme `theme` (WIDTHS), as the checks name it; '' where it could not be. */
+    const widthCase = async (theme, want) => {
+      if (want === 'edge') {
+        const w = await widthTo(0);
+        const edge = w ? await chat.evaluate(edgeAt, [420, Math.floor(w) - 1, EDGE_SLACK]).catch(() => null) : null;
+        if (!check(!!edge, `${theme}: some page width from 420px to the editor area's has the row under the box on one line, and narrower ones do not`, { w })) return '';
+        return `${theme}, ${edge + EDGE_SLACK}px (the row under the box just on one line at ${edge}px)`;
+      }
+      const w = await widthTo(want);
+      const label = `${theme}, ${want ? `${want}px` : `the editor area's width (${w}px)`}`;
+      return check(!!w, `${label}: the page is as wide as asked`, await chat.evaluate(() => innerWidth).catch(() => 0)) ? label : '';
+    };
+    /* The checks of the readings `got` of a turn on page `label`: the box and its row stood still, no room opened under
+       them; where the page is as wide as the editor area (`want` 0), the pill said `words` while the unified exec command
+       ran. */
+    const judge = (label, got, want, words) => {
+      const sm = summary(got);
+      const tol = Math.max(1, sm.px) + 0.01;
+      const changesAt = (k1) => sm.moved.slice(0, 12).map((c) => ({ at: c.at, phase: c.phase, status: c.status, [k1]: c[k1], diff: c.diff }));
+      console.log(`  note  ${label}: ${sm.all.frames} frames; box bottom ${JSON.stringify(sm.all.boxBottom)}, row top ${JSON.stringify(sm.all.rowTop)}, box height ${JSON.stringify(sm.all.boxHeight)}, foot ${JSON.stringify(sm.all.footHeight)}, under the send button's line ${JSON.stringify(sm.all.under)} and under the box ${JSON.stringify(sm.all.below)} (empty box ${JSON.stringify(sm.base)})`);
+      console.log(`  note  ${label}: the agent map's pill says ${JSON.stringify(sm.idlePill)} before the message; while the unified exec command runs it shows in ${sm.pill.shown} of ${sm.pill.frames} frames, saying ${JSON.stringify(sm.pill.words)}`);
+      for (const [p, v] of Object.entries(sm.phases)) console.log(`  note  ${label}, ${p}: ${v.frames} frames, box bottom ${move(v.boxBottom)}px, row top ${move(v.rowTop)}px, box height ${JSON.stringify(v.boxHeight)}, foot ${JSON.stringify(v.footHeight)}`);
+      if (move(sm.all.boxBottom) > tol || move(sm.all.rowTop) > tol) for (const c of sm.moved.slice(0, 16)) console.log(`  note  ${label}: change at ${c.at}ms (${c.phase}, ${c.status}): box bottom ${c.boxBottom}, row top ${c.rowTop}, box height ${c.boxHeight}: ${JSON.stringify(c.diff)}`);
+      check(move(sm.all.boxBottom) <= tol, `${label}: the message box's bottom edge stays where it is, from the empty box before the message through the turn to a while after it, by ${move(sm.all.boxBottom)}px`, { box: sm.all.boxBottom, phases: Object.fromEntries(Object.entries(sm.phases).map(([p, v]) => [p, v.boxBottom])), changes: changesAt('boxBottom') });
+      check(move(sm.all.rowTop) <= tol, `${label}: and so does the top of its row of buttons, by ${move(sm.all.rowTop)}px`, { row: sm.all.rowTop, phases: Object.fromEntries(Object.entries(sm.phases).map(([p, v]) => [p, v.rowTop])), changes: changesAt('rowTop') });
+      check(!!sm.base && sm.all.under.max <= sm.base.under + tol && sm.all.below.max <= sm.base.below + tol,
+        `${label}: no room opens in the box under the send button's line, or under the box`, { base: sm.base, under: sm.all.under, below: sm.all.below });
+      /* Where the row has room for it, as on a page as wide as the editor area, the pill counts the turn's command. */
+      if (want === 0) {
+        check(sm.pill.frames > 0 && sm.pill.words.includes(words), `${label}: while the command Codex runs through its unified exec runs, the agent map's pill says "${words}" in the row`, sm.pill);
+      }
+    };
     for (const [theme, kind] of THEMES) {
       await setTheme(theme);
       chat = (await frame()) || chat;
       const themed = await until(() => chat.evaluate((c) => (document.body.classList.contains(c) ? true : null), kind).catch(() => null), 10000);
       if (!check(!!themed, `the page takes ${theme}`)) continue;
       for (const want of WIDTHS) {
-        let w = 0, label = '';
-        if (want === 'edge') {
-          w = await widthTo(0);
-          const edge = w ? await chat.evaluate(edgeAt, [420, Math.floor(w) - 1, EDGE_SLACK]).catch(() => null) : null;
-          label = `${theme}, ${edge ? edge + EDGE_SLACK : '?'}px (the row under the box just on one line at ${edge}px)`;
-          if (!check(!!edge, `${theme}: some page width from 420px to the editor area's has the row under the box on one line, and narrower ones do not`, { w })) continue;
-          w = edge + EDGE_SLACK;
-        } else {
-          w = await widthTo(want);
-          label = `${theme}, ${want ? `${want}px` : `the editor area's width (${w}px)`}`;
-          if (!check(!!w, `${label}: the page is as wide as asked`, await chat.evaluate(() => innerWidth).catch(() => 0))) continue;
-        }
+        const label = await widthCase(theme, want);
+        if (!label) continue;
         await page.mouse.move(2, 450);
         const still = await chat.evaluate(settled, 20).catch(() => false);
         check(!!still, `${label}: the empty box stands still before the message`);
@@ -417,22 +482,90 @@ async function run(t) {
         const got = await chat.evaluate(stopReading).catch(() => null);
         check(phases.every(([, ok]) => ok), `${label}: the turn goes through its phases (running, thinking, streaming, a command, a terminal, the plan and the context window's share, then idle)`, phases);
         if (!got) { check(false, `${label}: the page was read on every frame`); continue; }
-        const sm = summary(got);
-        const tol = Math.max(1, sm.px) + 0.01;
-        const changesAt = (k1) => sm.moved.slice(0, 12).map((c) => ({ at: c.at, phase: c.phase, status: c.status, [k1]: c[k1], diff: c.diff }));
-        console.log(`  note  ${label}: ${sm.all.frames} frames; box bottom ${JSON.stringify(sm.all.boxBottom)}, row top ${JSON.stringify(sm.all.rowTop)}, box height ${JSON.stringify(sm.all.boxHeight)}, foot ${JSON.stringify(sm.all.footHeight)}, under the send button's line ${JSON.stringify(sm.all.under)} and under the box ${JSON.stringify(sm.all.below)} (empty box ${JSON.stringify(sm.base)})`);
-        console.log(`  note  ${label}: while the unified exec command runs the agent map's pill shows in ${sm.pill.shown} of ${sm.pill.frames} frames, saying ${JSON.stringify(sm.pill.words)}`);
-        for (const [p, v] of Object.entries(sm.phases)) console.log(`  note  ${label}, ${p}: ${v.frames} frames, box bottom ${move(v.boxBottom)}px, row top ${move(v.rowTop)}px, box height ${JSON.stringify(v.boxHeight)}, foot ${JSON.stringify(v.footHeight)}`);
-        if (move(sm.all.boxBottom) > tol || move(sm.all.rowTop) > tol) for (const c of sm.moved.slice(0, 16)) console.log(`  note  ${label}: change at ${c.at}ms (${c.phase}, ${c.status}): box bottom ${c.boxBottom}, row top ${c.rowTop}, box height ${c.boxHeight}: ${JSON.stringify(c.diff)}`);
-        check(move(sm.all.boxBottom) <= tol, `${label}: the message box's bottom edge stays where it is, from the empty box before the message through the turn to a while after it, by ${move(sm.all.boxBottom)}px`, { box: sm.all.boxBottom, phases: Object.fromEntries(Object.entries(sm.phases).map(([p, v]) => [p, v.boxBottom])), changes: changesAt('boxBottom') });
-        check(move(sm.all.rowTop) <= tol, `${label}: and so does the top of its row of buttons, by ${move(sm.all.rowTop)}px`, { row: sm.all.rowTop, phases: Object.fromEntries(Object.entries(sm.phases).map(([p, v]) => [p, v.rowTop])), changes: changesAt('rowTop') });
-        check(!!sm.base && sm.all.under.max <= sm.base.under + tol && sm.all.below.max <= sm.base.below + tol,
-          `${label}: no room opens in the box under the send button's line, or under the box`, { base: sm.base, under: sm.all.under, below: sm.all.below });
-        /* Where the row has room for it, as on a page as wide as the editor area, the pill counts the turn's command. */
-        if (want === 0) {
-          check(sm.pill.frames > 0 && sm.pill.words.includes('1 terminal'), `${label}: while the command Codex runs through its unified exec runs, the agent map's pill says "1 terminal" in the row`, sm.pill);
-        }
+        judge(label, got, want, '1 terminal');
         if (want === 'edge') await chat.evaluate(edgeOff).catch(() => {});
+      }
+    }
+    /* The pill's words, as it draws them, where it shows in the row; '' without it. */
+    const pillNow = () => chat.evaluate(() => {
+      const bg = document.getElementById('background');
+      return bg && !bg.hidden && !bg.classList.contains('solo') && getComputedStyle(bg).display !== 'none' ? bg.querySelector('summary').innerText.trim() : '';
+    }).catch(() => null);
+    /* Each page of WIDTHS in each theme, for a pill of the host's map that says `host` before the message: a turn that
+       runs one unified exec command and ends, read as above; the pill says `words` while it runs where the row has
+       room. */
+    const hostTurns = async (host, words) => {
+      for (const [theme, kind] of THEMES) {
+        await setTheme(theme);
+        chat = (await frame()) || chat;
+        const themed = await until(() => chat.evaluate((c) => (document.body.classList.contains(c) ? true : null), kind).catch(() => null), 10000);
+        if (!check(!!themed, `the page takes ${theme}, with the pill "${host}"`)) continue;
+        for (const want of WIDTHS) {
+          const at = await widthCase(theme, want);
+          if (!at) continue;
+          const label = `${at}, the pill "${host}" before the message`;
+          await page.mouse.move(2, 450);
+          const still = await chat.evaluate(settled, 20).catch(() => false);
+          check(!!still, `${label}: the empty box stands still before the message`);
+          check(await pillNow() === host, `${label}: the agent map's pill says "${host}" before the message`, await pillNow());
+          k++;
+          await chat.evaluate(startReading);
+          const phases = [];
+          phases.push(['idle', await phase('idle')]);
+          await chat.evaluate(phaseIs, 'typing');
+          const started = await sendWait(`${WORD}, turn ${k}`);
+          if (!check(started, `${label}: the message starts a turn`)) { await chat.evaluate(stopReading).catch(() => {}); continue; }
+          phases.push(['running', await phase('running')]);
+          say(`run w${k}`);
+          phases.push(['terminal', await phase('terminal', `npm run watch w${k}`)]);
+          say(`runend w${k}`);
+          phases.push(['terminal ended', await phase('terminal ended')]);
+          say('end');
+          await chat.evaluate(phaseIs, 'ending');
+          const ended = await until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' ? true : null)).catch(() => null), 15000);
+          phases.push(['ended', !!ended && await phase('ended', '', FRAMES * 3)]);
+          const got = await chat.evaluate(stopReading).catch(() => null);
+          check(phases.every(([, ok]) => ok), `${label}: the turn goes through its phases (running, a terminal, then idle)`, phases);
+          if (!got) { check(false, `${label}: the page was read on every frame`); continue; }
+          judge(label, got, want, words);
+          if (want === 'edge') await chat.evaluate(edgeOff).catch(() => {});
+        }
+      }
+    };
+    /* A paused goal's pill: the goal set with /goal, then paused by the model in a turn (test/fake-codex/goals.js). */
+    await widthTo(0);
+    await chat.fill('#input', '/goal Keep the monthly totals right');
+    await chat.press('#input', 'Enter');
+    await sleep(1500);
+    const goalSet = await until(async () => {
+      const f = await frame();
+      return f && (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) ? f : null;
+    }, 40000);
+    if (check(!!goalSet, 'the goal set with /goal is drawn over the message box')) {
+      chat = goalSet;
+      await chat.fill('#input', 'goal paused');
+      await chat.press('#input', 'Enter');
+      const paused = await until(async () => (await chat.evaluate(() => document.body.dataset.status === 'idle').catch(() => false)) && (await pillNow()) === HOSTS[0][0] ? true : null, 30000);
+      if (check(!!paused, `the pill says "${HOSTS[0][0]}" once the goal is paused`, await pillNow())) await hostTurns(...HOSTS[0]);
+      await widthTo(0);
+      await chat.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
+      const cleared = await until(async () => (!(await chat.evaluate(() => !!document.querySelector('.goal-bar:not([hidden])')).catch(() => true)) && (await pillNow()) === '' ? true : null), 15000);
+      check(!!cleared, 'Clear goal on the goal bar removes the goal and its pill');
+    }
+    /* A command an earlier turn left running: its pill says "1 terminal" once that turn has ended. */
+    await widthTo(0);
+    if (check(await sendWait(`${WORD}, keep a command running`), 'a message starts a turn that leaves a command running')) {
+      say('keep bg1');
+      await until(() => chat.evaluate(() => (document.getElementById('log').textContent.includes('npm run serve bg1') ? true : null)).catch(() => null), 20000);
+      say('end');
+      const left = (await idleWait()) && await until(async () => ((await pillNow()) === HOSTS[1][0] ? true : null), 20000);
+      if (check(!!left, `once that turn has ended the pill says "${HOSTS[1][0]}"`, await pillNow())) await hostTurns(...HOSTS[1]);
+      await widthTo(0);
+      if (await sendWait(`${WORD}, end the command left running`)) {
+        say('bgend bg1');
+        say('end');
+        await idleWait();
+        check(!!(await until(async () => ((await pillNow()) === '' ? true : null), 20000)), 'the command left running ends, and the pill goes with it', await pillNow());
       }
     }
   } finally {

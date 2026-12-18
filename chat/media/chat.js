@@ -12353,6 +12353,13 @@
         bgSum.setAttribute('aria-label', `${words} · ${tip}`);
       }
     }
+    /* On a Codex page (CH), a pill the host's map has of its own whose words the running turn's commands make longer has
+       its words without them too, which the row under the box shows in place of the longer ones where those would move
+       it (#tools data-turn-off: composer-fit.js, codex-chrome.js and .css). */
+    if (CH && inTurn > 0 && !solo && !bgEl.hasAttribute('data-turn-only')) {
+      const words = bgSum.textContent, own = C.mapSummary(m, AGENT, 0, failures);
+      if (own !== words) bgSum.replaceChildren(el('span', 'cx-pill-all', words), el('span', 'cx-pill-own', own));
+    }
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */
