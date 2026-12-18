@@ -70,7 +70,7 @@ test('on a Claude Code or OpenCode page a stopped turn ends with an Interrupted 
     ['body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
     ['body:not([data-agent="Codex"]) #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row)', { 'padding-bottom': '5px' }],
     ['body:not([data-agent="Codex"]) #log .interrupted-row', { 'margin-bottom': '5px' }],
-  ], 'only the type, the dot and the line down to it, on every page but a Codex one, an MCP row\'s 5px above it and the row\'s room under it too');
+  ], 'only the type size, the dot and the line down to it, on every page but a Codex one, plus 5px of padding on an MCP row above it and 5px of margin under it');
   assert.match(read('claude-look.css'), /--cc-quiet:/, 'the quiet ink is claude-look.css\'s, as the panel draws the dot in its quiet foreground');
   assert.ok(pageAt('claude-interrupted.css') > pageAt('chat.css'), 'after chat.css, whose rules for the row it replaces');
   /* At the chat's 13px, the panel's 12px, and its line 1.5 of it, as chat.css sets the row's (18px); the dot 7px

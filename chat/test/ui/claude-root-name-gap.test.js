@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The room between a call's name and the file's name on a Read's, an Edit's, a Write's or a NotebookEdit's row that
- * draws no folder (a file at the top of the conversation's folder), on a Claude Code or OpenCode page
- * (media/tool-file-row.css): such a row's head is the run of text any row has there, as the Claude Code panel's new
- * look writes a row's head, the tool's name and the file's name in it, the file's name whole and wrapping between its
- * words; between the two, as on a row that shows its folder and as the panel leaves it after "Read " and its 3px
- * margin, a space in the name's own font and then 3px, with no other gap. The row is known by its tool, which chat.js
- * sets with the row's class, and not by the file's link, which comes later. A Codex page keeps its own rows.
+ * On Claude Code and OpenCode pages, media/tool-file-row.css follows the Claude Code panel's current design for Read,
+ * Edit, Write and NotebookEdit rows that omit the folder because the file is at the top of the conversation's folder:
+ * the row's head is the same run of text as on any row, the tool name followed by the full file name, which can wrap
+ * between words; as on rows that show a folder, the only gap is a space in the tool name's font plus a 3px margin,
+ * matching the panel's "Read " and its 3px margin. The row is known by its tool, which chat.js sets with the row's
+ * class, and not by the file's link, which comes later. A Codex page keeps its own rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,8 +40,8 @@ const declared = (body, prop) => {
 
 const PAGE_BODY = 'body:not([data-agent="Codex"])';
 const TOOLS = ['Read', 'Edit', 'Write', 'NotebookEdit'];
-/* The rows whose run other sheets lay out (claude-call-heads.css, claude-call-marks.css, claude-running-rows.css,
-   claude-plan-states.css), and a call asking a question, which shows its name alone. */
+/* Rows whose head text other sheets lay out (claude-call-heads.css, claude-call-marks.css, claude-running-rows.css,
+   claude-plan-states.css), and a call that asks a question, whose row shows only its name. */
 const OWN = '.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]';
 const ROW = `${PAGE_BODY} .tool:not(${OWN}) > .tool-head:not(:has(> .tool-dir:not([hidden])))`;
 const LEAD = `${ROW} > .tool-lead`;
@@ -54,10 +53,10 @@ const ruleFor = (selector) => {
   return found[0];
 };
 
-test('on such a row the name and the file\'s name are one run of text, the file\'s name whole', () => {
+test('on such a row the tool\'s name and the file name are one run of text, the file name shown in full', () => {
   const r = ruleFor(LEAD);
   assert.equal(declared(r.body, 'display'), 'flow-root', 'a box of inline text, so that the row\'s own 6px gap is not between the two names');
-  assert.equal(declared(r.body, 'flex'), '0 1 auto', 'as wide as its words, narrower where the row leaves less');
+  assert.equal(declared(r.body, 'flex'), '0 1 auto', 'as wide as its text, narrower where the row leaves less');
   assert.equal(declared(r.body, 'min-width'), '0');
   const parts = ruleFor(`${LEAD} > :is(.tool-name, .tool-summary):not([hidden])`);
   assert.equal(declared(parts.body, 'display'), 'inline');
@@ -76,11 +75,11 @@ test('the name has the 3px of a row that shows its folder, and before them a spa
   }
 });
 
-test('the space is one the run may wrap at, as between any two words of it', () => {
+test('the run may wrap at the space after the name, as at any space in it', () => {
   assert.equal(declared(ruleFor(`${NAME}::after`).body, 'white-space'), null);
 });
 
-test('the four tools\' rows are among them, by no name of their own, and only while no folder is drawn', () => {
+test('the four tools\' rows match these selectors without being named in them, and only while no folder is drawn', () => {
   for (const sel of [LEAD, NAME, `${NAME}::after`]) {
     for (const t of TOOLS) assert.ok(!sel.includes(`[data-tool="${t}" i]`), `${t} is not left out of ${sel}`);
     assert.ok(sel.includes('.tool-head:not(:has(> .tool-dir:not([hidden])))'), 'only a row that draws no folder');

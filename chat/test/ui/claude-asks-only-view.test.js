@@ -153,16 +153,16 @@ test('a log holding only requests waiting for their answer is a conversation wit
   assert.equal(C.asksOnly(p.ids.log), true);
   p.row();
   assert.equal(C.asksOnly(p.ids.log), false, 'a reply');
-  /* Answered requests alone, gone as the panel's cards go, with nothing left waiting: still a conversation with nothing
-     in it, as for the panel, but no request to lay out. */
+  /* Only answered requests, their cards hidden as the panel removes answered cards, and none waiting: the
+     conversation still counts as empty, as in the panel, but there is no request to lay out. */
   const p2 = page();
   const done = p2.ask('echo a');
   done.card.className = 'permission settled tl decision-allowOnce';
   done.card.hidden = true;
   assert.equal(C.asksOnly(p2.ids.log), true, 'a hidden answered card alone');
-  assert.equal(C.asksTop(p2.ids.log), null, 'and none waiting whose top the empty page ends at');
+  assert.equal(C.asksTop(p2.ids.log), null, 'and no waiting card for the empty page to end at');
   done.card.hidden = false;
-  assert.equal(C.asksOnly(p2.ids.log), false, 'one that stays as a row is the conversation\'s');
+  assert.equal(C.asksOnly(p2.ids.log), false, 'an answered card shown as a row counts as part of the conversation');
   assert.equal(a.card.classList.contains('permission'), true);
   assert.equal(C.asksOnly(null), false);
   assert.equal(C.asksOnly({}), false, 'a log the page does not have');

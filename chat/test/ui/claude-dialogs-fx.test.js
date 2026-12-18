@@ -212,7 +212,7 @@ test('a Tags dialog that could not load says the panel\'s sentence and reads aga
 /* ---------- /output-style ---------- */
 
 const STYLES = { outputStyle: '', availableStyles: ['default', 'Explanatory', 'Learning'], userDir: '/home/u/.claude/output-styles' };
-/* /output-style opened on a page of its own, the styles `data` read for its menu (none read with data null). */
+/* Opens /output-style on a new page and answers its request for styles with `data` (no answer when data is null). */
 function openStyles(data = STYLES) {
   const p = page();
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'outputStyle' });
@@ -230,7 +230,7 @@ function openStyles(data = STYLES) {
   return { ...p, seq, menu, box, ops, answer, strip, key, rows, lit, build };
 }
 
-test('the Output styles menu\'s rows and keys, as the panel\'s: the styles then Build a custom style, round from the last to the first', () => {
+test('the Output styles menu\'s rows and keys match the panel\'s: the styles, then Build a custom style, the arrows wrapping between last and first', () => {
   const rows = X.styleRows(['default', 'Mine']);
   assert.deepEqual(rows, [{ kind: 'style', name: 'default' }, { kind: 'style', name: 'Mine' }, { kind: 'build' }]);
   assert.deepEqual(X.styleRows(undefined), [], 'no rows before the styles are read');
@@ -305,26 +305,26 @@ test('in the Output styles menu Down, Up, Home and End light a row from the mess
   p.key('ArrowDown');
   ev = p.key('Enter');
   assert.equal(ev.defaultPrevented && ev.stopped, true, 'Enter picks rather than sends');
-  assert.equal(p.menu(), null, 'the menu closes at once');
+  assert.equal(p.menu(), null, 'the menu is gone after Enter');
   assert.deepEqual(p.strip(p.ops().pop()), { kind: 'outputStyleSet', name: 'Learning' });
   assert.equal(p.input.getAttribute('aria-activedescendant'), null, 'the box names no row once it is gone');
   assert.equal(p.input.getAttribute('aria-controls'), null);
   p.answer({ ok: false, error: { message: 'no such style\nmore' } });
   await settle();
-  assert.deepEqual(p.notes, ['Couldn’t switch the output style: no such style'], 'a style the program could not take says so on the page');
+  assert.deepEqual(p.notes, ['Couldn’t switch the output style: no such style'], 'a style the program rejects shows an error note on the page');
   const q = openStyles();
   q.rows()[1].fire('click');
   assert.deepEqual(q.strip(q.ops().pop()), { kind: 'outputStyleSet', name: 'Explanatory' }, 'a click picks the row');
   assert.equal(q.menu(), null);
 });
 
-test('the Output styles menu lights the row under the pointer without the ring, takes no focus, and closes on Esc or a press outside it', () => {
+test('the Output styles menu lights the hovered row without the focus ring, takes no focus, and closes on Esc or a press outside it', () => {
   const p = openStyles();
   p.rows()[2].fire('mousemove');
   assert.deepEqual(p.lit(), ['Learning']);
   assert.equal(p.menu().getAttribute('data-pointer-leads'), '', 'the pointer leads: no ring');
   p.key('ArrowUp');
-  assert.deepEqual(p.lit(), ['Explanatory'], 'the keys go on from the row the pointer lit');
+  assert.deepEqual(p.lit(), ['Explanatory'], 'the arrow keys go on from the row the pointer lit');
   assert.equal(p.menu().getAttribute('data-pointer-leads'), null, 'and bring the ring back');
   assert.equal(p.menu().fire('mousedown').defaultPrevented, true, 'a press on the menu leaves the focus in the box');
   assert.ok(p.menu(), 'and keeps it open');

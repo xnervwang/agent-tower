@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * The characters a changed line changed, on a call row that cuts the line short, as the Claude Code panel's new look
- * marks them (media/claude-card-diff.js changedIn and marksOf, media/claude-line-cut.js cutTo, the fold's painter in
- * media/claude-diff-fold.js painterOf): a line cut short keeps in its `follows` what its end lost, up to FOLLOWS
- * characters and as many more as it is longer than the line across from it; two lines are alike enough when they keep
- * half of what they say with those, or half of what each of them shows. So a line that gained a long comment is marked
- * on a narrow row, which shows little of the comment, and not on a wide one, which shows more of it, nor whole.
+ * /* The Claude Code page follows the panel's current design for highlighting changed characters on tool-call rows
+ * (media/claude-card-diff.js changedIn and marksOf, media/claude-line-cut.js cutTo, and the fold's painter in
+ * media/claude-diff-fold.js painterOf): when a line is cut to fit the row, `follows` holds up to FOLLOWS characters
+ * from the omitted text plus one more for each character by which the line exceeds the other line's length;
+ * highlighting requires a match across at least half of each line's text including `follows`, or at least half of each
+ * line's visible text. /* A line with a long added comment gets character-level marks on a narrow row where little of
+ * the comment is visible; the marks are absent on a wider row that shows more of the comment and when the full line is
+ * shown.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,26 +22,26 @@ const F = require('../../media/claude-diff-fold.js');
 const OLD = 'TOTAL = sum(item.price * item.count for item in basket_list)';
 const NEW = `${OLD}  # ${'a'.repeat(240)}`;
 const rows = () => [{ k: '-', t: OLD, o: 1 }, { k: '+', t: NEW, n: 1 }, { k: ' ', t: 'COUNT = 1', o: 2, n: 2 }];
-/* The rows as a call row whose rows hold `per` characters draws them. */
+/* The rows as drawn on a call row that fits `per` characters on a line. */
 const drawnAt = (per) => L.cut(L.capped(rows()).rows, { per }).rows;
 
-test('a line cut short keeps what its end lost, as far as the panel tells a changed line by', () => {
+test('a line cut short keeps the text cut from its end, as much as the panel uses to tell a changed line', () => {
   const [del, add] = drawnAt(24);
   assert.equal(add.t, NEW.slice(0, 72));
   assert.deepEqual(add.cut, [0, NEW.length - 72, 'changed']);
   assert.equal(add.follows, NEW.slice(72), 'all of what it lost: 200 characters and as many as it is longer');
-  assert.equal(del.t, OLD, 'the line across, which is not cut, as it is');
+  assert.equal(del.t, OLD, 'the paired line is not cut');
   assert.equal('follows' in del, false);
   const long = [{ k: '-', t: `a = 1 ${'b'.repeat(900)}` }, { k: '+', t: `a = 2 ${'c'.repeat(1000)}` }];
   const [d, a] = L.capped(long).rows;
   assert.equal(d.t.length, L.LIMIT);
   assert.equal(d.follows, 'b'.repeat(200), 'FOLLOWS characters of what it lost');
-  assert.equal(a.follows, 'c'.repeat(300), 'and as many more as it is longer than the line across');
+  assert.equal(a.follows, 'c'.repeat(300), 'and as many more as it is longer than the paired line');
   const same = [{ k: '-', t: `x ${'c'.repeat(700)}` }, { k: '+', t: `y ${'c'.repeat(700)}` }];
   assert.equal(L.capped(same).rows.some((r) => 'follows' in r), false, 'a line cut where the two end alike keeps none');
 });
 
-test('the line that gained a long comment is marked on a narrow row and not on a wide one, nor whole', () => {
+test('the line that gained a long comment is marked on a narrow row, but not on a wide row or shown whole', () => {
   const marked = (per) => {
     const shown = drawnAt(per);
     const m = CD.changePainter(null, { path: 'marks/total.py' }, null)(rows()).marksOf(shown, shown.map((_, i) => i));
@@ -61,7 +63,7 @@ test('the ranges of a line cut off at its start are given in its whole text', ()
   assert.deepEqual(m.get(0).map(([a, b]) => pair[0].t.slice(a, b)), ['one']);
 });
 
-test('the fold gives its painter the marks of the lines as shown where one is cut short, and none where none is', () => {
+test('the fold gives its painter the marks of the lines as shown when a line is cut short, and no marks when none is', () => {
   const all = rows();
   const calls = [];
   const paint = (i, text, tokens, marked) => calls.push([i, text, tokens, marked]);
@@ -71,7 +73,7 @@ test('the fold gives its painter the marks of the lines as shown where one is cu
   assert.deepEqual(calls, [['marks', 3, [0, 1, 2]], [1, 'x', undefined, [[60, 72]]]]);
   calls.length = 0;
   F.painterOf({ index: [0, 1, 2], change: { rows: all } }, () => paint, all)()(1, 'y');
-  assert.deepEqual(calls, [[1, 'y', undefined, undefined]], 'no line cut: the painter marks the whole change as before');
+  assert.deepEqual(calls, [[1, 'y', undefined, undefined]], 'no line cut: the painter marks the whole change itself');
 });
 
 test('a painter marks a row with the characters it is given, else with its own', () => {

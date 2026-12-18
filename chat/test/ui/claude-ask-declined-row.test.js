@@ -112,11 +112,11 @@ function askStateOf(declined, shut, fields) {
   return attrs;
 }
 
-test('its button says whether its box is open the way the panel does: folded until it is pressed, named by the count', () => {
+test('its button says whether its box is open, as the panel\'s does: folded until pressed, labelled with the number of questions', () => {
   const two = [{ question: 'a' }, { question: 'b' }];
   assert.deepEqual(askStateOf(true, false, two), { 'aria-expanded': 'false', 'aria-label': 'Declined \u00b7 2 questions' }, 'a declined row starts folded, with no tooltip');
-  assert.equal(askStateOf(true, true, two)['aria-expanded'], 'true', 'opened (q-shut on a declined row), it says so');
+  assert.equal(askStateOf(true, true, two)['aria-expanded'], 'true', 'once opened (q-shut on a declined row), aria-expanded is true');
   assert.equal(askStateOf(true, false, [{ question: 'a' }])['aria-label'], 'Declined \u00b7 1 question');
-  assert.deepEqual(askStateOf(false, false, two), { 'aria-expanded': 'true', title: 'Fold the answer' }, 'an answered row starts open, as before');
+  assert.deepEqual(askStateOf(false, false, two), { 'aria-expanded': 'true', title: 'Fold the answer' }, 'an answered row starts open');
   assert.deepEqual(askStateOf(false, true, two), { 'aria-expanded': 'false', title: 'Show the answer' });
 });
