@@ -49,8 +49,10 @@
  * pick's included (conversation.js), a million; a conversation whose newest reply had none gets it once it is known
  * (conversation.js windowsChanged).
  *
- * A row has the Git branch its conversation's last message was written on (`branch`), and, listed for a folder, the
- * name of the Claude Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf). The row of a
+ * A folder's list also has the conversations of the other working trees of the folder's Git repository, the main one
+ * and the linked ones wherever they are (worktrees.js), as the lists of the other agents have them. A row has the Git
+ * branch its conversation's last message was written on (`branch`), and, listed for a folder, the name of the Claude
+ * Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf), or of the other working tree it is in. The row of a
  * conversation whose program this engine runs now has `live` true, whether a window shows it or not; in the
  * conversation host one that no window shows stops its program once it has had nothing to do for a while
  * (conversation.js setShown), and its row then has no `live`.
@@ -159,6 +161,7 @@ const trust = require('./trust');
 const { createExtras } = require('./extras');
 const replyFigures = require('./reply-figures');
 const earlierLists = require('./earlier-lists');
+const { createTrees } = require('./worktrees');
 
 const LIST_MAX = 200;
 /* How many times in one run the import answers null for a state database it cannot read, so that the session list asks
@@ -265,6 +268,8 @@ function createEngine(ctx = {}) {
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log, background: () => towerHost.pids() });
   /* The `claude --bg` sessions the conversations handed out here started, by job id (processes.js createLaunches). */
   const launches = createLaunches({ dir: ctx.storageDir, log });
+  /* The other working trees of the repositories of a list's folders (worktrees.js). */
+  const trees = createTrees();
   let found = null;
   /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
   const followers = new Map();
@@ -1135,6 +1140,9 @@ function createEngine(ctx = {}) {
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
       if (folders.length) {
         for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree });
+        /* And those of the other working trees of the folders' repositories, named by the tree (worktrees.js). */
+        const others = trees.otherTrees(folders);
+        for (const h of homes()) for (const tree of others) for (const x of inFolder(tree.dir, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree || tree.name });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
       } else {
         for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped })) found.push({ t, h });

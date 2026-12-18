@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What the Claude Code engine gives the session list (src/engines/claude/index.js listSessions, sessions.js), as the
- * other agents give it: where Claude Code's panel of another window has a conversation open. Against made-up
+ * other agents give it: where Claude Code's panel of another window has a conversation open, the times of a transcript
+ * whose last record is longer than its tail, the folders a list reads and the other working trees of their repository. Against made-up
  * transcripts and session records, with made-up ids, in Claude Code folders of the check's own.
  */
 const fs = require('fs');
@@ -94,6 +95,27 @@ module.exports = async ({ eq, tmp, root }) => {
     const rows = await t.engine.listSessions({ folders: [app] });
     eq(rows.map((r) => [r.id, r.cwd, r.worktree || '']).sort(), [[ids.app, app, ''], [ids.tree, tree, 'wt']],
       'a folder\'s list has the conversations started in it and in the worktrees Claude Code makes in it, not those of a folder below it or beside it');
+  }
+
+  /* ---------- the other working trees of the folder's repository ---------- */
+  {
+    const t = setup('trees');
+    /* A repository with a linked working tree beside it, as `git worktree add ../feat` leaves them. */
+    const repo = path.join(t.work, 'repo'), feat = path.join(t.work, 'feat'), other = path.join(t.work, 'other');
+    for (const d of [path.join(repo, '.git', 'worktrees', 'feat'), feat, other]) fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(repo, '.git', 'worktrees', 'feat', 'gitdir'), `${path.join(feat, '.git')}\n`);
+    fs.writeFileSync(path.join(repo, '.git', 'worktrees', 'feat', 'commondir'), '../..\n');
+    fs.writeFileSync(path.join(feat, '.git'), `gitdir: ${path.join(repo, '.git', 'worktrees', 'feat')}\n`);
+    const ids = { repo: ID(50), feat: ID(51), other: ID(52) };
+    conversation(t.config, repo, ids.repo, at(1));
+    conversation(t.config, feat, ids.feat, at(2));
+    conversation(t.config, other, ids.other, at(3));
+    const fromRepo = await t.engine.listSessions({ folders: [repo] });
+    eq(fromRepo.map((r) => [r.id, r.cwd, r.worktree || '']).sort(), [[ids.repo, repo, ''], [ids.feat, feat, 'feat']],
+      'a folder\'s list has the conversations of the other working trees of its repository, named by the tree, as Codex and OpenCode list them; not those of another folder');
+    const fromFeat = await t.engine.listSessions({ folders: [feat] });
+    eq(fromFeat.map((r) => [r.id, r.worktree || '']).sort(), [[ids.repo, 'repo'], [ids.feat, '']],
+      'a window on the linked tree has the main tree\'s conversations, named by it');
   }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };
