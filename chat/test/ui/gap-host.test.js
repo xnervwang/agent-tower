@@ -116,7 +116,7 @@ test('the background pill counts what the agent map lists, its cards shorten a p
   assert.equal(C.mapSummary(map({ background: [{}], detached: [{}] })), '1 detached · 1 command');
   assert.equal(C.mapSummary(map({ runs: [{}] })), '1 opencode run');
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}], runs: [{}, {}] })), '1 subagent · 1 detached · 2 opencode runs',
-    'in the order Codex Plus counts: subagents, detached commands, the rest');
+    'in this order: subagents, detached commands, the rest');
   assert.equal(C.mapSummary(map({ subagents: [{}, {}], background: [{}, {}], detached: [{}, {}] })), '2 subagents · 2 detached · 2 commands');
   assert.equal(C.commandTitle('/usr/bin/sleep 287'), 'sleep 287');
   assert.equal(C.commandTitle('~/.opencode/bin/opencode run go'), 'opencode run go');

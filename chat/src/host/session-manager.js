@@ -345,7 +345,7 @@ function createSessionManager(deps) {
         break;
       }
       /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review; one that asks the user to
-         open a page (an MCP server's url request, `request.url`) waits for a choice, as Codex Plus reports it. */
+         open a page (an MCP server's url request, `request.url`) waits for a choice. */
       case 'permission': {
         const r = ev.request || {};
         const kind = typeof r.plan === 'string' ? 'plan' : typeof r.url === 'string' && r.url ? 'choice' : 'permission';
@@ -369,7 +369,7 @@ function createSessionManager(deps) {
         if (!ev.requestId) break;
         e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
         e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
-      /* The user answered a question card: the turn is the user's too, as Claude Code Plus counts it. */
+      /* The user answered a question card: the turn is the user's too. */
       case 'questionSettled': {
         if (ev.action === 'accept' && e.asking.has(ev.requestId)) e.owner.answered();
         const ended = e.asking.get(ev.requestId);
@@ -416,7 +416,7 @@ function createSessionManager(deps) {
         if (kind === 'command' && !b.output && was && was.output) b.output = was.output;
         if (ev.status === 'running') { e.ended.delete(key); e.background.set(key, b); break; }
         const had = e.background.delete(key);
-        /* A claude --bg session that ended stays in the map with how it ended, as Claude Code Plus keeps it. */
+        /* A claude --bg session that ended stays in the map with how it ended. */
         if (kind === 'session') { keepEnded(e, key, { ...b, state: b.state || 'done', endedAt: num(ev.endedAt) || at }); break; }
         if (!had) return;
         break;

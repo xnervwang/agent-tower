@@ -27,7 +27,7 @@ const call = (id, child = {}) => ({ id: `call-${id}`, kind: 'tool', name: 'Agent
   child: { childId: id, title: 'Reply with fixed word', status: 'done', entries: [], dropped: 0, ...child } });
 const said = { id: 'u1', kind: 'user', text: 'run a subagent' };
 
-test("the words are Claude Code Plus's own", () => {
+test("the note's words", () => {
   assert.equal(SU.NOTE_TEXT, 'No messages loaded for this agent. Sub-agents keep their own transcript files, which the panel does not replay when a session is restored.');
 });
 
@@ -119,7 +119,7 @@ test('the page loads the file before chat.js', () => {
   assert.ok(pageAt('subagent-unread.js') < pageAt('chat.js'));
 });
 
-test('the line is drawn as Claude Code Plus draws its own: near the top, centred, small, quiet and letting the pointer through', () => {
+test('the line is drawn near the top, centred, small, quiet and letting the pointer through', () => {
   const rule = /\n\.sub-unread \{([^}]*)\}/.exec(CSS);
   assert.ok(rule, 'the line has a rule');
   for (const decl of ['position: fixed;', 'top: 40px;', 'left: 50%;', 'transform: translateX(-50%);', 'max-width: 62%;',

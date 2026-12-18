@@ -132,7 +132,7 @@ test('the rail of a Claude Code or OpenCode page is in the middle of the whole p
     "the log's room under its last row on the log, not as a custom property every row inherits");
   /* The rule's top in #middle, for a panel of `page` under a header of `head`, a bottom bar of `float`, its fade 24px. */
   const top = (page, head, float) => Math.max(166 / 2 + 4, Math.min((page - head) / 2 - head / 2, page - head - float + 24 - 4 - 166 / 2));
-  assert.equal(top(799, 35, 120) + 35, 799 / 2, 'the middle of a panel 799px high, where Claude Code Plus puts it');
+  assert.equal(top(799, 35, 120) + 35, 799 / 2, 'the middle of a panel 799px high');
   assert.equal(top(400, 35, 140), 400 - 35 - 140 + 24 - 4 - 83, 'in a short panel it keeps 4px over the bottom bar');
   assert.equal(top(250, 35, 140), 87, 'and in one too short for both, 4px under the log\'s top');
 });

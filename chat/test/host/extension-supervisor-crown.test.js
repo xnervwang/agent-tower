@@ -37,7 +37,7 @@ const TABLE = path.join(process.env.AGENT_TOWER_SUPERVISORS, 'stewards.json');
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
 /* A fake Agent Tower with the supervisor members. No source here names a supervisor of these conversations; tell() fires
-   onDidChangeStewards as Claude Code Plus does after it changes the table. */
+   onDidChangeStewards as Agent Tower does after a source changes the table. */
 const listeners = new Set();
 const core = {
   version: '1.16.0',

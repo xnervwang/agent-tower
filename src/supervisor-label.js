@@ -18,7 +18,7 @@ const MAX_TITLE = 200;
 /* `{ lead, observers, leading, observing, manages, self }` for the plan summary of conversation `self`, or null when
    all four lists are empty. `list` is a stewardsOf() answer; `managed` is `{ leads, observes }`, the conversations
    this one leads and observes as a supervisor, or null. The titles are without the marks the session list draws with
-   them: Claude Code Plus has the crown only in a supervisor's tab title and its Supervisor panel, not on the plan bar. */
+   them: the crown goes only in a supervisor's tab title and the Supervisor panel, not on the plan bar. */
 function summaryPart(list, managed, self) {
   const all = Array.isArray(list) ? list : [];
   const pick = (s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: withoutMarks(s.title), open: s.open === true });

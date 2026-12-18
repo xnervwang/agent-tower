@@ -14,7 +14,7 @@
  * Only what a shell would pass the script unchanged is read: words with single or double quotes and backslashes, and a
  * here-document on the script's own line. A word with an unquoted $ or backquote is kept as written; it then matches
  * nothing, since the script got something else. Text the script read from a pipe instead of a here-document cannot be
- * computed, and is then found by the command containing it, as Claude Code Plus does.
+ * computed, and is then found by the command containing it.
  *
  * No editor API here: the conversation host loads this file too.
  */

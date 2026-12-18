@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for the commands and the setting Codex Plus shows as Codex's own extension does: New Codex Conversation in a
+ * Tests for the commands and the setting shown as Codex's own extension shows them: New Codex Conversation in a
  * Tab; Open Codex Sidebar, Add to Conversation, Add to Codex Chat and Add File to Codex Chat in the Command Palette; a Codex
  * conversation's rename box; and the reply images setting kept for the whole machine.
  */
@@ -38,7 +38,7 @@ test('a Codex conversation\'s rename box asks for a new title for this Codex con
   assert.match(INDEX, /const codexBox = backend\.engineOf\(id\) === 'codex';\n\s*const prompt = codexBox \? 'A new title for this Codex conversation' : 'Rename session tab';\n\s*const empty = codexBox \? 'Enter a title\.' : 'Enter a session name';\n\s*const title = typeof given === 'string' && plainTitle\(given\)\.trim\(\) \? given\n\s*: await vscode\.window\.showInputBox\(\{ prompt, value: /);
 });
 
-test('the reply images setting is kept for the whole machine, as Codex Plus keeps it', () => {
+test('the reply images setting is kept for the whole machine', () => {
   assert.equal(PROPS['agentTower.chat.replyImages'].scope, 'application');
   assert.equal(PROPS['agentTower.chat.timestamps'].scope, 'application', 'as the other settings of the page\'s look');
 });

@@ -116,7 +116,7 @@ test('with no servers, MCP servers says so 24px below its line, and Add server l
   assert.deepEqual([hover.background, hover['text-decoration']], ['var(--at-fill-hover)', 'none']);
 });
 
-test('the box over the ring and its breakdown look as Claude Code Plus draws them', () => {
+test('the look of the box over the ring and its breakdown', () => {
   const b = rule(FOOT, `${SCOPE}#ctxBox:not(.ctx-brief)`);
   assert.deepEqual([b.padding, b['border-radius'], b['box-shadow'], b['font-size']], ['8px 10px', '5px', '0 4px 14px rgba(0, 0, 0, 0.5)', 'calc(var(--vscode-chat-font-size, 13px) - 2px)']);
   assert.equal(b.border, '1px solid var(--vscode-editorHoverWidget-border, var(--at-float-border))');

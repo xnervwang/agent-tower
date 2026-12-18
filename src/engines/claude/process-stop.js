@@ -24,8 +24,8 @@
  *     process or one of its ancestors. On Windows, where no procStart is read, a PowerShell run made just before tells
  *     it from a later process by the record's startedAt (win-stop.js).
  *
- * The background work in it, `work` ([{ id, type, description, command }], at most MAX_WORK), is found as Claude Code
- * Plus finds it: the running tasks the process's last Stop hook recorded beside the conversation's plan (<id>.tasks in
+ * The background work in it, `work` ([{ id, type, description, command }], at most MAX_WORK), is found in
+ * the running tasks the process's last Stop hook recorded beside the conversation's plan (<id>.tasks in
  * a work plan plugin's data folder, record-background.py), while that file names this process, or one under it, and
  * this machine; else, on Linux, the Bash tool shells under the process, by the command each runs. The transcript gives
  * a task's command and the task of a shell's command, and a task it reports finished is left out.
