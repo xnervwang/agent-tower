@@ -42,7 +42,7 @@ function setup() {
   return { c, chat, extras, panel, autos };
 }
 
-/* `n` finished turns, each with its message, a reply and its figures, as the program replays them from a transcript. */
+/* `n` finished turns, each with its message, a reply and its figures. */
 function turns(n, at = 1_700_000_000_000) {
   const out = [];
   for (let i = 1; i <= n; i++) {

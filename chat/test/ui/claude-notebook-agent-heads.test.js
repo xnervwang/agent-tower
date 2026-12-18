@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for two call rows of a Claude Code page, as the Claude Code panel's new look draws them:
+ * Tests for two call rows of a Claude Code page, as the panel's new look draws them:
  *
  *   - a NotebookEdit's card: the cell's new source under the row, numbered from 1, with its line count at the row's
  *     right ("1 line"). The notebook's name is a link even before the extension finds the file, a failed call keeps
@@ -165,7 +165,7 @@ test('chat.js names the row "<kind> agent" and puts a dot after the name when th
 const WO = require('../../media/claude-write-open.js');
 const { writeText } = require('../../src/host/write-text.js');
 
-/* Just enough of a button for WO.paint(). */
+/* A fake button with the parts WO.paint() touches. */
 function fakeButton() {
   const classes = new Set();
   const attrs = {};

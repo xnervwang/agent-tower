@@ -7,8 +7,8 @@
  * Tests for two parts of a Claude Code page's log, as the Claude Code panel's new look draws them:
  *
  *   - a subagent's steps under its Agent call's row, while the turn waiting on the subagent runs
- *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): its words and its calls as rows on the
- *     log's line, none for a subagent in the background or for steps read back from a transcript (history.js marks
+ *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): the subagent's words and calls as rows on
+ *     the log's line, none for a subagent in the background or for steps read back from a transcript (history.js marks
  *     them `replayed`, the view model keeps the mark on each step);
  *   - the names the panel gives calls it has no dedicated row for, and the row of a call that moves the session into a
  *     worktree or out of it (media/claude-tool-names.js): "Enter worktree" and its words, its box open once the call
@@ -64,7 +64,7 @@ test('which of a subagent\'s steps its call\'s row draws: those that came live, 
   const said = { kind: 'text', text: 'The folder holds README.md and src.' };
   const read = { kind: 'tool', id: 'c1', name: 'Read', summary: 'README.md', state: 'done', result: '# Demo' };
   assert.deepEqual(AS.steps({ entries: [said, read], dropped: 0 }, false), { entries: [said, read], dropped: 0 });
-  assert.equal(AS.steps({ entries: [said], dropped: 0 }, true), null, 'none for a subagent in the background, whose messages the panel keeps to its details');
+  assert.equal(AS.steps({ entries: [said], dropped: 0 }, true), null, 'none for a subagent in the background, whose messages the panel shows only in the subagent\'s details');
   assert.equal(AS.steps({ entries: [{ ...said, replayed: true }, { ...read, replayed: true }], dropped: 2 }, false), null,
     'none for steps read back from a transcript, as the panel shows none of a subagent\'s messages in a conversation it opens again');
   assert.deepEqual(AS.steps({ entries: [{ ...said, replayed: true }, read], dropped: 3 }, false), { entries: [read], dropped: 0 },
@@ -104,7 +104,7 @@ test('paint() draws, keeps and hides the rows of a subagent\'s steps', () => {
   assert.equal(AS.paint(entry, { kind: 'tool', name: 'Bash' }, { doc }), false, 'nor for a call that started no subagent');
 });
 
-test('the sheet draws the steps on the log\'s line and hides them with the main conversation only, and the page loads the files in order', () => {
+test('the sheet draws the steps on the log\'s line and hides them with the main conversation only', () => {
   assert.match(CSS, /#log \.tool > \.agent-steps::before \{[^}]*top: calc\(-1 \* var\(--steps-up, 0px\)\);[^}]*bottom: var\(--steps-down, 0px\);/);
   assert.match(CSS, /body\.hide-subagents\[data-agent="Claude Code"\] #log \.tool > \.agent-steps \{\s*display: none;/);
   assert.match(CSS, /\.agent-steps > \.agent-step::before \{[^}]*left: -21px;[^}]*top: 6px;/, 'each step\'s dot under the call\'s');

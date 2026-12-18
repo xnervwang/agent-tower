@@ -84,7 +84,7 @@ test('while Edit message\'s box is open in your message, the buttons that show u
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const a = page.indexOf('  function openEdit(entry) {');
   const edit = page.slice(a, page.indexOf('\n  function editFailed(m) {', a));
-  assert.ok(a > 0 && edit.includes("const box = el('div', 'edit-box');") && edit.includes('entry.box.after(box);'), 'the box is a child of the message, beside its own box');
+  assert.ok(a > 0 && edit.includes("const box = el('div', 'edit-box');") && edit.includes('entry.box.after(box);'), 'the edit box is a child of the message, next to the message\'s own box');
   assert.ok(edit.includes('const close = () => { box.remove();'), 'closing it takes it out of the message');
   /* The page's row of buttons is in the message too, after its box (media/chat.js create). */
   assert.ok(page.includes('entry.el.append(box, actions);'));

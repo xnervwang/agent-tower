@@ -235,7 +235,7 @@ test('the run of a failed command\'s and an MCP call\'s words, and the room its 
   assert.match(HEADS, /\.tool-about \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*font-weight: 400;/);
   assert.match(HEADS, /display: grid;\n\s*grid-template-columns: minmax\(0, 1fr\) auto;/);
   assert.equal((HEADS.match(/:has\(> \.exit-code:not\(\[hidden\]\)\):not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\)/g) || []).length, 8,
-    'a row that names its subagent keeps its parts on one line, open or folded');
+    'a row that names its subagent keeps its parts on one line');
   assert.match(HEADS, /grid-area: 1 \/ 1 \/ auto \/ -1;\n\s*text-wrap: wrap;/);
   assert.match(HEADS, /float: right;\n\s*height: 1px;\n\s*margin-left: 8px;\n\s*visibility: hidden;/);
   assert.match(HEADS, /content: attr\(data-beside\) \/ "";/);

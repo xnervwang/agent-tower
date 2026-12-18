@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The row of a subagent's call on a Claude Code page (media/claude-running-rows.js) when the call itself ended with a
- * word of the row's own, which chat.js takes from P.outcomeOf. A declined call's row says Declined and nothing else at
+ * word that chat.js takes from P.outcomeOf. A declined call's row says Declined and nothing else at
  * its right, not Declined beside Failed or Stopped; opened, it shows no box for the subagent, which never ran, and no
  * transcript icon. An interrupted or stopped call's row says only its own word and keeps its icon. A call whose
  * subagent failed on its own says Failed.
@@ -97,7 +97,7 @@ test('a call whose subagent failed says Failed, and one that went through shows 
 test('the sheet hides a declined row\'s subagent box, and chat.js passes the row its state word', () => {
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-declined > \.child \{\n\s*display: none;\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-said > \.tool-head > \.agent-report \{\n\s*order: 5;\n\}/,
-    'where the row says how its call ended, its icon comes after that word, which chat.css orders at the head\'s right');
+    'the icon comes after the state word, which chat.css puts at the head\'s right');
   assert.match(PAGE, /said: blocked \? '' : \(P\.outcomeOf\(AGENT, item\) \|\| \{\}\)\.label \|\| '',/);
   assert.match(SHEET, /body \.tool-head \.tool-state \{\n\s*order: 5;\n\s*margin-left: auto;\n\}/, 'a row\'s word is at the head\'s right, ordered 5');
 });

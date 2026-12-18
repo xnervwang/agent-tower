@@ -201,7 +201,7 @@ test('Show less\'s arrow points up and is not read out on every page, its words 
   /* On a Claude Code or OpenCode page claude-out-fold.css draws the arrow as the new look's caret, by a rule that comes
      first in its cascade: it names the box, one class more than this one. */
   const FOLD = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
-  assert.ok(FOLD.includes('body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after'), 'the caret there, by a rule that names the box');
+  assert.ok(FOLD.includes('body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after'), 'claude-out-fold.css has that rule');
   /* claude-out-tail.css draws the page's other Show less by its own class, which this one does not take. */
   assert.ok(!CSS.replace(/\/\*[\s\S]*?\*\//g, '').includes('.out-less'), 'no rule of the other Show less');
 });

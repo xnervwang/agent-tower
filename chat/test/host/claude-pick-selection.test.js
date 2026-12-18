@@ -32,7 +32,7 @@ const MODELS = Object.freeze([
 const drained = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 const later = () => { let resolve, reject; const p = new Promise((y, n) => { resolve = y; reject = n; }); return { p, resolve, reject }; };
 
-/* A Claude Code conversation on Default with its program running, its page, and picks set only when the test says. */
+/* A Claude Code conversation on Default, with its page. */
 async function setup() {
   const vscode = createFakeVscode();
   vscode.workspace.textDocuments = [];

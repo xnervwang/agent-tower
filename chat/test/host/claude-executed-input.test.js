@@ -6,9 +6,10 @@
 /*
  * How a Claude Code transcript says that a call ran with input other than its own, read as Claude Code's panel 2.1.352
  * reads it when it opens a conversation from its transcript (src/engines/claude/mapper.js transcriptResultMeta()). The
- * record's executedInput names the sources of the change: a list of one or more, each a mod, a settings hook or the
- * user's answer to the permission request. The program writes only that list there, { sources: [...] };
- * any other executedInput is no change. The records are shaped as Claude Code 2.1.352 writes them; ids are made up.
+ * executedInput on the record of the call's result names the sources of the change: a list of one or more, each a mod,
+ * a settings hook or the user's answer to the permission request. The program writes only that list there,
+ * { sources: [...] }; any other executedInput is no change. The records are shaped as Claude Code 2.1.352 writes them;
+ * ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +32,7 @@ test('a transcript\'s executedInput counts as changed input only for the sources
     [{ command: 'ls -la' }, 'the input alone, with no sources'], [{}, 'an empty one'], [true, 'true'], ['settings-hook', 'a string']]) {
     assert.equal(changed(x), false, what);
   }
-  assert.equal(M.transcriptResultMeta({ executedInput: { sources: ['plugin-hook'] } }), null, 'nothing else said, the record has no entry');
+  assert.equal(M.transcriptResultMeta({ executedInput: { sources: ['plugin-hook'] } }), null, 'with nothing else on the record, it gets no result metadata');
 });
 
 test('which replayed calls are marked as having run with other input', async () => {

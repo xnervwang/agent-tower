@@ -573,7 +573,7 @@ test('every agent\'s page turns the bar on; the page loads it before chat.js, wi
     assert.deepEqual([made[0].log, made[0].item('r-1'), made[0].item('gone')], [{ id: 'log' }, { id: 'r-1', kind: 'tool' }, null], `${agent}: over the log, with the items of its rows`);
   }
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
-  /* The keyboard goes back to the message box as the bar closes, or to what is in its place while it is hidden. */
+  /* Closing the bar puts the focus back in the message box, or in what stands in for it while it is hidden. */
   assert.match(PAGE, /window\.ClaudeFind\.create\(\{[^\n]*back: boxBack,/);
   assert.match(PAGE, /\n {2}function boxBack\(\) \{\n {4}if \(CX && typeof CX\.focusInPlace === 'function' && CX\.focusInPlace\(\)\) return;\n {4}input\.focus\(\);\n {2}\}/);
   assert.ok(pageAt('claude-find.js') > 0 && pageAt('claude-find.js') < pageAt('chat.js'));

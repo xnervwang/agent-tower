@@ -171,7 +171,7 @@ test('the list shows a row for each page: its title, a link to it, and the site 
   rows[0].querySelector('.search-host').dispatchEvent(doc.event('click', { detail: 1 }));
   assert.deepEqual(posted.shift(), ['result'], 'a click on the list but on a link opens the whole result');
   title.dispatchEvent(doc.event('click', { detail: 1 }));
-  assert.equal(posted.length, 0, 'a page\'s link is the page\'s to open');
+  assert.equal(posted.length, 0, 'a click on a page\'s link is left to the link');
   assert.equal(entry.outOpen.hidden, false, 'Open in editor shows under the list');
   SCT.clearList(entry);
   assert.equal(entry.outPre.textContent, TEXT, 'the output chat.js wrote is back');
@@ -196,7 +196,7 @@ test('what a search that lists no page gave the model, without its first line, i
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n\n${said}\n\n${reminder}`, QUERY),
     'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
   assert.equal(WS.bodyText(`Results for "${QUERY}":\n${said}`, QUERY, QUERY), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.',
-    'a first line in other words that ends soon after the query, when the call ran that query');
+    'a first line in other words that ends soon after the query');
   assert.equal(WS.bodyText(`${'w'.repeat(70)} ${QUERY} ${'w'.repeat(70)}\n${said}`, QUERY, QUERY), '', 'not a first line that runs on far past it');
   assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'nor a query after the first line');
   assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'nor a text in angle brackets but for the program\'s own first line');
@@ -248,7 +248,7 @@ test('a search\'s row: no input box, a list or its text from the start, the site
   WS.paint(entry, item, { sites: [], newLook: true, declined: true, doc });
   assert.equal(limits.hidden, true, 'a declined search shows only that it was declined');
   assert.equal(WS.opensAtOnce(item, { listed: false, declined: false }), true, 'a search that lists no page shows its text from the start');
-  assert.equal(WS.opensAtOnce(item, { listed: true, declined: false }), false, 'one that lists its pages waits for its count');
+  assert.equal(WS.opensAtOnce(item, { listed: true, declined: false }), false, 'one that lists its pages stays folded under its count');
   assert.equal(WS.opensAtOnce(item, { listed: false, declined: true }), false);
   assert.equal(WS.opensAtOnce({ ...item, state: 'running' }, { listed: false, declined: false }), false);
   assert.equal(WS.opensAtOnce({ ...item, state: 'error' }, { listed: false, declined: false }), false, 'a failed one opens as any failed call does');
@@ -256,7 +256,7 @@ test('a search\'s row: no input box, a list or its text from the start, the site
   assert.equal(WS.boxOpens({ ...item, state: 'error' }), false);
 });
 
-test('the page wires a search\'s row on a Claude Code page, and the page has no list of pages of its own', () => {
+test('the page wires a search\'s row on a Claude Code page', () => {
   assert.match(PAGE, /const WS = AGENT === 'Claude Code' && window\.ClaudeWebSearch \? window\.ClaudeWebSearch : null;/);
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && item\.name === 'WebSearch'\) \{\n\s+entry\.inBox\.hidden = true;\n\s+WS\.paint\(entry, item, \{ sites: listed \? SCT\.sitesOf\(entry\.countEnd\.hits \|\| \[\]\) : \[\], declined: !!declined, newLook: NEW_LOOK, doc: document \}\);/);
   assert.match(PAGE, /if \(!entry\.shownOnce && prompt == null && WS\.opensAtOnce\(item, \{ listed, declined: !!declined \}\)\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);

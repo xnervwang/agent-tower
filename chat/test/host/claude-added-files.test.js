@@ -46,7 +46,7 @@ test('a message sent with lines of a file or a whole file added shows its words 
     const sent = r.blocks.find((b) => b.type === 'text').text;
     assert.ok(sent.startsWith(words) && files.every((f) => (f.text ? sent.includes(card(f).text) : sent.includes(`@${f.path}`))), `the program still gets every one after the words: ${JSON.stringify(sent)}`);
     assert.equal(r.shown, words, 'the words show as typed');
-    assert.deepEqual(r.attachments, files.map(card), 'each is a card, a selection\'s with the text that went for it');
+    assert.deepEqual(r.attachments, files.map(card), 'each is a card, a selection\'s holding the text sent for it');
   }
 });
 

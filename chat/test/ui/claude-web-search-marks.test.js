@@ -165,7 +165,7 @@ test('opened again, the row reads the account as the panel\'s history reader kee
   assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { ...NEW, executedInput: { sources: ['settings-hook'] } } })), null, 'the call ran a query other than its input\'s');
   assert.equal(countOf(await replayed({ extra: { ...NEW, executedInput: { sources: ['settings-hook'] } } })), '2 results', 'its input changed, but not its query');
   assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { ...NEW, executedInput: { sources: ['plugin-hook'] } } })), '2 results',
-    'the transcript names no source of a change the panel knows');
+    'the panel knows none of the sources the transcript names');
   assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { version: '2.1.300', executedInput: { sources: ['settings-hook'] } } })), '2 results',
     'a transcript of an older program keeps no query to compare');
   assert.equal(countOf(await replayed({ text: BARE, extra: NEW })), null, 'the transcript does not rule out a plugin\'s screening, and the text lacks the pages');
@@ -198,7 +198,7 @@ test('the box takes a first line in other words for the program\'s only where th
   assert.equal(WS.bodyText(other, QUERY, 'harbour crane schedule 2026'), '', 'another query ran');
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n\n${said}`, QUERY), shown, 'the program\'s own first line counts without it');
   const item = (o = {}) => ({ kind: 'tool', name: 'WebSearch', state: 'done', input: JSON.stringify({ query: 'crane schedule' }), ...o });
-  /* A hook made the query longer: the first line names the query that ran, which holds the input's. */
+  /* A hook made the query longer: the first line names the query that ran, which contains the input's. */
   const ran = `Web search results for query: "crane schedule 2026"\n\n${said}`;
   assert.equal(WS.shownText(item({ display: { query: 'crane schedule 2026' } }), ran), ran, 'the first line names a query other than the input\'s: the text as it is');
   assert.equal(WS.shownText(item(), ran), ran, 'likewise when no query is known to have run');

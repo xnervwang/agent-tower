@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The second answer of a Claude Code question's card (media/claude-ask-always.js, wired in media/chat.js ccAskCard,
- * fill and answerAsk): a button after Submit answer, shown while the question waits and its request offers a grant,
+ * fill and answerAsk): a button after Submit answer, shown while the question waits if its request offers a grant,
  * "Yes, and don't ask again" for a grant that names nothing and the words of a request's second answer for one that
  * names rules. Pressing it sends the card's answers as they are, with `always` and the place the grant goes to, without
  * waiting for every question to be answered, as the panel's card does.

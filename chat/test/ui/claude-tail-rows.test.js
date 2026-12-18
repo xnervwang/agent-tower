@@ -51,12 +51,11 @@ test("a call row's words are never wider than the row", () => {
   const wraps = of(CHAT, `body:not([data-agent="Codex"]) :is(${ROWS.replace('body:not([data-agent="Codex"]) ', '')}, .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden])))`);
   assert.equal(wraps['flex-wrap'], 'wrap', "chat.css lets such a head wrap its parts onto a second line");
   const lead = of(FILE_ROW, `${ROWS} > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead`);
-  assert.equal(lead['max-width'], '100%', "a row's words are no wider than the row");
+  assert.equal(lead['max-width'], '100%', "the words of such a row get max-width 100%");
   assert.equal(lead['min-width'], '0');
   assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
   const run = of(CALL_HEADS, 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
   assert.equal(run['max-width'], '100%', "the same for a failed command and an MCP call");
-  /* Each part's room on the words' line: the head's gap before it plus its own margin, which cancels the gap. */
   const gap = parseFloat(of(CHAT, '.tool-head').gap);
   const chev = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .chev');
   const state = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .tool-state:empty');

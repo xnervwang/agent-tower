@@ -121,7 +121,7 @@ test('the stand-in program suggests a nameless update unless a turn says it sugg
 test('the stand-in program sends its questions without permission suggestions, as the real one does', () => {
   const ask = { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [] }, tool_use_id: 'toolu_fake_0003' };
   const given = STAND_IN.withSuggestions(ask);
-  assert.equal('permission_suggestions' in given, false, 'an AskUserQuestion request goes without permission_suggestions');
+  assert.equal('permission_suggestions' in given, false, 'no permission_suggestions field');
   assert.equal(M.grantOffer(given), null, 'so that its question card has no second answer');
   const own = STAND_IN.withSuggestions({ ...ask, permission_suggestions: STAND_IN.UNNAMED });
   assert.equal(own.permission_suggestions, STAND_IN.UNNAMED, 'a turn\'s own list is sent as it is');
