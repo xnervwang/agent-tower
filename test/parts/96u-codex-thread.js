@@ -152,8 +152,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'a notice goes all the same, being no turn Codex\'s panel defers, and the suggestion still stands');
       conv.dismissNudge();
       eq(conv.holdsAutomaticTurns(), false, 'once the suggestion is answered they go on');
-      for (let k = 7; k <= 9; k++) await ask(k, false);
-      eq(conv.holdsAutomaticTurns(), false, 'and it is not suggested again');
+      for (let k = 7; k <= 8; k++) await ask(k, false);
+      eq([nudges().length, conv.holdsAutomaticTurns()], [1, false], 'and two more approvals suggest nothing');
+      await ask(9, false);
+      eq([nudges().length, conv.holdsAutomaticTurns()], [2, true], 'the third after it suggests Approve for me again, as Codex\'s panel does, and the turns nobody asked for wait again');
       conv.dispose();
     } finally { await engine.dispose(); }
   });

@@ -7,8 +7,8 @@
  * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
  * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
  * for the tool, a server's own form still a question, a server asking to open a page as an Action required card, the suggestion of Approve for me after the third approval by
- * hand in Codex's default mode and none in its Read only or granular mode, a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has
- * to answer answered when its time is up.
+ * hand in Codex's default mode and none in its Read only or granular mode, again after three more once it is answered or withdrawn and never after Keep manual approvals,
+ * a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has to answer answered when its time is up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -137,7 +137,43 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
       }
       await more;
-      eq(nudges().length, 0, 'once in a conversation');
+      eq(nudges().length, 0, 'none more while it stands, as Codex\'s panel counts no approval while its card is up');
+      conv.dispose();
+    }));
+
+    await section('the suggestion of Approve for me again once answered or withdrawn, and never after Keep manual approvals', () => inMode('auto', async (eng) => {
+      const conv = await eng.createSession('/w');
+      await conv._picksRead();
+      const evs = watch(conv);
+      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
+      const asks = () => evs.filter((e) => e.type === 'permission');
+      /* A turn of three requests to run a command, each allowed once by hand as it shows: how many suggestions it
+         brought, none of them before the third approval. */
+      const three = async (what) => {
+        const from = asks().length;
+        const had = nudges().length;
+        const end = conv.send('three');
+        for (let i = 1; i <= 3; i++) {
+          await until(() => asks().length >= from + i);
+          if (i === 3) eq(nudges().length, had, `${what}: no suggestion after two approvals`);
+          conv.respondPermission(asks()[from + i - 1].requestId, 'allowOnce');
+        }
+        await end;
+        return nudges().length - had;
+      };
+      eq(await three('at first'), 1, 'three approvals by hand in Codex\'s default mode suggest Approve for me');
+      conv.dismissNudge();
+      eq(await three('once answered'), 1, 'once the suggestion is answered, the count starts again, and three more approvals suggest Approve for me again, as Codex\'s panel does');
+      eq(new Set(nudges().map((e) => e.id)).size, 2, 'each suggestion has a row of its own, which the page draws as a card of its own');
+      /* Codex's app-server exits while the suggestion stands: the next message goes on in a new one. */
+      const pid = conv._server.pid;
+      process.kill(pid);
+      await until(() => conv._server.exited);
+      eq(await three('in a new app-server'), 1, 'a suggestion that stands is withdrawn when the conversation goes on in a new app-server, as Codex\'s panel withdraws it when its connection changes, and the count starts again');
+      eq(conv._server.pid !== pid, true, 'those approvals were given in the new app-server');
+      conv.dismissNudge(true);
+      eq([await three('after Keep manual approvals'), await three('after Keep manual approvals, again')], [0, 0],
+        'after Keep manual approvals no approval counts, and none suggests Approve for me again');
       conv.dispose();
     }));
 

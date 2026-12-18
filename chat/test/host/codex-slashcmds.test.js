@@ -137,15 +137,21 @@ test('a conversation that keeps its own memories switches gives them to the box,
 });
 
 test('the suggestion of Approve for me answered, or turned off, lets the engine start its own turns again', async () => {
-  let dismissed = 0;
+  const kept = [];
   const listeners = [];
-  const h = make({ conv: { dismissNudge: () => { dismissed++; }, on: (fn) => { listeners.push(fn); return () => {}; } } });
+  const memo = memoOf();
+  const h = make({ memo, conv: { dismissNudge: (keep) => { kept.push(keep); }, on: (fn) => { listeners.push(fn); return () => {}; } } });
+  assert.deepEqual(kept, [], 'nothing is said to a conversation while Keep manual approvals was never chosen');
   h.part.onMessage({ type: 'codexNudgeDismiss' });
   h.part.onMessage({ type: 'codexNudgeOff' });
-  assert.equal(dismissed, 2);
+  assert.deepEqual(kept, [false, true], 'Approve for me lets the conversation count for the next suggestion; Keep manual approvals ends its counting');
   await settle();
   listeners.forEach((fn) => fn({ type: 'other', kind: 'autoReviewNudge', id: 'n1' }));
-  assert.equal(dismissed, 3, 'a suggestion that comes once it is off holds nothing back');
+  assert.deepEqual(kept, [false, true, true], 'a suggestion that comes once it is off holds nothing back and ends the counting');
+  assert.deepEqual(h.last('codexNudge'), { type: 'codexNudge', off: true }, 'and its page draws no card for it');
+  const later = [];
+  make({ memo, conv: { id: 'another', dismissNudge: (keep) => { later.push(keep); } } });
+  assert.deepEqual(later, [true], 'a conversation opened once Keep manual approvals was chosen counts nothing from the start');
 });
 
 const UPGRADE = { model: 'gpt-test', modelName: 'GPT Test', replacement: { model: 'gpt-next', displayName: 'GPT Next' }, retirementAt: null, hasRetired: false };
