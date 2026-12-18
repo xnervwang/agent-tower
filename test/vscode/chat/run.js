@@ -4972,6 +4972,9 @@ async function main() {
     if (!real && step('replyimg-keys')) await require('./lib/replyimg-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
+    /* A conversation with messages opened from its id, on an OpenCode, a Codex and a Claude Code page: from its first frame
+       the page is not a new conversation's empty page (lib/open-flash.js). */
+    if (!real && step('open-flash')) await require('./lib/open-flash').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, out: OUT });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
        it, as Codex Plus's rail on Codex's page, on the stand-in app-server (lib/cx-jumpbar.js). */
     if (!real && step('cx-jumpbar-rail')) await require('./lib/cx-jumpbar').run({ page, call, check, shot, until, sleep, frameWith });

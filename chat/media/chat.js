@@ -2909,6 +2909,17 @@
     }
   }
   paintWelcome();
+  /* The page of a conversation with messages comes without its empty page (src/ui/chat-panel.js html: #welcome hidden,
+     with data-held), which would otherwise show until the messages are drawn. It stays hidden until the page has drawn
+     what the host sent it first ('reset'); from then on it shows as the log's rows say, as on any page. */
+  let welcomeHeld = !!welcomeEl && welcomeEl.hasAttribute('data-held');
+  function letWelcomeShow() {
+    if (!welcomeHeld) return;
+    welcomeHeld = false;
+    paintWelcome();
+    welcomeEl.removeAttribute('data-held');
+    welcomeEl.hidden = false;
+  }
   /* The second answer on the Claude Code panel when the request names nothing it grants, and always on an OpenCode
      request. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
@@ -16650,6 +16661,8 @@
           showStaged(performance.now() + SLICE_MS);
           scrollEnd();
         }
+        /* The latest rows are in the log by now, so a page that came without its empty page shows none. */
+        letWelcomeShow();
       });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
