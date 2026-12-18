@@ -43,7 +43,7 @@ You don't get a notification when the list archives or deletes conversations. Th
 
 A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
-If you used an extension Agent Tower replaces, Agent Tower can carry its setting for deleting archived conversations over to these settings once; see [Settings from Codex Plus](migrate.md#settings-from-codex-plus).
+If you used an extension Agent Tower replaces, Agent Tower can carry its setting for deleting archived conversations over to these settings once; see [the migration chapter](migrate.md#settings-from-codex-plus).
 
 ### See when a conversation is deleted
 
