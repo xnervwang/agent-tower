@@ -26,6 +26,7 @@ const common = require('./t3-replies-common');
 const { readRow, moved } = require('./claude-subview-first');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+const LOADING = 'Loading models\u2026';
 
 /* In the page: the layout shifts so far, buffered from its start, with the sources in the row or the box. */
 function shiftsOf() {
@@ -53,8 +54,8 @@ function shiftsOf() {
 
 /* In the page, as soon as it is found: reads, on every frame after its layout and before it is painted (a 1px probe off
    the page changes its width on each animation frame, read in its ResizeObserver), how many rows the log holds, the
-   message box's top and the top of each part of the row it shows, and keeps each reading that differs from the one
-   before (window.__openRow.seen). */
+   message box's top, the top of each part of the row it shows, the model button's name and whether the log starts with
+   Show older messages, and keeps each reading that differs from the one before (window.__openRow.seen). */
 function watchOpen() {
   if (window.__openRow) return true;
   const st = window.__openRow = { seen: [], last: '' };
@@ -64,7 +65,10 @@ function watchOpen() {
     if (!log || !box || !tools) return;
     const parts = [...tools.children].filter((e) => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none' && !e.classList.contains('spacer'))
       .map((e) => [name(e), Math.round(e.getBoundingClientRect().top)]);
-    const r = { rows: log.querySelectorAll(':scope > [data-id]').length, box: Math.round(box.getBoundingClientRect().top), parts };
+    const name = document.querySelector('#model .model-name');
+    const older = log.querySelector(':scope > .earlier');
+    const r = { rows: log.querySelectorAll(':scope > [data-id]').length, box: Math.round(box.getBoundingClientRect().top), parts,
+      model: name ? name.textContent : '', older: !!older && !older.hidden };
     const k = JSON.stringify(r);
     if (k === st.last) return;
     st.last = k;
@@ -83,12 +87,15 @@ function watchOpen() {
 }
 
 /* The moves in `seen` (watchOpen's readings) that a reader sees: a part of the row drawn on one line and then on
-   another, and, once the log holds its rows, the message box's top going up or down. */
+   another, the model button back at Loading models… once it named a model, and, once the log holds its rows, the
+   message box's top going up or down. */
 function openMoves(seen) {
   const out = [];
   const lineOf = new Map();
-  let rowsAt = -1, box = null;
+  let rowsAt = -1, box = null, named = '';
   for (const r of seen) {
+    if (r.model && r.model !== LOADING) named = r.model;
+    else if (named && r.model === LOADING) { out.push(`model ${JSON.stringify(named)}->${JSON.stringify(LOADING)} at ${r.at}`); named = ''; }
     for (const [n, top] of r.parts) {
       const was = lineOf.get(n);
       if (was !== undefined && Math.abs(was - top) > 1) out.push(`${n} ${was}->${top} at ${r.at}`);
@@ -137,7 +144,12 @@ async function run(t) {
     try { list = fs.readdirSync(path.join(proj, d)); } catch (_) { continue; }
     for (const f of list) if (f.endsWith('.jsonl')) dirOf.set(f.slice(0, -6), d);
   }
-  const subs = (((man.shapes || {}).subagent || {}).claude || []).filter((id) => dirOf.has(id)).sort((a, b) => (dirOf.get(b) === here) - (dirOf.get(a) === here));
+  const ofShape = (shape) => (((man.shapes || {})[shape] || {}).claude || []).filter((id) => dirOf.has(id)).sort((a, b) => (dirOf.get(b) === here) - (dirOf.get(a) === here));
+  const subs = ofShape('subagent');
+  const bg = ofShape('bg-job');
+  /* The biggest compacted one, whose log starts with Show older messages. */
+  const sizeOf = (id) => { try { return fs.statSync(path.join(proj, dirOf.get(id), `${id}.jsonl`)).size; } catch (_) { return 0; } };
+  const long = ofShape('compacted').sort((a, b) => sizeOf(b) - sizeOf(a))[0] || '';
   if (!check(subs.length > 0, 'claude-corpus-row: the corpus has Claude Code conversations with subagents', { shapes: Object.keys(man.shapes || {}) })) return;
   const c = await common.open(t, 'corpus-row');
   if (!c) return;
@@ -169,8 +181,12 @@ async function run(t) {
   };
   try {
     await installAll();
-    const id = subs[0];
-    for (const want of [393, 0]) {
+    const SUB = 'the conversation with subagents', BG = 'the conversation with a background task', LONG = 'the longest compacted conversation';
+    const opens = [{ id: subs[0], what: SUB, want: 393 }, ...(bg[0] ? [{ id: bg[0], what: BG, want: 393 }] : []), { id: subs[0], what: SUB, want: 0, filter: true },
+      ...(long ? [{ id: long, what: LONG, want: 0, watchOnly: true }] : [])];
+    check(!!bg[0], 'claude-corpus-row: the corpus has Claude Code conversations with a background task', { shapes: Object.keys(man.shapes || {}) });
+    for (const o of opens) {
+      const { id, want } = o;
       await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat" && x.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(t); return true;', id).catch(() => {});
       if (want) await layout(area > 0 ? Math.min(0.85, Math.max(0.1, want / area)) : 0.35); else await single();
       await groupsSettled();
@@ -183,7 +199,7 @@ async function run(t) {
       if (f) await f.evaluate(watchOpen).catch(() => {});
       on = false;
       await spin;
-      const label = `claude-corpus-row, the conversation with subagents ${want ? `${want}px wide` : 'as wide as the editor area'}`;
+      const label = `claude-corpus-row, ${o.what} ${want ? `${want}px wide` : 'as wide as the editor area'}`;
       if (!check(!!f, `${label}: its page opens`, await tabs())) continue;
       await sleep(2500);
       const shifts = (await f.evaluate(shiftsOf).catch(() => null)) || [];
@@ -195,6 +211,12 @@ async function run(t) {
       const seen = (await f.evaluate(() => (window.__openRow || {}).seen || []).catch(() => [])) || [];
       const moves = openMoves(seen);
       console.log(`  note  ${label}: frame by frame from ${seen.length ? seen[0].at : '-'} ms, ${JSON.stringify(seen.slice(0, 16))}`);
+      if (o.watchOnly) {
+        /* Read, not judged: the shared opening's (Show older messages after the rows, the page's message gate). */
+        const rowsAt = (seen.find((r) => r.rows > 0) || {}).at, olderAt = (seen.find((r) => r.older) || {}).at;
+        console.log(`  note  ${label}: the rows first in the log at ${rowsAt} ms, Show older messages at ${olderAt} ms; moves ${JSON.stringify(moves)}`);
+        continue;
+      }
       check(seen.length > 0 && !moves.length, `${label}: as it opens no part of the row goes from one line to another and, once the log holds its rows, the message box's top stays (${moves.join(', ') || 'none'})`, { moves, seen: seen.slice(0, 40) });
       check(!vertical.length, `${label}: no layout shift in the row or the box goes up or down as it opens (${vertical.map((s) => `${s.node} ${s.from[1]}->${s.to[1]} at ${s.at}`).join(', ') || 'none'})`, vertical);
       await settled(f);
@@ -207,7 +229,7 @@ async function run(t) {
       }).catch(() => null);
       if (placed && placed.agents) check(placed.before === 'background', `${label}: the agent map's pill is the last of the left-hand parts, next to the spacer`, placed);
       if (placed && placed.filter) check(placed.after === 'subBtn', `${label}: the filter's pill is the first of the right-hand ones`, placed);
-      if (want === 393 || !placed || !placed.filter) continue;
+      if (!o.filter || !placed || !placed.filter) continue;
       /* The filter on a subagent, as the corpus names it, and back to All. */
       const first = await f.evaluate(readRow).catch(() => null);
       await f.click('#subBtn').catch(() => {});
