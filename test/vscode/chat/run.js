@@ -5160,6 +5160,9 @@ async function main() {
     /* An image pasted into the message box opens larger from its thumbnail on each agent's page, Esc gives the focus back
        to the box with the image still in it, and its × opens nothing (lib/composer-image-view.js). */
     if (!real && step('composer-image-view')) await require('./lib/composer-image-view').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A failed command's row folded on each agent's page: Copy command, the arrow and the exit code's pill apart, open too
+       (lib/failed-row-fold.js). */
+    if (!real && step('failed-row-fold')) await require('./lib/failed-row-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
     /* A conversation with messages opened from its id, on an OpenCode, a Codex and a Claude Code page: from its first frame
