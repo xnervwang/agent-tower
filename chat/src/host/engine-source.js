@@ -449,6 +449,10 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.activity = 'stopped';
     out.running = false;
   }
+  /* Its engine has not read when its last turn ended and its last reply landed yet (Codex's, src/engines/codex/
+     session-list.js): nothing unread is counted until it has. One that runs, waits or has work running, as Codex's own
+     list, its marks or this window says, keeps the dot that shows it. */
+  if (row.detail === false && !here && !host && out.activity === 'stopped') out.detail = false;
   return out;
 }
 

@@ -162,6 +162,7 @@ const NEEDS = {
   'claude-row-diff': [],
   'page-font': [],
   'composer-look': [],
+  'agent-colors': [],
   'claude-command-room': [],
   'code-block-ink': [],
   'claude-row-look': [],
@@ -541,6 +542,7 @@ const NEEDS = {
   'corpus-closed-carry': ['corpus-switch'],
   'corpus-switch-shells': [],
   'shells-upgrade': [],
+  'corpus-cx-list': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

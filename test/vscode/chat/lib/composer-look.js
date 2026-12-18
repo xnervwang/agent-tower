@@ -13,8 +13,8 @@
  *
  *   the ground      the page's raised surface: the page's ground .05 lighter and at least .195 in a dark theme, white
  *                   40% into it in a light one, the page's own in high contrast
- *   the edge        1px of the strong hairline (the text colour 19% over the ground), the contrast border in high
- *                   contrast; while the focus is in the box, the mode's colour: Claude's orange on a Claude Code page
+ *   the edge        1px of the page's mark 30% into the ground, the contrast border in high contrast; while the
+ *                   focus is in the box, the mode's colour: Claude's orange on a Claude Code page
  *                   (its clay in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme),
  *                   the green of the extension icon on a Codex page (its deep green in a light theme), the theme's
  *                   accent in high contrast, which also rings the focused box 2px
@@ -47,11 +47,14 @@ const LOOK_WIDTH = 392;
 const LOOK_SLACK = 4;
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 /* Claude's orange and its clay, as the panel writes them (--app-claude-orange, --app-claude-clay-button-orange). */
-const ORANGE = [217, 119, 87];
-const CLAY = [198, 97, 63];
+/* A Claude Code page's orange, the extension icon's, and its deeper orange in a light theme; in high contrast its ring
+   is still drawn in Claude's own orange (claude-composer-footer.css). */
+const ORANGE = [255, 138, 91];
+const CLAY = [195, 84, 34];
+const CLAUDE_HC_RING = [217, 119, 87];
 /* OpenCode's blue, the bottom right block of Agent Tower's mark, and the deeper blue a light theme takes. */
 const OC_BLUE = [90, 169, 255];
-const OC_DEEP = [63, 148, 237];
+const OC_DEEP = [42, 120, 204];
 /* A Codex page's green, the lower left block of Agent Tower's mark, and the deep green a light theme takes. */
 const CX_GREEN = [61, 214, 140];
 const CX_DEEP = [20, 127, 78];
@@ -168,7 +171,9 @@ function boxWant(v, which, agent, mode = 'default') {
   const hairline = which === 'hc' ? v.contrast : mix(primary, 0.19, raised);
   const brand = which !== 'hc' && brandOf(agent, which) || accent;
   const focus = mode === 'accept' ? (which === 'hc' ? accent : primary) : mode === 'plan' ? accent : brand;
-  const rest = mode === 'plan' && which !== 'hc' ? mix(accent, 0.3, raised) : hairline;
+  /* At rest the page's mark 30% into the raised surface, the accent's in plan mode; the contrast border in high
+     contrast. */
+  const rest = which === 'hc' ? hairline : mix(mode === 'plan' ? accent : brandOf(agent, which), 0.3, raised);
   return { raised, rest, focus };
 }
 /*
@@ -180,7 +185,7 @@ function ringWant(v, r, which, agent) {
   /* The faint light that lifts a middling dark page: white at an alpha from the page's lightness. */
   const L = oklab(r.page)[0];
   const lift = clamp(0, (L - 0.245) * 8, 0.3) * clamp(0, (0.6 - L) * 20, 1);
-  const brand = brandOf(agent, which) || accent;
+  const brand = which === 'hc' && agent === 'claude' ? CLAUDE_HC_RING : brandOf(agent, which) || accent;
   /* Half the brand into the light, as sRGB mixes a colour with a see-through one, made opaque. */
   const mark = which === 'hc' ? brand : brand.map((c) => Math.round((0.5 * c + 0.5 * lift * 255) / (0.5 + 0.5 * lift)));
   return which === 'hc' ? { track: v.contrast, alpha: 255, trackWidth: '0.75px', fill: mark } : { track: primary, alpha: Math.round(0.16 * 255), trackWidth: '1.75px', fill: mark };
@@ -328,7 +333,7 @@ async function run(t) {
         const rest = await read(false);
         const restWant = rest && boxWant(rest, which, agent);
         check(!!rest && !boxOff(rest, restWant, which, false).length,
-          `composer look, ${where}, ${rest ? rest.vw : '?'} pixels wide: the box at rest is the page's raised surface edged with the strong hairline, 12px corners, no shadow`,
+          `composer look, ${where}, ${rest ? rest.vw : '?'} pixels wide: the box at rest is the page's raised surface edged with the page's mark 30% into it (the contrast border in high contrast), 12px corners, no shadow`,
           { off: rest ? boxOff(rest, restWant, which, false) : null, seen: rest, want: restWant });
         const focused = await read(true);
         const focusWant = focused && boxWant(focused, which, agent);
@@ -373,7 +378,7 @@ async function run(t) {
         /* The pictures: each page in each theme with the focus in the box; on a Claude Code page in Dark Modern the box
            at rest and in plan mode too. */
         const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge`
-          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? 'medium blue (#3f94ed)' : 'light sky blue (#5aa9ff)'} edge`
+          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? 'medium blue (#2a78cc)' : 'light sky blue (#5aa9ff)'} edge`
           : agent === 'codex' && which !== 'hc' ? `a thin ${which === 'light' ? 'deep green (#147f4e)' : 'bright mint green (#3dd68c)'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
         const ground = which === 'hc' ? 'black like the page, with' : which === 'light' ? 'white like the page, with' : 'a dark grey a little lighter than the page, with';
         await f.evaluate(readBox, { focus: true }).catch(() => null);

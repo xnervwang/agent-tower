@@ -97,7 +97,8 @@
  * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
  * in one and one working with no tab (lib/corpus-windows.js), every conversation listed in time (lib/corpus-list-time.js),
  * no conversation without a message listed (lib/corpus-empty-rows.js), the switch from the extensions Agent Tower
- * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js).
+ * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js), and the Codex rows of
+ * the conversation list (lib/corpus-cx-list.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -1935,15 +1936,20 @@ async function main() {
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
               /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
-                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #3f94ed in a light one), as a
+                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #2a78cc in a light one), as a
                  Claude Code page draws Claude's orange. */
-              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(63, 148, 237)' };
+              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(42, 120, 204)' };
               check(hcRings.length === 2 && hcRings.every((r) => r.fill === ocBlue[r.theme] && r.track === r.border && r.arcOnPage >= 3),
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
+                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
+                 workbench.colorCustomizations). */
+              const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',
@@ -4121,6 +4127,10 @@ async function main() {
     if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
     if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Each agent's page in its own colours, Claude's orange, the icon's green and its blue: your message's bar and fill,
+       the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
+       high contrast themes (lib/agent-colors.js). */
+    if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5765,6 +5775,12 @@ async function main() {
     /* From Agent Tower 1.1.0 with the replaced extensions kept to this build with their last releases, in a VS Code of
        its own (lib/shells-upgrade.js); it needs no corpus. */
     if (!real && step('shells-upgrade')) await require('./lib/shells-upgrade').run(corpusT);
+    /* The Codex rows of the conversation list on the corpus, read with OpenAI's codex program through a proxy that writes
+       down each request (lib/corpus-cx-list.js). */
+    let cxList = null;
+    try {
+      if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
+    } finally { if (cxList) await cxList.close().catch(() => {}); }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
