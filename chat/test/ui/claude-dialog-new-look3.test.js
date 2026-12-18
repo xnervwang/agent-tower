@@ -107,7 +107,7 @@ test('Memory: a row\'s chevron 6px from its edge and 4px after its words, the sw
   assert.deepEqual([knob.width, knob.height], ['14px', '14px']);
 });
 
-test('Add hook in Hooks\' title bar is drawn by the rules of Add server', () => {
+test('Add hook in the Hooks title bar shares the rules of Add server', () => {
   const b = rule(`${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add`);
   assert.equal(b.padding, '3px 6px 3px 3px');
   assert.equal(rule(`${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot`)['margin-right'], '2px');

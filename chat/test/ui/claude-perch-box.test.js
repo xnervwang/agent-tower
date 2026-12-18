@@ -173,7 +173,7 @@ test('it does not fall asleep while the page is not focused, and a click on it g
   pg.focus(true);
   pg.fire('focus');
   c.run(60000 + 1);
-  assert.equal(p.now().seq, 'sleep', 'once focused, the minute runs');
+  assert.equal(p.now().seq, 'sleep', 'once the page is focused, the minute runs and it falls asleep');
   pg.focus(false);
   pg.fire('blur');
   const at = p.now().at;

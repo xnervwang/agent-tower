@@ -282,14 +282,14 @@ test('in the Output styles menu Down, Up, Home and End light a row from the mess
   const p = openStyles();
   let ev = p.key('ArrowDown');
   assert.deepEqual(p.lit(), ['Explanatory']);
-  assert.equal(ev.defaultPrevented && ev.stopped, true, 'the message box and the page never have the key');
+  assert.equal(ev.defaultPrevented && ev.stopped, true, 'the key reaches neither the message box nor the page');
   assert.equal(p.input.getAttribute('aria-activedescendant'), p.rows()[1].id);
   p.key('ArrowUp');
   p.key('ArrowUp');
   assert.deepEqual(p.lit(), ['Build a custom style'], 'Up from the first lights Build a custom style');
   assert.equal(p.input.getAttribute('aria-activedescendant'), 'cl-style-list-build');
   p.key('ArrowDown');
-  assert.deepEqual(p.lit(), ['Default'], 'and Down from it the first style');
+  assert.deepEqual(p.lit(), ['Default'], 'and Down from it lights the first style');
   p.key('End');
   assert.deepEqual(p.lit(), ['Build a custom style']);
   p.key('Home');

@@ -83,5 +83,5 @@ test('a painter marks a row with the characters it is given, else with its own',
   CD.painter(null, 'a.py', doc)([{ k: '-', t: 'x = 1' }, { k: '+', t: 'x = 2' }])(1, span);
   CD.painter(null, 'a.py', doc)([{ k: '-', t: 'x = 1' }, { k: '+', t: 'x = 2' }])(1, span, undefined, [[0, 1]]);
   CD.painter(null, 'a.py', doc)([{ k: '-', t: 'x = 1' }, { k: '+', t: 'x = 2' }])(1, span, undefined, []);
-  assert.deepEqual(seen, ['x = <ins>2', '<ins>x = 2'], 'its own marks, then those given; none given marks nothing and leaves the span');
+  assert.deepEqual(seen, ['x = <ins>2', '<ins>x = 2'], 'its own marks, then the ones passed in; an empty list marks nothing and leaves the span alone');
 });
