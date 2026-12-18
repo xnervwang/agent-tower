@@ -608,6 +608,30 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
     "what the browser brings into view lands under the room of the pin last shown, written only when it changes");
 });
 
+test('your message is pinned only where the log shows room for the pin and for its turn under it, as the Claude Code panel decides, on every agent\'s page', () => {
+  /* In 13px type, 4.5 lines and 50px more of the room are kept for the turn: a two-line pin 55px tall, which reaches
+     20px past its own height, needs 184px of log above the message box. */
+  assert.equal(P.pinHasRoom(55, 184, 13), true, 'a two-line pin over a log 184px tall above the box');
+  assert.equal(P.pinHasRoom(55, 183, 13), false, 'a pixel less');
+  assert.equal(P.pinHasRoom(55, 160, 13), false, 'a narrow sidebar whose message box leaves its log 160px: no pin over most of the turn');
+  assert.equal(P.pinHasRoom(36, 165, 13), true, 'a one-line pin needs less');
+  assert.equal(P.pinHasRoom(55, 184, 20), false, 'larger type keeps more of the room for the turn');
+  assert.equal(P.pinHasRoom(55, 0, 13), false);
+  const pin = /function updatePin\(\) \{([\s\S]*?)\n  \}\n  log\.addEventListener\('scroll', schedulePin/.exec(PAGE)[1];
+  assert.match(pin, /const closed = open && pinClosed\.id === e\.item\.id \? pinClosed\.h : pinEl\.getBoundingClientRect\(\)\.height;\s*if \(!open\) pinClosed = \{ id: e\.item\.id, h: closed \};/,
+    'an opened pin is judged by the height it had closed, so that opening it does not take its message away');
+  assert.match(pin, /if \(!pinEl\.matches\(':hover, :focus-within'\) && !P\.pinHasRoom\(closed, pinRoom\(\), parseFloat\(getComputedStyle\(log\)\.fontSize\) \|\| 13\)\) \{\s*pinEl\.hidden = true; pinnedId = ''; pinOpen = false;\s*if \(!codex && log\.style\.scrollPaddingTop\) log\.style\.scrollPaddingTop = '';\s*return;\s*\}/,
+    'with no room the pin is hidden, on every agent\'s page, unless the pointer or the focus is on it; nothing is kept clear of it at the top');
+  assert.ok(pin.indexOf('P.pinHasRoom(') > pin.indexOf("place = P.pinPlace(rects, height, pinTop, below);") && pin.indexOf('P.pinHasRoom(') < pin.indexOf('if (!codex) {\n      const room'),
+    'once the message to pin is known and before the room for it is kept at the top');
+  const room = /function pinRoom\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(room, /if \(dock\.querySelector\(':scope > \.question:not\(\.settled\)'\) && bottom\.offsetHeight > window\.innerHeight \/ 2\) return 0;/,
+    'none while a question waits in a bottom bar more than half the page tall');
+  assert.match(room, /Math\.min\(l\.bottom, bottom\.getBoundingClientRect\(\)\.top\)/, 'the log above the bottom bar, which floats over its foot');
+  assert.match(PAGE, /pinEl\.addEventListener\('pointerleave', schedulePin\);\n\s*pinEl\.addEventListener\('focusout', schedulePin\);/, 'a pin kept under the pointer or the focus is placed again once they leave');
+  assert.match(PAGE, /sized\.observe\(log\);\n\s*sized\.observe\(bottom\);/, 'and again when the log or the bottom bar changes size');
+});
+
 test('the pin of a Claude Code or OpenCode page is placed again when its rows are laid out again with no scroll', () => {
   /* A theme or a font of VS Code's changes the rows' heights with no scroll and no change of the log's size: the pin
      would go on showing the message it showed, whose turn is no longer the one under it. */

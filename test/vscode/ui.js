@@ -7033,7 +7033,18 @@ exports.handle = (method, p, fake) => {
       const readThere = id && await cxRowWait(id, (r) => !r.unread && !r.envelope, 6000);
       check(!!readThere, 'and its reply, shown in the chat sidebar the message was sent from, is read: no envelope on its row', readThere || await cxRow(id));
       check(!!listed && !(await cxRows()).some((r) => r.id === standby), 'and the session list now has its row, and none for the page it took over', { listed, standby });
-      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation: the message Reply from the sidebar at the top of its log (kept there while the log scrolls) and, under it, the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below. The Conversations side bar at the left has a row Reply from the sidebar with the white Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
+      /* The message box of a narrow sidebar leaves its log little room: a message is pinned over it only where it leaves
+         room for its turn, as the Claude Code panel pins one (chat.js pinHasRoom), not over most of the plan. */
+      const pinRoom = () => cxPage('side', '', 5000).then((p) => p && p.evaluate(() => {
+        const log = document.getElementById('log'), pin = document.getElementById('pinned'), bar = document.getElementById('bottom');
+        const l = log.getBoundingClientRect();
+        return { room: Math.min(l.bottom, bar.getBoundingClientRect().top) - l.top, font: parseFloat(getComputedStyle(log).fontSize) || 13,
+          pin: pin && !pin.hidden ? pin.getBoundingClientRect().height : null };
+      })).catch(() => null);
+      const leaves = (x) => !!x && (x.pin === null || x.room - x.pin - 20 >= 4.5 * x.font + 50);
+      const roomy = await until(async () => { const x = await pinRoom(); return leaves(x) ? x : null; }, 3000, 300) || await pinRoom();
+      check(leaves(roomy), 'a message is pinned over the sidebar\'s log only where it leaves room for its turn', roomy);
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below; the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with the white Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
 

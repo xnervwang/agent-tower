@@ -794,6 +794,16 @@
     return up < top + room ? { index: at, up } : null;
   }
 
+  /* Whether your message has the room to be pinned, as the Claude Code panel's new look decides it on every agent's page:
+     the pin's reach, its height closed and PIN_REACH more, is at most the room the log shows above the message box less
+     PIN_ROOM_LINES lines of the log's type and PIN_ROOM_PX more. With less, in a short window or over a tall message box,
+     the message is not pinned and scrolls away with its turn, as the panel's does, rather than covering most of what
+     shows of that turn. */
+  const PIN_REACH = 20, PIN_ROOM_LINES = 4.5, PIN_ROOM_PX = 50;
+  function pinHasRoom(closed, room, font) {
+    return closed + PIN_REACH <= room - PIN_ROOM_LINES * font - PIN_ROOM_PX;
+  }
+
   /* The note a supervisor puts after each sentence it adds itself, such as "(the supervisor's arrangement)", in
      English or Chinese. */
   const OWN_MARK = /[（(][ \t]*(?:主管的安排|主管查到的|(?:the )?supervisor['’]s (?:arrangement|finding)s?|what the supervisor found|found by the supervisor)[ \t]*[）)]/gi;
@@ -2851,7 +2861,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -11206,7 +11216,18 @@
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
+  /* The height the pin had closed for the message it showed last, which an opened pin keeps for P.pinHasRoom(): opening
+     it does not take its message away. */
+  let pinClosed = { id: '', h: 0 };
   const PIN_TURN_ROOM = 24;
+  /* The room the log shows above the bottom bar, which floats over the log's foot (floatH); none while a question waits
+     in the bar and the bar is more than half the page tall, where the Claude Code panel pins no message. */
+  function pinRoom() {
+    const l = log.getBoundingClientRect();
+    if (dock.querySelector(':scope > .question:not(.settled)') && bottom.offsetHeight > window.innerHeight / 2) return 0;
+    const foot = bottom.getClientRects().length ? Math.min(l.bottom, bottom.getBoundingClientRect().top) : l.bottom;
+    return Math.max(0, foot - l.top);
+  }
   function schedulePin() {
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
@@ -11279,6 +11300,16 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
+    /* Where the log has no room for it the message is not pinned, unless the pointer or the keyboard's focus is on the pin,
+       which then stays, as the Claude Code panel keeps its pinned message; nothing is then kept clear of it at the top. */
+    const open = pinEl.classList.contains('open');
+    const closed = open && pinClosed.id === e.item.id ? pinClosed.h : pinEl.getBoundingClientRect().height;
+    if (!open) pinClosed = { id: e.item.id, h: closed };
+    if (!pinEl.matches(':hover, :focus-within') && !P.pinHasRoom(closed, pinRoom(), parseFloat(getComputedStyle(log).fontSize) || 13)) {
+      pinEl.hidden = true; pinnedId = ''; pinOpen = false;
+      if (!codex && log.style.scrollPaddingTop) log.style.scrollPaddingTop = '';
+      return;
+    }
     /* On a Claude Code or OpenCode page, what the browser brings into view in the log (the focus moving, a script's
        scrollIntoView) lands under the room of the pin last shown, as it lands above the bottom bar (floatH), so that
        the pin covers none of it. */
@@ -11299,6 +11330,9 @@
     pinMore.setAttribute('aria-expanded', pinOpen ? 'true' : 'false');
   }
   log.addEventListener('scroll', schedulePin, { passive: true });
+  /* A pin kept while the pointer or the focus was on it is placed again once they leave it (P.pinHasRoom()). */
+  pinEl.addEventListener('pointerleave', schedulePin);
+  pinEl.addEventListener('focusout', schedulePin);
   pinEl.addEventListener('click', () => jumpTo(nodes.get(pinnedId)));
   pinEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpTo(nodes.get(pinnedId)); } });
   /* Scrolls the log, and only the log, so that `el` is at its top (`at` px below it, 8 by default) or, with `center`,

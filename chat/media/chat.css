@@ -9786,12 +9786,16 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after {
   top: calc(100% + 1px);
 }
 /* Your pinned message's time at the start of its first line, the words wrapping under it;
-   chat.js puts it in the words' data-time. */
+   chat.js puts it in the words' data-time. The time is a box of its own, as your message's time is in the log
+   (.msg.user .meta), so that where it and the first word do not fit on one line the words start on the next line,
+   whole, rather than with their first word cut after a letter or two; with no time there is no box, which would leave
+   the first line empty above a word too long for it. */
 body #pinned:not(.peer) > .time {
   display: none;
 }
 body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   content: attr(data-time);
+  display: inline-block;
   margin-right: 6px;
   font-family: var(--mono);
   font-size: var(--at-stamp-size);
@@ -9800,6 +9804,9 @@ body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   /* On the words' line height its smaller font would make the first line taller than the others where the two fonts
      sit differently on the baseline, as Consolas beside Segoe UI does. */
   line-height: 1;
+}
+body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text[data-time=""]::before {
+  display: inline;
 }
 /* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
    thinking rows have their times, the other rows none. */
