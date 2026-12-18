@@ -211,7 +211,7 @@ async function run(t) {
     for (const [name, id, kind, hc] of THEMES.filter((x) => x[3])) {
       if (!check(!!(await follow(id, kind, hc)), `the OpenCode page follows ${id}`, await oc.evaluate(() => document.body.className))) continue;
       const look = name === 'hc' ? () => shot('claude-hc-box-ring-04-opencode-high-contrast', { features: ['claude-hc-box-ring'], part: EDITOR,
-        expect: `An OpenCode chat tab in Default High Contrast on a black page, its request card to edit sum.js with the answers "1 Yes", "2 Yes, and don't ask again" and "3 No", each framed by a thin light blue line, and under them a fourth row whose box holds "${WORDS}", framed by an orange ring as thick as two of those lines, the box's own edge orange too. Not: a light blue line inside the orange ring, or no box under Deny.` }) : null;
+        expect: `An OpenCode chat tab in Default High Contrast on a black page, its request card to edit sum.js with the answers "1 Allow once", "2 Allow in this project" and "3 Deny", each framed by a thin light blue line, and under them a fourth row whose box holds "${WORDS}", framed by an orange ring as thick as two of those lines, the box's own edge orange too. Not: a light blue line inside the orange ring, or no box under Deny.` }) : null;
       await box(`OpenCode ${name}`, hc, 'the box for other words', DENY, () => ocBox.click(), (w) => oc.fill(DENY_INPUT, w), look);
     }
     await fr.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });

@@ -260,7 +260,7 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
   }
   assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}/, 'the box\'s Esc');
   assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
-    "a Claude Code or OpenCode card's No says Esc");
+    "a Claude Code card's No and an OpenCode card's Deny say Esc");
 });
 
 test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and words, the room they take, its light, and "Esc to cancel"', () => {
