@@ -2,8 +2,8 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* Styles for the session list (src/page/session-list-page.js). Sizes follow Codex Plus's list, which follows Claude
-   Code's: 28 px rows with 6 px corners, 26 px section headers, capitals for section labels. Each section header has a
+/* Styles for the session list (src/page/session-list-page.js). Sizes follow Claude Code's session
+   list: 28 px rows with 6 px corners, 26 px section headers, capitals for section labels. Each section header has a
    band of the theme's section header colour with a line above and below, to set the sections apart at a glance. Colours
    come from VS Code theme variables, except the four status dots, which keep fixed colours so that they look the same
    in every theme, and the blue of a conversation open in this window (--sl-here): one shade for each kind of theme.

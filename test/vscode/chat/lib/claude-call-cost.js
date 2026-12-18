@@ -6,7 +6,7 @@
 /*
  * The cost on the time line of a Claude Code page's Edit and Write rows, for test/vscode/chat/run.js, on the stand-in
  * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-cost.js and the profile of the same name,
- * which runs on Amazon Bedrock and answers get_usage), as Claude Code Plus writes it on the line over each call: the
+ * which runs on Amazon Bedrock and answers get_usage), written on the line over each call: the
  * conversation's cost so far while the call's reply is the newest (src/engines/claude/conversation.js readCost(),
  * chat/src/ui/view-model.js newestCalls()):
  *   the Edit that waits      its line has no cost: no answer has asked for the count yet
@@ -171,7 +171,7 @@ async function run(t) {
     check(/cost \$0\.049/.test(after.reply || ''), 'the reply\'s line has the turn\'s whole cost, "cost $0.049"', after.reply);
     /* The share of the context shows once the turn's result has given the window. */
     const order = after.edit && after.edit.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)).map((p) => p.cls.replace(/^fig /, ''));
-    check(!!order && order.join(' ') === 'contextShare cost modelName', 'the Edit\'s cost goes between the share of the context and the model, as Claude Code Plus writes them', order);
+    check(!!order && order.join(' ') === 'contextShare cost modelName', 'the Edit\'s cost goes between the share of the context and the model', order);
 
     /* The Edit's line: wrapped between its figures, each one whole, each line from the line's left, nothing past the
        row; the cost drawn as the parts beside it. */
@@ -186,12 +186,12 @@ async function run(t) {
       }
       const figs = v ? v.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)) : [];
       const cost = figs.find((p) => /\bcost\b/.test(p.cls));
-      check(!!v && lines.length >= 2, `${where}: the Edit's time line wraps onto ${lines.length} lines, as Claude Code Plus wraps it at this width`,
+      check(!!v && lines.length >= 2, `${where}: the Edit's time line wraps onto ${lines.length} lines at this width`,
         v && { text: v.text, lines: lines.map((l) => l.boxes.sort((x, y) => x.left - y.left).map((b) => b.text).join('')), height: v.height });
       check(figs.length === 3 && figs.every((p) => p.boxes.length === 1), `${where}: each figure stays whole on one line`, figs.map((p) => ({ text: p.text, boxes: p.boxes })));
       const starts = lines.slice(1).map((l) => l.boxes.slice().sort((x, y) => x.left - y.left)[0]);
       check(starts.every((s) => s && Math.abs(s.left) <= NEAR), `${where}: each wrapped line begins at the line's left`, starts);
-      /* Claude Code Plus keeps each "·" at the end of the line before, so no wrapped line begins with one. */
+      /* Each "·" stays at the end of the line before, so no wrapped line begins with one. */
       check(starts.every((s) => s && !/sep/.test(s.cls) && !/^\s*\u00b7/.test(s.text)), `${where}: no wrapped line begins with the "·" between two figures`,
         lines.map((l) => l.boxes.slice().sort((x, y) => x.left - y.left).map((b) => b.text).join('')));
       const right = v ? Math.max(...v.parts.flatMap((p) => p.boxes.map((b) => b.right))) : Infinity;

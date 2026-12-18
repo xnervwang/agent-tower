@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Stop the old process (src/supervisors/process-stop.js), as Claude Code Plus does it: the Supervisor panel offers the
+ * Stop the old process (src/supervisors/process-stop.js): the Supervisor panel offers the
  * button on a conversation two or more processes run, while a chat page offers a way to stop one; the button stops the
  * process whose extension host has no window, else the oldest; the supervisors in a window stop by themselves an idle
  * one whose window is gone while another process has a window; and after a stop the lead is told which process was
@@ -36,8 +36,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'the button stops the process whose extension host has no window, else the one that started first; none with one process');
     eq([ps.windowless(procs[0], windows), ps.windowless(procs[1], windows), ps.windowless({ pid: 9, kind: 'other', host: 0 }, windows)], [true, false, false],
       'a process runs where its window is gone when its extension host has no window entry');
-    /* Processes on copies of the transcript in different folders: only the one on the old copy is old, as Claude Code
-       Plus has it; while no copy is old, no process is offered or stopped by itself. */
+    /* Processes on copies of the transcript in different folders: only the one on the old copy is old;
+       while no copy is old, no process is offered or stopped by itself. */
     {
       const onCopies = (a, b) => [{ ...procs[0], copy: a }, { ...procs[1], copy: b }];
       const row = (list) => [{ key: 'codex:A1', procs: list }];
@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
     const r = await ps.stop('A1', procs[0]);
     eq([r.stopped, r.work.length, calls], [true, 1, [['A1', OLD]]], 'a stop goes to the offered way with the conversation and the process');
-    eq(ps.describe(procs[0], windows), `pid ${OLD}, started 2026-12-01 11:00 UTC, in an extension host whose window is gone`, 'a process as Claude Code Plus describes it');
+    eq(ps.describe(procs[0], windows), `pid ${OLD}, started 2026-12-01 11:00 UTC, in an extension host whose window is gone`, 'a process is described by its pid, its start and where it runs');
     const told = [], sent = [];
     await ps.tellAbout('auto', { key: 'codex:A1', title: 'Port the parser', proc: procs[0], windows, work: r.work,
       leadOf: () => 'codex:S1', tell: (l, t) => told.push([l, t]), send: (k, t) => sent.push([k, t]) });

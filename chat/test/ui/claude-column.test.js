@@ -8,7 +8,7 @@
  * (media/claude-row-look.css): its --chat-margin, max(16px, half of what is left of 1280px), at both sides of the log,
  * the log's scrollbar counted in the right one; the pinned message and the find bar over the same column; an open
  * request as wide as the message box. While the rail can show, the right side keeps at least the rail's room, 35px
- * beside the scrollbar, as Claude Code Plus keeps beside the panel's. The declarations are worked out here for pages of
+ * beside the scrollbar. The declarations are worked out here for pages of
  * the widths the panel was measured at and held against its readings.
  */
 const test = require('node:test');
@@ -77,7 +77,7 @@ const PANEL = {
   1542: { column: [131, 1411], box: [131, 1411] },
   1920: { column: [320, 1600], box: [320, 1600] },
 };
-/* The rail's room beside the scrollbar. Claude Code Plus keeps the same beside the panel's: with its rail on, the panel's
+/* The rail's room beside the scrollbar, as measured on the panel with a rail beside it: the panel's
    column ends 45px from the right of a 463px page, the 10px scrollbar among them. */
 const RAIL_ROOM = 35;
 const PLUS_RAIL = { 463: [16, 418] };
@@ -136,7 +136,7 @@ for (const W of Object.keys(PANEL).map(Number)) {
       assert.deepEqual(v.card, PANEL[W].box, 'an open request still over the message box');
     }
     if (margin >= RAIL_ROOM + 10) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).column, PANEL[W].column, 'the panel\'s own column');
-    if (PLUS_RAIL[W]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).column, PLUS_RAIL[W], 'the column the panel keeps beside Claude Code Plus\'s rail');
+    if (PLUS_RAIL[W]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).column, PLUS_RAIL[W], 'the column the panel keeps beside a rail');
   });
 }
 

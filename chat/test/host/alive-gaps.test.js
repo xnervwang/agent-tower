@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Differences from Codex Plus and Claude Code Plus in what the window reports and refuses for conversations of any agent:
+ * What the window reports and refuses for conversations of any agent:
  * the reason a conversation waits (src/host/session-manager.js) for an MCP server's url request and an approval
  * question that names no tool.
  */
@@ -26,7 +26,7 @@ async function opened() {
   return { manager, conv: made[0] };
 }
 
-test("an MCP server's request to open a page waits for the user to choose, as Codex Plus reports it", async () => {
+test("an MCP server's request to open a page waits for the user to choose", async () => {
   const { manager, conv } = await opened();
   conv.fire({ type: 'permission', requestId: 'r1', request: { url: 'https://example.com/login', tool: 'github', title: 'Action required' } });
   assert.deepEqual(manager.snapshot(A).waitingFor, { kind: 'choice' });
@@ -143,8 +143,8 @@ test("a Codex conversation's message_conversation call made two minutes before i
   assert.equal(await c.madeRequest(A, 'send', 'Run the tests.', { to, at: t, via: 'tool' }), true);
 });
 
-/* ── A supervisor's model change to a Codex conversation: Codex Plus's refusals and notice ── */
-test("a supervisor's model change to a Codex conversation is refused in Codex Plus's words, and its notice is Codex Plus's in Simplified and Traditional Chinese", async () => {
+/* ── A supervisor's model change to a Codex conversation: its refusals and notice ── */
+test("a supervisor's model change to a Codex conversation is refused with its reasons, and its notice is in Simplified and Traditional Chinese", async () => {
   const { createSetModel, noticeText, languageOf } = require('../../src/host/set-model');
   const models = [{ id: 'codex/gpt-5.5', name: 'GPT-5.5' }, { id: 'codex/gpt-5.5-mini', name: 'GPT-5.5 mini' }];
   const conv = { modelName: 'codex/gpt-5.5', options: () => [{ id: 'effort', value: 'medium', values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }] }] };
@@ -161,7 +161,7 @@ test("a supervisor's model change to a Codex conversation is refused in Codex Pl
 });
 
 /* ── The work plan off in Codex (M449, M463, M515): no model change, and the host's Codex source does not supervise ── */
-test("a supervisor's model change to a Codex conversation is refused while the work plan is off, as Codex Plus keeps no model file then", async () => {
+test("a supervisor's model change to a Codex conversation is refused while the work plan is off, as no model file is kept then", async () => {
   const { createSetModel } = require('../../src/host/set-model');
   const brand = require('../../src/brand');
   const kept = [];

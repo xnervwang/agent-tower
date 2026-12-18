@@ -297,7 +297,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const c = conversation(fake);
     const evs = listen(c);
     await withTimeout(c.send('One.'), 5000, 'the message');
-    eq(evs.filter((e) => e.type === 'turnStart').map((e) => e.effort), [undefined], 'when no effort is chosen here a turn names no effort, whatever the program\'s own level, as Claude Code Plus writes none under a reply whose record has none');
+    eq(evs.filter((e) => e.type === 'turnStart').map((e) => e.effort), [undefined], 'when no effort is chosen here a turn names no effort, whatever the program\'s own level');
     eq(C.EFFORT_NAMES.medium, 'Medium', 'the model menu still names the level as Claude Code\'s panel does');
     c.dispose();
   }

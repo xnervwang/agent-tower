@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Checks the shared Python on a turn that a notice from Claude Code Plus or Agent Tower starts in a steward
+ * Checks the shared Python on a turn that a supervisor notice starts in a steward
  * conversation: the injection marks the turn, and the end-of-turn and no-doing reminders keep quiet for it. A notice
  * begins "Supervisor notice" or, from older builds of Claude Code Plus, "Steward notice".
  */
@@ -14,7 +14,7 @@ const path = require('path');
 
 const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
-const NOTICE = 'Supervisor notice from Claude Code Plus, not a message from the user: "Fix the build" is waiting for you.';
+const NOTICE = 'Supervisor notice from Agent Tower, not a message from the user: "Fix the build" is waiting for you.';
 const OLD_NOTICE = 'Steward notice from Claude Code Plus, not a message from the user: "Fix the build" is waiting for you.';
 /* As the chat pages begin the notice they send the lead of an OpenCode conversation (chat/src/host/unwatched.js). */
 const OPENCODE_NOTICE = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'
@@ -22,7 +22,7 @@ const OPENCODE_NOTICE = 'Supervisor notice from Agent Tower, not a message from 
 /* The three lines Claude Code 2.1.322 puts before a message from another session, each with and without the tag. */
 const LEADS = ['Another Claude session sent a message:', 'Another Claude session sent a message while you were working:',
   'A peer session sent a message while you were working:'];
-const TAG = '<cross-session-message from="uds:/run/user/1/cc-socks/9.sock" from-name="claude-code-plus" from-mode="prompting">';
+const TAG = '<cross-session-message from="uds:/run/user/1/cc-socks/9.sock" from-name="release-fix" from-mode="prompting">';
 const DELIVERED = LEADS.flatMap((lead, i) => [[`after lead ${i + 1}`, `${lead}\n${NOTICE}`],
   [`after lead ${i + 1} and the tag`, `${lead}\n${TAG}\n${NOTICE}\n</cross-session-message>`]]);
 const OTHER_PEER = 'Another Claude session sent a message:\n<cross-session-message from="uds:/run/user/1/cc-socks/9.sock" '

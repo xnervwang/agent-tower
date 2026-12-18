@@ -7,12 +7,11 @@
  * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look draws
  * them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the title of
  * its details, on a Claude Code page is the running mark while its turn runs and the quiet ink at .75 otherwise, and on
- * an OpenCode page its tab's dot, as OpenCode Agent Plus drew it; a row's dot, the dot before a title of details and before a count in them, while what it stands for
+ * an OpenCode page its tab's dot; a row's dot, the dot before a title of details and before a count in them, while what it stands for
  * runs, is the running mark, three dots 12px across in the working mark; a row's figures end the mark's size and 10px
  * from its edge, its chevron in that room 7px from the edge. The dialog is on the raised surface inside its edge with
  * its shadow, its title and this conversation's row in the strong ink, the other rows in the read ink, × and the back
- * button and the chevrons in the dialog's quiet ink. A Codex page names its row without a title "This conversation",
- * as Codex Plus does.
+ * button and the chevrons in the dialog's quiet ink. A Codex page names its row without a title "This conversation".
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -107,7 +106,7 @@ test('the dialog on the raised surface inside its edge with its shadow; its titl
   assert.equal(at(`${NOT_CODEX} .map-top > :is(.map-close, .map-back):hover`).color, 'var(--cc-primary)', 'and in the text colour under the pointer');
 });
 
-test('a Codex page names this conversation\'s row without a title as Codex Plus does; the other two pages as the Claude Code panel does', () => {
+test('a Codex page names this conversation\'s row without a title its own way; the other two pages as the Claude Code panel does', () => {
   const re = /\n {2}const ME_NAME = [^\n]+\n/;
   assert.equal(constant(re, 'ME_NAME', { AGENT: 'Codex' }), 'This conversation');
   for (const agent of ['Claude Code', 'OpenCode']) assert.equal(constant(re, 'ME_NAME', { AGENT: agent }), 'This session', agent);

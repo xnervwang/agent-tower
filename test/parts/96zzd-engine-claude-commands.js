@@ -173,7 +173,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(await fastOf({ init: 'off' }), [false, false], 'with it off they do not');
     eq(await fastOf({}), [false, false], 'nor when the program does not say');
     eq(await fastOf({ init: 'on', result: 'off' }), [false, false], 'the state a result says counts for the reply it ends');
-    eq(await fastOf({ init: 'off', result: 'cooldown' }), [true, true], 'cooldown counting as on, as Claude Code Plus counts it');
+    eq(await fastOf({ init: 'off', result: 'cooldown' }), [true, true], 'cooldown counting as on');
     const dir = tmp('claude-commands-fast');
     const file = path.join(dir, `${SID}.jsonl`);
     const row = (uuid, speed) => ({ type: 'assistant', uuid, timestamp: '2026-12-14T08:00:02.000Z', message: { model: 'claude-fake-1', id: `m-${uuid}`, role: 'assistant', stop_reason: 'end_turn',

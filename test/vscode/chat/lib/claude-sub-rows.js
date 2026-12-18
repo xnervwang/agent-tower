@@ -92,7 +92,7 @@ async function run(t) {
       const b = r && r.button;
       check(!!b && b.label === 'All · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && Math.abs(b.h - 26) <= 0.5,
         `${tag}: with no subagent running the filter's button "All · 1" has no fill and is 26px tall, its row's height`, b);
-      check(!!b && b.margin === '0px', `${tag}: it has no margin of its own, as Claude Code Plus's button beside the mode`, b);
+      check(!!b && b.margin === '0px', `${tag}: it has no margin of its own`, b);
       await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
       const f = await when((x) => !!x.button && x.button.focused, 5000);
       check(!!f && SP.isEdge(f.button.offset, 1, PX) && f.button.outline !== 'none', `${tag}: its focus ring is 1px outside it`, f ? f.button : await now());

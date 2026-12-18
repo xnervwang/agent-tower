@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A conversation host whose extension was uninstalled stops once no window is left (src/agent-host/uninstalled.js),
- * with what its conversations run, as OpenCode Agent Plus's programs stopped with the extension host that started
- * them; a host whose extension is still installed, or one a window ran from a source tree, waits for its idle exit.
+ * with what its conversations run; a host whose extension is still installed, or one a window ran from a source tree,
+ * waits for its idle exit.
  */
 const fs = require('fs');
 const path = require('path');

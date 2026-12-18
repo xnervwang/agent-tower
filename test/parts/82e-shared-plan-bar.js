@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * shared/page/plan-bar.js, the plan bar Claude Code Plus and Codex Plus draw above their agent's input box, run under
+ * shared/page/plan-bar.js, the plan bar the chat pages draw above the input box, run under
  * Node, where it is also a module, against a stand-in document.
  */
 const fs = require('fs');

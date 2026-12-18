@@ -32,7 +32,7 @@ const TOOL = /(?:^|[_.:/-])message_conversation$/;
 const CODEX_TOOL = 'work_plan_message_conversation';
 /* The tool starts Python, which writes the request a moment after the call begins; a slow machine may take seconds. A call
    can also wait for the user's approval before it runs, and Codex's approval of an MCP tool's call names no call to count
-   it from (approved-calls.js), so a call counts from up to five minutes before its request, as Codex Plus counts it. */
+   it from (approved-calls.js), so a call counts from up to five minutes before its request. */
 const CALL_BEFORE_MS = 5 * 60 * 1000;
 /* A command can wait at its permission prompt before it runs and writes the request, and Claude Code reports the call
    when the model makes it. A call a permission request names counts from the moment it is allowed (approved-calls.js). */
