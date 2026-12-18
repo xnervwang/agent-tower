@@ -21,8 +21,8 @@
  * name for a screen reader gives, whole, level with the ring and clear of it, or by nothing while the name gives none.
  * Then, the window itself as wide as each page, Work locally shows its icon alone on a page 346 pixels wide and its
  * words on pages 393 and 440 wide, as the official footer gives up its smallest controls' words where it is no wider
- * than 300px. The goal is cleared with its bar's Clear goal, whose fill under the pointer is read first (a visible
- * fill other than the one at rest), the channel setting goes back as it was, and the tab closes.
+ * than 300px. Clear goal's fill under the pointer is read (a visible fill other than the one at rest) before it
+ * clears the goal; the channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');

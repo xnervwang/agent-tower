@@ -175,11 +175,11 @@ function askEvents(at, { answered = false } = {}) {
 
 const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
   && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
-/* In the page: each call's row in the log, its head's parts (their boxes and the styles that place them), the lines its
-   words (`.tool-summary`) are drawn on and the room the row leaves them: from where the words start to the head's
-   inner right edge, less the gap before each part laid out after them (one with no words, say an empty state, still
-   has its gap) and the width of each of those that is shown. A part laid out but not shown (a visibility: hidden
-   button) counts no width, so a hidden part that still takes up space leaves the words narrower than this room. */
+/* In the page: each call's row in the log, its head's parts, the lines its words (`.tool-summary`) are drawn on and
+   the room the row leaves them: from where the words start to the head's inner right edge, less the gap before each
+   part laid out after them (one with no words, say an empty state, still has its gap) and the width of each of those
+   that is shown. A part laid out but not shown (a visibility: hidden button) counts no width, so a hidden part that
+   still takes up space leaves the words narrower than this room. */
 function readCallRows() {
   const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, width: Math.round(r.width * 10) / 10 }; };
   const drawn = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -278,8 +278,7 @@ function callRowEvents(at) {
     ...run('cr-fail', FAILED, null, "ls: cannot access 'missing-report-folder': No such file or directory\nExit code: 2", true),
   ];
 }
-/* Points at the head of the row showing `words` and waits for its Copy command to show; returns that row's reading
-   then, or the last one read. */
+/* Points at the head of the row showing `words` and waits for its Copy command to show. */
 async function pointAtRow(chat, until, words) {
   const i = await chat.evaluate((w) => [...document.querySelectorAll('#log .tool.tl > .tool-head')].findIndex((h) => { const s = h.querySelector(':scope > .tool-summary'); return !!s && s.textContent.trim() === w; }), words).catch(() => -1);
   if (i < 0) return null;

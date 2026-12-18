@@ -288,7 +288,8 @@ async function chatStep(t) {
       const keep = [g.style.width, g.style.boxSizing];
       g.style.boxSizing = 'border-box';
       const wide = widths.map((w) => { g.style.width = `${w}px`; return read(); });
-      /* Room for the label alone: the room before it and after the words' box at the first width, and a little more. */
+      /* A bar just wide enough for the label: the label's width, the room before it and after the words' box at the
+         first width, and 8px more. */
       g.style.width = `${Math.ceil(wide[0].labelLeft + lab.getBoundingClientRect().width + wide[0].boxEnd) + 8}px`;
       const narrow = read();
       [g.style.width, g.style.boxSizing] = keep;
