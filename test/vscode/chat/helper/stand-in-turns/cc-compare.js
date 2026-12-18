@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The live turns of the comparison of Claude Code's own panel and Agent Tower's Claude Code page (lib/cc-compare.js),
- * for `[turn:cc-compare] <state>`, on the stand-in claude program (../claude-stand-in.js) both pages start. The words
- * after the tag name the state the turn leaves the page in while the step takes its pictures:
+ * for `[turn:cc-compare] <state>`, on the stand-in claude program (../claude-stand-in.js) both pages start. The word
+ * after the tag names the page state the step pictures:
  *
  *   running    the model says what it is about to do and calls Bash with LIVE.running.command, a long command of three
  *              lines; its result comes once the step opens gate `running` (t7-bg-kit.js gate())
@@ -18,12 +18,12 @@
  *   approval   the same call of LIVE.approval.command, for which the program asks the page for permission; the turn
  *              ends once the page answers or the program's input closes
  *   question   an AskUserQuestion call with the one question of LIVE.question, waiting for its answer the same way
- *   plan       an ExitPlanMode call with the plan of LIVE.plan, for which the program asks the page to approve the plan
+ *   plan       an ExitPlanMode call with LIVE.plan, which the program asks the page to approve
  *   retrying   the program retries its model call (api_retry, attempts 1 and 2 of 10, an overloaded provider) until
  *              gate `retrying` opens, then ends the turn in LIVE.error
  *   error      the model's answer is LIVE.error and the turn ends as an error
  *
- * Both pages run the same program with the same words, so they show the same turn; each has a folder of gates of its
+ * Both pages run the same program on the same input, so they show identical turns; each has a folder of gates of its
  * own (the channel's or the wrapper's T7_BG_GATES), so the step opens one page's gate without the other's.
  */
 const kit = require('./t7-bg-kit');

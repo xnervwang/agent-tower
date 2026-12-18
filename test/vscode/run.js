@@ -14,15 +14,16 @@
  * HOME (USERPROFILE on Windows), VS Code's user data and extensions folders, the shared folder of every window
  * (~/.agent-work-plan) and the stand-in source's plans all point into a new folder under RUNNER_TEMP or the system's
  * temporary folder. It still refuses to run outside CI unless --local is given. A run changes the request limit in the
- * service-worker.js of the VS Code it uses and puts it back as it ends, or, after a run that was killed, as the next
- * one starts (ui.js putBackLimit), so two runs at the same time must not share a VS Code given with --vscode.
+ * service-worker.js of the VS Code it uses and puts it back when it ends; after a run that was killed, the next run
+ * puts it back as it starts (ui.js putBackLimit), so two runs at the same time must not share a VS Code given with
+ * --vscode.
  *
  * After the download the window stage runs as a child of this script, with the proxy of every program it starts set
  * to 127.0.0.1:9, where nothing listens: nothing in that stage needs the network. A child that ends before its summary
  * line fails the run, whatever its exit status (lib/stage.js).
  *
  * AGENT_TOWER_UI_STEPS, a regular expression of step names, runs only the steps it picks (ui.js). One that picks none of
- * them runs nothing, fetches no VS Code and passes, with its summary line all the same.
+ * them runs nothing and fetches no VS Code, and still passes with its summary line.
  *
  * --corpus <folder> (or AGENT_TOWER_TEST_CORPUS) gives a conversation corpus (lib/corpus.js): it is copied into the
  * temporary root as the home folder, and moved to that path, before VS Code starts; Claude Code's, Codex's and Agent

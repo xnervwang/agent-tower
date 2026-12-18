@@ -143,7 +143,7 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
       const later = await idleOf();
       shift = 0;
       eq([now, later], [[false, false, false, false], [process.platform !== 'linux', true, false, false]],
-        'a process is idle once its record has said idle and its transcript has not changed for two minutes, the engine\'s own once no turn has run in it for as long; a busy one, one whose status just changed, or (where its processes can be read) one that still runs a Bash shell in the background, is not');
+        'idle after two quiet minutes: a record that has said idle with a transcript nobody wrote to, and the engine\'s own program with no turn run; not idle: a busy record, a status changed a minute ago, or (where processes can be read) a Bash shell still running in the background');
       for (const k of kids.filter((x) => x.pid === busy.pid || x.pid === recent.pid)) { try { k.kill('SIGKILL'); } catch (_) { /* gone */ } }
       await until(() => !alive(busy.pid) && !alive(recent.pid));
     }

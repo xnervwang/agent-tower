@@ -190,7 +190,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       const fresh = await until(async () => { const f = await h.frontId(); return f && f !== before ? f : null; }, 30000);
       await h.show();
       const listedNew = !!fresh && !!h.sl && await h.wait((r) => { const x = h.find(r, fresh, 'ungrouped'); return !!x && x.title === 'New conversation' && x.stripe === 'here'; }, 15000);
-      check(!!listedNew, 'a new conversation with no message yet, open in this window, is listed in Ungrouped as New conversation with the solid stripe',
+      check(!!listedNew, 'an open new conversation with no message yet is listed in Ungrouped as New conversation, with the solid stripe',
         fresh && h.sl ? (await h.rows()).filter((r) => r.id === fresh) : { fresh });
       if (fresh) {
         await h.closeLoaded(fresh);
@@ -352,7 +352,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       check(!!await h.wait((r) => h.find(r, permission, group)), 'an OpenCode conversation can be added to a group');
       await h.away();
       await shot('06f-sessions-group', { features: ['groups'],
-        expect: `Sections in this order: OPENCODE WORK (a folder icon, count 1) holding "${T.permission}", then UNGROUPED with the other OpenCode conversations, among them the two just unarchived, and no ARCHIVED SESSIONS section, which has nothing left in it; each section header is a band with a line above and below.`,
+        expect: `Sections in this order: OPENCODE WORK (a folder icon, count 1) holding "${T.permission}", then UNGROUPED with the other OpenCode conversations, among them the two just unarchived, and no ARCHIVED SESSIONS section, since it is now empty. Each section header is a band with a line above and below.`,
         part: SIDEBAR });
       await h.head('OpenCode work').click({ button: 'right' });
       await h.item('Delete Group').click();

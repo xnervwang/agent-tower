@@ -58,7 +58,7 @@ const greyish = (c) => { const x = rgb(c); return !!x && Math.max(...x) - Math.m
 /*
  * A new Claude Code conversation for step `name`: { f, id, gates, open(gate, words), wrote(name), send(text), state(),
  * refind(), received(), close() },
- * or null once a check said why there is none. t: { page, call, check, until, sleep, folder, root }. `env` is added to
+ * or null after a failed check that says why. t: { page, call, check, until, sleep, folder, root }. `env` is added to
  * the stand-in's environment (CLAUDE_STAND_IN_TRANSCRIPT: '1' has it write the transcript Claude Code writes).
  */
 async function conversation(t, name, env = {}) {
