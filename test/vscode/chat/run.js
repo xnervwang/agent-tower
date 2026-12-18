@@ -5392,6 +5392,10 @@ async function main() {
        message, while the turn runs, once it has ended, with a background command's notice before the message and after
        a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
     if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
+       took it up, also with Focus view on and after a window reload, on the stand-in claude program
+       (lib/claude-midturn-messages.js). */
+    if (!real && step('claude-midturn-messages')) await require('./lib/claude-midturn-messages').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

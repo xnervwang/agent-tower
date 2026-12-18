@@ -475,6 +475,7 @@ const NEEDS = {
   'claude-bypass-refused': [],
   'claude-durable-reload': [],
   'claude-focus-text': [],
+  'claude-midturn-messages': [],
   'claude-usage-fresh': [],
   'claude-menu-rows': [],
   'cx-cx101shared4': [],

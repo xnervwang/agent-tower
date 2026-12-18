@@ -354,7 +354,7 @@ If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input 
 
 ## Focus view
 
-Focus view keeps your messages and every reply visible. It folds each run of tool calls into one line, so a turn that writes between its calls has a line for each run, and you still see requests that need your input. You get the same Focus view on every agent's chat page.
+Focus view keeps your messages, every reply and the notices sent into the conversation visible. It folds each run of tool calls into one line, so a turn that writes between its calls has a line for each run, and you still see requests that need your input. You get the same Focus view on every agent's chat page.
 
 `agentTower.chat.focusView` is off by default. To toggle Focus view, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 

@@ -560,9 +560,10 @@
   }
 
   /* The ids Focus view hides: the tool calls with their output, the thoughts and the other rows of the agent's work. It
-     keeps your messages, every text, the figures, compaction lines, error notices, the permission requests and
-     questions still waiting (among them the questions an agent left in its reply), and a plan Codex proposes, as the
-     Claude Code panel keeps each text of the model's in view, those between two calls too. A text Codex marks as its
+     keeps your messages, every text, the notices sent into the conversation, the figures, compaction lines, error
+     notices, the permission requests and questions still waiting (among them the questions an agent left in its
+     reply), and a plan Codex proposes, as the Claude Code panel keeps each text of the model's in view, those between
+     two calls too. A text Codex marks as its
      narration between calls (phase 'commentary') folds away with the calls, as Codex's own page folds it into the
      turn's work, but for the last one of a turn that has no other text. */
   function focusHidden(items) {
@@ -582,6 +583,9 @@
       /* A turn's change card stays, as the plan does: it is what the turn did. */
       if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
       if (it.kind === 'text' && (it.phase !== 'commentary' || kept.has(it.id))) continue;
+      /* A notice sent into the conversation (a supervisor's, a hand-off, Agent Tower's own), also one the program took
+         up while the turn ran, is a message to the agent, not its work. */
+      if (it.kind === 'aside' && it.system === true) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
       if (it.kind === 'other' && it.otherKind === 'agentMessage' && it.answered !== true) continue;
       if (it.kind === 'notice' && it.level === 'error') continue;

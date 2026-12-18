@@ -109,6 +109,22 @@ test("on a Codex page every answer stays; its narration folds into the run, but 
   assert.deepEqual([...lines.values()].map((l) => l.ids), [['c1'], ['c2'], ['c3']]);
 });
 
+test('a notice sent into the conversation while a turn runs stays in view, between the runs of calls around it', () => {
+  const items = [
+    { id: 'u', kind: 'user', turn: 't' },
+    { id: 'a', kind: 'tool', turn: 't', state: 'done' },
+    { id: 'm', kind: 'user', turn: 't', text: 'Also keep the count.' },
+    { id: 'n', kind: 'aside', turn: 't', system: true, label: 'Supervisor notice from Agent Tower', text: 'A conversation finished its turn.' },
+    { id: 'h', kind: 'aside', turn: 't', label: 'Hook feedback', text: 'Carry on.' },
+    { id: 'b', kind: 'tool', turn: 't', state: 'done' },
+    { id: 'x', kind: 'text', turn: 't', text: 'Done.' },
+  ];
+  const hidden = P.focusHidden(items);
+  assert.ok(!hidden.has('m') && !hidden.has('n'), 'your message and the notice the program took up stay');
+  assert.ok(hidden.has('h'), "a hook's feedback folds away with the work");
+  assert.deepEqual([...P.focusLines(items, hidden).keys()], ['a', 'h']);
+});
+
 /* A log as the page draws it, with two runs, and rows() over it with `open` as the runs shown. */
 function stand(open) {
   const doc = fakeDocument();
