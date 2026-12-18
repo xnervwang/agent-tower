@@ -4114,6 +4114,10 @@ async function main() {
     if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
     if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Each agent's page in its own colours, Claude's orange, the icon's green and its blue: your message's bar and fill,
+       the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
+       high contrast themes (lib/agent-colors.js). */
+    if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
