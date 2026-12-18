@@ -62,4 +62,4 @@ async function front(page, proc, focused, ms = 10000) {
   return said;
 }
 
-module.exports = { front };
+module.exports = { front, SCRIPT };
