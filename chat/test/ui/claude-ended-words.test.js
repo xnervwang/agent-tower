@@ -68,12 +68,15 @@ test('a call stopped while it ran shows its result in its box unless it is the p
   assert.ok(at('claude-ended-words.js') >= 0 && at('claude-ended-words.js') < at('chat.js'), 'the page loads it before chat.js');
 });
 
+/* The program's entry for a call the user refused, which says why it did not run. */
+const REJECTED_ENTRY = { non_execution_kind: 'user-rejected' };
+
 test('the words the user gave with a refusal, in either form and without the note after them', () => {
   const said = `${REFUSED} To tell you how to proceed, the user said:\nuse tabs, not spaces${NOTE}`;
   assert.deepEqual(P.declineOf('Claude Code', 'error', said), { label: 'Declined', reason: 'use tabs, not spaces' });
   assert.deepEqual(P.declineOf('Claude Code', 'error', `${REFUSED} The user provided the following reason for the rejection: smaller steps${NOTE}`), { label: 'Declined', reason: 'smaller steps' });
-  assert.deepEqual(M.resultOutcome(said, { isError: true, tool: 'Bash' }), { outcome: 'declined', reason: 'use tabs, not spaces' }, 'the engine reads it too');
-  assert.deepEqual(M.resultOutcome(`${REFUSED} The user provided the following reason for the rejection: smaller steps${NOTE}`, { isError: true, tool: 'Bash' }),
+  assert.deepEqual(M.resultOutcome(said, { isError: true, tool: 'Bash', entry: REJECTED_ENTRY }), { outcome: 'declined', reason: 'use tabs, not spaces' }, 'the engine reads it too');
+  assert.deepEqual(M.resultOutcome(`${REFUSED} The user provided the following reason for the rejection: smaller steps${NOTE}`, { isError: true, tool: 'Bash', entry: REJECTED_ENTRY }),
     { outcome: 'declined', reason: 'smaller steps' });
 });
 
