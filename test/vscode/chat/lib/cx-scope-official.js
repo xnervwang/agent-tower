@@ -64,6 +64,10 @@ async function run(t) {
   };
   const withText = (re) => until(async () => (await frames()).find((x) => re.test(x.r.text)) || null, 30000);
   const openRoute = (route) => v.call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "chatgpt.conversationEditor"); return true;', `openai-codex://route${route}`).catch((e) => String(e.message));
+  /* Another chat in a tab of its own: the same route would only bring the tab that has it forward. */
+  const newChat = () => v.call('await vscode.commands.executeCommand("chatgpt.newCodexPanel"); return true;').catch((e) => String(e.message));
+  /* Codex's composer, by the words of the row under its box. */
+  const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
   try {
     v = await instance('cx-scope-official', { install: [OFFICIAL], tower: false, extra: { CODEX_HOME: home } });
     const version = await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '');
@@ -71,7 +75,7 @@ async function run(t) {
 
     // A new chat.
     await openRoute('/extension/panel/new');
-    const chat = await withText(/Ask Codex|Codex|Do anything/);
+    const chat = await withText(COMPOSER);
     await keep('01-new-chat', { version });
     if (!check(!!chat, 'cx-scope-official: a new chat opens on Codex\'s page with no sign-in', (await frames()).map((x) => x.r.text.slice(0, 300)))) return;
 
@@ -82,9 +86,8 @@ async function run(t) {
     await chat.f.keyboard.press('Enter').catch(() => {});
     await sleep(3000);
     await keep('02-sent');
-    await openRoute('/extension/panel/new');
-    await sleep(3000);
-    const fresh = (await frames()).filter((x) => !x.r.text.includes(PROBE)).pop() || null;
+    await newChat();
+    const fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes(PROBE)).pop() || null, 30000);
     if (fresh) {
       const b2 = fresh.f.locator('[contenteditable="true"], textarea').first();
       await b2.click({ timeout: 10000 }).catch(() => {});
@@ -114,7 +117,19 @@ async function run(t) {
 
     // The settings.
     await openRoute('/settings/general-settings');
-    const settings = await withText(/General|Speed|Follow-up|Review/);
+    let settings = await until(async () => (await frames()).find((x) => /Follow-up|Review delivery|Speed/.test(x.r.text)) || null, 20000);
+    if (!settings) {
+      /* Else through the composer's slash menu, as a user opens them. */
+      const into = (await frames()).filter((x) => COMPOSER.test(x.r.text)).pop();
+      if (into) {
+        await into.f.locator('[contenteditable="true"], textarea').first().click({ timeout: 10000 }).catch(() => {});
+        await into.f.keyboard.type('/settings').catch(() => {});
+        await sleep(800);
+        await keep('07a-slash-settings');
+        await into.f.keyboard.press('Enter').catch(() => {});
+      }
+      settings = await until(async () => (await frames()).find((x) => /Follow-up|Review delivery|Speed/.test(x.r.text)) || null, 20000);
+    }
     await keep('07-settings-general');
     await shot('cx-scope-official-02-settings', { on: v.page, features: ['cx-scope-official'],
       expect: 'Codex\'s own settings in an editor tab, at General, with the list of its sections beside it.' });
