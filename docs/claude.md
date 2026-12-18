@@ -86,6 +86,8 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
+For a `WebSearch` call, the `Web search` row ends with how many pages the search found, such as `6 results`; click it to list them, each title linking to its page.
+
 A `TodoWrite` call is an `Update todos` row that says how many items are done, such as `1 of 2 done`. A `ScheduleWakeup` call is a `Schedule wakeup` row with its reason and when it wakes, such as `10m · until 09:13`. A `CronCreate` call is a `Schedule` row with its prompt and its schedule. If the result doesn't say when, the row opens on the call's fields and its result. A `TaskStop` call is a `Stop task` row with the task and the stopped command's description, and its result listed one field per line; the command it stopped says **Stopped**.
 
 When you type a command such as `/cost` in a message, what it printed appears under it in a box, with its columns lined up. What `/model` set appears as a line across the log, `Switched to` and the model.
