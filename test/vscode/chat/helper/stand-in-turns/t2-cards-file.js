@@ -10,7 +10,8 @@
    - to Write LIST.file, held as LIST.before, with LIST.after: a line changed, then two lines removed;
    - to Edit EDIT.file, held as EDIT.before, replacing EDIT.old with EDIT.new;
    - to Edit DEEP.file, held as DEEP.before, replacing DEEP.old with DEEP.new: a file in a folder whose path is longer
-     than a card is wide, its names joined with underscores, where a line does not break by itself;
+     than a card is wide, its names joined with underscores, where a line does not break by itself, and long enough in
+     full to be taller than the box the card cuts it to whatever the font;
    - to Edit BIDI.file, held as BIDI.before, replacing BIDI.old with BIDI.new: a file in a folder whose name holds
      characters that turn the direction of the text and one that draws nothing.
    An allow writes the file with the input the answer gives, as the program would run the call; the model then says
@@ -38,7 +39,9 @@ const EDIT = Object.freeze({
 });
 const DEEP = Object.freeze({
   file: ['cards', 'deep', 'the_first_level_of_a_long_folder', 'the_second_level_of_it', 'the_third_level_of_it', 'the_fourth_level_of_it',
-    'the_fifth_level_of_it', 'the_sixth_level_of_it', 'the_seventh_level_of_it', 'the_eighth_level_of_it', 'the_ninth_level_of_it', 'deep.md'].join('/'),
+    'the_fifth_level_of_it', 'the_sixth_level_of_it', 'a_level_between_the_sixth_and_the_seventh', 'another_level_between_the_sixth_and_the_seventh',
+    'a_third_level_between_the_sixth_and_the_seventh', 'a_fourth_level_between_the_sixth_and_the_seventh', 'the_seventh_level_of_it',
+    'the_eighth_level_of_it', 'the_ninth_level_of_it', 'deep.md'].join('/'),
   before: 'depth = 9\n',
   old: 'depth = 9\n',
   new: 'depth = 10\n',

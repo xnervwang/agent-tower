@@ -12,8 +12,10 @@
  *   a thought, words and a command         the thinking row and the words have the command's
  *   the reply that ends the turn           its line has the turn's figures, the row's own are not shown
  *   words and a read in the next turn      the words have the cost so far, as the read has
- * each figure in the ink, size and opacity of its row's time, in Dark 2026 and Light 2026; at 346 pixels wide the
- * rows' lines wrap between their figures, each figure whole and nothing past the log's column. The theme, the layout
+ * each figure in the ink, size and opacity of its row's time, in Dark 2026 and Light 2026; at 346 pixels wide, a log
+ * under 600 pixels, the words' lines keep only the time and the context share, the cost and the model left out of them
+ * (chat.css), and the thinking row's line wraps between its figures, each figure whole and nothing past the log's
+ * column. The theme, the layout
  * and the tab are put back as they were.
  */
 const oc = require('./opencode-turns');
@@ -103,7 +105,8 @@ async function run(t) {
       else await shot('opencode-row-figures-02-light', opts);
     }
 
-    /* The page narrowed beside an empty group: the rows' lines wrap between their figures. */
+    /* The page narrowed beside an empty group: the words' lines keep the context share alone of their figures, and the
+       thinking row's line wraps between its figures. */
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
     /* Laid out once the layout under the page is done (lib/editor-room.js). */
@@ -114,8 +117,9 @@ async function run(t) {
     const v = await readAll();
     for (const r of [rowOf(v, 'words', WORDS.one), rowOf(v, 'thinking'), rowOf(v, 'words', WORDS.again)]) {
       const what = r ? (r.kind === 'thinking' ? 'the thinking row' : `the words "${r.label}"`) : 'a row';
-      check(!!r && r.parts.length >= 2 && r.parts.every((p) => p.lines === 1) && r.right <= v.right + NEAR && r.left >= v.left - NEAR,
-        `${NARROW} pixels wide: the line over ${what} keeps each figure whole and stays inside the log's column`, r && { column: [v.left, v.right], row: { left: r.left, right: r.right, lines: r.lines, parts: r.parts.map((p) => [p.text, p.lines]) } });
+      const kept = !!r && (r.kind === 'thinking' ? r.parts.length >= 2 : r.parts.length >= 1 && r.parts.every((p) => /^ctx \d+%$/.test(p.text)));
+      check(kept && r.parts.every((p) => p.lines === 1) && r.right <= v.right + NEAR && r.left >= v.left - NEAR,
+        `${NARROW} pixels wide: the line over ${what} keeps each figure whole and stays inside the log's column${r && r.kind !== 'thinking' ? ', the context share alone of its figures' : ''}`, r && { column: [v.left, v.right], row: { left: r.left, right: r.right, lines: r.lines, parts: r.parts.map((p) => [p.text, p.lines]) } });
     }
     check(!v.sideways, `${NARROW} pixels wide: the log does not scroll sideways`, v.sideways);
     const words = rowOf(v, 'words', WORDS.again), beside = callOf(v, /alpha\.txt/).pop();
@@ -123,7 +127,7 @@ async function run(t) {
     check(gap(words) == null || gap(beside) == null || Math.abs(gap(words) - gap(beside)) <= NEAR,
       `${NARROW} pixels wide: where the line over the words "${WORDS.again}" and the read's beside them wrap, their lines are as far apart`, { words: words && words.tops, read: beside && beside.tops });
     await shot('opencode-row-figures-03-narrow', { features: ['opencode-row-figures'], part: oc.EDITOR,
-      expect: `The OpenCode chat about ${NARROW} pixels wide in Dark 2026 beside an empty group. The line over the words "${WORDS.one}", over the thinking row and over the words "${WORDS.again}" wraps, if it must, only between its parts (the time, "ctx …", "cost …", the model), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, a scrollbar under the log.` });
+      expect: `The OpenCode chat about ${NARROW} pixels wide in Dark 2026 beside an empty group. The lines over the words "${WORDS.one}" and "${WORDS.again}" show the time and "ctx …" and nothing after them; the line over the thinking row wraps, if it must, only between its parts (the time, "ctx …", the model), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, an ellipsis, a scrollbar under the log.` });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});

@@ -29,7 +29,7 @@ const ROW = Object.freeze({ off: false, modeCut: 20, modeShown: 40, font: 11, wa
   agents: 50, em8: 88, rest: false, restWidth: 0 });
 
 test("'pills' is a step of its own, after the agent map pill's other two", () => {
-  assert.deepEqual(F.STEPS.slice(-3), ['agents-up', 'agents', 'pills']);
+  assert.deepEqual(F.STEPS.filter((s) => !F.ICONS.includes(s)).slice(-3), ['agents-up', 'agents', 'pills']);
 });
 
 test('the pill goes up where the model\'s line has room for it but not for 8em, the pill takes at least what the mode lacks and the readings take less', () => {
