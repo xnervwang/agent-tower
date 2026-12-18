@@ -81,6 +81,9 @@ const KEY = 'agentTower.chat.sidebarConversation';
 const STANDBY_KEY = 'agentTower.chat.sidebarStandby';
 /* The empty page the view waits on while that conversation is made. */
 const WAITING = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body></body></html>';
+/* The sidebar's home page, as the record of which page has the keyboard names it (page-keys.js). */
+const HOME = Object.freeze({ page: 'sidebar home' });
+
 /* The home page's words: the heading over the conversations active last, their link to the whole list, the message
    box's placeholder, and the send button's name. */
 const EMPTY = 'Chats';
@@ -473,6 +476,7 @@ window.addEventListener('message', (ev) => {
   drawChats();
 });
 window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
+window.addEventListener('blur', () => vscode.postMessage({ type: 'pageBlurred' }));
 /* The box takes the keyboard's focus as the page loads only when the page has it already, and when VS Code gives the
    page the focus with nothing on it focused, as the chat page's box does (media/chat.js focusBack): the view restored
    as the window reloads would otherwise take the focus from the part of the window that has it. */
@@ -549,9 +553,11 @@ function viewPanel(vscode, view, show) {
  *                   `kept` the one it gave before or null, or null when the view shows its home page after all;
  *                   startsAnew true for one whose first message starts another conversation in its place; `kept`
  *                   has the picks noted for it since (noteStandbyPicks())
+ *   keys            optional: the extension's record of which of its pages has the keyboard (page-keys.js), told
+ *                   when the home page takes the keyboard and lets it go
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -744,8 +750,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       }
       /* Retry loading models: the page is told again, Codex asked for its models again. */
       else if (m.type === 'homeRetryModels') tellHome();
-      /* The home page took the focus; a conversation's chat page tells pageFocused(). */
-      else if (m.type === 'pageFocused') setAhead(true);
+      /* The home page took the focus, or let it go; a conversation's chat page tells pageFocused(). */
+      else if (m.type === 'pageFocused') { setAhead(true); if (keys) keys.took(HOME); }
+      else if (m.type === 'pageBlurred') { if (keys) keys.left(HOME); }
       else if (m.type === 'homeSettings') {
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));

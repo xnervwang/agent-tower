@@ -22,6 +22,8 @@
  *                  with `words` typed as your message
  *   replied(id)    optional: whether conversation `id` has had a reply of the agent's or a summary of its earlier
  *                  turns; taken as true when not given
+ *   focus(id)      optional: brings conversation `id`'s page forward with the keyboard's focus in its message box,
+ *                  as the Claude Code panel's box keeps it after /clear
  *
  * clear(conversation, panel, words) resolves whether the new one opened. With `words`, typed after /clear, they are not
  * sent: the old conversation is named after them and the new one's page says so. As on the panel, the line tells of
@@ -41,7 +43,7 @@ function repliedOn(states) {
   return (Array.isArray(states) ? states : []).some((s) => !!s && (!!s.earlier || (Array.isArray(s.items) ? s.items : []).some((it) => !!it && REPLY_KINDS.has(it.kind))));
 }
 
-function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = () => false, create, log = () => {}, rename = null, noteOn = null, replied = () => true }) {
+function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = () => false, create, log = () => {}, rename = null, noteOn = null, replied = () => true, focus = null }) {
   /* Whether the user goes on: asked only while the turn runs or waits for an answer. */
   async function confirmed(id) {
     let s = null;
@@ -70,6 +72,8 @@ function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = ()
       if (named && noteOn) noteOn(made, kept ? NOTE : NOTE_EMPTY, named);
       /* The sidebar's view now shows the new one; a tab closes once the new one's is open beside it. */
       if (!inSidebar) { try { panel.dispose(); } catch (e) { log(`closing the tab of ${conv.id} after Clear session: ${(e && e.message) || e}`); } }
+      /* The old tab's page had the focus, and closing it leaves the focus on the workbench: the new page takes it after. */
+      if (focus) { try { await focus(made); } catch (e) { log(`focusing ${made} after Clear session: ${(e && e.message) || e}`); } }
       return true;
     },
   };

@@ -6063,6 +6063,9 @@ async function main() {
     /* The same two pages, with a click, a key or a turn done on both, to show what a picture of a state alone cannot
        (lib/cc-probe.js). */
     if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
+    /* Cmd+Esc to the editor and back with Claude Code's own panel open beside Agent Tower's pages: each press back goes
+       to the chat page it came from (lib/claude-esc-official.js). */
+    if (!real && step('claude-esc-official')) await require('./lib/claude-esc-official').run({ ...ccT, user: p.user });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

@@ -65,6 +65,7 @@ const { createSessionManager, historyFrom } = require('./src/host/session-manage
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat, lockChatGroup: lockGroupOf, primaryColumn } = require('./src/host/chat-group');
+const { createPageKeys } = require('./src/host/page-keys');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -1352,6 +1353,17 @@ function start(context, log, gate, channel, core) {
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); noteAddTarget(); } };
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
+    /* The page holds the keyboard from its focus to its blur (src/host/page-keys.js). Taking it, it is the chat used
+       last, which Claude Code's panel then gives way to; a Claude Code page, the sidebar's too, is then the one Cmd+Esc
+       from the editor goes back to, as Claude Code's panel goes back to the chat it was used in last. */
+    const offKeys = panel.webview.onDidReceiveMessage((m) => {
+      if (!m || (m.type !== 'pageFocused' && m.type !== 'pageBlurred')) return;
+      if (m.type === 'pageBlurred') { pageKeys.left(chat); return; }
+      pageKeys.took(chat);
+      otherChatLast(false);
+      if (conv.engine === 'claude') { frontId = entry.id; noteAddTarget(); }
+    });
+    panel.onDidDispose(() => { offKeys.dispose(); pageKeys.left(chat); });
     /* A chat tab coming forward puts the sidebar behind it, and a page taking the focus puts its own in front
        (src/host/chat-sidebar.js aheadOne()). */
     {
@@ -1442,10 +1454,15 @@ function start(context, log, gate, channel, core) {
     otherLast = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT_OTHER_CHAT, on)).catch(() => { otherLast = null; });
   }
-  subs.push(vscode.window.tabGroups.onDidChangeTabs(() => {
+  /* A Claude Code panel's tab coming to the front, or its group taking the focus with that tab in front. */
+  const otherTabAhead = () => {
     const t = activeTab();
     if (t && t.input instanceof vscode.TabInputWebview && OTHER_CHAT.test(String(t.input.viewType || ''))) otherChatLast(true);
-  }));
+  };
+  subs.push(vscode.window.tabGroups.onDidChangeTabs(otherTabAhead));
+  if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(otherTabAhead));
+  /* Which of the extension's pages has the keyboard (src/host/page-keys.js). */
+  const pageKeys = createPageKeys();
   const frontChat = () => {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
@@ -1918,15 +1935,28 @@ function start(context, log, gate, channel, core) {
     /* Shows the /clear and its line on the new conversation's page once that page is open (at most CLEAR_NOTE_MS
        later). */
     noteOn: async (id, text, words) => {
-      const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
-      const until = Date.now() + CLEAR_NOTE_MS;
-      let chat = chatOf();
-      while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
+      const chat = await clearedPage(id);
       if (chat) chat.clearedLines(words, text);
     },
     /* Whether the conversation has had a reply, as its pages here show it (repliedOn). */
-    replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)) });
+    replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)),
+    /* The new conversation's page in front, its message box focused, as the Claude Code panel's after /clear. */
+    focus: async (id) => {
+      const chat = await clearedPage(id);
+      if (!chat) return false;
+      chat.panel.reveal(chat.panel.viewColumn, false);
+      chat.focusInput();
+      return true;
+    } });
   const CLEAR_NOTE_MS = 15000;
+  /* The page of conversation `id` once it is open, at most CLEAR_NOTE_MS from now; null if it does not open by then. */
+  async function clearedPage(id) {
+    const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
+    const until = Date.now() + CLEAR_NOTE_MS;
+    let chat = chatOf();
+    while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
+    return chat;
+  }
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
   function engineLabel(id) {
@@ -2848,7 +2878,7 @@ function start(context, log, gate, channel, core) {
   }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
-  const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
+  const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id), keys: pageKeys,
     memo: context.workspaceState,
     /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
     start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
@@ -3340,7 +3370,15 @@ function start(context, log, gate, channel, core) {
     }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
-    vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {
+    /* `arg` { otherChat: true }: pressed where none of the other Cmd+Esc keys is meant while Claude Code's panel shows a
+       chat (package.json). With none of the extension's pages holding the keyboard it came from that panel, which VS
+       Code sets no context key for: the panel is the chat used last, and its own way back takes the keyboard to the
+       editor, so that Cmd+Esc there goes back to it through Claude Code's own key. */
+    vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async (arg) => {
+      if (arg && arg.otherChat === true && !pageKeys.holder()) {
+        otherChatLast(true);
+        try { await vscode.commands.executeCommand('claude-vscode.blur'); return true; } catch (e) { log(`Cmd+Esc: Claude Code's way back to the editor failed: ${(e && e.message) || e}`); }
+      }
       const to = blurTarget({ last: selection.lastEditor(), visible: vscode.window.visibleTextEditors,
         groups: (vscode.window.tabGroups && vscode.window.tabGroups.all) || [],
         isFileTab: (t) => t.input instanceof vscode.TabInputText && t.input.uri.scheme === 'file' });
