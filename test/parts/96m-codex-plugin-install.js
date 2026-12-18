@@ -248,6 +248,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const otherPlans = path.join(names.dataRoot(home), 'agent-work-plan-elsewhere', 'windows');
     fs.mkdirSync(otherPlans, { recursive: true });
     fs.writeFileSync(path.join(otherPlans, `${process.pid}.json`), '{}');
+    /* Codex Plus's copy left in Codex's cache by its last release, which took the registration out. */
+    const leftCache = path.join(home, 'plugins', 'cache', 'codex-plus', 'agent-work-plan', '1.0.0');
+    fs.mkdirSync(leftCache, { recursive: true });
     const fresh = await engine.pluginStatus({ source: tree, python: S });
     eq([fresh.installed.why, fresh.load, fresh.others, Object.keys(fresh).sort()],
       ['not installed', 'no entry', [], ['home', 'installed', 'load', 'others', 'unloadedByTokenMode']],
@@ -260,6 +263,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     'installed through the engine: the marketplace is staged in the Agent Tower folder, registered, the plugin listed and loaded, Codex\'s copy is this one, and nothing else is written there');
     eq([path.basename(names.planDir(home)), path.dirname(names.planDir(home)) === names.dataRoot(home)], ['agent-work-plan-agent-tower', true],
       'its plan folder is the one Codex gives this plugin of the agent-tower marketplace');
+    eq([fs.existsSync(path.join(names.planDir(home), 'cache-left-codex-plus.json')), fs.existsSync(leftCache)], [true, true],
+      'the install writes down when it first saw Codex Plus\'s cached copy with nothing in config.toml naming it, and leaves the cache for a later install');
 
     /* A marketplace of the same name staged elsewhere, by another build, is pointed here again. */
     const elsewhere = path.join(tmp('codex-stage-elsewhere'), 'codex');

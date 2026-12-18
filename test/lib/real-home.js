@@ -62,6 +62,9 @@ function isolate(env = process.env) {
    machine (src/agent-host/dirs.js), which the user's own host goes on writing while a suite runs, as a runner adds to its
    output. The hosts a test starts keep theirs in its own home folder, which isolate() moves HOME to. */
 const RUNNING = 'run';
+/* And the folder an installed work plan plugin's hooks keep the Python they found in (hooks/pythons,
+   shared/plugin/hooks/plan_common.py PYTHONS), which the user's own conversations' hooks write while a suite runs. */
+const FOUND_PYTHONS = (rel, name) => name === 'pythons' && /(^|\/)hooks$/.test(rel);
 
 /* What the real home folder (`home`, the account's unless given) holds that Agent Tower or its tests write: every file
    under ~/.agent-tower but for RUNNING with its size and time, and the work plan plugins' entries in Claude Code's
@@ -74,7 +77,7 @@ function snapshot(home = realHome()) {
     try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
     for (const d of names) {
       const r = rel ? `${rel}/${d.name}` : d.name;
-      if (d.isDirectory() && !rel && d.name === RUNNING) continue;
+      if (d.isDirectory() && ((!rel && d.name === RUNNING) || FOUND_PYTHONS(rel, d.name))) continue;
       if (d.isDirectory()) walk(path.join(dir, d.name), r);
       else { try { const s = fs.statSync(path.join(dir, d.name)); files[r] = `${s.size}:${s.mtimeMs}`; } catch (_) { /* gone */ } }
     }
