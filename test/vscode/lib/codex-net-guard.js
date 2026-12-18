@@ -17,7 +17,8 @@
  *   start({ dir })          the guard: a proxy, in a process of its own, on 127.0.0.1 that answers a connection to any
  *                           other host with 403 and records it in <dir>/events.jsonl (one JSON object a line, kind
  *                           'connect' or 'http', with the host and port asked for), and passes one to 127.0.0.1,
- *                           localhost or ::1 on (kind 'local'). Resolves with { dir, port, url, env(), events(), stop() };
+ *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window': Chromium's
+ *                           user agent with VS Code's in it, which reaches the proxy on Windows, see below). Resolves with { dir, port, url, env(), events(), stop() };
  *                           env() is the variables that send a program's connections to it, with the one that keeps
  *                           codex's remote control from starting (proxyEnv()).
  *   watch(guard, onEvent)   calls onEvent with each event but 'local' as soon as it is recorded (it reads every 200 ms),
@@ -60,8 +61,8 @@
  * On Windows: the window that may start such a codex is started with env()'s variables in its environment, which the
  * codex programs it starts inherit (Codex's extension and Agent Tower pass their extension host's environment on), and
  * with http.proxySupport off, so that the extension host's own requests do not go to the proxy. VS Code's own requests
- * there go through Windows's proxy settings rather than these variables, and the extensions are installed before, by
- * its command line, which does not get them. The configuration is checked once before the window starts
+ * (the marketplace, its CDN) then come to the proxy as well, with Chromium's user agent, and are passed on as 'window';
+ * the extensions are installed before, by its command line, which does not get the variables. The configuration is checked once before the window starts
  * (refuseIfFar), not at each start of codex; a refusal there fails the step under way, and the window still starts,
  * with the proxy in its environment.
  *
@@ -447,6 +448,11 @@ function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
 
 /* ---------- the proxy ---------- */
 
+/* VS Code's own requests, which on Windows come to the proxy too when the window has its variables (the extension
+   marketplace, its CDN): Chromium's user agent with VS Code's name in it. Codex's clients send no user agent on a
+   CONNECT, and git sends its own. */
+const isWindowOwn = (agent) => /\bCode\/\d/.test(agent) && /\bElectron\/\d/.test(agent);
+
 function record(dir, e) {
   fs.appendFileSync(path.join(dir, EVENTS), `${JSON.stringify({ at: new Date().toISOString(), ...e })}\n`);
 }
@@ -460,8 +466,9 @@ function serve(dir) {
     if (!u) { res.writeHead(404, { connection: 'close' }); res.end(); return; }
     const host = u.hostname.replace(/^\[(.*)\]$/, '$1');
     const port = Number(u.port) || (u.protocol === 'https:' ? 443 : 80);
-    if (isLocalHost(host)) {
-      record(dir, { kind: 'local', host, port });
+    const agent = String(req.headers['user-agent'] || '');
+    if (isLocalHost(host) || isWindowOwn(agent)) {
+      record(dir, { kind: isLocalHost(host) ? 'local' : 'window', host, port, ...(isLocalHost(host) ? {} : { agent }) });
       const up = http.request({ host, port, method: req.method, path: `${u.pathname}${u.search}`, headers: req.headers }, (r) => {
         res.writeHead(r.statusCode || 502, r.headers);
         r.pipe(res);
@@ -470,7 +477,7 @@ function serve(dir) {
       req.pipe(up);
       return;
     }
-    record(dir, { kind: 'http', method: req.method, host, port, path: u.pathname, agent: String(req.headers['user-agent'] || '') });
+    record(dir, { kind: 'http', method: req.method, host, port, path: u.pathname, agent });
     res.writeHead(403, { 'content-type': 'text/plain', connection: 'close' });
     res.end('codex-net-guard: refused\n');
   });
@@ -478,13 +485,14 @@ function serve(dir) {
     sock.on('error', () => {});
     const m = /^\[?([^\]]*?)\]?:(\d+)$/.exec(String(req.url || ''));
     const host = m ? m[1] : String(req.url || ''), port = m ? Number(m[2]) : 0;
-    if (m && isLocalHost(host)) {
-      record(dir, { kind: 'local', host, port });
+    const agent = String(req.headers['user-agent'] || '');
+    if (m && (isLocalHost(host) || isWindowOwn(agent))) {
+      record(dir, { kind: isWindowOwn(agent) ? 'window' : 'local', host, port, ...(isWindowOwn(agent) ? { agent } : {}) });
       const up = net.connect(port, host, () => { sock.write('HTTP/1.1 200 Connection Established\r\n\r\n'); up.pipe(sock); sock.pipe(up); });
       up.on('error', () => sock.destroy());
       return;
     }
-    record(dir, { kind: 'connect', host, port, agent: String(req.headers['user-agent'] || '') });
+    record(dir, { kind: 'connect', host, port, agent });
     sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
   });
   /* What is not HTTP (a SOCKS greeting, say) is a connection too. */
@@ -544,12 +552,12 @@ async function start({ dir, timeoutMs = 15000 } = {}) {
   };
 }
 
-/** Calls onEvent with each event of `guard` but 'local', as soon as it is recorded; returns stop(). */
+/** Calls onEvent with each event of `guard` but 'local' and 'window', as soon as it is recorded; returns stop(). */
 function watch(guard, onEvent, every = 200) {
   let seen = 0;
   const read = () => {
     const all = guard.events();
-    for (const e of all.slice(seen)) if (e.kind !== 'local') onEvent(e);
+    for (const e of all.slice(seen)) if (e.kind !== 'local' && e.kind !== 'window') onEvent(e);
     seen = all.length;
   };
   const t = setInterval(read, every);

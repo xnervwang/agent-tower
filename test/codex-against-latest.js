@@ -274,7 +274,7 @@ async function main(argv = process.argv.slice(2)) {
           const said = String(e.stderr || '').trim().split('\n').pop();
           throw new Error(`codex ${args.join(' ')} failed: ${String(e.message).split('\n')[0]}${said ? ` (${said})` : ''}`);
         }
-        const tried = guard.events().filter((e) => e.kind !== 'local');
+        const tried = guard.events().filter((e) => e.kind !== 'local' && e.kind !== 'window');
         if (tried.length) throw new Error(`codex ${args.join(' ')}: ${tried.map(codexNetGuard.describe).join('; ')}`);
         return out;
       };

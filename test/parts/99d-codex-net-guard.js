@@ -80,8 +80,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   eq([env.HTTPS_PROXY, env.https_proxy, env.ALL_PROXY, env.NO_PROXY.split(',').sort().join(','), env.CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED],
     [guard.url, guard.url, guard.url, '127.0.0.1,::1,localhost', '1'],
     'env() sends HTTPS, HTTP and every other proxied connection to the guard, all but this machine\'s, and keeps remote control off');
-  const connect = (target) => new Promise((resolve) => {
-    const s = net.connect(guard.port, '127.0.0.1', () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
+  const connect = (target, agent = '') => new Promise((resolve) => {
+    const s = net.connect(guard.port, '127.0.0.1', () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n${agent ? `User-Agent: ${agent}\r\n` : ''}\r\n`));
     let got = '';
     s.on('data', (d) => { got += d.toString('latin1'); if (got.includes('\r\n\r\n')) resolve({ status: Number((/^HTTP\/1\.1 (\d+)/.exec(got) || [])[1]), s }); });
     s.on('error', (e) => resolve({ status: 0, error: e.message, s }));
@@ -110,10 +110,13 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     setTimeout(() => resolve(body.slice(-40)), 3000);
   }) : '';
   tunnel.s.destroy();
+  /* VS Code's own (Chromium's user agent with VS Code's name): passed on, and not a failure. */
+  const own = await connect(`127.0.0.1:${server.address().port}`, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.147.0 Chrome/150.0.7871.250 Electron/43.8.9 Safari/537.36');
+  own.s.destroy();
   server.close();
   await wait(300);
-  eq([tunnel.status, through, seen.length, guard.events().filter((e) => e.kind === 'local').length], [200, 'here', 2, 1],
-    'a CONNECT to 127.0.0.1 is passed on to it, recorded as local and not handed on as a failure');
+  eq([tunnel.status, through, own.status, seen.length, guard.events().map((e) => e.kind).filter((k) => k === 'local' || k === 'window')], [200, 'here', 200, 2, ['local', 'window']],
+    'a CONNECT to 127.0.0.1, and one VS Code itself makes, are passed on and not handed on as failures');
   /* refuseIfFar: the check a window gets before it starts where codex is not stood in for (Windows). */
   const beforeIt = guard.events().length;
   const farWin = G.refuseIfFar({ codexHome: home('guard-far-window'), cwd: tmp('guard-far-cwd'), env: {} }, guard);

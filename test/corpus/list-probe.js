@@ -169,7 +169,7 @@ async function main() {
     for (const b of busy) { try { b.kill('SIGKILL'); } catch (_) { /* gone */ } }
     try { fs.cpSync(path.join(profile.user, 'logs'), path.join(OUT, 'vscode-logs'), { recursive: true }); } catch (_) { /* none */ }
     netGuard.stop();
-    result.codexNet.refused = netGuard.events().filter((e) => e.kind !== 'local');
+    result.codexNet.refused = netGuard.events().filter((e) => e.kind !== 'local' && e.kind !== 'window');
     fs.rmSync(root, { recursive: true, force: true });
   }
   result.window = win;

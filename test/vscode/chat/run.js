@@ -532,7 +532,8 @@ async function main() {
     const netEvents = netGuard.events();
     fs.writeFileSync(path.join(OUT, 'codex-net-guard.json'), JSON.stringify({ path: guarded.path, wrapped: guarded.wrapped, skipped: guarded.skipped, events: netEvents }, null, 2));
     console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
-      + `${netEvents.filter((e) => e.kind !== 'local').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine (<out>/codex-net-guard.json)`);
+      + `${netEvents.filter((e) => e.kind !== 'local' && e.kind !== 'window').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine`
+      + `${netEvents.some((e) => e.kind === 'window') ? `, ${netEvents.filter((e) => e.kind === 'window').length} of VS Code's own passed on` : ''} (<out>/codex-net-guard.json)`);
   };
   const w = await open({ exe, profile: p, env: mainWindow.env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
