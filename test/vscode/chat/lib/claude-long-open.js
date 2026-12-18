@@ -24,8 +24,7 @@ const TURNS = 300;
    on the Windows one (Windows Server 2025 on an m7a.2xlarge; 2.1 s in a batch of other steps), and each limit is about
    one and a half times its machine's time, so that a slowdown of a half or more fails on either. Claude Code's panel,
    which shows such a conversation in about a second, is not timed beside it: a window has Claude Code's extension
-   only when it runs the cc-compare steps, and agent-logos, which may run in the same window as this, checks that it
-   is not installed. */
+   only when it runs the cc-compare steps (run.js), which the batches this step runs in do not. */
 const OPEN_MS_ON = Object.freeze({ win32: 2500 });
 const openMs = (platform = process.platform) => OPEN_MS_ON[platform] || 2000;
 const OPEN_MS = openMs();
