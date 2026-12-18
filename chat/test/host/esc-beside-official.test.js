@@ -9,7 +9,8 @@
  * (src/host/page-keys.js): each chat page and the sidebar's home page say when they take the keyboard and let it go.
  * A key pressed where none of the extension's other keys is meant while Claude Code's panel shows a chat comes last
  * in package.json, so it wins: with none of the extension's pages holding the keyboard it came from that panel, which
- * becomes the chat used last and goes back to the editor its own way, so the key pressed there goes back to the panel;
+ * becomes the chat used last while the key goes to a file editor as from a page, so the key pressed there goes back
+ * to the panel through its own key;
  * from a page of the extension's it is the extension's own way back. A Claude Code page that takes the keyboard is the
  * chat used last, the sidebar's too, and a group whose tab in front is Claude Code's panel makes that panel the one.
  */
@@ -51,11 +52,14 @@ test('the key where no other is meant while Claude Code\'s panel shows a chat co
   assert.equal(last, at, 'VS Code takes the last binding that matches');
 });
 
-test('the way back from where no page of the extension holds the keyboard is Claude Code\'s, the panel then the chat used last', () => {
+test('from where no page of the extension holds the keyboard, Claude Code\'s panel is the chat used last, and the way to the editor is the extension\'s', () => {
   const at = INDEX.indexOf('vscode.commands.registerCommand(`${brand.prefix}.blurInput`');
   assert.ok(at > 0);
   const body = INDEX.slice(at, INDEX.indexOf('vscode.commands.registerCommand(`${brand.prefix}.insertAtMention`', at));
-  assert.match(body, /async \(arg\) => \{\n\s*if \(arg && arg\.otherChat === true && !pageKeys\.holder\(\)\) \{\n\s*otherChatLast\(true\);\n\s*try \{ await vscode\.commands\.executeCommand\('claude-vscode\.blur'\); return true; \}/);
+  assert.match(body, /async \(arg\) => \{\n\s*if \(arg && arg\.otherChat === true && !pageKeys\.holder\(\)\) otherChatLast\(true\);\n\s*const to = blurTarget\(/);
+  /* The panel's own way back goes to the editor in front of the active group, which may be a chat tab whose page,
+     taking the keyboard, would make itself the chat used last. */
+  assert.doesNotMatch(body, /claude-vscode\.blur/);
 });
 
 test('each chat page and the sidebar\'s home page say when they take the keyboard and let it go', () => {

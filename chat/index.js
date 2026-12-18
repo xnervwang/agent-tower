@@ -3372,13 +3372,11 @@ function start(context, log, gate, channel, core) {
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
     /* `arg` { otherChat: true }: pressed where none of the other Cmd+Esc keys is meant while Claude Code's panel shows a
        chat (package.json). With none of the extension's pages holding the keyboard it came from that panel, which VS
-       Code sets no context key for: the panel is the chat used last, and its own way back takes the keyboard to the
-       editor, so that Cmd+Esc there goes back to it through Claude Code's own key. */
+       Code sets no context key for: the panel is the chat used last, so that Cmd+Esc in the editor goes back to it
+       through Claude Code's own key. The way to the editor is this one all the same: the panel's own goes to the editor
+       in front of the active group, which may be a chat tab. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async (arg) => {
-      if (arg && arg.otherChat === true && !pageKeys.holder()) {
-        otherChatLast(true);
-        try { await vscode.commands.executeCommand('claude-vscode.blur'); return true; } catch (e) { log(`Cmd+Esc: Claude Code's way back to the editor failed: ${(e && e.message) || e}`); }
-      }
+      if (arg && arg.otherChat === true && !pageKeys.holder()) otherChatLast(true);
       const to = blurTarget({ last: selection.lastEditor(), visible: vscode.window.visibleTextEditors,
         groups: (vscode.window.tabGroups && vscode.window.tabGroups.all) || [],
         isFileTab: (t) => t.input instanceof vscode.TabInputText && t.input.uri.scheme === 'file' });

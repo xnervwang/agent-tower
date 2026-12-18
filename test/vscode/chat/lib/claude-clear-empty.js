@@ -19,6 +19,7 @@
 const path = require('path');
 const { kit, readMenu, sentIn, EDITOR } = require('./t1-menu');
 const { sideLeftAsFound } = require('./editor-room');
+const { sleep } = require('./window');
 
 const NOTE_EMPTY = 'The text after /clear wasn’t sent.';
 const THEMES = [['Dark Modern', 'dark', 'hello there'], ['Light Modern', 'light', 'good morning']];
@@ -118,11 +119,15 @@ async function run(t) {
     /* A bare /clear in the sidebar's conversation: the view's new one has the keyboard in its box. */
     await call('await vscode.workspace.getConfiguration().update("agentTower.chat.engine", "claude", vscode.ConfigurationTarget.Global); return true;');
     await call('await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;');
-    const side = await until(() => sidePage(t.page), 30000, 300);
-    if (check(!!side, "the sidebar's view shows a new Claude Code conversation", null)) {
-      await side.f.click('#input');
-      await side.f.fill('#input', '/clear');
-      await side.f.press('#input', 'Enter');
+    /* The view may build its page again as the new conversation starts: the box is found again until it takes the
+       words. */
+    let side = null;
+    for (let i = 0; i < 5; i++) {
+      side = await until(() => sidePage(t.page), 30000, 300);
+      if (!side) break;
+      try { await side.f.click('#input'); await side.f.fill('#input', '/clear'); await side.f.press('#input', 'Enter'); break; } catch (e) { console.log(`  note  the sidebar's page went away under the click (${e.message.split('\n')[0]}); found again`); side = null; await sleep(500); }
+    }
+    if (check(!!side, "the sidebar's view shows a new Claude Code conversation, and /clear goes into its box", null)) {
       const next = await until(() => sidePage(t.page, side.id), 30000, 300);
       if (check(!!next, "a bare /clear in the sidebar's conversation leaves the view a new conversation", side.id)) {
         const focused = await until(async () => { const x = await next.f.evaluate(boxFocused); return x.has && x.box ? x : null; }, 5000, 100) || await next.f.evaluate(boxFocused);
