@@ -17,6 +17,13 @@
  *                                      at each button's centre is the button; a click with the mouse at Bookmark's
  *                                      centre bookmarks the block and the Bookmarks panel lists one more entry; its
  *                                      entry and Show in session bring the log back to that block, which flashes
+ *   narrow                            with the log 280, 230 and 190 pixels wide, where the line keeps the time, the
+ *                                      duration and the context share alone (chat.css), each block's line is one
+ *                                      line, not cut short, from its words' edge and ending before Copy and Bookmark
+ *                                      at the row's right end, which take the pointer at their centres; and the
+ *                                      figures on the last reply's line take the pointer too, for their hover, as
+ *                                      the line itself lets it through (chat.css); the fake backend's OpenCode turns
+ *                                      have no context share, so there the figures show nothing in so narrow a log
  * How far each line moves up or down while the turn comes in is written to reply-row-frames-<page>.json beside the
  * step's other files; it is not checked.
  */
@@ -96,6 +103,40 @@ function readRows() {
         copyHit: hit(copy), markHit: hit(mark), pressed: mark ? mark.getAttribute('aria-pressed') : null,
         last: r.classList.contains('last-reply'), flash: r.classList.contains('flash') };
     }) };
+}
+
+/* In the page, with the log `width` pixels wide: each block of a reply in view, its time line's lines, whether it is
+   cut short, where it starts and ends, its buttons and what the pointer meets at their centres, and on a block with
+   the turn's figures, what the pointer meets at the figures' centre and their hover. */
+function readNarrow(width) {
+  const log = document.getElementById('log');
+  const was = log.style.maxWidth;
+  log.style.maxWidth = `${width}px`;
+  const out = [];
+  for (const r of [...log.querySelectorAll(':scope > .msg.reply.tl:not(.remark)')].filter((x) => x.getClientRects().length && !x.hidden)) {
+    const meta = r.querySelector(':scope > .meta');
+    const md = r.querySelector(':scope > .md');
+    if (!meta || !md) continue;
+    meta.scrollIntoView({ block: 'nearest' });
+    const range = document.createRange();
+    range.selectNodeContents(meta);
+    const rs = [...range.getClientRects()].filter((x) => x.width > 0);
+    const words = document.createRange();
+    words.selectNodeContents(md);
+    const ws = [...words.getClientRects()].filter((x) => x.width > 0);
+    const mb = meta.getBoundingClientRect();
+    const end = r.getBoundingClientRect().right - parseFloat(getComputedStyle(r).paddingRight);
+    const at = (e) => { const x = e.getBoundingClientRect(); const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { left: x.left, right: x.right, mid: (x.top + x.bottom) / 2, self: !!hit && e.contains(hit) }; };
+    const fig = meta.querySelector('.figures');
+    out.push({ words: md.textContent.trim().slice(0, 24), lines: new Set(rs.map((x) => Math.round(x.top + x.height / 2))).size,
+      cut: meta.scrollWidth > meta.clientWidth + 1, left: rs.length ? Math.min(...rs.map((x) => x.left)) : null, right: rs.length ? Math.max(...rs.map((x) => x.right)) : null,
+      wordsLeft: ws.length ? Math.min(...ws.map((x) => x.left)) : null, mid: (mb.top + mb.bottom) / 2, end,
+      buttons: [...r.querySelectorAll(':scope > .reply-acts > .reply-act')].map(at),
+      figures: fig && fig.getClientRects().length ? { ...at(fig), tip: fig.title || '' } : null });
+  }
+  const shown = log.clientWidth;
+  log.style.maxWidth = was;
+  return { width: shown, rows: out };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -185,6 +226,21 @@ async function run(t) {
         check(went && !!back, `${p.agent}: block ${i + 1}'s entry in the Bookmarks panel and Show in session bring the log back to it`, { went, row: (await read()).rows.find((y) => y.id === b.id) });
       }
       await c.f.click('#headMarks').catch(() => {});
+      await until(async () => (await c.f.evaluate(() => document.getElementById('headMarks').getAttribute('aria-expanded')).catch(() => null)) !== 'true' || null, 5000);
+
+      // RW5. A narrow log: each block's line whole and clear of its buttons, which take the pointer, and the figures too.
+      await pointerAway(page, c.f, until).catch(() => {});
+      for (const width of [280, 230, 190]) {
+        const n = await c.f.evaluate(readNarrow, width).catch(() => null);
+        const rows = n ? n.rows.slice(-4) : [];
+        const fine = (r) => r.lines === 1 && !r.cut && r.left != null && Math.abs(r.left - r.wordsLeft) <= NEAR && r.buttons.length === 2
+          && r.right <= r.buttons[0].left + NEAR && Math.abs(r.buttons[1].right - r.end) <= NEAR && r.buttons.every((b) => b.self && Math.abs(b.mid - r.mid) <= 1);
+        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, from its words' edge and ending before Copy and Bookmark at the row's right end, which take the pointer at their centres`, n);
+        /* The fake backend's OpenCode turns have no context share, so in so narrow a log their figures show nothing. */
+        const withFigures = rows.filter((r) => r.figures);
+        check((withFigures.length >= 1 || p.name !== 'claude') && withFigures.every((r) => r.figures.self && !!r.figures.tip),
+          `${p.agent}: with the log ${n && n.width}px wide the figures on a reply's line, where they show, take the pointer at their centre, for their hover`, withFigures);
+      }
     } finally {
       await pointerAway(page, c.f, until).catch(() => {});
       await c.close();
