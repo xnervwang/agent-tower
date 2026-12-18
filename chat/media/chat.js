@@ -2920,6 +2920,19 @@
     welcomeEl.removeAttribute('data-held');
     welcomeEl.hidden = false;
   }
+  /* What the page holds back while it opens (src/ui/chat-panel.js html data-opening; chat.css hides it): 'tools', the
+     message box's row of buttons, until the models come, which the host sends after what else the row shows (the
+     options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
+     read-only banner is in its place over it. Each shows once its message has been drawn, and all of them after
+     OPENING_MS whatever came, so that a host that sends one of them late leaves no part hidden. */
+  const OPENING_MS = 2000;
+  const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
+  function opened(part) {
+    if (!opening.delete(part)) return;
+    if (opening.size) document.body.dataset.opening = [...opening].join(' ');
+    else delete document.body.dataset.opening;
+  }
+  if (opening.size) setTimeout(() => { for (const part of [...opening]) opened(part); }, OPENING_MS);
   /* The second answer on the Claude Code panel when the request names nothing it grants, and always on an OpenCode
      request. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
@@ -16707,6 +16720,7 @@
     } else if (m.type === 'models') {
       lastModels = m;
       applyModels(m);
+      opened('tools');
     } else if (m.type === 'conversations') {
       applyConversations(m);
     } else if (m.type === 'supervisorBadge') {
@@ -16780,6 +16794,7 @@
       if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
+      opened('held');
     } else if (m.type === 'historyFailed') {
       applyHistoryFailed(m);
     } else if (m.type === 'parent') {
@@ -16978,6 +16993,7 @@
           bar.append(icon(AGENT === 'Codex' ? 'repo-forked' : 'git-branch'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
         }
       }
+      opened('worktree');
     } else if (m.type === 'attachPicked') {
       addPicked(m);
     } else if (m.type === 'reviewBranches') {

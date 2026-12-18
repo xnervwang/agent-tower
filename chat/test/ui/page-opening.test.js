@@ -1,0 +1,111 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A chat page opens without its parts moving once the host's first messages come. Its HTML (src/ui/chat-panel.js html)
+ * keeps the page hidden until the last of its style sheets (media/page-shown.css) has applied, so that it is never
+ * seen laid out without them; it holds back the message box's row of buttons until the models come, and the log
+ * until the worktree bar has been asked for (where the conversation's folder is not the workspace's) and the read-only
+ * banner is in its place (data-opening, chat.css); and it writes the empty, idle box's words as the page writes them
+ * once it runs. The page (media/chat.js `opening`) shows each part once its message is drawn, and all of them after a
+ * while whatever came.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const pageFiles = require('../../src/ui/page-files');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+
+function htmlOf(engine, extra = {}) {
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = engine;
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, ...extra });
+  try { return panel.webview.html; } finally { chat.dispose(); }
+}
+const opening = (html) => { const m = /<body [^>]*data-opening="([^"]*)"/.exec(html); return m ? m[1].split(' ').filter(Boolean) : null; };
+
+test('the page is hidden until its last style sheet shows it, which is listed after every other', () => {
+  const html = htmlOf('opencode');
+  const gate = html.indexOf('<style>body { visibility: hidden; }</style>');
+  const firstSheet = html.indexOf('<link rel="stylesheet"');
+  assert.ok(gate > 0 && firstSheet > gate, 'the hiding rule comes before the style sheets, so that any of them can show the page');
+  assert.deepEqual(pageFiles.STYLES[pageFiles.STYLES.length - 1], ['media', 'page-shown.css']);
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'page-shown.css'), 'utf8'), /body \{\s*visibility: visible;\s*\}/);
+  const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
+  assert.match(links[links.length - 1], /page-shown\.css$/, 'the page links it last');
+});
+
+test("the row of buttons is held on every page; the log too where a worktree bar or a read-only banner may come", () => {
+  for (const engine of ['claude', 'codex', 'opencode']) assert.deepEqual(opening(htmlOf(engine)), ['tools'], engine);
+  const worktreeOf = async () => null;
+  assert.deepEqual(opening(htmlOf('opencode', { worktreeOf, worktreeMaybe: true })), ['tools', 'worktree'], 'a folder that is not the workspace\'s');
+  assert.deepEqual(opening(htmlOf('opencode', { worktreeOf, worktreeMaybe: false })), ['tools'], 'the workspace\'s folder');
+  assert.deepEqual(opening(htmlOf('opencode', { worktreeMaybe: true })), ['tools'], 'no worktree is asked for');
+  assert.deepEqual(opening(htmlOf('opencode', { readOnly: { text: 'This conversation is open in another window.' } })), ['tools', 'held'], 'read-only');
+  assert.match(CSS, /body\[data-opening~="tools"\] #tools \{\s*visibility: hidden;\s*\}/);
+  assert.match(CSS, /body:is\(\[data-opening~="worktree"\], \[data-opening~="held"\]\) #middle \{\s*visibility: hidden;\s*\}/);
+});
+
+test("the message box's words are the idle box's from the start", () => {
+  const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
+  assert.equal(words(htmlOf('claude')), 'Ask Claude');
+  assert.equal(words(htmlOf('opencode')), 'Ask OpenCode');
+  assert.equal(words(htmlOf('codex')), 'Ask Codex…', 'a Codex page keeps the words its own script replaces');
+});
+
+/* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves. */
+function openingBlock(parts) {
+  const start = PAGE.indexOf('\n  const OPENING_MS = ');
+  const end = PAGE.indexOf('OPENING_MS);\n', start) + 'OPENING_MS);\n'.length;
+  assert.ok(start > 0 && end > start, 'the block is where it was');
+  const timers = [];
+  const body = { dataset: { opening: parts } };
+  const sandbox = { document: { body }, Set, setTimeout: (f, ms) => timers.push({ f, ms }) };
+  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.OPENING_MS = OPENING_MS;`, sandbox);
+  return { ...sandbox, body, timers };
+}
+
+test('each held part shows once its message is drawn, and all of them after a while', () => {
+  const p = openingBlock('tools worktree held');
+  p.opened('worktree');
+  assert.equal(p.body.dataset.opening, 'tools held');
+  p.opened('worktree');
+  assert.equal(p.body.dataset.opening, 'tools held', 'a part shown already changes nothing');
+  p.opened('tools');
+  p.opened('held');
+  assert.equal('opening' in p.body.dataset, false, 'with nothing held the mark is gone');
+  const q = openingBlock('tools held');
+  assert.equal(q.timers.length, 1);
+  assert.ok(q.timers[0].ms <= 3000, 'a part whose message never comes shows within a few seconds');
+  q.timers[0].f();
+  assert.equal('opening' in q.body.dataset, false);
+  assert.equal(openingBlock('').timers.length, 0, 'nothing held, no timer');
+});
+
+test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {
+  const at = (type) => {
+    const i = PAGE.indexOf(`} else if (m.type === '${type}') {`);
+    assert.ok(i > 0, type);
+    return PAGE.slice(i, PAGE.indexOf('} else if (m.type', i + 10));
+  };
+  assert.match(at('models'), /applyModels\(m\);\s*opened\('tools'\);/);
+  assert.match(at('readOnly'), /applyReadOnly\(m\);\s*opened\('held'\);/);
+  assert.match(at('worktree'), /opened\('worktree'\);\s*$/);
+});
+
+test('the window tells the page when the conversation is outside the workspace folder', () => {
+  const host = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(host, /worktreeMaybe: outsideFolder\(barFolder\)/);
+  assert.match(host, /function outsideFolder\(cwd\) \{/);
+});

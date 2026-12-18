@@ -954,6 +954,10 @@ class ChatPanel {
     /* `opensOnMessages`: true when the conversation has messages that the page is given only after it is made (replay(),
        adopt()), which html() then builds it for. */
     this.opensOnMessages = opts.opensOnMessages === true;
+    /* `worktreeMaybe`: true when the conversation's folder is not the workspace's, so that it may be a worktree, whose
+       bar the page is told of only once git has been asked (postWorktree); html() then has the page hold its log back
+       until it is. */
+    this.worktreeMaybe = opts.worktreeMaybe === true;
     this.readOnly = readOnlyOf(opts.readOnly);
     /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
        same way, with that sentence and no Retry. */
@@ -1139,11 +1143,23 @@ class ChatPanel {
        page in their place. The page shows it again if the conversation it is sent has no row after all (media/chat.js
        welcomeHeld). */
     const heldWelcome = this.opensOnMessages === true || rowsIn(this.state);
+    /* What the page holds back while it opens (media/chat.js `opening`), so that nothing it draws then moves once the
+       host's first messages come: the message box's row of buttons until the models are given ('tools': the buttons
+       the program offers show one by one as their messages come, the model's name after "Loading models…"); and the
+       log, until the worktree bar ('worktree', only where the conversation's folder is not the workspace's) and the
+       read-only banner ('held', when the page opens read-only) have their place over it. */
+    const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : [])].join(' ');
+    /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
+       placeholder); a Codex page's follow Codex's own (codex-chrome.js). */
+    const idleWords = engine === 'claude' ? 'Ask Claude' : engine === 'opencode' ? `Ask ${agent}` : `Ask ${agent}…`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
     /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
     /* html[data-place]: where the page is; the page takes the background of where it is (chat.css). */
+    /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
+       they do, its header, log and message box all moving: it stays hidden until the last of them
+       (media/page-shown.css) shows it. */
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1151,10 +1167,11 @@ class ChatPanel {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
+<style>body { visibility: hidden; }</style>
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}">
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -1182,7 +1199,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
       <div id="attachments"></div>
-      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="Ask ${agent}…"></textarea>
+      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="${idleWords}"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>

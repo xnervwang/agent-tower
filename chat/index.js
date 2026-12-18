@@ -1066,11 +1066,15 @@ function start(context, log, gate, channel, core) {
        saved history. With messages in it, the page is built for them. */
     const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
     const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved);
+    /* The folder its worktree bar is asked for (worktreeOf below): when it is not the workspace's, the conversation may
+       be in a worktree, and the page holds its log back until git has said. */
+    const barFolder = (conv.engine === 'claude' && claudeFolderNow(entry.id, conv.cwd)) || conv.cwd;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
       opensOnMessages,
+      worktreeMaybe: outsideFolder(barFolder),
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),
@@ -2287,6 +2291,13 @@ function start(context, log, gate, channel, core) {
   }
   /* The paths are compared as the platform names folders (worktree-in.js): on Windows the transcript's folder and
      git's can differ in the drive letter's case and the separators. */
+  /* Whether folder `cwd` is not the workspace's, so that it may be a worktree of its repository (worktreeOf). */
+  function outsideFolder(cwd) {
+    const home = folder();
+    if (!cwd || !home) return false;
+    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+    return !sameFolder(real(cwd), real(home));
+  }
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;
