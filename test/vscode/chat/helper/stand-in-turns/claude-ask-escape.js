@@ -7,12 +7,12 @@
    step lib/claude-ask-escape.js, with the profile stand-in-profiles/claude-ask-escape.js and the transcript on
    (CLAUDE_STAND_IN_TRANSCRIPT=1). The model says ASK.opening and asks with AskUserQuestion: the one question of
    ASK.one, or both of ASK.two when <how> holds "two". With CLAUDE_STAND_IN_LOG set, the answer goes to that log as a
-   line { pid, ask, answered, interruptedBefore }, and an interrupt request heard while it waits as { pid, ask,
-   interrupt }. An allow ends the turn with ASK.done. A deny gets the call's error, the words the answer gave; then, when
-   <how> holds "stops" and the answer asks to interrupt, the turn ends as the program ends one the user's answer
-   stopped: the message "[Request interrupted by user for tool use]" and a result whose terminal reason is aborted_tools.
-   Otherwise the model goes on with ASK.refused and the turn ends as any does. The transcript keeps the call's error and
-   that message, as the program keeps them. */
+   line { pid, ask, answered, interruptedBefore }, and an interrupt request heard while it waits for the answer as {
+   pid, ask, interrupt }. An allow ends the turn with ASK.done. A deny ends the call in an error whose words are the
+   ones the answer gave; then, when <how> holds "stops" and the answer asks to interrupt, the turn ends as the program
+   ends one the user's answer stopped: the message "[Request interrupted by user for tool use]" and a result whose
+   terminal reason is aborted_tools. Otherwise the model goes on with ASK.refused and the turn ends as any does. The
+   transcript keeps the call's error and that message, as the program keeps them. */
 const fs = require('fs');
 
 const ASK = Object.freeze({
@@ -31,7 +31,7 @@ const note = (line) => {
 };
 let running = false;
 let stopped = false;
-/* An interrupt request heard (the profile's control()). */
+/* An interrupt request heard, passed on by the profile's control(). */
 function interrupted() {
   if (!running) return;
   stopped = true;

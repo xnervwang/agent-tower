@@ -174,7 +174,7 @@ test('in the pages between 1312 and 1370 pixels, whose margin is wider than 16px
 
 /* ---- the rail beside the scrollbar and over an open request (rail-over.js) ---- */
 
-/* The declarations of the sheet's rule for exactly `selector`, its later rules over its earlier ones. */
+/* The declarations the sheet gives exactly `selector`. */
 function declsAll(selector) {
   const found = SHEET_RULES.filter((x) => x.selectors.includes(selector));
   assert.ok(found.length, `a rule for ${selector}`);
@@ -220,9 +220,9 @@ test('on such a page the rail is not drawn at rest and takes no clicks: it shows
   assert.doesNotMatch(SHEET.replace(/\/\*[\s\S]*?\*\//g, '').replace(narrowBlock(), ''), /#rail:not\(\.rail-peek/, 'only on those pages');
 });
 
-test('the rail ends 4px over the topmost open request where it has room, and is placed as before without one', () => {
+test('the rail\'s place over the topmost open request, and without one', () => {
   const top = declsAll(`${PAGE} #rail`).top;
-  assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail reads where the topmost request starts');
+  assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail\'s top uses where the topmost request starts');
   const at = (h, vars) => length(top, h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px', ...vars });
   const before = CHAT_CSS.match(/\nbody:not\(\[data-agent="Codex"\]\) #rail \{\n\s*top: ([^;]+);/);
   assert.ok(before, 'chat.css places the rail of a Claude Code or OpenCode page');
@@ -235,8 +235,8 @@ test('the rail ends 4px over the topmost open request where it has room, and is 
   }
 });
 
-test('with no room for the rail over it, the rail is hidden while the request waits, and the request keeps the message box\'s width', () => {
-  assert.equal(declsAll('body #rail.rail-by').visibility, 'hidden', 'hidden, keeping its size for rail-over.js to measure, by a rule of every agent\'s page');
-  assert.ok(!SHEET_RULES.some((x) => x.selectors.some((sel) => /\.(permission|question)\.rail-by|#bottom\.rail-by/.test(sel))), 'no request or bar of the page leaves the rail\'s column');
+test('with no room for the rail over the topmost request, the rail hides while the request waits', () => {
+  assert.equal(declsAll('body #rail.rail-by').visibility, 'hidden', 'visibility: hidden, so that rail-over.js can still measure it, by the same rule on every agent\'s page');
+  assert.ok(!SHEET_RULES.some((x) => x.selectors.some((sel) => /\.(permission|question)\.rail-by|#bottom\.rail-by/.test(sel))), 'no rule narrows a request or the bottom bar to make room for the rail');
   for (const W of [300, 700, 1200]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).card, [16, W - 16], `${W}px: the request as wide as the message box`);
 });

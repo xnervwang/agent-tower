@@ -2,13 +2,13 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The second answer of a Claude Code question's card (claude-ask-always.js), after chat.css and claude-look.css: on a
-   row of its own under the main button, 4px under it (8px in a high contrast theme, as the card's answers stand), the
-   card's width, its words where the main button's start, on no fill and with no edge at rest, as the Claude Code
-   panel's new look draws an answer that is not lit; on the hover fill under the pointer, and ringed with the keys'
-   focus as a request's answers are. The card gives the questions' box that much less room (--always-row, which
-   claude-ask-room.css takes from the box): one line of the button's words, its 5px above and below, and the gap over
-   it. */
+/* The second answer of a Claude Code question's card (claude-ask-always.js), after chat.css and claude-look.css. It
+   takes a row of its own, 4px below the main button, Submit answer (8px in a high contrast theme, the gap between the
+   card's answers there), as wide as the card, with its words lined up with the main button's. At rest it has no fill
+   and no edge, as the Claude Code panel's new look draws an answer that is not highlighted; it takes the hover fill
+   under the pointer and the keyboard focus ring a permission request's answers have. The questions' box loses the
+   height of that row (--always-row, which claude-ask-room.css subtracts): one line of the button's text, 5px of padding
+   above and below, and the gap above. */
 .question.cc-ask[data-always] {
   --always-row: calc(var(--vscode-chat-font-size, 13px) + 5px + 2 * 5px + 4px);
 }

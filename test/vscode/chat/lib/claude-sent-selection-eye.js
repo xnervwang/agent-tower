@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * The card of a selection on a sent message on a Claude Code page, as the Claude Code panel draws it (chat/media/chat.js
+ * The selection card of a sent message on a Claude Code page, as the Claude Code panel draws it (chat/media/chat.js
  * attachmentEl, src/engines/claude/conversation.js contentOf, mapper.js ideContextOf), for test/vscode/chat/run.js on
  * the stand-in claude program, with its transcript:
  *   sent       two messages, one with the lines selected in the editor, which go as Claude Code's <ide_selection>
  *              block, and one with a selection added to the message box, whose lines go after the message's words;
  *              each message's selection card ends with an eye button, Show the text that was sent, inside the card,
- *              and each message's words show as typed, without the path and the lines that went for the selection
- *   eye        a click on the eye opens an editor named Attachment holding the text that went for the selection: the
- *              words of the <ide_selection> block, without its tags, for the editor's, and the lines written after the
- *              words for the added one; not the file
+ *              and each message's words show as typed, without the path and the lines sent for the selection
+ *   eye        a click on the eye opens an editor named Attachment holding the text sent for the selection: for the
+ *              editor's selection the words of the <ide_selection> block without its tags, and for the added one the
+ *              lines written after the words; not the file
  *   card       the card, a button, opens its file by Enter and by a click
  *   reloaded   after a reload of the window the conversation is drawn from its transcript: each message has its card
- *              again, the eye of each still opens the text that went for it, and the words still show as typed
+ *              again, the eye of each still opens the text sent for it, and the words still show as typed
  * The settings, the theme, the editors it opened and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -70,20 +70,20 @@ async function run(t) {
   const attachments = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^Attachment/.test(x.label) && x.input instanceof vscode.TabInputText)
     .map((x) => { const d = vscode.workspace.textDocuments.find((y) => y.uri.toString() === x.input.uri.toString()); return { label: x.label, text: d ? d.getText() : '' }; });`).then((x) => x || [], () => []);
   const closeAttachments = () => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^Attachment/.test(x.label))); return true;').catch(() => {});
-  /* The tabs of the file, and closing them. */
+  /* How many tabs show the file, and a way to close them. */
   const fileTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath.toLowerCase() === vscode.Uri.file(arg).fsPath.toLowerCase()).length;', file).then((n) => n || 0, () => 0);
   const closeFile = () => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath.toLowerCase() === vscode.Uri.file(arg).fsPath.toLowerCase())); return true;', file).catch(() => {});
-  /* Selects line `n` of the file in an editor beside the chat, the focus in it, as the user does. */
+  /* Selects line `n` of the file in an editor beside the chat, the focus in that editor, as the user does. */
   const select = (n) => call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg.file));
     const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false });
     ed.selection = new vscode.Selection(arg.n, 0, arg.n, arg.len); return true;`, { file, n, len: LINES[n].length });
   const pill = () => c.f.evaluate(() => { const p = document.getElementById('ctxPill'), b = document.getElementById('addSelection');
     return { pill: p && !p.hidden ? { kind: /ctx-selection/.test(p.className) ? 'selection' : /ctx-file/.test(p.className) ? 'file' : '', goes: p.classList.contains('on') } : null,
       add: b && !b.hidden ? b.textContent : '' }; });
-  /* The selection card of the message whose words have `word`, or null. */
+  /* The selection card of the message whose words contain `word`, or null. */
   const cardOf = (r, word) => { const m = r && r.messages.find((x) => x.text.includes(word)); return m ? m.cards.find((k) => k.kind === 'att-selection') || null : null; };
-  /* Whether the message whose words have `word` shows `typed`, its words alone: no path of the file and no lines of it
-     beside them, nor a block of code. */
+  /* Whether the message whose words contain `word` shows `typed`, its words alone: no path of the file and no lines of
+     it beside them, nor a block of code. */
   const wordsAlone = (r, word, typed) => { const m = r && r.messages.find((x) => x.text.includes(word));
     return !!m && m.words === typed && m.fences === 0 && !m.words.includes(FILE) && !LINES.some((l) => m.words.includes(l)); };
   const wordsOf = (r) => (r ? r.messages.map((x) => ({ words: x.words, fences: x.fences })) : null);
@@ -99,7 +99,7 @@ async function run(t) {
     const got = await until(async () => { const x = await attachments(); return x.some((d) => ok(d.text)) ? x : null; }, 10000, 200) || await attachments();
     return { tabs: got, opened: got.some((d) => /^Attachment/.test(d.label) && ok(d.text)), fileOpened: (await fileTabs()) > before };
   };
-  /* The card of the message with `word` opens its file: by `how`, 'Enter' or 'click'. */
+  /* Whether the card of the message with `word` opens its file on `how`, 'Enter' or 'click'. */
   const cardOpens = async (word, how) => {
     await closeFile();
     await until(async () => ((await fileTabs()) === 0 ? true : null), 5000, 200);
@@ -108,15 +108,15 @@ async function run(t) {
     return !!await until(async () => ((await fileTabs()) > 0 ? true : null), 10000, 200);
   };
   try {
-    // SE1. A message with the lines selected in the editor, which go by themselves.
+    // SE1. A message sent with a line selected in the editor.
     await setting('agentTower.chat.attachSelection', undefined);
     await select(EDITOR_LINE);
     const on = await until(async () => { const x = await pill(); return x.pill && x.pill.kind === 'selection' && x.pill.goes ? x : null; }, 15000, 200);
     check(!!on, 'with a line selected in the editor, the selection goes with the message by itself', on || await pill());
     check(await c.send(FIRST), 'the first message goes', await now());
     const first = await until(async () => { const r = await now(); return r.status === 'idle' && cardOf(r, 'PLUM') ? r : null; }, 30000, 200);
-    // SE2. A message with a selection added to the box: the button under it, "1 line selected", adds it as it is now,
-    // and the editor's own then goes no more.
+    // SE2. A message with a selection added to the box: the button under the box, "1 line selected", adds the editor's
+    // selection as it is now, and from then on the editor's own selection is not sent.
     await select(ADDED_LINE);
     const offered = await until(async () => { const x = await pill(); return /line selected/.test(x.add) ? x : null; }, 15000, 200);
     if (offered) await c.f.click('#addSelection');
@@ -131,21 +131,21 @@ async function run(t) {
         `the card of ${what}, a button named after ${FILE}, ends with the eye, "${EYE}", inside the card`, k);
     }
     check(wordsAlone(r, 'PLUM', FIRST) && wordsAlone(r, 'FIG', SECOND),
-      'each message shows its words as typed, without the path and the lines that went for its selection, as on Claude Code\'s panel', wordsOf(r));
+      'each message shows its words as typed, without the path and the lines sent for its selection, as on Claude Code\'s panel', wordsOf(r));
     await pointerAway(page, c.f, until);
     await shot('claude-sent-selection-eye-01-cards', { features: ['claude-sent-selection-eye'], part: kit.EDITOR,
       expect: `A Claude Code chat tab in a dark theme with two sent messages, "${FIRST}" and "${SECOND}", each with a small card over its words naming ${FILE} and its line, and at the right end of each card, inside it, a small eye icon; each answered by one word, PLUM and FIG. Not: an eye outside a card, a card without one, nor a path of ${FILE} or a block of code under the words of either message.` });
-    // SE3. The eye opens the text that went for the selection in an editor named Attachment, not the file.
+    // SE3. The eye of each card.
     const fromEditor = await eyeOpens('PLUM', (x) => x.startsWith(editorSaid) && !x.includes('<ide_selection>') && !x.includes('</ide_selection>'));
     check(fromEditor.opened && !fromEditor.fileOpened, 'the eye of the editor\'s selection opens an editor named Attachment holding the words of its <ide_selection> block, without the tags, and not the file', { fromEditor, editorSaid });
     const fromBox = await eyeOpens('FIG', (x) => x === addedSaid);
     check(fromBox.opened && !fromBox.fileOpened, 'the eye of the added selection opens an editor named Attachment holding the lines written after the message\'s words', { fromBox, addedSaid });
     await closeAttachments();
-    // SE4. The card itself, a button, opens its file by Enter and by a click.
+    // SE4. The card opens its file.
     check(await cardOpens('PLUM', 'Enter'), 'Enter on the card of the editor\'s selection opens its file', await fileTabs());
     check(await cardOpens('FIG', 'click'), 'a click on the card of the added selection opens its file', await fileTabs());
     await closeFile();
-    // SE5. After a reload of the window, drawn from the transcript, the editor's selection's eye still opens its text.
+    // SE5. After a reload from the transcript, the eye of the editor's selection still opens its text.
     if (typeof reload === 'function') {
       await reload();
       const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));');
@@ -162,13 +162,13 @@ async function run(t) {
         const reopened = await eyeOpens('PLUM', (x) => x.startsWith(editorSaid) && !x.includes('<ide_selection>'));
         check(reopened.opened && !reopened.fileOpened, 'and its eye still opens the words of the <ide_selection> block in an editor named Attachment', { reopened, editorSaid });
         const j = cardOf(again, 'FIG');
-        check(!!j.eye && j.eye.title === EYE && j.eye.shown && j.eye.inside && j.name.startsWith(FILE) && j.role === 'button', 'the card of the added selection is drawn again too, a button named after the file, ending with the eye', j);
+        check(!!j.eye && j.eye.title === EYE && j.eye.shown && j.eye.inside && j.name.startsWith(FILE) && j.role === 'button', 'the card of the added selection is drawn again too, a button named after the file and ending with the eye', j);
         const reopenedBox = await eyeOpens('FIG', (x) => x === addedSaid);
-        check(reopenedBox.opened && !reopenedBox.fileOpened, 'and its eye opens the lines that went after the message\'s words', { reopenedBox, addedSaid });
+        check(reopenedBox.opened && !reopenedBox.fileOpened, 'and its eye opens the lines sent after the message\'s words', { reopenedBox, addedSaid });
         check(wordsAlone(again, 'PLUM', FIRST) && wordsAlone(again, 'FIG', SECOND), 'and each message still shows its words as typed', wordsOf(again));
         await closeAttachments();
       }
-    } else console.log('  note  this run gives the step no reload, so the card drawn from the transcript is not checked');
+    } else console.log('  note  no reload in this run, so the card drawn from the transcript is not checked');
   } finally {
     await closeAttachments();
     await closeFile();

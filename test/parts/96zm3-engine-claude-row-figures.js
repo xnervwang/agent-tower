@@ -129,7 +129,7 @@ module.exports = async ({ eq, root }) => {
   const narrow = CSS.indexOf('\n@container (max-width: 600px) {\n  body .msg.reply.tl.remark > .meta {');
   const words = narrow >= 0 ? CSS.slice(narrow, CSS.indexOf('\n}\n', narrow)) : '';
   eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\]\) \.msg\.reply\.tl\.remark > \.meta \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
-    'in a narrow log a Claude Code or OpenCode page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s time line sits one line below its text');
+    'in a narrow log a Claude Code or OpenCode page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s line with its time sits one line below its text');
   eq(/\n\.tool > \.meta \{\n\s*float: none;\n\s*display: block;\n\s*line-height: 16px;/.test(CSS), true, 'a call\'s line is 16px a line');
   eq(/const text = String\(\(item && \(item\.kind === 'text' \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
     'a row of words writes its figures where a call writes its own');

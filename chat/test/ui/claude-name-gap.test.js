@@ -77,8 +77,8 @@ test('no sheet the page loads after tool-file-row.css gives a call row\'s name a
       for (const s of r.selectors) {
         if (!/\.tool-head[^,]*\.tool-name/.test(s)) continue;
         /* The rows of an MCP call and of a failed command (claude-call-heads.css) are not file rows: their text is one
-           run, which holds the name's space and dot. Nor is a subagent's call (claude-running-rows.css), whose name a
-           dot follows where it names the subagent's kind. */
+           run, which holds the name's space and dot. Nor is a subagent's call (claude-running-rows.css), whose name is
+           followed by a dot when the row names the subagent's kind. */
         if (/\.(?:mcp-row|mcp-call|cc-shell|agent-row)\b/.test(s)) continue;
         if (/::after\b/.test(s) || declared(r.body, 'margin-right') !== null || declared(r.body, 'margin') !== null) found.push(`${f}: ${s}`);
       }

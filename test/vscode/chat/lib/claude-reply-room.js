@@ -14,11 +14,12 @@
  *                   3px into its words' line, the line 22px under the words, as on the panel
  *   THIRD's reply   the last: its Copy and Bookmark shown, a row 24px high 3px under its words, its room ending there,
  *                   27px under them, as on the panel
- * Each button is 24px wide and as high as its row up to 24px, its icon 16px, the two at the row's right end, and the
- * time line starts at the words' left edge; and, on READY's reply, the pointer, the focus on its Copy and a bookmark on it each show Copy and Bookmark in the
- * quiet ink of the buttons while nothing under them moves; with the bookmark taken off and the pointer and the focus
- * away they are hidden again in the same place. Colours are compared as the page resolves them, sizes to 0.5px. The
- * channel setting, the theme and the tab are put back as they were.
+ * Each button is 24px wide and as high as its row up to 24px, its icon 16px, Copy and Bookmark at the row's right end,
+ * and the time line starts at the words' left edge. On READY's reply, Copy and Bookmark show in the quiet ink of the
+ * buttons when the pointer is over the reply, when its Copy has the focus and when the reply has a bookmark, while
+ * nothing under them moves; with the bookmark taken off and the pointer and the focus away they are hidden again in the
+ * same place. Colours are compared as the page resolves them, sizes to 0.5px. The channel setting, the theme and the
+ * tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');

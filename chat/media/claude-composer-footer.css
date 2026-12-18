@@ -221,7 +221,7 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .
   }
 }
 
-/* The Focus view button's glyph at 0.6 of its opacity while Focus view is off, and whole while it is on. The button
+/* The Focus view button's glyph at 0.6 opacity while Focus view is off, and fully opaque while it is on. The button
    itself stays whole, so that its focus ring and its hover fill are as strong as those of the buttons beside it. */
 body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) > svg {
   opacity: 0.6;

@@ -9,8 +9,8 @@
  * turns, long enough that the log scrolls, is posted to a page about 300 pixels wide in a window SHORT pixels high, its
  * last turn waiting on a request: on a Claude Code page a question (which waits in the message box's place), a
  * command's approval, a change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and
- * a question. While it waits, the page shows that one card and no part of the rail over it. Then the page is sent a
- * whole view again:
+ * a question. While it waits, the page shows that one card and no part of the rail (the strip of buttons left of the
+ * scrollbar) over it. Then the page is sent a whole view again:
  *   - none: the same conversation, its last turn ended with no request;
  *   - settled: the same conversation, the request answered;
  *   - waiting: the same view again, the request still waiting;
@@ -19,13 +19,13 @@
  *   - opened: on a Claude Code page, the card folded and opened again with its fold button (in the message box's place,
  *     with the box taken out of the page), then none.
  * With no request waiting the page shows no request card, nothing is left above the message box (no question card, no
- * figure on a card), the message box is there with no words of a request on it, the page is not held for a card, the
- * rail shows at the scrollbar's left and is not hidden for a card, and the line under the log does not say anything is
- * waiting. With one waiting it shows only that card, which in the other-waiting case is the other conversation's. The
- * page then reloads on a Claude Code conversation of the stand-in claude program whose turn waits on a command's
- * approval and then on a question (helper/stand-in-turns/claude-wait-dot.js): after each reload the one request that
- * waits shows once, and once both are answered nothing is left. The layout, the window's size and the setting are put
- * back as they were.
+ * orange figure on a card), the message box is there with no words of a request on it, the page keeps no room for a
+ * card, the rail shows at the scrollbar's left and is not kept off a card, and the status line under the log does not
+ * say "Waiting for". With one waiting it shows that one card only, in the 'other waiting' case the other
+ * conversation's. The page then reloads on a Claude Code conversation of the stand-in claude program whose turn waits
+ * on a command's approval and then on a question (helper/stand-in-turns/claude-wait-dot.js): after each reload the one
+ * request that waits shows once, and once both are answered nothing is left. The layout, the window's size, the zoom
+ * level and the conversation navigation setting are put back as they were.
  */
 const vm = require('../../../../chat/src/ui/view-model.js');
 const common = require('./t3-replies-common');
@@ -48,8 +48,8 @@ const OPENS = ['question', 'command', 'plan'];
 /* The words of conversation `conv` ('a' or 'b'), each request naming it, so that a card shows whose it is. */
 const WORDS = { a: 'alpha', b: 'bravo' };
 
-/* The events of a waiting request of `kind` in conversation `conv` on an `engine` page, timed by `at(s)`, and the
-   events that answer it. */
+/* The events that leave a request of `kind` waiting in conversation `conv` on an `engine` page, timed by `at(s)` (s
+   seconds into the last turn), and those that answer it. */
 function requestOf(engine, conv, kind, at) {
   const w = WORDS[conv];
   const id = `${conv}-${kind}`;
@@ -123,8 +123,8 @@ function viewOf(engine, conv, kind, state, tag, now) {
   return vm.toView(s);
 }
 
-/* In the page: the open request cards, what stands in the dock above the message box, the message box and the bar
-   under the log, the rail, the line under the log, and whether the log shows `tag`. */
+/* In the page: the open request cards, what stands in the dock above the message box, the message box and the bar under
+   the log, the rail, the status line under the log, and whether the log shows `tag`. */
 function readDock(tag) {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
   const r1 = (n) => Math.round(n * 10) / 10;
@@ -160,7 +160,7 @@ function readDock(tag) {
   };
 }
 
-/* Whether reading `r` shows no trace of a request, as every case with none waiting must. */
+/* Whether reading `r` shows nothing of a request, as every case with none waiting must. */
 function clear(r) {
   return !!r && !r.open.length && !r.docked && !r.perch && r.composer && !r.covered && !r.boxWords && !r.underFold && !r.held && !r.holdsCard
     && r.rail.shown && !r.rail.by && !r.rail.askTop && !r.rail.barBy && !/^Waiting for/.test(r.status);
@@ -196,7 +196,8 @@ async function run(t) {
     await setting('agentTower.chat.conversationNavigation', true);
     reopen = await roomFor(page, call);
 
-    /* One page: `kind` names it, `open` opens it and gives { id, f, close }, and `kinds` lists its requests. */
+    /* One page: `name` is its agent's name, `open` opens it and gives { id, f: its frame, close }, `kinds` are its
+       requests. */
     const onePage = async (name, open, engine, kinds) => {
       const conv = await open();
       if (!check(!!conv && !!conv.f, `a new ${name} conversation opens in a tab`)) return;
@@ -207,7 +208,7 @@ async function run(t) {
         let last = 0;
         return await until(async () => { const v = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 15000, 300) || last;
       };
-      /* The page about WIDE pixels wide: a share of the editor area. */
+      /* Narrows the page to about WIDE pixels by giving the conversation a share of the editor area. */
       const narrow = async () => {
         await layout(0);
         let vw = await settled();
@@ -220,8 +221,8 @@ async function run(t) {
         }
         return vw;
       };
-      /* Posts the whole view `v`, as the extension does, and reads the page once it shows the view and, within a few
-         seconds, reads as `want` says. */
+      /* Posts the view `v` whole, as the extension does, waits for the page to draw it, and reads the page until `want`
+         accepts the reading or a few seconds pass. */
       const post = async (v, tag, want) => {
         await again();
         await f.evaluate((x) => window.postMessage({ type: 'reset', ...x, now: Date.now() }, '*'), v);
@@ -236,10 +237,10 @@ async function run(t) {
         short = true;
         const vw = await narrow();
         check(Math.abs(vw - WIDE) <= FIT, `${name}: the page is brought to about ${WIDE} pixels wide in a window ${SHORT} pixels high`, { want: WIDE, got: vw });
-        /* Reads the page as it is before any request. */
+        /* First, the page with no request. */
         const tag0 = `dr-${++seq}`;
         const plain = await post(viewOf(engine, 'a', 'command', 'none', tag0, Date.now()), tag0, clear);
-        check(clear(plain) && plain.scrolls, `${name}: with no request the page shows no request card but shows its message box and its rail, and the log scrolls`, leftOf(plain));
+        check(clear(plain) && plain.scrolls, `${name}: with no request, the page shows its message box and its rail and no request card, and the log scrolls`, leftOf(plain));
         for (const kind of kinds) {
           const cases = name === 'Claude Code' && OPENS.includes(kind) ? [...CASES, 'opened'] : CASES;
           for (const c of cases) {
@@ -248,7 +249,7 @@ async function run(t) {
             const mine = (r) => !!r && r.open.length === 1 && r.open[0].text.includes(WORDS.a);
             if (!check(mine(waiting) && !waiting.rail.overCard, `${name}, ${kind} (${c}): while the request waits, the page shows its one card with no part of the rail over it`, leftOf(waiting))) continue;
             if (c === 'opened') {
-              /* Folded with its fold button, then opened in the message box's place. */
+              /* The fold button folds the card, then opens it again in the message box's place. */
               const fold = kind === 'question' ? '#dock > .question:not(.settled) .q-card-fold' : '#log > .permission:not(.settled) .perm-fold';
               await f.click(fold, { timeout: 10000 });
               await until(async () => { const r = await f.evaluate(readDock, tag); return r.open.length === 1 && r.open[0].state === 'folded' ? r : null; }, 5000, 150);
@@ -256,7 +257,7 @@ async function run(t) {
               const opened = await until(async () => { const r = await f.evaluate(readDock, tag); return r.open.length === 1 && r.open[0].state === 'opened' && r.covered ? r : null; }, 5000, 150)
                 || await f.evaluate(readDock, tag);
               check(!!opened && opened.open.length === 1 && opened.open[0].state === 'opened' && opened.covered && !opened.composer,
-                `${name}, ${kind}: folded and opened again, the card is in the message box's place, the box out of the page`, leftOf(opened));
+                `${name}, ${kind}: folded and opened again, the card takes the message box's place`, leftOf(opened));
             }
             const next = `dr-${++seq}`;
             const now = Date.now();
@@ -265,15 +266,15 @@ async function run(t) {
               const r = await post(v, next, clear);
               const what = c === 'none' ? 'the same conversation with no request' : c === 'settled' ? 'the same conversation with the request answered'
                 : c === 'opened' ? 'the same conversation with no request, after the card was opened in the message box\'s place' : 'another conversation with no request';
-              check(clear(r), `${name}, ${kind}: sent ${what}: no request card or anything else is left above the message box, the box is back without the request's words, and the rail is back`, leftOf(r));
+              check(clear(r), `${name}, ${kind}: sent ${what}, nothing of the request is left and the rail is back`, leftOf(r));
             } else {
               const other = c === 'other waiting';
               const v = viewOf(engine, other ? 'b' : 'a', kind, 'waiting', next, now);
               const theirs = (r) => !!r && r.open.length === 1 && r.open[0].text.includes(WORDS[other ? 'b' : 'a']) && r.docked === (kind === 'question' && name === 'Claude Code' ? 1 : 0);
               const r = await post(v, next, theirs);
               check(theirs(r) && r.held === (kind === 'question' && name === 'Claude Code') && r.perch <= 1 && !r.rail.overCard,
-                `${name}, ${kind}: sent ${other ? 'another conversation whose own request waits, the page shows only that card' : 'the same view again, the page shows the single waiting card'}, and no part of the rail over it`, leftOf(r));
-              if (!other) check(!!r && r.open.length === 1 && r.open[0].state === waiting.open[0].state, `${name}, ${kind}: the request, still waiting, keeps its card in the state it was in`, { before: waiting.open[0].state, after: r && r.open.map((x) => x.state) });
+                `${name}, ${kind}: sent ${other ? 'another conversation whose own request waits, the page shows that one card only' : 'the same view again, the page shows that request\'s card'}, and no part of the rail over it`, leftOf(r));
+              if (!other) check(!!r && r.open.length === 1 && r.open[0].state === waiting.open[0].state, `${name}, ${kind}: the request still waiting keeps its card's state`, { before: waiting.open[0].state, after: r && r.open.map((x) => x.state) });
             }
             if (kind === 'question' && c === 'none' && name === 'Claude Code') {
               await shot('dock-reset-claude-01-question-gone', { features: ['dock-reset'], part: common.EDITOR,
@@ -305,8 +306,8 @@ async function run(t) {
       return f && { id, f, close: () => call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");') };
     }, 'opencode', OPENCODE_KINDS);
 
-    /* The page reloaded while a request of the stand-in claude program waits, once for its command and once for its
-       question: the waiting one shows once, and nothing is left once both are answered. */
+    /* Reloads the page while a request of the stand-in claude program waits, once for its command and once for its
+       question: the waiting request shows a single time, and after both are answered nothing is left. */
     const c = await common.open(t, 'dock-reset-reload');
     if (c) {
       try {
@@ -321,16 +322,16 @@ async function run(t) {
         };
         await c.send('[turn:claude-wait-dot] Run it, then ask.');
         const asked = await until(async () => { const r = await read(); return r.open.length === 1 && r.open[0].text.includes(WAIT.command) ? r : null; }, 30000, 200);
-        if (check(!!asked, 'Claude Code: the stand-in\'s command waits on its approval, its one card shown', asked || leftOf(await read()))) {
+        if (check(!!asked, 'Claude Code: the stand-in\'s command waits on its approval and its one card shows', asked || leftOf(await read()))) {
           const back = await reload('command');
-          check(!!back, 'Claude Code: after the page reloads the conversation\'s tab has its page again');
+          check(!!back, 'Claude Code: after the reload the conversation\'s page is back in its tab');
           const one = back && await until(async () => { const r = await read(); return r.open.length === 1 && r.open[0].text.includes(WAIT.command) ? r : null; }, 20000, 200);
           check(!!one && one.open.length === 1 && !one.docked && one.composer && !one.held, 'Claude Code: reloaded while the command waits, the page shows its one card and the message box, with nothing above the box', one || leftOf(await read()));
           await c.f.click('#log > .permission:not(.settled) button[data-decision="allowOnce"]', { timeout: 10000 });
           const q = await until(async () => { const r = await read(); return r.open.length === 1 && r.open[0].kind === 'question' && r.open[0].in === 'dock' ? r : null; }, 30000, 200);
           check(!!q, 'Claude Code: allowed, the call runs and the question waits right above the message box', q || leftOf(await read()));
           const back2 = await reload('question');
-          check(!!back2, 'Claude Code: after the page reloads again the conversation\'s tab has its page');
+          check(!!back2, 'Claude Code: after the second reload the conversation\'s page is back in its tab');
           const one2 = back2 && await until(async () => { const r = await read(); return r.open.length === 1 && r.open[0].kind === 'question' ? r : null; }, 20000, 200);
           check(!!one2 && one2.open.length === 1 && one2.open[0].in === 'dock' && one2.docked === 1 && one2.held, 'Claude Code: reloaded while the question waits, the page shows that one card right above the message box', one2 || leftOf(await read()));
           await c.f.locator('.question.cc-ask:not(.settled) label.q-option', { hasText: WAIT.question.options[0].label }).first().click({ timeout: 10000 });
@@ -340,7 +341,7 @@ async function run(t) {
           check(!!ended, `Claude Code: the turn ends with "${WAIT.done}" once both are answered`, ended || await c.state().catch(() => null));
           const done = await until(async () => { const r = await read(); return !r.open.length && !r.docked && !r.perch && !r.held && r.composer && !r.covered && !r.boxWords ? r : null; }, 5000, 200) || await read();
           check(!!done && !done.open.length && !done.docked && !done.perch && !done.held && done.composer && !done.covered && !done.boxWords,
-            'Claude Code: both answered after the reloads, no request card or anything else is left above the message box, and the box is back', leftOf(done));
+            'Claude Code: with both answered after the reloads, the page shows no request card and the message box is back with nothing above it', leftOf(done));
           common.drewCleanly(check, ended, 'the page reloaded while its requests waited');
         }
       } finally {

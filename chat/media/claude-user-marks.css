@@ -3,10 +3,11 @@
    All rights reserved. */
 
 /* The lists and fenced code of a message you typed, as the Claude Code panel's new look draws them (chat.js userWords,
-   claude-user-marks.js), every character kept as typed, on every agent's page as your message's box is (Codex's own
-   page draws a message's markdown as well), and on a Claude Code or OpenCode page the room its first line leaves for
-   the button shown on pointing at it. After claude-own-message.css, whose fill and ink of your message they use.
-   Each rule for the marks is on body[data-agent], which every page's body has, as that sheet's are. */
+   claude-user-marks.js), every character kept as typed. These rules apply on every agent's page, as your message's box
+   does (Codex's own page draws a message's markdown too); on a Claude Code or OpenCode page this sheet also keeps room
+   on the first line for the button that shows when the pointer is over the message (Fork or rewind). After
+   claude-own-message.css, whose fill and ink of your message they use. Like that sheet's rules, each rule for the marks
+   is on body[data-agent], which every page's body has. */
 
 /* A list item's - or * is a dot in the text colour in its place; with the system's forced colours, the mark as typed. */
 @media (forced-colors: none) {
@@ -56,10 +57,10 @@ body[data-off~="timestamps"][data-agent] .msg.user .user-box > .user-att[hidden]
   width: calc(100% - 26px);
 }
 /* The first line of your words ends 20px short of the box's inner edge, as the panel's does (its button room), so that
-   Fork or rewind (claude-own-message.css) lies beside them and over none of them at any width: a box of no ink, 20px
-   wide and a line high, floats at that line's right. Where pictures or files went with the message, their row is
-   first and the box, as high as a chip, floats at its right instead. Another conversation's message, whose box is
-   only as wide as its words, has the button beyond them. */
+   Fork or rewind (claude-own-message.css) sits beside the words without covering any of them at any width: an empty box
+   20px wide and one line high floats at that line's right. When pictures or files were sent with the message, their row
+   comes first and the box, as high as a chip, floats at that row's right instead. Another conversation's message
+   (.peer), whose box is only as wide as its words, has the button outside them. */
 body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
 body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
   content: "";

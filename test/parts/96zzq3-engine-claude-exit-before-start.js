@@ -392,7 +392,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r = typeof next.adopt === 'function' ? await next.adopt([left, other]) : null;
     eq([r && Array.isArray(r.conversations) ? r.conversations.length : null, followed, stopped.length, left.stdin.writableEnded, other.stdin.writableEnded],
       [0, [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER], 0, false, true],
-      'adopt() takes the program left finishing a turn and reads none of its output; the program it did not keep is not killed but has its input closed, so that it finishes by itself');
+      'adopt() takes the program left finishing a turn and reads none of its output; the program adopt() did not keep is not killed but has its input closed, so that it finishes by itself');
     if (r && typeof r.start === 'function') r.start();
     await next.dispose();
   }
