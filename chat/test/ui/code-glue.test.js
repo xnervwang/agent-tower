@@ -104,7 +104,7 @@ test('two words of a string, or of a comment, do not hold the space between them
   assert.deepEqual(held(K('comment', '# this is a comment line here')), ['# this', 'is', 'a', 'comment', 'line', 'here'], 'but "#" still holds');
 });
 
-test('a short bracketed or quoted group holds its spaces, and a lone opening bracket the space after it', () => {
+test('a short bracketed or quoted group holds its spaces, and a lone opening bracket holds the space after it', () => {
   assert.deepEqual(held('print("a b c") then more words here'), ['print("a b c")', 'then', 'more', 'words', 'here']);
   assert.deepEqual(held('[ first, second, third, fourth ]'), ['[ first,', 'second,', 'third,', 'fourth ]']);
 });
@@ -162,7 +162,7 @@ test('on a Codex page the kinds are read from highlight.js\'s classes', () => {
   assert.equal(P.codeKind(['<span class="hljs-keyword">'], 'while'), 'keyword');
   assert.equal(P.codeKind(['<span class="hljs-built_in">'], 'str'), 'primitive');
   assert.equal(P.codeKind(['<span class="hljs-type">'], 'int'), 'primitive');
-  assert.equal(P.codeKind(['<span class="hljs-comment">', '<span class="hljs-doctag">'], 'TODO:'), 'comment', 'a part of a comment is the comment');
+  assert.equal(P.codeKind(['<span class="hljs-comment">', '<span class="hljs-doctag">'], 'TODO:'), 'comment', 'a span inside a comment counts as the comment');
   assert.equal(P.codeKind(['<span class="hljs-string">', '<span class="hljs-subst">'], 'x'), '', 'the code inside ${} has no kind');
   assert.equal(P.codeKind(['<span class="cc-code-wordOperator">'], 'in'), 'wordOperator');
 });

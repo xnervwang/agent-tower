@@ -27,7 +27,7 @@ test('two different ids name one model once the provider, the [1m] mark and a Be
   assert.equal(P.namesOneModel(ID, 'claude/us.anthropic.claude-opus-5-5'), true, 'another region');
   assert.equal(P.namesOneModel(ID, ID), false, 'the same id twice does not count');
   assert.equal(P.namesOneModel(ID, 'claude/global.anthropic.claude-sonnet-5-5[1m]'), false, 'another model');
-  assert.equal(P.namesOneModel('claude/default', 'claude/claude-opus-5-5'), false, 'a row of the list and a model');
+  assert.equal(P.namesOneModel('claude/default', 'claude/claude-opus-5-5'), false, 'the list\'s default row and a model');
   assert.equal(P.namesOneModel('', `${ID}[1m]`), false, 'no model named before');
   assert.equal(P.namesOneModel(`${ID}[2m]`, ID), false, 'no other mark');
 });
@@ -43,8 +43,8 @@ test('on a Claude Code page the button keeps its name when its model is named ag
   assert.equal(keeps('Claude Code', ID, '')(ID), false, 'the same id');
   assert.equal(keeps('Claude Code', ID, '')('claude/claude-opus-5-5[1m]'), true, 'or without the profile');
   assert.equal(keeps('Claude Code', ID, '')('claude/global.anthropic.claude-sonnet-5-5'), false, 'another model');
-  assert.equal(keeps('Claude Code', ID, `${ID}[1m]`)(`${ID}[1m]`), false, 'the row of its 1M window picked on the page');
-  assert.equal(keeps('Claude Code', `${ID}[1m]`, ID)(ID), false, 'and the row without');
+  assert.equal(keeps('Claude Code', ID, `${ID}[1m]`)(`${ID}[1m]`), false, 'its 1M row picked on the page');
+  assert.equal(keeps('Claude Code', `${ID}[1m]`, ID)(ID), false, 'and its row without the 1M mark picked');
   assert.equal(keeps('Claude Code', ID, 'claude/default')(`${ID}[1m]`), true, 'picking another row does not change this');
   assert.equal(keeps('OpenCode', ID, '')(`${ID}[1m]`), false, 'another agent\'s page');
 });

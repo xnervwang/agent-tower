@@ -141,7 +141,7 @@ test('every row that can end the log gets the same room under it, clear of the b
     assert.ok(compare(specificity(sel), specificity(own)) > 0, own);
   }
   const lines = CSS.split('\n').filter((l) => /data-log-end/.test(l) && /\{\s*$/.test(l));
-  assert.equal(lines.length, 1, 'one rule, the same room for every row it marks');
+  assert.equal(lines.length, 1, 'chat.css has one data-log-end rule');
   assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule looks at the rows after a row');
 });
 

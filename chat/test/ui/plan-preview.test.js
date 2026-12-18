@@ -358,7 +358,7 @@ test('comments sent with keep planning read back as in the Claude Code panel\'s 
   const [n1, q1, w1] = list.children[1].children[0].children;
   assert.deepEqual([n1.className, n1.textContent, q1.textContent, q1.title, w1.textContent], ['plan-note-n', '1', '\u201cStep one\u201d', '', 'Smaller'], 'a number, then the quote in curly quotes, then the comment');
   const q2 = list.children[2].children[0].children[1];
-  assert.equal(q2.textContent, `\u201c${'x'.repeat(80)}\u2026\u201d`, 'a quote past 80 characters is cut there');
+  assert.equal(q2.textContent, `\u201c${'x'.repeat(80)}\u2026\u201d`, 'a quote longer than 80 characters is cut at 80');
   assert.equal(q2.title, 'x'.repeat(90), 'and the tooltip holds the whole quote');
   const five = feedbackOf([1, 2, 3, 4, 5].map((i) => ({ quote: `q${i}`, comment: `c${i}` })));
   assert.equal(five.length, 2, 'five comments get Show more');
