@@ -8,6 +8,13 @@
  * conversation (reasoning, replies, plan updates, commands, file changes, MCP calls, web searches and images, sub-agents,
  * questions, declined requests, the context's use), written by test/corpus/codex-work-items.js. Each case is one
  * conversation of one kind of entry, with a mark at each entry worth a picture of its own.
+ *
+ * The cases named live-… picture what only a running turn shows: a request waiting for the user (a command's, a file
+ * change's, a permission's, an MCP tool's form, a question), a command printing as it runs and one left running in the
+ * background, a reply and a thinking row streaming, an MCP call and a sub-agent still running, a plan updated. Each
+ * sends a message once its conversation is open and has the model stand-in answer it with the calls of `respond`, then
+ * pictures the page once the entry shows. config() gives Codex the tools those calls need: the plan and question tools,
+ * sub-agents, the permissions tool and the made-up MCP server test/corpus/codex-demo-mcp.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -83,7 +90,7 @@ function cases({ cwd, now }) {
 
   add('proposal', 4, (c) => {
     c.turn({ user: 'Plan the migration first.', steps: [{ proposal: '# Migrate the parser\n\n1. Add the new split.\n2. Port the callers.\n3. Remove the old code.\n' }, { say: 'Here is the plan.', phase: 'final_answer' }] });
-  });
+  }, { ready: 'Plan the migration first.' });
 
   add('commands', 5, (c) => {
     c.turn({ user: 'Run the checks.', steps: [
@@ -176,7 +183,69 @@ function cases({ cwd, now }) {
     c.turn({ user: 'Read the whole log.', steps: [{ command: 'cat build.log', output: LONG_LINES + '\n' }, { tokens: 236000 }, { say: 'The log is long; the context is nearly full.', phase: 'final_answer' }], input: 236000 });
   }, { ready: 'Read the whole log.' });
 
+  /* ---- a running turn: the model stand-in answers the message each case sends with its calls ---- */
+  let callN = 0;
+  const call = (name, args, namespace) => ({ type: 'function_call', call_id: `call_live_${++callN}`, name, ...(namespace ? { namespace } : {}), arguments: JSON.stringify(args) });
+  const exec = (cmd, more = {}) => call('exec_command', { cmd, yield_time_ms: 2000, ...more });
+  const search = (query) => ({ type: 'tool_search_call', call_id: `ts_live_${++callN}`, execution: 'client', status: 'completed', arguments: { query, limit: 8 } });
+  /* The sub-agent spawn_agent started, from its output in the request that follows it. */
+  const spawned = (body) => { const m = /\\?"agent_id\\?"\s*:\s*\\?"([0-9a-f-]{36})/.exec(String(body)); return m ? m[1] : ''; };
+  const reply = (text, more = {}) => ({ items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], ...more });
+  const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
+    c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
+  }, { ready: 'Get ready.', live: [{ respond }, { send }, { wait }, { picture: 'live' }, ...(more.after || [])], note: more.note });
+
+  liveCase('live-approval-command', 21, 'Make the build folder outside the sandbox.',
+    [{ items: [exec('mkdir -p /tmp/cxp-build', { sandbox_permissions: 'require_escalated', justification: 'Create the build folder the release needs' })] }, reply('Made it.')],
+    'cxp-build');
+  liveCase('live-approval-patch', 22, 'Write the note outside the project.',
+    [{ items: [{ type: 'custom_tool_call', call_id: 'call_live_patch', name: 'apply_patch', status: 'completed', input: '*** Begin Patch\n*** Add File: /tmp/cxp-outside/note.md\n+# A note written outside the project\n*** End Patch' }] }, reply('Wrote it.')],
+    'note.md');
+  liveCase('live-permission-network', 23, 'Fetch the dependency list.',
+    [{ items: [search('permissions request network access')] }, { items: [call('request_permissions', { reason: 'Download the dependency list from the registry', permissions: { network: { enabled: true } } }, 'permissions')] }, reply('Fetched.')],
+    'Download the dependency list');
+  liveCase('live-permission-files', 24, 'Write the cache.',
+    [{ items: [search('permissions request file system write')] }, { items: [call('request_permissions', { reason: 'Write the build cache', permissions: { file_system: { write: ['/tmp/cxp-cache'] } } }, 'permissions')] }, reply('Cached.')],
+    'Write the build cache');
+  liveCase('live-mcp-form', 25, 'Clear the old orders.',
+    [{ items: [search('demo delete rows')] }, { items: [call('delete_rows', { table: 'orders', where: 'id < 10' }, 'mcp__demo')] }, reply('Cleared.')],
+    'delete_rows');
+  liveCase('live-question', 26, 'Build it.',
+    [{ items: [search('ask user question input')] }, { items: [call('request_user_input', { questions: [{ id: 'target', header: 'Target', question: 'Which target should the build use?',
+      options: [{ label: 'Release (Recommended)', description: 'Optimised, no debug info' }, { label: 'Debug', description: 'With symbols' }] }] }, 'message_user')] }, reply('Built.')],
+    'Which target should the build use?');
+  liveCase('live-command-running', 27, 'Run the slow tests.',
+    [{ items: [exec('for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done', { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
+    'slow test 6 passed');
+  liveCase('live-background', 28, 'Start the dev server.',
+    [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
+    'running in the background');
+  liveCase('live-streaming', 29, 'Explain the change slowly.',
+    [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
+    'Sentence 3 of');
+  liveCase('live-thinking', 30, 'Think about it first.',
+    [{ gapMs: 400, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
+    'Weighing the options');
+  liveCase('live-mcp-running', 31, 'Wait for the slow tool.',
+    [{ items: [search('demo slow')] }, { items: [call('slow', { ms: 25000 }, 'mcp__demo')] }, reply('The slow tool finished.')],
+    'slow');
+  liveCase('live-subagent-running', 32, 'Ask a helper to check the totals.',
+    [{ items: [search('spawn agent wait')] }, { items: [call('spawn_agent', { message: 'Check the totals slowly.' }, 'multi_agent_v1')] }, { items: (body) => [call('wait_agent', { targets: [spawned(body)], timeout_ms: 60000 }, 'multi_agent_v1')] }, reply('The helper is done.'),
+      { child: true, gapMs: 3000, items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Checking the totals one row at a time, which takes a while to finish, so the helper is still running when the page is pictured.' }] }] }],
+    'Check the totals slowly');
+  liveCase('live-plan', 33, 'Fix it step by step.',
+    [{ items: [call('update_plan', { explanation: 'Three steps.', plan: [{ step: 'Read the parser', status: 'completed' }, { step: 'Handle quoted commas', status: 'in_progress' }, { step: 'Run the tests', status: 'pending' }] })] }, reply('Working through the plan.')],
+    'Handle quoted commas');
+
   return out;
 }
 
-module.exports = { cases, idOf };
+/* The tools the live cases' calls need, and the made-up MCP server they call. */
+function config() {
+  const server = path.join(__dirname, '..', '..', '..', 'corpus', 'codex-demo-mcp.js');
+  return ['[features]', 'multi_agent = true', 'request_permissions_tool = true', 'default_mode_request_user_input = true', '',
+    '[tools.update_plan]', 'enabled = true', '', '[tools.experimental_request_user_input]', 'enabled = true', '',
+    '[mcp_servers.demo]', `command = ${JSON.stringify(process.execPath)}`, `args = [${JSON.stringify(server)}]`, ''].join('\n');
+}
+
+module.exports = { cases, config, idOf };

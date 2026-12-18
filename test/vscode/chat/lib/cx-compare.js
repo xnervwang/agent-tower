@@ -107,17 +107,67 @@ function writeRollout(home, id, lines) {
  * release(). Each request takes the first of state.queue when there is one, else `state.reply(body)`: a string is the
  * reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON body
  * (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
- * connection, as a stream that breaks. Anything else gets 404, so that Codex goes without a model list.
+ * connection, as a stream that breaks; { items: [...] } streams those output items of the Responses API (a message,
+ * or a function of the request's JSON text that returns them, for a call that names what an earlier call gave:
+ * a reasoning item with its summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given,
+ * a message's and a reasoning summary's text in pieces then, so that a page can be pictured while they come. An entry
+ * marked `child` answers only a sub-agent's request (one from a conversation other than the first that asked since
+ * the queue was filled), and an entry not so marked only the first conversation's. Anything else gets 404, so that
+ * Codex goes without a model list.
  */
 function startModel() {
   let held = null;
   const waiting = [];
   const seen = [];
-  const state = { reply: () => 'Done.', queue: [] };
+  const state = { reply: () => 'Done.', queue: [], first: '' };
   const sse = (res, type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
+  /* The conversation a request is for, from the metadata Codex sends with it. */
+  const threadOf = (body) => {
+    try {
+      const meta = JSON.parse(body).client_metadata || {};
+      return String(meta.thread_id || meta.session_id || JSON.parse(meta['x-codex-turn-metadata'] || '{}').thread_id || '');
+    } catch (_) { return ''; }
+  };
+  const take = (body) => {
+    const thread = threadOf(body);
+    if (!state.queue.length) { state.first = ''; return null; }
+    if (!state.first) state.first = thread;
+    const child = !!thread && thread !== state.first;
+    const at = state.queue.findIndex((q) => !!(q && typeof q === 'object' && q.child) === child);
+    return at < 0 ? null : state.queue.splice(at, 1)[0];
+  };
+  const stream = async (res, id, next, body) => {
+    const gap = Number(next.gapMs) || 0;
+    const pause = () => (gap ? new Promise((r) => setTimeout(r, gap)) : null);
+    const pieces = (text) => (gap ? String(text).match(/[\s\S]{1,24}/g) || [''] : [String(text)]);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    sse(res, 'response.created', { response: { id } });
+    let i = 0;
+    for (const given of typeof next.items === 'function' ? next.items(body) : next.items) {
+      const it = { id: `${given.type}_${seen.length}_${i}`, ...given };
+      if (it.type === 'message') {
+        sse(res, 'response.output_item.added', { output_index: i, item: { ...it, content: [] } });
+        for (const piece of pieces(it.content.map((c) => c.text).join(''))) { sse(res, 'response.output_text.delta', { item_id: it.id, output_index: i, content_index: 0, delta: piece }); await pause(); }
+      } else if (it.type === 'reasoning') {
+        sse(res, 'response.output_item.added', { output_index: i, item: { ...it, summary: [] } });
+        for (const [k, part] of (it.summary || []).entries()) {
+          sse(res, 'response.reasoning_summary_part.added', { item_id: it.id, output_index: i, summary_index: k, part: { type: 'summary_text', text: '' } });
+          for (const piece of pieces(part.text)) { sse(res, 'response.reasoning_summary_text.delta', { item_id: it.id, output_index: i, summary_index: k, delta: piece }); await pause(); }
+        }
+      } else sse(res, 'response.output_item.added', { output_index: i, item: it });
+      sse(res, 'response.output_item.done', { output_index: i, item: it });
+      i++;
+      await pause();
+    }
+    const input = next.inputTokens || 1200;
+    sse(res, 'response.completed', { response: { id, usage: { input_tokens: input, input_tokens_details: { cached_tokens: 0 }, output_tokens: 20,
+      output_tokens_details: { reasoning_tokens: 0 }, total_tokens: input + 20 } } });
+    res.end();
+  };
   const answer = (res, body) => {
     const id = `resp_${seen.length}`;
-    const next = state.queue.length ? state.queue.shift() : state.reply(body);
+    const next = take(body) || state.reply(body);
+    if (next && typeof next === 'object' && next.items) { stream(res, id, next, body).catch(() => res.end()); return; }
     if (next && typeof next === 'object' && next.status) {
       res.writeHead(next.status, { 'Content-Type': 'application/json', ...(next.headers || {}) });
       res.end(JSON.stringify(next.body || { error: { message: `status ${next.status}` } }));
@@ -173,6 +223,10 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
     `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${model.url}"`, 'wire_api = "responses"',
     'requires_openai_auth = false', '', '[analytics]', 'enabled = false', ''].join('\n'));
   const cases = casesOf({ cwd: folder, now });
+  /* What a module adds to config.toml (an MCP server its cases call, say): its config({ cwd }), when it has one. */
+  const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
+    .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
+  if (extra.length) fs.appendFileSync(path.join(codexHome, 'config.toml'), `${extra.join('\n')}\n`);
   for (const c of cases) {
     const ids = c.rollouts.map((r) => r.id);
     c.officialId = ids[0];
