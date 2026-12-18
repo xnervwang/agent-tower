@@ -6988,10 +6988,16 @@ exports.handle = (method, p, fake) => {
       check(!!worded, 'a conversation not open here whose last turn ended with words has the envelope', worded || await cxRows());
       const dashed = await cxRow(DASHED);
       check(!!dashed && !dashed.unread && !dashed.envelope, 'one whose last turn replied with only "-" has none', dashed);
+      /* Wide enough for the three titles, which tell the two Answered rows apart; narrow again after the picture. */
+      const QUIET = ['Start the quiet check', 'Answered in words', 'Answered with a dash'];
+      const sideWas = await sidebarBox().boundingBox().catch(() => null);
+      await sideBarWidth(300);
       await cxRest();
-      const shown = { away: await slOutOfView([], ['Start the quiet check', 'Answered in words', 'Answered with a dash']), hover: await slHoverUp() };
-      check(!shown.away.length && !shown.hover, 'the three rows the picture is about are in view, with no hover box over the list', shown);
+      const shown = { away: await slOutOfView([], QUIET), hover: await slHoverUp(),
+        cut: await sl.evaluate((ts) => [...document.querySelectorAll('.sl-row .sl-title')].filter((t) => ts.includes(t.textContent) && t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent), QUIET).catch((e) => [String(e)]) };
+      check(!shown.away.length && !shown.hover && !shown.cut.length, 'the three rows the picture is about are in view, their titles whole, with no hover box over the list', shown);
       await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the blue Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
+      if (sideWas) await sideBarWidth(Math.round(sideWas.width));
     });
 
     await step('cx-wakeup-suggestion', async () => {
