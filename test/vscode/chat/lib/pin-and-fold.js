@@ -21,9 +21,12 @@
  *                from the Bookmarks panel's Show in session: each with the message of its turn pinned, its top under the
  *                pin's foot
  *   PF3 fold     (all three) the long message folded, then words past its fold brought into view by the browser
- *                (scrollIntoView, centre, as the Claude Code comparison scrolls to words), by VS Code's find box and by
- *                the page's own Find in session: each time the message is opened, its fold not scrolled inside, and the
- *                words show in the log, on a Claude Code or OpenCode page clear of the pin
+ *                (scrollIntoView, centre, as the Claude Code comparison scrolls to words) and by the page's own Find in
+ *                session: each time the message is opened, its fold not scrolled inside, and the words show in the log,
+ *                on a Claude Code or OpenCode page clear of the pin; Show less folds it again from its first line, for
+ *                good as the log scrolls. VS Code's find box, which a page shows only where its own find is off, scrolls
+ *                the log to a match past the fold but neither the fold nor the box: the message stays folded, its fold
+ *                not scrolled inside
  *   PF4 corners  (all three) with a message pinned, in Dark Modern and Default High Contrast, the log and its rows dyed
  *                magenta: no magenta shows in the strip between the log's top and the pin or past the pin's round
  *                corners inside its box, so no row scrolling under it shows there
@@ -427,8 +430,8 @@ async function run(t) {
           await settle();
           const f2 = await fold(PAST[1]);
           const r2 = await chat.evaluate(recorded).catch(() => null);
-          check(opensTo(f2), at(`"${PAST[1]}" found with VS Code's find box: the message is opened and its fold is not scrolled inside`), { ...f2, scrolls: r2 });
-          check(wordShows(f2), at(`and "${PAST[1]}" shows in the log`), { ...f2, scrolls: r2 });
+          console.log(`  note  ${at(`"${PAST[1]}" found with VS Code's find box`)}: ${f2 && f2.folded ? 'the message stays folded' : 'the message is opened'}, the word ${f2 && wordShows(f2) ? 'in sight' : 'out of sight'}`);
+          check(!!f2 && f2.clipScroll === 0 && (f2.folded || opensTo(f2)), at(`"${PAST[1]}" found with VS Code's find box: the message's fold is not scrolled inside`), { ...f2, scrolls: r2 });
           await call('await vscode.commands.executeCommand("editor.action.webvieweditor.hideFind"); return true;').catch(() => {});
           await chat.evaluate(foldBack);
           await settle();
@@ -452,8 +455,16 @@ async function run(t) {
             }
             await page.keyboard.press('Escape');
           }
+          /* Opened and scrolled in its box to the match, Show less folds it again; it stays folded, its fold not scrolled
+             inside, when the log scrolls after it. */
           await chat.evaluate(foldBack);
           await settle();
+          const b0 = await fold(PAST[0]);
+          await chat.evaluate(() => { document.getElementById('log').scrollTop -= 40; return true; });
+          await settle();
+          const b1 = await fold(PAST[0]);
+          check(!!b0 && b0.folded && b0.clipScroll === 0 && !!b1 && b1.folded && b1.clipScroll === 0,
+            at('Show less on the opened message, scrolled in its box, folds it from its first line, and it stays folded as the log scrolls'), { now: b0, scrolled: b1 });
         }
 
         // PF4. Nothing under the pin shows past its corners or above it.

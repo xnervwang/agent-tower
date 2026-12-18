@@ -593,19 +593,19 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
 });
 
-test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in place", () => {
+test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in sight", () => {
   const guard = /log\.addEventListener\('scroll', \(e\) => \{\n\s*const clip = e\.target;([\s\S]*?)\n  \}, true\);/.exec(PAGE);
   assert.ok(guard, 'a listener of the scrolls inside the log, in the capture phase, as a scroll event does not bubble');
-  assert.match(guard[1], /if \(clip === log\) \{ if \(foldedClips\.size\) openScrolledFolds\(\); return; \}/, 'the log\'s own scroll looks at every fold');
-  assert.match(guard[1], /if \(clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');
-  assert.match(PAGE, /document\.addEventListener\('selectionchange', \(\) => \{ if \(foldedClips\.size\) openScrolledFolds\(\); \}\);/,
-    "and a change of the selection, as VS Code's find box selects its match and scrolls the fold with no scroll event");
-  assert.match(PAGE, /if \(folded\) foldedClips\.add\(entry\.clip\); else foldedClips\.delete\(entry\.clip\);/, 'the folds of the messages folded now');
+  assert.match(guard[1], /if \(clip !== log && clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');
   const body = /function openScrolledFold\(clip\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(body, /if \(!entry \|\| entry\.clip !== clip \|\| by <= 0\) return;/, 'only a fold that is scrolled');
-  assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*entry\.unfolded = true;\s*paintFold\(entry\);\s*clip\.scrollTop = 0;/, 'opened as Show more opens it');
+  assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*const shown = clip\.clientHeight;\s*entry\.unfolded = true;\s*paintFold\(entry\);/, 'opened as Show more opens it');
+  assert.match(body, /if \(c\.top \+ by \+ shown <= foot \+ 0\.5\) off = 0;/, 'the box left at its top when the words the fold showed are all in sight');
+  assert.match(PAGE, /if \(!folded && entry\.clip\.classList\.contains\('folded'\) && entry\.clip\.scrollTop\) entry\.clip\.scrollTop = 0;\n\s*entry\.clip\.classList\.toggle\('folded', folded\);/,
+    'a fold that opens drops its scroll first, which the browser would give back to it when it folds again');
   assert.match(body, /let off = clip\.getBoundingClientRect\(\)\.top - was;/);
-  assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'the opened box scrolls first, when it scrolls');
+  assert.match(body, /const lift = Math\.min\(off, Math\.max\(0, Math\.floor\(room\)\)\);/, 'the log moves first, as far as the message\'s top stays in sight');
+  assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'then the opened box, when it scrolls');
   assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log by the rest');
   assert.match(CSS, /\.msg\.user \.fold-clip\.folded \{\s*overflow: hidden;/, 'the fold stays a box that clips its words and measures them whole (measureFold reads its scrollHeight)');
 });

@@ -5817,26 +5817,33 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
-  /* A folded message's words never scroll inside its fold. The wheel cannot scroll them, but a find (VS Code's find
-     box over the page), the focus moving into them or a script bringing them into view can, which would leave the
-     message's first line cut at the top of its box and its start and time out of sight. Such a scroll opens the
-     message instead, as the page's own find opens one for a match past its fold (claude-find.js reveal), and the words
-     it went to stay where it brought them: the opened box, which scrolls when it is taller than its room, then the log
-     move by what opening it moved them. A script's scroll comes as a scroll event of the fold; VS Code's find box
-     selects its match and scrolls the fold with none, so the folds are also looked at when the log scrolls and when
-     the selection changes. A scroll event comes before the frame is drawn, the selection's change at most a frame
-     after it. The folds of the messages folded now are kept in foldedClips (applyFold). */
-  const foldedClips = new Set();
+  /* A folded message's words never scroll inside its fold. The wheel cannot scroll them, but the focus moving into them
+     or a script bringing them into view can, which would leave the message's first line cut at the top of its box and
+     its start and time out of sight. Such a scroll opens the message instead, as the page's own find opens one for a
+     match past its fold (claude-find.js reveal), and the words it went to stay in sight: the log moves by what opening
+     it moved them as far as the message's top stays in sight below the log's scroll padding (the pinned message's
+     room); when the words the fold showed are then not all in sight, in the opened box (which scrolls when it is
+     taller than its room) or above the bottom bar, the box and then the log move by the rest, back to where they were.
+     The scroll comes as a scroll event of the fold, before the frame is drawn, so the fold is never drawn scrolled. */
   function openScrolledFold(clip) {
     const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
     const by = clip.scrollTop;
     if (!entry || entry.clip !== clip || by <= 0) return;
     const was = clip.getBoundingClientRect().top - by;
+    const shown = clip.clientHeight;
     entry.unfolded = true;
     paintFold(entry);
-    clip.scrollTop = 0;
     let off = clip.getBoundingClientRect().top - was;
     const box = entry.box;
+    if (box && off > 0) {
+      const l = log.getBoundingClientRect();
+      const room = box.getBoundingClientRect().top - l.top - (parseFloat(log.style.scrollPaddingTop) || 0);
+      const lift = Math.min(off, Math.max(0, Math.floor(room)));
+      if (lift > 0) { const from = log.scrollTop; log.scrollTop = from + lift; off -= log.scrollTop - from; }
+      const b = box.getBoundingClientRect(), c = clip.getBoundingClientRect();
+      const foot = Math.min(b.bottom, l.bottom - (parseFloat(log.style.scrollPaddingBottom) || 0));
+      if (c.top + by + shown <= foot + 0.5) off = 0;
+    }
     if (box && off > 0 && box.scrollHeight > box.clientHeight + 1) {
       const from = box.scrollTop;
       box.scrollTop = from + off;
@@ -5844,18 +5851,10 @@
     }
     if (Math.abs(off) >= 0.5) log.scrollTop += off;
   }
-  function openScrolledFolds() {
-    for (const clip of foldedClips) {
-      if (!clip.isConnected || !clip.classList.contains('folded')) foldedClips.delete(clip);
-      else if (clip.scrollTop > 0) openScrolledFold(clip);
-    }
-  }
   log.addEventListener('scroll', (e) => {
     const clip = e.target;
-    if (clip === log) { if (foldedClips.size) openScrolledFolds(); return; }
-    if (clip.classList && clip.classList.contains('fold-clip') && clip.classList.contains('folded')) openScrolledFold(clip);
+    if (clip !== log && clip.classList && clip.classList.contains('fold-clip') && clip.classList.contains('folded')) openScrolledFold(clip);
   }, true);
-  document.addEventListener('selectionchange', () => { if (foldedClips.size) openScrolledFolds(); });
   /* Show more or Show less, its words and the Claude Code panel's caret in lines (thoughtCaret), turned up on Show less
      (claude-own-message.css), on every page. */
   function foldButton(entry, cls, text) {
@@ -5902,8 +5901,10 @@
     const full = height + hidden * line;
     const long = P.folds(full, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
+    /* Opened, a fold drops what it was scrolled by first: the browser keeps it while the fold is open and gives it back
+       when it folds again, where the message would then open again by itself (openScrolledFold). */
+    if (!folded && entry.clip.classList.contains('folded') && entry.clip.scrollTop) entry.clip.scrollTop = 0;
     entry.clip.classList.toggle('folded', folded);
-    if (folded) foldedClips.add(entry.clip); else foldedClips.delete(entry.clip);
     entry.clip.classList.toggle('all-shown', folded && blank > 0 && !P.folds(full - blank * line, line, foldAt, line / 2));
     const max = folded ? `${foldAt * line}px` : '';
     if (entry.clip.style.maxHeight !== max) entry.clip.style.maxHeight = max;
@@ -10944,9 +10945,9 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
-    /* On a Claude Code or OpenCode page, what the browser brings into view in the log (a find in VS Code's find box,
-       the focus moving, a script) lands under the room of the pin last shown, as it lands above the bottom bar
-       (floatH), so that the pin covers none of it. */
+    /* On a Claude Code or OpenCode page, what the browser brings into view in the log (the focus moving, a script's
+       scrollIntoView) lands under the room of the pin last shown, as it lands above the bottom bar (floatH), so that
+       the pin covers none of it. */
     if (!codex) {
       const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
       if (log.style.scrollPaddingTop !== room) log.style.scrollPaddingTop = room;
