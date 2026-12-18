@@ -19,6 +19,9 @@
  *                               fixed size, with the home page's wording (media/codex-home.js FULL_ACCESS_WORDS),
  *                               which the host gives (src/ui/chat-panel.js askFullAccessInPage); asked from anywhere
  *                               else, with VS Code's warning
+ *   a reply's turn box          its Auto-review stats or memory citations, a dialog as Codex's: the focus kept in it
+ *                               and Esc closing it wherever the focus is, also while a turn runs, before Esc arms the
+ *                               stop button
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -182,17 +185,21 @@ class El {
   focus() { this.ownerDocument.activeElement = this; }
   get options() { return this.children.filter((c) => c.tagName === 'OPTION'); }
 }
-function page() {
+function page({ stop = false } = {}) {
   const doc = { listeners: {}, activeElement: null };
   doc.createElement = (t) => new El(t, doc);
   doc.body = new El('body', doc);
   doc.getElementById = (id) => doc.body.all().find((e) => e.id === id) || null;
+  doc.querySelectorAll = (sel) => doc.body.querySelectorAll(sel);
   doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
+  doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
   const win = { listeners: {}, innerWidth: 1000, innerHeight: 800 };
   win.addEventListener = (type, fn) => { (win.listeners[type] = win.listeners[type] || []).push(fn); };
   const mk = (tag, id) => { const e = new El(tag, doc); if (id) e.id = id; return e; };
   const form = mk('form', 'form');
   form.append(mk('button', 'attach'), mk('select', 'mode'), mk('button', 'planToggle'), mk('button', 'ideCtx'), mk('textarea', 'input'));
+  /* The stop button of a turn that runs, for Esc on a running turn (escapeStep). */
+  if (stop) form.append(mk('button', 'stop'));
   doc.body.append(mk('div', 'middle'), form);
   const el = (tag, cls, text) => { const e = new El(tag, doc); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const icon = (name) => el('i', `codicon codicon-${name}`);
@@ -356,5 +363,80 @@ test('on a conversation\'s page the dialog before Full access keeps the focus am
     press('Escape');
     assert.equal(doc.body.querySelector('.cx-fa'), null, 'Esc closes it with the focus nowhere in it');
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f9', ok: false }, 'and answers no');
+  } finally { p.restore(); }
+});
+
+/* ---- a reply's turn box ---- */
+
+/* The … menu of a reply of turn `turn`, as chat.js fills it, with the button it hangs from. */
+function replyMenuOf(doc, turn) {
+  const btn = doc.createElement('button');
+  btn.className = 'reply-more';
+  const menu = doc.createElement('div');
+  menu.className = 'copy-menu';
+  const row = doc.createElement('button');
+  row.className = 'menu-item';
+  row.dataset.copy = 'text';
+  menu.append(row);
+  doc.body.append(btn, menu);
+  Object.assign(menu, { host: { item: { turn } }, btn });
+  return { menu, btn };
+}
+/* A key pressed where the focus is, as the page's document hears it: a listener that stops it stops it. */
+function pressIn(doc, key, shiftKey = false) {
+  let stopped = false;
+  const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { stopped = true; },
+    stopImmediatePropagation() { stopped = true; } };
+  for (const fn of [...(doc.listeners.keydown || [])]) { if (stopped) break; fn(ev); }
+  return ev;
+}
+
+test('a reply\'s memory citations open in a dialog that keeps the focus on its Close, as Codex\'s does, and Esc closes it wherever the focus is', () => {
+  const p = page();
+  try {
+    const doc = global.document;
+    p.hear({ type: 'cxChromeTurnExtras', turns: [{ turnId: 't3', memoryCitations: [{ note: 'The user keeps tabs, not spaces.', path: 'memory.md' }] }] });
+    const { menu, btn } = replyMenuOf(doc, 't3');
+    p.chrome.replyMenu(menu, {});
+    menu.querySelectorAll('.menu-item').find((b) => b.dataset.copy === 'memories').click();
+    const box = doc.body.querySelector('.cx-turn-box');
+    const close = box.querySelector('.cx-turn-close');
+    assert.equal(box.parentNode.hidden, false, 'the box is open');
+    assert.equal(doc.activeElement, close, 'Close has the focus as it opens');
+    const tabs = [pressIn(doc, 'Tab'), pressIn(doc, 'Tab'), pressIn(doc, 'Tab', true), pressIn(doc, 'Tab', true)];
+    assert.deepEqual(tabs.map((ev) => [doc.activeElement === close, ev.defaultPrevented]), [[true, true], [true, true], [true, true], [true, true]],
+      'Tab and Shift+Tab keep the focus on Close, its one control');
+    const input = doc.getElementById('input');
+    input.focus();
+    for (const fn of doc.listeners.focusin || []) fn({ type: 'focusin', target: input });
+    assert.equal(doc.activeElement, close, 'a focus that comes to rest outside it is brought back');
+    doc.activeElement = doc.body;
+    pressIn(doc, 'Escape');
+    assert.equal(box.parentNode.hidden, true, 'Esc closes it with the focus nowhere in it');
+    assert.equal(doc.activeElement, btn, 'and the focus goes back to the reply\'s …');
+    assert.equal(CH.dialogHeld(), false, 'it lets go of the page\'s keys');
+    btn.focus();
+    assert.equal(pressIn(doc, 'Tab').defaultPrevented, false, 'once it is closed Tab is the page\'s again');
+  } finally { p.restore(); }
+});
+
+test('while a turn runs, Esc with a dialog open closes the dialog rather than arming the stop button', () => {
+  const p = page({ stop: true });
+  try {
+    const doc = global.document;
+    const stopBtn = doc.getElementById('stop');
+    p.hear({ type: 'cxChromeTurnExtras', turns: [{ turnId: 't4', memoryCitations: [{ note: 'The user keeps tabs, not spaces.', path: 'memory.md' }] }] });
+    const { menu } = replyMenuOf(doc, 't4');
+    p.chrome.replyMenu(menu, {});
+    menu.querySelectorAll('.menu-item').find((b) => b.dataset.copy === 'memories').click();
+    const box = doc.body.querySelector('.cx-turn-box');
+    assert.equal(CH.dialogHeld(), true, 'the dialog holds the page\'s keys');
+    doc.activeElement = doc.body;
+    pressIn(doc, 'Escape');
+    assert.equal(box.parentNode.hidden, true, 'Esc with the focus on none of its controls closes it');
+    assert.equal(stopBtn.classList.contains('cx-stop-armed'), false, 'and does not arm the stop button');
+    doc.activeElement = doc.body;
+    pressIn(doc, 'Escape');
+    assert.equal(stopBtn.classList.contains('cx-stop-armed'), true, 'once it is closed, Esc arms it as before');
   } finally { p.restore(); }
 });

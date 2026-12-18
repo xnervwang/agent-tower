@@ -5,7 +5,8 @@
 'use strict';
 /*
  * A Codex conversation's results as Codex's own page draws them (media/codex-timeline.js): an MCP call's result by its
- * blocks, a file change's row with nothing to show, a file's diff over the page,
+ * blocks, with its raw output in a dialog that keeps the focus as Codex's does, a file change's row with nothing to
+ * show, a file's diff over the page,
  * a turn's change card's head, an automatic review's row and Codex's suggestion of settings.
  */
 const test = require('node:test');
@@ -75,6 +76,58 @@ test("an MCP call's result is drawn by its blocks as Codex's page draws it: an i
     assert.equal(CT.mcpTimedOut, undefined, 'a call that ran out of time says so as any failed call does, nothing after its words');
   } finally { global.document = saved; }
   assert.match(CSS, /\.cx-mcp-img \{\n  max-width: 100%;\n  max-height: 192px;/);
+});
+
+test("an MCP call's raw output keeps the focus on its Close while it is open, as Codex's dialog does; Esc closes it wherever the focus is, and the focus goes back to the button that opened it", () => {
+  const saved = global.document;
+  const doc = Object.assign(fakeDocument(), { activeElement: null, listeners: {} });
+  doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
+  doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
+  global.document = doc;
+  /* The page's elements, with a focus the document hears and the controls in them; a button takes the focus by Tab. */
+  const mk = (tag, cls, text) => {
+    const e = el(tag, cls, text);
+    if (e.tagName === 'BUTTON') e.tabIndex = 0;
+    e.focus = function focus() { doc.activeElement = this; for (const fn of [...(doc.listeners.focusin || [])]) fn({ type: 'focusin', target: this }); };
+    e.querySelectorAll = function all() { const out = []; const walk = (n) => { for (const c of n.children) { if (['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)) out.push(c); walk(c); } }; walk(this); return out; };
+    return e;
+  };
+  const press = (key, shiftKey = false) => {
+    const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+    for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
+    return ev;
+  };
+  try {
+    const it = tools(itemsOf([start, mcpCall('m1', {}), ok('m1', 3, { mcp: { content: [{ type: 'text', text: 'hi' }] } })]))[0];
+    const row = { el: mk('div', 'tool'), head: mk('div', 'tool-head'), name: mk('span', 'tool-name'), summary: mk('span', 'tool-summary', 'List pages'), bodyBox: mk('div', 'tool-body'),
+      inBox: mk('div', 'tool-in'), outBox: mk('div', 'tool-out'), item: it };
+    row.head.append(row.name, row.summary);
+    row.bodyBox.append(row.inBox, row.outBox);
+    row.el.append(row.head, row.bodyBox);
+    doc.body.append(row.el);
+    page([row], { el: mk }).paintTool(row, it);
+    const raw = findIn(row.bodyBox, /\bcx-mcp-raw\b/);
+    const had = [(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length];
+    raw.focus();
+    fire(raw, 'click');
+    const box = findIn(doc.body, /\bcx-raw\b/);
+    const close = findIn(box, /cx-raw-close/);
+    assert.equal(box.hidden, false, 'its raw output over the page');
+    assert.equal(doc.activeElement, close, 'Close has the focus as it opens');
+    const keys = [press('Tab'), press('Tab'), press('Tab', true), press('Tab', true)];
+    assert.deepEqual(keys.map((ev) => [doc.activeElement === close, ev.defaultPrevented]), [[true, true], [true, true], [true, true], [true, true]],
+      'Tab and Shift+Tab keep the focus on Close, its one control');
+    raw.focus();
+    assert.equal(doc.activeElement, close, 'a focus that comes to rest outside it is brought back');
+    doc.activeElement = doc.body;
+    press('Escape');
+    assert.equal(box.hidden, true, 'Esc closes it with the focus nowhere in it');
+    assert.equal(doc.activeElement, raw, 'and the focus goes back to the button that opened it, as Codex\'s does');
+    assert.deepEqual([(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length], had, 'it lets go of the page\'s keys and focus');
+    fire(raw, 'click');
+    fire(findIn(box, /cx-raw-close/), 'click');
+    assert.deepEqual([box.hidden, doc.activeElement === raw], [true, true], 'its × closes it the same way');
+  } finally { global.document = saved; }
 });
 
 test("a file change's row with no lines says Contents deleted or No changes under it, and one with no diff to show Diff too large to preview, as Codex's page writes them", () => {
