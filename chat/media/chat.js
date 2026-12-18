@@ -5561,9 +5561,15 @@
   }
   /* The lines each file of a multi-file change adds and removes ({ added, removed }), by the words of the row naming it
      ({ k: 'f' }): its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place. As
-     Codex's page, none for a file the change deletes or for one where it adds and removes no lines. */
-  function fileCounts(rows) {
+     Codex's page, none for a file the change deletes or for one where it adds and removes no lines. `files`, the change's
+     own counts over all its rows (view-model.js filesOf), are taken when it has them: the rows here end at the most a
+     change shows. */
+  function fileCounts(rows, files = null) {
     const out = new Map();
+    if (files && typeof files === 'object') {
+      for (const [t, n] of Object.entries(files)) if (n && (n.added || n.removed)) out.set(t, { added: Number(n.added) || 0, removed: Number(n.removed) || 0 });
+      return out;
+    }
     let at = null;
     for (const r of Array.isArray(rows) ? rows : []) {
       if (!r) continue;
@@ -5612,7 +5618,7 @@
     const cuts = typeof DF !== 'undefined' && DF ? DF : cut;
     /* On a Codex page each file's row ends with its lines added and removed, counted in the whole change before any of
        its lines are left out below. */
-    const counts = typeof AGENT !== 'undefined' && AGENT === 'Codex' ? fileCounts(change.rows) : null;
+    const counts = typeof AGENT !== 'undefined' && AGENT === 'Codex' ? fileCounts(change.rows, change.files) : null;
     /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
     const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
     if (whole) { change = whole.change; split = false; }

@@ -107,17 +107,81 @@ function writeRollout(home, id, lines) {
  * release(). Each request takes the first of state.queue when there is one, else `state.reply(body)`: a string is the
  * reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON body
  * (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
- * connection, as a stream that breaks. Anything else gets 404, so that Codex goes without a model list.
+ * connection, as a stream that breaks; { items: [...] } streams those output items of the Responses API (a message,
+ * or a function of the request's JSON text that returns them, for a call that names what an earlier call gave:
+ * a reasoning item with its summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given,
+ * a message's and a reasoning summary's text in pieces then, so that a page can be pictured while they come. An entry
+ * marked `child` answers only a sub-agent's request (one from a conversation other than the first that asked since
+ * the queue was filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that
+ * gives the model tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each
+ * request is kept in `seen` with the conversation it was for, whether it gave tools and what it took, which
+ * index.json lists as `model`. Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
   const waiting = [];
   const seen = [];
-  const state = { reply: () => 'Done.', queue: [] };
+  const state = { reply: () => 'Done.', queue: [], first: '' };
   const sse = (res, type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
+  /* The conversation a request is for, from the metadata Codex sends with it. */
+  const threadOf = (body) => {
+    try {
+      const meta = JSON.parse(body).client_metadata || {};
+      return String(meta.thread_id || meta.session_id || JSON.parse(meta['x-codex-turn-metadata'] || '{}').thread_id || '');
+    } catch (_) { return ''; }
+  };
+  /* Whether a request is a turn's: it gives the model tools, at the top or in an additional_tools item of its input. */
+  const turnOf = (body) => {
+    try {
+      const b = JSON.parse(body);
+      return (Array.isArray(b.tools) && b.tools.length > 0) || (Array.isArray(b.input) && b.input.some((x) => x && x.type === 'additional_tools'));
+    } catch (_) { return false; }
+  };
+  const take = (body) => {
+    const thread = threadOf(body);
+    const last = seen[seen.length - 1];
+    if (last) Object.assign(last, { thread, turn: turnOf(body) });
+    if (!state.queue.length) { state.first = ''; return null; }
+    if (!turnOf(body)) return null;
+    if (!state.first) state.first = thread;
+    const child = !!thread && thread !== state.first;
+    const at = state.queue.findIndex((q) => !!(q && typeof q === 'object' && q.child) === child);
+    const got = at < 0 ? null : state.queue.splice(at, 1)[0];
+    if (last && got) last.took = got.child ? 'child entry' : 'entry';
+    return got;
+  };
+  const stream = async (res, id, next, body) => {
+    const gap = Number(next.gapMs) || 0;
+    const pause = () => (gap ? new Promise((r) => setTimeout(r, gap)) : null);
+    const pieces = (text) => (gap ? String(text).match(/[\s\S]{1,24}/g) || [''] : [String(text)]);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    sse(res, 'response.created', { response: { id } });
+    let i = 0;
+    for (const given of typeof next.items === 'function' ? next.items(body) : next.items) {
+      const it = { id: `${given.type}_${seen.length}_${i}`, ...given };
+      if (it.type === 'message') {
+        sse(res, 'response.output_item.added', { output_index: i, item: { ...it, content: [] } });
+        for (const piece of pieces(it.content.map((c) => c.text).join(''))) { sse(res, 'response.output_text.delta', { item_id: it.id, output_index: i, content_index: 0, delta: piece }); await pause(); }
+      } else if (it.type === 'reasoning') {
+        sse(res, 'response.output_item.added', { output_index: i, item: { ...it, summary: [] } });
+        for (const [k, part] of (it.summary || []).entries()) {
+          sse(res, 'response.reasoning_summary_part.added', { item_id: it.id, output_index: i, summary_index: k, part: { type: 'summary_text', text: '' } });
+          for (const piece of pieces(part.text)) { sse(res, 'response.reasoning_summary_text.delta', { item_id: it.id, output_index: i, summary_index: k, delta: piece }); await pause(); }
+        }
+      } else sse(res, 'response.output_item.added', { output_index: i, item: it });
+      sse(res, 'response.output_item.done', { output_index: i, item: it });
+      i++;
+      await pause();
+    }
+    const input = next.inputTokens || 1200;
+    sse(res, 'response.completed', { response: { id, usage: { input_tokens: input, input_tokens_details: { cached_tokens: 0 }, output_tokens: 20,
+      output_tokens_details: { reasoning_tokens: 0 }, total_tokens: input + 20 } } });
+    res.end();
+  };
   const answer = (res, body) => {
     const id = `resp_${seen.length}`;
-    const next = state.queue.length ? state.queue.shift() : state.reply(body);
+    const next = take(body) || state.reply(body);
+    if (next && typeof next === 'object' && next.items) { stream(res, id, next, body).catch(() => res.end()); return; }
     if (next && typeof next === 'object' && next.status) {
       res.writeHead(next.status, { 'Content-Type': 'application/json', ...(next.headers || {}) });
       res.end(JSON.stringify(next.body || { error: { message: `status ${next.status}` } }));
@@ -176,6 +240,16 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
      not set: a codex start otherwise fetches the curated plugins from GitHub. */
   require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   const cases = casesOf({ cwd: folder, now });
+  /* What a module adds to config.toml (an MCP server its cases call, say): its config({ cwd }), when it has one. */
+  const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
+    .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
+  if (extra.length) fs.appendFileSync(path.join(codexHome, 'config.toml'), `${extra.join('\n')}\n`);
+  /* Codex sends nothing past this machine: no metrics (the [otel] above), and no sync of its plugin list, which an
+     app-server starts by fetching from GitHub. plugins = false goes in the [features] table a module may have added,
+     or in one of its own. */
+  const file = path.join(codexHome, 'config.toml');
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, /^\[features\]$/m.test(text) ? text.replace(/^\[features\]$/m, '[features]\nplugins = false') : `${text}[features]\nplugins = false\n`);
   for (const c of cases) {
     const ids = c.rollouts.map((r) => r.id);
     c.officialId = ids[0];
@@ -350,6 +424,19 @@ async function picture(t, file, frame) {
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
   if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
+  /* And the page's elements, three levels of tag, id and classes, which says where a part of it went. */
+  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.dom.txt'), String(await frame.evaluate(() => {
+    const out = [];
+    const walk = (n, depth) => {
+      if (depth > 6 || out.length > 3000) return;
+      for (const c of n.children) {
+        out.push(`${'  '.repeat(depth)}${c.tagName.toLowerCase()}${c.id ? `#${c.id}` : ''}${c.classList.length ? `.${[...c.classList].join('.')}` : ''}${c.hidden ? ' [hidden]' : ''}`);
+        walk(c, depth + 1);
+      }
+    };
+    walk(document.body, 0);
+    return out.join('\n');
+  }).catch((e) => `not read: ${e.message}`)));
   return file;
 }
 
@@ -373,7 +460,21 @@ async function boxOf(frame, side) {
  *   { press: key }         presses a key with the focus in the message box (Escape stops a turn)
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
- *   { wait: text }         waits until the page shows `text`
+ *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } names it on each page
+ *   { click: text }        clicks the button (or the element with the role of one) whose words begin with `text`, the
+ *                          last such on the page; { click: { official, tower } } names its words on each page, and
+ *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
+ *                          to last, once each (the folds of a page, say)
+ *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true), one at a
+ *                          time, up to 80: an element not open (aria-expanded not true), a button or marked expandable,
+ *                          whose words begin with `words` (a regular expression's source, by default the words Codex's
+ *                          page heads its folds of work with) and that holds no other such
+ *   { scroll: text }       scrolls the page to `text`, as a mark does
+ *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
+ *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
+ *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
+ *                          `lacksSelector`, and each text of `whole` is the words of a box shown, all in its width,
+ *                          named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
@@ -381,7 +482,8 @@ async function live(t, frame, side, steps, dir, got) {
   const missing = [];
   const { model } = t.prepared;
   for (const s of steps) {
-    if (s.respond) model.state.queue.push(...s.respond);
+    /* The conversation the entries are for is the first that asks once they are queued, on this page. */
+    if (s.respond) { model.state.first = ''; model.state.queue.push(...s.respond); }
     if (s.hold) model.hold();
     if (s.release) model.release();
     if (s.send !== undefined || s.press) {
@@ -391,11 +493,74 @@ async function live(t, frame, side, steps, dir, got) {
       if (s.send !== undefined) await t.page.keyboard.type(String(s.send), { delay: 5 });
       for (const k of s.press ? [s.press] : (s.keys || ['Enter'])) await t.page.keyboard.press(k);
     }
-    if (s.wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), s.wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(s.wait)} on the page`);
+    const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
+    if (waitFor && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), waitFor), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
+    const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
+    if (every) {
+      await frame.evaluate((w) => {
+        const all = [...document.querySelectorAll('button, [role="button"]')].filter((b) => b.offsetParent !== null && String(b.innerText || b.getAttribute('aria-label') || '').trim().startsWith(w));
+        for (const b of all) b.click();
+        return all.length;
+      }, every).catch(() => 0);
+      await settled(frame, 8000);
+    }
+    if (s.expandAll && s.expandAll[side]) {
+      const words = typeof s.expandAll.words === 'string' ? s.expandAll.words : '^(Worked for|Read |Ran |Edited |Explored|Searched|Called|Viewed|Created|Deleted|Wrote|Updated|Thought|Generated|Spawned|Waited|Sent|Closed|Opened|Asked|Used|Finished|Started|\\d+ agents? )';
+      /* One fold at a time, found again after each click: a fold whose heading and button both answer a click, or
+         that a click moves, would otherwise be clicked twice and close again. A fold is a button or anything marked
+         expandable whose words start as a fold of work does, not open yet, and holding no other such fold. */
+      for (let n = 0; n < 80; n++) {
+        const clicked = await frame.evaluate((src) => {
+          const re = new RegExp(src);
+          const fits = (e) => e.offsetParent !== null && !e.hasAttribute('data-cx-opened') && e.getAttribute('aria-expanded') !== 'true'
+            && re.test(String(e.innerText || '').trim());
+          const folds = [...document.querySelectorAll('[aria-expanded], button, [role="button"]')].filter(fits);
+          const f = folds.find((x) => !folds.some((g) => g !== x && x.contains(g)));
+          if (!f) return false;
+          f.setAttribute('data-cx-opened', '');
+          f.scrollIntoView({ block: 'center' });
+          f.click();
+          return true;
+        }, words).catch(() => false);
+        if (!clicked) break;
+        await settled(frame, 3000);
+      }
+    }
+    if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
+    if (s.click && (typeof s.click === 'string' || s.click[side])) {
+      const words = typeof s.click === 'string' ? s.click : s.click[side];
+      const done = words && await until(() => frame.evaluate((w) => {
+        const all = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="radio"], [role="option"]')]
+          .filter((b) => b.offsetParent !== null && String(b.innerText || b.getAttribute('aria-label') || '').trim().startsWith(w));
+        const b = all[all.length - 1];
+        if (!b) return false;
+        b.click();
+        return true;
+      }, words), 15000, 300);
+      if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
+    }
+    if (s.expect && (!s.expect.side || s.expect.side === side)) {
+      const shown = String(await frame.evaluate(() => document.body.innerText).catch(() => ''));
+      const has = [].concat(s.expect.has || []);
+      const lacks = [].concat(s.expect.lacks || []);
+      const sel = (list) => frame.evaluate((qs) => qs.map((q) => !!document.querySelector(q)), list).catch(() => list.map(() => null));
+      const hasSel = [].concat(s.expect.hasSelector || []);
+      const lacksSel = [].concat(s.expect.lacksSelector || []);
+      const found = await sel(hasSel);
+      const foundLacks = await sel(lacksSel);
+      /* Words in a box are not the page's text: each of `whole` is the words of a box shown, all of them in its width. */
+      const whole = [].concat(s.expect.whole || []);
+      const inBoxes = await frame.evaluate((list) => list.map((w) => [...document.querySelectorAll('input, textarea')]
+        .some((b) => b.value === w && b.offsetParent !== null && b.scrollWidth <= b.clientWidth + 1)), whole).catch(() => whole.map(() => false));
+      const absent = [...has.filter((x) => !shown.includes(x)), ...hasSel.filter((q, i) => found[i] !== true), ...whole.filter((w, i) => !inBoxes[i]).map((w) => `${w} (whole, in a box)`)];
+      const present = [...lacks.filter((x) => shown.includes(x)), ...lacksSel.filter((q, i) => foundLacks[i] !== false)];
+      if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
+    }
     if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }
   }
   model.release();
   model.state.queue.length = 0;
+  model.state.first = '';
   return missing;
 }
 
@@ -434,7 +599,7 @@ async function run(t) {
     index.cases.push(got);
     for (const m of got.missing) console.log(`  note  cx-compare ${c.key}: ${m}`);
     console.log(`  note  cx-compare ${c.key}: ${dir}`);
-    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify(index, null, 2));
+    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify({ ...index, model: prepared.model.seen }, null, 2));
   }
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
   check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
