@@ -12,7 +12,7 @@
  * ~/.claude otherwise.
  *
  * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave it
- * (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the record of it
+ * (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the rename record
  * Claude Code keeps beside the transcript (sidecarTitleOf) names it, and failing that the transcript is read back from
  * the tail's start for one (olderTitles), as Claude Code itself lets no generated title replace a rename. Records of
  * subagents (isSidechain), the ones Claude Code adds for the model only (isMeta) and the messages the user did not type
@@ -219,9 +219,8 @@ function inside(dir, folder, platform = process.platform) {
  * that name and WORKTREES_NAME, for the folder and for its real path. The folders below it are not looked in: a folder
  * such as a home folder holds thousands of projects below it, which its window does not open. A name longer than
  * NAME_MAX is cut there and followed by a hash, which says nothing of what was cut, so for such a folder every project
- * folder whose name starts with the cut name and a dash comes, and the transcripts' own folder tells them apart (`cut`
- * true on those entries). [{ dir, folder, cut? }], `folder` the form of the path its
- * name is from.
+ * folder whose name starts with the cut name and a dash is taken, and the transcripts' own folder tells them apart
+ * (`cut` true on those entries). [{ dir, folder, cut? }], `folder` the form of the path its name is from.
  */
 const WORKTREES_NAME = '--claude-worktrees-';
 function folderProjects(folder, { env = process.env, platform = process.platform, realpath, below = false } = {}) {
@@ -614,7 +613,7 @@ function titlesBack(fd, from, to) {
 }
 /*
  * What olderTitles() found is also kept in a file of the engine's folder (setOlderFile), so that an engine started
- * again reads back only what a transcript gained since, not every long transcript again: the file is read once, at the
+ * again reads back only what each long transcript gained since: the file is read once, at the
  * first read back after it is named, and written OLDER_SAVE_MS after a change, with what other processes wrote in it
  * meanwhile kept.
  */

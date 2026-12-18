@@ -14,8 +14,8 @@
  * tab took the conversation up) begins a stretch, from `followedAt`: an event made before it (a session's latest event
  * that follow.js hands a listener that comes later) or one with `found` set (a session found again in the transcript,
  * as the conversation is opened or its program starts) only says how the work is, and a change is news only from there
- * on. A session first heard of otherwise was launched while the tab has it, and what it does next is news from its
- * first event. A session that ended is news only if it ended within the stretch: by its record's end time (`endedAt`);
+ * on. Any other session first heard of was launched while the tab has the conversation, and what it does next is news
+ * from its first event. A session that ended is news only if its record's end time (`endedAt`) is within the stretch;
  * one whose process died has no end time, and is news if it was seen running within the stretch. What ends while no tab
  * has the conversation is never told, and neither is what was still waiting when the tab let it go. Nor is a session
  * the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose program
@@ -256,8 +256,8 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     }
   };
 
-  /* `e` is kept to be told, unless the notices are off, no tab has the conversation, or it was told already. The work
-     that stopped with another process was taken from its file once, and is not claimed again. */
+  /* Queues `e` for the next notice, unless the notices are off, no tab has the conversation, or it was told already.
+     The work that stopped with another process was taken from its file once, and is not claimed again. */
   const record = (e) => {
     if (!on() || !conv || conv.letGo) return;
     if (e.type === 'stopped' ? told.has(e.key) : !claim(e.key)) return;

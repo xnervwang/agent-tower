@@ -10,19 +10,18 @@
  *
  * listSessions({ folders }) lists, for each folder, every transcript written there or in the worktrees Claude Code
  * makes in it, not in the folders below it (sessions.js folderProjects): the project folders named after the folder and
- * after its real path are read, and a transcript whose cwd is in neither does not count. A listing that has spent
- * LIST_READ_MS reading transcripts answers with those it has read; it reads the rest afterwards and then lists again
- * (inFolder). A row found under the real path is given the cwd in the form of the folder asked for, so that the
- * folder's list keeps it. Without folders the list holds the LIST_MAX transcripts written most recently in any project
- * folder. A transcript is read again only when its size or modification time changed. A conversation the engine runs
- * reports its own status and times. In a folder's list, `claude -p` runs and `claude --bg` sessions are rows of `kind`
- * 'background' (sessions.js listKindOf), counted apart from the user's, so that the session list shows them only when
- * it is set to; the list without folders, which the conversation host's modules read, leaves them out, and no list has
- * Claude Code's daemon sessions. A `claude --bg` session one of this engine's conversations started has that
- * conversation as its `parentId` (startersBySession). The program writes the conversations of a chat page the way it
- * writes a `claude -p` run, so a conversation a message was sent in from here, or a copy made here, is kept in a file
- * of the engine's folder for the machine (sent-ids.js) and listed as the user's all the same. A file under a project
- * folder that cannot be read as a transcript is left out of the list and named in the log, once.
+ * after its real path are read, and a transcript whose cwd is in neither does not count. A row found under the real
+ * path is given the cwd in the form of the folder asked for, so that the folder's list keeps it. Without folders the
+ * list holds the LIST_MAX transcripts written most recently in any project folder. A transcript is read again only when
+ * its size or modification time changed. A conversation the engine runs reports its own status and times. In a folder's
+ * list, `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted
+ * apart from the user's, so that the session list shows them only when it is set to; the list without folders, which
+ * the conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. A `claude --bg`
+ * session one of this engine's conversations started has that conversation as its `parentId` (startersBySession). The
+ * program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was
+ * sent in from here, or a copy made here, is kept in a file of the engine's folder for the machine (sent-ids.js) and
+ * listed as the user's all the same. A file under a project folder that cannot be read as a transcript is left out of
+ * the list and named in the log, once.
  *
  * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
@@ -266,8 +265,8 @@ function createEngine(ctx = {}) {
   /* The clock of the processes' idle times (idleProcess, ownIdle); ctx.now for the checks. */
   const clock = typeof ctx.now === 'function' ? ctx.now : Date.now;
   /* The engine's own files are kept in its folder for the whole machine (ctx.dataDir, src/engines/data-dir.js), one
-     record for every window, VS Code product and profile, in a window and in the conversation host alike. What the
-     storage folders of the profiles held is brought into it once, as the engine first starts with it: the files with
+     record for every window, VS Code product and profile, in a window and in the conversation host alike. The
+     storage folders of the profiles are merged into it once, the first time the engine starts with it: the files with
      an entry per conversation are merged one entry at a time (data-merge.js), and mergeOnce copies the rest before it
      returns. Without ctx.dataDir, as in the checks, the storage folder serves.
      ctx.storageDir stays where VS Code's own storage beside it is read from: Claude Code Plus's choices (choices.js
@@ -747,8 +746,8 @@ function createEngine(ctx = {}) {
     let written = 0;
     try { const file = sessions.transcriptOf(id, { cwd: p.cwd || undefined, env }); written = file ? fs.statSync(file).mtimeMs : 0; } catch (_) { written = 0; }
     if (!(clock() - written > PROC_IDLE_MS)) return false;
-    /* A command it runs in the background, a Bash shell under it while it says it is idle, would stop with it: it is
-       not idle until that has ended (where the processes can be read, Linux). */
+    /* A Bash shell under the process while it says it is idle is a command it runs in the background, which would stop
+       with it: the process is not idle until that has ended (where the processes can be read, Linux). */
     try { if (typeof shellsOf === 'function' && shellsOf(p.pid).length) return false; } catch (_) { /* taken as none */ }
     return true;
   };
@@ -975,8 +974,6 @@ function createEngine(ctx = {}) {
   const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
   /* Whether summary() has read transcript `t` since it last changed. */
   const readNow = (t) => { const k = summaries.get(t.file); return !!k && k.key === `${t.size}:${t.mtimeMs}`; };
-  /* One listing's reading of new transcripts: { start, slice, later }, `later` those it leaves for after its answer
-     (readLater). */
   const pace = () => ({ start: Date.now(), slice: Date.now(), later: [] });
   /* LIST_READ_MS, or ctx.listReadMs for the checks. */
   const listReadMs = Number.isFinite(ctx.listReadMs) && ctx.listReadMs >= 0 ? ctx.listReadMs : LIST_READ_MS;
@@ -987,8 +984,8 @@ function createEngine(ctx = {}) {
    * '' for none (sessions.js worktreeOf). A conversation with copies in other project folders is listed from its live
    * one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. The reading
    * `p` (pace()) lets the event loop turn every SLICE_MS of it, and once
-   * LIST_READ_MS have gone in the listing, leaves the rest for after the answer (`p.later`), newest first, so that a
-   * folder of thousands of transcripts first read answers in time.
+   * LIST_READ_MS have gone in the listing, leaves the rest for after the answer (`p.later`), newest first, so that the
+   * list of a folder with thousands of transcripts not read yet comes back in time.
    */
   const inFolder = async (folder, h, keep, p) => {
     const projects = sessions.folderProjects(folder, { env: h.env });

@@ -222,7 +222,7 @@ const realFile = (p) => {
   try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (_) { return p; }
 };
 /* How a channel starts the program: its program, arguments and variables, and whether through Claude Code's process
-   wrapper; the program and each argument that is an absolute path as realFile() has it. */
+   wrapper; the program and each argument that is an absolute path passed through realFile(). */
 const launchKey = (c) => JSON.stringify([realFile(String((c && c.program) || '').trim()), Array.isArray(c && c.args) ? c.args.map(realFile) : [],
   (c && c.env) || {}, !!(c && c.wrapper)]);
 /* What differs between two launchKey()s, for the log: the program, the arguments, the names of the variables whose
