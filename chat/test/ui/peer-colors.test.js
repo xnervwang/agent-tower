@@ -42,11 +42,21 @@ test('a sender is told apart by its conversation, else by what it is and its nam
   assert.equal(P.peerKey({ title: 'Docs' }), 'peer:docs');
 });
 
-test('the page gives each new sender the next slot and keeps the order with the conversation; a supervisor has none', () => {
+test('the page draws a sender in its place in the order the panel gives, puts a new one after the others and tells the panel; a supervisor has none', () => {
   assert.match(PAGE, /if \(sup\) delete node\.dataset\.peerSlot; else node\.dataset\.peerSlot = String\(slotOf\(s\)\);/);
-  assert.match(PAGE, /let i = peerOrder\.indexOf\(key\);\n\s*if \(i < 0\) \{\n\s*peerOrder\.push\(key\);\n\s*i = peerOrder\.length - 1;\n\s*if \(peerOrder\.length <= 200\) keep\(\{ peerOrder: peerOrder\.slice\(\) \}\);\n\s*\}\n\s*return i % P\.PEER_SLOTS;/);
-  assert.ok(VS.KEYS.includes('peerOrder'));
-  const st = VS.put({}, 'c1', { peerOrder: ['claude-code:a', 'claude-code:b'] }, 'Claude Code');
-  assert.deepEqual(VS.own(st, 'c1', 'Claude Code').peerOrder, ['claude-code:a', 'claude-code:b'], 'kept under its conversation');
-  assert.deepEqual(VS.own(st, 'c2', 'Claude Code'), {});
+  assert.match(PAGE, /let i = peerOrder\.indexOf\(key\);\n\s*if \(i < 0\) \{\n\s*peerOrder\.push\(key\);\n\s*i = peerOrder\.length - 1;\n\s*api\.postMessage\(\{ type: 'peerOrder', keys: \[key\] \}\);\n\s*\}\n\s*return i % P\.PEER_SLOTS;/);
+  assert.match(PAGE, /const next = \[\.\.\.kept, \.\.\.\(peerFor === conv \? peerOrder\.filter\(\(k\) => !kept\.includes\(k\)\) : \[\]\)\];/, "the panel's order first, then the senders drawn here it has not had yet");
+  assert.match(PAGE, /if \(changed\) paintSenders\(\);/);
+  assert.ok(!VS.KEYS.includes('peerOrder'), 'not kept with the tab: the machine keeps it');
+});
+
+const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
+const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+
+test('the panel gives the page the order before it draws the conversation, and adds the senders the page tells it of', () => {
+  assert.match(PANEL, /sendReset\(shift = 0\) \{\n\s*this\.posted = this\.state;\n\s*this\.mapKey = '';\n\s*this\.postMap\(\);\n\s*this\.postPeerOrder\(\);\n\s*this\.post\(\{ type: 'reset'/);
+  assert.match(PANEL, /case 'peerOrder':\n\s*if \(this\.peerOrder && this\.conversation && Array\.isArray\(msg\.keys\)\) \{/);
+  assert.match(PANEL, /keys = this\.peerOrder\.add\(this\.conversation\.id, msg\.keys\.slice\(0, 20\)\);/);
+  assert.match(INDEX, /const peerOrder = memo \? require\('\.\/src\/host\/peer-order'\)\.createPeerOrder\(\{ memo \}\) : null;/, "one for the whole machine, in the extension's global state");
+  assert.match(INDEX, /commandsStore,\n\s*peerOrder,/);
 });

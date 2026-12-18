@@ -1,0 +1,69 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Codex conversations whose queue of follow-ups waits because the user stopped the turn before it, kept in a file
+ * of the engine's own folder. A turn is cut by a window reload too when the window runs its own app-server
+ * (agentTower.chat.runInBackground off), and Codex then leaves the queue waiting as it does after a stop; this file is
+ * what tells the two apart once the conversation opens again (conversation.js restartQueue): one named here stays
+ * paused, as the user left it, and the queue of any other is started, as Codex's own page sends its queued follow-ups
+ * after a reload.
+ *
+ * The file holds { <thread id>: <time it was paused> }. One older than MAX_AGE_MS, or past the newest MAX, is left out.
+ * The windows of one machine share the folder, so every change reads the file again and replaces it whole. Without a
+ * folder nothing is known (`known` false), and nothing is started.
+ */
+const fs = require('fs');
+const path = require('path');
+const { writeAtomic } = require('../../files');
+
+const FILE = 'paused-queues.json';
+const MAX = 200;
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/* dir: the engine's own folder. */
+function createPausedQueues({ dir = '', now = Date.now, log = () => {} } = {}) {
+  const file = dir ? path.join(dir, FILE) : '';
+  const read = () => {
+    if (!file) return {};
+    try {
+      const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+    } catch (_) { return {}; }
+  };
+  const kept = (all) => {
+    const t = now();
+    return Object.entries(all).filter(([k, v]) => k && Number.isFinite(Number(v)) && t - Number(v) <= MAX_AGE_MS)
+      .sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, MAX);
+  };
+  const write = (entries) => {
+    if (!file) return;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      writeAtomic(file, JSON.stringify(Object.fromEntries(entries)));
+    } catch (e) { log(`the paused queues could not be kept: ${e.message}`); }
+  };
+  return {
+    known: !!file,
+    /* The queue of `id` waits because the user stopped the turn before it. */
+    add(id) {
+      if (!file || !id) return;
+      const all = read();
+      all[id] = now();
+      write(kept(all));
+    },
+    has(id) { return !!file && !!id && kept(read()).some(([k]) => k === id); },
+    /* The queue of `id` goes on, or is empty. */
+    drop(id) {
+      if (!file || !id) return;
+      const all = read();
+      if (!Object.prototype.hasOwnProperty.call(all, id)) return;
+      delete all[id];
+      write(kept(all));
+    },
+  };
+}
+
+module.exports = { createPausedQueues, FILE, MAX, MAX_AGE_MS };

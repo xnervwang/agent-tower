@@ -124,13 +124,16 @@ async function run(t) {
     probe2.remove();
     probe3.remove();
     const replies = [...log.querySelectorAll('.msg.reply')].map((m) => ({ at: kids.indexOf(m), text: m.textContent }));
+    /* What comes after the queue in the log, by id or class. */
+    const queuedAfter = () => { const out = []; for (let e = document.getElementById('queued').nextElementSibling; e; e = e.nextElementSibling) out.push(e.id || e.className); return out; };
     return {
       sups, own, replies, blue, pageBg, focus, inputBg, panelFill, grey, bar3, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
-      /* The queue, the log's last row: each message in it your message's box with a dashed edge and Queued. */
+      /* The queue, the log's last row but for the working line, which an OpenCode page draws under a queue that holds a
+         message: each message in it your message's box with a dashed edge and Queued. */
       queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
         edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, bar: getComputedStyle(c.querySelector('.user-box')).borderLeftColor,
         barWidth: getComputedStyle(c.querySelector('.user-box')).borderLeftWidth, state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(),
-        text: (c.querySelector('.bubble') || {}).textContent || '', last: log.lastElementChild === document.getElementById('queued') })),
+        text: (c.querySelector('.bubble') || {}).textContent || '', after: queuedAfter(), last: queuedAfter().every((e) => e === 'status') })),
       line: log.textContent.includes('Sent by the supervisor'), width: log.clientWidth, light: document.body.classList.contains('vscode-light'),
       contrast: document.body.classList.contains('vscode-high-contrast'), fg: getComputedStyle(document.body).color,
     };
@@ -221,7 +224,7 @@ async function run(t) {
     && waiting.queued[0].bar === PURPLE && waiting.queued[0].barWidth === waiting.bar3,
   "during a turn a supervisor's message waits at the end of the conversation, a dashed box with its purple bar and Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
   await picture('sm2-supervisor-queued-dark', { features: ['supervisor message', 'queue'],
-    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Sent by Fleet lead". Nothing of it shows over the message box, which holds "${DRAFT2}".` });
+    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Sent by Fleet lead", and under that the line that shows the turn working. Nothing of it shows over the message box, which holds "${DRAFT2}".` });
   const after2 = await until(async () => { const l = await look(chat); return l.sups.length === 2 && l.status === 'idle' && l.replies.some((r) => /four/.test(r.text)) ? l : null; }, turnMs);
   const three = after2 && after2.replies.find((r) => /three/.test(r.text));
   check(!!after2 && !!three && after2.sups[1].at > three.at && after2.queued.length === 0 && after2.input === DRAFT2,
