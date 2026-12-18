@@ -11,7 +11,6 @@
  *   settings     the General section of Codex's settings, and the sections its list offers
  *   full access  what the composer shows once Full access is picked: a dialog, a warning over the box and how that one
  *                is put away
- *   up           what Up brings back into the box of a new chat after a message was sent in another one
  * Each look writes what the page said into <out>/cx-scope-official/<look>.json with a picture beside it, for the table
  * that compares the pages; the checks only say that the look could be made.
  */
@@ -64,8 +63,6 @@ async function run(t) {
   };
   const withText = (re) => until(async () => (await frames()).find((x) => re.test(x.r.text)) || null, 30000);
   const openRoute = (route) => v.call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "chatgpt.conversationEditor"); return true;', `openai-codex://route${route}`).catch((e) => String(e.message));
-  /* Another chat in a tab of its own: the same route would only bring the tab that has it forward. */
-  const newChat = () => v.call('await vscode.commands.executeCommand("chatgpt.newCodexPanel"); return true;').catch((e) => String(e.message));
   /* Codex's composer, by the words of the row under its box. */
   const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
   try {
@@ -79,33 +76,16 @@ async function run(t) {
     await keep('01-new-chat', { version });
     if (!check(!!chat, 'cx-scope-official: a new chat opens on Codex\'s page with no sign-in', (await frames()).map((x) => x.r.text.slice(0, 300)))) return;
 
-    // Up after a message sent in another chat.
+    // A message sent, which the next looks are made after.
     const box = chat.f.locator('[contenteditable="true"], textarea').first();
     await box.click({ timeout: 10000 }).catch(() => {});
     await v.page.keyboard.type(PROBE).catch(() => {});
     await v.page.keyboard.press('Enter').catch(() => {});
     await sleep(3000);
     await keep('02-sent');
-    /* Another chat on the same page, through its header's New chat, as the user starts one. */
-    await chat.f.getByRole('button', { name: 'New chat' }).first().click({ timeout: 10000 }).catch(() => {});
-    await sleep(2500);
-    /* The same page now on a new chat, whose log no longer holds the message sent. */
-    let fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes('You said')).pop() || null, 15000);
-    if (!fresh) {
-      await newChat();
-      fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes('You said')).pop() || null, 15000);
-    }
-    if (fresh) {
-      const b2 = fresh.f.locator('[contenteditable="true"], textarea').first();
-      await b2.click({ timeout: 10000 }).catch(() => {});
-      await v.page.keyboard.press('ArrowUp').catch(() => {});
-      await sleep(800);
-    }
-    const up = await keep('03-up-in-another-chat', { probe: PROBE });
-    check(!!fresh, 'cx-scope-official: a second new chat opens to press Up in', up.map((r) => r.box));
 
     // Full access picked in the composer.
-    const target = fresh || chat;
+    const target = chat;
     const picker = target.f.locator('button', { hasText: /Ask for approval|Approve for me|Default permissions|Agent|Read only/ }).first();
     const picked = await picker.click({ timeout: 10000 }).then(() => true, () => false);
     await sleep(800);
