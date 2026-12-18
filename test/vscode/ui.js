@@ -2617,7 +2617,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       .filter((r) => [...r.querySelectorAll('*')].some((e) => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1))
       .map((r) => r.innerText.replace(/\s+/g, ' ').trim()));
     check(!cut.length, 'each mode\'s line saying what it adds fits in the list, none cut short', cut);
-    await look('token-mode-list', { toasts: true, expect: 'A list at the top of the window titled Token mode with Interface features (no tokens), Essential features, All features (default, with a tick and current) and Custom, each with a line under it saying what it adds. No line ends in an ellipsis.' },
+    /* VS Code cuts the box's placeholder at its edge with no ellipsis: its words, in the box's font, fit its width. */
+    const room = await page.evaluate(() => {
+      const i = document.querySelector('.quick-input-widget .quick-input-box input');
+      if (!i) return null;
+      const c = getComputedStyle(i), x = document.createElement('canvas').getContext('2d');
+      x.font = c.font;
+      return { text: i.placeholder, need: Math.ceil(x.measureText(i.placeholder).width), have: Math.floor(i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) };
+    });
+    check(!!room && !!room.text && room.need <= room.have, 'the words in the list\'s box fit it whole', room);
+    await look('token-mode-list', { toasts: true, expect: 'A list at the top of the window titled Token mode with Interface features (no tokens), Essential features, All features (default, with a tick and current) and Custom, each with a line under it saying what it adds. No line ends in an ellipsis. The box at the top of the list reads, in grey, a whole sentence ending in the agent\'s context, not cut off at its right edge.' },
       page.locator('.quick-input-widget'));
     await pick('Interface features');
     check(!!await until(async () => (await userValue('agentTower.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');
@@ -2754,6 +2763,33 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     .filter({ has: sl.locator('.sl-title', { hasText: new RegExp(`^${escapeRe(title)}$`) }) }).first();
   const slHead = (label) => sl.locator('.sl-head').filter({ has: sl.locator('.sl-head-label', { hasText: new RegExp(`^${escapeRe(label)}$`, 'i') }) }).first();
   const slOpen = async (label) => { const h = slHead(label); if (!await h.evaluate((e) => e.parentElement.classList.contains('sl-open'))) await h.click(); };
+  /* A hover box of the list's page stays up when the pointer leaves the page by a jump, as look() moves it off. Before a
+     picture of the list the pointer rests on the band of a section wholly in view, which puts none up and takes down any
+     that is up, so that it leaves from there. Not the empty part under the rows: a full list has none, and the pointer
+     would rest on its last row. True when it found such a band. */
+  const slRest = async () => {
+    const view = await page.locator('#workbench\\.parts\\.sidebar').boundingBox().catch(() => null);
+    const heads = sl.locator('.sl-section:not(.sl-hidden) > .sl-head');
+    const n = await heads.count().catch(() => 0);
+    for (let i = 0; i < n && view; i++) {
+      const b = await heads.nth(i).boundingBox().catch(() => null);
+      if (!b || b.height < 8 || b.y < view.y || b.y + b.height > view.y + view.height) continue;
+      await page.mouse.move(b.x + Math.min(60, b.width / 2), b.y + b.height / 2, { steps: 4 });
+      await sleep(800);
+      return true;
+    }
+    return false;
+  };
+  /* Which of the section bands named `labels` and the rows titled `titles` are not wholly inside the list's view (a row
+     of Recently closed does not count): [] when every one is, so that a picture shows what it is about. */
+  const slHoverUp = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return !!h && !h.classList.contains('sl-hidden') && h.textContent; }).catch(() => false);
+  const slOutOfView = (labels = [], titles = []) => sl.evaluate(([ls, ts]) => {
+    const whole = (e) => { if (!e || !e.offsetParent) return false; const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
+    const head = (l) => [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')]
+      .find((h) => (h.querySelector('.sl-head-label') || {}).textContent.trim().toLowerCase() === l.toLowerCase());
+    const row = (t) => [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((r) => (r.querySelector('.sl-title') || {}).textContent === t);
+    return [...ls.filter((l) => !whole(head(l))), ...ts.filter((t) => !whole(row(t)))];
+  }, [labels, titles]).catch((e) => [String(e && e.message || e)]);
   /* Where the label of each section header in view starts, and whether the header has an icon besides its chevron. */
   const slLabelEdges = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')].filter((h) => h.offsetParent)
     .map((h) => ({ key: h.parentElement.dataset.key, icon: h.querySelectorAll('svg.sl-icon').length > 1,
@@ -4000,6 +4036,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(+rec.imported[`agent-tower:${ocId}`] > 0 && +rec.imported[`agent-tower-view:${ocId}`] > 0 && +rec.imported[ocId] === old,
       "Agent Tower records its own import, the unread marks and folds included, and leaves Agent Plus's import mark as it was", rec.imported);
     await sideBarWidth(420);
+    /* The groups the picture is about, scrolled to the top of the list: with every conversation of the corpus listed they
+       are above the view. */
+    const GROUPS = ['Kept by Agent Plus', 'Old list', 'Folded list'];
+    await sl.evaluate((ls) => {
+      const heads = [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')]
+        .filter((h) => ls.includes((h.querySelector('.sl-head-label') || {}).textContent.trim()));
+      const top = heads.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+      if (top) top.scrollIntoView({ block: 'start' });
+    }, GROUPS);
+    await sleep(300);
+    await slRest();
+    const away = await slOutOfView(GROUPS, [IMP, SLT.oc]);
+    check(!away.length, 'the three groups, the imported conversation and the one Agent Plus kept are in view for the picture', away);
     await look('sessions-import', { expect: 'The Conversations side bar with a group KEPT BY AGENT PLUS holding one OpenCode conversation whose title is blue, and a group OLD LIST holding "Brought over from an earlier list" with a green title, the orange dot of an unread reply and a purple pin at its end. A group FOLDED LIST is folded, its chevron pointing right and none of its rows shown. The other OpenCode conversations are where they were.' }, sidebarBox());
     /* The record and OpenCode's source as they were before the step. */
     await src('return src.removeThird();');
@@ -4623,9 +4672,20 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     /* The pictures of the four themes, each by its name (test/parts/77-ui-features.js reads look('<name>' calls). */
     const headsLook = { dark: (o, box) => look('sessions-heads-dark', o, box), light: (o, box) => look('sessions-heads-light', o, box),
       'high contrast': (o, box) => look('sessions-heads-high-contrast', o, box), 'high contrast light': (o, box) => look('sessions-heads-high-contrast-light', o, box) };
+    /* All four bands in one picture: Recently closed and Ungrouped hold more rows than the view between them, so they are
+       folded for the pictures and opened again after them. */
+    const unfold = [];
+    for (const label of ['Recently closed', 'Ungrouped']) {
+      const h = slHead(label);
+      if (await h.count().catch(() => 0) && await h.evaluate((e) => e.parentElement.classList.contains('sl-open'))) { await h.click(); unfold.push(label); }
+    }
+    await sl.evaluate(() => { const r = document.getElementById('root'); if (r) r.scrollTop = 0; });
+    await slRest();
     for (const [which, theme] of [['dark', THEMES.dark], ['light', THEMES.light], ['high contrast', THEMES.hcDark], ['high contrast light', THEMES.hcLight]]) {
       if (theme !== THEMES.dark) await slTheme(theme);
       const hs = await fixedHeads();
+      const away = await slOutOfView(['Account & usage', 'Ungrouped', 'Archived sessions']);
+      check(!away.length, `${which}: the bands ACCOUNT & USAGE, UNGROUPED and ARCHIVED SESSIONS are in view for the picture`, away);
       const same = (k) => new Set(hs.map((x) => x[k])).size === 1;
       const seen = hs.map((x) => { const c = rgbaOf(x.colour), g = rgbaOf(x.bg); return c && g ? contrast(c, g) : 0; });
       check(hs.length >= 3 && ['account', 'ungrouped', 'archived'].every((k) => hs.some((x) => x.key === k)) && hs.every((x) => x.icon && x.paths > 0 && x.w === 16 && x.h === 16 && x.mid <= 1.5)
@@ -4636,6 +4696,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await headsLook[which]({ expect: `The Conversations side bar in the ${which} theme, its section bands in view: ACCOUNT & USAGE after a person icon, RECENTLY CLOSED after a clock if it is there, UNGROUPED after a small list icon (three short lines with a dot before each) and ARCHIVED SESSIONS after an archive box. Each icon is drawn in the same thin line and size as the others, sits at the same distance before its name and is plainly visible on its band; the names begin in one column. Not: a band with a blank where its icon should be, an icon much bigger, bolder or fainter than the rest, ARCHIVED alone.` }, sidebarBox());
     }
     await slTheme(THEMES.dark);
+    for (const label of unfold) await slOpen(label);
     await slOpen('Account & usage');
     const shown = await until(() => sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return a && !a.classList.contains('sl-hidden') && a.classList.contains('sl-open') && /Signed in with/.test(a.innerText) && a.innerText; }), 10000, 300);
     check(!!shown && /Signed in with\s+API key/.test(shown) && /5-hour limit\s+32%\s+resets 2h 1\dm/.test(shown) && /This conversation\s+Asked which branch to release/i.test(shown),
@@ -5204,8 +5265,31 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     'the Agent Tower output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line "Messages folder: ... (in use, at most 5 in a row)", the conversation in front, the "Source codex" line and the session list. The first few of them, and the earlier lines of the log above them, may be scrolled above the picture.' },
+    /* Show Status writes each engine's lines after the session list, so the line this picture is about is above the
+       panel's last lines: with auto scrolling off, the output is scrolled until that line is in the middle of the view. */
+    await exec('workbench.output.action.toggleAutoScroll').catch(() => {});
+    const linesBox = await page.locator('#workbench\\.parts\\.panel .monaco-editor .view-lines').first().boundingBox().catch(() => null);
+    const folderAt = () => page.evaluate(() => {
+      const v = document.querySelector('#workbench\\.parts\\.panel .monaco-editor .view-lines');
+      const l = v && [...v.querySelectorAll('.view-line')].find((x) => /Messages folder:/.test(x.textContent));
+      if (!v || !l) return null;
+      const a = v.parentElement.getBoundingClientRect(), b = l.getBoundingClientRect();
+      return (b.top - a.top) / a.height;
+    });
+    let folder = null;
+    if (linesBox) {
+      await page.mouse.move(linesBox.x + linesBox.width / 2, linesBox.y + Math.min(linesBox.height, 300) / 2);
+      for (let i = 0; i < 80; i++) {
+        folder = await folderAt();
+        if (folder !== null && folder >= 0.3) break;
+        await page.mouse.wheel(0, -40);
+        await sleep(120);
+      }
+    }
+    check(folder !== null && folder >= 0.2 && folder <= 0.8, 'the line naming the messages folder is in the middle of the Output panel for the picture', folder);
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Tower chosen, scrolled so that the line "Messages folder: ... (in use, at most 5 in a row)" that Show Status wrote is in the middle of the picture. Around it are its other lines, as far as they fit: above it the version and protocol, Workspace trusted: yes, the extension using it, the token mode and the answers folder; below it the conversation in front, the "Source codex" line and the start of the session list. Lines may wrap onto a second row.' },
       page.locator('#workbench\\.parts\\.panel'));
+    await exec('workbench.output.action.toggleAutoScroll').catch(() => {});
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
 
@@ -5410,8 +5494,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
       /* The heading's words with the whole title, which the panel may have cut short in a narrow line. */
       const count = await f.evaluate(() => { const w = document.querySelector('.who').cloneNode(true), t = w.querySelector('.t'); if (t && t.dataset.full) t.textContent = t.dataset.full; return w.textContent; });
-      check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
-      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the title in full with the crown after it. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
+      /* The crown is drawn (an SVG), not the emoji, which a machine without a colour emoji font draws as a box. */
+      const crown = await f.evaluate(() => {
+        const c = document.querySelector('#body .who .crown svg'), t = document.querySelector('#body .who .t');
+        if (!c || !t) return null;
+        const r = c.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), after: r.left >= tr.right - 1, stroke: getComputedStyle(c).stroke };
+      });
+      check(/^Managed by Release supervisor: 1/.test(count) && !!crown && crown.w >= 12 && crown.h >= 12 && crown.after && crown.stroke !== 'none',
+        'and the heading counts it, the supervisor now with its crown drawn right after its title', { count, crown });
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor: 1, the title in full with a small yellow crown (a filled crown with three points over a short line) right after it, before the colon. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
          or below the mark; the mark carries no native title, and moving off takes the
@@ -5502,7 +5594,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
           place: parts.every((r) => Math.abs(mid(r) - mid(w)) < 4) ? 'beside' : parts.every((r) => r.top >= w.bottom - 1) ? 'under' : 'split',
           over: Math.round((right - (document.body.getBoundingClientRect().right - parseFloat(getComputedStyle(document.body).paddingRight))) * 10) / 10 };
       });
-      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor 👑: 1 with the title in full, not cut short by an ellipsis. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows.` });
+      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor: 1 with the title in full, not cut short by an ellipsis, and a small yellow crown (a filled crown with three points over a short line) right after it, before the colon. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows.` });
       const seenAt = [];
       try {
         if (maxed) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
@@ -5615,7 +5707,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const theirs = await until(async () => { const s = await call(`${API} return api.stewardsOf('codex', 'svp-a');`); return s && s.length === 1 && s[0].sessionId === 'svp-b' && s; }, 15000, 300);
       check(!!theirs, 'a tick there makes the chosen conversation its supervisor, not the one in front', theirs);
       await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead'; }, 15000, 300);
-      await look('supervisor-panel-chosen', { expect: 'The same Supervisor view: the box after Supervisor now shows Docs pass (Codex), and the line under it reads Managed by Docs pass 👑: 1. '
+      await look('supervisor-panel-chosen', { expect: 'The same Supervisor view: the box after Supervisor now shows Docs pass (Codex), and the line under it reads Managed by Docs pass: 1, with a small yellow crown (a filled crown with three points over a short line) right after the title, before the colon. '
         + 'Port the parser is ticked, with an orange bold Lead before its dot; Release supervisor is unticked and a little fainter; the group\'s count reads 1/2.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('button[data-act="clear"]');
@@ -6184,15 +6276,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     try {
       check(!!await reloadHere(), 'the window reloads with their data left and none of them installed');
       const said = await toastWith('Agent Tower has copied over', 90000);
-      check(!!said && said.text.replace(STAMP, '').startsWith(MOVED) && /\.agent-tower-migration[\\/]\d{4}-/.test(said.text) && sameList(said.buttons, []) && STAMP.test(said.text),
-        'one notice starting with the time says what came over, that one keyboard shortcut changed and where the backup is, with no buttons', said || await toasts());
+      check(!!said && said.text.replace(STAMP, '').startsWith(MOVED) && /\.agent-tower-migration[\\/]\d{4}-/.test(said.text) && sameList(said.buttons, ['OK']) && STAMP.test(said.text),
+        'one notice starting with the time says what came over, that one keyboard shortcut changed and where the backup is, with an OK button', said || await toasts());
+      /* VS Code shows a notification with no button cut to one line; the OK button has it shown whole. */
+      const whole = await toastLoc('Agent Tower has copied over').evaluate((e) => {
+        const m = e.querySelector('.notification-list-item-message');
+        return { expanded: !!e.querySelector('.notification-list-item.expanded'), cut: !m || m.scrollWidth > m.clientWidth + 1 };
+      }).catch(() => null);
+      check(!!whole && whole.expanded && !whole.cut, 'and VS Code shows it whole, on as many lines as it needs, not cut to one line', whole);
       const keys = fs.readFileSync(keysFile, 'utf8');
       check(/"agentTower\.showConversations"/.test(keys) && !/agentPlus\./.test(keys) && keys.startsWith('// mine'),
         'the binding names Agent Tower\'s command now, the comment kept', keys);
       const rec = (() => { try { return JSON.parse(fs.readFileSync(record, 'utf8')); } catch (_) { return null; } })();
       check(!!rec && !!rec.done && !!rec.told && !!rec.keys && !rec.answer, 'the record is done, notes that it said so and looked at the key bindings, and keeps no answer', rec);
       await look('switchover-gone-notice', { toasts: true, expect: `An information notification at the bottom right that starts with a time in brackets and says "${MOVED}`
-        + '<a folder under .agent-tower-migration>." with no buttons. No text cut off.' }, toastLoc('Agent Tower has copied over'));
+        + '<a folder under .agent-tower-migration>." on a few lines, and one button, OK. No text cut off.' }, toastLoc('Agent Tower has copied over'));
       await exec('notifications.clearAll');
       check(!!await reloadHere(), 'the window reloads again');
       check(await noToast('Agent Tower has copied over', 15000), 'and nothing more is said about it', await toasts());
@@ -6516,7 +6614,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(!!of('renamed') && !of('renamed').color, 'and a colour name that is no title colour is not taken', of('renamed'));
       const changed = ccEarlier.unchanged(seeded.files);
       check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
-      await page.mouse.move(5, 5);
+      /* The project's groups scrolled to the top of the list: above them the note that OpenCode was not found (an
+         earlier window of this profile opened an OpenCode conversation) and the New bar take much of this small window. */
+      await sl.evaluate((l) => {
+        const h = [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')].find((x) => (x.querySelector('.sl-head-label') || {}).textContent.trim() === l);
+        if (h) h.scrollIntoView({ block: 'start' });
+      }, seeded.group);
+      await sleep(300);
+      await slRest();
+      const away = await slOutOfView([seeded.group, seeded.folded, 'Ungrouped', 'Archived sessions'], [titles.grouped, titles.coloured, titles.pinned, titles.unread, titles.renamed]);
+      check(!away.length, 'the project\'s groups, its four ungrouped rows and the Archived band are in view for the picture', away);
       await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; a group named ${seeded.folded} is folded, its conversation not shown; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark, ${titles.unread} has the orange dot of an unread reply and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
       /* The closings the earlier lists kept in this workspace, newest first, in Recently closed. */
       if (!seeded.closed.by) note('cc-earlier-lists: nothing here could write VS Code\'s workspace state database; the carry of Recently closed is not checked');
@@ -6679,9 +6786,9 @@ exports.handle = (method, p, fake) => {
       unread: !!r._row.unread, color: r._row.color || '', archived: !!r._row.archived, envelope: !!r.querySelector('.sl-unread-dot') }))).catch(() => []);
     const cxRow = async (id) => (await cxRows()).find((r) => r.s === 'codex' && r.id === id) || null;
     const cxRowWait = (id, fn, ms = 20000) => until(async () => { const r = await cxRow(id); return r && fn(r) ? r : null; }, ms, 300);
-    /* A hover box of the session list's page stays up when the pointer leaves the page by a jump, so before a picture of
-       the list the pointer rests on its empty part, under the rows, and then leaves from there. */
+    /* Before a picture of the list, the pointer rests where it puts up no hover box (slRest). */
     const cxRest = async () => {
+      if (await slRest()) return;
       const b = await sidebarBox().boundingBox().catch(() => null);
       if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12, { steps: 4 }); await sleep(600); }
     };
@@ -6838,6 +6945,8 @@ exports.handle = (method, p, fake) => {
       check(!!archived, 'and the session list shows the conversation under Archived', archived || await cxRow(id));
       await slOpen('Archived sessions').catch(() => {});
       await cxRest();
+      const shown = { away: await slOutOfView(['Archived sessions'], ['Watch the nightly build']), hover: await slHoverUp() };
+      check(!shown.away.length && !shown.hover, 'the ARCHIVED SESSIONS band and the archived row are in view for the picture, with no hover box over the list', shown);
       await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the blue Codex logo.' }, sidebarBox());
     });
 
@@ -6875,7 +6984,9 @@ exports.handle = (method, p, fake) => {
       const dashed = await cxRow(DASHED);
       check(!!dashed && !dashed.unread && !dashed.envelope, 'one whose last turn replied with only "-" has none', dashed);
       await cxRest();
-      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has a small envelope just before its time, and so has Answered in words; Answered with a dash, also with the blue Codex logo, has none.' }, sidebarBox());
+      const shown = { away: await slOutOfView([], ['Start the quiet check', 'Answered in words', 'Answered with a dash']), hover: await slHoverUp() };
+      check(!shown.away.length && !shown.hover, 'the three rows the picture is about are in view, with no hover box over the list', shown);
+      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the blue Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
     });
 
     await step('cx-wakeup-suggestion', async () => {
