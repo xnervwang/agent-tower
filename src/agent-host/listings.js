@@ -7,8 +7,8 @@
  * The listings of the conversations the host makes (listSessions, for a window or for the host's modules), one at a
  * time in each lane. An engine's listing can hold the host's only thread for seconds: Claude Code's looks at each
  * process that has a conversation open, and on macOS each look starts ps. While one runs nothing else in the host moves,
- * so a message a window sends then is written to its program only after it, and a program that starts gets no further
- * than its next step. A window that opens a conversation asks for several listings at once.
+ * so a message a window sends meanwhile reaches its program only after the listing ends, and a program that starts
+ * gets no further than its next step. A window that opens a conversation asks for several listings at once.
  *
  *   - A lane is the engines a listing names (host.js laneOf): Claude Code's listings and Codex's go in lanes of their
  *     own, so that one engine's listing, which may spend seconds waiting for its program's answers with the thread free,
@@ -28,7 +28,7 @@
  *   run(key, job, lane)   Promise of what job() resolves to; '' as the key shares the run with no other ask; `lane`
  *                         defaults to ''
  *   nudge()         holding() may have turned false: a queue waiting only for that looks again now
- *   stop(error)     the asks still waiting are refused with `error`; the ones running end as they do
+ *   stop(error)     refuses the asks still waiting with `error`; the ones already running are left to finish
  *   size()          the asks waiting and running, in every lane
  * busy() gives how long the thread has been busy so far, in milliseconds (by default the event loop's own count,
  * performance.eventLoopUtilization); where it gives no number, a listing's whole run counts as busy.

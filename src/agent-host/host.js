@@ -235,7 +235,7 @@ function pendingItems(ev) {
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
  *   onConfigure(params, previous)  hears every configure (context.js update, the window's environment); `previous` is
- *                          the environment the same window's configure before left, null for its first
+ *                          the environment from the same window's previous configure, null for its first
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
@@ -468,8 +468,9 @@ function createHost(deps) {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
     return !!e && typeof e.suspend === 'function';
   };
-  /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back while
-     a turn runs, which an engine whose suspend() leaves them (suspendDropsHeld, OpenCode's) would lose. */
+  /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back
+     while a turn runs. An engine whose suspend() leaves those behind (suspendDropsHeld, as OpenCode's does) would lose
+     them. */
   const keepsAll = (rec) => {
     if (!keepsPrograms(rec.engine)) return false;
     const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
@@ -492,7 +493,7 @@ function createHost(deps) {
      sessions()). The one that message starts is listed. */
   const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
   /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is no conversation the user has, and the
-     host lists it nowhere it lists its conversations (the state file's `empty` with `attached` 0, module-api.js
+     host leaves it out of every list of its conversations (the state file's `empty` with `attached` 0, module-api.js
      sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
   const unspoken = (rec) => !!rec && rec.spoke !== true;
   function noteState(rec) {
@@ -524,7 +525,7 @@ function createHost(deps) {
     state.set(rec.key, row);
     review(rec);
     handoff.review();
-    /* With no runner and no window, the end of a conversation's work is what lets the host's wait to exit begin. */
+    /* With no runner and no window, the host starts its wait to exit once a conversation's work ends. */
     if (!hostTimer && server && !(runners && runners.count()) && !authed().length) reviewHost();
   }
 
@@ -1432,8 +1433,8 @@ function createHost(deps) {
     return false;
   }
 
-  /* Whether the host has nothing to keep it: no runner, no window, and no conversation with something going (busy()),
-     as one whose program starts again after it exited. */
+  /* Whether nothing keeps the host running: no runner, no window, and no conversation with something going (busy()),
+     such as one whose program starts again after it exited. */
   const hostIdle = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
   function reviewHost() {
     if (reviewUninstalled()) return;

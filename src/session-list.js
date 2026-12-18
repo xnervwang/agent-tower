@@ -73,7 +73,7 @@ const SWEEP_LOCK_STALE_MS = 15 * 60e3;
 /* Where a window kept the conversations it closed before the machine's history (src/closed-history.js) held them: a
    window moves them there once and empties it. */
 const CLOSED_KEY = 'agentTower.sessions.closed';
-/* Set once the closings the replaced extensions kept in this workspace (src/earlier-closed.js) are in the history. */
+/* Set once carryEarlier() has put the replaced extensions' closings in the history. */
 const CARRIED_KEY = 'agentTower.sessions.closedCarried';
 /* How many of the conversations a window lists count as closed lately: Recently closed shows the newest of them, and
    their rows have the grey stripe. */
@@ -95,8 +95,7 @@ const CHAT_SOURCES = ['claude-code', 'codex'];
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
-/* The theme colour of each title colour: VS Code has no chart colour for
-   pink or cyan. */
+/* The theme colour of each title colour: VS Code has no chart colour for pink or cyan. */
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
 const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
@@ -289,9 +288,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /*
    * The conversation in front is the active tab's, unless the source of that tab says it is not (isFocused) and a
    * source says another conversation that is not in a tab is, that source first: as the chat pages do for their
-   * sidebar, which shows a conversation of any of their agents. Another
-   * tab cannot be in front while this one is the active tab, whatever a source still says. With no conversation tab
-   * active, the one a source says is focused.
+   * sidebar, which shows a conversation of any of their agents. Another tab cannot be in front while this one is the
+   * active tab, whatever a source still says. With no conversation tab active, the one a source says is focused.
    */
   /* shows() alone does not tell a sidebar from a tab that sessionForTab could not match, such as one behind
      another tab. */
@@ -358,8 +356,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
   /* The machine's history, newest first, with each conversation keyed as this window's list keys it. */
   const closedList = () => history.list().map((c) => Object.assign({}, c, { k: rekey(c.k) }));
-  /* Puts in the machine's history, once the window may write to the shared folder, what this window kept of its closings
-     before the history held them, and empties that. */
+  /* Once the window may write to the shared folder, moves the closings this window kept before the machine's history
+     held them (CLOSED_KEY) into that history, and empties the old record. */
   let keptMoved = false;
   function moveKept() {
     if (keptMoved || !host.memento || (host.trusted && !host.trusted())) return;
@@ -1293,8 +1291,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
-   * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each
-   * and its reason in the Agent Tower output channel, so that the notification stays short.
+   * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each and its reason in the Agent
+   * Tower output channel, so that the notification stays short.
    */
   function notDeleted(failed) {
     const each = failed.map(([r, why]) => `${quoted(r)}: ${why}`);

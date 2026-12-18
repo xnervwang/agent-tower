@@ -15,8 +15,8 @@
  * depending on Agent Tower alone and doing nothing but undo what the earlier ones changed outside their own folders.
  *
  * A choice not to be told again is kept for each extension at the version it was made for (keyOf), so that a release
- * installed after it, such as the last one in place of a full one, is said once more. Only a release that contributes
- * more than its settings (`works`) draws anything or opens anything, and only such releases are said to.
+ * installed after it, such as the last one in place of a full one, is named in the notice once more. Only a release
+ * that contributes more than its settings (`works`) draws anything or opens anything, and only such releases are named.
  *
  * The uninstalls go through workbench.extensions.uninstallExtension, which removes an extension from whichever side
  * it is installed on and asks nothing. An extension cannot be uninstalled while another one installed depends on it,
@@ -67,7 +67,7 @@ function found(all) {
 
 const names = (list) => nameList(list.map((x) => x.name));
 const one = (list) => list.length === 1;
-/** What a choice about found extension `x` is kept under: its id, lower case, and the version it was made for. */
+/** The key a choice about found extension `x` is stored under: its id, lower case, and the version it was made for. */
 const keyOf = (x) => `${lower(x.id)}@${x.version || ''}`;
 /** The found extensions that contribute more than their settings. */
 const working = (list) => list.filter((x) => x.works);

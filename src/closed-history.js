@@ -17,10 +17,10 @@
  * conversation opens again: the list leaves out the ones open now, and the next closing moves it to the head.
  *
  * Several windows write it: a write takes the lock folder beside the file, reads the file as it is now, puts the
- * window's pending entries into it, for each conversation the later closing winning, writes the whole file to a
- * temporary name renamed into place and releases the lock. A lock older than LOCK_STALE_MS was left by a window that
- * died while writing, and is taken over. While the window may not write, as in Restricted Mode, its entries wait in
- * memory and are read with the file's.
+ * window's pending entries into it (of two closings of one conversation, the later wins), writes the whole file under a
+ * temporary name, renames it into place and releases the lock. A lock older than LOCK_STALE_MS was left by a window
+ * that died while writing, and is taken over. While the window may not write, as in Restricted Mode, its entries wait
+ * in memory and are read with the file's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,8 +45,8 @@ function entryOf(c) {
   return { k: c.k, at: c.at, where: WHERE.includes(c.where) ? c.where : '', p: typeof c.p === 'string' ? c.p.slice(0, PROJECT_MAX) : '' };
 }
 
-/* `newer` and `older` together: one entry for each conversation, its latest closing, newest first, at most KEEP. Of two
-   closings at the same time, the one put in later comes first: the one in `newer`, or in either list the one before. */
+/* `newer` and `older` merged into the form the file keeps (see the top of this file). Of two closings at the same
+   time, the one put in later comes first: the one in `newer`, or in either list the one before. */
 function merged(newer, older) {
   const best = new Map();
   for (const c of newer.concat(older)) {

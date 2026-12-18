@@ -19,12 +19,12 @@
  *
  * OpenCode says nothing of how long the model thought. Live, a thought runs from its first chunk until an event of
  * another kind comes, or a chunk of another reply's thinking, or the turn ends: then a reasoning event without words
- * gives its `durationMs`, as Claude Code's engine gives it after a thinking block that streamed, so that a page drawn
+ * carries its `durationMs`, the way Claude Code's engine reports a thinking block that streamed, so that a page drawn
  * again from the conversation's events still writes "Thought for Ns". A replay's comes from the export (times.js).
  *
  * OpenCode 2.x reports a retry it has scheduled as a session_info_update whose _meta["opencode/retry"] holds the next
  * attempt, and clears it with null when that attempt starts. Each becomes a `retry` event; the clearing one has
- * attempt 0. A retry names why, as the Claude Code panel does (retryReason()), or else gives the error's words.
+ * attempt 0. A retry carries its reason in the Claude Code panel's terms (retryReason()), or else the error's message.
  *
  * With the client capability session.compaction, 2.x reports compacting as compaction_update (in_progress, then
  * completed with the summary, failed or cancelled) and streams the summary in compaction_summary_chunk; these become
@@ -414,9 +414,9 @@ function createMapper({ now = Date.now } = {}) {
   const tools = new Map();
   const summaries = new Map();
 
-  /* `out` with a reasoning event without words, saying how long the thought took, before the event that ends the
-     thought that is open; live only. A chunk of thinking ends it when both name their replies and the replies differ,
-     as a page then starts a thinking row of its own (view-model.js addDelta). */
+  /* `out`, with the event that times the open thought put before the event that ends it; live only. A chunk of
+     thinking ends the thought when the two name different replies, as a page then starts a new thinking row
+     (view-model.js addDelta). */
   function timeThoughts(out) {
     if (replaying || (!thought && !out.some((e) => e.type === 'reasoning'))) return out;
     const timed = [];

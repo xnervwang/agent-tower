@@ -25,7 +25,7 @@
  * conversation does reads those of the window whose environment it runs with, so a workspace's value of a window
  * setting, or the window's own name, stays that window's. A window that configures again carries its earlier
  * environment along (update's `previous`), so a program started before reads that window's newer values. Outside a
- * conversation's work, as for a wake-up, they are those of the window that configured last.
+ * conversation's work, as for a wake-up, they come from the same window as ctx.env does then.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -134,7 +134,7 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   /* Each window's own settings, by the environment of each of its configures: one record per window, which a later
      configure of that window updates and links its new environment to. */
   const windowOf = new WeakMap();
-  /* The settings `id` of the window whose environment the work in hand runs with, or null outside one. */
+  /* The value of setting `id` in the window whose environment the current work runs with; null outside such work. */
   const ownSettings = (id) => {
     const s = scope.getStore();
     const w = s && s.env ? windowOf.get(s.env) : null;

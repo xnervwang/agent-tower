@@ -432,8 +432,7 @@ var agentTowerPlanBar = (function () {
     if (o.css) el.style.cssText = o.css;
     el.style.display = 'none';
     var shown = null, summary = null, width = 0, compact = false, drawn = '', list = null, timer = 0, hovering = false, key = '';
-    /* `warm`: a list has shown since the pointer came onto the bar, so the next part it moves onto shows its list at
-       once. */
+    /* `warm`: a list has shown since the pointer came onto the bar (see the top of this file). */
     var linger = 0, warm = false;
     var paintedWidth = -1, lang = o.lang, supText = null;
     var win = doc.defaultView || (typeof window === 'object' ? window : null);
@@ -454,8 +453,8 @@ var agentTowerPlanBar = (function () {
       if (list && list.getAttribute(MARK + '-links') === '1') linger = setTimeout(done, LINGER_MS);
       else done();
     }
-    /* The pointer is still on the bar, but on none of its parts with a list: a list about to show does not, and the
-       one showing goes as when the pointer leaves the bar, though the bar stays warm. */
+    /* The pointer is still on the bar, but on no part with a list: a pending list is not shown and a shown one goes
+       as if the pointer had left the bar, but the bar stays warm. */
     function off() {
       if (timer) { clearTimeout(timer); timer = 0; }
       if (!list) { hovering = false; key = ''; return; }
@@ -648,8 +647,7 @@ var agentTowerPlanBar = (function () {
       if (over(box, 0)) fit('none');
     }
 
-    /* The key in the model's lists of the part of the bar under `target`, or null for a place on the bar that is in no
-       part with a list. */
+    /* The model's list key for the part of the bar under `target`, or null where `target` is on no part with a list. */
     var keyOf = function (target) {
       for (var n = target; n && n !== el; n = n.parentNode) {
         var k = n.getAttribute ? n.getAttribute('data-key') : null;

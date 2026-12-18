@@ -91,8 +91,8 @@ function create(deps) {
   const archivedOf = (sourceId, sessionId) => {
     try { return typeof deps.archivedOf === 'function' && deps.archivedOf(sourceId, sessionId) === true; } catch (_) { return false; }
   };
-  /* The title this window's session list has for it, for one the core's list and the windows' reports name with none,
-     as the conversation host's state file names one whose program has not said its title yet. */
+  /* The title this window's session list has for a conversation that the core's list and the windows' reports give no
+     title, as the conversation host's state file does for one whose program has not said its title yet. */
   const listTitleOf = (sourceId, sessionId) => {
     try { const v = typeof deps.titleOf === 'function' ? deps.titleOf(sourceId, sessionId) : ''; return typeof v === 'string' ? v : ''; } catch (_) { return ''; }
   };
@@ -152,7 +152,7 @@ function create(deps) {
         /* When it started, which "New conversations" goes by (service.js syncSwitches). */
         createdAt: had.createdAt || createdOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).createdAt || 0,
         plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
-        /* What the Supervisor panel lists (view.js): one a window shows, or one the conversation host runs a turn in,
+        /* The Supervisor panel (view.js) lists one a window shows, or one the conversation host runs a turn in,
            waits in or runs background work for with no window showing it. One the host only keeps, idle, after its tab
            closed is closed there, as the session list counts it, though it stays `open` for the leads and the list's
            room (service.js), since a message still reaches it. */
@@ -163,7 +163,7 @@ function create(deps) {
         work: had.work || workOf(sourceId, sessionId),
         /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
         archived: had.archived === true || archivedOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).archived === true,
-        /* It has had no message yet, as the conversation host says (src/agent-host/state.js `empty`): a new conversation. */
+        /* A new conversation: the host says it has had no message yet (src/agent-host/state.js `empty`). */
         empty: (c && c.empty === true) || had.empty === true,
       }));
       /* The background work it started that ended without finishing (the notices' `ended`), as this window's chat pages,
