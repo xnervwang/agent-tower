@@ -257,7 +257,7 @@ test("the working line's right end takes the long words where they fit, else the
 
 test("a call's row stays hidden in Focus view when it is drawn again while it runs", () => {
   assert.match(PAGE, /markSubOut\(entry\);\n\s*markFocusOut\(entry\);/, 'every drawing of a row, which sets its class names again');
-  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| e\.item\.kind === 'reasoning' \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && !P\.thoughtSaid\(e\.item\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from its first drawing');
   assert.match(PAGE, /function focusRunKey\(e\) \{\n\s*const key = focusRunOf\.get\(e\.item\.id\);\n\s*if \(key !== undefined\) return key;\n\s*const prev = ordered\[ordered\.length - 1\] === e \? ordered\[ordered\.length - 2\] : null;\n\s*return prev && prev\.item && prev\.item\.turn === e\.item\.turn \? focusRunOf\.get\(prev\.item\.id\) : undefined;/, 'in the run of the row drawn just before it');
   const P = require('../../media/chat.js');
   const items = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'k', kind: 'reasoning', turn: 't' }, { id: 'c', kind: 'tool', turn: 't', state: 'running' }, { id: 'x', kind: 'text', turn: 't' }];

@@ -33,6 +33,7 @@ test('an outside event begins a quiet turn whose line says so, and its words fol
   ]);
   assert.equal(s.items.filter((i) => i.kind === 'user').length, 0, 'not drawn as the user\'s message');
   const aside = shown(s).find((i) => i.kind === 'aside');
-  assert.deepEqual(aside && [aside.label, aside.text, aside.origin], ['Event from outside the conversation', '<channel source="ci">Build 12 failed</channel>', 'event']);
+  assert.deepEqual(aside && [aside.label, aside.text, aside.origin, aside.system], ['Event from outside the conversation', 'ci: Build 12 failed', 'event', true],
+    'its source and words without the <channel> tags, a line of the program\'s');
   assert.equal(vm.head(s).byMessage, true, 'and it ends without a chime');
 });

@@ -5602,6 +5602,16 @@ async function main() {
        took it up, also with Focus view on and after a window reload, on the stand-in claude program
        (lib/claude-midturn-messages.js). */
     if (!real && step('claude-midturn-messages')) await require('./lib/claude-midturn-messages').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The messages nobody typed that fold to one line, a wake-up's, another conversation's, a notice it passed on and an
+       event, drawn again from the transcript in a dark and a light theme, on the stand-in claude program
+       (lib/claude-wake-line.js). */
+    if (!real && step('claude-wake-line')) await require('./lib/claude-wake-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
+       conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
+    /* The colours of other conversations' senders' marks, in turn from a fixed palette, kept after reloads, in a dark and
+       a light theme, on the stand-in claude program (lib/claude-peer-colors.js). */
+    if (!real && step('claude-peer-colors')) await require('./lib/claude-peer-colors').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    if (!real && step('tower-notice-look')) await require('./lib/tower-notice-look').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
