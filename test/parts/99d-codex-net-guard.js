@@ -140,7 +140,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
      codex started, as before; one that could not be read as before too. */
   {
     const dir = tmp('guard-who');
-    const chains = [[{ pid: 41, name: 'claude.exe' }, { pid: 7, name: 'Code.exe' }], [{ pid: 52, name: 'git.exe' }, { pid: 51, name: 'codex.exe' }, { pid: 7, name: 'Code.exe' }], []];
+    const chains = [[{ pid: 41, name: 'claude.exe' }, { pid: 7, name: 'Code.exe' }], [{ pid: 52, name: 'git.exe' }, { pid: 51, name: 'codex.exe' }, { pid: 7, name: 'Code.exe' }], [], []];
     const asked = [];
     const server = G.serve(dir, { programOf: async (from, to) => { asked.push([from > 0, to]); return chains[asked.length - 1]; } });
     const port = await until(() => { try { return Number(fs.readFileSync(path.join(dir, 'port'), 'utf8')) || 0; } catch (_) { return 0; } });
@@ -150,18 +150,26 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       s.on('data', (d) => { got += d.toString('latin1'); if (got.includes('\r\n\r\n')) { s.destroy(); resolve(Number((/^HTTP\/1\.1 (\d+)/.exec(got) || [])[1])); } });
       s.on('error', () => resolve(0));
     });
-    const statuses = [await ask('api.anthropic.com:443'), await ask('api.github.com:443'), await ask('chatgpt.com:443')];
+    const statuses = [await ask('api.anthropic.com:443'), await ask('api.github.com:443'), await ask('chatgpt.com:443'), await ask('api.anthropic.com:443')];
     const events = G.readEvents(dir);
     server.close();
-    eq([statuses, asked.map((a) => a[0] && a[1] === port), events.map((e) => [e.kind, e.was || '', e.host, (e.program || []).map((x) => x.name).join('<')])],
-      [[403, 403, 403], [true, true, true], [['other', 'connect', 'api.anthropic.com', 'claude.exe<Code.exe'], ['connect', '', 'api.github.com', 'git.exe<codex.exe<Code.exe'], ['connect', '', 'chatgpt.com', '']]],
-      'each far connection is refused; a program with no codex among those that started it is recorded as other, a codex\'s and an unread one as before');
+    eq([statuses, asked.map((a) => a[0] && a[1] === port), events.map((e) => [e.kind, e.was || '', e.by || '', e.host, (e.program || []).map((x) => x.name).join('<')])],
+      [[403, 403, 403, 403], [true, true, true, true], [['other', 'connect', '', 'api.anthropic.com', 'claude.exe<Code.exe'], ['connect', '', '', 'api.github.com', 'git.exe<codex.exe<Code.exe'],
+        ['connect', '', '', 'chatgpt.com', ''], ['other', 'connect', 'host', 'api.anthropic.com', '']]],
+      'each far connection is refused; a program with no codex among those that started it is recorded as other, and an unread one too when it asked for a host of Anthropic\'s, a codex\'s and another unread one as before');
     const seenWho = [];
     const stop = G.watch({ events: () => G.readEvents(dir) }, (e) => seenWho.push(e.kind), 10);
     stop();
-    eq(seenWho, ['other', 'connect', 'connect'], 'watch() hands on the other program\'s too, for the run to note');
+    eq(seenWho, ['other', 'connect', 'connect', 'other'], 'watch() hands on the other program\'s too, for the run to note');
+    eq(G.attribute({ kind: 'connect', host: 'api.anthropic.com', port: 443 }, null).kind, 'connect', 'where no program is read (not Windows), a host of Anthropic\'s is a codex\'s as any other');
+    const netstat = ['', 'Active Connections', '', '  Proto  Local Address          Foreign Address        State           PID',
+      '  TCP    127.0.0.1:52499        0.0.0.0:0              LISTENING       2400', '  TCP    127.0.0.1:52532        127.0.0.1:52499        ESTABLISHED     5120',
+      '  TCP    127.0.0.1:52499        127.0.0.1:52532        ESTABLISHED     2400', '  TCP    127.0.0.1:52533        127.0.0.1:52499        TIME_WAIT       0'].join('\r\n');
+    eq([G.pidIn(netstat, 52532, 52499), G.pidIn(netstat, 52533, 52499), G.pidIn(netstat, 52534, 52499)], [5120, 0, 0],
+      "netstat's line of the connection from the port to the proxy gives its program's id; one closed (TIME_WAIT, id 0) or missing gives none");
     eq([/^claude\.exe \(41\) started by Code\.exe \(7\), not a codex, tried to connect to api\.anthropic\.com:443/.test(G.describe(events[0])), /not counted against codex/.test(G.describe(events[0])),
-      /^a codex tried to connect to api\.github\.com:443: git\.exe \(52\) started by codex\.exe \(51\)/.test(G.describe(events[1]))], [true, true, true],
+      /^a codex tried to connect to api\.github\.com:443: git\.exe \(52\) started by codex\.exe \(51\)/.test(G.describe(events[1])),
+      /^a program whose name could not be read, not a codex as it asked for a host of Anthropic's, tried to connect to api\.anthropic\.com:443/.test(G.describe(events[3]))], [true, true, true, true],
       'describe() names the program and the programs that started it');
   }
 
