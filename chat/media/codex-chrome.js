@@ -2703,8 +2703,16 @@
         }
       };
       let queued = false;
+      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width: it is
+         not laid out meanwhile, which would leave it marked for no room at all and drawn so for a frame as the box comes
+         back, a line too many. It keeps its marks, right again as it comes back at the same width; a change it missed
+         meanwhile (`missed`) is laid out as it comes back, before that frame is drawn. */
+      const outOfPage = () => row.getClientRects().length === 0;
+      let missed = false;
       const fitWords = () => {
         queued = false;
+        if (outOfPage()) { missed = true; return; }
+        missed = false;
         mark([]);
         markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
@@ -2749,7 +2757,13 @@
         (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitWords);
       };
       let width = -1;
-      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+          if (outOfPage() || (row.clientWidth === width && !missed)) return;
+          width = row.clientWidth;
+          if (missed) fitWords(); else later();
+        }).observe(row);
+      }
       /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
          while the observer above hears of the new width only after a frame has been laid out with the old width's
          marks, and that frame would be drawn with a part squeezed or a line too many. */

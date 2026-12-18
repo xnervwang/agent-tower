@@ -26,6 +26,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const SHARED_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const OWN_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+const FIT = fs.readFileSync(path.join(ROOT, 'media', 'composer-fit.js'), 'utf8');
 
 /* ---- the scrollbar ---- */
 
@@ -322,4 +323,18 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
   assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
   assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
+});
+
+test('while an approval has the message box out of the page, its row keeps its layout, and one it missed is laid out as the box comes back, before that frame is drawn', () => {
+  /* codex-chrome.js, the row of a box wider than the narrow box. */
+  const i = OWN.indexOf('      const fitWords = () => {');
+  assert.ok(i > 0);
+  assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*mark\(\[\]\);/,
+    'not laid out while out of the page, its marks kept');
+  assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);/,
+    'its width of none not taken; back at its width, laid out at once in the observer only for what it missed');
+  /* composer-fit.js, the narrow box's row, on a Codex page only. */
+  assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
+  assert.match(FIT, /function fitRow\(\) \{\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
+  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\); else later\(\);/);
 });

@@ -227,12 +227,12 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   const from = asked.length;
   const turnsWere = model.turns();
   /* The message goes with Enter while the model holds its answer back; the box may still hold the words typed in the
-     turn before, which the message takes the place of. */
+     turn before, which are taken out with End and Backspace first. Not with Ctrl+A: VS Code's window hears that key
+     too, and the first few keys typed after it are lost. */
   model.hold();
   await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Backspace');
-  await until(async () => ((await read()).boxText === '' ? true : null), 5000);
+  await page.keyboard.press('End');
+  for (let i = 0; i < TYPED.length + 20 && (await read()).boxText !== ''; i++) await page.keyboard.press('Backspace');
   await page.keyboard.type(r.message, { delay: 2 });
   const ready = await until(async () => { const x = await read(); return x.boxText === r.message ? x : null; }, 5000) || await read();
   check(ready.boxText === r.message, `${name}: the message is typed in the box`, ready);
