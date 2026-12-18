@@ -27,7 +27,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
      with an empty request log. */
   const section = async (name, fn) => { fs.writeFileSync(state, '{}'); fs.writeFileSync(log, ''); try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
-  const engineWith = (opts = {}) => createEngine({ storageDir: opts.storageDir, codexSettings: opts.settings ? () => opts.settings : undefined,
+  const engineWith = (opts = {}) => createEngine({ storageDir: opts.storageDir, dataDir: opts.dataDir, codexSettings: opts.settings ? () => opts.settings : undefined,
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_MODES_STATE: state, ...(opts.env || {}) } }],
     env: process.env });
   const row = (rows, label) => (rows.find((r) => r.label === label) || {}).value;
@@ -212,6 +212,48 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(keys(sent('turn/start').pop() || {}).slice(0, 3), [':danger-full-access', 'never', 'user'], 'where Codex cannot keep the mode, the next turn carries it');
       eq(modeOf(conv).value, 'full-access', 'and the conversation is in it');
       conv.dispose();
+    } finally { await engine.dispose(); }
+  });
+
+  /* Two windows that each run their own engine (agentTower.chat.runInBackground off) on one storage folder: the mode and
+     the memory switches picked in one are what the other's next new conversation starts with, without a reload. */
+  await section('the mode and memory switches picked in another window', async () => {
+    const storageDir = tmp('codex-modes-two-windows');
+    const keys = (params) => [params.permissions, params.approvalPolicy, params.approvalsReviewer];
+    const one = engineWith({ storageDir });
+    const two = engineWith({ storageDir });
+    try {
+      const first = await two.createSession('/w', { model: 'codex/gpt-test' });
+      eq(keys(sent('thread/start').pop() || {}), [':workspace', 'on-request', 'user'], 'the second window starts in Ask for approval');
+      first.dispose();
+      const conv = await one.createSession('/w', { model: 'codex/gpt-test' });
+      await conv.setOption('mode', 'full-access');
+      await conv.setMemories({ useMemories: false });
+      conv.dispose();
+      const next = await two.createSession('/w', { model: 'codex/gpt-test' });
+      const start = sent('thread/start').pop() || {};
+      eq([keys(start), (start.config || {})['memories.use_memories'], (start.config || {})['memories.generate_memories']],
+        [[':danger-full-access', 'never', 'user'], false, true], 'the second window\'s next new conversation starts with the mode and the memory switch the first window picked');
+      next.dispose();
+    } finally { await one.dispose(); await two.dispose(); }
+  });
+
+  /* The engine's own folder for the whole machine (ctx.dataDir): what a profile's storage folder held is brought in once,
+     and what is picked from then on is kept there, the storage folder left as it was. */
+  await section('the engine\'s own folder', async () => {
+    const storageDir = tmp('codex-modes-profile-storage');
+    const dataDir = path.join(tmp('codex-modes-data'), 'engines', 'codex');
+    fs.writeFileSync(path.join(storageDir, 'codex-mode.json'), JSON.stringify({ mode: 'auto-review' }));
+    const keys = (params) => [params.permissions, params.approvalPolicy, params.approvalsReviewer];
+    const engine = engineWith({ storageDir, dataDir });
+    try {
+      eq(JSON.parse(fs.readFileSync(path.join(dataDir, 'codex-mode.json'), 'utf8')), { mode: 'auto-review' }, 'the mode a profile\'s storage folder held is brought into the engine\'s own folder as the engine starts');
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      eq(keys(sent('thread/start').pop() || {}), [':workspace', 'on-request', 'auto_review'], 'a new conversation starts in it');
+      await conv.setOption('mode', 'full-access');
+      conv.dispose();
+      eq([JSON.parse(fs.readFileSync(path.join(dataDir, 'codex-mode.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(storageDir, 'codex-mode.json'), 'utf8'))],
+        [{ mode: 'full-access' }, { mode: 'auto-review' }], 'a pick goes to the engine\'s own folder, the storage folder left as it was');
     } finally { await engine.dispose(); }
   });
 

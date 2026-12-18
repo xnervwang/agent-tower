@@ -78,6 +78,10 @@
  * command's details and Output (lib/t7-bg-map.js); a claude -p worker's Stop ends its process, and a claude --bg
  * session that fails turns its card's dot and tells the conversation in a notice (lib/t7-bg-ends.js); and Focus view's
  * folded row says Thinking…, Started a command and why Run in background did not move a call (lib/t7-bg-focus.js).
+ * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
+ * agentTower.chat.focusView says (lib/focus-per-conversation.js).
+ * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
+ * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -3981,6 +3985,9 @@ async function main() {
        stand-in claude program: opening starts no turn, and an end is told once (lib/claude-old-bg-open.js). */
     if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4538,6 +4545,11 @@ async function main() {
        with a second channel, reading the one the conversation runs on, whose app-server goes on, and goes with one
        channel left, on the stand-in app-server (lib/cx-channel-options.js). */
     if (!real && step('cx-channel-options')) await require('./lib/cx-channel-options').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    /* How far a Codex page's switches and what it remembers reach, in this window and a second one opened beside it on the
+       same folder, each running its own engine as this run's settings have it: a model picked in one conversation, the
+       IDE context switch, the approval mode picked last, a draft left in a closed conversation and the place a
+       conversation the sidebar shows again was read at, on the stand-in app-server (lib/cx-scope.js). */
+    if (!real && step('cx-scope')) await require('./lib/cx-scope').run({ page, call, ext, win: w, check, shot, until, sleep, out: OUT });
     /* A channel changed while the conversation has something to do: a Claude Code turn with a long command, a question
        waiting for its answer, and nothing, on the stand-in claude program (lib/stop-claude-relaunch.js); a Codex command
        left running in a background terminal, and nothing, on the stand-in app-server (lib/stop-codex-relaunch.js). */
@@ -5874,6 +5886,9 @@ async function main() {
       if (!real && step('corpus-empty-rows')) await require('./lib/corpus-empty-rows').run({ ...corpusT, side });
     } finally { if (side) await side.close().catch(() => {}); }
     if (!real && step('corpus-history')) await require('./lib/corpus-history').run(corpusT);
+    /* What Codex's own page shows of a few of its switches, in a VS Code of its own with only that extension, for the
+       comparison with Agent Tower's Codex pages (lib/cx-scope-official.js). */
+    if (!real && step('cx-scope-official')) await require('./lib/cx-scope-official').run(corpusT);
     try {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });

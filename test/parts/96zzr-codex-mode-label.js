@@ -134,6 +134,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
   }
 
+  /* ── between Ask for approval and Approve for me, a conversation keeps its own ── */
+  {
+    const seed = cases[3][1];
+    const x = engineOf({ FAKE_BGTURN_PROFILES: JSON.stringify(BUILT_IN), FAKE_CODEX_RESUME_POLICY: JSON.stringify(seed) });
+    try {
+      const a = await opened(x, '01a2eeee-0000-7000-8000-00000000000d');
+      const b = await opened(x, '01a2eeee-0000-7000-8000-00000000000e');
+      const before = shown(modeOf(b)).button;
+      const events = [];
+      b.on((ev) => events.push(ev));
+      await a.setOption('mode', 'auto-review');
+      await until(() => events.some((e) => e.type === 'options'));
+      const asking = shown(modeOf(b)).button;
+      await a.setOption('mode', 'full-access');
+      await until(() => events.filter((e) => e.type === 'options').length > 1);
+      const full = shown(modeOf(b)).button;
+      eq([before, asking, full], ['Ask for approval', 'Ask for approval', 'Full access'],
+        'Approve for me picked in one conversation leaves another in Ask for approval as it is, as Codex\'s composer shows a conversation between those two in its own; Full access picked still stands in for it');
+      a.dispose();
+      b.dispose();
+    } finally {
+      await x.engine.dispose();
+    }
+  }
+
   /* ── Custom picked from the menu ── */
   {
     const config = { approval_policy: 'never', sandbox_mode: 'workspace-write', sandbox_workspace_write: { writable_roots: ['/extra'] } };
