@@ -244,7 +244,7 @@ function cases({ cwd, now }) {
       { expandAll: { official: true } }, { picture: 'live-open' }] });
   liveCase('live-approval-patch', 22, 'Write the note outside the project.',
     [{ items: [{ type: 'custom_tool_call', call_id: 'call_live_patch', name: 'apply_patch', status: 'completed', input: '*** Begin Patch\n*** Add File: /tmp/cxp-outside/note.md\n+# A note written outside the project\n*** End Patch' }] }, reply('Wrote it.')],
-    'note.md', checked(tower('a file change\'s approval waits with the file and its lines', ['Make this edit to note.md?', '# A note written outside the project', 'Allow once'])));
+    'note.md', checked(tower('a file change\'s approval waits with the file and its lines', ['Make this edit to', 'note.md?', '# A note written outside the project', 'Allow once'])));
   liveCase('live-permission-network', 23, 'Fetch the dependency list.',
     [{ items: [search('permissions request network access')] }, { items: [call('request_permissions', { reason: 'Download the dependency list from the registry', permissions: { network: { enabled: true } } }, 'permissions')] }, reply('Fetched.')],
     'Download the dependency list', checked(tower('a request for network access waits with why', ['Allow Codex to connect to the internet?', 'Download the dependency list from the registry'])));
