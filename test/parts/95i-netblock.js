@@ -1,0 +1,127 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The block of the public model endpoints the tests run behind (test/netblock/block.js and its list hosts.txt), run on
+ * a hosts file of its own; that each GitHub workflow blocks them before any of its steps runs tests, and in the release
+ * workflow takes the block out before it packs and uploads; and that both window tests give VS Code the proxy
+ * AGENT_TOWER_UI_PROXY_SERVER names (test/vscode/lib/proxy-flags.js).
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+module.exports = ({ eq, tmp, root }) => {
+  const script = path.join(root, 'test', 'netblock', 'block.js');
+  const B = require(script);
+  const listText = fs.readFileSync(B.LIST, 'utf8');
+  const groups = B.parseList(listText);
+  const lines = listText.split('\n').filter((l) => l.trim() && !/^\s*#/.test(l));
+  const counted = Object.values(groups).reduce((a, g) => a + g.length, 0);
+  const blocked = B.blockedNames(groups, false);
+  const keep = new Set(groups.keep || []);
+  eq([Object.keys(groups).sort(), counted === lines.length, blocked.filter((n) => keep.has(n))],
+    [['anthropic', 'bedrock', 'keep', 'openai', 'provider'], true, []],
+    'the list has the five groups, every line of it is a group and a host name, and no name it blocks is one it keeps');
+  eq([groups.openai.includes('api.openai.com'), groups.openai.includes('chatgpt.com'), groups.anthropic.includes('api.anthropic.com'),
+    groups.bedrock.includes('bedrock-runtime.us-east-1.amazonaws.com'), groups.provider.includes('openrouter.ai'),
+    ['registry.npmjs.org', 'github.com', 'update.code.visualstudio.com', 'marketplace.visualstudio.com', 'open-vsx.org'].every((n) => keep.has(n))],
+  [true, true, true, true, true, true], 'it blocks the OpenAI, Anthropic, Bedrock and other providers\' endpoints, and keeps the package, GitHub and VS Code hosts the runs need');
+
+  /* The script on a hosts file of its own: no lookups, no firewall, no sudo. */
+  const dir = tmp('netblock');
+  const hosts = path.join(dir, 'hosts');
+  const env = { ...process.env };
+  delete env.AT_ALLOW_BEDROCK;
+  delete env.GITHUB_ACTIONS;
+  const run = (args, more = {}) => cp.spawnSync(process.execPath, [script, '--hosts-file', hosts, ...args], { encoding: 'utf8', env: { ...env, ...more } });
+  const original = '127.0.0.1 localhost\n::1 localhost\n10.0.0.5 build-box\n';
+  fs.writeFileSync(hosts, original);
+  const first = run([]);
+  const once = fs.readFileSync(hosts, 'utf8');
+  const second = run([]);
+  const twice = fs.readFileSync(hosts, 'utf8');
+  const mapped = (text) => text.split('\n').filter((l) => /^(127\.0\.0\.1|::1) /.test(l) && !/ (localhost|build-box)$/.test(l));
+  eq([first.status, once.startsWith(original), B.namesInBlock(once), mapped(once).length, twice.split(B.BEGIN).length - 1, B.namesInBlock(twice).length],
+    [0, true, blocked, blocked.length * 2, 1, blocked.length],
+    'it keeps what the hosts file held and adds a block that sends each blocked name to 127.0.0.1 and to ::1; a second run replaces the block');
+  eq([second.status, /^netblock: \d+ names to 127\.0\.0\.1 and ::1 in .+ \(bedrock blocked\)/.test(second.stdout)], [0, true], 'and says how many names it blocked');
+  const allowed = run([], { AT_ALLOW_BEDROCK: '1' });
+  const names = B.namesInBlock(fs.readFileSync(hosts, 'utf8'));
+  eq([allowed.status, names.some((n) => groups.bedrock.includes(n)), names.includes('api.openai.com'), names.length, /\(bedrock allowed\)/.test(allowed.stdout)],
+    [0, false, true, B.blockedNames(groups, true).length, true], 'AT_ALLOW_BEDROCK=1 leaves Bedrock\'s names out and blocks the rest');
+  const removed = run(['--remove']);
+  eq([removed.status, fs.readFileSync(hosts, 'utf8')], [0, original], '--remove takes the block out and leaves the file as it was');
+  const crlf = original.replace(/\n/g, '\r\n');
+  fs.writeFileSync(hosts, crlf);
+  run([]);
+  const windowsText = fs.readFileSync(hosts, 'utf8');
+  run(['--remove']);
+  eq([windowsText.split('\r\n').length > blocked.length * 2, /[^\r]\n/.test(windowsText), fs.readFileSync(hosts, 'utf8')], [true, false, crlf],
+    'a hosts file with Windows line ends keeps them, the block\'s lines too');
+  const lone = `${original}${B.BEGIN}\n10.0.0.6 kept\n`;
+  fs.writeFileSync(hosts, lone);
+  eq([run(['--remove']).status, fs.readFileSync(hosts, 'utf8')], [0, lone], 'a BEGIN line with no END after it is not taken for a block, and what follows it stays');
+
+  const empty = path.join(dir, 'empty.txt');
+  fs.writeFileSync(empty, '# nothing\nkeep github.com\nbogus line here\n');
+  const missing = path.join(dir, 'no-such-dir', 'hosts');
+  const noDir = cp.spawnSync(process.execPath, [script, '--hosts-file', missing], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true' } });
+  eq([run(['--list', empty]).status, run(['--bogus']).status, noDir.status, /^::error title=network block::netblock: cannot read /m.test(noDir.stdout)],
+    [2, 2, 1, true], 'a list with nothing to block and an unknown argument exit 2; a hosts file it cannot write exits 1, and under GitHub Actions says so as an error annotation');
+
+  /* The workflows: in each job that runs tests, the block comes after Node is set up and before the first such step,
+     with no condition and no continue-on-error, so a block not in place fails the job before any test runs; a test
+     step that runs after a failed one (always(), !cancelled()) asks for the block's step to have succeeded. */
+  const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
+  const job = (yml, name) => (yml.split(/\n  (?=[\w-]+:\n)/).find((j) => j.startsWith(`${name}:\n`)) || '');
+  const steps = (j) => j.split(/\n {6}- /).slice(1);
+  const TEST = /node test\/check\.js|bash build\/pack\.sh|node test\/vscode\/(?:chat\/)?run\.js/;
+  const isBlock = (s) => /^name: Block the model endpoints\n/.test(s);
+  const shape = (yml, name) => {
+    const st = steps(job(yml, name));
+    const node = st.findIndex((s) => /uses: actions\/setup-node@/.test(s));
+    const block = st.findIndex(isBlock);
+    const tests = st.map((s, i) => (TEST.test(s) && !isBlock(s) ? i : -1)).filter((i) => i >= 0);
+    const b = st[block] || '';
+    const late = tests.map((i) => st[i]).filter((s) => /\n {8}if: [^\n]*(always\(\)|cancelled\(\))/.test(s));
+    return {
+      order: node >= 0 && block > node && tests.length > 0 && tests.every((i) => i > block),
+      run: (/\n {8}run: ([^\n]+)/.exec(b) || [])[1] || '',
+      unconditional: !/\n {8}(if|continue-on-error):/.test(b),
+      late: late.every((s) => /steps\.netblock\.outcome == 'success'/.test(s)) && (!late.length || /\n {8}id: netblock\n/.test(b)),
+    };
+  };
+  const want = { order: true, run: 'node test/netblock/block.js', unconditional: true, late: true };
+  const jobs = [['check.yml', 'check'], ['vscode.yml', 'package'], ['vscode.yml', 'run'], ['vscode.yml', 'chat'], ['release.yml', 'publish']];
+  eq(jobs.map(([f, j]) => [`${f} ${j}`, shape(workflow(f), j)]), jobs.map(([f, j]) => [`${f} ${j}`, want]),
+    'check.yml, vscode.yml\'s three jobs and release.yml block the model endpoints before their tests run, and a test step run after a failure still needs the block');
+  const pub = steps(job(workflow('release.yml'), 'publish'));
+  const at = (re) => pub.findIndex((s) => re.test(s));
+  const out = at(/^name: Take the block out\n/);
+  const unblock = pub[out] || '';
+  eq([/\n {8}if: always\(\)\n/.test(unblock), (/\n {8}run: ([^\n]+)/.exec(unblock) || [])[1], out > at(/node test\/check\.js/),
+    [/^name: Package\n/, /^name: Publish to the Visual Studio Marketplace\n/, /^name: Publish to Open VSX\n/].every((re) => at(re) > out)],
+  [true, 'node test/netblock/block.js --remove', true, true], 'release.yml takes the block out after its checks, whether or not they passed, before it packs and uploads');
+
+  /* AGENT_TOWER_UI_PROXY_SERVER: both window tests' flags, read in a process of their own. */
+  const { proxyFlags } = require(path.join(root, 'test', 'vscode', 'lib', 'proxy-flags.js'));
+  eq([proxyFlags({}), proxyFlags({ AGENT_TOWER_UI_PROXY_SERVER: ' ' }), proxyFlags({ AGENT_TOWER_UI_PROXY_SERVER: 'http://127.0.0.1:9' }),
+    proxyFlags({ AGENT_TOWER_UI_PROXY_SERVER: 'http://127.0.0.1:9', no_proxy: 'localhost, ::1,.vscode-cdn.net,10.0.0.0/8' })],
+  [[], [], ['--proxy-server=http://127.0.0.1:9'], ['--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=localhost;[::1];*.vscode-cdn.net;10.0.0.0/8']],
+  'with AGENT_TOWER_UI_PROXY_SERVER set, VS Code gets --proxy-server, and NO_PROXY\'s hosts as Chromium writes them in --proxy-bypass-list; unset or blank, nothing');
+  const flagsOf = (more) => {
+    const e = { ...env, ...more };
+    if (!more.AGENT_TOWER_UI_PROXY_SERVER) delete e.AGENT_TOWER_UI_PROXY_SERVER;
+    const r = cp.spawnSync(process.execPath, ['-e', [
+      `const chat = require(${JSON.stringify(path.join(root, 'test', 'vscode', 'chat', 'lib', 'window.js'))}).FLAGS;`,
+      `const core = require(${JSON.stringify(path.join(root, 'test', 'vscode', 'lib', 'window.js'))}).FLAGS;`,
+      'process.stdout.write(JSON.stringify([chat, core].map((f) => f.filter((x) => /proxy/.test(x)))));'].join('\n')], { encoding: 'utf8', env: e });
+    return r.status === 0 ? JSON.parse(r.stdout) : r.stderr;
+  };
+  const on = ['--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=localhost;127.0.0.1;*.visualstudio.com'];
+  eq([flagsOf({ AGENT_TOWER_UI_PROXY_SERVER: 'http://127.0.0.1:9', NO_PROXY: 'localhost,127.0.0.1,.visualstudio.com' }), flagsOf({ NO_PROXY: 'localhost' })],
+    [[on, on], [[], []]], 'the chat window test and the core one start VS Code with those flags when the variable is set, and with no proxy flag when it is not');
+};
