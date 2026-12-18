@@ -22,13 +22,15 @@
  *   attach     an image is pasted and taken off, then two files come as the host's pick
  *   typing     six lines are typed into the box one at a time and taken out again
  *   width      the page is laid out to 541, 393, 300, 262 pixels, back to 393 and to the editor area's width
- *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back
+ *   side       a new Codex conversation in the secondary side bar, read from its first frames, dragged to 346, 262
+ *              and back
  *   theme      the theme goes to a light one and back
  *   planbar    Agent Tower's plan bar comes over the box, changes its counts and goes, the log at its end
  *   queue      a message sent while a turn runs, and the turn ended, the turn of the message held for it starting
  *              QUEUE_LAG_MS after its message is given back, as on a slow machine: the page is never at rest between
  *              the two turns, and the log's last row against the bar under it does not move between them
- *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
+ *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn, the
+ *              background pill's words read at each change
  *   loadingbar the page a few pixels over and under the width at which its row just fits on one line with the model's
  *              name, and the model pill turned to its loading bar, as while the models load: the row takes as many
  *              lines as with the name
@@ -186,7 +188,12 @@ async function run(t) {
     await sleep(1000);
     chat = await frame();
     if (!check(!!chat, 'cx-jumps: a Codex page opens through the stand-in channel')) return;
+    /* How many turns the stand-in has started, each once it has counted the lines already in the file, which are an
+       earlier turn's (test/fake-codex/jumps.js): the lines for a turn are written after that, however soon the page
+       shows the turn running, which it does as soon as the message is given back, before Codex starts the turn. */
+    const begun = () => { try { return fs.readFileSync(`${ctl}.started`, 'utf8').split('\n').filter(Boolean).length; } catch (_) { return 0; } };
     const sendWait = async (words) => {
+      const before = begun();
       await chat.fill('#input', words);
       await chat.press('#input', 'Enter');
       const f = await until(async () => {
@@ -194,7 +201,7 @@ async function run(t) {
         return x && (await x.evaluate(() => document.body.dataset.status !== 'idle' && !document.getElementById('input').value).catch(() => false)) ? x : null;
       }, 30000);
       if (f) chat = f;
-      return !!f;
+      return !!f && !!(await until(() => (begun() > before ? true : null), 30000, 20));
     };
     const idleWait = async () => {
       const f = await until(async () => {
@@ -614,6 +621,9 @@ async function run(t) {
     }
 
     if (doing('side')) {
+      /* The side bar's page is read from its first frames (JW.install), so that what it shows before its first state is
+         read however soon that state comes. */
+      await JW.install(page, 60000);
       const state = await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversationInSidebar").then(() => true, () => false);').catch(() => false);
       const inSide = (ms) => until(async () => {
         const area = await page.locator(AUX).first().boundingBox().catch(() => null);
@@ -651,7 +661,9 @@ async function run(t) {
           return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
         };
         const was = await page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
+        /* The watch the page has had from its first frames goes on (or, where it has none, one starts now). */
         await JW.begin(side, 'tower', 'side idle');
+        await side.evaluate(JW.mark, 'side idle').catch(() => {});
         await framesMore(30, side);
         await snap('side idle', AUX);
         for (const want of [346, 262, 346]) {
@@ -660,25 +672,35 @@ async function run(t) {
           await framesMore(40, side);
         }
         const got = await side.evaluate(JW.stop).catch(() => null);
-        judge('side bar widths', got, { unasked: false, back: false });
+        /* The frames VS Code still kept the page's frame hidden in are not seen. */
+        const seen = side.parentFrame() ? await side.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
+        const from = got ? JW.seenFrom(got, seen) : 1;
+        judge('side bar widths', got, { unasked: false, back: false, skip: ['opening', 'typing', 'start'] });
         /* Over the drags only: the frames before them are the new conversation's page coming in. */
         sameShapes('side bar widths', got, [346, 262].map((x) => `side to ${x}`));
         /* A new conversation whose folder is in no git repository has no Work locally row (codex-chrome.js
-           whereShown), from the first frame read: the host says it has not started, so the page need not wait for its
-           first state to take the row away. */
+           whereShown), and no header of Codex's own in the side bar (paintTitle), from the first frame shown: the page's
+           HTML says the conversation has not started and where its folder is, so the page waits neither for the host's
+           word nor for its first state. */
         if (got) {
-          const idle = JW.spanOf(got, ['side idle']);
-          const last = [...got.moves].reverse().find((m) => m.k === 'over>cx-where.height');
-          if (idle && (!last || last.v === null)) {
-            const shown = got.moves.filter((m) => m.k === 'over>cx-where.height' && m.v !== null && m.f >= idle[0] && m.f <= idle[1]);
-            check(!shown.length, 'side bar: a new conversation outside git shows no Work locally row on any frame read', shown.slice(0, 5));
-          }
+          const idle = JW.spanOf(got, ['opening', 'side idle']);
+          const none = (k, words) => {
+            const last = [...got.moves].reverse().find((m) => m.k === k);
+            if (!idle || (last && last.v !== null)) return;
+            const shown = got.moves.filter((m) => m.k === k && m.v !== null && m.f >= Math.max(idle[0], from) && m.f <= idle[1]);
+            check(!shown.length, `side bar: a new conversation ${words} on any frame shown`, { from, shown: shown.slice(0, 5) });
+          };
+          none('over>cx-where.height', 'outside git shows no Work locally row');
+          none('head>cxHead.height', 'shows no header of Codex\'s own');
         }
         if (was) await dragTo(was);
         await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       }
       await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
       chat = (await frame()) || chat;
+      /* The side bar's short watch of the frames that load does not hold back a later case's own (JW.install keeps the
+         window's until it has under 30 seconds left). */
+      page.__jwUntil = 0;
     }
 
     if (doing('theme')) {
@@ -769,6 +791,15 @@ async function run(t) {
         say(`cmd c${k}`);
         ok.push(['running', await phase('running', { shows: `npm test -- c${k}` })]);
         await chat.evaluate(JW.mark, 'esc once');
+        /* The background pill's words at each change, not only on the frames read (pillSaid). */
+        await chat.evaluate(() => {
+          const tools = document.getElementById('tools');
+          const words = () => { const el = document.getElementById('background'); return el && !el.hidden ? el.textContent.trim() : ''; };
+          const said = [words()];
+          const mo = new MutationObserver(() => { const w = words(); if (w !== said[said.length - 1]) said.push(w); });
+          if (tools) mo.observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+          window.__cxPillSaid = { said, mo };
+        }).catch(() => {});
         await chat.press('#input', 'Escape').catch(() => {});
         ok.push(['armed', await framesMore(60)]);
         await snap(`${label} armed`);
@@ -780,6 +811,15 @@ async function run(t) {
         const got = await watchOff();
         check(ok.every(([, x]) => x), `${label}: Esc twice stops the turn`, ok);
         judge(label, got, { unasked: false });
+        /* The command the turn ran is not one of Codex's unified exec, so it counts as no terminal on the pill while it
+           runs, nor once the stop has ended the turn (src/engines/codex/conversation.js): no word of the pill's from the
+           first Esc on counts more terminals than before it, however soon after the turn's end the host's list of the
+           commands Codex runs on answers. */
+        const pillSaid = await chat.evaluate(() => { const x = window.__cxPillSaid; window.__cxPillSaid = null; if (!x) return null; x.mo.disconnect(); return x.said; }).catch(() => null);
+        const terms = (w) => { const m = /(\d+) terminals?\b/.exec(String(w || '')); return m ? Number(m[1]) : 0; };
+        if (check(!!pillSaid, `${label}: the background pill's words are read at each change`)) {
+          check(pillSaid.every((w) => terms(w) <= terms(pillSaid[0])), `${label}: from the first Esc on, the background pill counts no more terminals than before it`, { said: pillSaid.slice(0, 10) });
+        }
       }
     }
 

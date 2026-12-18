@@ -27,7 +27,9 @@
  *   slowstart <ms>        the next turn to start says so (turn/started) `ms` milliseconds after it was asked for, as an
  *                         app-server on a slow machine can, its message given back meanwhile
  *   end                   the turn ends
- * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines.
+ * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines. Each such turn, once it has
+ * counted the lines already in the file, adds its id as a line to the file of the same name with ".started" after it,
+ * so that the step writes the lines for the turn after that.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress,
@@ -284,6 +286,7 @@ function handle(method, params, fake) {
     }
   }
   let done = lines().length, busy = false;
+  if (file) { try { fs.appendFileSync(`${file}.started`, `${turnId}\n`); } catch (_) { /* the step waits for it in vain, and says so */ } }
   const lag = startLag;
   startLag = 0;
   const started = () => n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
