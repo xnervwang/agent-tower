@@ -249,7 +249,7 @@ const STALE = 'another process added to its transcript';
 const RELAUNCH_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
-const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
+const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, selectionSaid, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -471,11 +471,15 @@ function contentOf(text, extra, { cwd = '' } = {}) {
   const files = all.filter((f) => f.opened !== true);
   const images = (Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i.data === 'string' && typeof i.mediaType === 'string');
   const parts = [String(text || '')];
+  /* What went to the program for each selection, for its card's Show the text that was sent. */
+  const said = new Map();
   for (const f of files) {
     if (readFromText(text, f, cwd)) continue;
     if (typeof f.text === 'string') {
       const lines = f.startLine ? `:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}` : '';
-      parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
+      const part = `${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``;
+      said.set(f, part);
+      parts.push(`\n\n${part}`);
     } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
   const imageBlocks = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
@@ -488,12 +492,12 @@ function contentOf(text, extra, { cwd = '' } = {}) {
   const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
     ...opened.map((f) => (typeof f.text === 'string'
-      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true, text: selectionSaid(ideBlockOf(f).text) }
       : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
     ...imageAttachmentsOf(imageBlocks, images.map((i) => i.name)),
     ...documents.map((x) => documentAttachmentOf(x.d, x.block)),
     ...files.filter((f) => !mentions(text, f.path, linesOf(f))).map((f) => (typeof f.text === 'string'
-      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}) }
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), ...(said.has(f) ? { text: said.get(f) } : {}) }
       : { kind: 'file', name: nameOf(f), path: f.path })),
   ];
   return { blocks, attachments, shown: withoutNamedFiles(userText(blocks)) };

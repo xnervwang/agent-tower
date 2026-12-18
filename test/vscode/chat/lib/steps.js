@@ -383,6 +383,7 @@ const NEEDS = {
   'cx-replyimg': [],
   'replyimg-keys': [],
   'composer-image-view': [],
+  'failed-row-fold': [],
   'cx-reopentime': [],
   'open-flash': [],
   'cx-jumpbar-rail': [],
