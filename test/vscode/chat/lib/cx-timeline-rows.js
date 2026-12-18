@@ -32,8 +32,9 @@
  *   cx-tl-commands  a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
- *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered, and
- *                    where the focus goes back to around it (from the message box this page keeps under it, the box;
+ *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered and
+ *                    the message box taking the focus then, and where the focus goes back to around it (from the
+ *                    message box this page keeps under it, the box;
  *                    a click on the log's empty room keeping the focus on the log, as Codex's panel's conversation
  *                    does, a letter typed there staying there too); an MCP tool's approval with its parameters in a grey
  *                    box, its call's row waiting with the blue ringed dot; an MCP server's link, as the Claude Code panel
@@ -56,7 +57,7 @@ const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* The turn cx-tl-gallery-live sends LOOK_ASK for: looks at an image from one script, as Codex reports one. */
 const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
-const { awayAndBack, awayAndBackByLog, clickLog } = require('./focus-back');
+const { awayAndBack, awayAndBackByLog, clickLog, where } = require('./focus-back');
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
@@ -1523,6 +1524,12 @@ async function requests(t) {
   await post(chat, viewOf([...perm, { type: 'permissionSettled', requestId: 'rq-perm', decision: 'deny', choice: 'deny', at: at(3) }], now));
   const gone1 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone1, 'denied, it leaves no row of its own', await chat.evaluate(readRequest));
+  /* Once no request waits, the page gives its message box the focus a moment later if it has the focus then (chat.js
+     noteAsks). That is waited for here, while the page keeps the focus on the log, so that it has run before the focus
+     is taken out of the page: left pending, it can come after the click on the log's empty room below and take the
+     focus from the log. */
+  const boxTakes = await until(async () => ((await chat.evaluate(() => document.activeElement === document.getElementById('input'))) ? true : null), 5000, 50);
+  check(!!boxTakes, 'denied with the page keeping the focus, the message box takes it once nothing waits', await chat.evaluate(where));
   const settledBack = await awayAndBack(t, chat);
   check(settledBack.left && settledBack.back && settledBack.at === 'message box', 'nothing waits: the message box has the focus once the page has it back, as on Codex\'s panel', settledBack);
   const idleByLog = await awayAndBackByLog(t, chat);
