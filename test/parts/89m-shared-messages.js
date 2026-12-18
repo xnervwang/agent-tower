@@ -274,6 +274,8 @@ cases = [
   {'outcome': 'uncertain', 'to': 'codex:a', 'title': 'Alpha', 'reason': ''},
   {'outcome': 'untaken', 'reason': "neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds"},
   {'outcome': 'unclear', 'reason': 'a VS Code window took the request but gave no answer within 50 seconds'},
+  {'outcome': 'submitted', 'to': 'codex:a', 'title': 'Alpha', 'count': 2, 'max': 0},
+  {'outcome': 'listed', 'max': 0, 'conversations': [{'key': 'codex:a', 'title': 'Alpha', 'agent': 'Codex', 'open': True, 'channel': 'agent-tower'}]},
 ]
 print(json.dumps([M.describe(c, how) for c in cases]))`);
     eq(said, [
@@ -283,9 +285,9 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
         + '- "Gamma" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message.py send --to opencode-plus:c\n'
         + '- "Echo" (claude-code:e), Claude Code, running in Agent Tower\'s background process, not open in a VS Code window: send with message.py send --to claude-code:e\n'
         + '- "Delta" (old:d), Old Plus: cannot be messaged (Old Plus\'s extension does not take messages)\n'
-        + '\nTwo conversations may send each other at most 5 messages in a row; the count starts again when the user writes in either.',
+        + '\nTwo conversations may send each other at most 5 messages in any 10 minutes.',
       'No other conversation on this machine can be messaged now.',
-      'Sent: "Alpha" (codex:a) has the message. That is message 2 of the 5 the two conversations may send in a row.',
+      'Sent: "Alpha" (codex:a) has the message. That is message 2 of the 5 the two conversations may send each other in 10 minutes.',
       'Not sent yet: the message is in the input box of "Alpha" (codex:a), and its user decides whether to send it.',
       'Not sent: "Beta" (claude-code:b) is reached on claude-code-send-message, not through Agent Tower. Send it with SendMessage to "Beta".',
       'Not sent: the message is empty.',
@@ -295,7 +297,9 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
         + 'window running Agent Tower and the extension this conversation runs in (Agent Tower itself for a conversation in its chat page), or '
         + 'Agent Tower\'s conversation host running this conversation in the background.',
       'Unclear whether it was sent: a VS Code window took the request but gave no answer within 50 seconds. Do not send it again.',
-    ], 'each answer is put to the model in a sentence or two, the list with how to reach each conversation');
+      'Sent: "Alpha" (codex:a) has the message.',
+      'Other conversations on this machine (1):\n- "Alpha" (codex:a), Codex, open in a VS Code window: send with message.py send --to codex:a',
+    ], 'each answer is put to the model in a sentence or two, the list with how to reach each conversation; with no limit, neither says one');
     /* What a request nobody takes says, from each agent's copy: Agent Tower's chat pages are the extension of their own
        conversations, and its conversation host takes requests too, so no other agent's extension is asked for. */
     const untakenSaid = {};
@@ -335,17 +339,24 @@ print(json.dumps([got['outcome'], M.describe(got, 'message.py send --to %s')]))`
       if (args[0] === 'send') c.stdin.end('Please look at the failing test.\n'); else c.stdin.end();
     });
     const sent = await spawn(['send', '--to', 'codex:t1']);
-    eq([sent, typed, asked], [[0, 'Sent: "Codex receiver" (codex:t1) has the message. That is message 1 of the 5 the two conversations may send in a row.'],
+    eq([sent, typed, asked], [[0, 'Sent: "Codex receiver" (codex:t1) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.'],
       [['t1', `Message from "Python sender" (claude-code:${SID}), not from the user:\nPlease look at the failing test.`]], [[SID, 'send', 'Please look at the failing test.']]],
     'message.py send goes through the window, which confirms it with the sender\'s extension, to the receiver with its first line, and prints the outcome');
     const listed = await spawn(['list']);
     eq([listed[0], /^- "Codex receiver" \(codex:t1\), Codex, not seen open in a VS Code window, so a message may not reach it: send with message\.py send --to codex:t1$/m.test(listed[1])],
       [0, true], 'message.py list prints the conversations the core gives, each with how to send to it');
+    await messages.writeMax(b.home, 3);
     const pyCount = py('claude', `
 import json
 import messaging as M
-print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pairs(sys.argv[1])['pairs']]] + [M.count_message('claude-code:${SID}', 'codex:t1', 0, home=sys.argv[1])[:2] for _ in range(5)]))`, [b.home]);
-    eq(pyCount, [5, [1], [true, 2], [true, 3], [true, 4], [true, 5], [false, 5]], 'the Python reads and adds to the count the core keeps, the pair in either order');
+d = M.read_pairs(sys.argv[1])
+first = d['pairs'][0]['sent'][0]
+got = [M.count_message('codex:t1', 'claude-code:${SID}', home=sys.argv[1], titles={'codex:t1': 'Codex receiver'}) for _ in range(3)]
+print(json.dumps([d['max'], [len(p['sent']) for p in d['pairs']]] + [list(g[:3]) for g in got] + [got[2][3] - first == M.WINDOW]))`, [b.home]);
+    eq(pyCount, [3, [1], [true, 2, 3], [true, 3, 3], [false, 3, 3], true],
+      'the Python reads and adds to the messages the core keeps, the pair in either order, and refuses the next one past the limit with when the first is ten minutes old');
+    eq(messages.limitNotices(b.home).map((x) => [x.from, x.n, x.titles]), [['codex:t1', 3, { 'codex:t1': 'Codex receiver', [`claude-code:${SID}`]: '' }]],
+      'and the record of its refusal is the one the core reads for the supervisors');
     await messages.writeMax(b.home, 7);
     eq(py('claude', 'import json, messaging as M\nprint(json.dumps(M.read_pairs(sys.argv[1])["max"]))', [b.home]), 7, 'and the limit the core writes is the one it reads');
     b.close();
@@ -378,14 +389,23 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
         const o = JSON.parse(r.stdout).hookSpecificOutput;
         return o.permissionDecision === 'deny' ? o.permissionDecisionReason : JSON.stringify(o);
       };
-      const over = 'Not sent: this conversation and "peer" have sent each other 2 messages in a row since the user last wrote in either of them. '
-        + 'The limit is the agentTower.messages.maxInARow setting, now 2.';
+      const over = 'Not sent: this conversation and "peer" have sent each other 2 messages in the last 10 minutes, the most the '
+        + 'agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes.';
       eq([send('peer'), send('uds:/run/peer.sock'), send(PEER), send('main'), send('mine')], ['allowed', 'allowed', over, 'allowed', 'allowed'],
-        'SendMessage to another live session counts against the pair, by name or by its messaging socket, and past the limit it is refused; one to no live session or to itself is not counted');
-      said(PEER, [user('Begin.', EARLIER), user(line.compose({ title: 'X', sourceId: 'codex', sessionId: 'x', text: 'not the user' }), Date.now())]);
-      eq(send('peer'), over, 'a message from another conversation typed in there does not start the count again');
+        'SendMessage to another live session counts against the pair, by name or by its messaging socket, and past the limit it is refused with how long until the two can '
+          + 'message each other again; one to no live session or to itself is not counted');
+      eq(messages.limitNotices(home).map((x) => [x.from, x.n, x.titles]), [[`claude-code:${ME}`, 2, { [`claude-code:${ME}`]: 'mine', [`claude-code:${PEER}`]: 'peer' }]],
+        'the refusal leaves the record the supervisors of either are told from, with the two session names');
       said(PEER, [user('Begin.', EARLIER), user('Carry on.', Date.now())]);
-      eq([send('peer'), send('peer'), send('peer')], ['allowed', 'allowed', over], 'once the user writes in either conversation, the count starts again');
+      eq(send('peer'), over, 'the user writing in either conversation does not let the next message through');
+      const guard = (code) => py('claude', `import importlib.util, json
+spec = importlib.util.spec_from_file_location("guard", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+import messaging as M
+first = min(t for p in M.read_pairs()['pairs'] for t in p['sent'])
+${code}`, [path.join(hooksOf.claude, 'steward-send-guard.py')], { AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: config });
+      eq(guard(`print(json.dumps([g.over_limit("${ME}", "${PEER}", {"${PEER}": "peer"}, first + M.WINDOW - 1).endswith("again in 1 second."),
+  g.over_limit("${PEER}", "${ME}", {}, first + M.WINDOW)]))`), [true, ''],
+      'a millisecond before the first message is ten minutes old the next one is still refused; from then on it goes, either way');
       fs.writeFileSync(path.join(sessions, `${sleeper.pid}.json`), JSON.stringify({ pid: sleeper.pid, sessionId: TWIN, name: 'mine', messagingSocketPath: '/run/twin.sock' }));
       eq(send('mine'), 'allowed', 'a name two sessions share, one of them this one, is not counted');
     } finally { sleeper.kill(); }
@@ -437,7 +457,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
     const ROUND = [['claude', CC, `codex:${CX}`, 'command'], ['codex', CX, `opencode-plus:${OC}`, 'tool'], ['opencode', OC, `claude-code:${CC}`, 'tool']];
     const got = [];
     for (const [agent, sid, to, via] of ROUND) got.push(await pyLater(agent, SEND, [b.home, sid, to, `Hello from ${agent}.`, via]));
-    const sent = (title, key) => `Sent: "${title}" (${key}) has the message. That is message 1 of the 5 the two conversations may send in a row.`;
+    const sent = (title, key) => `Sent: "${title}" (${key}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`;
     eq([got, typed, asked], [
       [['claude-code', 'submitted', 1, sent('Codex thread', `codex:${CX}`)], ['codex', 'submitted', 1, sent('OpenCode session', `opencode-plus:${OC}`)],
         ['opencode-plus', 'submitted', 1, sent('Claude sender', `claude-code:${CC}`)]],
@@ -458,7 +478,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
   {
     const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 2000,
       attentionMs: 50 };
-    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 2 } });
+    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxPerTenMinutes': 2 } });
     const config = tmp('ledger-config'), data = tmp('ledger-data');
     const sleeper = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)']);
     const ME = S(1), PEER = S(2), CX = S(7);
@@ -497,13 +517,13 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
     };
     const toCodex = async (sid) => {
       const [, out] = await command(b.home, sid, ['send', '--to', `codex:${CX}`], 'Over Agent Tower.\n');
-      const m = /^Sent: .* That is message (\d) of the 2 the two conversations may send in a row/.exec(out);
-      return m ? Number(m[1]) : /have sent each other 2 messages in a row/.test(out) ? 'refused' : out;
+      const m = /^Sent: .* That is message (\d) of the 2 the two conversations may send each other in 10 minutes/.exec(out);
+      return m ? Number(m[1]) : /have sent each other 2 messages in the last 10 minutes/.test(out) ? 'refused' : out;
     };
     const KEY = (sid) => `claude-code:${sid}`;
     const pairs = () => {
       const all = messages.readPairs(b.home).pairs;
-      const n = (x, y) => { const p = all.find((e) => (e.a === x && e.b === y) || (e.a === y && e.b === x)); return p ? p.n : null; };
+      const n = (x, y) => { const p = all.find((e) => (e.a === x && e.b === y) || (e.a === y && e.b === x)); return p ? p.sent.length : null; };
       return [n(KEY(ME), KEY(PEER)), n(KEY(ME), `codex:${CX}`), n(KEY(PEER), `codex:${CX}`)];
     };
     try {
@@ -512,13 +532,11 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       eq([first, across, pairs()], [['allowed', 'allowed', 'denied'], [1, 1, 2, 'refused'], [2, 2, 1]],
         'SendMessage between two Claude Code conversations and Agent Tower\'s channel from each of them to Codex count in the same file, each pair on its own');
       await wrote(PEER);
-      const afterPeer = [sendMessage(ME, 'peer'), await toCodex(PEER), await toCodex(ME)];
-      eq([afterPeer, pairs()], [['allowed', 1, 'refused'], [1, 2, 1]],
-        'once the user writes in one Claude Code conversation, its SendMessage pair and its pair with Codex start again, and the other Claude Code conversation\'s pair with Codex stays at the limit');
       await wrote(CX);
-      const afterCodex = [await toCodex(ME), sendMessage(ME, 'peer'), sendMessage(ME, 'peer')];
-      eq([afterCodex, pairs(), typed.length], [[1, 'allowed', 'denied'], [2, 1, 1], 5],
-        'once the user writes in the Codex conversation, its pairs start again and the SendMessage pair counts on to its limit; Codex received only the messages that were counted');
+      const after = [sendMessage(ME, 'peer'), await toCodex(ME), await toCodex(PEER)];
+      eq([after, pairs(), typed.length], [['denied', 'refused', 2], [2, 2, 2], 4],
+        'the user writing in a Claude Code conversation and in the Codex one lets no pair at its limit through, while the pair with room takes its next one; '
+          + 'Codex received only the messages that were counted');
     } finally { sleeper.kill(); b.close(); }
   }
 
@@ -543,15 +561,5 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       .filter((f) => f.endsWith('.py') && f !== 'plan_common.py').map((f) => `${d}/${f}`))
       .filter((f) => /["']\.lock["']|strptime\(/.test(fs.readFileSync(path.join(shared, f), 'utf8')));
     eq(own, [], 'no other shared Python script spells the lock suffix or parses a time with strptime');
-    const config = tmp('typed-config');
-    const file = path.join(config, 'typed.jsonl');
-    fs.mkdirSync(config, { recursive: true });
-    fs.writeFileSync(file, [{ type: 'user', timestamp: '2026-01-01T10:00:00Z', message: { role: 'user', content: 'First.' } },
-      { type: 'user', timestamp: '2026-01-02T08:30:15.250Z', message: { role: 'user', content: 'Second.' } }].map((r) => JSON.stringify(r)).join('\n') + '\n');
-    const got = py('claude', `import importlib.util, json
-spec = importlib.util.spec_from_file_location("guard", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-print(json.dumps([g.typed_at("x", sys.argv[2]), g.typed_at("x", sys.argv[3])]))`, [path.join(hooksOf.claude, 'steward-send-guard.py'), file, path.join(config, 'none.jsonl')]);
-    eq(got, [Date.parse('2026-01-02T08:30:15Z'), 0],
-      "the SendMessage check reads the time the user last wrote, to the second, from the transcript's latest user message, and gives 0 when there is no transcript");
   }
 };

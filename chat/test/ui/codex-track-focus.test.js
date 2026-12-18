@@ -102,7 +102,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   const i = PAGE.indexOf('  function focusComingAsk(tries) {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /const entry = openPermission\(\);\n\s*if \(!entry \|\| askFocused\.has\(entry\)\) return;/, 'the oldest approval waiting, once');
+  assert.match(body, /const entry = openPermission\(\);\n\s*if \(!entry\) \{ focusComingQuestion\(tries\); return; \}\n\s*if \(askFocused\.has\(entry\)\) return;/, 'the oldest approval waiting, once; with none, a question');
   assert.match(body, /b\.classList\.contains\('primary'\) && canFocus\(b\)/, 'its first answer, Allow once');
   assert.match(body, /requestAnimationFrame\(\(\) => focusComingAsk\(tries \+ 1\)\)/, 'looked for again until its card shows');
   assert.match(body, /askFocused\.add\(entry\);\n\s*if \(!document\.hasFocus\(\) \|\| \[\.\.\.document\.querySelectorAll\('\[aria-modal="true"\]'\)\]\.some\(canFocusIn\)\) return;/,
@@ -149,7 +149,7 @@ function askPage(focus) {
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
-    performance: { now: () => clock.at } };
+    performance: { now: () => clock.at }, dockedAsk: () => null, cxFirstAnswers: () => [] };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
 return { noteAsks, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);

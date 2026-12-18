@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for what the page says about an image in a reply it does not draw: one at a web address is a link whose hover
+ * Tests for what the page shows in place of a reply's image that it does not draw: one at a web address is a link whose hover
  * says why, on all three kinds of conversation; one that cannot be read is a box with
  * the reason and the path on two lines, with 4px corners.
  */

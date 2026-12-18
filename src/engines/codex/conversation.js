@@ -99,11 +99,13 @@
  * with the command's item started and not completed, and its item/completed comes when the process exits, with the
  * turnId of the turn that is over. Such a command is a `background` event, 'running' just before its turn's turnEnd and
  * 'done' once it exits; its late end is the toolResult of the call already drawn, never a new call, which would start a
- * turn on the page that no turnEnd closes. Codex lists these commands with thread/backgroundTerminals/list, stops one
- * with thread/backgroundTerminals/terminate and all of them with thread/backgroundTerminals/clean (backgroundWork(),
- * checkBackground(), stopBackground(), stopAllBackground()). They run inside the app-server, so one that exits takes
- * them with it. abort() stops the turn and leaves them running, as Codex's panel does; with no turn running it stops
- * them all.
+ * turn on the page that no turnEnd closes. A command of another source still open at its turn's end is not one: its
+ * row ends with the turn, and its late item/completed gives that row its result. Codex lists the commands it runs on
+ * with thread/backgroundTerminals/list, read as a turn that left any command open ends (which would name such a command
+ * too, were Codex to run it on), stops one with thread/backgroundTerminals/terminate and all of them with
+ * thread/backgroundTerminals/clean (backgroundWork(), checkBackground(), stopBackground(), stopAllBackground()). They
+ * run inside the app-server, so one that exits takes them with it. abort() stops the turn and leaves them running, as
+ * Codex's panel does; with no turn running it stops them all.
  *
  * While the turn runs, a `runningInTurn` event counts its unified exec commands (items of source unifiedExecStartup)
  * started and not completed, each time that number changes, and gives 0 just before its turnEnd: no row is drawn for
@@ -416,7 +418,8 @@ function markAsks(events) {
  * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
  * started with no folder refuses each message with, '' for one that sends: no-folder.js); standby (true for one made
  * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
- * standsBy); memories ({ useMemories,
+ * standsBy); picks and picksRead (Codex's requirements and permission profiles for its folder, where they were read
+ * before it was made: permission-picks.js readPicks); memories ({ useMemories,
  * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
  * first message, for the next new conversation); codexHome() (the CODEX_HOME of its app-server, under which a
  * message's text documents are written: documents.js); outputSchedule(fn, ms) (in place of setTimeout for the waits of
@@ -464,8 +467,13 @@ function createConversation(opts) {
   /* The mode's settings for each turn/start, where the app-server cannot keep them in the conversation's settings. */
   let turnSettings = null;
   /* Codex's permission profiles, requirements and config.toml for the conversation's folder (permission-picks.js), read
-     once it opens and again after the model or the folder changes, or null where Codex lists no profiles. */
-  let picks = null;
+     once it opens and again after the model or the folder changes, or null where Codex lists no profiles; and whether
+     the first reading has ended (picksSettled, picksRead() then resolved), which a conversation made with them
+     (opts.picksRead) has from the start. */
+  let picks = opts.picksRead === true && opts.picks && typeof opts.picks === 'object' ? opts.picks : null;
+  let picksSettled = opts.picksRead === true;
+  let settlePicks = () => {};
+  const picksRead = picksSettled ? Promise.resolve() : new Promise((resolve) => { settlePicks = resolve; });
   const menuNow = () => (picks ? permissionPicks.menuOf({ ...picks, model }) : null);
   /*
    * Read only while Codex's Windows sandbox is not set up or must be updated, which windows-sandbox.js says with
@@ -479,7 +487,9 @@ function createConversation(opts) {
    */
   let sandboxWants = false;
   let sandboxLeft = false;
-  const sandboxReadOnly = (menu = menuNow()) => sandboxWants && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
+  /* Not before the permission choices have been read: whether the requirements allow Read only is not known then, and
+     what starts a turn waits for them (windows-sandbox.js gate). */
+  const sandboxReadOnly = (menu = menuNow()) => sandboxWants && picksSettled && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
   const readOnlyNow = () => !!policy && permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user',
     sandbox: policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null }) === 'read-only';
   /*
@@ -785,6 +795,13 @@ function createConversation(opts) {
   /* The model and effort picked here, kept in the conversation's own settings, which Codex records with it: a pick
      made before the next message is not lost when the window reloads, and Codex's own panel shows it too. Each
      turn/start carries them as well. */
+  /* A model picked in the model menu is also the one the conversations started after it run, as Codex's composer saves it
+     to config.toml with its effort (opts.keepModel, index.js); on a page that waits for its first message, a new
+     chat's, an effort picked is saved too. The Persistent effort is not, as Codex's composer does not save it. */
+  function keepForNew() {
+    if (typeof opts.keepModel !== 'function' || disposed || opts.noFolder || !model || effort === 'persistent') return;
+    Promise.resolve().then(() => opts.keepModel({ model, effort })).catch((e) => log(`codex model ${model} for new conversations: ${e.message}`));
+  }
   function keepSettings() {
     if (!settingsKept || disposed || (!model && !effort)) return;
     const params = { threadId: id, ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
@@ -836,13 +853,17 @@ function createConversation(opts) {
       /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
          unless the app-server has exited. */
       settleAll('cancel', server.exited ? null : (p) => !!p.from);
-      /* A command whose item is still open is one Codex runs on after the turn, and what it prints goes on to its row,
-         unless the app-server has exited, which stops them all. */
+      /* A command of Codex's unified exec whose item is still open is one Codex runs on after the turn, and what it
+         prints goes on to its row, unless the app-server has exited, which stops them all. Any other command still open
+         is not taken for one: Codex keeps only the processes of its unified exec past their turn, and the list read
+         below (checkBackground) names any it runs all the same. Were it taken for one until that list answers, the
+         background pill would count it as a terminal for that time, though it was none in its turn. */
       const still = [...commands.values()];
       commands.clear();
       noteInTurn();
-      if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
-      if (server.exited) for (const c of still) liveOutput.end(c.id);
+      const runOn = server.exited ? [] : still.filter((c) => c.runsOn);
+      for (const c of runOn) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
+      for (const c of still) if (!runOn.includes(c)) liveOutput.end(c.id);
       emit(ev);
       noteCommands();
       const done = waiters;
@@ -969,8 +990,11 @@ function createConversation(opts) {
     const item = p.item || {};
     const key = String(item.id || '');
     if (method === 'item/completed') { commands.delete(key); liveOutput.end(key); noteGone(key); noteInTurn(); return; }
+    /* `runsOn`: whether it may outlive its turn, as a command of Codex's unified exec does; an item that names no source
+       may be one. */
     commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
-      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup' });
+      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup',
+      runsOn: item.source === 'unifiedExecStartup' || item.source === undefined || item.source === null });
     noteInTurn();
   }
 
@@ -2357,15 +2381,26 @@ function createConversation(opts) {
 
   /* Reads the permission choices (permission-picks.js) and gives the page the menu; where the requirements make the
      model run with automatic review, the conversation is moved to Approve for me, as Codex's panel moves it. */
+  /* The first reading has ended, however it went: the options are sent again where nothing else sends them. */
+  function picksDone(told) {
+    if (picksSettled || disposed) return;
+    picksSettled = true;
+    settlePicks();
+    if (!told) emit({ type: 'options', options: options() });
+  }
   function loadPicks() {
     if (disposed) return;
     Promise.resolve().then(live).then((s) => permissionPicks.readPicks(s, String(thread.cwd || ''), { now })).then(async (p) => {
-      if (disposed || !p) return;
+      if (disposed) return;
+      if (!p) { picksDone(false); return; }
       picks = p;
       const menu = menuNow();
       if (menu.required && mode !== menu.required && MODE_SETTINGS[menu.required]) await setMode(menu.required).catch((e) => log(`codex mode ${menu.required} for ${id}: ${e.message}`));
+      if (disposed) return;
+      const first = !picksSettled;
+      if (first) { picksSettled = true; settlePicks(); }
       emit({ type: 'options', options: options() });
-    }).catch((e) => log(`codex permission profiles for ${id}: ${e.message}`));
+    }).catch((e) => { log(`codex permission profiles for ${id}: ${e.message}`); picksDone(false); });
   }
 
   async function setOption(optionId, value) {
@@ -2391,6 +2426,7 @@ function createConversation(opts) {
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();
+      if (opts.standby) keepForNew();
     } else if (optionId === 'mode' && value === 'custom') {
       /* Custom picked from the menu, where config.toml's settings are offered; the conversation's own Custom, which
          the menu does not list, is nothing to set. */
@@ -2427,8 +2463,10 @@ function createConversation(opts) {
     _isDisposed: () => disposed,
     send,
     abort,
-    /* The effort goes with the model as Codex's composer has it (effort-pick.js). */
-    async setModel(m) {
+    /* The effort goes with the model as Codex's composer has it (effort-pick.js). `how.forNew` false: a model set for this
+       conversation alone, not picked in its model menu, which the conversations started after it do not take
+       (keepForNew). */
+    async setModel(m, how = {}) {
       const was = model;
       model = modelIdOf(m);
       notePick(was);
@@ -2437,6 +2475,7 @@ function createConversation(opts) {
       const entry = entryOf(model);
       if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
       keepSettings();
+      if (model !== was && !(how && how.forNew === false)) keepForNew();
       emit({ type: 'options', options: options() });
       const menu = menuNow();
       if (menu && menu.required && mode !== menu.required && MODE_SETTINGS[menu.required]) {
@@ -2582,6 +2621,16 @@ function createConversation(opts) {
        thread and sends nothing, and its window starts a conversation of its own for that message, with the model,
        effort and modes picked here. */
     standsBy: () => opts.standby === true,
+    /* Whether its page holds back its first message: it waits for it (standsBy) and Codex has not yet given the
+       requirements and permission profiles of its folder, as Codex's composer holds a new chat's message until it has.
+       Its options are sent again once they are read. */
+    holdsFirstMessage: () => opts.standby === true && !picksSettled,
+    /* For the engine (windows-sandbox.js): whether the first reading of the permission choices is still under way, and a
+       Promise that resolves once it has ended. */
+    _picksPending: () => !picksSettled,
+    _picksRead: () => picksRead,
+    /* For the engine (index.js, page-info.js): the effort it runs with, also for a model whose options give none. */
+    _effort: () => effort,
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
     queued: () => { const ev = queueEvent(); delete ev.type; return ev; },

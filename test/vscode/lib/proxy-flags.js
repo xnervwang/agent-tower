@@ -1,0 +1,25 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The flags that send a test window's own network through a proxy of the run's choosing: set
+ * AGENT_TOWER_UI_PROXY_SERVER to the proxy (http://127.0.0.1:9, where nothing listens, blocks it), and VS Code gets
+ * --proxy-server=<it>, and with NO_PROXY (or no_proxy) set, --proxy-bypass-list with the same hosts, as Chromium writes
+ * them. A machine whose tests get such a proxy in HTTPS_PROXY in place of a block of its own reaches the programs the
+ * window starts that way; VS Code itself takes no proxy from the environment but from its command line, or else from
+ * the system's settings. Chromium sends localhost and the loopback addresses past a proxy by itself, so the stand-in
+ * backends on this machine still answer. Unset or empty, there are no flags.
+ */
+const net = require('net');
+
+function proxyFlags(env = process.env) {
+  const server = String(env.AGENT_TOWER_UI_PROXY_SERVER || '').trim();
+  if (!server) return [];
+  const bypass = String(env.NO_PROXY || env.no_proxy || '').split(',').map((x) => x.trim()).filter(Boolean)
+    .map((x) => (x.startsWith('.') ? `*${x}` : net.isIPv6(x) ? `[${x}]` : x));
+  return [`--proxy-server=${server}`, ...(bypass.length ? [`--proxy-bypass-list=${bypass.join(';')}`] : [])];
+}
+
+module.exports = { proxyFlags };

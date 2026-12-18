@@ -190,6 +190,42 @@ async function codexPage(t, env, name) {
   return chat ? { chat, uri: after.find((u) => !before.includes(u)) || '' } : null;
 }
 
+/* The numbers of the requests pageSettled() makes, apart from those the page makes itself (codex-chrome.js recentSeq). */
+let settleSeq = 970000;
+/*
+ * Waits, up to `ms`, until a Codex page just opened stays as it is until something happens in it, and returns what it
+ * reached: { script, answered, listed, row }, each true once reached.
+ *   script    the page's scripts have run (window.ChatPage is chat.js's), so its 'ready' has gone to the extension
+ *   answered  the extension has answered a request for Recent models made after that ('cxChromeRecent' with a seq of
+ *             its own): it answers 'ready' with the conversation's own view (a reset) when it hears it, and each way
+ *             the messages keep their order, so that reset reached the page before this answer did, and a view posted
+ *             after it is not drawn over by it
+ *   listed    the model button has the stand-in's models: named Switch model or effort, its loading bar gone, the
+ *             model's name drawn (codex-chrome.js paintModel)
+ *   row       the row of buttons no longer held back as the page opens (body data-opening "tools", chat.js opened())
+ */
+async function pageSettled(t, chat, ms = 20000) {
+  const { until } = t;
+  const out = { script: false, answered: false, listed: false, row: false };
+  out.script = !!(await until(() => chat.evaluate(() => (window.ChatPage && typeof window.ChatVsCodeApi === 'function' ? true : null)).catch(() => null), ms));
+  if (!out.script) return out;
+  settleSeq += 1;
+  out.answered = await chat.evaluate(({ n, wait }) => new Promise((done) => {
+    const on = (e) => { const m = e && e.data; if (m && m.type === 'cxChromeRecent' && m.seq === n) { window.removeEventListener('message', on); done(true); } };
+    window.addEventListener('message', on);
+    window.ChatVsCodeApi().postMessage({ type: 'cxChromeRecent', seq: n });
+    setTimeout(() => { window.removeEventListener('message', on); done(false); }, wait);
+  }), { n: settleSeq, wait: ms }).catch(() => false);
+  const read = () => chat.evaluate(() => {
+    const m = document.getElementById('model');
+    const name = m ? m.querySelector('.model-name') : null;
+    return { listed: !!m && !m.dataset.cxModelState && m.getAttribute('aria-label') === 'Switch model or effort' && !!name && name.textContent.trim() !== '',
+      row: !String(document.body.dataset.opening || '').split(' ').includes('tools') };
+  }).catch(() => ({ listed: false, row: false }));
+  const now = (await until(async () => { const r = await read(); return r.listed && r.row ? r : null; }, ms)) || (await read());
+  return { ...out, ...now };
+}
+
 /* The view of a Codex conversation made of `events`, as the extension posts it. */
 function viewOf(events, now) {
   const s = vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), now);
@@ -244,8 +280,14 @@ function paintOf(value) {
   return c;
 }
 const ringOf = (sel) => [sel, '::before', ['background-color', 'box-shadow', 'width', 'height', 'display']];
-/* The alpha of a colour as the page gives it: rgb(), rgba() or color(... / a); 0 for none. */
-const alphaOf = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c || '') || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c || ''); return m ? Number(m[1]) : (/^rgb\(/.test(c || '') ? 1 : 0); };
+/* The alpha of a colour as the page gives it: that of rgba() or of a colour function with "/ a" (color(), oklab() ...);
+   1 for one written without an alpha, such as rgb(), or oklab() as the page works out a colour relative to another
+   (--at-theme-accent); 0 for none. */
+const alphaOf = (c) => {
+  const s = String(c || '').trim();
+  const m = /\/\s*([\d.]+)\s*\)$/.exec(s) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(s);
+  return m ? Number(m[1]) : (/^(rgb|hsl|hwb|lab|lch|oklab|oklch|color)\(/.test(s) ? 1 : 0);
+};
 
 /* ---------- cx-tl-plan ---------- */
 
@@ -285,9 +327,11 @@ async function plan(t) {
   if (!check(!!asked && asked.name === 'Codex’s plan' && asked.link === 'Import refunds' && asked.question,
     'the plan is the row "Codex’s plan Import refunds", and Implement this plan? asks about it', asked || await chat.evaluate(() => (document.getElementById('log').innerText || '').slice(0, 600)))) return;
   const ring = await chat.evaluate(styleOf, ringOf('#log .plan-row[data-asked]'));
-  const blue = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  /* The dot and its ring in the theme's own focus colour, worked out on the root (chat.css --at-theme-focus), as every
+     row that waits for your answer on a Codex page has them, not in the page's green. */
+  const blue = await chat.evaluate(paintOf, 'var(--at-theme-focus, var(--vscode-focusBorder))');
   const layers = ring ? ring['box-shadow'].split(/,(?![^(]*\))/).length : 0;
-  check(!!ring && layers === 2 && ring['box-shadow'].includes(blue.replace(/^rgb\(/, '').replace(/\)$/, '').split(',')[0]) && ring['background-color'] !== 'rgba(0, 0, 0, 0)',
+  check(!!ring && layers === 2 && ring['box-shadow'].includes(blue) && ring['background-color'] === blue,
     'while it asks, the plan\'s row has the blue ringed dot of a row that waits for your answer', { ring, blue });
   const beside = await until(async () => { const w = await call(TABS); return planTabs(w).length ? w : null; }, 10000);
   check(!!beside && planTabs(beside).length === 1 && planTabs(beside)[0].label === 'Import refunds' && !planTabs(beside)[0].active
@@ -309,7 +353,7 @@ async function plan(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell ChatGPT what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell Codex what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
   await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);
@@ -576,6 +620,10 @@ const GROUP_ROOM = 4;
    cut to a letter ("I.") and to half of them and an ellipsis ("IDE cont..."), and the others the official footer was
    read at. */
 const TAB_WIDTHS = [541, 500, ...ROW_WIDTHS.filter((w) => w !== 541 && w !== 500)];
+/* Pages wider than the narrow box at which the row is read for one line, and those of them at which a pill comes into
+   it: at 440 the row with every word given up has no room left for one more part. */
+const ONE_LINE_WIDTHS = [440, 541, 786];
+const PILL_WIDTHS = [541, 786];
 
 /* A new Codex conversation in an editor tab, a turn in it, an empty editor group beside it, its page TAB_WIDTHS
    pixels wide: each of IDE context, Plan and the approval mode shows its words whole or its icon alone (wordsWhole),
@@ -637,8 +685,40 @@ async function tabWords(t) {
       if (want !== 541 && want !== 500) continue;
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
-        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its whole words "Ask for approval" with no icon before them and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
+        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field one line of buttons, inside the box and level: +, /, the model's whole name, IDE context as its icon alone or with its whole words "IDE context", the information, Focus view and sound buttons and the round context ring, then at the right end the approval mode as its whole words "Ask for approval" or a small hand icon alone, and the round send button. No second line of buttons under it, and no button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
+    }
+    /* Wider than the narrow box the row stays on one line, as Codex's composer footer does from 1074 down to 274 pixels:
+       Codex's own buttons give up their words before any part takes a line under the row. A pill the agent map shows
+       of its own ("1 agent") coming into the row leaves it on one line and the message box as high as it was. */
+    const boxHigh = () => chat.evaluate(() => Math.round(document.getElementById('composer').getBoundingClientRect().height * 10) / 10);
+    const mapOf = (subs) => chat.evaluate((list) => window.postMessage({ type: 'agentMap', shown: list.length > 0, me: { title: 'This one', dot: 'stopped' },
+      subagents: list.map((x) => ({ ...x, startMs: Date.now() - 5000, lastActiveMs: Date.now() })), background: [], detached: [], runs: [], now: Date.now() }, '*'), subs);
+    const pillWords = () => chat.evaluate(() => {
+      const bg = document.getElementById('background');
+      const summary = bg ? bg.querySelector(':scope > summary') : null;
+      return bg && !bg.hidden && summary && bg.getBoundingClientRect().width > 0 ? summary.textContent.replace(/\s+/g, ' ').trim() : '';
+    });
+    for (const want of ONE_LINE_WIDTHS) {
+      await toWidth(want);
+      await pointerAway(chat);
+      const laid = (r) => r && Math.abs(r.page - want) <= 3 && rowClean(r) && wordsWhole(r);
+      const one = (await until(async () => { const r = await chat.evaluate(readWords); return laid(r) && r.layout === 'row' ? r : null; }, 8000)) || await chat.evaluate(readWords);
+      check(!!one && laid(one) && one.layout === 'row',
+        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit, rather than some parts taking a line under it`,
+        one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room });
+      if (!PILL_WIDTHS.includes(want)) continue;
+      const high = await boxHigh();
+      await mapOf([{ key: 'subagent:cl-explorer', kind: 'subagent', id: 'cl-explorer', title: 'Explorer', dot: 'running', ended: false }]);
+      const words = await until(async () => { const w = await pillWords(); return /^1 agent$/.test(w) ? w : null; }, 5000);
+      const withPill = (await until(async () => { const r = await chat.evaluate(readWords); return words && laid(r) && r.layout === 'row' ? r : null; }, 5000)) || await chat.evaluate(readWords);
+      const highWith = await boxHigh();
+      check(!!words && !!withPill && laid(withPill) && withPill.layout === 'row' && Math.abs(highWith - high) <= 0.5,
+        `there the agent map's pill "1 agent" coming into the row keeps it on one line and the message box ${high}px high`,
+        { pill: words || await pillWords(), high, highWith, layout: withPill && withPill.layout, lines: withPill && withPill.lines, icons: withPill && withPill.icons });
+      if (withPill) console.log(`  note  editor tab ${withPill.page}px with the pill "${words}": ${withPill.layout}, lines ${JSON.stringify(withPill.lines)}, icons "${withPill.icons}", box ${high} -> ${highWith}`);
+      await mapOf([]);
+      await until(async () => (!(await pillWords()) ? true : null), 5000);
     }
     /* The share of the window in use, after the context ring as the official panel's meter shows it. */
     const used = viewOf(events, now);
@@ -890,6 +970,9 @@ async function cards(t) {
   const opened = await codexPage(t);
   if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its cards')) return;
   const { chat, uri } = opened;
+  /* The turns below are posted to the page once the conversation's own view has reached it, which would draw over them. */
+  const settled = await pageSettled(t, chat);
+  if (!check(settled.script && settled.answered, 'the extension has answered the new page, for its cards', settled)) { await closeTab(call, uri); await dropStandIn(call); return; }
   const image = path.join(folder, 'cx-tl-screenshot.png');
   fs.writeFileSync(image, pngOf(96, 64));
   const now = Date.now();
@@ -940,9 +1023,14 @@ async function cards(t) {
   check(!!card.more && card.more.text === 'Show 2 more files' && Math.abs(card.more.width - (card.box.width - 2)) <= 2 && !card.more.cut && Math.abs(card.more.textMid - card.more.mid) <= 1
     && Math.abs(card.more.textLeft - card.nameLeft) <= 2,
     'Show 2 more files is the card\'s last row and spans its width; its words are whole, centred in the row\'s height, and start where the files\' names start', card);
-  const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
+  /* A row's fill once the pointer is on it, or null when there was no such row to point at (hoverOn waits for it) or
+     it did not take the pointer. */
+  const hover = async (sel) => {
+    if (!(await hoverOn(chat, sel))) return null;
+    return until(() => chat.evaluate((s) => { const n = document.querySelector(s); return n && n.matches(':hover') ? getComputedStyle(n).backgroundColor : null; }, sel), 3000);
+  };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
-  check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
+  check(!!lit.more && lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
   /* The stand-in's turn gives its files but no diff, so View changes is hidden on this card. */
   await pointerAway(chat);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
@@ -1314,14 +1402,16 @@ async function viewChangesLight(t, chat) {
 }
 
 /* The ring round View changes is the keyboard's focus, as on Codex's page: none while the pointer alone is on it, a
-   ring of the theme's focus colour that shows once Tab from the card's head brings the focus to it. */
+   ring of the theme's focus colour that shows once Tab from the card's head brings the focus to it. The colour is the
+   one the page's keyboard focus ring takes (chat.css --at-focus-outline on a Codex page): --at-theme-accent, worked out
+   on the root from the theme's own focus colour, and not --vscode-focusBorder, which a Codex page points at its green. */
 async function viewChangesRing(t, chat) {
-  const { page, check, sleep } = t;
+  const { page, check, until } = t;
   const ring = () => chat.evaluate(() => {
     const v = document.querySelector('#log .changes-card .changes-view');
     const s = getComputedStyle(v);
     const probe = document.createElement('div');
-    probe.style.color = 'var(--vscode-focusBorder)';
+    probe.style.color = 'var(--at-theme-accent, var(--vscode-focusBorder))';
     document.body.append(probe);
     const focus = getComputedStyle(probe).color;
     probe.remove();
@@ -1329,17 +1419,19 @@ async function viewChangesRing(t, chat) {
   });
   await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
   await hoverOn(chat, '#log .changes-card .changes-view');
-  await sleep(300);
-  const pointed = await ring();
+  const pointed = (await until(async () => { const r = await ring(); return r.hovered ? r : null; }, 3000)) || await ring();
   check(pointed.hovered && !pointed.focused && pointed.style === 'none', 'with the pointer alone on View changes there is no ring round it', pointed);
   await pointerAway(chat);
   await chat.focus('#log .changes-card .cx-changes-hit').catch(() => {});
   let keyed = await ring();
+  /* Each Tab is read once the focus has left where it was. */
   for (let n = 0; n < 6 && !keyed.focused; n += 1) {
+    await chat.evaluate(() => { window.cxFocusWas = document.activeElement; });
     await page.keyboard.press('Tab');
-    await sleep(80);
+    await until(() => chat.evaluate(() => (document.activeElement !== window.cxFocusWas ? true : null)), 2000);
     keyed = await ring();
   }
+  await chat.evaluate(() => { delete window.cxFocusWas; });
   check(keyed.focused && keyed.visible && keyed.style !== 'none' && parseFloat(keyed.width) > 0 && keyed.colour === keyed.focus && alphaOf(keyed.colour) > 0,
     'with the keys\' focus on it, a ring of the theme\'s focus colour that shows', keyed);
   await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
@@ -1630,7 +1722,7 @@ async function requests(t) {
     const cs = getComputedStyle(r, '::before');
     return { cls: r.className, bg: cs.backgroundColor, shadow: cs.boxShadow };
   });
-  const blue = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  const blue = await chat.evaluate(paintOf, 'var(--at-theme-focus, var(--vscode-focusBorder))');
   check(!!waiting && waiting.shadow.split(/,(?![^(]*\))/).length === 2 && waiting.shadow !== 'none',
     'its call\'s row waits for the answer with the blue ringed dot', { waiting, blue });
   await pointerAway(chat);
@@ -1660,7 +1752,8 @@ async function requests(t) {
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
      page's view model gives it the call a Claude Code question has, so that while it waits the log has the row the
      Claude Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer
-     (the page's focus colour, Codex's green on this page, as the MCP call's dot above), over its card. */
+     (the theme's own focus colour, worked out on the root, chat.css --at-theme-focus, not the page's green), over its
+     card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
     oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
@@ -1677,7 +1770,7 @@ async function requests(t) {
       names: rows.map((r) => ((r.querySelector('.tool-name') || {}).textContent || '').trim()), card: outside.length > 0 };
   };
   const asking = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return r.row && r.card ? r : null; }, 8000);
-  const focusInk = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  const focusInk = await chat.evaluate(paintOf, 'var(--at-theme-focus, var(--vscode-focusBorder))');
   check(!!asking && asking.row.asking && asking.row.bg === focusInk && asking.row.shadow !== 'none' && asking.row.shadow.split(/,(?![^(]*\))/).length === 2
     && asking.row.shadow.includes(focusInk),
     'while a question of Codex\'s model waits, the log has a row "Question" with the ringed dot of a row that waits for your answer, over the question\'s card, as the Claude Code panel has one',
@@ -2045,4 +2138,4 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, live, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+module.exports = { plan, cards, commands, requests, thinking, live, galleryLive, handle, codexPage, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };

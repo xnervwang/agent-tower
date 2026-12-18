@@ -52,7 +52,8 @@ const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
-const { configSettings } = require('./permission-picks');
+const { configSettings, readPicks, menuOf } = require('./permission-picks');
+const { newChoice } = require('./new-choice');
 const FEATURES = require('./features');
 const { usageLimitText } = require('./usage-limit');
 const { UNSENT_NAME } = require('./first-title');
@@ -61,7 +62,7 @@ const brand = require('../../../chat/src/brand');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'resumable', 'memories']);
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
   'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
@@ -713,22 +714,85 @@ function createEngine(ctx = {}) {
   async function startSettings(s, cwd) {
     const kept = readMode();
     if (kept) return MODE_SETTINGS[kept];
-    /* Read once for each app-server and folder: a project's .codex/config.toml can set its own. */
-    if (!s._approvalConfig) s._approvalConfig = new Map();
-    if (!s._approvalConfig.has(cwd)) {
-      s._approvalConfig.set(cwd, s.request('config/read', cwd ? { cwd } : {}).then((r) => (r && r.config) || null, (e) => { log(`config/read for the approval settings: ${e.message}`); return null; }));
-    }
-    const config = await s._approvalConfig.get(cwd);
+    const config = await folderConfig(s, cwd);
     if (config && APPROVAL_KEYS.some((k) => config[k] != null)) return null;
     return MODE_SETTINGS.ask;
   }
-  /* config.toml as Codex reads it for folder `cwd` on handle `s`, from the same reading as startSettings'. */
-  function folderConfig(s, cwd) {
+  /*
+   * config.toml as Codex reads it for folder `cwd` on handle `s`: Promise of { config } (null where Codex gives none),
+   * or of { error } where Codex did not answer, within ctx.configReadMs when that is set. Read once for each app-server
+   * and folder, as a project's .codex/config.toml can set its own; a read that failed is not kept, so that the next
+   * one asks again.
+   */
+  function configReading(s, cwd) {
     if (!s._approvalConfig) s._approvalConfig = new Map();
     if (!s._approvalConfig.has(cwd)) {
-      s._approvalConfig.set(cwd, s.request('config/read', cwd ? { cwd } : {}).then((r) => (r && r.config) || null, (e) => { log(`config/read for the approval settings: ${e.message}`); return null; }));
+      const wait = Number.isFinite(ctx.configReadMs) ? { timeoutMs: ctx.configReadMs } : undefined;
+      const p = s.request('config/read', cwd ? { cwd } : {}, wait).then((r) => ({ config: (r && r.config) || null }), (e) => {
+        log(`config/read for the approval settings: ${e.message}`);
+        if (s._approvalConfig.get(cwd) === p) s._approvalConfig.delete(cwd);
+        return { error: e };
+      });
+      s._approvalConfig.set(cwd, p);
     }
     return s._approvalConfig.get(cwd);
+  }
+  /* config.toml as Codex reads it for folder `cwd` on handle `s` (configReading()), null where it gives none or did not
+     answer. */
+  const folderConfig = (s, cwd) => configReading(s, cwd).then((r) => r.config || null);
+  /* The engine's readings of config.toml on handle `s` for new conversations (configReading(), folderless(),
+     permission-picks.js), read again from the next one on, after a write of the engine's own. */
+  const forgetConfig = (s) => { if (s) { s._approvalConfig = null; s._noFolderConfig = null; s._permissionPicks = null; } };
+  /* A part of a config key path: bare when Codex reads it so, quoted otherwise. */
+  const keyPart = (k) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
+  /*
+   * The model and effort picked in a conversation's model menu, saved in config.toml on handle `s` as Codex's composer
+   * saves them for the conversations started after it (its setDefaultModelConfig): model and model_reasoning_effort,
+   * none for a model with no effort, in the profile config.toml selects when it selects one; the app-server reads
+   * config.toml again.
+   */
+  async function keepModel(s, { model, effort }) {
+    if (!s || !model) return;
+    let profile = '';
+    try {
+      const r = await s.request('config/read', { includeLayers: false, cwd: null });
+      profile = r && r.config && typeof r.config.profile === 'string' ? r.config.profile : '';
+    } catch (e) { log(`config/read for the profile in use: ${e.message}`); }
+    const at = profile ? `profiles.${keyPart(profile)}.` : '';
+    await s.request('config/batchWrite', { edits: [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' },
+      { keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' }], filePath: null, expectedVersion: null, reloadUserConfig: true });
+    forgetConfig(s);
+  }
+  /* Whether channel `name` is signed in with ChatGPT, as its authState() says; false where that cannot be read. */
+  async function chatgptOn(name) {
+    if (typeof engine.authState !== 'function') return false;
+    try { const a = await engine.authState({ channel: name }); return !!a && a.authMethod === 'chatgpt'; } catch (_) { return false; }
+  }
+  /* The model and effort of a new conversation on handle `s` of channel `name` (new-choice.js), from config.toml
+     `config` and what `opts` asks for ({ model, effort }); the sign-in is read only where it decides. */
+  async function startChoice(s, name, config, opts = {}) {
+    const models = modelsHere(s);
+    const c = config || {};
+    const own = String(c.model || '');
+    const decides = !opts.model && !!own && (c.model_provider == null || c.model_provider === 'openai') && models.some((m) => m && m.isDefault)
+      && !models.some((m) => m && (m.id === own || m.model === own));
+    return newChoice({ asked: opts.model || '', askedEffort: opts.effort || '', config: c, models, chatgpt: decides ? await chatgptOn(name) : false });
+  }
+  /*
+   * The approval settings `approval` (startSettings()) a new conversation starts with once Codex's requirements and
+   * permission profiles for its folder are read (`picks`, permission-picks.js readPicks), as Codex's composer starts a
+   * new chat only then: Approve for me where the requirements make `model` run with automatic review; none, for Codex
+   * to work them out, where the requirements leave out the mode picked last, or Ask for approval where that would be
+   * it; else as they are.
+   */
+  function startUnder(approval, picks, model) {
+    if (!picks) return approval;
+    const menu = menuOf({ ...picks, model });
+    if (menu.required && MODE_SETTINGS[menu.required]) return MODE_SETTINGS[menu.required];
+    const kept = readMode();
+    if (kept && !menu.modes.includes(kept)) return null;
+    if (!kept && approval === MODE_SETTINGS.ask && !menu.defaultOk) return null;
+    return approval;
   }
   /* The memory switches picked last for a new conversation ({ useMemories, generateMemories }), or null. */
   const memoryFile = dataDir ? path.join(dataDir, MEMORY_FILE) : '';
@@ -762,6 +826,13 @@ function createEngine(ctx = {}) {
   const threadModels = new Map();
   const noteModel = (id, model) => { if (id && model) threadModels.set(String(id), String(model).replace(/^codex\//, '')); };
   const modelIdOfConv = (c) => String((c && typeof c.getModel === 'function' && c.getModel()) || '').replace(/^codex\//, '');
+  /* The effort `c` runs with, as its options name it; '' where they name none. */
+  const effortOfConv = (c) => {
+    try {
+      const o = (c && typeof c.options === 'function' ? c.options() : []).find((x) => x && x.id === 'effort');
+      return o && typeof o.value === 'string' ? o.value : '';
+    } catch (_) { return ''; }
+  };
   /* The model `id` runs with: as last seen, else as Codex records it; '' when neither says. */
   async function modelOf(s, id) {
     if (threadModels.has(id)) return threadModels.get(id);
@@ -868,6 +939,11 @@ function createEngine(ctx = {}) {
       listModels: async () => (await modelList(await server(channelNow()))).map(withWindow),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
+      /* Codex's requirements and permission profiles for its folder, where they were read before it was made. */
+      picks: extra.picks || null,
+      /* A model picked in its model menu, saved for the conversations started after it. */
+      keepModel: (pick) => keepModel((conv && conv._server) || s, pick),
+      picksRead: extra.picksRead === true,
       outputSchedule: ctx.outputSchedule,
       relaunchLookMs: ctx.relaunchLookMs,
       windowSent: windowSentOf(extra.config),
@@ -891,9 +967,11 @@ function createEngine(ctx = {}) {
       },
       /* How /review is delivered: ctx.codexSettings().reviewDelivery, 'inline' (Codex's default) or 'detached'. */
       reviewDelivery: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).reviewDelivery) || ''); } catch (_) { return ''; } },
-      /* A review in a conversation of its own, as Codex's panel starts a detached one: Promise of { id, cwd }. */
+      /* A review in a conversation of its own, as Codex's panel starts a detached one, with this conversation's model and
+         effort: Promise of { id, cwd }. */
       reviewElsewhere: async (text) => {
-        const other = await engine.createSession(conv.cwd, { model: modelIdOfConv(conv), channel: conv._channel, threadSource: 'code_review' });
+        const effort = effortOfConv(conv);
+        const other = await engine.createSession(conv.cwd, { model: modelIdOfConv(conv), ...(effort ? { effort } : {}), channel: conv._channel, threadSource: 'code_review' });
         other._startReview(text).catch((e) => log(`the review in ${other.id}: ${e.message}`));
         return { id: other.id, cwd: other.cwd };
       },
@@ -1290,9 +1368,7 @@ function createEngine(ctx = {}) {
     await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
     if (!s._noFolderConfig) s._noFolderConfig = s.request('config/read', {}).then((r) => (r && r.config) || {}, (e) => { log(`config/read: ${e.message}`); return {}; });
     const config = await s._noFolderConfig;
-    const def = modelsHere(s).find((m) => m && m.isDefault);
-    const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(config.model || '') || (def ? String(def.model || def.id || '') : '');
-    const effort = String(opts.effort || config.model_reasoning_effort || '');
+    const { model, effort } = await startChoice(s, channelName, config, opts);
     const approval = await startSettings(s, '');
     const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
       : config.approval_policy ? { approvalPolicy: config.approval_policy, sandbox: null } : null;
@@ -1303,8 +1379,10 @@ function createEngine(ctx = {}) {
 
   /*
    * A conversation in folder `cwd` on handle `s` of channel `channelName` for a page that waits for its first message
-   * (createSession opts.standby): no thread is started and nothing of it is kept. It takes the model and effort asked
-   * for, else config.toml's for the folder, else model/list's default; the approval mode a new conversation starts
+   * (createSession opts.standby): no thread is started and nothing of it is kept. It takes the model and effort a new
+   * conversation starts with (startChoice(), new-choice.js), which config.toml for the folder decides unless they are
+   * asked for: it is not made while Codex has not given config.toml, and not at all where Codex did not answer
+   * (configReading()), so that its page names no model config.toml does not; the approval mode a new conversation starts
    * with, else, where config.toml sets how Codex asks, the settings it sets, which Codex reports for a thread it starts
    * there; and the memory switches of config.toml with the ones picked last for a new conversation, as createSession
    * gives them to thread/start. A mode or memory switch picked on it is kept for the next new conversation, as on any
@@ -1312,11 +1390,11 @@ function createEngine(ctx = {}) {
    * opts.id, the id it had, is the one it is made with again (session() of one kept with opts.reopens).
    */
   async function standby(s, channelName, cwd, opts = {}) {
-    const [, , config] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), folderConfig(s, cwd)]);
+    const [, , read] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), configReading(s, cwd)]);
+    if (read.error) throw new Error(`Codex did not give its settings for this folder (${read.error.message}). Try again.`);
+    const config = read.config;
     const own = config || {};
-    const def = modelsHere(s).find((m) => m && m.isDefault);
-    const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(own.model || '') || (def ? String(def.model || def.id || '') : '');
-    const effort = String(opts.effort || own.model_reasoning_effort || '');
+    const { model, effort } = await startChoice(s, channelName, own, opts);
     const approval = await startSettings(s, cwd);
     const fromConfig = !approval && (own.approval_policy != null || own.sandbox_mode != null) ? configSettings(own) : null;
     const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
@@ -1390,14 +1468,24 @@ function createEngine(ctx = {}) {
         }
         return conv;
       }
-      const [, , here] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
-      const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
+      /* Its thread starts once Codex has given its requirements and permission profiles for the folder too, as Codex's
+         composer sends a new chat's first message only then, so that it starts in the mode they allow (startUnder()). */
+      const [, , here, picks] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd), readPicks(s, cwd)]);
+      const own = await folderConfig(s, cwd);
+      /* The page that waited for this message (opts.replaces), whose effort for a model Codex does not list its options
+         do not give. */
+      const waited = typeof opts.replaces === 'string' ? open.get(opts.replaces) : null;
+      const waitedEffort = !opts.effort && waited && typeof waited.standsBy === 'function' && waited.standsBy() && typeof waited._effort === 'function'
+        && modelIdOfConv(waited) === String(opts.model || '').replace(/^codex\//, '') ? String(waited._effort() || '') : '';
+      const choice = await startChoice(s, channel.name, own, { model: opts.model, effort: opts.effort || waitedEffort });
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. With no model asked for, Codex runs config.toml's for the folder,
-         and model/list's default only when that names none. */
+         and model/list's default only when that names none; where config.toml's gives way to the default (startChoice()),
+         the default is asked for. */
+      const model = opts.model ? String(opts.model).replace(/^codex\//, '') : choice.replaced ? choice.model : '';
       const def = modelsHere(s).find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (here && here.model) || (def ? String(def.model || def.id || '') : ''));
-      const approval = await startSettings(s, cwd);
+      const approval = startUnder(await startSettings(s, cwd), picks, model || choice.model);
       /* The memory switches of the new conversation, as Codex's panel gives those of its composer with thread/start:
          opts.memories, else the ones picked last for a new conversation; none given, Codex takes config.toml's. */
       const picked = opts.memories && typeof opts.memories === 'object' ? opts.memories : readMemories();
@@ -1407,7 +1495,10 @@ function createEngine(ctx = {}) {
       const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(startConfig ? { config: startConfig } : {}), ...(approval || {}),
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
-      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config, memories });
+      /* A model Codex does not list runs with the effort a new conversation of it starts with (new-choice.js), which
+         each turn then carries. */
+      const effort = opts.effort || r.reasoningEffort || newChoice({ asked: r.model || model || choice.model, askedEffort: choice.effort, config: own, models: modelsHere(s) }).effort || '';
+      const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort, policy: policyOf(r), config, memories, picks, picksRead: true });
       if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });

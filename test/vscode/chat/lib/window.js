@@ -11,17 +11,18 @@
  * (xvfb-run, when it is used) leads a process group of its own, which close() ends as a whole; on Windows close() ends
  * the window's process tree.
  *
- * openWindow() opens one more window in the same VS Code: the same user data and extensions, so the same global state
- * and the same installed Agent Tower, as a user's second window has them. VS Code reloads the window of an extension
- * development path it already has rather than open another, so each such window loads a copy of the helper of its own
+ * openWindow() opens another window in the same VS Code: the same user data and extensions, so the same global state
+ * and the same installed Agent Tower, as in a user's second window. VS Code reloads the window of an extension
+ * development path it already has rather than open another, so each such window loads its own copy of the helper
  * (helper/control.json names that copy's control folder), and through it its own call(). VS Code does not open a folder
- * or workspace that a window has open already, so a window on the first window's folder opens a workspace file of its
- * own with that one folder in it.
+ * or workspace that a window has open already, so a window on the first window's folder opens it through a workspace
+ * file of its own that lists just that folder.
  */
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { assertIsolated } = require('../../../lib/real-home');
+const { proxyFlags } = require('../../lib/proxy-flags');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 /* For the body of a call(): Agent Tower active, with the chat pages' test handle in `api` (its members in api.test).
@@ -29,8 +30,10 @@ const HELPER = path.join(__dirname, '..', 'helper');
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();'
   + ' const api = ex && ex.chat;'
   + ' if (!api) throw new Error("Agent Tower\'s exports have no chat test handle: is AGENT_TOWER_CHAT_TEST_CONTROL set in the window?");';
+/* With AGENT_TOWER_UI_PROXY_SERVER set, VS Code's own network goes through that proxy (../../lib/proxy-flags.js). */
 const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes',
-  '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
+  '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : []),
+  ...proxyFlags(process.env)];
 const WINDOWS = process.platform === 'win32';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -115,15 +118,15 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     out.end();
   };
   /*
-   * One more window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
-   * window's. A folder another window of the run has open is opened through a workspace file of its own,
-   * <control>/../<name>.code-workspace, with that one folder in it, unless `workspace` is false, when a window on it
-   * fails. Resolves with { name, page, call, callNext, hostUp, reload, close, folder, workspace }, its own handles; close()
-   * closes that window alone.
+   * Another window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
+   * window's. When another window of the run already has the folder open, this one opens it through its own workspace
+   * file, <control>/../<name>.code-workspace, with that one folder in it; with `workspace` false, a window on that
+   * folder fails. Resolves with { name, page, call, callNext, hostUp, reload, close, folder, workspace }, its own
+   * handles; close() closes that window alone.
    */
   const taken = new Set([path.resolve(profile.folder)]);
   const openWindow = async ({ name, folder = profile.folder, workspace = true, ms = 90000 } = {}) => {
-    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} is not letters, digits and dashes`);
+    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} must be letters, digits and dashes only`);
     const base = path.dirname(profile.control);
     const control = path.join(base, `ctl-${name}`);
     const helper = path.join(base, `helper-${name}`);
@@ -309,4 +312,4 @@ function fitZoom(width, height) {
   return -Math.round(Math.log(short) / Math.log(1.2)) || 0;
 }
 
-module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT };
+module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT, FLAGS };

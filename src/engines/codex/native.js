@@ -450,11 +450,14 @@ function createTracker() {
         const b = approvals.bufferingOf(p);
         return [other(method, b.title, at, { id, status: b.status, text: b.text, detail: detailOf(b.detail) })];
       }
-      /* Codex's panel takes none of Codex's warnings about a conversation (the warning notification), such as the one
-         about under-development features turned on in config.toml, or the one sent with a rerouted request, whose row
-         says it already: it draws nothing for them, in the conversation or elsewhere. */
+      /* Codex's panel takes one of Codex's warnings about a conversation (the warning notification): that the model has
+         no metadata in Codex's catalog, as for a model of config.toml's that Codex does not list, which it shows as a
+         warning toast in Codex's words (openai.chatgpt 26.1215), each time Codex sends it here; a page shows it once for
+         each model of the conversation (src/host/codex-chrome.js). It draws nothing for the others, such as the one about
+         under-development features turned on in config.toml, or the one sent with a rerouted request, whose row says it
+         already. */
       case 'warning':
-        return [];
+        return METADATA_MISSING.test(String(p.message || '')) ? [{ type: 'toast', level: 'warning', text: String(p.message), at }] : [];
       case 'guardianWarning':
         /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
         if (/^Automatic approval review\b/.test(String(p.message || ''))) return [];
@@ -623,9 +626,10 @@ const MCP_APPROVAL_QUESTION = 'mcp_tool_call_approval';
  * How a question request waits, as { blocking, autoResolveMs, timeout, approval }: `blocking` false for one that is
  * answered without the user when nobody does, an input request that does not say isBlocking or an elicitation with a
  * countdown. Codex's panel answers those itself, and so does the engine (`timeout`: { ms, answer } to send then): an
- * input request with no answers after INPUT_AUTO_MS, unless Codex says it answers sooner (`autoResolveMs`), and an
- * elicitation with a decline when its countdown ends. `approval` ({ tool? }) marks Codex asking to approve an MCP
- * tool's call through a question.
+ * input request with no answers after INPUT_AUTO_MS, and an elicitation with a decline when its countdown ends.
+ * `autoResolveMs`, the countdown the page draws, is there only when Codex gives one (autoResolutionMs): an input
+ * request without one says only that Codex answers it itself. `approval` ({ tool? }) marks Codex asking to approve an
+ * MCP tool's call through a question.
  */
 function questionWaitOf(method, p) {
   const params = p && typeof p === 'object' ? p : {};
@@ -634,7 +638,7 @@ function questionWaitOf(method, p) {
     const ms = Number(params.autoResolutionMs);
     /* Only an input request that says isBlocking waits for the user, as Codex's panel takes it. */
     const blocking = params.isBlocking === true;
-    return { blocking, ...(!blocking ? { autoResolveMs: ms > 0 ? ms : INPUT_AUTO_MS, timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
+    return { blocking, ...(!blocking ? { ...(ms > 0 ? { autoResolveMs: ms } : {}), timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
       ...(asks.some((q) => q && String(q.id || '').startsWith(MCP_APPROVAL_QUESTION)) ? { approval: {} } : {}) };
   }
   const meta = params._meta && typeof params._meta === 'object' ? params._meta : {};
@@ -671,6 +675,9 @@ function choiceOf(d) {
   }
   return null;
 }
+
+/* Codex's warning that a model has no metadata in its catalog, with the model, as Codex's panel matches it. */
+const METADATA_MISSING = /^Model metadata for `([^`\r\n]+)` not found\. Defaulting to fallback metadata; this can degrade performance and cause issues\.$/;
 
 /* Warnings an app-server gives about itself, with no conversation named: they go to Show Status, not into a
    conversation, since they repeat for every one (a deprecated call the engine makes is one of them). */
@@ -711,5 +718,5 @@ function modelLabel(name) {
 }
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
-module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionPathsOf, permissionWords,
+module.exports = { modelLabel, create, createTracker, METADATA_MISSING, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionPathsOf, permissionWords,
   questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, userInputFormOf, diffFiles, words, rawReasoningOf, other };

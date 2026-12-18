@@ -117,6 +117,7 @@ const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRest
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
+const { webSearchOf } = require('./web-search-hits');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
 const { callEnd, agentStopped } = require('./call-end');
@@ -1095,6 +1096,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
+  /* The input of each WebSearch call, by its id, for what its result says (webSearchOf()). */
+  const searchInputs = new Map();
   /* The held messages from other sessions told as held (heldLineOf()). */
   const heldShown = new Set();
   const subagents = new Map();
@@ -1335,6 +1338,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         work.call(b.id, b.name, input);
         toolNames.set(String(b.id), String(b.name));
         if (toolNames.size > 500) toolNames.delete(toolNames.keys().next().value);
+        if (b.name === 'WebSearch') {
+          searchInputs.set(String(b.id), input);
+          if (searchInputs.size > 500) searchInputs.delete(searchInputs.keys().next().value);
+        }
         if (msg.parent_tool_use_id) { subagentCalls.add(String(b.id)); if (subagentCalls.size > 500) subagentCalls.delete(subagentCalls.values().next().value); }
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
@@ -1425,9 +1432,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
       const entry = resultMetaOf(msg.tool_result_meta, id);
+      /* What a WebSearch's result says beyond its words (web-search-hits.js): a search that failed though its result is
+         not an error, which its row draws as failed, the pages its row lists and the query its first line names. */
+      const web = toolNames.get(id) === 'WebSearch'
+        ? webSearchOf({ text: ev.content, meta, input: searchInputs.get(id), entries: msg.tool_result_meta, own: !msg.parent_tool_use_id, isError: ev.isError })
+        : null;
+      if (web && web.failed) ev.failed = true;
       /* How a subagent's call ended, where not Done, in the word its result details use (call-end.js). */
       if (msg.parent_tool_use_id) {
-        const end = callEnd({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry });
+        const end = callEnd({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry, failed: ev.failed === true });
         if (end !== 'Done') ev.end = end;
       }
       const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
@@ -1449,9 +1462,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
       const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (lines) ev.display = { ...ev.display, lines };
-      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js). */
-      const search = searchCountOf(toolNames.get(id), ev.content, meta, ev.isError);
+      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js), and the pages a WebSearch
+         found, with the query its first line names. */
+      const search = web ? web.search : searchCountOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (search) ev.display = { ...ev.display, search };
+      if (web && web.query) ev.display = { ...ev.display, query: web.query };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');

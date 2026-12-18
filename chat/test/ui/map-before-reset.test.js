@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The panel sends the agent map before a reset of the view (src/ui/chat-panel.js sendReset): the page draws a reset's
- * rows, the subagent filter among them, in the frame it takes the reset in, and each message after it in a task of its
- * own, so the map's pill, which on a narrow box takes the filter up to its line, comes in the same frame as the filter
- * or before it, not frames after.
+ * rows, the subagent filter among them, in the same frame as the reset, and each message after it in a task of its
+ * own, so the map's pill comes in the same frame as the filter or before it; on a narrow box the pill
+ * pulls the filter up onto its line.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ function conversation() {
   };
 }
 
-test('a reset of the view comes after the agent map it shows, as the page opens on saved turns and as another page\'s view is adopted', async () => {
+test('the agent map is sent before the reset that shows it, both when the page opens on saved turns and when it adopts another page\'s view', async () => {
   const ended = [{ kind: 'subagent', id: 'a1', title: 'Look around', since: 1000, endedAt: 2000, status: 'done', summary: 'Done.' }];
   let snap = { sessionId: SID, title: 'Notes', activity: 'stopped', background: [], ended };
   const vscode = createFakeVscode();
@@ -48,7 +48,7 @@ test('a reset of the view comes after the agent map it shows, as the page opens 
   assert.ok(mapAt >= 0 && mapAt < resetAt, `the map comes before it (${kinds(first).join(', ')})`);
   assert.equal(first[mapAt].shown, true);
   assert.deepEqual(first[mapAt].subagents.map((x) => x.title), ['Look around']);
-  assert.equal(first.filter((m) => m.type === 'agentMap').length, 1, 'and is not sent again after it');
+  assert.equal(first.filter((m) => m.type === 'agentMap').length, 1, 'the map is not sent again after the reset');
   /* Another page's view of the conversation, with one more subagent. */
   const from = panel.posted.length;
   snap = { ...snap, ended: [...ended, { ...ended[0], id: 'a2', title: 'Check the notes', since: 3000, endedAt: 4000 }] };

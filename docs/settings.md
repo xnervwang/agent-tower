@@ -21,7 +21,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.sessions.recentlyClosed` | `10` | User or Workspace | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentTower.sessions.hideBackground` | `true` | User or Workspace | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
-| `agentTower.messages.maxInARow` | `5` | User or Workspace | [Messages between conversations](messages.md#limit-messages-in-a-row) |
+| `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -49,7 +49,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.contextWindow` | `{}` | User | [Codex](codex.md#context-window) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
 | `agentTower.chat.codex.disabledSkills` | `[]` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
-| `agentTower.chat.codex.contextMeter` | `true` | User or Workspace | [Codex](codex.md#codex-settings) |
+| `agentTower.chat.codex.contextMeter` | `false` | User or Workspace | [Codex](codex.md#codex-settings) |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | User or Workspace | [Codex](codex.md#settings) |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | User | [Codex](codex.md#how-much-of-each-turn-the-log-shows) |
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |

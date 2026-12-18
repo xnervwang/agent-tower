@@ -4,24 +4,30 @@
 
 'use strict';
 /*
- * Made-up Claude Code transcripts for the comparison of Claude Code's own panel and Agent Tower's Claude Code page
+ * Made-up transcripts for the comparison of Claude Code's own panel with Agent Tower's Claude Code page
  * (lib/cc-compare.js), written where Claude Code keeps them (projects/<cwd with every character but letters and digits
  * made "-">/<id>.jsonl under the home's .claude), each record as Claude Code 2.1.35x writes it from the panel
- * (entrypoint claude-vscode, a typed message with origin human, so that both lists take it for one the user had).
+ * (entrypoint claude-vscode, and a typed message with origin human, so that both session lists count it as the
+ * user's own conversation).
  *
- *   entries(at)   every kind of entry a conversation's log draws that a transcript can hold: messages with an image, a
- *                 file and a selection, a slash command, markdown with headings, lists, a table, code and a long line,
- *                 thinking, each tool's call ending well, failing and refused, a subagent, a command in the background,
- *                 a todo list, an MCP tool, a plan, an interruption and an error (no compaction: a page shows a
- *                 compacted conversation from its last compaction on)
- *   tools(at)     each tool's call ending well, failing and refused, one tool after another (TOOLS)
+ *   entries(at)   every kind of entry that a transcript can hold and the log draws: messages with an image, a
+ *                 file and a selection, a slash command, a reply in markdown, thinking, tool calls that succeed, fail
+ *                 or are refused, a subagent, a command in the background, a todo list, an MCP tool, a plan, an
+ *                 interruption and an error (no compaction: a page shows a compacted conversation from its last
+ *                 compaction on)
+ *   tools(at)     for each tool a successful, a failed and a refused call, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
+ *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): a message and
+ *                 its answer each, each its own words, later than every other conversation of the folder both by the
+ *                 time its file was last written and by the time of its newest record (Claude Code's panel lists by
+ *                 the first, Agent Tower's page by the second), the newest two seconds before `now`, each next one a
+ *                 minute earlier when the folder leaves room for that
  *
- * write(home, cwd, id, records) writes one, dated by its records; copyAs(home, cwd, from, to) copies conversation
- * `from` (and its folder of subagent transcripts) as `to`, every id in it changed; towerId(id) is the id of Agent Tower's
- * copy of a conversation, so that each page opens a conversation of its own and neither holds one the other opens;
- * officialSideId(id) the copy Claude Code's side bar opens.
+ * write(home, cwd, id, records) puts a transcript in place, dated by its records; copyAs(home, cwd, from, to) makes
+ * `to` from conversation `from` (and its folder of subagent transcripts), every id in it changed; towerId(id) is the id
+ * of Agent Tower's copy of a conversation, so that the two pages never open the same one; officialSideId(id) the copy
+ * Claude Code's side bar opens.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,8 +40,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEklEQVR4nGNgYPiPhBg
 const projectDir = (home, cwd) => path.join(home, '.claude', 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'));
 
 /* The ids of a compared conversation's copies, its last group's first two digits made these: Agent Tower's, and the one
-   Claude Code's side bar opens (once its side bar has shown a conversation, Claude Code's panel shows it there wherever
-   it is opened, so the side bar has a copy of its own). */
+   Claude Code's side bar opens. Once that side bar has shown a conversation, opening the conversation anywhere shows it
+   there, so the side bar has a copy of its own. */
 const COPIES = Object.freeze({ tower: 'ee', officialSide: 'ed' });
 const isCopy = (id) => Object.values(COPIES).includes(String(id).split('-')[4] ? String(id).split('-')[4].slice(0, 2).toLowerCase() : '');
 function copyId(id, prefix) {
@@ -72,7 +78,7 @@ const done = (id, content, extra = {}, isError = false) => ({ type: 'user', mess
   toolUseResult: extra });
 const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).join('\n');
 
-/* Where each kind of entry of entries() is, as a word the step scrolls to and a name for its picture. */
+/* Where to find each kind of entry in entries(): a word the step scrolls to, and a name for its picture. */
 const ENTRY_MARKS = Object.freeze([['start', 'Look at the parser in src/parse.js'], ['markdown', 'Why it is slow'], ['image', 'Here is the profile I took'],
   ['selection', 'Fix these three lines'], ['edits', 'I will reuse the lines'], ['write', 'And a note for the docs'], ['bash', 'Run the parser tests'],
   ['bash-failed', 'Lint the sources'], ['bash-refused', 'Push the fix'], ['mention', 'before you change anything else'], ['command', '/review'],
@@ -80,7 +86,6 @@ const ENTRY_MARKS = Object.freeze([['start', 'Look at the parser in src/parse.js
   ['agent', 'Find other slow readers'], ['background', 'Benchmark the parser'], ['mcp', 'Looking up the issue in the tracker.'], ['notebook', 'Plotting the times in the notebook.'],
   ['plan', 'This is what I will do next.'], ['error', 'Internal server error']]);
 
-/* Every kind of entry, in a conversation of about twenty turns in folder `cwd`. */
 function entries(id, cwd, at) {
   const f = (name) => path.join(cwd, name);
   const items = [
@@ -143,7 +148,7 @@ function entries(id, cwd, at) {
   return chain(id, cwd, at, items);
 }
 
-/* Each tool as its call is made in tools(): its input, what it gives when it ends well and when it fails. */
+/* Each tool as tools() calls it: its input, its result on success and its result on failure. */
 const REFUSED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
 function toolsOf(cwd) {
   const f = (name) => path.join(cwd, name);
@@ -206,6 +211,65 @@ function long(id, cwd, at, n = 120) {
   return chain(id, cwd, at, items, 3);
 }
 
+/* The conversations a new conversation's page lists, newest first: an id and the words of its message each, as many
+   as each page lists. */
+const RECENT = Object.freeze([
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c1', 'Rename the config loader to settings'],
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c2', 'Add a retry to the uploader'],
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c3', 'Explain the cache keys in the build'],
+].map(([id, words]) => Object.freeze({ id, words })));
+/* How far apart they are written, at most and at least, in milliseconds. */
+const RECENT_APART = 60000;
+const RECENT_LEAST = 5000;
+
+/* The time of the newest record of transcript `file` (read from its end), or 0. */
+function newestRecordAt(file) {
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const len = Math.min(size, 65536);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    const lines = buf.toString('utf8').split('\n').filter(Boolean).reverse();
+    for (const l of lines) {
+      try { const t = Date.parse(JSON.parse(l).timestamp); if (Number.isFinite(t)) return t; } catch (_) { /* a line cut at the start of the read */ }
+    }
+    return 0;
+  } catch (_) { return 0; } finally { if (fd !== null) fs.closeSync(fd); }
+}
+
+/* Writes RECENT in folder `cwd` under `home`, newest first, later than every other conversation of the folder by both
+   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart,
+   or closer when the latest other conversation leaves less room between it and the newest (never under RECENT_LEAST
+   apart). Resolves to { ids,
+   at, apart, latest, later }: their ids and times, how far apart they are, the latest time of any other conversation,
+   and the ids of the others still later than the oldest of them (none, unless the folder leaves no room). */
+function writeRecent(home, cwd, now = Date.now()) {
+  const ids = RECENT.map((r) => r.id);
+  const dir = projectDir(home, cwd);
+  const others = [];
+  if (fs.existsSync(dir)) {
+    for (const n of fs.readdirSync(dir)) {
+      if (!n.endsWith('.jsonl') || ids.includes(n.slice(0, -6))) continue;
+      const file = path.join(dir, n);
+      const st = fs.statSync(file);
+      if (!st.isFile()) continue;
+      const at = st.mtimeMs > now - 3600000 ? Math.max(st.mtimeMs, newestRecordAt(file)) : st.mtimeMs;
+      others.push({ id: n.slice(0, -6), at });
+    }
+  }
+  const latest = others.reduce((m, x) => Math.max(m, x.at), 0);
+  const newest = now - 2000;
+  const room = newest - latest - 2000;
+  const apart = Math.max(RECENT_LEAST, Math.min(RECENT_APART, Math.floor(room / Math.max(1, RECENT.length - 1))));
+  const at = RECENT.map((_, i) => newest - i * apart);
+  RECENT.forEach(({ id, words }, i) => {
+    write(home, cwd, id, chain(id, cwd, at[i] - 2000, [said(words), reply('Done: see the change in the diff.')], 1));
+  });
+  return { ids, at, apart, latest, later: others.filter((x) => x.at >= at[at.length - 1]).map((x) => x.id) };
+}
+
 /* Writes conversation `id` of folder `cwd` under `home`, its file dated by its last record; returns its path. */
 function write(home, cwd, id, records) {
   const dir = projectDir(home, cwd);
@@ -255,4 +319,4 @@ function shapeOf(file) {
   return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION, RECENT, RECENT_APART, writeRecent };

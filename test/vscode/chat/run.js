@@ -84,7 +84,12 @@
  * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
- * A new conversation's page keeps what it kept for it across the first reload, its tab opened again under its title (lib/views-first-reload.js).
+ * A new conversation's page keeps what it kept for it across the first reload, its tab put under its title before its page is made (lib/views-first-reload.js).
+ * An OpenCode, a Claude Code and a Codex conversation's tabs, in front of two groups and behind, are put under their
+ * titles before their pages are made on the first reload, each page made once, never two tabs of a title, each group
+ * as it was; on the second the titles show from the first read (lib/reload-page-once.js).
+ * A conversation picked in the Recent sessions of a new conversation's page opens in that tab, on each agent's page
+ * (lib/recent-in-tab.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -319,6 +324,10 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
+    /* The context meter on every page, Codex pages too, which have none in a new setup as Codex's own page has none
+       (src/host/codex-settings-panel.js codexContextMeter): the steps read the row under the box with its ring.
+       cx-scope looks at a Codex page with neither setting set. */
+    'agentTower.chat.contextMeter': true,
     ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));
@@ -4049,6 +4058,8 @@ async function main() {
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('views-first-reload')) await require('./lib/views-first-reload').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('reload-page-once')) await require('./lib/reload-page-once').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, user: p.user, out: OUT });
+    if (!real && step('recent-in-tab')) await require('./lib/recent-in-tab').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5504,6 +5515,13 @@ async function main() {
        taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
     if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The cards and dialogs of a Codex conversation's page as Codex's own page has them: a question with no countdown
+       Codex did not give, answered with its first answer by Enter from the empty message box or from its first answer,
+       which takes the focus when the keyboard is in no field; the Review hooks dialog closed by Esc; Shift+Tab's Full
+       access asked in the page's own dialog; /status as a card over the message box, counting the last call's whole
+       context; no stray dialog with the approval menu open; a subagent's request in Codex's words; a file's name whole
+       before a long folder; the plan card's box cut with an ellipsis (lib/cx-cards.js). */
+    if (!real && step('cx-cards')) await require('./lib/cx-cards').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
        says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
     if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
@@ -5537,6 +5555,10 @@ async function main() {
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A new Codex conversation's model pill for a model Codex does not list, its effort, and its first message held back
+       while Codex has not answered the reads of the folder's settings; the chat sidebar's home page's model button for
+       such a model (lib/cx-modelstart.js). */
+    if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
        step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
        whole from the root on the file's name's line or the next (lib/opencode-whole-folder.js); the new text of an
@@ -5776,6 +5798,16 @@ async function main() {
        page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
        stand-in claude program (lib/claude-web-search.js). */
     if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a Claude Code WebSearch call's row takes from the program beside its result's words, as the panel draws it: a
+       result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a plugin
+       rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in claude
+       program (lib/claude-web-search-marks.js). */
+    if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
+       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
+       selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
+    if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
          Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in
@@ -6012,6 +6044,9 @@ async function main() {
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
     if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
+    /* The same, a click, a key or a turn done on both pages, for what a picture of a state alone cannot show
+       (lib/cc-probe.js). */
+    if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

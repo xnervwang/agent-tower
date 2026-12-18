@@ -130,9 +130,9 @@ module.exports = async ({ eq, tmp, root }) => {
     rec({ parentUuid: ID(6), type: 'system', subtype: 'compact_boundary', uuid: ID(7), timestamp: iso(65), content: 'Conversation compacted', compactMetadata: { trigger: 'auto', preTokens: 1000, postTokens: 100 } }),
     rec({ parentUuid: ID(7), type: 'user', uuid: ID(8), timestamp: iso(66), isCompactSummary: true, message: { role: 'user', content: 'Summary of the work so far.' } }),
   ].join(''));
-  /* A short transcript opens whole, its compaction in it, as Claude Code's panel opens one. */
+  /* A short transcript is replayed in full, compaction included, as Claude Code's panel shows it. */
   const replayed = await historyOf(file);
-  eq(replayed.some((e) => e.type === 'earlierHistory'), false, 'replayed, the short conversation opens whole');
+  eq(replayed.some((e) => e.type === 'earlierHistory'), false, 'the short conversation is replayed without an earlier-history marker');
   eq(shown(replayed).map((e) => [e.type, e.delta, e.at]), [['reasoning', 'Read the file first.', at(24)], ['text', 'Let me look.', at(26)], ['text', 'It says hello.', at(33)]],
     'replayed, each text and reasoning event carries the time of its record');
   /* The reply each run of events is of, a run of deltas as one. */

@@ -198,7 +198,7 @@ test('chat.js folds a shell call\'s command on a Claude Code or OpenCode page af
   assert.match(PAGE, /api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: part === 'input' && CFD && CFD\.folds\(entry\) \? 'command' : part \}\);/);
 });
 
-test('the host opens a shell call\'s command alone, titled command', async () => {
+test('the host opens a shell call\'s command alone, in a tab labelled Command', async () => {
   assert.equal(commandOfInput(JSON.stringify({ command: LONG, description: 'Print seven long lines' })), LONG);
   assert.deepEqual([commandOfInput('{"path": "a"}'), commandOfInput('not json'), commandOfInput(undefined)], ['', '', '']);
   assert.match(HOST, /if \(msg\.part === 'command'\) \{\n\s*const command = item \? commandOfInput\(item\.input\) : '';/);
@@ -224,7 +224,7 @@ test('the host opens a shell call\'s command alone, titled command', async () =>
     const id = chat.state.items.find((i) => i.kind === 'tool' && i.name === 'Bash').id;
     panel.fromPage({ type: 'openToolPart', itemId: id, part: 'command' });
     const doc = await opened;
-    assert.match(doc.uri.path, /^\/command \([a-z0-9]+\)$/, 'titled command, as the Claude Code panel names it');
+    assert.match(doc.uri.path, /^\/[a-z0-9]+\/Command $/, 'labelled Command alone, as the Claude Code panel\'s new look labels a folded command');
     assert.equal(doc.languageId, 'claude-wrapped-text', 'in Plain Text (wrapped)');
     assert.equal(vscode.rec.providers.get('agent-tower-content').provideTextDocumentContent(doc.uri), LONG, 'the command alone, not the call\'s input');
   } finally { chat.dispose(); }

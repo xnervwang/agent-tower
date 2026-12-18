@@ -6,12 +6,13 @@
 /*
  * The channel button under the message box of a Codex conversation that stays open while
  * agentTower.chat.codex.channels changes, for test/vscode/chat/run.js, on the stand-in app-server
- * (test/fake-codex-app-server.js). Work and Other start the stand-in, each with a log of its own. A conversation opened
- * while Work is the only channel answers a message, with no channel button; then, without the conversation's tab being
- * closed or the window reloaded:
- *   Work, Other   the button comes up, reading Work, with Work and Other in its list; Work's app-server goes on, and
- *                 none is started for Other
- *   Work          the button goes; the next message is answered by Work's app-server, the one started first
+ * (test/fake-codex-app-server.js). Work and Other start the stand-in, each with a log of its own and a log of which of
+ * its processes was asked what (test/fake-codex/process-log.js): the window may start an app-server of the first
+ * channel of its own besides the conversation's (the work plan's pass), so the conversation's is told by the process
+ * that answered its first message. A conversation opened while Work is the only channel answers a message, with no
+ * channel button; then, without the conversation's tab being closed or the window reloaded:
+ *   Work, Other   the button comes up, reading Work, with Work and Other in its list, and none is started for Other
+ *   Work          the button goes; the next message is answered by the process of Work's that answered the first
  * The channel setting is put back as it was, and the tab closes.
  */
 const fs = require('fs');
@@ -20,6 +21,7 @@ const { readJsonLines } = require('../../../lib/jsonl');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const PROCESS_LOG = path.join(ROOT, 'test', 'fake-codex', 'process-log.js');
 const FIRST = 'Check the channel button';
 const LAST = 'And once more';
 /* What the stand-in answers a message with. */
@@ -50,9 +52,15 @@ async function run(t) {
   const home = path.join(work, 'codex-home');
   fs.mkdirSync(home, { recursive: true });
   const logs = { Work: path.join(work, 'work.jsonl'), Other: path.join(work, 'other.jsonl') };
+  const procs = { Work: path.join(work, 'work-processes.jsonl'), Other: path.join(work, 'other-processes.jsonl') };
   const sent = (name, method) => { try { return readJsonLines(logs[name]).filter((r) => r.method === method).map((r) => r.params || {}); } catch (_) { return []; } };
   const textOf = (p) => ((p.input || []).find((c) => c && c.type === 'text') || {}).text || '';
-  const channel = (name) => ({ name, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: logs[name] } });
+  /* The process of channel `name`'s stand-in that was sent the message `text`, 0 for none; and the processes asked
+     anything at all. */
+  const answeredBy = (name, text) => { try { return (readJsonLines(procs[name]).find((r) => r.method === 'turn/start' && r.text === text) || {}).pid || 0; } catch (_) { return 0; } };
+  const asked = (name) => { try { return [...new Set(readJsonLines(procs[name]).map((r) => r.pid))]; } catch (_) { return []; } };
+  const channel = (name) => ({ name, program: process.execPath, args: [FAKE],
+    env: { CODEX_HOME: home, FAKE_CODEX_LOG: logs[name], FAKE_CODEX_EXTRA: PROCESS_LOG, FAKE_CODEX_PROCESS_LOG: procs[name] } });
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   let id = '';
   let waited = '';
@@ -76,15 +84,14 @@ async function run(t) {
       'the message goes to the app-server of the Work channel, which answers it, and with one channel the page has no channel button',
       { page: first || (chat && await chat.evaluate(readChannel, REPLY)), turns: sent('Work', 'turn/start').map(textOf) })) return;
     id = first.conversation;
-    const started = sent('Work', 'initialize').length;
+    const conversationPid = answeredBy('Work', FIRST);
 
     // CO2. A second channel added: the button comes up on Work, and Work's app-server goes on.
     await setting('agentTower.chat.codex.channels', [channel('Work'), channel('Other')]);
     const two = await until(async () => { const r = await chat.evaluate(readChannel, REPLY); return r.shown ? r : null; }, 15000);
-    check(!!two && two.value === 'Work' && two.reads === 'Work' && JSON.stringify(two.names) === '["Work","Other"]' && two.width > 0
-      && sent('Work', 'initialize').length === started && !sent('Other', 'initialize').length,
-    'with Other added after Work, the open conversation\'s channel button comes up reading Work, with Work and Other in its list; Work\'s app-server goes on and none is started for Other',
-    { page: two || await chat.evaluate(readChannel, REPLY), starts: { work: sent('Work', 'initialize').length, before: started, other: sent('Other', 'initialize').length } });
+    check(!!two && two.value === 'Work' && two.reads === 'Work' && JSON.stringify(two.names) === '["Work","Other"]' && two.width > 0 && !asked('Other').length,
+    'with Other added after Work, the open conversation\'s channel button comes up reading Work, with Work and Other in its list, and no app-server is started for Other',
+    { page: two || await chat.evaluate(readChannel, REPLY), other: asked('Other') });
     await page.mouse.move(2, 450);
     await shot('cx-channel-options-01-two', { features: ['cx-channel-options'], part: EDITOR,
       expect: `A Codex chat tab with the message "${FIRST}" in its bubble and Codex's answer "${REPLY}" under it. In the row under the message box, a channel button: a plug icon followed by "Work". No sign-in page and no red error card anywhere on the page.` });
@@ -96,9 +103,10 @@ async function run(t) {
     await chat.fill('#input', LAST);
     await chat.press('#input', 'Enter');
     const last = await until(async () => { const r = await chat.evaluate(readChannel, REPLY); return r.idle && r.answers >= 2 ? r : null; }, 30000);
-    check(!!last && !last.shown && sent('Work', 'turn/start').map(textOf).includes(LAST) && sent('Work', 'initialize').length === started && !sent('Other', 'turn/start').length,
+    check(!!last && !last.shown && conversationPid > 0 && answeredBy('Work', LAST) === conversationPid && !asked('Other').length,
       'the next message is answered by the app-server Work started first, none going to Other, and still no channel button',
-      { page: last || await chat.evaluate(readChannel, REPLY), turns: sent('Work', 'turn/start').map(textOf), starts: sent('Work', 'initialize').length, before: started });
+      { page: last || await chat.evaluate(readChannel, REPLY), turns: sent('Work', 'turn/start').map(textOf), first: conversationPid, last: answeredBy('Work', LAST),
+        workProcesses: asked('Work'), other: asked('Other') });
   } finally {
     const ids = [id, waited].filter(Boolean);
     if (ids.length) {

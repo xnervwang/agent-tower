@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A Claude Code conversation's agent map in a Claude Code page's words: the pill red with "N agents
+ * The agent map of a Claude Code conversation, worded as on a Claude Code page: the pill red with "N agents
  * failed" once a subagent failed since your last message; a background subagent's line on its call; the section notes;
- * the detached and claude -p cards; a card's hover text with its title in full; a subagent's details with its whole title.
+ * the detached and claude -p cards; the full title in a card's hover text and in a subagent's details.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -2,8 +2,8 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Codex page's `$` list, "+" menu, what the Status dialog adds to a Claude Code page's dialog, and Share feedback
-   dialog (codex-composer.js), in chat.css's colours and sizes. */
+/* A Codex page's `$` list, "+" menu, /status card and Share feedback dialog (codex-composer.js), in chat.css's
+   colours and sizes. */
 
 /* A skill's row: its name, its one line, and where it comes from at the right, as Codex's `$` list has them. */
 .menu-item.skill .menu-name {
@@ -27,7 +27,72 @@
   opacity: 0.85;
 }
 
-/* A button of words alone: Try again in the `$` list, +N in the Status dialog. */
+/* The /status card, over the message box as Codex draws it: Status with Close at its right, then its rows in the
+   editor's font, each label in the quiet colour and its value at the right of the widest label. */
+.cx-status {
+  margin-bottom: 8px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--at-float-border, var(--rule));
+  border-radius: 8px;
+  background: var(--at-raised, var(--vscode-editorWidget-background, var(--vscode-input-background)));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.cx-status-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.cx-status-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.6;
+}
+.cx-status-label {
+  color: var(--muted);
+}
+.cx-status-value {
+  overflow-wrap: anywhere;
+}
+.cx-status-value.warn {
+  color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
+}
+.cx-status-section {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-status-error {
+  color: var(--vscode-errorForeground);
+}
+/* In a narrow card each label goes over its value, as Codex's card lays its rows out one under the other. */
+@container (max-width: 300px) {
+  .cx-status-rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .cx-status-value + .cx-status-label {
+    margin-top: 4px;
+  }
+}
+.cx-status {
+  container-type: inline-size;
+}
+/* A button of words alone: Try again in the `$` list, Close and +N on the /status card. */
 .cx-text-btn {
   padding: 2px 4px;
   border: none;
@@ -41,8 +106,7 @@
   color: var(--vscode-foreground);
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }
-/* The Status dialog's values (its frame, sections and rows are a Claude Code page's, claude-extras.css): a share left
-   with Codex's bar before its words and when it resets after them. */
+/* A value on the /status card: a share left with Codex's bar before its words and when it resets after them. */
 .cx-status-value {
   display: flex;
   align-items: center;
@@ -1914,4 +1978,27 @@ body[data-agent="Codex"] #tools .model-pill #model {
   padding: 0 6px;
   line-height: 26px;
   border-radius: 6px;
+}
+/* The model button's keyboard focus ring, 2px as Codex's own, inside the button: the pill around it hides what is
+   drawn outside it (chat.css #tools .model-pill), which left the ring every button has 1px outside it unseen. */
+body[data-agent="Codex"] #tools .model-pill #model:focus-visible {
+  outline: 2px solid var(--at-theme-accent, var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+
+/* The slash menu as wide as the message box, as Codex's own command list is: the 44em that every agent's page keeps it
+   to (chat.css #menu[data-kind="slash"]) left it short of the box's right edge on a wide page. */
+body[data-agent="Codex"] #menu[data-kind="slash"] {
+  max-width: 100%;
+}
+/* While a new conversation's page holds its first message back (codex-composer.js setHold), the send button is Codex's
+   spinner in place of its arrow, and takes no click as a send of its own: what is sent then waits in the box. */
+body[data-agent="Codex"] #send[data-cx-reading] {
+  cursor: default;
+}
+body[data-agent="Codex"] #send[data-cx-reading] > :not(.cx-send-reading) {
+  display: none;
+}
+body[data-agent="Codex"] #send > .cx-send-reading {
+  font-size: 14px;
 }

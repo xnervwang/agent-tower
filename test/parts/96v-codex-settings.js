@@ -104,6 +104,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       [['5 hour limit', 42, 58, 1797200000000, ''], ['Weekly limit', 7, 93, 1797700000000, '']],
       { used: 100000, window: 400000, percentLeft: 75 }, ['c1'], '', null],
     'each window of the main limit has the share left and when it resets, with the context left and the subagents; another limit not named for the model is left out, and nothing is near its end');
+    eq([{ inputTokens: 5200, outputTokens: 160, totalTokens: 5360 }, { inputTokens: 5200, totalTokens: 900000 }].map((last) => account.statusOf({ state, usage: { last, window: 400000 } }).context),
+      [{ used: 5360, window: 400000, percentLeft: 99 }, { used: 400000, window: 400000, percentLeft: 0 }],
+      'the context in use is the last call\'s whole count, what went in and came out, as Codex\'s /status counts it, and no more than the window');
     eq(['GPT.Spark', 'gpt spark', 'gpt-x', ''].map((model) => account.statusOf({ state, model }).limits.map((l) => `${l.label} ${l.section}`)),
       [['5 hour limit ', 'Weekly limit ', '2 days usage limit gpt-spark limit:'], ['5 hour limit ', 'Weekly limit ', '2 days usage limit gpt-spark limit:'],
         ['5 hour limit ', 'Weekly limit ', ], ['5 hour limit ', 'Weekly limit ']],
@@ -168,7 +171,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       const si = typeof engine.statusInfo === 'function' ? await engine.statusInfo(conv.id) : { limits: [] };
       eq([si.sessionId, si.threadIds, si.context, si.limits.map((l) => `${l.label} ${l.remainingPercent}% left`)],
-        [conv.id, [child], { used: 120, window: 400000, percentLeft: 100 }, ['5 hour limit 58% left', 'Weekly limit 93% left']],
+        [conv.id, [child], { used: 150, window: 400000, percentLeft: 100 }, ['5 hour limit 58% left', 'Weekly limit 93% left']],
         '/status has the conversation, its subagents, the context left and each window of the main limit with the share left');
     } finally { await engine.dispose(); }
     const again = engineWith({ FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(chatgpt), FAKE_CODEX_RESUME_USAGE: '1' });

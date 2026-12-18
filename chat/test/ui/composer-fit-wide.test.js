@@ -134,15 +134,15 @@ test('the script fits a wider box\'s row from stage 0 each time, but on a Codex 
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });
 
-test('a fitting for the same width and parts keeps the fit of the two that takes more off the row, so that words changing back move nothing', () => {
-  /* Stage 2, the narrow box's lines, takes more than any squeezing; more squeezes more than fewer; stage 1 more than 0. */
+test('for the same width and parts the tighter of two fits is kept, so that text changing back does not move the row', () => {
+  /* Tighter, in order: stage 2 (the narrow box's lines) over any squeezing, more squeezed parts over fewer, stage 1 over 0. */
   assert.equal(F.tighter({ stage: 2, squeeze: [] }, { stage: 1, squeeze: ['clock', 'agents'] }), true);
   assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: [] }), true);
   assert.equal(F.tighter({ stage: 1, squeeze: [] }, { stage: 0, squeeze: [] }), true);
   assert.equal(F.tighter({ stage: 0, squeeze: [] }, { stage: 1, squeeze: [] }), false, 'a looser fit is not kept');
-  assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: ['clock'] }), false, 'nor the same one');
-  assert.equal(F.tighter(null, { stage: 0, squeeze: [] }), false, 'nor none');
-  /* Kept for the box's width, the parts the row shows and the cache's state; the narrow box forgets it. */
+  assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: ['clock'] }), false, 'nor an equal fit');
+  assert.equal(F.tighter(null, { stage: 0, squeeze: [] }), false, 'nor a missing fit');
+  /* The fit is cached by the box's width, the parts the row shows and the cache's state; the narrow box clears it. */
   assert.match(SCRIPT, /const parts = \[\.\.\.tools\.children\]\.filter\(shown\)\.map\(\(e\) => e\.id \|\| e\.classList\[0\] \|\| e\.tagName\);/);
   assert.match(SCRIPT, /return `\$\{parts\.join\(','\)\}\|\$\{cache \? cache\.dataset\.cacheWindow \|\| '' : ''\}`;/);
   assert.match(SCRIPT, /const rowKey = \(\) => `\$\{composer\.clientWidth\}\|\$\{partsKey\(\)\}`;/);

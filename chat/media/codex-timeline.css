@@ -1134,10 +1134,11 @@ body.cx-tl #log .tool.tl.other.cx-divider::after {
 }
 /* While Implement this plan? asks about it (chat.js marks it data-asked), its row has the blue ringed dot of a row that
    waits for your answer, as the Claude Code panel's new look draws the plan's row while it asks Accept this plan?: the
-   same ring as chat.css gives such a row. Not by .tool.asking, which hides the row's plan link. */
+   same ring as chat.css gives such a row, in the theme's own focus colour (--at-theme-focus) rather than the page's
+   green. Not by .tool.asking, which hides the row's plan link. */
 body.cx-tl #log .tool.plan-row[data-asked]::before {
-  background: var(--vscode-focusBorder);
-  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+  background: var(--at-theme-focus, var(--vscode-focusBorder));
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--at-theme-focus, var(--vscode-focusBorder));
 }
 
 /* Implement this plan?, as the Claude Code panel's new look asks about a plan: the question in bold with a close
@@ -1201,6 +1202,21 @@ body.cx-tl #implementAsk:not([hidden]) {
   content: attr(data-key);
   min-width: 1em;
   opacity: 0.7;
+}
+/* The box to say what to do instead takes what room its row has left, its words cut with an ellipsis where that is
+   too narrow for them, as Codex's are, rather than cut off at its edge. */
+.cx-impl-no {
+  min-width: 0;
+}
+.cx-impl-no > .cx-impl-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cx-impl-no > .cx-impl-words::placeholder {
+  text-overflow: ellipsis;
 }
 /* A code review's prompt, drawn as the message of yours the review answers is (codex-timeline.js paintReview), in place
    of the review's line, with that message's look and room around it; the rows of the review's work its Worked line
@@ -1601,6 +1617,11 @@ body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   overflow: hidden;
   overflow-wrap: normal;
   text-overflow: ellipsis;
+}
+/* A file's row keeps the file's name whole before its folder, as Codex's row names the file: where the row is too
+   narrow for both, the folder gives up its room first, down to nothing, and only then is the name cut. */
+body.cx-tl #log .tool-head > .tool-dir:not([hidden]) {
+  flex-shrink: 100000;
 }
 body.cx-tl #log .tool-head > .tool-act.tool-copy:not([hidden]) {
   order: 4;

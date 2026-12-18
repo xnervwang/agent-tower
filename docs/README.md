@@ -23,7 +23,7 @@
 - [Plan bar](plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands
 - [Notifications and the status bar](notifications.md): when Agent Tower tells you a conversation needs you
-- [Messages between conversations](messages.md): how a message arrives, who can be messaged, and the limit on messages in a row
+- [Messages between conversations](messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](supervisor.md): letting one conversation look after others
 - [Skill search](skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](request-limit.md): why a webview tab can stay blank, and the fix

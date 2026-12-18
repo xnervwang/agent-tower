@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Where each of Agent Tower's settings can be set, as its scope in package.json says and VS Code applies it, for the
- * settings-scope step of test/vscode/ui.js: an application setting only in the user settings, a machine one in the user
- * settings or the remote machine's, a window one also in a workspace's. Each setting is listed here on purpose, so that
- * a scope changed in package.json without changing this list fails the step: the list is what was decided for each
- * (whether it follows the extension it replaces, and why), and a change of it is a change of that decision.
+ * Where each of Agent Tower's settings can be set, according to its scope in package.json as VS Code enforces it, for
+ * the settings-scope step of test/vscode/ui.js: an application setting only in the user settings, a machine one in the
+ * user settings or the remote machine's, a window one in those or in a workspace's. Each setting is listed here on
+ * purpose, so that a scope changed in package.json without changing this list fails the step: the list records what was
+ * decided for each (whether it follows the extension it replaces, and why).
  */
 const APPLICATION = Object.freeze([
   'agentTower.tokenMode',
@@ -72,7 +72,7 @@ const WINDOW = Object.freeze([
   'agentTower.sessions.recentlyClosed',
   'agentTower.sessions.hideBackground',
   'agentTower.temporaryConversations.deleteAfterMinutes',
-  'agentTower.messages.maxInARow',
+  'agentTower.messages.maxPerTenMinutes',
   'agentTower.chat.model',
   'agentTower.chat.autosave',
   'agentTower.chat.hideOnboarding',

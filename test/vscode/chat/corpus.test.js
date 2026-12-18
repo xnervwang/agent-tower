@@ -3,7 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* test/vscode/lib/corpus.js: a conversation corpus copied into a run's home folder and moved to its path. */
+/* test/vscode/lib/corpus.js: a conversation corpus copied into a run's home folder, its paths rewritten for the new
+   place. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -40,7 +41,7 @@ test('given() takes --corpus out of the arguments before AGENT_TOWER_TEST_CORPUS
   assert.throws(() => corpus.given(['--corpus'], {}), /needs a folder/);
 });
 
-test('install() copies the corpus, leaves its folder as it was, and moves every path to the new home', () => {
+test('install() copies the corpus to the new home, leaves the original folder unchanged and rewrites every path', () => {
   const root = tmp();
   const dir = path.join(root, 'corpus'), home = path.join(root, 'run', 'home');
   const from = '/home/somebody/corpus-home';
@@ -53,7 +54,7 @@ test('install() copies the corpus, leaves its folder as it was, and moves every 
   assert.deepStrictEqual(c.folders[0], moved);
   assert.ok(fs.existsSync(moved));
   const proj = path.join(home, '.claude', 'projects', corpus.projectName(moved));
-  assert.ok(fs.existsSync(path.join(proj, 's1.jsonl')), 'the project folder is named after the moved folder');
+  assert.ok(fs.existsSync(path.join(proj, 's1.jsonl')), 'the project folder\'s name follows the new folder path');
   assert.ok(!fs.existsSync(path.join(home, '.claude', 'projects', corpus.projectName(cwd))));
   const line = JSON.parse(fs.readFileSync(path.join(proj, 's1.jsonl'), 'utf8'));
   assert.strictEqual(line.cwd, moved);
@@ -67,7 +68,7 @@ test('install() copies the corpus, leaves its folder as it was, and moves every 
   assert.match(corpus.said(dir, c), /1 claude, 1 codex, 0 opencode, seed 7/);
 });
 
-test('install() refuses a home that overlaps the corpus or is not empty, and a manifest of another format', () => {
+test('install() refuses a home that overlaps the corpus or is not empty, and refuses a manifest of another format', () => {
   const root = tmp();
   const dir = path.join(root, 'corpus');
   make(dir, '/h');
@@ -80,7 +81,7 @@ test('install() refuses a home that overlaps the corpus or is not empty, and a m
   assert.throws(() => corpus.install(dir, path.join(root, 'h2')), /format 2/);
 });
 
-test('a folder without a manifest is copied as a home folder as it is', () => {
+test('a folder without a manifest is copied unchanged as a home folder', () => {
   const root = tmp();
   const dir = path.join(root, 'plain');
   fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });

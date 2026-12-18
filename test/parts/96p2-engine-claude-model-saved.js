@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Where a model picked in a Claude Code conversation goes (src/engines/claude/index.js setModel, choices.js
- * userSetting): kept for the conversation by default, its settings left as they are; with picks not kept per
- * conversation, saved as Claude Code's own panel saves one, in the user settings' `model`, Default taking the key out and
- * a pick the program refuses saving nothing. The settings file is saved as that panel saves it: a link stays a link and
+ * userSetting): kept for the conversation by default, in the engine's folder for the machine (ctx.dataDir) and not the
+ * window's storage folder, its settings left as they are; with picks not kept per conversation, saved as Claude Code's
+ * own panel saves one, in the user settings' `model`, Default taking the key out and a pick the program refuses saving
+ * nothing. The settings file is saved as that panel saves it: a link stays a link and
  * its target is written, the file keeps its permission bits, a byte order mark is read past, and a file that is not a
  * JSON object is left alone. And the model the conversation's list checks (modelSelection): the one picked, else the one
  * the settings name, else Default, which a conversation with neither checks while it runs the model the program picks.
@@ -103,12 +104,15 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   if (links) { fs.chmodSync(target, 0o600); fs.symlinkSync(target, path.join(config, 'settings.json')); }
   const settingsFile = path.join(config, 'settings.json');
   const cwd = tmp('saved-cwd');
+  /* The window's storage folder and the engine's folder for the machine apart, as a window gives them (chat/index.js). */
   const storageDir = tmp('saved-storage');
+  const dataDir = path.join(tmp('saved-data'), 'engines', 'claude');
   const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Fake' } };
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
-  const engine = createEngine({ env, storageDir, channels: () => [chan], log: () => {} });
-  const kept = (id) => { try { return (read(path.join(storageDir, 'claude-choices.json'))[id] || {}).model; } catch (_) { return undefined; } };
+  const engine = createEngine({ env, storageDir, dataDir, channels: () => [chan], log: () => {} });
+  const keptIn = (dir, id) => { try { return (read(path.join(dir, 'claude-choices.json'))[id] || {}).model; } catch (_) { return undefined; } };
+  const kept = (id) => keptIn(dataDir, id);
   const saved = () => { const d = read(settingsFile); return 'model' in d ? d.model : '(none)'; };
   const linkKept = () => !links || (fs.lstatSync(settingsFile).isSymbolicLink() && modeOf(target) === '600');
   try {
@@ -117,8 +121,8 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
       'before its program starts, the model a conversation\'s list checks is the one the user settings name, a field the conversation host passes on');
     await withTimeout(c.send('hi'), 20000, 'the first message');
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the pick');
-    eq([c.getModel(), c.modelSelection(), kept(c.id), saved()], ['claude/claude-fake-2', 'claude/claude-fake-2', 'claude-fake-2', 'claude-fake-1'],
-      'by default a pick is kept for its conversation, which its list then checks, and the user settings keep the model they name');
+    eq([c.getModel(), c.modelSelection(), kept(c.id), keptIn(storageDir, c.id), saved()], ['claude/claude-fake-2', 'claude/claude-fake-2', 'claude-fake-2', undefined, 'claude-fake-1'],
+      'by default a pick is kept for its conversation, in the engine\'s folder for the machine and not the window\'s storage folder, which its list then checks, and the user settings keep the model they name');
     await engine.setRemember({ model: false });
     await withTimeout(c.setModel('claude/default'), 20000, 'Default');
     eq([saved(), linkKept()], ['(none)', true], 'with picks not kept per conversation, Default takes `model` out of the user settings, the link and its bits kept');
