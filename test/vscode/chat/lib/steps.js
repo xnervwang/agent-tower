@@ -115,6 +115,7 @@ const NEEDS = {
   'claude-signin-look': [],
   walkthrough: [],
   'old-settings': [],
+  'official-move': [],
   'shared-page': [],
   'timeline-rows': [],
   'page-files': [],

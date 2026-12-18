@@ -487,11 +487,11 @@ Agent Tower draws the chat page itself and leaves the Codex extension's files un
 
 ### Conversations open in Codex's page
 
-The first time Agent Tower starts in a window where VS Code has reopened conversations in Codex's own page or in Claude Code's panel, it asks whether you want to move them. The prompt shows how many conversations are open and how many are running a turn. Agent Tower asks once per workspace and moves conversations only if you agree.
-
-For one Codex conversation, the prompt reads: `"<title>" is open in Codex's page, where Agent Tower cannot continue it. Move it to Agent Tower's chat page?` If a turn is running, the prompt adds: `Moving it stops the turn it is running.`
+Agent Tower offers to move the conversations VS Code reopened in Codex's page to Agent Tower's chat page. For one Codex conversation, the prompt reads: `"<title>" is open in Codex's page, where Agent Tower cannot continue it. Move it to Agent Tower's chat page?` If a turn is running, the prompt adds: `Moving it stops the turn it is running.`
 
 Choose **Move to Agent Tower** to close those tabs and open the same conversations on the chat page. Codex releases each conversation about a minute after its tab closes. The chat page then opens it in the same editor group.
+
+See [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions) for when Agent Tower asks and how to move open conversations from the Command Palette.
 
 ### Settings from Codex Plus
 
