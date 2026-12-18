@@ -82,8 +82,8 @@ async function run(t) {
     // Up after a message sent in another chat.
     const box = chat.f.locator('[contenteditable="true"], textarea').first();
     await box.click({ timeout: 10000 }).catch(() => {});
-    await chat.f.keyboard.type(PROBE).catch(() => {});
-    await chat.f.keyboard.press('Enter').catch(() => {});
+    await v.page.keyboard.type(PROBE).catch(() => {});
+    await v.page.keyboard.press('Enter').catch(() => {});
     await sleep(3000);
     await keep('02-sent');
     await newChat();
@@ -91,7 +91,7 @@ async function run(t) {
     if (fresh) {
       const b2 = fresh.f.locator('[contenteditable="true"], textarea').first();
       await b2.click({ timeout: 10000 }).catch(() => {});
-      await fresh.f.keyboard.press('ArrowUp').catch(() => {});
+      await v.page.keyboard.press('ArrowUp').catch(() => {});
       await sleep(800);
     }
     const up = await keep('03-up-in-another-chat', { probe: PROBE });
@@ -123,10 +123,10 @@ async function run(t) {
       const into = (await frames()).filter((x) => COMPOSER.test(x.r.text)).pop();
       if (into) {
         await into.f.locator('[contenteditable="true"], textarea').first().click({ timeout: 10000 }).catch(() => {});
-        await into.f.keyboard.type('/settings').catch(() => {});
+        await v.page.keyboard.type('/settings').catch(() => {});
         await sleep(800);
         await keep('07a-slash-settings');
-        await into.f.keyboard.press('Enter').catch(() => {});
+        await v.page.keyboard.press('Enter').catch(() => {});
       }
       settings = await until(async () => (await frames()).find((x) => /Follow-up|Review delivery|Speed/.test(x.r.text)) || null, 20000);
     }
