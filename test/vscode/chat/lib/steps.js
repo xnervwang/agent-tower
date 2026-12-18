@@ -476,6 +476,7 @@ const NEEDS = {
   'claude-durable-reload': [],
   'claude-focus-text': [],
   'claude-midturn-messages': [],
+  'claude-wake-line': [],
   'claude-usage-fresh': [],
   'claude-menu-rows': [],
   'cx-cx101shared4': [],

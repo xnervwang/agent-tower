@@ -560,12 +560,13 @@
   }
 
   /* The ids Focus view hides: the tool calls with their output, the thoughts and the other rows of the agent's work. It
-     keeps your messages, every text, the notices sent into the conversation, the figures, compaction lines, error
-     notices, the permission requests and questions still waiting (among them the questions an agent left in its
-     reply), and a plan Codex proposes, as the Claude Code panel keeps each text of the model's in view, those between
-     two calls too. A text Codex marks as its
-     narration between calls (phase 'commentary') folds away with the calls, as Codex's own page folds it into the
-     turn's work, but for the last one of a turn that has no other text. */
+     keeps your messages (not those another conversation or a subagent sent), every text, the notices sent into the
+     conversation, the figures, compaction lines, error notices, the permission requests and questions still waiting
+     (among them the questions an agent left in its reply), and a plan Codex proposes, as the Claude Code panel keeps
+     each text of the model's in view, those between two calls too. A text Codex marks as its narration between calls
+     (phase 'commentary') folds away with the calls, as Codex's own page folds it into the turn's work, but for the last
+     one of a turn that has no other text. */
+  const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   function focusHidden(items) {
     const narration = new Map();
     const answered = new Set();
@@ -578,7 +579,11 @@
     const kept = new Set([...narration].filter(([turn]) => !answered.has(turn)).map(([, id]) => id));
     const out = new Set();
     for (const it of items || []) {
-      if (!it || ['user', 'figures', 'compaction'].includes(it.kind)) continue;
+      if (!it || ['figures', 'compaction'].includes(it.kind)) continue;
+      /* A message another session or a subagent sent, which the program brings, folds away with the work, as the Claude
+         Code panel folds it into the turn's hidden steps; yours, those a supervisor passed on for you, the messages Agent
+         Tower passes on (a group chat's) and a scheduled wake-up's stay. */
+      if (it.kind === 'user' && !(it.sender && !it.supervisor && FROM_PROGRAM.has(it.origin))) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
       /* A turn's change card stays, as the plan does: it is what the turn did. */
       if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
@@ -6836,6 +6841,15 @@
     } else if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
     entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
   }
+  /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
+     folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole
+     message shows, never folded under Show more. */
+  const LM = window.LineMsg || null;
+  function paintLineMsg(entry, item) {
+    if (!LM) return;
+    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '' })) entry.unfolded = true;
+  }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
      those words on a line of their own above the prompt (chat.css .msg.user.fired). */
   function paintFired(entry, words) {
@@ -7805,7 +7819,10 @@
   }
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
-    for (const entry of userEntries) if (entry.wake) paintWakeup(entry, entry.item);
+    for (const entry of userEntries) {
+      if (entry.wake) paintWakeup(entry, entry.item);
+      if (entry.lineHead) paintLineMsg(entry, entry.item);
+    }
     paintSenders();
   }
 
@@ -8270,6 +8287,7 @@
         }
         entry.att.hidden = !atts.length;
         paintWakeup(entry, item);
+        paintLineMsg(entry, item);
         paintReview(entry, item);
         paintSentGoal(entry, item);
         if (CM) CM.userEntry(entry);

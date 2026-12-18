@@ -8632,6 +8632,71 @@ details.reasoning.aside > summary .label {
   border-radius: 6px;
   white-space: nowrap;
 }
+/* A message that is not your own words folded to one line (media/line-msg.js), as the Claude Code panel's new look
+   draws a message another conversation or a subagent sent: small words in the description colour in the middle of the
+   log, as the program's lines (.sys-line) are, no box, the icon, the time, who sent it and its first words cut at the
+   column's edge, then a chevron; a click shows the whole message under the line in a light well, as a notice's line
+   opens, with no time or sender line of its own and no Show more. */
+#log .msg.user.line-msg, #log .msg.user.peer.line-msg {
+  margin: 8px 0;
+  padding: 0 12px;
+}
+#log .msg.user.line-msg > .line-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 4px;
+}
+#log .msg.user.line-msg > .line-head:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+#log .msg.user.line-msg .line-icon, #log .msg.user.line-msg .line-chev {
+  flex: none;
+  font-size: 12px;
+}
+#log .msg.user.line-msg .line-time {
+  flex: none;
+}
+#log .msg.user.line-msg .line-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#log .msg.user.line-msg.line-open .line-chev {
+  transform: rotate(90deg);
+}
+#log .msg.user.line-msg:not(.line-open) > :not(.line-head) {
+  display: none !important;
+}
+#log .msg.user.line-msg > .peer-mark, #log .msg.user.line-msg > .meta, #log .msg.user.line-msg .user-box .meta,
+#log .msg.user.line-msg .wake-badge, #log .msg.user.line-msg .fold-more, #log .msg.user.line-msg .fold-less {
+  display: none !important;
+}
+#log .msg.user.line-msg .user-box {
+  margin: 4px 0 0;
+  text-align: left;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border: none;
+  border-radius: 6px;
+  color: var(--vscode-foreground);
+}
+body.vscode-high-contrast #log .msg.user.line-msg .user-box, body.vscode-high-contrast-light #log .msg.user.line-msg .user-box {
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log .msg.user.line-msg .fold-clip {
+  max-height: none !important;
+}
 /* Review mode under a message at its right, as Codex's page writes it there: small words in the description colour,
    no box, where a goal's Sent as goal is (.sent-goal). */
 .review-mark {

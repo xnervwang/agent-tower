@@ -340,6 +340,19 @@ function taskLineOf(task) {
   if (c[2] && task.status === 'failed') return { kind: 'Command', name: c[1], end: `Exit code ${c[2]}`, failed: true };
   return !c[2] && task.status === 'completed' ? { kind: 'Command', name: c[1], end: 'Finished', failed: false } : null;
 }
+/* The words of an event that came from outside the conversation, as `<channel source="…">…</channel>`: its source, a
+   colon and what it says, for each channel it names; the text as it is when it names none. */
+const CHANNEL = /<channel\b([^>]*)>([\s\S]*?)<\/channel>/g;
+function channelText(text) {
+  const t = String(text || '');
+  const parts = [];
+  for (const m of t.matchAll(CHANNEL)) {
+    const source = (/\bsource="([^"]*)"/.exec(m[1]) || [])[1] || '';
+    const body = m[2].trim();
+    parts.push(source ? `${source}: ${body}` : body);
+  }
+  return parts.length ? parts.join('\n\n') : t.trim();
+}
 /* A name on one line, at most 200 characters. */
 const nameOf = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 /* The sender of what a subagent of this conversation said: `kind` 'subagent', its title, and `toolId`, the call that
@@ -2322,9 +2335,11 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* An event from outside the conversation: its words fold under a line that says what it is. */
+  /* An event from outside the conversation: its words fold under a line that says what it is, a line of the program's,
+     without the <channel> tags it came in, its source in front of them. */
   if (ev.origin === 'event') {
-    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(text.trim()), origin: ev.origin });
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(channelText(text)), origin: ev.origin,
+      system: true, raw: clip(channelText(text)) });
     if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
     return placed(r, keptBy === 'user' ? 'user' : 'message');
   }
@@ -2342,7 +2357,11 @@ function originMessage(s, ev, at) {
   }
   const fromSession = typeof ev.fromSession === 'string' ? ev.fromSession.trim() : '';
   const peer = peerSender(text, from, fromSession);
-  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: peer.body, sender: peer.sender, ...messageId });
+  /* A supervisor's notice another conversation passed on is Agent Tower's notice, drawn as one, not as that
+     conversation's message. */
+  const told = noticeParts(peer.body);
+  if (told) return addAside(s, { label: told.label, text: clip(told.text), system: true, raw: clip(peer.body) }, at);
+  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: peer.body, sender: peer.sender, origin: ev.origin, ...messageId });
   if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
   return placed(r, keptBy === 'user' ? 'user' : 'message');
 }
@@ -2418,7 +2437,10 @@ function reduce(s, ev, now) {
       }
       const woke = WAKEUP_LINE.exec(text);
       const from = woke ? null : supervisorOf(text);
-      const peer = from || woke ? null : senderOf(text);
+      const enveloped = from || woke ? null : senderOf(text);
+      /* A supervisor's notice another conversation passed on is drawn as the notice, not as that conversation's message. */
+      const passed = enveloped && isNotice(enveloped.body) ? enveloped.body : '';
+      const peer = passed ? null : enveloped;
       const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: woke ? text.slice(woke[0].length) : from ? from.body : peer ? peer.body : text };
       if (woke) item.wakeup = true;
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
@@ -2445,14 +2467,14 @@ function reduce(s, ev, now) {
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
       const before = s.turn ? s.turnBy : s.loose ? s.loose.by : '';
       /* A wake-up's message is not the user's: the turn it starts ends without a chime unless the user also wrote in it. */
-      const by = (woke || peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
+      const by = (woke || peer || (!from && isNotice(passed || text))) && before !== 'user' ? 'message' : 'user';
       /* A message the user wrote, or a supervisor sent for them, answers the questions the agent left in its reply. */
-      if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at, !!reply);
+      if (!woke && !peer && (from || !isNotice(passed || text))) s = answerAsks(s, text, at, !!reply);
       /* A hand-off is a message of the conversation that handed it on; any other notice an extension sent is not the
          user's either, and the page draws it as a line of the program's (`system`, with the notice as `raw`). */
       const handed = !woke && !from && !peer ? handoffOf(text) : null;
       if (handed) { item.text = handed.body; item.sender = handed.sender; }
-      const notice = !woke && !from && !peer && !handed ? noticeParts(text) : null;
+      const notice = !woke && !from && !peer && !handed ? noticeParts(passed || text) : null;
       const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text), system: true, raw: clip(text),
         /* Codex's own page folds a notice to all of its lines. */
         ...(s.engine === 'codex' ? { line: clip(notice.line) } : {}) } : item;
