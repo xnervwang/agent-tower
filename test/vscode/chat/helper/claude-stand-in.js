@@ -42,7 +42,9 @@
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
  * to leave the request to the defaults, which it can also call (`defaults(request)` gives the response they would).
  * With a profile that exports `lifecycle: true`, the stand-in also reports what becomes of each message
- * (command_lifecycle) and can take a queued one back (cancel_async_message), as the program does.
+ * (command_lifecycle) and can take a queued one back (cancel_async_message), as the program does. A profile that
+ * exports `model()` names the model the program applies at that moment ('' for MODEL): each turn's init, each answer
+ * of the model and each result say that one, as the program's do once a set_model has moved it to another.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
@@ -136,6 +138,10 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
+  /* The model the program applies now: the profile's model(), else MODEL. */
+  const modelNow = () => {
+    try { return (profile && typeof profile.model === 'function' && profile.model()) || MODEL; } catch (_) { return MODEL; }
+  };
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
@@ -160,9 +166,10 @@ function main() {
   const answer = (blocks, stop, parent = null) => {
     const msgId = id('msg');
     const stream = (event) => out({ type: 'stream_event', event, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
-    const whole = (block) => out({ type: 'assistant', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [block] }, parent_tool_use_id: parent, ...base() });
+    const model = modelNow();
+    const whole = (block) => out({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [block] }, parent_tool_use_id: parent, ...base() });
     if (parent) { for (const b of blocks) whole(b); return; }
-    stream({ type: 'message_start', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [], usage } });
+    stream({ type: 'message_start', message: { model, id: msgId, type: 'message', role: 'assistant', content: [], usage } });
     blocks.forEach((b, index) => {
       if (b.type === 'text') {
         stream({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } });
@@ -177,7 +184,7 @@ function main() {
     });
     stream({ type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage });
     stream({ type: 'message_stop' });
-    blocks.forEach((b, i) => keep({ type: 'assistant', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [b],
+    blocks.forEach((b, i) => keep({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [b],
       stop_reason: i === blocks.length - 1 ? stop : null, stop_sequence: null, usage } }));
   };
   /* The result of call `toolId`, as the user message the program sends with it. */
@@ -192,7 +199,7 @@ function main() {
   const end = (text = '', extra = {}) => {
     cost += 0.01;
     out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
-      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: text, ...base(), ...extra });
+      usage, modelUsage: { [modelNow()]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: text, ...base(), ...extra });
   };
   /* Control requests the stand-in sends the engine, by request_id, until their control_response comes. */
   const asked = new Map();
@@ -240,7 +247,7 @@ function main() {
       }
       return got.map(textOf);
     };
-    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: MODEL,
+    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: modelNow(),
       end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
     if (!ended) end('');
@@ -261,7 +268,7 @@ function main() {
     await after(Date.now());
     cost += 0.01;
     out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
-      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });
+      usage, modelUsage: { [modelNow()]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });
   };
 
   /* The turns of the messages that came, one after the other; each message is replayed with its uuid and the time it is
@@ -277,7 +284,7 @@ function main() {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
-      out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
+      out({ type: 'system', subtype: 'init', model: modelNow(), permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
         ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}), ...base() });
       said(m, 'started');
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
