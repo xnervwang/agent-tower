@@ -12645,9 +12645,10 @@
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
     });
-    /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says. */
+    /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
+       of its calls named as the panel names that call's row (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
-      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN && TN.rowName(tool)) || tool });
+      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN ? TN.stepName(tool, O.mcpHead) : tool) });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
