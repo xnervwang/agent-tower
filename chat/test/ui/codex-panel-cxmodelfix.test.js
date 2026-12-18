@@ -32,7 +32,7 @@ test('the pill names a model Codex does not list by its own name, where Codex\'s
   assert.equal(CH.pillName('codex/gpt-test', null), 'gpt-test', 'not cut into Codex\'s words for its own models');
   assert.deepEqual(CH.pillWords(`codex/${BEDROCK}`, null, 'low'), { model: BEDROCK, effort: 'Light' }, 'with the effort after it');
   assert.equal(CH.pillName('codex/gpt-5.5', { id: 'codex/gpt-5.5', name: 'GPT-5.5' }), '5.5', 'a listed model as Codex\'s composer names it');
-  assert.equal(CH.modelWords(`codex/${BEDROCK}`, null, 'low').model, 'Custom', 'Codex\'s own naming stays for the pages that keep it (the home page)');
+  assert.equal(CH.modelWords(`codex/${BEDROCK}`, null, 'low').model, 'Custom', 'modelWords keeps Codex\'s own naming, Custom');
 });
 
 test('the pill paints that name, marks it to be cut short, and its hover names it whole', () => {

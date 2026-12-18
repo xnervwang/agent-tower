@@ -24,13 +24,21 @@
  *              goes by itself, the thread starting then, in the box no more
  *   no config  config/read unanswered: no page naming the list's default comes; after Codex's 60 seconds a
  *              notification says to try again, and tried again once Codex answers, the page names gpt-test
+ *   home       the chat sidebar's home page, which the sidebar shows while New Conversation starts Codex and its new
+ *              conversation's page could not be made, here as Codex does not answer config/read in its 60 seconds;
+ *              answered then, the home page's model button names the Bedrock name too long for the pill as the pill
+ *              does where Codex's home page says Custom: cut short at 200px with an ellipsis inside the message box, the
+ *              effort after it, the row keeping the room the button takes, and the hover naming it whole; the page
+ *              New Codex Conversation opens then has the same words
  *
- * Pictures: the cut-short name with its hover, and the page holding its first message back. The channel setting goes
- * back as it was and the tabs close.
+ * Pictures: the cut-short name with its hover, the page holding its first message back, and the home page's button
+ * with its hover. The channel and engine settings go back as they were, the tabs close, and the secondary side bar is
+ * left shown or closed as it was found, at its width.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { sideLeftAsFound } = require('./editor-room');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -41,6 +49,10 @@ const OLD_THREAD = '01a2ffff-0000-7000-8000-000000000001';
 const READING_WORDS = 'Loading\u2026';
 const METADATA = (model) => `Model metadata for \`${model}\` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.`;
 const EDITOR = '#workbench\\.parts\\.editor';
+const AUX = '#workbench\\.parts\\.auxiliarybar';
+/* The secondary side bar's width for the home page: room for the toolbar's row with the model's cut-short name and its
+   effort beside the approval mode and IDE context, as a side bar dragged wider gives it. */
+const SIDE_HOME = 620;
 
 /* In the page: its conversation, the model pill (its words, whether its name is cut short and how wide it is, where
    the effort is), the send button and the box, and the user's messages in the log. */
@@ -74,17 +86,40 @@ function watchToasts() {
   }).observe(document.body, { childList: true, subtree: true });
   return true;
 }
+/* In the chat sidebar's home page: whether it is Codex's, its model button (hidden, its words shown or only its icon, its
+   name for a screen reader, the model's name, whether it is marked as a name of its own and cut short, the effort and
+   whether it shows on the button after the name, the button inside the message box), the width of the hidden copy that
+   keeps the button's room in the row, and the words of the hover box. */
+function readHome() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const b = document.getElementById('homeModel');
+  const form = document.getElementById('home');
+  const words = b && b.querySelector('.home-words');
+  const name = b && b.querySelector('.home-model-name');
+  const eff = b && b.querySelector('.home-model-effort');
+  const copy = document.querySelector('#homeModelFit .home-fit-size');
+  const r = (e) => e.getBoundingClientRect();
+  const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && r(e).width > 0;
+  return { codex: !!form && form.classList.contains('codex'), hidden: !b || b.hidden, label: b ? b.getAttribute('aria-label') || '' : '',
+    words: shown(words), name: text(name), effort: text(eff), own: !!name && name.dataset.cxOwn !== undefined,
+    nameWidth: name ? name.clientWidth : 0, nameFull: name ? name.scrollWidth : 0, overflow: name ? getComputedStyle(name).textOverflow : '',
+    effortIn: shown(eff) && !!name && r(eff).right <= r(b).right + 0.5 && r(eff).left >= r(name).right - 0.5,
+    inBox: !!b && !!form && r(b).left >= r(form).left - 0.5 && r(b).right <= r(form).right + 0.5,
+    width: b ? Math.round(r(b).width) : 0, copyWidth: copy ? Math.round(r(copy).width) : 0,
+    tip: [...document.querySelectorAll('.home-tip')].map(text).join(' | ') };
+}
 /* The words of the hover box on the page, '' for none. */
 const readTip = () => [...document.querySelectorAll('.cx-tip')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
 const notices = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
   .map((n) => (n.querySelector('.notification-list-item-message') || n).textContent.trim())).catch(() => []);
 
-/* t: { page, call, check, shot, until, sleep, frameWith } */
+/* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   const { setting } = require('./window').helpers(call);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-modelstart-'));
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
+  const engineWas = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("engine"); return i && i.globalValue !== undefined ? i.globalValue : null;').catch(() => null);
   const clearAll = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   let n = 0;
   /* A channel of its own for a case: its stand-in's state, the answers it holds back from the start, and its log. */
@@ -282,10 +317,97 @@ async function run(t) {
       const p = await openNew();
       check(!!p && p.r.name === 'gpt-test' && p.r.effort === 'Light', 'cx-modelstart: no config: tried again once Codex answers, the page names config.toml\'s model ("gpt-test Light")', p && p.r);
     }
+
+    // S. The chat sidebar's home page, where its new conversation's page could not be made.
+    {
+      const where = await ext('return api.test.sidebar();').catch(() => null);
+      if (check(!!where && where.viewId === 'agentTower.chat.sidebarSecondary', 'cx-modelstart: home: the chat view is in the secondary side bar', where)) {
+        const c = await useCase('home', { config: { model: LONG, model_provider: 'bedrock' }, account: 'apikey' }, ['config/read']);
+        /* The frame of the side bar's own page that has `selector`: the one whose webview lies over the side bar. */
+        const inSide = (selector, ms) => until(async () => {
+          const area = await page.locator(AUX).first().boundingBox().catch(() => null);
+          if (!area) return null;
+          for (const fr of page.frames()) {
+            try {
+              if (!(await fr.$(selector))) continue;
+              let top = fr;
+              while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+              const el = top.parentFrame() ? await top.frameElement() : null;
+              const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+              if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+            } catch (_) { /* detached */ }
+          }
+          return null;
+        }, ms);
+        const auxWidth = () => page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
+        /* The side bar dragged by its left edge until it is `want` pixels wide; its width then. */
+        const widthTo = async (want) => {
+          for (let i = 0; i < 4; i++) {
+            const edge = await page.evaluate(() => {
+              const b = document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect();
+              const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+                .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - b.left) < 4);
+              return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width };
+            }).catch(() => null);
+            if (!edge) return 0;
+            if (Math.abs(edge.width - want) < 1) break;
+            await page.mouse.move(edge.x, edge.y);
+            await page.mouse.down();
+            await page.mouse.move(edge.x - (want - edge.width), edge.y, { steps: 10 });
+            await page.mouse.up();
+            await until(async () => (Math.abs((await auxWidth()) - want) < 1) || null, 3000, 100);
+          }
+          return auxWidth();
+        };
+        await ext('return api.test.sidebar().current ? vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation") : true;').catch(() => {});
+        /* Another agent first, so that a page the sidebar made for Codex before is let go of, then Codex. */
+        await setting('agentTower.chat.engine', 'opencode');
+        await setting('agentTower.chat.engine', 'codex');
+        await call('return vscode.commands.executeCommand(arg + ".focus");', where.viewId).catch(() => {});
+        const asked = Date.now();
+        /* Codex is asked for config.toml once the sidebar makes Codex's page for its empty view; the home page comes when
+           that has not been answered in Codex's 60 seconds. */
+        const reading = await until(() => c.sent('config/read').length > 0 || null, 30000);
+        const home = reading ? await inSide('#homeModelFit', 120000) : null;
+        const side = await ext('return api.test.sidebar();').catch(() => null);
+        check(!!home && !(side && side.standby),
+          'cx-modelstart: home: while Codex does not answer config/read the sidebar makes no new conversation\'s page, and shows its home page once Codex\'s 60 seconds are over',
+          { reading: !!reading, sidebar: side, seconds: Math.round((Date.now() - asked) / 1000), reads: c.sent('config/read').length });
+        c.release();
+        if (home) {
+          const widthWas = await auxWidth();
+          try {
+            const wide = await widthTo(SIDE_HOME);
+            check(Math.abs(wide - SIDE_HOME) <= 1, `cx-modelstart: home: the secondary side bar is dragged to ${SIDE_HOME} pixels`, wide);
+            const r = await until(async () => {
+              const x = await home.evaluate(readHome).catch(() => null);
+              return x && x.codex && !x.hidden && x.words && x.name && x.effort ? x : null;
+            }, 30000);
+            const now = r || await home.evaluate(readHome).catch(() => null);
+            check(!!r && r.name === LONG && r.own && r.effort === 'Light' && r.label === `${LONG} Light`,
+              'cx-modelstart: home: once Codex answers, the home page\'s model button names config.toml\'s model, which Codex does not list, by its own name, at the default model\'s default effort, not Custom', now);
+            check(!!r && r.nameWidth <= 200 && r.nameFull > r.nameWidth && r.overflow === 'ellipsis' && r.effortIn && r.inBox && Math.abs(r.width - r.copyWidth) <= 1,
+              'cx-modelstart: home: the long name is cut short at 200px with an ellipsis, the effort stays after it on the button, the button is inside the message box, and the row keeps the room the button takes', now);
+            await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseenter')); }).catch(() => {});
+            const tip = await until(async () => { const x = await home.evaluate(readHome).catch(() => null); return x && x.tip ? x.tip : null; }, 5000);
+            check(!!tip && tip.startsWith(LONG) && /Select (model|effort)/.test(tip), 'cx-modelstart: home: the button\'s hover names the model whole over Codex\'s words', tip);
+            await shot('cx-modelstart-3-home', { features: ['codex new chat model'], part: AUX, settle: 0,
+              expect: `The secondary side bar shows Agent Tower Chat's home page, its Codex message box at the bottom with the placeholder "Do anything". On the box's toolbar the model button reads the start of "${LONG}" cut short with an ellipsis, then "Light" right after it, inside the box and clear of the buttons beside it and of the round send button. Over or under the button a hover box names the model whole, "${LONG}" (on one line, or broken after a hyphen), over Codex's "Select model" or "Select effort" with its key Ctrl+Shift+M.` });
+            await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseleave')); }).catch(() => {});
+            const p = await openNew();
+            check(!!p && !!r && `${p.r.name} ${p.r.effort}` === r.label,
+              'cx-modelstart: home: the page New Codex Conversation opens then names the model with the words the home page\'s button has', { home: r && r.label, page: p && p.r });
+          } finally {
+            if (widthWas) await widthTo(widthWas);
+          }
+        }
+      }
+    }
   } finally {
     await clearAll();
+    await setting('agentTower.chat.engine', engineWas).catch(() => {});
     await setting('agentTower.chat.codex.channels', was).catch(() => {});
   }
 }
 
-module.exports = { run, readStart };
+module.exports = { run: sideLeftAsFound(run), readStart, readHome };
