@@ -81,7 +81,7 @@ const CHAT_SOURCES = ['claude-code', 'codex'];
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
-/* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
+/* The theme colour of each title colour: VS Code has no chart colour for
    pink or cyan. */
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
@@ -269,8 +269,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* ── what this window shows ── */
   /*
    * The conversation in front is the active tab's, unless the source of that tab says it is not (isFocused) and a
-   * source says another conversation that is not in a tab is, that source first: as Codex Plus does for its sidebar
-   * shown after the tab, and the chat pages for their sidebar, which shows a conversation of any of their agents. Another
+   * source says another conversation that is not in a tab is, that source first: as the chat pages do for their
+   * sidebar, which shows a conversation of any of their agents. Another
    * tab cannot be in front while this one is the active tab, whatever a source still says. With no conversation tab
    * active, the one a source says is focused.
    */
@@ -543,7 +543,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * front right after. One the user marked unread
    * while it was in front is held unread until another comes to the front or openRow lets it go. A source's own `unseen`
    * is the source's to clear, as it does when the user looks at the conversation in its agent. While the window does
-   * not have the focus, nothing is in front to be seen, as Codex Plus counts it: a reply that lands while the user is in
+   * not have the focus, nothing is in front to be seen: a reply that lands while the user is in
    * another program or window is seen once they come back and it has stayed in front again.
    *
    * A conversation a source says is on the screen beside the one in front (look.screen), as a sidebar's beside the tab
@@ -1225,7 +1225,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
-   * "Couldn't delete <title>: <reason>"; several, as Codex Plus tells a batch, in one error that counts them, with each
+   * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each
    * and its reason in the Agent Tower output channel, so that the notification stays short.
    */
   function notDeleted(failed) {

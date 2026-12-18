@@ -386,7 +386,7 @@ function createEngine(ctx = {}) {
   };
   /* A reply's figures handed over from a replay of conversation `c` with no window, with the one kept for its model,
      marked as the pick of `c` marks it (ranOn()), as windowFor() gives it to the usage event the page shows; a window
-     taken from the [1m] mark of the pick is not kept, as Claude Code Plus keeps no share of a window it did not have
+     taken from the [1m] mark of the pick is not kept, since no share is kept of a window that was not
      reported. */
   const withWindow = (f, c) => {
     if (!f || f.contextWindow > 0 || !f.model) return f;
@@ -694,8 +694,8 @@ function createEngine(ctx = {}) {
     return d ? d.host : 0;
   };
   /*
-   * Whether process `p` (an openProcesses() entry of conversation `id`, in the Claude Code folder of `env`) is idle, as
-   * Claude Code Plus tells one (its src/duplicates.js): its record has said `idle` for PROC_IDLE_MS, and the transcript
+   * Whether process `p` (an openProcesses() entry of conversation `id`, in the Claude Code folder of `env`) is idle:
+   * its record has said `idle` for PROC_IDLE_MS, and the transcript
    * it writes, the copy in its own folder, has not changed for as long. One of another machine is not. For the
    * supervisors' stop of an idle process whose window is gone (src/supervisors/process-stop.js autoStop, which a window
    * and the conversation host both run).
@@ -850,7 +850,7 @@ function createEngine(ctx = {}) {
    * " (fork)" after it, or with `takesPlace`, for a copy that takes the original's place (a rewind), the original's
    * own; it keeps the model, effort and mode chosen for the original, the time its last record had in the original,
    * which its transcript gives as the time of the copy, and, when it takes the original's place, the figures under the
-   * replies it copies (reply-figures.js): a fork shows them with none, as Claude Code Plus shows a fork's.
+   * replies it copies (reply-figures.js): a fork shows them with none.
    * The copy's `copiedFrom` is { sessionId, records }: the original's id, and the uuid in the copy of each record it
    * copied, by the original's uuid, for what a page keeps by record (a bookmark under a turn named after its message);
    * its `copyNotice`, when there is one, is what Claude Code's panel says as a warning when the copy's plan could not be

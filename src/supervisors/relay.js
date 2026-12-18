@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Carries out the supervisors' requests beside the supervisors' table Agent Tower keeps (src/supervisors/table.js). The
- * requests are the ones Claude Code Plus's windows take (its src/relay.js), in the same folder layout and forms
+ * requests have a folder layout and forms of their own
  * (docs/protocol.md, "Supervisor requests"): the shared Python (shared/plugin/hooks/supervising.py) and
  * steward-relay.py write <id>.v4.json in RELAY_DIR beside the table, a window takes one by renaming it, and answers with
  * <id>.result.json.
@@ -22,9 +22,9 @@
  * that names the supervisor, src/supervisor-line.js), rename(), closeConversation(), resumeConversation(), a new
  * conversation through its source's session actions, setModel(), answerDraft() and archive(). Only a conversation's
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
- * hand-over change the lead as Claude Code Plus does.
+ * hand-over change the lead.
  *
- * Moving conversations to another supervisor (steward-relay.py --transfer), as Claude Code Plus does: a Claude Code
+ * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code
  * supervisor moves conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most
  * TRANSFER_MAX, when the user asked for it typing there in the last 30 minutes (the message --said-at names); with
  * `auto` it moves exactly one that New conversations brought it to a supervisor, on its own, giving its reason as `text`
@@ -150,7 +150,7 @@ function noteSent(dir, key, now) {
     });
   } catch (_) { /* a repeat is then not caught */ }
 }
-/* Records a message sent for the user, kept SENDS_KEEP_MS, as Claude Code Plus records them. Only a conversation's lead
+/* Records a message sent for the user, kept SENDS_KEEP_MS. Only a conversation's lead
    sends it messages, so no other supervisor's message is held back for one. */
 function noteSend(dir, to, steward, title, text, now) {
   try {
@@ -206,7 +206,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   latestOf(key, before), typedAt(key, at), knows(key, at)
  *                        optional, as typed.js createLastTyped gives them: for a Claude Code supervisor's request, the
  *                        message before it has to be one the user typed there, and the message --said-at names one
- *                        the user typed there in the 30 minutes before it, as Claude Code Plus reads its transcript
+ *                        the user typed there in the 30 minutes before it, as its transcript shows
  *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text, { show }), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
@@ -325,7 +325,7 @@ function create(deps) {
     return { at: last, why: '' };
   };
 
-  /* For a Claude Code supervisor, which asks with the script (via 'command'), as Claude Code Plus reads its transcript.
+  /* For a Claude Code supervisor, which asks with the script (via 'command'), read from its transcript.
      typedBefore: '' when the latest message in conversation `asker` at or before the request's time `at` is one the
      user typed there, else why not (its typedBefore); '' as well when this place has seen no message there.
      saidBefore: '' when the message --said-at names (`saidAt`) is one the user typed there no more than SAID_MS before

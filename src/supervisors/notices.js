@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * The notices a supervisor gets about the conversations it manages, worked out from the session table on each pass, as
- * Claude Code Plus's Supervisor panel works them out (its src/steward-view.js, the texts in src/supervisors/table.js
- * noticeText):
+ * The notices a supervisor gets about the conversations it manages, worked out from the session table on each pass (the
+ * texts in src/supervisors/table.js noticeText):
  *
  *   waiting    the conversation started to wait for the user (a permission, a question form): its lead only
  *   question   its plan has a question for the user the lead was not given yet; `answered` when one the lead was given
@@ -45,7 +44,7 @@
  * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
  * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
  * place sends its notices. A notice the supervisor does not take, as while it waits on its own approval card, keeps its
- * changes for the next one, as Claude Code Plus's inbox holds a notice until the supervisor's turn takes it. A question
+ * changes for the next one. A question
  * or wait given to one supervisor is not given to another one: GIVEN_FILE records
  * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
  * not tell it again.
@@ -89,7 +88,7 @@ const MAX_ROWS = 5;
 const MAX_ASK = 300;
 const REPLY_LINES = 3;
 const MAX_SAID = 200;
-/* How much of the command, file or question a waiting conversation names a notice quotes, as Claude Code Plus quotes it. */
+/* How much of the command, file or question a waiting conversation names a notice quotes. */
 const MAX_WAIT_WORDS = 200;
 const BUSY = new Set(['working', 'background']);
 /* The states of a plan row that is not closed (src/workplan.js). */
@@ -151,8 +150,8 @@ function planOf(file) {
   return out;
 }
 
-/* The conversations of `ids` that supervisor plan `p` (planOf) waits on, as Claude Code Plus reads its plan (its
-   steward-view.js waitedOn): a row waiting on one, and any open row whose title or note names one by its key, the
+/* The conversations of `ids` that supervisor plan `p` (planOf) waits on:
+   a row waiting on one, and any open row whose title or note names one by its key, the
    first eight characters of a Claude Code conversation's id when no other on the list shares them, another agent's
    session id, or its title of two characters or more (`names`, key -> title). */
 function waitedOn(p, ids, names = {}) {
@@ -189,8 +188,8 @@ function typedOf(file, since, after) {
 }
 
 const oneLine = (v, n = MAX_WAIT_WORDS) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-/* What a notice says conversation `key` waits on, in Claude Code Plus's words (its steward-watch.js waitingOn and
-   steward-view.js otherWait): for a Claude Code conversation the call it asks to approve with its command, file or
+/* What a notice says conversation `key` waits on:
+   for a Claude Code conversation the call it asks to approve with its command, file or
    address, the question it asked or its plan; for another agent's, what the user answers in its window, where a message
    does not reach it meanwhile. '' when it says nothing. */
 function waitingWords(key, w) {
@@ -289,8 +288,7 @@ function create(deps) {
    * last before it was closed (deps.latestOf, typed.js): one the user typed, a supervisor's included, is not news; a
    * notice, another conversation's message, a scheduled prompt or a task notification is. The plan stamps a close to
    * the second, so `titles` holds the rows closed in the second of mark.at already accounted for. A row whose message
-   * this place has not seen is accounted for without a notice, as Claude Code Plus does with one whose turn it cannot
-   * read.
+   * this place has not seen is accounted for without a notice.
    */
   const closedOf = (k, planFile, mark) => {
     const d = planFile ? readJson(planFile) : null;
@@ -327,7 +325,7 @@ function create(deps) {
     const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
     /* When each conversation stopped, followed for every one, so that one stopped before a supervisor ticked it is
        timed from its stop: from the pass that saw it stop, or, for one already stopped when this place first saw it (as
-       after a reload), from when it was last active, as Claude Code Plus counts from its transcript's last write. */
+       after a reload), from when it was last active. */
     for (const [k, cur] of after) {
       const was = ran.has(k) ? 'working' : states.get(k), c = byKey.get(k);
       if (cur !== 'stopped') stoppedAt.delete(k);
@@ -369,9 +367,8 @@ function create(deps) {
         const gone = before.filter((q) => !p.asks.includes(q));
         if (gone.length) out.push({ id: k, what: 'answered', questions: gone });
         const since = stoppedAt.get(k);
-        /* Not while something of its own will wake it (`alarm`: a scheduled prompt or an alarm), as Claude Code Plus waits for
-           the alarm. The stop is recorded as told once the notice is sent, so that one that reaches no inbox is made
-           again. */
+        /* Not while something of its own will wake it (`alarm`: a scheduled prompt or an alarm). The stop is recorded
+           as told once the notice is sent, so that one that reaches no inbox is made again. */
         if (cur === 'stopped' && c.running !== false && !c.alarm && since && at - since >= STALL_MS && p.rows.length && !p.asks.length && Number(mine.stalled[k]) !== since) {
           out.push({ id: k, what: 'stalled', since, now: at, rows: p.rows });
         }

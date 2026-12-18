@@ -608,7 +608,7 @@ function dimShare(fg, bg, least) {
 
   /* ── menus ── */
   /*
-   * The page draws its menus itself, as Codex Plus's list does: VS Code's native menu can list only the commands in
+   * The page draws its menus itself: VS Code's native menu can list only the commands in
    * package.json, so it cannot offer the user's groups, the agents or a colour swatch. The model carries the items and
    * when each is offered (menuItems in src/session-list.js).
    */
