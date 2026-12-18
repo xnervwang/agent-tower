@@ -225,7 +225,6 @@ async function run(t) {
   const codexHome = path.join(home, '.codex');
   const oldCache = path.join(codexHome, 'plugins', 'cache', 'codex-plus');
   const leftRecord = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'cache-left-codex-plus.json');
-  const cacheBefore = fs.existsSync(oldCache);
   await t.shot('corpus-switch-01-old', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A with the old extensions: Agent Plus\'s conversation list in the side bar with Recently closed, a group named Corpus group, a pinned row and coloured titles. Not: Agent Tower\'s list, an error.' });
 
@@ -239,6 +238,8 @@ async function run(t) {
   keep('restored-tabs', back || await tabsOf(a.call));
   check(!!back, 'corpus-switch: after a reload of S-A the Claude Code and Codex conversations left open come back as tabs of the official panels', back || record['restored-tabs']);
 
+  /* Codex Plus installs its copy into Codex's cache after it starts, not at once. */
+  const cacheBefore = !!await until(() => (fs.existsSync(oldCache) ? true : null), 60000, 1000);
   /* 4. Agent Tower, installed into the running VS Code. */
   const inst = await a.call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return true;', t.vsix, 180000).catch((e) => String(e.message));
   const tower = await until(async () => { const x = await extsOf(a.call, [TOWER]); return x[TOWER] ? x : null; }, 60000);
