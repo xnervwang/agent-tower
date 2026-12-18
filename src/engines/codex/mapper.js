@@ -3,6 +3,7 @@
 // All rights reserved.
 
 'use strict';
+const { plainOutput } = require('./live-output');
 /*
  * Translates Codex's app-server events and stored turns into the AgentEvents of src/engines/contract.js that the chat
  * page draws.
@@ -420,7 +421,9 @@ function toolCallOf(item) {
     case 'imageView':
       return { id, name: 'read', input: { path: String(item.path || '') } };
     case 'collabAgentToolCall':
-      return { id, name: 'task', input: { description: clip(String(item.prompt || item.tool || ''), 120), prompt: String(item.prompt || ''), ...(item.model ? { model: item.model } : {}) } };
+      /* A call that gives a sub-agent no words of its own (a wait, a close) is named by what it does, not by the
+         protocol's name for its tool. */
+      return { id, name: 'task', input: { description: clip(String(item.prompt || AGENT_TOOL_WORDS[item.tool] || item.tool || ''), 120), prompt: String(item.prompt || ''), ...(item.model ? { model: item.model } : {}) } };
     case 'imageGeneration':
       return { id, name: item.type, input: item.revisedPrompt ? { prompt: String(item.revisedPrompt) } : {} };
     case 'sleep':
@@ -429,6 +432,11 @@ function toolCallOf(item) {
       return null;
   }
 }
+
+/* What each of Codex's sub-agent tools does, for the row of a call that gives no prompt. */
+const AGENT_TOOL_WORDS = Object.freeze({ spawnAgent: 'Start a sub-agent', sendInput: 'Send a sub-agent a message', resumeAgent: 'Resume a sub-agent',
+  wait: 'Wait for sub-agents', closeAgent: 'Close a sub-agent', sendMessage: 'Send a sub-agent a message', followupTask: 'Give a sub-agent a follow-up task',
+  interruptAgent: 'Interrupt a sub-agent', listAgents: 'List the sub-agents' });
 
 /* A sub-agent's state as Codex reports it, and as a subagent event gives it: Codex's page tells one interrupted and one
    it cannot find (notFound) from one that stopped, and so does the event. */
@@ -517,7 +525,7 @@ function toolResultOf(item) {
   switch (item.type) {
     case 'commandExecution': {
       const failed = item.status === 'failed' || item.status === 'declined' || (Number.isInteger(item.exitCode) && item.exitCode !== 0);
-      const out = item.aggregatedOutput == null ? '' : String(item.aggregatedOutput);
+      const out = item.aggregatedOutput == null ? '' : plainOutput(String(item.aggregatedOutput));
       const note = item.status === 'declined' ? 'The command was declined.' : Number.isInteger(item.exitCode) && item.exitCode !== 0 ? `Exit code ${item.exitCode}` : '';
       /* The exit code as Codex gives it, null when it gives none: Codex's own page says a command succeeded only for 0.
          How long it ran and its process, null when Codex gives none: that page says how long one ran, and names one of
@@ -529,7 +537,8 @@ function toolResultOf(item) {
     case 'fileChange': {
       const failed = item.status === 'failed' || item.status === 'declined';
       const paths = (item.changes || []).map((c) => c && c.path).filter(Boolean);
-      return { id: call.id, content: item.status === 'declined' ? 'The change was declined.' : paths.join('\n'), isError: failed };
+      /* Codex gives a failed change no words of why: the result says it failed, not the paths as a change written. */
+      return { id: call.id, content: item.status === 'declined' ? 'The change was declined.' : item.status === 'failed' ? `The change could not be written:\n${paths.join('\n')}` : paths.join('\n'), isError: failed };
     }
     case 'mcpToolCall': {
       if (item.error) return { id: call.id, content: clip(String(item.error.message || item.error)), isError: true };
@@ -551,8 +560,9 @@ function toolResultOf(item) {
       return { id: call.id, content: clip(contentText(item.contentItems)), isError: item.success === false };
     case 'webSearch':
       return { id: call.id, content: clip(Array.isArray(item.results) ? item.results.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') : ''), isError: false };
+    /* The sub-agents it acted on are drawn by their own rows and reports; their conversations' ids say nothing to read. */
     case 'collabAgentToolCall':
-      return { id: call.id, content: (item.receiverThreadIds || []).join('\n'), isError: item.status === 'failed' };
+      return { id: call.id, content: '', isError: item.status === 'failed' };
     default:
       return { id: call.id, content: '', isError: false };
   }

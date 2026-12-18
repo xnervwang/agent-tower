@@ -9,7 +9,9 @@
  * numbers a paginated rollout's; each entry is an item_completed event of the kind Codex keeps; and the calls Codex keeps
  * no item for come back from the rollout as the engine reads it (src/engines/codex/items.js planUpdatesOf): the plan
  * updates, and the model's questions with their answers, which Codex records under the namespace it lists
- * request_user_input in.
+ * request_user_input in. And what such entries read as on the page (src/engines/codex/mapper.js, live-output.js): a
+ * sub-agent call with no prompt by what it does, with no conversation ids as its result; a change that failed as
+ * failed; a command's output without a terminal's colour and cursor codes, also as it comes while the command runs.
  */
 const fs = require('fs');
 const path = require('path');
@@ -56,5 +58,25 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       arguments: JSON.stringify({ questions: [{ id: 'q', question: 'Which?', options: [] }] }), internal_chat_message_metadata_passthrough: { turn_id: 't1' } } },
   ].map((r) => JSON.stringify(r)).join('\n') + '\n');
   eq(items.planUpdatesOf(other).size, 0, 'a request_user_input of an MCP server is not read as Codex\'s question');
+
+  const mapper = require(path.join(root, 'src', 'engines', 'codex', 'mapper.js'));
+  const { createLiveOutput, plainOutput } = require(path.join(root, 'src', 'engines', 'codex', 'live-output.js'));
+  const close = { type: 'collabAgentToolCall', id: 'c1', tool: 'closeAgent', status: 'completed', receiverThreadIds: ['019b2c00-0000-7000-8000-00000000a001'] };
+  eq(mapper.toolCallOf(close).input.description, 'Close a sub-agent', 'a sub-agent call with no prompt is named by what it does');
+  eq(mapper.toolCallOf({ ...close, tool: 'spawnAgent', prompt: 'Read the tests' }).input.description, 'Read the tests', 'a sub-agent call with a prompt is named by its prompt');
+  eq(mapper.toolResultOf(close).content, '', 'a sub-agent call\'s result gives no conversation ids');
+  const failed = { type: 'fileChange', id: 'f1', status: 'failed', changes: [{ path: '/w/a.txt', kind: { type: 'add' }, diff: 'x\n' }] };
+  eq(mapper.toolResultOf(failed), { id: 'f1', content: 'The change could not be written:\n/w/a.txt', isError: true }, 'a change that failed says it could not be written');
+  const colours = { type: 'commandExecution', id: 'x1', command: 'npm test', status: 'completed', exitCode: 0, aggregatedOutput: '\u001b[32mok\u001b[0m 3 passed\u001b(B\n\u001b]0;title\u0007done' };
+  eq(mapper.toolResultOf(colours).content.includes('\u001b'), false, 'a command\'s output keeps no terminal codes');
+  eq(plainOutput(colours.aggregatedOutput), 'ok 3 passed\ndone', 'only the codes are left out of the output');
+  const given = [];
+  const waits = [];
+  const live = createLiveOutput({ emit: (e) => given.push(e.delta), schedule: (fn) => { waits.push(fn); return () => {}; }, now: () => 0 });
+  live.add('x1', 'one \u001b[3');
+  waits.shift()();
+  live.add('x1', '1mtwo\u001b[0m\n');
+  while (waits.length) waits.shift()();
+  eq(given, ['one ', 'two\n'], 'output that comes while a command runs keeps no terminal codes, also a code split between two pieces');
   if (!a.length) bad('no cases'); else ok('the cases are built');
 };
