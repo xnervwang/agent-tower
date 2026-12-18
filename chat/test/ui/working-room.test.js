@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The word of a Claude Code page's working line keeps the room of Claude Code's widest verb (media/working-room.js,
+ * On a Claude Code page the working line's word is as wide as Claude Code's widest verb (media/working-room.js,
  * chat.css), so that the time after it stays put as the verb changes:
  *   the room    the widest of the words, rounded up to a pixel, in --st-word-room on the word; none without words
- *   the line    chat.js gives it Claude Code's verbs as it builds the line, on a Claude Code page only, and chat.css makes
- *               it the word's width, cut short beyond it, but not while a retry names its reason in the word's place
+ *   the line    chat.js gives it Claude Code's verbs as it builds the line, and chat.css makes it the word's width,
+ *               cutting off a longer word, except while a retry's reason takes its place
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +27,7 @@ function word() {
   return { style: { getPropertyValue: (k) => props.get(k) || '', setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) }, props };
 }
 
-test('the word keeps the room of the widest word, rounded up to a pixel', () => {
+test('widest() measures the words and keep() sets --st-word-room', () => {
   const w = word();
   const measure = (t) => t.length * 6.5;
   assert.equal(R.keep(w, ['Baking…', 'Flibbertigibbeting…', 'Doing…'], measure), Math.ceil('Flibbertigibbeting…'.length * 6.5));
@@ -38,8 +38,8 @@ test('the word keeps the room of the widest word, rounded up to a pixel', () => 
   assert.equal(w.style.getPropertyValue('--st-word-room'), '', 'no words: no room');
 });
 
-test('chat.js gives the line Claude Code\'s verbs on a Claude Code page, and chat.css makes the room the word\'s width', () => {
+test('chat.js and chat.css put the room to use on a Claude Code page', () => {
   assert.match(PAGE, /if \(AGENT === 'Claude Code' && window\.WorkingRoom\) window\.WorkingRoom\.keep\(w\.word, CLAUDE_VERBS\.map\(\(v\) => `\$\{v\}…`\)\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] #status:not\(\[data-retry\]\) > \.st-word \{[^}]*width: var\(--st-word-room, auto\);[^}]*text-overflow: ellipsis;/);
-  assert.ok(pageAt('working-room.js') > pageAt('chat.js'), 'loaded by the page, after chat.js, which calls it only once a turn works');
+  assert.ok(pageAt('working-room.js') > pageAt('chat.js'), 'the page loads it after chat.js, which calls it only while a turn is working');
 });

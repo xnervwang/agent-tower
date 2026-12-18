@@ -797,12 +797,12 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
     min-width: 32px;
   }
 }
-/* When the composer is wider than 400px and the row does not fit on one line (codex-chrome.js rowLayout sets #tools
-   data-cx-line), the information, Focus view and sound buttons move to a second line at its left end, with the agent
-   map's pill ("1 timer") and then the context ring (#ring) at its right end, as on the line the official panel adds
-   under Codex's composer footer. The ring keeps the line's right end whether or not the pill shows, so it does not move
-   aside as the pill comes and goes with what runs in the background. The model's name is cut short only after Codex's
-   own buttons have given up their labels. */
+/* When the composer is wider than 400px and the row does not fit on one line even with Codex's own buttons showing
+   their icons alone (codex-chrome.js rowLayout sets #tools data-cx-line), the information, Focus view and sound buttons
+   move to a second line at its left end, with the agent map's pill ("1 timer") and then the context ring (#ring) at its
+   right end. The ring keeps the line's right end whether or not the pill shows, so it does not move aside as the pill
+   comes and goes with what runs in the background. The model's name is cut short only after Codex's own buttons have
+   given up their labels. */
 body.cx-chrome #tools[data-cx-line] {
   flex-wrap: wrap;
 }
@@ -884,6 +884,16 @@ body.cx-chrome #model .cx-model-tier {
 body.cx-chrome #model .cx-model-tier svg {
   width: 14px;
   height: 14px;
+}
+/* A model Codex does not list is named by its own name (codex-chrome.js pillName), which is cut short with an ellipsis
+   past 200px so that the effort after it stays in sight, the pill being 260px at most; the pill's hover names it whole. */
+body.cx-chrome #model .model-name[data-cx-own] {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
 }
 /* The effort after the model's name in the quiet ink, as the Claude Code panel draws its model button and a Claude Code
    page has it (claude-model-pill.css), over chat.css's grey. */
@@ -1515,6 +1525,17 @@ body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-mode
 #homeModel .cx-model-retry-ico {
   color: var(--vscode-descriptionForeground);
 }
+/* The home page's model button names a model Codex does not have by its own name (codex-home.js modelParts), cut short
+   with an ellipsis past 200px as a conversation's pill does, so that the effort after it stays in sight; the hidden copy
+   that keeps the button's room in the row (chat-sidebar.js home-fit-size) is cut the same. Its hover names it whole. */
+#homeModelFit .home-model-name[data-cx-own] {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
 @keyframes cx-model-shimmer {
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
@@ -1801,6 +1822,30 @@ body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
 }
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);
+}
+/* Opening a conversation that has messages, the page holds itself back until they are drawn and the message box's row
+   with them (src/ui/chat-panel.js data-opening "rows", media/chat.js opened): Codex's mark in its middle meanwhile, as
+   Codex's page opens one, and then the whole page at once. Kept from sight, not from layout or the focus. */
+#cxOpening {
+  display: none;
+}
+body[data-agent="Codex"][data-opening~="rows"] > #cxOpening {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vscode-foreground);
+  opacity: 0.5;
+  pointer-events: none;
+}
+body[data-agent="Codex"][data-opening~="rows"] > #cxOpening svg {
+  width: 40px;
+  height: 40px;
+}
+body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening) {
+  opacity: 0;
 }
 body[data-agent="Codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));

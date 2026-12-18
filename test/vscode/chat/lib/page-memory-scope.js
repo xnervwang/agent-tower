@@ -8,14 +8,14 @@
  * claude program, writing its transcript so that the conversation comes back after a reload), as Claude Code's panel
  * keeps it: a tool call's box opened or folded, the Bookmarks panel opened, a long message of yours shown whole with Show
  * more, and where the log is scrolled. With another tab in front and the conversation's tab back, these are as they
- * were; after a reload of the window the call's box is as a new page draws it, the Bookmarks panel is shut, the message
- * is folded again and the log is at its end.
+ * were; after a reload of the window the call's box is back to how a new page draws it, the Bookmarks panel is closed,
+ * the message is folded again and the log is at its end.
  */
 const path = require('path');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 
-/* What the page shows of the parts it keeps while it lives. */
+/* The state of the parts the page keeps only while it is alive. */
 function readParts() {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
   const log = document.getElementById('log');
@@ -89,7 +89,7 @@ async function run(t) {
     if (!check(!!f, 'page memory: after a reload the conversation\'s tab has its page again')) return;
     const after = await until(async () => { const r = await f.evaluate(readParts); return r.tools >= 2 ? r : null; }, 30000, 200) || await f.evaluate(readParts);
     check(after.open === drawn && !after.marks && after.folded && after.atEnd,
-      'page memory: after a reload the call\'s box is as a new page draws it, the Bookmarks panel is shut, your message is folded again and the log is at its end', { drawn, before, after });
+      'page memory: after a reload the call\'s box is reset, the Bookmarks panel is closed, your message is folded again and the log is at its end', { drawn, before, after });
   } finally {
     await setting('agentTower.chat.claude.channels', was).catch(() => {});
     if (made.length) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', made).catch(() => false);

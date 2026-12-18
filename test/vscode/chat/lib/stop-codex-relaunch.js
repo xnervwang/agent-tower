@@ -4,16 +4,17 @@
 
 'use strict';
 /*
- * A Codex conversation whose channel changes how it starts Codex while a command the conversation left running goes on
- * in a background terminal of its app-server (src/engines/codex/conversation.js runsHere, worksHere), for
+ * A Codex conversation whose channel changes how Codex is started while a command it left running continues in a
+ * background terminal of its app-server (src/engines/codex/conversation.js runsHere, worksHere), for
  * test/vscode/chat/run.js on the stand-in app-server (test/fake-codex-app-server.js with test/fake-codex/background.js,
- * whose "leave for <ms>" ends its turn with a command that ends <ms> later, and channel-move.js, Codex's writer lock).
- * The Work channel's variables change, each time with a log of its own, which tells its app-servers apart:
- *   a command running in the background   the conversation stays in the app-server started before, which is not asked
+ * whose "leave for <ms>" ends its turn with a command that ends <ms> later, and channel-move.js, which holds Codex's
+ * writer lock). The Work channel's variables change, each time with its own log file, so that its app-servers can be
+ * told apart:
+ *   a command running in the background   the conversation stays in the app-server it already had, which is not asked
  *                                         to stop the command; once the command has ended by itself, the conversation
- *                                         goes on in an app-server started as the settings now say, and its row says the
+ *                                         goes on in an app-server started with the new settings, and its row says the
  *                                         command finished
- *   nothing running                       the conversation goes to an app-server started anew at once, and the next
+ *   nothing running                       the conversation moves at once to a newly started app-server, and the next
  *                                         message runs there
  * The channel setting is put back as it was, and the tab closes.
  */
@@ -72,12 +73,12 @@ async function run(t) {
     await setting('agentTower.chat.codex.channels', [channel(2)]);
     await sleep(3000);
     check(!sent(2, 'thread/resume').some((p) => p.threadId === id) && !sent(1, 'thread/backgroundTerminals/terminate').length && !sent(1, 'thread/unsubscribe').some((p) => p.threadId === id),
-      'with the channel changed while the command runs, the conversation stays in the app-server started before, and the command is not stopped',
+      'with the channel changed while the command runs, the conversation keeps its earlier app-server, and the command is not stopped',
       { resumedThere: sent(2, 'thread/resume'), terminate: sent(1, 'thread/backgroundTerminals/terminate'), unsubscribe: sent(1, 'thread/unsubscribe') });
     const moved = await until(() => sent(2, 'thread/resume').some((p) => p.threadId === id), 40000, 500);
     const page2 = await chat.evaluate(readPage);
     check(!!moved && Date.now() - changedAt > 5000 && !sent(1, 'thread/backgroundTerminals/terminate').length && !STOPPED.test(page2.log),
-      'once the command has ended by itself the conversation goes on in an app-server started as the settings now say, the command never asked to stop and the page saying nothing stopped',
+      'once the command has ended by itself the conversation goes on in an app-server started with the new settings; the command was never asked to stop, and the page does not say it was stopped',
       { moved: !!moved, after: Date.now() - changedAt, log: page2.log.slice(-1200) });
     await page.mouse.move(2, 450);
     await shot('stop-codex-relaunch-01-after', { features: ['stop-codex-relaunch'], part: EDITOR,
@@ -86,11 +87,11 @@ async function run(t) {
     // SX2. Nothing running: a change moves the conversation at once, and the next message runs there.
     await setting('agentTower.chat.codex.channels', [channel(3)]);
     const now = await until(() => sent(3, 'thread/resume').some((p) => p.threadId === id), 20000, 300);
-    check(!!now, 'with nothing running, a change of the channel moves the conversation to an app-server started anew at once');
+    check(!!now, 'with nothing running, a change of the channel moves the conversation at once to a newly started app-server');
     await chat.fill('#input', NEXT);
     await chat.press('#input', 'Enter');
     const last = await until(async () => { const r = await chat.evaluate(readPage); return r.idle && sent(3, 'turn/start').map(textOf).includes(NEXT) ? r : null; }, 30000);
-    check(!!last && !sent(2, 'turn/start').map(textOf).includes(NEXT), 'and the next message runs there', { turns3: sent(3, 'turn/start').map(textOf), turns2: sent(2, 'turn/start').map(textOf) });
+    check(!!last && !sent(2, 'turn/start').map(textOf).includes(NEXT), 'the next message runs in the new app-server', { turns3: sent(3, 'turn/start').map(textOf), turns2: sent(2, 'turn/start').map(textOf) });
   } finally {
     const ids = [id, waited].filter(Boolean);
     if (ids.length) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', ids).catch(() => {});

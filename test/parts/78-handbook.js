@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The handbook in docs/: every setting and command of package.json has its row in docs/settings.md, each setting's row
- * saying where it can be set as its scope has it, and every relative
- * link in the README, CONTRIBUTING.md and docs/ reaches a file, and a heading of it when the link names one.
+ * giving the places it can be set, and every relative link in the README, CONTRIBUTING.md and docs/ reaches a file, and
+ * a heading of it when the link names one.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +21,7 @@ module.exports = async ({ eq, root }) => {
 
   const settings = Object.keys(pkg.contributes.configuration.properties);
   eq(settings.filter((k) => !settingsDoc.includes(`| \`${k}\` |`)), [], 'docs/settings.md has a row for every setting');
-  /* The Set in column says where VS Code takes the setting from, which its scope decides: an application setting only
+  /* The Set in column gives where VS Code takes the setting from, which depends on its scope: an application setting only
      from the user settings, a machine one from the user settings or the remote machine's, any other also from a
      workspace's. */
   const setIn = { application: 'User', machine: 'User or Remote', 'machine-overridable': 'User or Remote', window: 'User or Workspace', resource: 'User or Workspace' };

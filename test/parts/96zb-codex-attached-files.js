@@ -7,7 +7,9 @@
  * Files and selections sent with a Codex message, against the stand-in app-server with test/fake-codex/conv.js: they go
  * as Codex's own panel writes them, a "# Files mentioned by the user:" list of each file's name, path and lines before
  * the user's words under "## My request:" (Codex gives the model nothing for a file mention item), and the message
- * comes back, live, replayed, queued and taken back, as the user's words with a card for each file or selection.
+ * comes back, live, replayed, queued and taken back, as the user's words with a card for each file or selection. A
+ * message Codex's own page wrote, with "## My request for Codex:" and the IDE's context before the files, comes back
+ * the same way, the IDE's context left out.
  */
 const fs = require('fs');
 const path = require('path');
@@ -63,6 +65,24 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     try {
       const conv = await engine.session(id, { cwd: '/w' });
       eq(users(await conv.history()), [{ text: 'Check these lines.', attachments: CARDS }], 'a replay gives the same words and cards, read from the list Codex keeps in the message');
+      conv.dispose();
+    } finally { await engine.dispose(); }
+  });
+
+  await section('messages Codex\'s own page wrote, opened again', async () => {
+    if (!id) { bad('no conversation was started to open again'); return; }
+    const OFFICIAL = '# Files mentioned by the user:\n\n## budget.py: /w/budget.py (lines 2-3)\n\n## My request for Codex:\nWhy is TOTAL global?';
+    const IDE = '# Context from my IDE setup:\n\n## Active file: src/sum.js\n\n## Active selection of the file:\nconst x = 1;\n## Open tabs:\n- src/sum.js: src/sum.js\n'
+      + '- README.md: README.md\n\n# Files mentioned by the user:\n\n## notes.md: /w/notes.md\n\n## My request for Codex:\nWhat does sum do?';
+    const turn = (n, text) => ({ id: `turn-${n}`, model: 'gpt-test', items: [{ type: 'userMessage', id: `u-turn-${n}`, clientId: null, content: [{ type: 'text', text, text_elements: [] }] },
+      { type: 'agentMessage', id: `m-turn-${n}`, text: 'Done.', phase: 'final_answer' }] });
+    fs.writeFileSync(state, JSON.stringify({ [id]: { model: 'gpt-test', effort: 'medium', createdAt: 1797000000, queue: [], turns: [turn(1, OFFICIAL), turn(2, IDE)] } }));
+    const engine = engineWith();
+    try {
+      const conv = await engine.session(id, { cwd: '/w' });
+      eq(users(await conv.history()), [{ text: 'Why is TOTAL global?', attachments: [{ kind: 'selection', name: 'budget.py:2-3', path: '/w/budget.py' }] },
+        { text: 'What does sum do?', attachments: [{ kind: 'file', name: 'notes.md', path: '/w/notes.md' }] }],
+      'a message Codex\'s own page wrote shows the words under its "## My request for Codex:" with a card for each file, and its IDE context left out, as that page draws it');
       conv.dispose();
     } finally { await engine.dispose(); }
   });

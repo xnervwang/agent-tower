@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * What a Claude Code conversation is told of the `claude --bg` sessions it started when it is opened again
+ * What a Claude Code conversation, when opened again, is told about the `claude --bg` sessions it started
  * (src/engines/claude/notices.js, follow.js recall(), background.js createJobs()), on records in a Claude Code folder
  * of the check's own as Claude Code 2.1.351 writes them (times as ISO strings; once as numbers, as a test corpus has
  * them):
  *   - opening an old conversation tells it nothing, whatever its session's record says: finished days ago, still
  *     working with its process long gone, waiting for an answer with its process alive, finished half a minute ago;
  *     nor does opening it again after its tab let it go;
- *   - a session seen running while the conversation is open that then ends is told once: not again by a follower of
- *     another window or process that saw it too, nor when the tab takes the conversation up again;
- *   - a session the conversation launches while it is open that has already failed by its first event is told;
- *   - a session that ends while no tab has the conversation is not told when one takes it up again.
+ *   - when a session seen running while the conversation is open ends, the conversation hears of it once: not again
+ *     from a follower in another window or process that saw it too, nor when the tab takes the conversation up again;
+ *   - the conversation hears of a session it launched while open that had already failed by its first event;
+ *   - a session that ends while no tab has the conversation is not reported when a tab takes it up again.
  * Ids, pids and times are made up; the live process of a session is this check's own.
  */
 const fs = require('fs');
@@ -58,7 +58,6 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.mkdirSync(path.join(home, 'jobs', job), { recursive: true });
     fs.writeFileSync(path.join(home, 'jobs', job, 'state.json'), JSON.stringify({ name: `docs ${job}`, intent: 'Check the docs links', tokens: 900, ...fields }));
   };
-  /* The session's process: this check's own, which runs. */
   const live = (job) => {
     fs.mkdirSync(path.join(home, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(home, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, kind: 'bg', jobId: job, status: 'busy' }));
@@ -75,7 +74,7 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.writeFileSync(path.join(project, `${sid}.jsonl`), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
   };
 
-  /* A conversation as the engine hands one out, followed as follow.js follows it: its `claude --bg` sessions found
+  /* A conversation as the engine hands one out and follow.js watches it: its `claude --bg` sessions found
      again (recall), then the notices. dispose() lets it go as a chat tab does, and open() takes it up again. */
   const opened = (sid, { follower = null, dir = told } = {}) => {
     const listeners = new Set();
@@ -131,19 +130,19 @@ module.exports = async ({ eq, tmp, root }) => {
     record(job, { state: 'done', output: { result: 'All 40 links work.' }, createdAt: iso(clock - 120e3), updatedAt: iso(clock), firstTerminalAt: iso(clock), lastTerminalAt: iso(clock) });
     await run(70000);
     const news = [...a.sent, ...b.sent].filter((t) => t.includes(`(${job}) finished`));
-    eq(news.length, 1, 'a session seen running while the conversation is open that then ends is told once, though two windows saw it end');
+    eq(news.length, 1, 'a session that ends while the conversation is open is reported once, though two windows saw it end');
     eq(news[0] && news[0].startsWith(`${N.NOTICE_HEAD} News of a \`claude --bg\` session this conversation started.`), true, 'in a notice of the engine\'s own');
     eq(fs.readdirSync(path.join(told, N.TOLD_DIR)).filter((n) => n.includes(job)).length, 1, 'its claim is a file in the folder the windows share');
     a.close(); a.open();
     await run(70000);
-    eq([...a.sent, ...b.sent].filter((t) => t.includes(`(${job})`)).length, 1, 'and it is not told again when the tab takes the conversation up again');
+    eq([...a.sent, ...b.sent].filter((t) => t.includes(`(${job})`)).length, 1, 'and is not reported again when the tab takes the conversation back');
     const later = opened(sid);
     await run(70000);
     eq(later.sent, [], 'nor by a follower that starts afresh, as after a reload');
     fs.rmSync(path.join(home, 'sessions'), { recursive: true, force: true });
   }
 
-  /* ── A session launched while the conversation is open that has failed by its first event ── */
+  /* ── Failed by its first event ── */
   {
     const sid = sidOf(30), job = jobOf(30);
     transcript(sid, '');
@@ -151,7 +150,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await run(1000);
     a.c.emit({ type: 'background', kind: 'session', id: job, title: 'quick', status: 'done', outcome: 'failed', result: 'No docs folder.', endedAt: clock, at: clock });
     await run(70000);
-    eq(a.sent.map((t) => t.includes(`(${job}) failed`)), [true], 'a session launched while the conversation is open that has failed by its first event is told');
+    eq(a.sent.map((t) => t.includes(`(${job}) failed`)), [true], 'a session that failed by its first event is reported to the open conversation that launched it');
   }
 
   /* ── A session that ends while no tab has the conversation ── */

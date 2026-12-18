@@ -14,8 +14,9 @@
  */
 const { isMessage } = require('./shared/message-line');
 
-/* How a notice or a hand-off begins; earlier builds wrote "Steward notice from ". */
-const NOTICE_HEADS = Object.freeze(['Supervisor notice from ', 'Steward notice from ', 'Handoff from ']);
+/* How a notice or a hand-off begins; earlier builds wrote "Steward notice from ", and Codex Plus, which Agent Tower
+   replaces, wrote its own notices into Codex conversations as "Codex Plus notice, not a message from the user:". */
+const NOTICE_HEADS = Object.freeze(['Supervisor notice from ', 'Steward notice from ', 'Handoff from ', 'Codex Plus notice, ']);
 
 /* The last line of every notice and hand-off Agent Tower sends. Claude Code joins the messages that waited for a turn to
    end into one, with nothing between them; this line tells the model where the notice stops. Pages do not draw it. */

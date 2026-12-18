@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The information box's rows (src/host/info-rows.js), six of them: Session, Process, Project,
- * Transcripts, On disk and Token mode, a row with nothing to say left out. An OpenCode conversation's box also has a
+ * Transcripts, On disk and Token mode, leaving out a row that has no value. An OpenCode conversation's box also has a
  * Version row after Process, naming the OpenCode running.
  */
 const test = require('node:test');

@@ -1,0 +1,333 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The cards and dialogs of a Codex conversation's page, as Codex's own page has them, on the stand-in app-server
+ * (test/fake-codex/cl-cards.js with lib/cx-timeline-rows.js's answers):
+ *   a question      Codex's question that it answers itself if nobody does, with no time given, says so with no
+ *                   countdown; Enter in the empty message box answers it with its first answer; asked while the
+ *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
+ *   Review hooks    its dialog takes the focus inside it, so that Esc closes it
+ *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
+ *                   dialog, as the approval menu's Full access does, not in VS Code's; Esc there leaves the mode as it
+ *                   was and gives the message box the focus back
+ *   /status         a card over the message box, not a dialog over the page; Context the last call's whole count
+ *   the menu        with the approval mode menu open, a command left running in a background terminal, every other
+ *                   dialog laid out in the page either shows with words or is content the page skips, which a screen
+ *                   reader does not reach: the agent map's, in the closed background pill; the menu then sets the mode
+ *                   back to Ask for approval, which Shift+Tab moved on, for the steps after this one
+ *   a subagent's    command request asks "Do you want <subagent> to run this command?", with no tag after it
+ *   a file's row    the file's name stays whole before a long folder
+ *   the plan card   its box to say what to do instead names Codex and is cut with an ellipsis in a narrow page
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cx = require('./cx-timeline-rows');
+
+const REPO = path.join(__dirname, '..', '..', '..', '..');
+const EXTRA = [path.join(REPO, 'test', 'fake-codex', 'cl-cards.js'), require.resolve('./cx-timeline-rows'),
+  ...['account', 'status', 'background'].map((n) => path.join(REPO, 'test', 'fake-codex', `${n}.js`))];
+/* The turn of the stand-in (test/fake-codex/background.js) that leaves a command running in a background terminal,
+   which ends by itself that long after the turn. */
+const LEAVE = 'leave for 15000';
+const CHANNEL = 'Cards stand-in';
+const EDITOR = '#workbench\\.parts\\.editor';
+const QUESTION = 'Which environment should I deploy to?';
+const NO_WORDS = 'No, and tell Codex what to do differently';
+const CHOICES = [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }];
+/* A file deep enough under the folder that the row of its change cannot show its whole path. */
+const DEEP = ['home', 'runner', 'work', '_temp', 'items-work', 'items', 'cards-check', 'tower', 'file', 'ws', 'notes', 'kept', 'beside',
+  'the', 'project', 'for', 'the', 'release', 'that', 'goes', 'out', 'next', 'week', 'with', 'its', 'retry', 'delays', 'and', 'their', 'reasons'].join('/');
+const FILE = `/${DEEP}/outside-notes.txt`;
+const PLAN = '# Import refunds\n\n1. Read the refunds file\n2. Write a row for each refund\n3. Check the totals';
+
+/* In the page: the question over the message box, where the keyboard is, and how many replies named an answer. */
+function readAsk() {
+  const card = [...document.querySelectorAll('#dock .question.cc-ask.docked')].find((c) => !c.hidden && c.getBoundingClientRect().height > 0) || null;
+  const a = document.activeElement;
+  const radios = card ? [...card.querySelectorAll('.q-option input[type="radio"]')] : [];
+  const labelOf = (i) => (i && i.nextElementSibling ? i.nextElementSibling.textContent.trim() : '');
+  const self = card ? card.querySelector('.q-self') : null;
+  return { card: card ? { text: (card.innerText || '').replace(/\s+/g, ' ').trim(), self: self && !self.hidden ? self.textContent.trim() : '',
+    options: radios.map((r) => ({ label: labelOf(r), checked: r.checked })) } : null,
+  focus: { box: a === document.getElementById('input'), body: a === document.body, inCard: !!card && card.contains(a), tag: a ? a.tagName : '',
+    type: a && a.type ? a.type : '', label: a && a.tagName === 'INPUT' ? labelOf(a) : '' },
+  replies: ((document.getElementById('log').innerText || '').match(/You picked [A-Za-z ,]+\./g) || []) };
+}
+/* Picks `label` on the question's card and sends it, from the page's script: what a step does to go on once Enter did not. */
+function answerByHand(label) {
+  const card = document.querySelector('#dock .question.cc-ask.docked');
+  if (!card) return false;
+  const r = [...card.querySelectorAll('.q-option input[type="radio"]')].find((i) => i.nextElementSibling && i.nextElementSibling.textContent.trim() === label);
+  if (r) r.click();
+  const b = card.querySelector('button.q-submit');
+  if (b) b.click();
+  return !!(r && b);
+}
+/* In the page: the Review hooks dialog and where the keyboard is. */
+function readHooks() {
+  const d = document.querySelector('.cx-hk[role="dialog"]');
+  const a = document.activeElement;
+  return { open: !!d, focusIn: !!d && d.contains(a), focus: a ? `${a.tagName}${a.className ? `.${String(a.className).split(' ').join('.')}` : ''}` : '',
+    disabled: !!a && a.disabled === true, box: a === document.getElementById('input') };
+}
+/* In the page: the approval mode's button, the page's Full access dialog and where the keyboard is. */
+function readMode() {
+  const b = document.querySelector('#tools .cx-mode');
+  const d = document.querySelector('.cx-fa[role="dialog"]');
+  return { mode: b ? b.getAttribute('aria-label') : '', dialog: d ? (d.querySelector('.cx-fa-title') || d).textContent.trim() : '',
+    box: document.activeElement === document.getElementById('input') };
+}
+/* In the page: the /status box, where it is and its rows. */
+function readStatus() {
+  const s = document.getElementById('codexStatus');
+  if (!s) return null;
+  const dock = document.getElementById('dock');
+  const rows = [...s.querySelectorAll('.cx-status-label, .cl-label')].map((l) => [l.textContent.trim(), (l.nextElementSibling ? l.nextElementSibling.textContent : '').trim()]);
+  return { inDock: !!dock && dock.contains(s), overPage: !!s.closest('.cl-cover'), role: s.getAttribute('role'), modal: s.getAttribute('aria-modal'),
+    rows, box: document.activeElement === document.getElementById('input') };
+}
+/* In the page: every element that says it is a dialog and has a box laid out, but for those of the approval menu, with
+   whether it is drawn (checkVisibility: false within content the page skips, such as a closed details element's,
+   which is kept from screen readers too) and how many words it shows. */
+function readDialogs() {
+  const bg = document.getElementById('background');
+  return { pill: !!bg && !bg.hidden && bg.getClientRects().length > 0, open: !!bg && bg.open,
+    dialogs: [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getClientRects().length > 0 && !d.closest('.cx-pop'))
+      .map((d) => { const r = d.getBoundingClientRect(); return { cls: String(d.className), id: d.id, label: d.getAttribute('aria-label') || '', box: [r.left, r.top, r.width, r.height].map(Math.round),
+        words: (d.innerText || '').trim().length, seen: typeof d.checkVisibility === 'function' ? d.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : null }; }) };
+}
+/* In the page: the open request's question and whether its tag of the subagent shows. */
+function readRequest() {
+  const card = [...document.querySelectorAll('.permission:not(.settled)')].find((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+  if (!card) return null;
+  const title = card.querySelector('.perm-title');
+  const tag = title ? title.querySelector('.from-sub') : null;
+  return { title: title ? (title.innerText || '').replace(/\s+/g, ' ').trim() : '', label: (card.querySelector('.perm-label') || {}).textContent || '',
+    tag: !!tag && !tag.hidden && tag.getClientRects().length > 0 };
+}
+/* In the page: the log's row of the file's change, its name and folder, each with whether it is cut. */
+function readFileRow() {
+  const row = [...document.querySelectorAll('#log .tool')].find((r) => r.querySelector('.tool-dir:not([hidden])'));
+  if (!row) return null;
+  const part = (n) => (n ? { text: n.textContent.trim(), cut: n.scrollWidth > n.clientWidth + 1, width: Math.round(n.getBoundingClientRect().width) } : null);
+  return { name: part(row.querySelector('.tool-summary')), dir: part(row.querySelector('.tool-dir')), width: Math.round(row.getBoundingClientRect().width) };
+}
+/* In the page: Implement this plan?'s box to say what to do instead. */
+function readPlanBox() {
+  const ask = document.getElementById('implementAsk');
+  const w = document.querySelector('.cx-impl-words');
+  if (!ask || ask.hidden || !w) return null;
+  const cs = getComputedStyle(w);
+  /* How wide the box's words are in its own font, against the room inside it. */
+  const ink = document.createElement('canvas').getContext('2d');
+  ink.font = cs.font;
+  const words = ink.measureText(w.placeholder).width;
+  const room = w.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  return { page: innerWidth, placeholder: w.placeholder, overflow: cs.textOverflow, wrap: cs.whiteSpace, width: Math.round(w.getBoundingClientRect().width),
+    right: Math.round(w.getBoundingClientRect().right), card: Math.round(ask.getBoundingClientRect().right), words: Math.round(words), room: Math.round(room) };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep } = t;
+  const gateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-cards-'));
+  const gate = path.join(gateDir, 'go');
+  const env = { FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), CL_CARDS_GATE: gate };
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  try {
+    const opened = await cx.codexPage(t, env, CHANNEL);
+    if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
+    const { chat } = opened;
+    const ask = () => chat.evaluate(readAsk);
+    const answered = (n) => until(async () => { const r = await ask(); return r.replies.length >= n ? r : null; }, 10000);
+
+    /* ── a question with nothing to count down, answered by Enter in the empty box ── */
+    await chat.fill('#input', 'cl-ask');
+    await chat.press('#input', 'Enter');
+    const one = await until(async () => { const r = await ask(); return r.card && r.card.options.length >= 2 ? r : null; }, 30000) || await ask();
+    if (check(!!one.card && one.card.text.includes(QUESTION), `Codex's question "${QUESTION}" waits over the message box with its answers`, one)) {
+      check(/answers this itself/.test(one.card.self) && !/\d+\s*s\b/.test(one.card.self),
+        'Codex gave no time for its own answer: the card says Codex answers it itself, with no countdown', one.card.self);
+      check(one.focus.box, 'the message box the message was sent from keeps the focus', one.focus);
+      await cx.pointerAway(chat);
+      await shot('cx-cards-ask', { features: ['codex-question-first-answer'], part: EDITOR,
+        expect: `A Codex conversation with the message "cl-ask". Right above the message box the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. The keyboard's caret is in the empty message box.` });
+      await page.keyboard.press('Enter');
+      const byEnter = await answered(1);
+      check(!!byEnter && byEnter.replies[0] === 'You picked Staging.', 'Enter in the empty message box answers with the first answer, Staging, as Enter on Codex\'s card does', byEnter || await ask());
+      if (!byEnter) { await chat.evaluate(answerByHand, 'Staging'); await answered(1); }
+    }
+
+    /* ── the same question, asked while the keyboard is in no field ── */
+    await chat.fill('#input', 'cl-ask hold');
+    await chat.press('#input', 'Enter');
+    await chat.evaluate(() => { const a = document.activeElement; if (a && typeof a.blur === 'function') a.blur(); });
+    const away = await ask();
+    check(away.focus.body, 'the step leaves the keyboard in no field before the question comes', away.focus);
+    fs.writeFileSync(gate, 'go');
+    const two = await until(async () => { const r = await ask(); return r.card && r.card.options.length >= 2 && r.replies.length === 1 ? r : null; }, 30000) || await ask();
+    if (check(!!two.card, 'the second question waits over the message box', two)) {
+      const onFirst = await until(async () => { const r = await ask(); return r.focus.inCard ? r : null; }, 5000) || await ask();
+      check(onFirst.focus.inCard && onFirst.focus.type === 'radio' && onFirst.focus.label === 'Staging',
+        'asked while the keyboard is in no field, the question takes the focus on its first answer, Staging', onFirst.focus);
+      await page.keyboard.press('Enter');
+      const byCard = await answered(2);
+      check(!!byCard && byCard.replies[1] === 'You picked Staging.', 'Enter there answers with it', byCard || await ask());
+      if (!byCard) { await chat.evaluate(answerByHand, 'Staging'); await answered(2); }
+    }
+
+    /* ── Review hooks: the focus in its dialog, Esc closing it ── */
+    const hooksBtn = await until(() => chat.evaluate(() => { const b = document.querySelector('#tools .cx-hooks-btn'); return b && b.getClientRects().length ? true : null; }), 15000);
+    if (check(!!hooksBtn, 'a hook waiting for the user\'s trust shows the Review hooks button under the message box')) {
+      await chat.click('#tools .cx-hooks-btn');
+      const hk = await until(() => chat.evaluate(readHooks).then((r) => (r.open ? r : null)), 5000) || await chat.evaluate(readHooks);
+      check(hk.open && hk.focusIn && !hk.disabled, 'its dialog opens with the focus inside it, on something that can take it', hk);
+      await shot('cx-cards-hooks', { features: ['codex-hooks-dialog-focus'], part: EDITOR,
+        expect: 'Over the dimmed Codex conversation a dialog "Review hooks" listing one hook, "1 - Check commands", with a New badge and a box to tick, the box with the keyboard\'s focus ring; at its foot "You can change this later in settings", Not now, Allow all and a dimmed Allow selected.' });
+      await page.keyboard.press('Escape');
+      const shut = await until(() => chat.evaluate(readHooks).then((r) => (!r.open ? r : null)), 3000) || await chat.evaluate(readHooks);
+      check(!shut.open && shut.box, 'Esc closes it, and the message box has the focus', shut);
+      if (shut.open) await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-hk button')].find((x) => x.textContent === 'Not now'); if (b) b.click(); });
+    }
+
+    /* ── Shift+Tab on to Full access ── */
+    await chat.evaluate(() => document.getElementById('input').focus());
+    const vsDialog = () => page.evaluate(() => { const d = document.querySelector('.monaco-dialog-box'); return d ? (d.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : ''; });
+    let asked = null;
+    for (let i = 0; i < 3 && !asked; i++) {
+      const was = await chat.evaluate(readMode);
+      await page.keyboard.press('Shift+Tab');
+      asked = await until(async () => {
+        const m = await chat.evaluate(readMode);
+        const vs = await vsDialog();
+        return m.dialog || vs ? { page: m.dialog, vs, mode: m.mode } : null;
+      }, 1500, 100);
+      if (!asked) await until(async () => ((await chat.evaluate(readMode)).mode !== was.mode ? true : null), 3000);
+    }
+    if (check(!!asked, 'Shift+Tab in the message box moves the approval mode on until Full access, which asks first', asked)) {
+      check(!!asked.page && !asked.vs && /Full Access/i.test(asked.page), 'it asks in the page\'s own dialog, as the approval menu\'s Full access does, not in VS Code\'s', asked);
+      if (asked.page) {
+        await shot('cx-cards-full-access', { features: ['codex-full-access-shift-tab'], part: EDITOR,
+          expect: 'Over the dimmed Codex conversation the page\'s own dialog "Turn on Full Access?" with a warning mark, what Full access allows item by item (Files and folders, Terminal commands, Internet and connected apps), a line on its risks with Learn more, and Cancel and Confirm at its foot. No VS Code dialog is open.' });
+        await page.keyboard.press('Escape');
+        const back = await until(() => chat.evaluate(readMode).then((r) => (!r.dialog ? r : null)), 3000) || await chat.evaluate(readMode);
+        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'Esc cancels it: the mode is not Full access and the message box has the focus again', back);
+      } else if (asked.vs) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
+    }
+
+    /* ── /status after a turn that used the context ── */
+    await chat.fill('#input', 'Run it.');
+    await chat.press('#input', 'Enter');
+    await until(() => chat.evaluate(() => (/Running it\./.test(document.getElementById('log').innerText || '') && document.getElementById('stop').hidden ? true : null)), 15000);
+    await chat.fill('#input', '/status');
+    await until(() => chat.evaluate(() => { const m = document.getElementById('menu'); const lit = m && !m.hidden ? m.querySelector('.menu-item.active') : null; return lit && /Status/.test(lit.textContent) ? true : null; }), 8000);
+    await page.keyboard.press('Enter');
+    const st = await until(() => chat.evaluate(readStatus), 10000);
+    if (check(!!st, '"/status" and Enter show Codex\'s status', st)) {
+      check(st.inDock && !st.overPage && st.modal !== 'true', 'it is a card over the message box, as Codex\'s /status, not a dialog over the page', st);
+      const context = (st.rows.find((r) => /^Context/.test(r[0])) || [])[1] || '';
+      check(/\(150 used \/ 400K\)/.test(context), 'its Context counts the last call\'s whole 150 tokens, what went in and came out, as Codex\'s /status does', st.rows);
+      check(st.box, 'the message box keeps the focus while it shows', st);
+      await cx.pointerAway(chat);
+      await shot('cx-cards-status', { features: ['codex-status-card'], part: EDITOR,
+        expect: 'A Codex conversation whose last reply is "Running it.". Right above the message box, not over the page, a card titled "Status" with Close at its right; under it rows in a monospaced font: "Session/Chat:" with a long id, "Context:" with "100% left (150 used / 400K)", and "Rate limit:" with its value. The page behind is not dimmed.' });
+      await page.keyboard.press('Escape');
+      const gone = await until(() => chat.evaluate((s) => (document.getElementById('codexStatus') ? null : { box: document.activeElement === document.getElementById(s) }), 'input'), 3000);
+      check(!!gone && gone.box, 'Esc closes it and the message box has the focus', gone);
+    }
+
+    /* ── the approval mode menu open, a command left running: no other dialog a reader reaches; the mode set back ── */
+    await chat.fill('#input', LEAVE);
+    await chat.press('#input', 'Enter');
+    const left = await until(() => chat.evaluate(readDialogs).then((r) => (r.pill ? r : null)), 15000) || await chat.evaluate(readDialogs);
+    check(left.pill && !left.open, 'the turn leaves a command running: the background pill shows under the message box, closed', left);
+    await chat.click('#tools .cx-mode');
+    const menu = await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? true : null)), 5000);
+    if (check(!!menu, 'the approval mode button opens its menu')) {
+      const seen = await chat.evaluate(readDialogs);
+      console.log(`    dialogs laid out with the approval menu open: ${JSON.stringify(seen)}`);
+      check(seen.dialogs.every((d) => d.seen === false || d.words > 0),
+        'with the approval mode menu open every other dialog laid out in the page shows with words, or is content the page skips, kept from a screen reader', seen);
+      await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop.cx-modes .cx-pop-item')].find((x) => /^Ask for approval/.test((x.querySelector('.cx-pop-name') || x).textContent.trim())); if (b) b.click(); });
+    }
+    const reset = await until(() => chat.evaluate(readMode).then((r) => (/Ask for approval/.test(r.mode) ? r : null)), 5000) || await chat.evaluate(readMode);
+    check(/Ask for approval/.test(reset.mode), 'the menu sets the approval mode back to Ask for approval', reset);
+    await until(() => chat.evaluate(readDialogs).then((r) => (!r.pill ? true : null)), 30000);
+
+    /* ── made-up turns on a second page: a subagent's request, a file's row, the plan card ── */
+    const second = await cx.codexPage(t, env, CHANNEL);
+    if (!check(!!second, 'a second Codex conversation opens in a tab')) return;
+    const c2 = second.chat;
+    const post = (v) => c2.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+    const now = Date.now();
+    const at = (s) => now - 60000 + s * 1000;
+    const start = [{ type: 'userMessage', text: 'Run the tests through the helper.', at: at(1) }, { type: 'turnStart', turnId: 'cc1', at: at(1) }];
+    await post(cx.viewOf([...start,
+      { type: 'permission', requestId: 'cc-sub-1', subagent: { childId: 'th-sub-1', title: 'Test runner' },
+        request: { kind: 'command', tool: 'shell', heading: 'Terminal', title: 'Do you want Test runner to run this command?', summary: 'npm test', command: 'npm test', cwd: '/w', choices: CHOICES } },
+    ], now));
+    const sub = await until(() => c2.evaluate(readRequest), 8000) || await c2.evaluate(readRequest);
+    check(!!sub && /^Do you want Test runner to run this command\?/.test(sub.title) && !sub.title.includes('#') && !sub.tag,
+      'a subagent\'s command request asks "Do you want Test runner to run this command?", as Codex words it, with no "#from subagent" tag after it', sub);
+    await cx.pointerAway(c2);
+    await shot('cx-cards-subagent', { features: ['codex-subagent-ask-words'], part: EDITOR,
+      expect: 'Right above the message box the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
+
+    await post(cx.viewOf([...start,
+      { type: 'toolCall', id: 'cc-edit-1', name: 'apply_patch', input: { patchText: `*** Begin Patch\n*** Add File: ${FILE}\n+Notes kept beside the project.\n*** End Patch`, path: FILE }, at: at(2) },
+      { type: 'permission', requestId: 'cc-edit-perm', toolId: 'cc-edit-1',
+        request: { kind: 'edit', tool: 'apply_patch', heading: 'Edit files', title: 'Allow Codex to edit the following file?', summary: `Edit ${FILE}`, path: FILE, files: [{ path: FILE }], choices: CHOICES } },
+    ], now));
+    const row = await until(() => c2.evaluate(readFileRow), 8000) || await c2.evaluate(readFileRow);
+    check(!!row && !!row.name && row.name.text === 'outside-notes.txt' && !row.name.cut && !!row.dir && row.dir.cut,
+      'the row of the change names the file whole, "outside-notes.txt", and only its long folder is cut', row);
+    await cx.pointerAway(c2);
+    await shot('cx-cards-file-row', { features: ['codex-file-row-name'], part: EDITOR,
+      expect: 'In the log a row "Edit outside-notes.txt" with the file\'s name whole, then its long folder in grey cut with an ellipsis at the row\'s end; right above the message box the request "Make this edit to outside-notes.txt?".' });
+
+    const toggle = await until(() => c2.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 15000);
+    if (check(!!toggle, 'the Codex page offers plan mode')) {
+      await c2.evaluate(() => document.getElementById('planToggle').click());
+      await until(() => c2.evaluate(() => (document.getElementById('planToggle').getAttribute('aria-pressed') === 'true' ? true : null)), 10000);
+      const working = [{ type: 'userMessage', text: 'Plan how refunds are imported.', at: at(1) }, { type: 'turnStart', turnId: 'pl1', at: at(1) },
+        { type: 'text', delta: 'Here is how I would import them.', at: at(3) },
+        { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:pl1', status: 'done', text: PLAN, at: at(4) }];
+      await post(cx.viewOf(working, now));
+      await until(() => c2.evaluate(() => (!document.getElementById('stop').hidden ? true : null)), 5000);
+      await post(cx.viewOf([...working, { type: 'turnEnd', turnId: 'pl1', reason: 'endTurn', at: at(5) }], now));
+      const box = await until(() => c2.evaluate(readPlanBox), 10000);
+      if (check(!!box, 'Implement this plan? asks about the plan over the message box', box)) {
+        check(box.placeholder === NO_WORDS, `its box to say what to do instead says "${NO_WORDS}", naming Codex as Codex's plan card does`, box);
+        const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+        /* As narrow as the side bar Codex's plan card was seen in: there the words do not fit the box in any system's font. */
+        const NARROW = 300;
+        let share = area > 0 ? Math.min(0.85, Math.max(0.1, NARROW / area)) : 0.3;
+        let got = null;
+        for (let i = 0; i < 6; i++) {
+          await layout(share);
+          got = await until(async () => { const x = await c2.evaluate(readPlanBox); return x && Math.abs(x.page - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await c2.evaluate(readPlanBox);
+          if (got && Math.abs(got.page - NARROW) <= 3) break;
+          share = Math.min(0.85, Math.max(0.08, share + (NARROW - (got ? got.page : 0)) / area));
+        }
+        check(!!got && got.page <= 340 && got.words > got.room && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
+          'in a narrow page, where its words are wider than the box, the box keeps inside the card and its words are cut with an ellipsis rather than at its edge', got);
+        await cx.pointerAway(c2);
+        await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
+          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
+        await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+      }
+    }
+    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await cx.dropStandIn(call);
+    await sleep(0);
+  }
+}
+
+module.exports = { run };

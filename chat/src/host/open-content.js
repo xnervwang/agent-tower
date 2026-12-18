@@ -14,6 +14,11 @@
  *     when it is of one line, or when the part asks for it (partWraps);
  *   - CHANGED_PARTS: the two sides of a diff of the changed parts alone, without line numbers, which would be those of
  *     the pieces rather than of the file.
+ *
+ * A call's part is titled as the panel's new look titles it (partTitle): "<tool> input", "<tool> output" or
+ * "<tool> prompt", the tool by the name the panel gives it on a Claude Code page ("Web fetch", "Update todos",
+ * "post_message (Slack)") and by its own name on another page. The panel's old look, which Agent Tower does not draw,
+ * titles it "<tool> tool output" and labels every tab with a few letters after the title.
  */
 const { isChatTab } = require('./diff-group');
 
@@ -95,6 +100,63 @@ function partWraps({ tool, part, text } = {}) {
   return PROSE_TOOLS.has(key) || readsAsProse(text) || isJsonValue(text);
 }
 
+/* The tools Claude Code's panel knows as its own (Claude Code 2.1.352). It names one in the words of its name split apart,
+   "NotebookEdit" as "Notebook edit", unless SAID names it, and puts any other tool of such a name in brackets, "[bash]". */
+const CORE_TOOLS = new Set(['Agent', 'Artifact', 'AskUserQuestion', 'Bash', 'ClaudeDesign', 'CronCreate', 'CronDelete', 'CronList', 'Edit',
+  'EndConversation', 'EnterPlanMode', 'EnterWorktree', 'ExitPlanMode', 'ExitWorktree', 'Glob', 'Grep', 'ListAgents', 'ListMcpResourcesTool', 'LSP',
+  'Monitor', 'NotebookEdit', 'OfferChromeSetup', 'PowerShell', 'Projects', 'propose_skills', 'PushNotification', 'Read', 'ReadMcpResourceDirTool',
+  'ReadMcpResourceTool', 'ReadNotifications', 'RemoteTrigger', 'ReportFindings', 'ScheduleWakeup', 'SendFeedback', 'SendMessage', 'SendUserFile',
+  'SendUserMessage', 'SetGoal', 'ShareOnboardingGuide', 'ShowOnboardingRolePicker', 'Skill', 'SubagentHandback', 'TaskCreate', 'TaskGet', 'TaskList',
+  'TaskStop', 'TaskUpdate', 'TodoWrite', 'ToolSearch', 'WaitForMcpServers', 'WebFetch', 'WebSearch', 'Workflow', 'Write']);
+/* The panel's own words for some tools: CALLED before anything else, SAID in place of a tool's split name. */
+const CALLED = new Map([['AskUserQuestion', 'Question'], ['EnterPlanMode', 'Plan mode'], ['ExitPlanMode', 'Plan'], ['PowerShell', 'PowerShell'],
+  ['SandboxNetworkAccess', 'Network access'], ['SendToProject', 'Send to project'], ['TodoWrite', 'Update todos'], ['ToolSearch', 'Search tools']]);
+const SAID = new Map([['CronCreate', 'Schedule'], ['CronDelete', 'Cancel schedule'], ['CronList', 'List schedules'],
+  ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'], ['ReadMcpResourceDirTool', 'Read resource folder'],
+  ['ReadMcpResourceTool', 'Read resource'], ['ScheduleWakeup', 'Schedule wakeup'], ['SubagentHandback', 'Send report'], ['TaskCreate', 'Create task'],
+  ['TaskGet', 'Read task'], ['TaskList', 'List tasks'], ['TaskStop', 'Stop task'], ['TaskUpdate', 'Update task']]);
+/* Words of an MCP server's name the panel writes so. */
+const SERVER_WORDS = { Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' };
+
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/* `name` in words: split at its underscores and dashes, else where its case changes, each word in lower case but one
+   with a capital after its first letter ("LSP"), the first word with a capital. */
+function spoken(name) {
+  const parts = name.split(/[_-]/.test(name) ? /[_-]+/ : /(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})/).filter(Boolean);
+  const words = parts.map((w) => (/.[A-Z]/.test(w) ? w : w.toLowerCase())).join(' ') || name;
+  return capital(words.replace(/\bmcp\b/, 'MCP').replace(/\bgit hub\b/, 'GitHub'));
+}
+/* Names, in lower case, that are the panel's own: its tools', in words too, and the words it names tools with. */
+const OWN_NAMES = new Set([...CORE_TOOLS, ...[...CORE_TOOLS].map(spoken), ...CALLED.values(), 'Chart', ...SAID.values()].map((n) => n.toLowerCase()));
+const ownName = (name) => OWN_NAMES.has(name.toLowerCase()) || /^(?:\w+ notebook cell|Claude in .+|Chrome\b.*)$/i.test(name);
+
+/* The name the Claude Code panel gives tool `name` in the title of a call's part (Claude Code 2.1.352): an MCP
+   server's tool as "<tool> (<Server>)", TaskOutput as Task, the panel's own words for a tool (CALLED, SAID), one of its
+   own tools in words ("Web fetch"), any other tool of a name that is the panel's own in brackets, a name in capitalised
+   words run together ("FooBar") in words, and any other name as it is. */
+function claudeToolName(name) {
+  const n = String(name || '');
+  if (n === 'TaskOutput') return 'Task';
+  if (n.startsWith('mcp__')) {
+    const [server = '', ...rest] = n.slice(5).split('__');
+    const tool = rest.join('__');
+    if (!tool) return n;
+    return `${tool} (${server.split('_').map(capital).map((w) => SERVER_WORDS[w] || w).join(' ')})`;
+  }
+  if (CALLED.has(n)) return CALLED.get(n);
+  if (CORE_TOOLS.has(n) || SAID.has(n)) return SAID.get(n) || spoken(n);
+  if (ownName(n)) return `[${n}]`;
+  return /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(n) && !ownName(spoken(n)) ? spoken(n) : n;
+}
+
+/* The title a call of tool `tool` on a page of `engine` opens its `part` under ('input', 'output' or 'prompt', an Agent
+   call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", the tool named as the panel
+   names it on a Claude Code page (claudeToolName) and by its own name on another, a slash in it an underscore. */
+function partTitle(tool, part, engine) {
+  const name = String(tool || '') || 'Tool';
+  return `${(engine === 'claude' ? claudeToolName(name) : name).replace(/[\\/]/g, '_')} ${part}`;
+}
+
 /* Whether `text` opens in WRAPPED_TEXT when it would open as plain text: asked for, or text of one line. */
 const wraps = (text, asked) => asked === true || !String(text || '').trimEnd().includes('\n');
 
@@ -120,11 +182,14 @@ function freeName(vscode, title) {
   return name;
 }
 
+/* Words the Claude Code panel's new look labels a tab with in place of its title: a folded command's, Command. */
+const LABELS = new Map([['command', 'Command'], ['code', 'Code']]);
+
 /* Opens `text` titled `title`, wrapped where `wraps` says; false when there is nothing to open or the editor cannot.
    `subscriptions`, when given, takes the provider of the documents. The document's tab is labelled with the title and
    a few letters that tell two apart; `named`, with the title alone as the Claude Code panel's new look labels it
-   (freeName), the letters in the folder of its path and a space after its name, so that the editor does not take the
-   text for the language of the file the title names. `column`, when given, is the editor group it opens in. */
+   (LABELS, freeName), the letters in the folder of its path and a space after its name, so that the editor does not
+   take the text for the language of the file the title names. `column`, when given, is the editor group it opens in. */
 async function openContent(vscode, { title, text, wraps: asked = false, subscriptions, named = false, column } = {}) {
   const ws = vscode && vscode.workspace;
   const w = vscode && vscode.window;
@@ -138,7 +203,7 @@ async function openContent(vscode, { title, text, wraps: asked = false, subscrip
   texts.set(id, body);
   while (texts.size > KEPT) texts.delete(texts.keys().next().value);
   const plain = String(title || 'Agent Tower').replace(/[\\/]/g, ' ').slice(0, 80);
-  const where = named ? `/${id}/${freeName(vscode, plain)} ` : `/${plain} (${id})`;
+  const where = named ? `/${id}/${freeName(vscode, LABELS.get(plain) || plain)} ` : `/${plain} (${id})`;
   let doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: where, query: id }));
   if (doc && doc.languageId === 'plaintext' && wraps(body, asked)) doc = await inLanguage(vscode, doc, WRAPPED_TEXT);
   await w.showTextDocument(doc, { preview: true, ...(column !== undefined ? { viewColumn: column } : {}) });
@@ -156,4 +221,4 @@ async function asChangedParts(vscode, uris) {
     .catch(() => {})));
 }
 
-module.exports = { openContent, asChangedParts, partWraps, readsAsProse, wraps, freeName, SCHEME, WRAPPED_TEXT, CHANGED_PARTS };
+module.exports = { openContent, asChangedParts, partWraps, partTitle, claudeToolName, readsAsProse, wraps, freeName, SCHEME, WRAPPED_TEXT, CHANGED_PARTS };

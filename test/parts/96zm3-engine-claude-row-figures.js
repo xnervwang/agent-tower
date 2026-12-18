@@ -84,7 +84,7 @@ module.exports = async ({ eq, root }) => {
   eq(pickedAfter.items.find((it) => it.kind === 'text').rowModel, 'ctx 2% · opus-5-5 medium', 'words written before the pick resolves name the model without the mark once it does');
 
   /* The program's count read as a request is answered goes on the calls of the newest reply, as before; its row of
-     words keeps the figures it had, as every row keeps its figures once a newer one shows. */
+     words keeps the figures it had. */
   const asked = reduce('claude', [start('T1', 1000), { type: 'text', delta: 'Editing.', replyId: 'm1', at: 1100 },
     { type: 'toolCall', id: 'e1', name: 'Edit', input: { file_path: '/w/c.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1200 },
     { type: 'toolCall', id: 'e2', name: 'Edit', input: { file_path: '/w/d.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1210 }, use(20000),
@@ -129,7 +129,7 @@ module.exports = async ({ eq, root }) => {
   const narrow = CSS.indexOf('\n@container (max-width: 600px) {\n  body .msg.reply.tl.remark > .meta {');
   const words = narrow >= 0 ? CSS.slice(narrow, CSS.indexOf('\n}\n', narrow)) : '';
   eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\]\) \.msg\.reply\.tl\.remark > \.meta \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
-    'in a narrow log a Claude Code or OpenCode page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s line is one line under its words');
+    'in a narrow log a Claude Code or OpenCode page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s time line sits one line below its text');
   eq(/\n\.tool > \.meta \{\n\s*float: none;\n\s*display: block;\n\s*line-height: 16px;/.test(CSS), true, 'a call\'s line is 16px a line');
   eq(/const text = String\(\(item && \(item\.kind === 'text' \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
     'a row of words writes its figures where a call writes its own');

@@ -10,7 +10,8 @@
  * and finds the chat page of the tab it opens; the page then records what it logs as an error. The conversation it
  * gives plays a turn of the engine's events with play(), as a message ending "Play: <steps>" has the fake backend play them
  * (chat/test/vscode/fake-backend.js playedSteps), waits for a turn to end, finds its page again, and close() closes its
- * tab.
+ * tab. Across a reload of its webview, or the tab closed and opened again, the page before it stays among the frames a
+ * while: mark() marks it, and again({ fresh: true }) finds only a page drawn after it.
  */
 const { watchErrors, pageState, drewCleanly, EDITOR } = require('./t3-replies-common');
 
@@ -30,19 +31,27 @@ async function open(t) {
   id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
   if (!check(!!id, 'New Conversation opens a tab of its own', await tabs())) return null;
 
-  /* The chat page of the conversation, whichever frame it is in. */
-  const pageOf = async () => {
+  /* The chat page of the conversation, whichever frame it is in; with `fresh`, one that mark() did not mark. */
+  const pageOf = async (fresh = false) => {
     for (const fr of page.frames()) {
-      try { if (await fr.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return fr; } catch (_) { /* not ready */ }
+      try {
+        if (await fr.evaluate(([x, f]) => !!document.getElementById('input') && document.body.dataset.conversation === x && !(f && window.__ocPageBefore), [id, fresh])) return fr;
+      } catch (_) { /* not ready, or gone */ }
     }
     return null;
   };
   const c = {
     id, close, EDITOR,
     f: await until(pageOf, 30000),
-    /* Finds the page again, as after a theme change or a reload, and has it record its errors. */
-    async again(ms = 30000) {
-      c.f = await until(pageOf, ms);
+    /* Marks the page shown now as the one before a reload or a reopening, which again({ fresh: true }) passes over. */
+    async mark() {
+      if (c.f) await c.f.evaluate(() => { window.__ocPageBefore = true; }).catch(() => {});
+    },
+    /* Finds the page again, as after a theme change or a reload, and has it record its errors. With `fresh`, only a
+       page drawn after mark(): the marked one can stay among the frames until its webview drops it, and a read of it
+       then finds nothing. */
+    async again(ms = 30000, { fresh = false } = {}) {
+      c.f = await until(() => pageOf(fresh), ms);
       if (c.f) await c.f.evaluate(watchErrors).catch(() => {});
       return c.f;
     },

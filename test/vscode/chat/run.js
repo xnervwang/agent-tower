@@ -84,7 +84,12 @@
  * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
- * A new conversation's page keeps what it kept for it across the first reload, its tab opened again under its title (lib/views-first-reload.js).
+ * A new conversation's page keeps what it kept for it across the first reload, its tab put under its title before its page is made (lib/views-first-reload.js).
+ * An OpenCode, a Claude Code and a Codex conversation's tabs, in front of two groups and behind, are put under their
+ * titles before their pages are made on the first reload, each page made once, never two tabs of a title, each group
+ * as it was; on the second the titles show from the first read (lib/reload-page-once.js).
+ * A conversation picked in the Recent sessions of a new conversation's page opens in that tab, on each agent's page
+ * (lib/recent-in-tab.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -106,7 +111,8 @@
  * no conversation without a message listed (lib/corpus-empty-rows.js), the sidebar's Session History finding a renamed
  * Codex conversation with a sub-agent, archived on its own, by its name and its first message (lib/corpus-history.js),
  * the switch from the extensions Agent Tower replaces (lib/corpus-switch.js) and their Recently closed after it
- * (lib/corpus-closed-carry.js), and the Codex rows of the conversation list (lib/corpus-cx-list.js).
+ * (lib/corpus-closed-carry.js), the Codex rows of the conversation list (lib/corpus-cx-list.js), and the log of a
+ * conversation an older Codex wrote on the Codex page (lib/corpus-cx-log.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -318,6 +324,10 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
+    /* The context meter on every page, Codex pages too, which have none in a new setup as Codex's own page has none
+       (src/host/codex-settings-panel.js codexContextMeter): the steps read the row under the box with its ring.
+       cx-scope looks at a Codex page with neither setting set. */
+    'agentTower.chat.contextMeter': true,
     ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));
@@ -4048,6 +4058,8 @@ async function main() {
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('views-first-reload')) await require('./lib/views-first-reload').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('reload-page-once')) await require('./lib/reload-page-once').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, user: p.user, out: OUT });
+    if (!real && step('recent-in-tab')) await require('./lib/recent-in-tab').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4176,6 +4188,8 @@ async function main() {
     if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* A turn the stand-in runs live, a row of each kind, and a conversation opened again (lib/cx-timeline-rows.js live). */
+    if (!real && step('cx-tl-live')) await require('./lib/cx-timeline-rows').live({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A question Codex's model asks with request_user_input, on codex itself with a model stand-in on 127.0.0.1 that
        config.toml names (lib/cx-ask-live.js): a card to answer, in a tab and in the side bar, and the turn going on. */
     if (!real && step('cx-ask-live')) await require('./lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root,
@@ -5263,6 +5277,9 @@ async function main() {
        failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
        transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
+    /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
+       (lib/error-links.js). */
+    if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
@@ -5288,6 +5305,10 @@ async function main() {
     /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
        Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex page:
+       the pin placed again when a theme lays the rows out again, what is brought into view landing clear of it, nothing
+       showing past its round corners, and words past a fold brought into view opening the message (lib/pin-and-fold.js). */
+    if (!real && step('pin-and-fold')) await require('./lib/pin-and-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
@@ -5494,6 +5515,13 @@ async function main() {
        taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
     if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The cards and dialogs of a Codex conversation's page as Codex's own page has them: a question with no countdown
+       Codex did not give, answered with its first answer by Enter from the empty message box or from its first answer,
+       which takes the focus when the keyboard is in no field; the Review hooks dialog closed by Esc; Shift+Tab's Full
+       access asked in the page's own dialog; /status as a card over the message box, counting the last call's whole
+       context; no stray dialog with the approval menu open; a subagent's request in Codex's words; a file's name whole
+       before a long folder; the plan card's box cut with an ellipsis (lib/cx-cards.js). */
+    if (!real && step('cx-cards')) await require('./lib/cx-cards').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
        says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
     if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
@@ -5527,6 +5555,10 @@ async function main() {
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A new Codex conversation's model pill for a model Codex does not list, its effort, and its first message held back
+       while Codex has not answered the reads of the folder's settings; the chat sidebar's home page's model button for
+       such a model (lib/cx-modelstart.js). */
+    if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
        step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
        whole from the root on the file's name's line or the next (lib/opencode-whole-folder.js); the new text of an
@@ -5766,6 +5798,16 @@ async function main() {
        page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
        stand-in claude program (lib/claude-web-search.js). */
     if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a Claude Code WebSearch call's row takes from the program beside its result's words, as the panel draws it: a
+       result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a plugin
+       rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in claude
+       program (lib/claude-web-search-marks.js). */
+    if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
+       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
+       selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
+    if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
          Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in
@@ -5939,6 +5981,10 @@ async function main() {
        the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
        rail clear of the scrollbar and of the card (lib/rail-clear.js). */
     if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* What stands at the message box or right above it on a Claude Code and an OpenCode page once the page is sent its
+       whole view again: a request answered, gone, still waiting or another conversation's, and the page reloaded while
+       the stand-in claude program's requests wait (lib/dock-reset.js). */
+    if (!real && step('dock-reset')) await require('./lib/dock-reset').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
        stand-in claude program (lib/claude-command-lifted.js). */
@@ -5998,6 +6044,9 @@ async function main() {
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
     if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
+    /* The same, a click, a key or a turn done on both pages, for what a picture of a state alone cannot show
+       (lib/cc-probe.js). */
+    if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
@@ -6086,6 +6135,9 @@ async function main() {
     try {
       if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
     } finally { if (cxList) await cxList.close().catch(() => {}); }
+    /* The log of a conversation an older Codex wrote on Agent Tower's Codex page, read with OpenAI's codex program: its
+       replies apart, the commands between them, your message's first line and its fenced code (lib/corpus-cx-log.js). */
+    if (!real && step('corpus-cx-log')) await require('./lib/corpus-cx-log').run(corpusT);
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

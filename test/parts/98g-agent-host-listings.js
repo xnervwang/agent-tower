@@ -9,8 +9,8 @@
  * most. A listing that waits for its program's answers holds back neither another lane's listings nor, once it ends, the
  * next one of its own lane for as long as it took. Then a host with the
  * fake engine of test/fake-host-engine.js, asked for three listings at once by a connection whose message comes while
- * the first of them runs: the message reaches the conversation, which takes a few turns of the event loop to take it,
- * before the next listing starts, and the two asks with the same options are answered by one listing.
+ * the first of them runs: the conversation takes in the message, over a few turns of the event loop, before the next
+ * listing starts, and the two asks with the same options are answered by one listing.
  */
 const path = require('path');
 
@@ -94,7 +94,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await turn(); await turn();
     eq([third, q.size()], [false, 2], 'in its own lane the next listing waits for it, one at a time');
     if (answer) answer('first');
-    eq(await soon(Promise.all([slow, queued])), ['first', 'three'], 'and runs once it ended');
+    eq(await soon(Promise.all([slow, queued])), ['first', 'three'], 'the next listing runs once the first has ended');
   }
   {
     /* The gap after a listing is how long the thread was busy while it ran, not how long it took. */
@@ -111,7 +111,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     let started = false;
     const b = q.run('b', () => { started = true; return 'next'; });
     await turn(); await turn();
-    eq([started, c.delays()], [false, [30]], 'a listing that waited 1.5 s for its program with the thread busy for 30 ms of it is followed by a gap of 30 ms');
+    eq([started, c.delays()], [false, [30]], 'the gap after a listing is the 30 ms it kept the thread busy, not the 1.5 s it waited for its program');
     await c.advance(30);
     eq([started, await soon(b)], [true, 'next'], 'the next listing starts once that gap is over');
     let sync = null;
@@ -121,7 +121,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await soon(d);
     q.run('e', () => 'after');
     await turn(); await turn();
-    eq(c.delays(), [800], 'a listing that kept the thread busy for 800 ms is followed by a gap of 800 ms');
+    eq(c.delays(), [800], 'a listing that kept the thread busy for 800 ms waits as long before the next');
     await c.advance(800);
   }
   {
@@ -133,7 +133,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await c.advance(1950);
     eq(ran, false, 'a listing asked while a message has not reached its program waits for it');
     await c.advance(100);
-    eq([ran, await soon(p)], [true, 'listed'], 'for HOLD_MAX_MS after it was asked at most, then it runs though the message has not reached its program yet');
+    eq([ran, await soon(p)], [true, 'listed'], 'for at most HOLD_MAX_MS after it was asked, then it runs though the message has not reached its program yet');
   }
 
   /* ── In a host ── */

@@ -11,7 +11,8 @@ const { plainOutput } = require('./live-output');
  * Codex's items become the tool calls the page already knows: a command is `shell` with its command line, a file
  * change is `apply_patch` with the change as patch text, update_plan's plan is `todowrite`, an MCP call is
  * `<server>_<tool>` with `mcp` naming the two apart and their titles (src/engines/codex/items.js mcpOf). Agent messages
- * and reasoning arrive as deltas.
+ * and reasoning arrive as deltas, each of the model's messages a reply of its own (`replyId`, its item's id), so that
+ * two messages in a row are drawn as two.
  */
 
 const TEXT_MAX = 200000;
@@ -34,6 +35,7 @@ const ERROR_KIND = {
   apiKeySpendLimitExceeded: 'throttled',
   projectSpendLimitExceeded: 'throttled',
   organizationSpendLimitExceeded: 'throttled',
+  gatewaySpendLimitExceeded: 'throttled',
   rateLimitExceeded: 'throttled',
   serverOverloaded: 'unavailable',
   flexUnavailable: 'unavailable',
@@ -60,6 +62,18 @@ function errorCode(info) {
   return '';
 }
 
+/* What a provider said, from an error message that is the body of its answer, as Codex passes on a status it does not
+   know: the `error.message` (or `message`) of a JSON body, after any words before it, as Codex's page shows it; any
+   other message as it is. */
+function saidOf(message) {
+  const m = /^([\s\S]*?)(\{[\s\S]*\})\s*$/.exec(message);
+  if (!m) return message;
+  let body;
+  try { body = JSON.parse(m[2]); } catch (_) { return message; }
+  const said = body && typeof body === 'object' ? (body.error && typeof body.error === 'object' ? body.error.message : body.message) : null;
+  return typeof said === 'string' && said.trim() ? `${m[1]}${said.trim()}` : message;
+}
+
 /* A turn stopped at the account's usage limit ends with Codex's page's own sentence, not Codex's message
    (usage-limit.js); the conversation words it for the account it knows of (opts.usageLimitText). */
 function errorOf(err) {
@@ -69,7 +83,7 @@ function errorOf(err) {
   const code = errorCode(err.codexErrorInfo);
   const kind = bio ? 'refused' : ERROR_KIND[code] || 'unavailable';
   if (kind === 'usageLimit') return { kind, message: USAGE_LIMIT_TEXT };
-  const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
+  const message = clip(saidOf(String(err.message || err)), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
   /* An overloaded server, or one out of capacity, is busy: Codex's page offers to retry the turn it failed. A stop for
      biology, for cybersecurity or for an agent Codex could not confirm was following your instructions is told by the
      banner over the message box (approvals.js stopOf), and Codex's page draws no error row for it. */
@@ -260,7 +274,9 @@ function imageOf(c) {
  * words; and the words under "## My request:". filesHead(files, pastes, words) writes that head, `pastes` being
  * [{ path, label }]; mentionsOf() reads it back: { words, files: [{ name, path, startLine?, endLine?, pasted? }] }, a
  * paste named by its start, or null for a text that does not begin with one of the headings, which is then the user's
- * words as they are.
+ * words as they are. It reads the head Codex's own page and Codex Plus wrote as well: the words under the last
+ * "## My request for Codex:", and before the files a "# Context from my IDE setup:" section (the active file, its
+ * selection, the open tabs), which Codex's page leaves out of the message it draws, and so does this.
  */
 /* The message Codex's page sends as the first turn of a conversation started with a goal: "/goal <objective>". */
 const GOAL_TURN = /^\/goal\s+(\S[\s\S]*)$/i;
@@ -296,29 +312,37 @@ function filesHead(files, pastes = [], words = ' ') {
   }
   return `${head}\n${REQUEST_HEAD}\n`;
 }
+const IDE_HEAD = '# Context from my IDE setup:';
+/* The line that puts the user's words after a head: Agent Tower's, or the one Codex's own page and Codex Plus wrote. */
+const REQUEST_LINE = /^## My request(?: for Codex)?:[ \t]*$/gm;
+const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function mentionsOf(text) {
   const t = String(text || '');
   const top = t.replace(/^\n+/, '');
-  if (!top.startsWith(FILES_HEAD) && !top.startsWith(PASTES_HEAD)) return null;
-  const at = t.lastIndexOf(`\n${REQUEST_HEAD}\n`);
+  if (![FILES_HEAD, PASTES_HEAD, IDE_HEAD].some((h) => top.startsWith(h))) return null;
+  let at = -1, len = 0;
+  for (const m of t.matchAll(REQUEST_LINE)) { at = m.index; len = m[0].length; }
   if (at < 0) return null;
   const head = t.slice(0, at);
-  const split = head.indexOf(`\n${PASTES_HEAD}\n`);
-  const named = split < 0 ? head : head.slice(0, split);
-  const pasted = split < 0 ? '' : head.slice(split);
+  /* The lines of the head under heading `name`, up to the next heading of its level. */
+  const section = (name) => {
+    const i = head.search(new RegExp(`^${escaped(name)}[ \\t]*$`, 'm'));
+    if (i < 0) return '';
+    const rest = head.slice(i + name.length);
+    const next = rest.search(/^# /m);
+    return next < 0 ? rest : rest.slice(0, next);
+  };
   const files = [];
-  if (top.startsWith(FILES_HEAD)) {
-    for (const m of named.matchAll(/^## (.+?): (.+?)(?: \(lines? (\d+)(?:-(\d+))?\))?$/gm)) {
-      const from = m[3] ? Number(m[3]) : 0;
-      files.push({ name: m[1], path: m[2], ...(from ? { startLine: from, endLine: m[4] ? Number(m[4]) : from } : {}) });
-    }
+  for (const m of section(FILES_HEAD).matchAll(/^## (.+?): (.+?)(?: \(lines? (\d+)(?:-(\d+))?\))?$/gm)) {
+    const from = m[3] ? Number(m[3]) : 0;
+    files.push({ name: m[1], path: m[2], ...(from ? { startLine: from, endLine: m[4] ? Number(m[4]) : from } : {}) });
   }
-  for (const m of pasted.matchAll(/^## ("(?:[^"\\]|\\.)*"): (.+)$/gm)) {
+  for (const m of section(PASTES_HEAD).matchAll(/^## ("(?:[^"\\]|\\.)*"): (.+)$/gm)) {
     let name = '';
     try { name = JSON.parse(m[1]); } catch (_) { continue; }
     if (typeof name === 'string') files.push({ name, path: m[2], pasted: true });
   }
-  return { words: t.slice(at + REQUEST_HEAD.length + 2).replace(/\n$/, ''), files };
+  return { words: t.slice(at + len).replace(/^\n/, '').replace(/\n$/, ''), files };
 }
 /* The user's words of a first message, as Codex's own page titles a conversation it has no name for: what follows the
    last "## My request:" (or "## My request for Codex:"), trimmed, when the message has that heading (files, a
@@ -330,12 +354,16 @@ function requestOf(text) {
   return parts.length <= 1 ? t : parts[parts.length - 1].trim();
 }
 /* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
-   them: a message another conversation sent (src/message-line.js), or one a supervisor passed on for the user
-   (src/supervisor-line.js). Any other message as it is. */
+   them: a message another conversation sent (src/message-line.js), one a supervisor passed on for the user
+   (src/supervisor-line.js), or a hand-off Agent Tower passed on to a supervisor (src/supervisors/relay.js handoffText),
+   whose words are what that conversation wrote, as the chat page draws it. Any other message as it is. */
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
+const HANDOFF_WROTE = /^\s*Handoff from (?:"[^"\n]*"|a conversation you (?:manage|lead)) \([^)\s]+\), passed on by [^\n]*?What it wrote:\r?\n/;
 function wordsOf(text) {
   const t = String(text == null ? '' : text);
+  const handed = HANDOFF_WROTE.exec(t);
+  if (handed) return t.slice(handed[0].length);
   const peer = messageFrom(t.replace(/^\s+/, ''));
   return peer ? peer.body : supervisorLine.bodyOf(t);
 }
@@ -388,6 +416,12 @@ function webSearchInputOf(item) {
   if (a.type === 'findInPage') return { query, ...(a.url ? { url: String(a.url) } : {}), ...(a.pattern ? { pattern: String(a.pattern) } : {}) };
   const queries = Array.isArray(a.queries) ? a.queries.map(String).filter(Boolean) : [];
   return { query, ...(queries.length > 1 ? { queries } : {}) };
+}
+
+/* Whether a web search item says what it looks for: its query, a page it opens or the queries it runs. */
+function searchNamed(item) {
+  const i = webSearchInputOf(item);
+  return !!(i.query || i.url || i.pattern || (i.queries && i.queries.length));
 }
 
 /* An agent message's phase as Codex classifies it: 'commentary' for its narration between tool calls, 'final_answer'
@@ -592,6 +626,7 @@ function usageOf(tokenUsage) {
 
 /* The figures behind the context meter and the rollout's per-turn figures (src/engines/codex/page-info.js). */
 const page = require('./page-info');
+const olderCommands = require('./older-commands');
 
 /* A Stop hook's prompt, which keeps Codex going: text for the model, marked as a hook's so the page can show it folded. */
 const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
@@ -676,7 +711,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'agentMessage':
         if (item.phase) phases.set(id, String(item.phase));
         if (phase === 'started' && !began.has(id)) began.set(id, at);
-        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase) });
+        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase), replyId: id });
         if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
@@ -736,6 +771,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       default:
         /* An item type nothing here knows is still a row, naming it. */
         if (!toolCallOf(item)) { for (const ev of tracker.item(item, phase, at)) emit(ev); return; }
+        /* Codex starts a web search before the model has said what to search for: its started item has no query, its
+           completed one has it. The call is drawn once it says what it searched for, so that its row names that. */
+        if (item.type === 'webSearch' && phase !== 'completed' && !searchNamed(item)) return;
         startTool(item, at);
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
         if (phase === 'completed') {
@@ -785,7 +823,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'item/completed': noteRunning(p.turnId); onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
-        if (p.delta) emit({ type: 'text', delta: String(p.delta), at: began.get(String(p.itemId || '')) || at, ...phaseOf(phases.get(String(p.itemId || ''))) });
+        if (p.delta) emit({ type: 'text', delta: String(p.delta), at: began.get(String(p.itemId || '')) || at, ...phaseOf(phases.get(String(p.itemId || ''))), ...(p.itemId ? { replyId: String(p.itemId) } : {}) });
         return true;
       /* The summary is the reasoning the page shows; the model's own text streams as it only while there is no summary,
          and otherwise comes with the finished item as a row of its own. */
@@ -858,7 +896,12 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * changes, as the turn/diff/updated row after its first. The questions come settled, with the answers Codex gave the
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
- * rollout has them, as a question answered live ends then.
+ * rollout has them, as a question answered live ends then. The commands an older Codex recorded only as the model's
+ * calls (older-commands.js) come as the commands thread/read gives are drawn, each where it ran among the turn's
+ * messages: before the message that came after it, and after the reasoning that came before it when the turn's
+ * reasoning between each two messages is the rollout's, as thread/read gives it in order. Each of the model's messages
+ * is a reply of its own (`replyId`, its item's id), as each was a message of its own, so that two in a row are drawn
+ * apart.
  */
 function historyEvents(thread) {
   const out = [];
@@ -868,6 +911,8 @@ function historyEvents(thread) {
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
   const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
   const plans = turns.length ? items.planUpdatesOf(thread && thread.path) : new Map();
+  /* A fork's turns taken over from its source have their commands in the source's rollout, as their figures do. */
+  const older = turns.length ? new Map([...olderCommands.commandsOf(thread && thread.sourcePath), ...olderCommands.commandsOf(thread && thread.path)]) : new Map();
   const cwd = String((thread && thread.cwd) || '');
   const threadId = thread && thread.id;
   const ids = new Set(turns.map((t) => String(t.id || '')));
@@ -905,7 +950,7 @@ function historyEvents(thread) {
         break;
       }
       case 'agentMessage':
-        if (item.text && !native.textListsQuestions(item)) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
+        if (item.text && !native.textListsQuestions(item)) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase), ...(item.id ? { replyId: String(item.id) } : {}) });
         out.push(...tracker.questions(item, at));
         break;
       case 'reasoning': {
@@ -985,7 +1030,10 @@ function historyEvents(thread) {
     out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start, ...(fig && fig.model ? { modelId: `codex/${fig.model}` } : {}), ...(fig && fig.effort ? { effort: fig.effort } : {}),
       ...(unasked ? { unsolicited: true } : {}) });
     /* Each plan update of this turn and of the turns inside it, by the item it comes after. */
-    const present = new Set([...own, ...nestedItems].filter(Boolean).map((i) => String(i.id || '')));
+    const given = new Set([...own, ...nestedItems].filter(Boolean).map((i) => String(i.id || '')));
+    const olderOwn = older.get(String(turn.id || '')) || [];
+    const pending = olderOwn.filter((c) => !given.has(c.item.id));
+    const present = new Set([...given, ...pending.map((c) => c.item.id)]);
     const after = new Map();
     const first = [];
     const last = [];
@@ -1021,11 +1069,23 @@ function historyEvents(thread) {
       nestedDone = true;
       for (const item of nestedItems) if (item && item.type !== 'userMessage') replay(item);
     };
+    /* The older commands: each before the message after it, and after the reasoning before it where the turn's
+       reasoning between each two messages is the rollout's. */
+    const shape = (list) => list.reduce((seg, i) => { if (i && i.type === 'agentMessage') seg.push(0); else if (i && i.type === 'reasoning') seg[seg.length - 1]++; return seg; }, [0]).join(',');
+    const exact = pending.length > 0 && shape(own) === (olderOwn.segments || [0]).join(',');
+    let said = 0;
+    let thought = 0;
+    const ranBefore = (c) => c.after < said || (exact && c.after === said && c.thought <= thought);
+    const flush = (ran) => { while (pending.length && ran(pending[0])) replay(pending.shift().item); };
     for (const item of own) {
       if (!item) continue;
+      if (item.type === 'agentMessage') { flush((c) => c.after <= said); said++; thought = 0; }
       replay(item);
+      if (item.type === 'reasoning') thought++;
+      if (exact) flush(ranBefore);
       if (item.type === 'enteredReviewMode' && !nestedDone) replayNested();
     }
+    flush(() => true);
     if (!nestedDone) replayNested();
     for (const [tid, p] of last) planEvents(tid, p);
     if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });

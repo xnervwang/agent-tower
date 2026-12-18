@@ -189,7 +189,7 @@ module.exports = async ({ eq, root }) => {
   /* Where a step opens the chat's side bar view or a conversation in it: the commands, or a focus of the view. */
   const OPENS = /newConversationInSidebar|agentTower\.chat\.openSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus/g;
   const lastOpen = (s) => { let at = -1; for (const m of s.matchAll(OPENS)) at = m.index; return at; };
-  /* A step that opens the view in a window of its own (t.open()) or a VS Code of its own (t.instance()) closes it. */
+  /* A step that opens the view in its own window (t.open()) or starts its own VS Code (t.instance()) closes it. */
   const ownWindow = (s) => /await t\.(?:open\(\)|instance\()/.test(s) && !/newConversationInSidebar/.test(s.replace(/w\.call\([^\n]*/g, ''));
   /* Leaves the side bar as it found it through lib/editor-room.js, or closes it after the last place it opens it. */
   const puts = (s) => /sideLeftAsFound|sideKept|sideBarAway/.test(s) || s.lastIndexOf('closeAuxiliaryBar') > lastOpen(s);
