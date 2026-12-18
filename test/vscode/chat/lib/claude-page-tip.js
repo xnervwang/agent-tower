@@ -28,17 +28,26 @@
  *                       described by its tip, named Effort; in Default High Contrast the Effort row under the pointer
  *                       framed by a dashed 1px line of the accent
  *
- * Lengths within half a pixel; colours as the page resolves them. The layout, the theme, the channel setting and the
- * tabs are put back as they were.
+ * Lengths within half a pixel; colours as the page resolves them. In a window zoomed out, where a screen pixel is more
+ * than a page pixel (lib/screen-px.js), an edge or outline of 1px is one screen pixel and places are within one screen
+ * pixel; there the slider's tip may stand over the slider where under it the tip would end less than 8px over the
+ * message box. The layout, the theme, the channel setting and the tabs are put back as they were.
  */
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
 const { TIP } = require('../helper/stand-in-turns/claude-page-tip');
 
 const WIDTH = 373;
 const NEAR = 0.5;
+/* The space a tip keeps from the page's side, and here from the top of the message box under a menu
+   (chat/media/claude-page-tip.js EDGE, GAP). */
+const EDGE = 8;
+const GAP = 6;
+/* One screen pixel in page pixels, read when the step starts. */
+let PX = 1;
 /* How long the panel waits before it shows a tip; a millisecond less for the timer's own rounding. */
 const WAIT_MS = 499;
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -144,6 +153,39 @@ function readParts() {
     accent };
 }
 
+/* Whether `tip`, as readTip reads it, is drawn as the panel draws one in a window where a screen pixel is `px` page
+   pixels: the surface, edge colour, ink and shadow `want` gives, a 1px edge (one screen pixel where that is more),
+   corners of 8px, 5px by 10px round its words at the size `want` gives on lines 1.4 high, taking no pointer. */
+function drawnAsPanel(tip, want, px = 1) {
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  return !!tip && !!want && tip.shown && tip.bg === want.bg && tip.edge === want.edge && SP.isEdge(tip.edgeWidth, 1, px) && tip.ink === want.ink
+    && tip.shadow === want.shadow && tip.radius === '8px' && tip.pad === '5px 10px' && near(tip.size, want.size) && near(tip.line, tip.size * 1.4) && tip.events === 'none';
+}
+
+/* Whether `outline` ("<width> <style>" as read) is a dashed line of 1px, one screen pixel where that is more. */
+function dashed1px(outline, px = 1) {
+  const [width, style] = String(outline || '').split(' ');
+  return style === 'dashed' && SP.isEdge(width, 1, px);
+}
+
+/* Whether an outline offset `offset` (a length as read) draws the line 1px inside the edge, one screen pixel where that
+   is more. */
+function inside1px(offset, px = 1) {
+  const n = parseFloat(offset);
+  return Number.isFinite(n) && n < 0 && SP.isEdge(-n, 1, px);
+}
+
+/* Whether the slider's tip `x` (as readTip reads it) belongs under the slider rather than over it, in a window where a
+   screen pixel is `px` page pixels. The page puts it under where it then ends 8px or more over the message box, else
+   over (chat/media/claude-page-tip.js spot). Unzoomed, the menu leaves that room, so the tip is under; zoomed out, the
+   tip's edges are a screen pixel thick each and can take the last of it, and there the room under decides. */
+function sliderTipUnder(x, px = 1) {
+  if (px <= 1) return true;
+  const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, box = x && x.composer;
+  if (!b || !p || !box || b.bottom >= box.top) return true;
+  return b.bottom + GAP + p.height <= box.top - EDGE + 1e-6;
+}
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -153,7 +195,9 @@ async function run(t) {
   await theme('Default Dark Modern');
   const c = await common.open(t, 'page-tip', { CLAUDE_STAND_IN_PROFILE: 'claude-look-sizes' });
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  PX = await SP.screenPx(page);
+  /* A place, within half a pixel, or one screen pixel where the window is zoomed out. */
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
   const r1 = (n) => Math.round(n * 10) / 10;
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
   const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
@@ -179,9 +223,8 @@ async function run(t) {
     return read();
   };
   /* The tip drawn as in the panel, in the page's resolved colours. */
-  const looks = (x, what) => check(!!x && !!x.tip && x.tip.shown && x.tip.bg === x.want.bg && x.tip.edge === x.want.edge && x.tip.edgeWidth === '1px' && x.tip.ink === x.want.ink
-    && x.tip.shadow === x.want.shadow && x.tip.radius === '8px' && x.tip.pad === '5px 10px' && near(x.tip.size, x.want.size) && near(x.tip.line, x.tip.size * 1.4) && x.tip.events === 'none',
-  `${what}: drawn as the panel's tip, ${x && x.tip && `${x.tip.bg} on a ${x.tip.edge} edge, ${x.tip.ink} words ${r1(x.tip.size)}px on lines ${r1(x.tip.line)}px, shadow ${x.tip.shadow}`}`,
+  const looks = (x, what) => check(!!x && drawnAsPanel(x.tip, x.want, PX),
+  `${what}: drawn as the panel's tip, ${x && x.tip && `${x.tip.bg} on a ${x.tip.edgeWidth} ${x.tip.edge} edge, ${x.tip.ink} words ${r1(x.tip.size)}px on lines ${r1(x.tip.line)}px, shadow ${x.tip.shadow}`}`,
   x && { tip: x.tip, want: x.want });
   const taken = (x, words, what) => check(!!x && !!x.el && x.el.title === '' && x.el.tip === words && !!x.tip && x.tip.words === words && x.waited >= WAIT_MS,
     `${what}: the title empty and "${words}" in data-tip while the pointer is on it, the tip "${words}" ${x && x.waited !== null ? `${Math.round(x.waited)}ms` : '?'} after the pointer's last move`,
@@ -200,7 +243,8 @@ async function run(t) {
     const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, a = (x && x.button && from === 'button') ? x.button.box : b;
     let left = b && p ? (from === 'button' ? Math.max(8, Math.min(b.left, x.view.width - 8 - p.width)) : Math.max(8, Math.min((b.left + b.right - p.width) / 2, x.view.width - 8 - p.width))) : null;
     const end = b && p ? b.right - 44 - p.width : null;
-    if (from === 'slider' && x.composer && end > x.composer.left + 100) left = end;
+    /* The page moves a slider's tip toward the slider's end only when the tip is under it. */
+    if (from === 'slider' && under !== false && x.composer && end > x.composer.left + 100) left = end;
     const isUnder = !!p && near(p.top, a.bottom + 6);
     const isOver = !!p && near(p.bottom, a.top - 6);
     const isSide = side && !!p && near(p.right, b.left - 6) && near((p.top + p.bottom) / 2, (b.top + b.bottom) / 2);
@@ -302,8 +346,8 @@ async function run(t) {
     const hc = await until(async () => { const x = await c.f.evaluate(readParts); return x.fold && x.fold.over ? x : null; }, 5000, 50) || await c.f.evaluate(readParts);
     /* No visible fill: no fill at all, or the same colour as what is behind it, either the nearest ancestor's fill or
        the card's raised black (claude-card-states.css). */
-    check(!!hc.fold && hc.fold.outline === '1px dashed' && hc.fold.outlineColor === hc.accent && hc.fold.offset === '-1px' && (hc.fold.bg === 'rgba(0, 0, 0, 0)' || hc.fold.bg === hc.fold.under || hc.fold.bg === hc.fold.raised),
-      `Default High Contrast: under the pointer the fold button has a dashed 1px ring in the accent colour, 1px inside its edge, and no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor}`})`, hc);
+    check(!!hc.fold && dashed1px(hc.fold.outline, PX) && hc.fold.outlineColor === hc.accent && inside1px(hc.fold.offset, PX) && (hc.fold.bg === 'rgba(0, 0, 0, 0)' || hc.fold.bg === hc.fold.under || hc.fold.bg === hc.fold.raised),
+      `Default High Contrast: under the pointer the fold button has a dashed 1px ring in the accent colour, 1px inside its edge, and no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor} at ${hc.fold.offset}`})`, hc);
     const hcTip = await tipOf(c.f, FOLD);
     looks(hcTip, 'Default High Contrast: the fold button\'s tip');
     await shot('claude-page-tip-07-fold-hc', { features: ['claude-page-tip'], part: common.EDITOR,
@@ -318,7 +362,7 @@ async function run(t) {
     if (check(!!menu, 'the model menu opens with the effort slider', await c.f.evaluate(() => !!document.querySelector('#modelMenu:not([hidden])')))) {
       const sl = await tipOf(c.f, SLIDER);
       taken(sl, 'Click or drag to set effort level', 'the effort slider');
-      besides(sl, 'the slider\'s tip', { under: true, from: 'slider' });
+      besides(sl, 'the slider\'s tip', { under: sliderTipUnder(sl, PX), from: 'slider' });
       check(!!sl && !!sl.el && sl.el.label === 'Effort' && sl.el.described === 'Click or drag to set effort level', 'the slider stays named Effort and is described by its tip, as the panel\'s', sl && sl.el);
       await shot('claude-page-tip-08-effort-dark', { features: ['claude-page-tip'], part: common.EDITOR,
         expect: 'The model menu open over the message box in Dark Modern, the pointer on the dotted effort slider, and 6px under the slider a rounded tip "Click or drag to set effort level", kept inside the page at its right, over the row under the slider. Not: the system tooltip.' });
@@ -333,8 +377,8 @@ async function run(t) {
           outline: a ? `${a.outlineWidth} ${a.outlineStyle}` : '', color: a ? a.outlineColor : '', accent };
       });
       await c.f.locator('#modelMenu > .model-effort-box').hover({ position: { x: 12, y: 8 } }).catch(() => {});
-      const row = await until(async () => { const x = await ring(); return x.over && x.leads && x.outline === '1px dashed' ? x : null; }, 5000, 50) || await ring();
-      check(row.open && row.over && row.outline === '1px dashed' && row.color === row.accent,
+      const row = await until(async () => { const x = await ring(); return x.over && x.leads && dashed1px(x.outline, PX) ? x : null; }, 5000, 50) || await ring();
+      check(row.open && row.over && dashed1px(row.outline, PX) && row.color === row.accent,
         `Default High Contrast: the Effort row under the pointer framed by a dashed 1px line of the accent (${row.outline} ${row.color})`, row);
       await shot('claude-page-tip-10-effort-row-hc', { features: ['claude-page-tip'], part: common.EDITOR,
         expect: 'The model menu open in Default High Contrast, the pointer on the left of the Effort row: the whole Effort row framed by a thin dashed orange line. Not: a filled row, or a solid ring.' });
@@ -374,4 +418,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readTip, readParts, tipCovers };
+module.exports = { run, readTip, readParts, tipCovers, drawnAsPanel, dashed1px, inside1px, sliderTipUnder };
