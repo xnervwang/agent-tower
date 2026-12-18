@@ -341,17 +341,14 @@ function start(context, log, gate, channel, core) {
   let codexPlanOn = () => true;
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
-  /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
-     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. Its messages wait instead,
-     the window's and those sent from its page (src/host/codex-turn-gate.js): for the window's first pass to list the
-     work plan hooks, for a dialog asking about them to be answered, then for the trust to reach Codex (`turn`). While
-     one waits for the first pass or the dialog, its conversation's page says so (`codexTrustWait`). */
-  const codexReady = { wait: async () => {}, turn: async () => {} };
+  /* Before a Codex conversation starts or opens here: Codex counts as used. Nothing of the work plan is asked then. Its
+     messages, the window's and those sent from its page, each start a turn (src/host/codex-turn-gate.js): they wait for
+     the window's first pass to list the work plan hooks, have the Codex pages ask to trust the ones waiting for it
+     without waiting for the answer, and wait for a trust given just before to reach Codex (`turn`, set where codexPlan
+     is made, below). While one waits for the first pass, its conversation's page says so (`codexTrustWait`). */
+  const codexReady = { turn: async () => {} };
   const codexTrustWait = createTrustWait();
-  const beforeCodex = () => {
-    usedEngine('codex');
-    Promise.resolve().then(() => codexReady.wait()).catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
-  };
+  const beforeCodex = () => { usedEngine('codex'); };
   const usedEngine = (engine, e) => {
     if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
@@ -776,8 +773,8 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
-  /* Its hooks are offered for trust only once a conversation started or opened here is Codex's, as OpenCode is offered
-     for download only once one is OpenCode's. */
+  /* Its hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
+     (src/host/codex-trust-ask.js). */
   /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
      plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
      Codex loads this copy of the plugin (nothing on the row
@@ -794,14 +791,11 @@ function start(context, log, gate, channel, core) {
   const trustReload = createTrustReload(require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }));
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
-    wanted: () => codexUsed,
     /* The conversations already open then run the hooks from their next turn (src/host/codex-config-reload.js). */
     onTrusted: () => trustReload.run() });
-  codexReady.wait = () => codexPlan.beforeConversation();
-  codexReady.turn = async () => { await codexPlan.beforeConversation(); await trustReload.settled(); };
+  codexReady.turn = async () => { await codexPlan.beforeTurn(); await trustReload.settled(); };
   subs.push(codexTrustWait.from(codexPlan));
-  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
-    codexUsedChanged.event(() => codexPlan.offerTrust()));
+  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
   /* A minute after the start, the plans of Codex conversations that no longer exist go (src/host/plan-sweep.js). */
   const codexAgent = engineAgents.AGENTS.find((a) => a.engine === 'codex');
@@ -836,9 +830,9 @@ function start(context, log, gate, channel, core) {
 
   const chats = new Set();
   /* Once the work plan lists other hooks waiting for trust, the open Codex pages read Review hooks again, but for those
-     with a message waiting for the first pass or the trust dialog (src/host/codex-hooks.js followPlan). */
+     with a message waiting for the first pass (src/host/codex-hooks.js followPlan). */
   subs.push(require('./src/host/codex-hooks').followPlan(codexPlan, () => chats,
-    (conv) => { const st = codexTrustWait.state(conv); return !!(st.question || st.checking); }));
+    (conv) => codexTrustWait.state(conv).checking === true));
   /* The conversation host gave a conversation's events anew (it restarted, or reloaded it for another window): its
      pages draw it again from them. */
   subs.push(backend.onDidReset(({ id, events }) => {
@@ -1328,8 +1322,12 @@ function start(context, log, gate, channel, core) {
        its page. */
     noteRename();
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
-       window's first pass to list the work plan hooks or for the trust dialog's answer (src/host/codex-turn-gate.js). */
-    if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
+       window's first pass to list the work plan hooks (src/host/codex-turn-gate.js), and asks over its message box to
+       trust the hooks once a turn is about to run them (src/host/codex-trust-ask.js). */
+    if (cxComposer) {
+      panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
+      panel.onDidDispose(require('./src/host/codex-trust-ask').page(codexPlan, { post: (m) => chat.post(m), webview: panel.webview }));
+    }
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
