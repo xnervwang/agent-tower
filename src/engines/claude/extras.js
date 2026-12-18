@@ -463,6 +463,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       });
       c.restartProgram = async () => {
         if (c.status !== 'idle') throw ops.refused('Claude is working in this conversation. Restart it once the turn has ended.', 'busy');
+        /* Work it left running in the background, and messages it was sent, would end with the program. */
+        if (typeof c.hasWork === 'function' && c.hasWork()) throw ops.refused('Claude Code still runs work in this conversation (in the background, or messages it was sent). Restart it once that has ended, or stop it first.', 'busy');
         if (typeof c.running === 'function' && c.running()) { c.stop('a page asked to restart it'); await c.stopped(); }
         await c.start();
         return true;
