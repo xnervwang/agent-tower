@@ -551,12 +551,83 @@ function blank(img, box) {
   return true;
 }
 
-/* The pixels of the part `box` of decoded picture `img`, as one Buffer. */
-function areaOf(img, box) {
+/* The pixels of the part `box` of decoded picture `img`, as one Buffer, with each of the boxes `holes` in it left out
+   (its pixels zero). */
+function areaOf(img, box, holes = []) {
   const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(img.width, Math.floor(box.x + box.width)), y1 = Math.min(img.height, Math.floor(box.y + box.height));
   const rows = [];
   for (let y = y0; y < y1; y++) rows.push(img.data.subarray((y * img.width + x0) * 4, (y * img.width + x1) * 4));
-  return Buffer.concat(rows);
+  const out = Buffer.concat(rows);
+  const w = Math.max(0, x1 - x0);
+  for (const h of holes) {
+    const hx0 = Math.max(x0, Math.floor(h.x)), hy0 = Math.max(y0, Math.floor(h.y));
+    const hx1 = Math.min(x1, Math.ceil(h.x + h.width)), hy1 = Math.min(y1, Math.ceil(h.y + h.height));
+    for (let y = hy0; y < hy1 && hx1 > hx0; y++) out.fill(0, ((y - y0) * w + hx0 - x0) * 4, ((y - y0) * w + hx1 - x0) * 4);
+  }
+  return out;
+}
+
+/* The smallest box round the pixels that differ within `box` between decoded pictures `a` and `b`, those in the boxes
+   `holes` left out, or null. */
+function differ(a, b, box, holes = []) {
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y));
+  const x1 = Math.min(a.width, b.width, Math.floor(box.x + box.width)), y1 = Math.min(a.height, b.height, Math.floor(box.y + box.height));
+  let l = Infinity, t = Infinity, r = -1, d = -1;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * a.width + x) * 4, j = (y * b.width + x) * 4;
+      if (a.data[i] === b.data[j] && a.data[i + 1] === b.data[j + 1] && a.data[i + 2] === b.data[j + 2]) continue;
+      if (holes.some((h) => x >= h.x && x < h.x + h.width && y >= h.y && y < h.y + h.height)) continue;
+      l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); d = y;
+    }
+  }
+  return r < 0 ? null : { x: l, y: t, width: r - l + 1, height: d - t + 1 };
+}
+
+/*
+ * In a page: marks with data-cx-compare-moving each element on screen that runs an animation with no end, as a spinner
+ * turns or a shimmer runs over a running turn's words, and resolves to what each one is, the mark of each its place in
+ * that list. An animation that ends (a row fading in, a fold opening) is not one of them: the picture waits for it.
+ */
+const MOVING = () => {
+  for (const e of document.querySelectorAll('[data-cx-compare-moving]')) e.removeAttribute('data-cx-compare-moving');
+  const out = [];
+  for (const a of typeof document.getAnimations === 'function' ? document.getAnimations() : []) {
+    const e = a.effect && a.effect.target;
+    const timing = a.effect && typeof a.effect.getComputedTiming === 'function' ? a.effect.getComputedTiming() : null;
+    if (a.playState !== 'running' || !timing || timing.endTime !== Infinity) continue;
+    if (!e || typeof e.getClientRects !== 'function' || !e.getClientRects().length || e.hasAttribute('data-cx-compare-moving')) continue;
+    e.setAttribute('data-cx-compare-moving', String(out.length));
+    const cls = String((e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || '').trim();
+    out.push(`${a.animationName || 'animation'}${a.effect.pseudoElement || ''} on ${e.tagName.toLowerCase()}${cls ? `.${cls.split(/\s+/).slice(0, 3).join('.')}` : ''}`);
+  }
+  return out;
+};
+
+/* The boxes in the window, 2 pixels wider all round, of the elements of `frame` that keep moving (MOVING), each with
+   what it is: [{ x, y, width, height, what }]. */
+async function movingIn(frame) {
+  const what = frame ? await frame.evaluate(MOVING).catch(() => []) : [];
+  if (!what.length) return [];
+  const out = [];
+  for (const el of await frame.$$('[data-cx-compare-moving]').catch(() => [])) {
+    const b = await el.boundingBox().catch(() => null);
+    const at = Number(await el.getAttribute('data-cx-compare-moving').catch(() => ''));
+    if (b && b.width > 0 && b.height > 0) out.push({ x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4, what: what[at] || '' });
+  }
+  return out;
+}
+const boxWords = (b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
+/* The boxes `holes` of one and the same thing (`what`) joined into one, the smallest box round them all. */
+function joined(holes) {
+  const by = new Map();
+  for (const h of holes) {
+    const was = by.get(h.what);
+    if (!was) { by.set(h.what, { ...h }); continue; }
+    const x = Math.min(was.x, h.x), y = Math.min(was.y, h.y);
+    Object.assign(was, { x, y, width: Math.max(was.x + was.width, h.x + h.width) - x, height: Math.max(was.y + was.height, h.y + h.height) - y });
+  }
+  return [...by.values()];
 }
 
 /* A picture of the editor area to `file` (of the whole window when the part cannot be cut out), the whole window
@@ -570,20 +641,26 @@ async function picture(t, file, frame) {
   const full = file.replace(/\.png$/, '-window.png');
   /* VS Code can paint a webview's page some time after the page has it: the editor area is one colour, or still shows
      what the tab showed before. The picture is taken again until two in a row show the editor area the same and not
-     one colour, for up to 20 s. */
+     one colour, for up to 20 s. What keeps moving in `frame` as long as it is on screen (movingIn; Codex's page turns a
+     spinner in its header while any of its conversations has a turn running, one waiting for an approval too) is left
+     out of that comparison, those boxes and nothing else, so that a page otherwise at rest is pictured at once. */
   const box = await page.$(EDITOR).then((h) => h && h.boundingBox()).catch(() => null);
-  let last = null, buf = null;
+  let last = null, buf = null, left = [], moved = null;
   const steady = await until(async () => {
     buf = await page.screenshot();
     if (!box) return true;
     const img = pixels.decode(buf);
-    const now = blank(img, box) ? null : areaOf(img, box);
-    const same = !!now && !!last && now.equals(last);
+    const now = blank(img, box) ? null : { img, holes: await movingIn(frame) };
+    const holes = now && last ? [...now.holes, ...last.holes] : [];
+    const same = !!now && !!last && areaOf(now.img, box, holes).equals(areaOf(last.img, box, holes));
+    if (now && last && !same) moved = differ(now.img, last.img, box, holes);
+    if (same) left = holes;
     last = now;
     return same;
   }, 20000, 400);
   fs.writeFileSync(full, buf || await page.screenshot());
-  if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still, or stayed one colour`);
+  if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still${moved ? ` (the last two pictures differ within ${boxWords(moved)})` : ''}, or stayed one colour`);
+  else if (left.length) console.log(`  note  cx-compare: ${path.basename(file)}: held still but for what keeps moving: ${joined(left).map((h) => `${h.what} at ${boxWords(h)}`).join('; ')}`);
   const el = await page.$(EDITOR);
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
@@ -891,4 +968,4 @@ async function run(t) {
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, OFFICIAL };
