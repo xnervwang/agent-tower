@@ -67,7 +67,7 @@ You can open a conversation from any of the three agents in the **Agent Tower Ch
 
 A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view offers to take it over, as a chat tab does.
 
-Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. When the view is narrower than 400 pixels, its title bar has only the history and **+** buttons, as Claude Code's sidebar has, so that the view's name stays readable; run **Close the Sidebar's Conversation** from the Command Palette there. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default).
+Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar.
 
 The view remembers its conversation for the workspace and shows it again after a reload. Hiding the view or switching the side bar to another view leaves the conversation running.
 
@@ -134,9 +134,11 @@ On the last queued message, select **Send now** to stop the agent's current work
 
 In Claude Code and OpenCode, select **+** under the message box, then **Attach file** to open a file dialog. To reference a project file, select **Mention file**, which starts an `@` in the box.
 
-With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. An image you sent opens the same way from its card on your message, by a click or Enter. In Claude Code and OpenCode, the card of a selection you sent has an eye button, **Show the text that was sent**, which opens the text that went to the agent in an editor named `Attachment`; the card itself opens the file at the selection's first line. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
+With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
 
 The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
+
+To open a sent image over the page, click its card on your message or focus the card and press Enter. In Claude Code and OpenCode, click the card of an editor selection you sent to open the file at the selection's first line. To see what the agent received, click the card's eye button, **Show the text that was sent**. The text opens in an editor named `Attachment`.
 
 #### Files left out
 
@@ -152,7 +154,7 @@ In Codex, the header also has **Chat actions** and **Settings** before **Bookmar
 
 Under the message box, **+**, **/**, the context ring and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. In Codex, the approval mode takes the place of the permission mode.
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to open that conversation in place of the new one, in the same tab or in the sidebar. A folder with no conversations shows a suggestion for what to ask instead.
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. A folder with no conversations shows a suggestion for what to ask instead.
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open that folder in a new window.
 
@@ -166,7 +168,9 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 #### Moving between messages and conversations
 
-The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off. The rail sits beside the scrollbar, and while a request waits for your answer it moves above the request's card; when the window is too short for it to fit there, the rail is hidden until you answer the request or the window has room again.
+The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
+
+The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
 `/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
@@ -184,13 +188,21 @@ While a command is running, select **Run in background** under the line to move 
 
 On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
 
-A long command output shows some of its lines and a count of the others, such as `395 more lines`. Select the count, or **Show more** under a box with a line cut short, to see more of it, and **Show less** to fold it again. If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. The tab is named as in Claude Code's panel, after the tool and the part: `Bash output`, `Bash input`, `Web fetch output`, `Agent prompt` for a subagent's prompt, or `Command` for a folded command. On a Codex or OpenCode page the tool keeps its own name, such as `bash output`. If a tab with that name is already open, the new tab's name gets a number, such as `Bash output (2)`. In Codex, as in Codex's own panel, a click on a command's output opens nothing; **Open in editor** under a long output opens it in an editor tab. In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
+Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
 
-Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. While it shows all rows, the filter reads **Agents** and the number of subagents, such as `Agents · 2`.
+#### Command output and diffs
+
+A long command output shows some of its lines and a count of the others, such as `395 more lines`. Select the count, or **Show more** under a box with a line cut short, to see more of it, and **Show less** to fold it again.
+
+If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. The tab is named as in Claude Code's panel, after the tool and the part: `Bash output`, `Bash input`, `Web fetch output`, `Agent prompt` for a subagent's prompt, or `Command` for a folded command.
+
+On a Codex or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command's output in Codex does nothing, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
+
+In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
 #### When something goes wrong
 
-If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. A web address in the error is a link.
+If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. Click a web address in the error text to open it.
 
 If the page can't show part of a turn, that part displays `Something went wrong` and `Couldn't show this part.` with the error. The rest of the turn appears as usual. If a conversation opens but its earlier messages can't be read, the top of the page shows `Couldn't load this session's earlier messages.` and a **Retry** button.
 
@@ -237,13 +249,15 @@ Right-click a web link in a reply and select **Open in Integrated Browser** to o
 
 Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread** and **Rename Session Tab**.
 
-Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box headed by its name, or `Image` for a pasted or sent picture: **Open in editor** shows it in an editor tab beside the conversation, and **Close preview** closes the box, as do Esc and a click outside it. In Codex, press Esc or click anywhere except a button to close it; this view also shows **Download image**, zoom buttons and the alt text, plus **Previous image** and **Next image** when the reply has several images.
+Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box with the image's name at the top, or `Image` for a pasted or sent picture. Select **Open in editor** to view the image in an editor tab beside the conversation. To close the box, select **Close preview**, press Esc or click outside it.
+
+The Codex preview shows **Download image**, zoom buttons and the alt text. If the reply has several images, use **Previous image** and **Next image**. Press Esc or click anywhere except a button to close the preview.
 
 ### Permission requests
 
 A shell command's permission request and its tool call row show the agent's description of the command. Open the row's details to see the command itself.
 
-On an OpenCode request's card, **Allow once** allows only this request. **Allow in this project** is OpenCode's **Always allow**: OpenCode stops asking about requests like it in this project. **Deny** refuses the request. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
+An OpenCode request card offers **Allow once**, **Allow in this project** and **Deny**. Choosing **Allow in this project** has the same effect as OpenCode's **Always allow**. OpenCode stops asking about similar requests. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
 
 #### Where a request's diff opens
 
@@ -257,7 +271,7 @@ A Claude Code request's diff has the same title as one from Claude Code's own pa
 
 Select **View diff** to open a request's diff or bring it to the front. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
 
-In OpenCode and Codex, a file edit request's diff has **Allow Once**, **Allow in This Project** and **Deny** in its title bar, the same answers as its card.
+For a file edit in OpenCode or Codex, the diff's title bar has **Allow Once**, **Allow in This Project** and **Deny**. You can give the same three answers from the request card.
 
 When a tab shows a conversation's history, its requests don't open diffs. Select **View diff** on an answered request to see its change without the response buttons.
 
@@ -296,15 +310,15 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the `@` list. Files git tracks are listed either way |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning, and on a failed test |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more**. A folded message hides its blank lines until it is opened |
-| `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply. In Claude Code and OpenCode, a reply or tool call you go to, such as from the **Bookmarks** panel, appears below the pinned message. As in Claude Code, a conversation too short to show the pinned message and much of its reply, such as in a short window or above a tall message box, doesn't pin it |
+| `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply. In Claude Code and OpenCode, a reply or tool call you jump to, such as a bookmarked reply, appears below the pinned message. As in Claude Code, the message stays unpinned if there isn't room to show it and much of its reply. This can happen in a short window or above a tall message box |
 | `agentTower.chat.transcriptWidth` | `wide` | How wide messages and the message box can get: up to 768 pixels with `narrow`, 960 with `medium`, 1280 with `wide` |
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
 | `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
-| `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons. In Claude Code and OpenCode, the row of something that ran, such as a tool call, shows when it started and ended once it has finished, as in `08:41:47→08:42:48`, and so does a question once you answer or dismiss it; the other rows of a reply show how many seconds after your message they came |
-| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, the duration and the context share; hover over the figures to see the cost and the model |
+| `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons. In Claude Code and OpenCode, rows for completed operations such as tool calls show their start and end times, as in `08:41:47→08:42:48`. A question the agent asks you shows both times after you answer or dismiss it. Other reply rows show how many seconds after your message they appeared |
+| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, duration and context share; hover over the figures to see the cost and model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, first in its figures |
 | `agentTower.chat.contextShare` | `true` | Shows how much of the context window the turn used, such as `ctx 5%` |
 | `agentTower.chat.cost` | `true` | Shows what the turn cost, such as `cost $0.19`, where the agent reports it |
