@@ -382,6 +382,7 @@ const NEEDS = {
   'claude-ask-room': [],
   'claude-call-marks': [],
   'claude-own-message': [],
+  'own-message-fold-room': [],
   'claude-ring-empty': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
