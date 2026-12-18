@@ -623,9 +623,12 @@ async function main() {
   })();
   /* Starts step `name` of lib/steps.js if this run takes it: prints the name, which the failures that follow are kept
      under, and returns true. */
+  /* How many steps this run has started, for a step whose checks a step before it can change (lib/cc-compare.js). */
+  let stepsStarted = 0;
   const step = (name) => {
     if (picked && !picked.has(name)) return false;
     stepNow = name;
+    stepsStarted += 1;
     console.log(`  step  ${name}`);
     return true;
   };
@@ -6047,7 +6050,7 @@ async function main() {
     if (!real && step('cx-row-fold')) await rowFold.run({ page, call, check, shot, until, sleep, frameWith, out: OUT, prepared: compared, user: p.user });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
-    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };
+    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared, stepsBefore: () => stepsStarted - 1 };
     if (!real && step('cc-compare')) await ccCompare.run(ccT, 'cc-compare');
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
