@@ -10,9 +10,10 @@
  * ide_context). As Codex's panel reads VS Code's active text editor, a page in an editor tab, which is the active editor
  * while you type in it, sends only the files activated last; a page in the sidebar sends the editor beside it and its
  * selection too. One toggle for every chat page, on until the user turns it off, kept in the extension's global state.
- * The global state is one for every window, but VS Code tells a window nothing when another one changes it: when the
- * window comes to the front, the switch is read again and its pages are told when it changed meanwhile, so that what
- * a page shows is what its next message carries.
+ * The global state is one for every window, but VS Code tells a window nothing when another one changes it, and the
+ * change reaches this window's copy of the state a moment after the other window wrote it: when the window comes to the
+ * front, and every RECHECK_MS while it has the focus, the switch is read again and its pages are told when it changed
+ * meanwhile, so that what a page shows is what its next message carries.
  *
  * The chat settings attachOpenFile and attachSelection (under `section`) each keep their part out on their own: the
  * first the file in front and the open tabs (the lines selected in a file still go, named by it), the second the
@@ -27,6 +28,8 @@ const path = require('path');
 /* Codex's panel sends at most this much of a selection, and the files activated last up to TABS. */
 const MAX_SELECTION = 200000;
 const TABS = 5;
+/* How often a window with the focus reads the switch again for a change another window made. */
+const RECHECK_MS = 2000;
 
 /* `file`, relative to the folder of `roots` it is in (the first that holds it), else as it is. */
 function shown(file, roots) {
@@ -58,7 +61,7 @@ function ideContextText({ active = '', selection = '', tabs = [] } = {}) {
   return out.join('\n');
 }
 
-function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', folders = () => [], section = '' }) {
+function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', folders = () => [], section = '', every = setInterval, stop = clearInterval }) {
   const listeners = new Set();
   const ws = vscode.workspace || {};
   /* What the two settings let go: { file, selection }. */
@@ -91,7 +94,11 @@ function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', fo
     }));
   }
   if (typeof w.onDidChangeWindowState === 'function') {
-    subs.push(w.onDidChangeWindowState((st) => { if (st && st.focused && on() !== told) tell(); }));
+    const again = () => { if (on() !== told) tell(); };
+    subs.push(w.onDidChangeWindowState((st) => { if (st && st.focused) again(); }));
+    const timer = every(() => { if (w.state && w.state.focused) again(); }, RECHECK_MS);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+    subs.push({ dispose: () => stop(timer) });
   }
   const open = () => {
     const tabs = w.tabGroups && Array.isArray(w.tabGroups.all) ? w.tabGroups.all.flatMap((g) => g.tabs || []) : null;
@@ -127,4 +134,4 @@ function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', fo
   };
 }
 
-module.exports = { createIdeContext, ideContextText, MAX_SELECTION, TABS };
+module.exports = { createIdeContext, ideContextText, MAX_SELECTION, TABS, RECHECK_MS };

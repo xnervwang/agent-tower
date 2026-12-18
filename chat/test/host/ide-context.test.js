@@ -52,11 +52,13 @@ test('it reads the text editor in front, its selection and the files activated l
 
 test('a switch another window changed reaches this window\'s pages when it comes to the front', async () => {
   let onState = null;
-  const vscode = { window: { onDidChangeWindowState: (fn) => { onState = fn; return { dispose() {} }; } } };
+  let tick = null;
+  const vscode = { window: { state: { focused: false }, onDidChangeWindowState: (fn) => { onState = fn; return { dispose() {} }; } } };
+  const every = (fn) => { tick = fn; return 1; };
   /* One global state for both windows, as VS Code keeps it; only the window that writes hears its own change. */
   const store = new Map();
   const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
-  const here = createIdeContext({ vscode, memo });
+  const here = createIdeContext({ vscode, memo, every, stop: () => {} });
   const there = createIdeContext({ vscode: { window: {} }, memo });
   const told = [];
   here.onDidChange((v) => told.push(v));
@@ -71,6 +73,16 @@ test('a switch another window changed reaches this window\'s pages when it comes
   await here.set(true);
   onState({ focused: true });
   assert.deepEqual(told, [false, true], 'a change made here is told as before, and not again on the focus');
+  /* The other window's change reaches this window's copy of the state after its focus event: read again while it has
+     the focus. */
+  vscode.window.state.focused = true;
+  store.set('agentTower.chat.ideContext', false);
+  tick();
+  assert.deepEqual(told, [false, true, false], 'a change that comes while the window has the focus is told at the next look');
+  vscode.window.state.focused = false;
+  store.set('agentTower.chat.ideContext', true);
+  tick();
+  assert.deepEqual(told, [false, true, false], 'and none while the window does not have the focus');
   here.dispose();
   there.dispose();
 });
