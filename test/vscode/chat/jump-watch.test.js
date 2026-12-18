@@ -40,7 +40,7 @@ test('unasked: a part that moves while nothing on the page changed', () => {
   assert.strictEqual(j[0].key, 'box.top');
 });
 
-test('a part that moves one way to its new place did not turn, and one that went and came back did', () => {
+test('turned() lists a part that went and came back, not one that moved one way to its new place', () => {
   const got = watch(100, [[1, 'box.top', 600], [10, 'box.top', 580], [11, 'box.top', 560], [50, 'text.height', 20], [55, 'text.height', 40], [60, 'text.height', 20]],
     [[10, ['text']], [55, ['text']], [60, ['text']]], [[1, 'start'], [40, 'later']]);
   assert.deepStrictEqual(JW.turned(got, ['start'], ['box.']), []);
@@ -80,7 +80,7 @@ test('frames read before the page\'s frame was shown are left out as unseen', ()
   assert.strictEqual(JW.seenFrom(got, [{ at: 900, n: 1, id: '', shown: true }]), 1, 'a frame shown from the start hides nothing');
 });
 
-test('a frame drawn at a new width with the old width\'s layout has another shape than that width settles on', () => {
+test('a frame drawn at a new width with the old width\'s layout differs in shape from the layout that width settles on', () => {
   const got = { ...watch(12, [[1, 'row.height', 33], [1, 'row.top', 700], [1, 'box.top', 680], [1, 'box.bottom', 760], [1, 'box.below', 40], [1, 'row>send-group.left', 300],
     [5, 'row.height', 63], [5, 'row.top', 670], [5, 'box.top', 650], [5, 'row>send-group.left', 200]], [[4, ['size']], [5, ['row']]]),
   sizes: [{ f: 1, w: 400, h: 800 }, { f: 4, w: 300, h: 800 }] };
@@ -90,7 +90,7 @@ test('a frame drawn at a new width with the old width\'s layout has another shap
   assert.match(JW.sayShape(d[1]), /^at 300px row\.height: 33 for 1 frame from \d+ms while "start", 63 once laid out$/);
 });
 
-test('a page made shorter at its top, the box going up with its bottom, keeps its shape', () => {
+test('a page made shorter from the top keeps its shape as the box moves up with the bottom', () => {
   const got = { ...watch(12, [[1, 'row.height', 63], [1, 'row.top', 700], [1, 'row>send-group.top', 730], [1, 'box.top', 680], [1, 'box.bottom', 790], [1, 'box.below', 10],
     [6, 'row.top', 673], [6, 'row>send-group.top', 703], [6, 'box.top', 653], [6, 'box.bottom', 763]], [[6, ['size']]]),
   sizes: [{ f: 1, w: 393, h: 800 }, { f: 6, w: 393, h: 773 }] };

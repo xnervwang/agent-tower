@@ -18,9 +18,9 @@
  *   - from its first paint its message box is at the foot of the page, where a conversation's is, not under the head as
  *     on a page whose style sheet has not applied yet;
  *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html), its
- *     header, log and foot keep their place and size, the buttons under the message box that show keep theirs and
- *     show together (none comes in later, nor moves), its model's button names the model from the start and never
- *     reads Loading models…, and its empty box's words do not change.
+ *     header, log and foot keep their place and size, the visible buttons under the message box keep theirs and appear
+ *     together, its model's button names the model from the start and never reads Loading models…, and its empty box's
+ *     words do not change.
  * The frames and what was read go into <out>/open-flash/window/<agent>/ (timeline.json; each frame's name is its time in
  * ms from the command). With AGENT_TOWER_CHAT_FLASH_HOST=1 the step turns agentTower.chat.runInBackground on, so that
  * the conversations run in the conversation host, and writes into <out>/open-flash/host/; the setting goes back as it
@@ -69,7 +69,7 @@ function readNow() {
     opening: body ? (body.dataset.opening || '') : '' };
 }
 
-/* In the page: reads it now and on every animation frame from now on, into window.__openFlash. */
+/* In the page: reads the page now and on every later animation frame, into window.__openFlash. */
 function sample(read) {
   const f = new Function(`return (${read})`)();
   const S = window.__openFlash = { origin: performance.timeOrigin, samples: [f()] };
@@ -79,7 +79,7 @@ function sample(read) {
 }
 
 /* Records the window and the page of conversation `id` while `go()` opens it: { t0, foundAt, opened, page, frames }, once
-   the page's log has rows and AFTER_MS more have gone, or OPEN_MS went by. */
+   the page's log has rows and another AFTER_MS has passed, or after OPEN_MS at most. */
 async function watch(t, id, go) {
   const { page, sleep } = t;
   const cdp = await page.context().newCDPSession(page);
@@ -200,7 +200,7 @@ function judgeSteady(check, kind, tl) {
   check(named.length > 0 && named.every((x) => x.model === last.model && !/Loading models/.test(x.model)),
     `${kind}: the model button shows the model name on every frame, never Loading models…`, { names: [...new Set(named.map((x) => x.model))] });
   const idle = seen.filter((x) => (x.status || 'idle') === 'idle');
-  check(idle.every((x) => x.words === last.words), `${kind}: its empty message box's words do not change as it opens`, { words: [...new Set(idle.map((x) => x.words))] });
+  check(idle.every((x) => x.words === last.words), `${kind}: the placeholder text of its empty message box does not change as it opens`, { words: [...new Set(idle.map((x) => x.words))] });
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root, out } */

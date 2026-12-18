@@ -9,8 +9,8 @@
  * step turns it on and reloads. A stand-in for Claude Code Plus's source is registered, as in lib/messages.js:
  * its conversation "Fleet lead" supervises this extension's conversations. Fleet lead sends a conversation in the host a
  * message by writing a request into Agent Tower's request folder, the way the shared messaging.py does. The page draws
- * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than a palette colour, and
- * beside the name that it is the supervisor's and not the user's. The setting goes back off.
+ * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than a palette
+ * colour, and beside the name a note saying it is the supervisor's and not the user's. The setting goes back off.
  */
 const fs = require('fs');
 const path = require('path');

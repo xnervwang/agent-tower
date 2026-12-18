@@ -10,8 +10,8 @@
  * supervisors' table makes its lead. A terminal (script(1) gives one) runs the stand-in with --resume on Release notes,
  * named by a session record as Claude Code names its own process. Once both processes have been idle long enough
  * (AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS shortens that) VS Code quits, which ends the window and its extension host; the
- * host stays and, once the window has been gone that long too (a window that reloads is back sooner), stops the
- * process of Release notes that the window started, since its window is gone, and tells Autostop lead.
+ * host stays and, once the window has also been gone that long (a reloading window comes back sooner), stops the
+ * process of Release notes that the window started, and tells Autostop lead.
  * The terminal's process goes on. The window opens again: Autostop lead's page has the notice, once, and the Supervisor
  * panel's row of Release notes no longer says it runs in two processes, nor offers to stop the old one. The window, its
  * home and its processes are this step's own; its host is stopped at the end.

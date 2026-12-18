@@ -18,11 +18,11 @@
  *   LM4  the time zone a page reports is written for the work plan plugin
  *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (application scope, shared by the three agents'
  *        pages): on, a message goes with the file open beside the conversation and with its selection; off, without
- *   LM6  the commands of the / list are kept in the workspace's state, a record for OpenCode of its own
+ *   LM6  the commands of the / list are kept in the workspace's state, in a record that belongs to OpenCode alone
  *   LM7  agentTower.sentOnce in the pages' local storage: set by a message sent from an OpenCode page, read by other
  *        OpenCode pages and by a Claude Code page, and the box's hint then names the key that focuses it
- *   LM8  a folded permission request stays folded in its conversation only, not in another one's, and stays so when the
- *        tab is shown again and the page reloads
+ *   LM8  a folded permission request stays folded in its conversation only, and stays so when the tab is shown again
+ *        and the page reloads
  *   LM9  a call's card and a thinking row opened or closed stay so when the tab is shown again, and return to how the
  *        page first draws them once the page reloads
  *   LM10 the log's scroll: kept when the tab is shown again; after a reload of the window the log opens at its end;
@@ -249,7 +249,7 @@ async function run(t) {
       check(copies.length >= 1 && copies.every(([, ok]) => ok), 'every plan folder it is written in has that zone', copies);
     });
 
-    // LM5. The file open beside the conversation, and its selection, with a message.
+    // LM5. A message sent with the file open beside the conversation and its selection.
     await part('LM5', async () => {
       const sc = await scopes(['agentTower.chat.attachOpenFile', 'agentTower.chat.attachSelection']);
       /* User settings, as the Claude Code extension's settings of the same effect are (docs/settings.md). */
@@ -345,7 +345,7 @@ async function run(t) {
       await closeText(path.join(folder, 'README.md'));
       check(before === null && after === 'true', "a message sent from an OpenCode page sets agentTower.sentOnce in the page's local storage", { before, after });
       check(other === 'true' && inClaude === 'true', "another OpenCode page and a Claude Code page read the same mark", { other, claude: inClaude });
-      check(/to focus$/.test(hint), "with the page not focused, its box's hint names the key that focuses it", hint);
+      check(/to focus$/.test(hint), "with the page unfocused, the box hint names the key that focuses the box", hint);
     });
 
     // LM8. A folded permission request.
@@ -424,7 +424,7 @@ async function run(t) {
       console.log(`  note  opencode-memory: the page draws the call's card ${first && first.card ? 'open' : 'closed'} and the thinking row ${first && first.think ? 'open' : 'closed'} at first`);
       check(!!first && first.card !== null && first.think !== null && !!open && turned(shownAgain),
         "a call's card and a thinking row keep their open or closed state when the tab is shown again after another tab", { first, turned: open, shownAgain });
-      check(!!reloaded && reloaded.card === first.card && reloaded.think === first.think, 'and once the page reloads they are as the page draws them at first again', { first, reloaded });
+      check(!!reloaded && reloaded.card === first.card && reloaded.think === first.think, 'and after a page reload they are back to how the page first draws them', { first, reloaded });
     });
 
     // LM10. The log's scroll.

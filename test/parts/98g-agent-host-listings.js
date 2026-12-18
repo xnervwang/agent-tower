@@ -94,7 +94,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await turn(); await turn();
     eq([third, q.size()], [false, 2], 'in its own lane the next listing waits for it, one at a time');
     if (answer) answer('first');
-    eq(await soon(Promise.all([slow, queued])), ['first', 'three'], 'and runs once it ended');
+    eq(await soon(Promise.all([slow, queued])), ['first', 'three'], 'the next listing runs once the first has ended');
   }
   {
     /* The gap after a listing is how long the thread was busy while it ran, not how long it took. */
@@ -133,7 +133,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await c.advance(1950);
     eq(ran, false, 'a listing asked while a message has not reached its program waits for it');
     await c.advance(100);
-    eq([ran, await soon(p)], [true, 'listed'], 'for HOLD_MAX_MS after it was asked at most, then it runs though the message has not reached its program yet');
+    eq([ran, await soon(p)], [true, 'listed'], 'for at most HOLD_MAX_MS after it was asked, then it runs though the message has not reached its program yet');
   }
 
   /* ── In a host ── */

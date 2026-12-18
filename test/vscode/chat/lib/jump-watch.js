@@ -12,7 +12,7 @@
  * its ResizeObserver reads the page then, as lib/cx-composer-steady.js reads it. The parts are the message box, the
  * text area in it, the row of buttons under the text and each button in that row, the room under the buttons' line
  * inside the box and under the box, what sits over the box, the log's sides and width, how far the log is scrolled and
- * from its end, and the bars at the top. Only changes are kept: a value is kept with the frame it changed on, so that a
+ * from its end, and the bars at the top. Only changes are kept: each value is stored with the frame on which it changed, so that a
  * long watch stays small. It also keeps the frames on which these changed: the log's rows and words, what sits over the
  * box, the row's parts, the text in the box, the page's classes and status, the window's size, and the parts of the
  * bottom bar. The step names what it is doing with mark(); each frame is kept with the name it had.
@@ -26,18 +26,18 @@
  *             window kept its size
  * and steady() and oneWay() check a mark's frames: a part did not move at all, or moved in one direction only.
  *
- * install() puts watch() in every frame the window loads from then on (Playwright's addInitScript), so that a page
- * that is just opening is read from its first frame: the watch starts as soon as a message box is in the page, of
- * Agent Tower's page or of Codex's own. VS Code loads a webview's page into a frame it keeps hidden until the page has loaded, so the frames read
- * before then are not seen: in the frame that holds the page's frame (VS Code's own page for the webview), the same
- * script keeps when each frame in it is shown or hidden (window.__jwFrames), and seenFrom() gives the first of the
- * page's frames read once its frame was shown.
+ * install() puts watch() in every frame the window loads from then on (Playwright's addInitScript), so that a page that
+ * is just opening is read from its first frame: the watch starts as soon as a message box is in the page, of Agent
+ * Tower's page or of Codex's own. VS Code loads a webview's page into a frame it keeps hidden until the page has
+ * loaded, so the frames read before then are not seen: in the parent frame (VS Code's own page for the webview), the
+ * same script records when each frame in it is shown or hidden (window.__jwFrames), and seenFrom() gives the first of
+ * the page's frames read once its frame was shown.
  */
 
 /* A move of this many pixels or less is not a move: the page is laid out in fractions of a pixel, the log's last row
    settles by a fraction of one as its words come in, and a part rounds to the pixel above or below as its row grows. */
 const EPS = 1;
-/* A part that comes back to where it was within this many milliseconds jumped. */
+/* The time limit of a `back` jump, in milliseconds. */
 const BACK_MS = 800;
 /* The frames before a move in which a change on the page counts as its cause. */
 const CAUSE_FRAMES = 4;
@@ -262,8 +262,8 @@ function watch(cfg) {
       else if (document.querySelector('[data-composer-surface-variant]')) L = cfg.layouts.official;
     }
     if (document.body && L.find === 'official') officialParts();
-    /* Not before the page's own scripts have run: the observers they make and that set things right in the frame they
-       hear of a change (the log kept at its end) run before this one's only if made before it. */
+    /* Not before the page's own scripts have run: their observers, which fix things up in the frame where they hear of a
+       change (keeping the log at its end), run before this one's only if they were created first. */
     if (document.body && document.readyState !== 'loading' && document.querySelector(L.box)) { started = true; start(); return; }
     if (cfg.hook) seeFrames();
     requestAnimationFrame(wait);
@@ -461,7 +461,7 @@ function moved(got, names, only, tol = EPS) {
 function turned(got, names, only, eps = EPS) {
   return Object.entries(paths(got, names, { only, eps })).filter(([, p]) => p.turns > 0).map(([key, p]) => ({ key, ...p }));
 }
-/* What of a frame is its shape (shapes): the box's height, its distance from the page's bottom and the room under its
+/* The parts of a frame that make up its shape (shapes): the box's height, its distance from the page's bottom and the room under its
    row, the row's height and each part's place in it (its left and width from the row's left, its top from the row's
    top), the text's height, and the heights of the bottom bar and of what is over the box. All of it is measured from
    the box or the page's bottom, so that a page made taller or shorter at its top, as VS Code's tab bar takes a second

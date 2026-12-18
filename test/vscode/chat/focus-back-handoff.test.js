@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests lib/focus-back.js awayAndBack against VS Code dropping its hand-off of the focus into a webview's page (the
+ * Tests lib/focus-back.js awayAndBack against VS Code failing to hand the focus on to a webview's page (the
  * focus left on the webview's outer frame, the page with none): the editor group is focused a second time then, and
  * only then, and only once. A page frame and its outer frame stand in for the window, and each command moves their
  * focus as the scene says; until() polls a few times without waiting.

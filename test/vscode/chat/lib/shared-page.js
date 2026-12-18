@@ -7,17 +7,17 @@
  * Parts of the chat page that Claude Code and OpenCode pages share, for test/vscode/chat/run.js on the fake backend,
  * each in a conversation of its own:
  *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and
- *     Bookmarks, its one button, ends at the column's right edge as the header lays it out at any width of the editor;
+ *     Bookmarks, its only button, ends at the column's right edge as the header lays it out at any width of the editor;
  *     the send button's name and hover text are Send message;
- *   - an empty page left open lists under Recent sessions a conversation sent its first message after the page opened,
- *     as the Claude Code panel lists it at once;
+ *   - an empty page left open lists under Recent sessions a conversation whose first message was sent after the page
+ *     opened, as the Claude Code panel lists it at once;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
  *     bar as high as before, its bottom 7px above the box and its left end level with the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
  *     why; within it (Fake Large) it becomes a Pasted text card, which opens its words in an editor named Attachment
- *     and goes with the message, whose card opens them too (the fake backend gives a Pasted text its words, as an
- *     engine that gives them does); a short paste stays in the box as text; the × of the cards says Remove attachment and
- *     shows with the pointer away;
+ *     and goes with the message, whose card opens them too (the fake backend supplies a Pasted text's words, as an
+ *     engine that gives them does); a short paste stays in the box as text; the × of the cards says Remove attachment
+ *     and shows with the pointer away;
  *   - the drop cover as the Claude Code panel's new look draws it, and a folder dropped from the Explorer as @src/;
  *   - Fix with Agent Tower on a problem whose words have a slash: the card and the sent message keep its whole name, as
  *     OpenCode's engine names it (the fake backend names a message's documents through it);
@@ -29,7 +29,7 @@
  *   - with agentTower.chat.model empty, the first message asks for a model: dismissed, the words go back to the box
  *     unsent with a notice; picked, the model is kept in the setting and the message goes. At agentTower.chat.engine
  *     auto the model picked stays out of the setting, and the next new OpenCode conversation starts with it without
- *     asking. The settings and the model kept are set back.
+ *     asking. The settings, and the model that was stored, are restored.
  */
 const path = require('path');
 const zlib = require('zlib');
@@ -173,7 +173,7 @@ async function run(t) {
     console.log(`  note  the header is ${head.width}px wide with the primary side bar ${sideBar ? 'shown' : 'closed'}; Bookmarks ends ${head.actsRight}px from its right, the column's side ${head.col}px`);
     check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.wantRight !== null && Math.abs(head.actsRight - head.wantRight) <= 1
       && head.buttons.join() === 'Bookmarks',
-      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and Bookmarks, its one button, ends 7px past the column\'s right edge', head);
+      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and Bookmarks, its only button, ends 7px past the column\'s right edge', head);
     await f.fill('#input', 'Words to send.');
     const typed = await f.evaluate(() => { const s = document.getElementById('send'); return { title: s.title, label: s.getAttribute('aria-label') }; });
     check(!!head.send && head.send.title === 'Send message' && head.send.label === 'Send message' && typed.title === 'Send message' && typed.label === 'Send message',
@@ -540,7 +540,7 @@ async function run(t) {
       }
       const ran = await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((r) => /chosen/.test(r.innerText))) || null), 30000);
       const inSetting = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
-      check(!!again && !!ran && inSetting === 'fake/fake-large', 'picked, the model is kept in agentTower.chat.model and the message goes on it', { again: !!again, ran, inSetting });
+      check(!!again && !!ran && inSetting === 'fake/fake-large', 'once picked, the model is stored in agentTower.chat.model and the message is sent with it', { again: !!again, ran, inSetting });
     } finally {
       await setting('agentTower.chat.model', was || 'fake/fake-small');
       await kept(keptWas).catch(() => {});

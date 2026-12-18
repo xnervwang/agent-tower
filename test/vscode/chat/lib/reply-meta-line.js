@@ -6,7 +6,7 @@
 /*
  * A reply's time line under its words, on the row of its Copy and Bookmark, for test/vscode/chat/run.js, on a Codex page
  * (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of
- * lib/t3-replies-common.js) and an OpenCode page alike. Each page is drawn a turn, as the view model gives it: your
+ * lib/t3-replies-common.js) and an OpenCode page alike. Each page is given a turn as the view model builds it: your
  * message, an Agent call whose subagent has ended, a command, and a reply of several paragraphs with the turn's figures
  * (its time, the context's share, the cost and the model).
  *   wide      the reply's first line of words starts where your message's row and the command's row start (the
@@ -395,7 +395,7 @@ async function run(t) {
     const frames = await chat.evaluate(() => { window.__replyLine.on = false; return { samples: window.__replyLine.samples, dpr: window.devicePixelRatio || 1 }; });
     const tol = Math.max(1, 1 / frames.dpr) + 0.01;
     const m = moves(frames.samples);
-    check(!!m && m.withFigures > 0 && m.withButtons > 0, `on the ${p.agent} page the frames read after the figures came show them and Copy and Bookmark`, m);
+    check(!!m && m.withFigures > 0 && m.withButtons > 0, `on the ${p.agent} page the frames read after the figures arrived show the figures, Copy and Bookmark`, m);
     check(!!m && m.firstTop <= tol && m.firstLeft <= tol, `on the ${p.agent} page the reply's first line of words does not move as the figures come in`, m);
     check(!!m && m.metaTop <= tol && m.metaHeight <= tol, `on the ${p.agent} page the reply's time line does not move or change its height as the figures come in`, m);
     check(!!m && m.buttons <= tol, `on the ${p.agent} page Copy and Bookmark do not move once they show`, m);

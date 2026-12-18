@@ -6,10 +6,10 @@
 /*
  * What a new Claude Code conversation's page keeps for it across the first reload of the window, for
  * test/vscode/chat/run.js on the fake backend (the stand-in claude program, writing its transcript so that the
- * conversation comes back). A conversation opened in a tab and sent its first message has its tab opened again under its
- * title once it is shown after a reload, with a page of its own (chat/index.js retitleTab, on for this step): that page
- * keeps what the one before it kept, the list of your messages left open, a reply's bookmark and the subagent filter on
- * Main, and they are still there after a second reload.
+ * conversation comes back). A conversation opened in a tab and sent its first message has its tab opened again under
+ * its title once it is shown after a reload, with a page of its own (chat/index.js retitleTab, on for this step): that
+ * page keeps the same state as the page before it: the list of your messages left open, a reply's bookmark and the
+ * subagent filter on Main, and they are still there after a second reload.
  */
 const path = require('path');
 
@@ -48,7 +48,7 @@ async function run(t) {
     await ext('return api.test.retitleTabs(true);');
     const known = ((await tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
-    /* The new tab, in front or not: another tab of a step before this one can come back to the front as it opens. */
+    /* The new tab, in front or not: a tab from an earlier step can come back to the front while this one opens. */
     id = await until(async () => { const x = ((await tabs()) || []).find((y) => !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
     if (id && !((await tabs()) || []).some((y) => y.id === id && y.active)) await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
     let f = id ? await until(() => pageOf(id), 30000) : null;
@@ -72,7 +72,7 @@ async function run(t) {
       await f.evaluate(() => { window.__viewsMark = true; }).catch(() => {});
       await reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
-      /* The page VS Code restored with the tab, shown. The restarted extension keeps the tab reopening off until the
+      /* The page VS Code restored with the tab, now shown. The restarted extension keeps the tab reopening off until the
          step turns it on, which reopens the tab in front under its title once its page is ready. */
       const restored = await until(async () => {
         const x = ((await tabs()) || []).find((y) => y.id === id);

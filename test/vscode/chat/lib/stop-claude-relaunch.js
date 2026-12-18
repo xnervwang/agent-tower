@@ -44,7 +44,7 @@ async function run(t) {
   fs.mkdirSync(work, { recursive: true });
   const log = path.join(work, 'stand-in.jsonl');
   let mark = 0;
-  /* The one channel; each change to its variables changes how the program starts from then on. */
+  /* The one channel. */
   const change = () => k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_STAND_IN_LOG: log, STOP_MARK: String(++mark) } }]);
   /* The pid of the stand-in that read message `words` last, and of the newest start. */
@@ -95,7 +95,7 @@ async function run(t) {
     const submit = f.locator('.question.cc-ask.docked:not(.settled) .perm-actions button.q-submit').first();
     if (await submit.count().catch(() => 0)) await submit.click().catch(() => {});
     const answered = await until(async () => { const r = await f.evaluate(readPage); return r.idle && r.log.includes(`${ASK.done} Left`) ? r : null; }, 30000, 500);
-    check(!!answered && !STOPPED.test(answered.log), 'answered, the turn ends in the program that asked, with no Claude Code stopped unexpectedly', answered || await f.evaluate(readPage));
+    check(!!answered && !STOPPED.test(answered.log), 'once answered, the turn ends in the program that asked, and no "Claude Code stopped unexpectedly" appears', answered || await f.evaluate(readPage));
     await until(() => !alive(askPid), 20000);
     const next2 = ask('AFTERASK');
     await k.send(f, log, next2);
@@ -110,7 +110,7 @@ async function run(t) {
     const next3 = ask('AFTERIDLE');
     await k.send(f, log, next3);
     await until(async () => (await f.evaluate(readPage)).idle && readerOf(next3) > 0, 30000);
-    check(readerOf(next3) > 0 && readerOf(next3) !== idlePid && sentIn(log).includes(next3), 'and the next message starts it anew', { before: idlePid, after: readerOf(next3) });
+    check(readerOf(next3) > 0 && readerOf(next3) !== idlePid && sentIn(log).includes(next3), 'the next message starts a new program', { before: idlePid, after: readerOf(next3) });
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

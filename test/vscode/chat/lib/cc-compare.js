@@ -24,7 +24,7 @@
  * AGENT_TOWER_CHAT_CC_COMPARE, `states=<a,b>;themes=<a,b>;places=<a,b>` with any of the three left out, narrows or
  * changes what each of them takes (the keys of STATES, THEMES and PLACES).
  *
- * They run on a conversation corpus (test/vscode/lib/corpus.js): the one run.js is given, else one they make with the
+ * They run on a conversation corpus (test/vscode/lib/corpus.js): the one given to run.js, or else one made with the
  * test corpus's generator, its defaults and a few long conversations (makeCorpus(): test/corpus/generate.js, seed 1).
  *
  * The states (STATES): empty (a new conversation); history, midturn, compacted and subagent (of the corpus's plain,
@@ -34,7 +34,7 @@
  * that, the newest of its twenty largest transcripts that has 2000 records or more; failing that, a made-up one of 120
  * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval,
  * question, plan, retrying and error (live turns); queued (the running turn with QUEUED sent while it runs); and steer
- * (QUEUED sent while a turn runs, then taken up into the turn, which runs on).
+ * (QUEUED sent during a turn and taken up into it as it goes on).
  * A subagent state is pictured once its subagent's row has been clicked open.
  *
  * The made-up entries and tools conversations are also pictured scrolled to each of their entries, and the long one
@@ -136,7 +136,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const gates = { official: path.join(dir, 'gates-official'), tower: path.join(dir, 'gates-tower') };
   for (const d of Object.values(gates)) fs.mkdirSync(d, { recursive: true });
   const logs = { official: path.join(dir, 'stand-in-official.jsonl'), tower: path.join(dir, 'stand-in-tower.jsonl') };
-  /* The wrapper starts the stand-in for a session (a start with --input-format) and the bundled program, its first
+  /* The wrapper starts the stand-in for a session (started with --input-format) and the bundled program, its first
      argument, for anything else Claude Code's extension runs through it (its folder trust check, --version), each call
      a line of wrapper-calls.txt. */
   const wrapper = path.join(dir, process.platform === 'win32' ? 'claude-wrapper.cmd' : 'claude-wrapper');
@@ -160,7 +160,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const made = { entries: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c3', long: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c4', tools: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c5' };
   data.write(home, folder, made.entries, data.entries(made.entries, folder, at));
   data.write(home, folder, made.tools, data.tools(made.tools, folder, at + 600000));
-  /* Of a shape's conversations, the one in the window's folder written last: Agent Tower's history list, through which
+  /* The newest of a shape's conversations in the window's folder: Agent Tower's history list, through which
      its side bar opens one, holds the latest 2000. */
   const pd = data.projectDir(home, folder);
   const mtime = (id) => { try { return fs.statSync(path.join(pd, `${id}.jsonl`)).mtimeMs; } catch (_) { return 0; } };
@@ -211,7 +211,7 @@ const exec = (t, command, ...a) => t.call(`await vscode.commands.executeCommand(
 const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
 const boxOf = (t, sel) => t.page.locator(sel).first().boundingBox().catch(() => null);
 
-/* The region a page of `place` is looked for in: the side bar, or the editor area. */
+/* Where to look for a page of `place`: the side bar or the editor area. */
 async function regionOf(t, place) {
   const sel = place.where === 'sidebar' ? SIDE : EDITOR;
   return { sel, box: await boxOf(t, sel) };
@@ -225,7 +225,7 @@ async function outerBox(f) {
   return el ? el.boundingBox().catch(() => null) : null;
 }
 
-/* What a picture of page `f` at `place` is cut to: the side bar, or the editor group the page is in, marked
+/* The area a picture of page `f` at `place` is cropped to: the side bar, or the page's editor group, marked
    data-cc-compare-group. */
 async function pictureRegion(t, place, f) {
   if (place.where === 'sidebar') return { sel: SIDE, box: await boxOf(t, SIDE) };
@@ -318,7 +318,7 @@ const shown = (t, side, region, text, ms = OPEN_MS) => until(async () => {
   return (await f.evaluate((x) => !!document.body && document.body.innerText.includes(x), text)) ? f : null;
 }, ms, 400);
 
-/* Agent Tower's copy of a conversation opened in the side bar, through Agent Tower's history list (what its row's Open
+/* Agent Tower's copy of a conversation, opened in the side bar from its history list (what its row's Open
    in Sidebar does), once it appears in the session list. Resolves to the list's outcome, or '' if it never appeared. */
 async function towerSidebarOpen(t, id) {
   const key = await until(() => t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
@@ -345,13 +345,14 @@ async function open(t, prep, side, place, state) {
       if (id) await exec(t, 'claude-vscode.editor.open', id, undefined, undefined, undefined, undefined, { programmatic: 'honor-preferred-location' }).catch(() => {});
       else { await exec(t, 'claude-vscode.sidebar.open').catch(() => {}); await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {}); }
     } else {
-      /* Asked for as a pinned panel: opened plainly, a conversation its side bar has held shows in the side bar again. */
+      /* Opened as a pinned panel: opened the plain way, a conversation the side bar has shown before goes back to the side
+         bar. */
       await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg || undefined, undefined, vscode.ViewColumn.One, undefined, undefined, { programmatic: "pin-to-panel" }); return true;', id).catch(() => {});
     }
   } else if (place.where === 'sidebar') {
     if (id) {
       const how = await towerSidebarOpen(t, id);
-      if (!how) return { frame: null, region, ready, why: "Agent Tower's history list did not list the conversation within 60 s" };
+      if (!how) return { frame: null, region, ready, why: "the conversation did not appear in Agent Tower's history list within 60 s" };
     } else {
       await setting(t, 'agentTower.chat.engine', 'claude');
       await exec(t, 'agentTower.chat.newConversationInSidebar').catch(() => {});
@@ -389,7 +390,7 @@ async function open(t, prep, side, place, state) {
       if (!(await send(t, frame, side, QUEUED))) return { frame, region, ready, why: 'no message box to send the queued message from' };
       wait = QUEUED;
     }
-    /* steer: once the message waits as queued, gate `steer` lets the turn take it up and run on. */
+    /* steer: once the message is queued, gate `steer` lets the turn take it up and continue. */
     if (state === 'steer') {
       frame = await shown(t, side, region, wait, 30000) || frame;
       await cx.settled(frame);
@@ -469,7 +470,7 @@ function marksOf(prep, state) {
   return [];
 }
 
-/* The page's theme as its body's classes say: dark, light, hc or hcl. */
+/* The page's theme from its body's classes: dark, light, hc or hcl. */
 const themeOf = (frame) => frame.evaluate(() => {
   const c = document.body.classList;
   return c.contains('vscode-high-contrast-light') ? 'hcl' : c.contains('vscode-high-contrast') ? 'hc' : c.contains('vscode-light') ? 'light' : c.contains('vscode-dark') ? 'dark' : '';
@@ -511,7 +512,7 @@ async function inTheme(t, frame, key) {
   return !!ok;
 }
 
-/* Ends what a live state left running: its gate opened, a card waiting for an answer declined with Escape. */
+/* Ends what a live state left running: opens its gate, and declines with Escape a card waiting for an answer. */
 async function finish(t, prep, side, place, state, frame) {
   if (state === 'running' || state === 'calls' || state === 'queued' || state === 'retrying') fs.writeFileSync(path.join(prep.gates[side], state === 'queued' ? 'running' : state), 'go');
   if (state === 'steer') fs.writeFileSync(path.join(prep.gates[side], 'steer-end'), 'go');
@@ -523,7 +524,7 @@ async function finish(t, prep, side, place, state, frame) {
   if (LIVE[state] || state === 'queued' || state === 'steer' || state === 'retrying') await sleep(1500);
   if (side === 'tower' && place.where === 'sidebar') await exec(t, 'agentTower.chat.closeSidebarConversation').catch(() => {});
   /* Claude Code's side bar lets go of the conversation for a new one: a conversation its side bar holds opens there
-     wherever it is asked for, a tab of a later step's included. */
+     wherever it is asked for, even in a tab of a later step. */
   if (side === 'official' && place.where === 'sidebar') await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {});
   await cx.dismissDialogs(t.page);
 }

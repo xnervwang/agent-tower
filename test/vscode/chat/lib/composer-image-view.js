@@ -102,7 +102,7 @@ async function run(t) {
       const takes = await until(() => chat.evaluate(() => (document.getElementById('attach').dataset.images === 'true' ? true : null)).catch(() => null), 20000);
       if (!check(!!takes, say('the page takes images'))) continue;
       await putAway();
-      /* Click into the box first, as a user does before pasting, then paste. */
+      /* Click into the box first, then paste. */
       const into = await chat.click('#input', { timeout: 8000 }).then(() => true, () => false);
       if (!check(into, say('a click into the message box'))) continue;
       await chat.evaluate((b64) => {
@@ -122,7 +122,7 @@ async function run(t) {
       if (!check(clicked, say('a click on the thumbnail'))) continue;
       const shown = await until(async () => { const x = await chat.evaluate(readBox); return x.viewer && x.same && x.complete && x.natural[0] > 0 ? x : null; }, 5000) || await chat.evaluate(readBox);
       check(shown.viewer && shown.same && shown.natural[0] === W && shown.natural[1] === H && shown.covers && shown.onTop,
-        say(`a click on the thumbnail opens the page's viewer over the whole page, showing that image: the thumbnail's data: URL, read at ${W} by ${H}`), shown);
+        say(`a click on the thumbnail opens that image in the page's viewer: the thumbnail's data: URL, read at ${W} by ${H}`), shown);
       if (shown.viewer) {
         await page.mouse.move(2, 450);
         await p.look({ features: ['pasted image'], part: EDITOR,

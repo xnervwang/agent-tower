@@ -19,7 +19,7 @@ const BAR = '[data-agent-tower-plan-bar]';
 const LIST = '[data-agent-tower-plan-bar-list]';
 /* The plan bar's HOVER_MS (350) and a margin: a list that has not opened by then is not going to. */
 const QUIET_MS = 800;
-/* The head of the list of every open row for lib/menu-over-bar.js's summary. */
+/* The header text of the list of every open row, for lib/menu-over-bar.js's summary. */
 const ALL_ROWS = '5 rows not done';
 
 /* One picture for each page, of the list opened from the word Plan. */
@@ -29,8 +29,8 @@ const PICTURES = {
   codex: (shot, o) => shot('pbh-codex-plan-list', o),
 };
 
-/* The middle of the room between the bar's parts, in the page's coordinates, or null when there is none to speak of.
-   The room's own element is empty and has no height, so the pointer is put on the bar at that point, halfway down. */
+/* The middle of the space between the bar's parts, in the page's coordinates, or null when there is none to speak of.
+   The space's own element is empty and has no height, so the pointer is put on the bar at that point, halfway down. */
 async function roomPoint(f) {
   const box = await f.locator(BAR).first().boundingBox().catch(() => null);
   const r = await f.evaluate((sel) => {
@@ -55,7 +55,7 @@ async function run(t, p) {
     return b ? { compact: b.getAttribute('data-compact'), first: !!front && b.firstElementChild === front, front: front ? [...front.children].map((c) => c.className) : null,
       key: front ? front.getAttribute('data-key') : null, role: b.getAttribute('role'), tab: b.tabIndex, frontTab: front ? front.getAttribute('tabindex') : null } : null;
   }, BAR).catch(() => null);
-  /* Puts the pointer on the room between the parts; false when the bar has none. */
+  /* Puts the pointer on the space between the parts; false when the bar has no such space. */
   const toRoom = async () => { const r = await roomPoint(f); if (r) await page.mouse.move(r.x, r.y); return !!r; };
   /* Hovers `sel` in the bar ('room' for the room between its parts), or with `above` the bar's edge just above it, and
      says whether a list opened there. */
@@ -110,7 +110,7 @@ async function run(t, p) {
     check(!!small && JSON.stringify(small.front) === JSON.stringify(['apb-icon']), `narrowed below 400 pixels, the ${p.name} page's bar keeps only the list icon in its Plan part`, small);
     const edge = await quietAt('.apb-b[data-state="waiting"]', true);
     const onSmall = await opens('.apb-plan', ALL_ROWS);
-    check(edge === '' && onSmall === ALL_ROWS, `and on the ${p.name} page the list icon alone opens the list of every open row, while the bar's edge above a bubble opens none`, { edge, onSmall });
+    check(edge === '' && onSmall === ALL_ROWS, `on the ${p.name} page the list icon alone opens the list of every open row, while the bar's edge above a bubble opens none`, { edge, onSmall });
   } finally {
     await f.hover('#input').catch(() => {});
     await f.evaluate((sel) => { const b = document.querySelector(sel); if (b) b.style.maxWidth = ''; }, BAR).catch(() => {});

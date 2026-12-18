@@ -24,7 +24,6 @@ const path = require('path');
 
 const TOWER = 'xnervwang.agent-tower';
 const { RELIST_MS, PAGE_MS } = require(path.join(__dirname, '..', '..', '..', '..', 'src', 'session-list.js'));
-/* Time for an agent whose list did not answer in time to be asked again and answer. */
 const WAIT_MS = RELIST_MS + PAGE_MS + 15000;
 const IN_TIME = /did not list its conversations in time/;
 

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Made-up Claude Code transcripts for the comparison of Claude Code's own panel and Agent Tower's Claude Code page
+ * Made-up transcripts for the comparison of Claude Code's own panel with Agent Tower's Claude Code page
  * (lib/cc-compare.js), written where Claude Code keeps them (projects/<cwd with every character but letters and digits
  * made "-">/<id>.jsonl under the home's .claude), each record as Claude Code 2.1.35x writes it from the panel
  * (entrypoint claude-vscode, and a typed message with origin human, so that both session lists count it as the
@@ -73,7 +73,7 @@ const done = (id, content, extra = {}, isError = false) => ({ type: 'user', mess
   toolUseResult: extra });
 const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).join('\n');
 
-/* Where each kind of entry of entries() is, as a word the step scrolls to and a name for its picture. */
+/* Where to find each kind of entry in entries(): a word the step scrolls to, and a name for its picture. */
 const ENTRY_MARKS = Object.freeze([['start', 'Look at the parser in src/parse.js'], ['markdown', 'Why it is slow'], ['image', 'Here is the profile I took'],
   ['selection', 'Fix these three lines'], ['edits', 'I will reuse the lines'], ['write', 'And a note for the docs'], ['bash', 'Run the parser tests'],
   ['bash-failed', 'Lint the sources'], ['bash-refused', 'Push the fix'], ['mention', 'before you change anything else'], ['command', '/review'],

@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The settings of the extensions Agent Tower replaces, carried over on its first start (chat/src/host/plus-settings.js),
- * for test/vscode/chat/run.js on the fake backend. A window of its own, on a home of its own, starts with OLD in its
+ * for test/vscode/chat/run.js on the fake backend. A separate window with its own home folder starts with OLD in its
  * user settings: OpenCode Agent Plus's useCtrlEnterToSend and foldedMessageLines, Codex Plus's foldedMessageLines, and
  * OpenCode Agent Plus's loadRestoredTabs, which Agent Tower has no setting for. Agent Tower then has
- * agentTower.chat.useCtrlEnterToSend on, so that in a chat page the box's hover names Ctrl+Enter (Cmd+Enter on macOS),
+ * agentTower.chat.useCtrlEnterToSend on, so that in a chat page the box's hover shows Ctrl+Enter (Cmd+Enter on macOS),
  * Enter starts a new line and that key sends; foldedMessageLines comes from Codex Plus, which is looked at before
  * OpenCode Agent Plus, and as the two had different values a notice names it, Codex Plus's value and OpenCode Agent
  * Plus's; Agent Plus's messages.maxInARow comes over to agentTower.messages.maxInARow; and the old extensions' own
@@ -36,7 +36,7 @@ async function run(t) {
     const got = await until(async () => { const v = await read(); return v['agentTower.chat.useCtrlEnterToSend'] !== undefined && v['agentTower.chat.foldedMessageLines'] !== undefined ? v : null; }, 30000)
       || await read();
     check(got['agentTower.chat.useCtrlEnterToSend'] === true, "on its first start Agent Tower takes OpenCode Agent Plus's useCtrlEnterToSend as its own agentTower.chat.useCtrlEnterToSend", got);
-    check(got['agentTower.chat.foldedMessageLines'] === 4, 'foldedMessageLines, which Codex Plus and OpenCode Agent Plus both had, comes from Codex Plus, looked at first', got);
+    check(got['agentTower.chat.foldedMessageLines'] === 4, 'foldedMessageLines, which both Codex Plus and OpenCode Agent Plus had, is taken from Codex Plus, which is read first', got);
     check(got['agentTower.messages.maxInARow'] === 3, "Agent Plus's messages.maxInARow becomes agentTower.messages.maxInARow", got);
     check(Object.entries(OLD).every(([k, v]) => got[k] === v), "the old extensions' own settings stay as they were, loadRestoredTabs among them", got);
     /* The workspace's values, carried into the folder's settings file. */

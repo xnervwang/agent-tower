@@ -3,7 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* test/vscode/lib/corpus.js: a conversation corpus copied into a run's home folder and moved to its path. */
+/* test/vscode/lib/corpus.js: a conversation corpus copied into a run's home folder, its paths rewritten for the new
+   place. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -67,7 +68,7 @@ test('install() copies the corpus, leaves its folder as it was, and moves every 
   assert.match(corpus.said(dir, c), /1 claude, 1 codex, 0 opencode, seed 7/);
 });
 
-test('install() refuses a home that overlaps the corpus or is not empty, and a manifest of another format', () => {
+test('install() refuses a home that overlaps the corpus or is not empty, and refuses a manifest of another format', () => {
   const root = tmp();
   const dir = path.join(root, 'corpus');
   make(dir, '/h');

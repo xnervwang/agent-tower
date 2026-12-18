@@ -193,7 +193,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await k.tearDown(); }
   }
 
-  /* ── suspendDropsHeld: a message held back behind a turn ── */
+  /* ── suspendDropsHeld ── */
   {
     const k = setUp('keeps-held', true, { dropsHeld: true });
     try {

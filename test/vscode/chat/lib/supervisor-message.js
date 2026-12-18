@@ -4,18 +4,17 @@
 
 'use strict';
 /*
- * A supervisor's message, delivered the way Agent Tower delivers one: through the source's deliverAnswer(). It goes
- * into the conversation without the message box, whose draft stays as it was; during a turn it waits in the queue under
- * the words that name the supervisor and comes once the turn is over. It is the user's message: the page draws it in
- * the user's own box, with a purple bar down its left edge in place of the blue one, which stays with
- * agentTower.chat.userMessageEdge off, small grey words under it, "Sent by <supervisor>", whose name opens the
- * supervisor's conversation, and, on a purple patch, the sentences the supervisor added itself. Those words follow VS
- * Code's display language unless the setting names one. The light theme is checked too, then a high contrast theme,
- * where the text keeps the theme's own colour and the supervisor's sentences their purple fill, and a narrow log, where
- * the words wrap. The supervisor here is another of this extension's conversations, so that its link can be followed in
- * this window. A message of the user's own sent during a turn is held at the end of the conversation the same way, with
- * Remove from queue, Edit and Send now on hover as on Claude Code's panel; each is pressed, and Esc drops one with its
- * words back in the box.
+ * A supervisor's message, delivered through the source's deliverAnswer(). It goes into the conversation without the
+ * message box, whose draft stays as it was; during a turn it waits in the queue under the line naming the supervisor
+ * and comes once the turn is over. It is the user's message: the page draws it in the user's own box, with a purple bar
+ * down its left edge in place of the blue one, which stays with agentTower.chat.userMessageEdge off, small grey words
+ * under it, "Sent by <supervisor>", whose name opens the supervisor's conversation, and, on a purple patch, the
+ * sentences the supervisor added itself. Those words follow VS Code's display language unless the setting names one.
+ * The light theme is checked too, then a high contrast theme, where the text keeps the theme's own colour and the
+ * supervisor's sentences their purple fill, and a narrow log, where the words wrap. The supervisor here is another of
+ * this extension's conversations, so that its link can be followed in this window. A message of the user's own sent
+ * during a turn is held at the end of the conversation the same way, with Remove from queue, Edit and Send now on hover
+ * as on Claude Code's panel; each is pressed, and Esc drops one with its words back in the box.
  */
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -28,7 +27,7 @@ const DRAFT2 = 'a second draft that stays put';
 const EN_BODY = ['The build on main is green again.', "Run the unit tests next and post the count. (the supervisor's arrangement)", 'Reply with only the word two.'];
 const QUEUED_BODY = ['Check the logs once this turn is over.', 'Reply with only the word four.'];
 const ZH_BODY = ['主干上的构建又通过了。', '先把单元测试跑一遍，再把通过的条数告诉我。（主管的安排）', '有审批我来点。'];
-/* The bar of a supervisor's message, purple: the light one in a light theme, the other in any other. */
+/* The purple bar of a supervisor's message: PURPLE_LIGHT in a light theme, PURPLE in every other theme. */
 const PURPLE = 'rgb(192, 132, 252)';
 const PURPLE_LIGHT = 'rgb(124, 58, 237)';
 /* Scrolls the log, and only the log, so that the latest supervisor's message sits in the middle of the part above the
@@ -128,8 +127,8 @@ async function run(t) {
     const queuedAfter = () => { const out = []; for (let e = document.getElementById('queued').nextElementSibling; e; e = e.nextElementSibling) out.push(e.id || e.className); return out; };
     return {
       sups, own, replies, blue, pageBg, focus, inputBg, panelFill, grey, bar3, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
-      /* The queue, the log's last row but for the working line, which an OpenCode page draws under a queue that holds a
-         message: each message in it your message's box with a dashed edge and Queued. */
+      /* The queue: the log's last row apart from the working line, which an OpenCode page draws below a queue that holds a
+         message; each message in it is drawn as your message's box, with a dashed edge and Queued. */
       queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
         edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, bar: getComputedStyle(c.querySelector('.user-box')).borderLeftColor,
         barWidth: getComputedStyle(c.querySelector('.user-box')).borderLeftWidth, state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(),

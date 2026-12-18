@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The step corpus-history of test/vscode/chat/run.js: on a conversation corpus, the sidebar's Session History
- * (agentTower.chat.showHistory) lists the corpus's renamed Codex conversation with a sub-agent of the window's folder,
- * which Codex's own View all lists, and finds it by its name and by its first message.
+ * (agentTower.chat.showHistory) lists the corpus's renamed Codex conversation that has a sub-agent, in the window's
+ * folder, which Codex's own View all lists, and finds it by its name and by its first message.
  *
  * Such a conversation is the newest one of the corpus's conversations.jsonl with agent `codex`, shape `subagent`, kind
  * `user` and a title of its own (titleFrom custom) in the folder the window opens. A renamed Claude Code conversation
@@ -144,11 +144,11 @@ async function run(t) {
     out.claudeRow = ccRow;
     check(!!listed && listed.title === cx.title, `corpus-history: the history holds the renamed Codex conversation with a sub-agent, "${cx.title}", under its name`, listed || { id: cx.id });
     if (old !== null) {
-      check(!!listed && !!listed.archived === old, `corpus-history: ${old ? 'among the archived ones, as the list archived it on its own' : 'not among the archived ones'} (${(age / 86400e3).toFixed(1)} days since its last message)`, listed || { id: cx.id });
+      check(!!listed && !!listed.archived === old, `corpus-history: ${old ? 'among the archived ones, which the list archived by itself' : 'not among the archived ones'} (${(age / 86400e3).toFixed(1)} days since its last message)`, listed || { id: cx.id });
     } else t.note(`corpus-history: "${cx.title}" is ${(age / 86400e3).toFixed(2)} days old, too near ${ARCHIVE_MS / 86400e3} to say whether the list has archived it`);
     if (!listed) return;
 
-    /* A new Codex conversation in the sidebar, then Session History over it, as a user does. */
+    /* A new Codex conversation in the sidebar, then Session History over it. */
     await w.call('await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;').catch(() => false);
     await sleep(3000);
     await w.call('await vscode.commands.executeCommand("agentTower.chat.showHistory"); return true;').catch(() => false);
@@ -199,7 +199,6 @@ async function run(t) {
     await t.shot('corpus-history-01', { on: w.page, features: ['corpus-history'],
       expect: `The secondary side bar's chat view with the history list open at its top: the search field holding "${cx.title}", and the row "${cx.title}" with the Codex logo${listed.archived ? ' under a heading "Archived sessions" with a count' : ''}. Not: "No sessions found", an empty list.` });
 
-    /* By its first message, when its row gives it. */
     const q = words(cxFirst);
     if (!q) check(false, 'corpus-history: the Codex conversation\'s first message is read from its rollout', { file: cx.file });
     else if (listed.prompt) {
@@ -216,7 +215,7 @@ async function run(t) {
       const qc = words(ccFirst);
       check(!!ccRow && ccRow.prompt.length > 0, `corpus-history: the history's row of the renamed Claude Code conversation "${cc.title}" gives its first message`, ccRow || { id: cc.id });
       const byFirst = qc ? await shows(qc, cc.title) : { b: null, last: null };
-      check(!!byFirst.b, `corpus-history: typing the first words of that one's first message, "${qc}", shows it`, byFirst.last);
+      check(!!byFirst.b, `corpus-history: typing the first words of the Claude Code conversation's first message, "${qc}", shows it`, byFirst.last);
       await putAway();
       await t.shot('corpus-history-02', { on: w.page, features: ['corpus-history'],
         expect: `The history list with the search field holding "${qc}", and a row "${cc.title}" with the Claude Code logo, whose title does not hold those words. Not: "No sessions found".` });

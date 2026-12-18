@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Listing the conversations of a folder with thousands of Claude Code projects below it, as a home's .claude folder
- * has from every conversation started in a folder under it (src/engines/claude/sessions.js folderProjects): the list's
- * reads only the folder's own and its worktrees', the import's those below it too, each project once, under both forms
- * of the folder's path, in well under a second.
+ * Listing the conversations of a folder with thousands of Claude Code projects below it, as a home's .claude folder has
+ * from every conversation started in a folder under it (src/engines/claude/sessions.js folderProjects): the list reads
+ * only the folder's own projects and its worktrees', the import also those below it, each project once, under both
+ * forms of the folder's path, in well under a second.
  */
 const fs = require('fs');
 const path = require('path');

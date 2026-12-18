@@ -39,7 +39,7 @@ const { WAIT } = require('../helper/stand-in-turns/corpus-wait');
 
 const STAND_IN = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 
-/* The rows of window `page`'s session list, read as lib/session-list.js reads them. */
+/* The rows of the session list in window `page`, read the way lib/session-list.js reads them. */
 async function listRows(t, page, call) {
   const h = sessionList.create({ page, call, until: t.until, sleep: t.sleep });
   if (!await h.show()) return null;

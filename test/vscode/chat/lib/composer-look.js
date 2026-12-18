@@ -8,7 +8,7 @@
  * own, for test/vscode/chat/run.js on the stand-ins (a Claude Code conversation on helper/claude-stand-in.js, a Codex one
  * on test/fake-codex-app-server.js, an OpenCode one on the fake backend). Each page beside an empty editor group, at the
  * width the panel was measured at, in Dark Modern, Light Modern and Default High Contrast; every colour read as the
- * 8-bit sRGB a canvas paints it in and compared with the colour the panel's own formula gives from the theme's colours,
+ * 8-bit sRGB a canvas paints it in and compared with the colour the panel's formula derives from the theme's colours,
  * worked out here (boxWant), a channel off by two at most:
  *
  *   the ground      the page's raised surface: the page's ground .05 lighter and at least .195 in a dark theme, white

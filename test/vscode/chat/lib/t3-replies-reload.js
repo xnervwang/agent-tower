@@ -13,8 +13,8 @@
  * they were, and still no remark. Then the tab is closed, the setting goes back off and the host is stopped.
  *
  * The stand-in starts slowly (CLAUDE_STAND_IN_START_MS), so it records the message seconds after the page sent it:
- * the message's row shows the time the program recorded it at, which its replay gives,
- * as the Claude Code panel shows it, before the reload as after it, and each reply's delay is counted from that time.
+ * the message's row shows the time the program recorded it (from the replay), as the Claude Code panel shows it, both
+ * before and after the reload, and each reply's delay is counted from that time.
  */
 const fs = require('fs');
 const path = require('path');
@@ -103,7 +103,7 @@ async function run(t) {
     check(!!back, 'the page shows the whole turn again', await c.state().catch(() => null));
     const after = await c.f.evaluate(readTimes);
     const same = (a, b) => a.length === b.length && a.every((r, i) => r.kind === b[i].kind && r.words === b[i].words && r.time === b[i].time && r.elapsed === b[i].elapsed);
-    check(same(after, before), "after the reload each row has the time and delay it had, the message's included: a reply's is not the message's", { before, after });
+    check(same(after, before), "after the reload each row, the message included, has the same time and delay as before, and no reply has the message's time", { before, after });
     check(after.every((r) => !r.remark), 'and neither line is a remark after the reload either', { before, after });
     common.drewCleanly(check, await c.state(), 'the turn in the host after the reload');
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });

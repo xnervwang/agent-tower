@@ -20,7 +20,7 @@
  *               binary file that holds the old path is counted in `binary` and left as it is.
  *   folders     the absolute paths of the workspace folders the conversations were started in, under `home` or not;
  *               a window of the run opens the first. A folder under `home` moves with it; one outside is made if missing.
- *   seed        what the corpus was made from, so that a failure can be made again elsewhere
+ *   seed        what the corpus was made from, so that a failure can be reproduced elsewhere
  *   counts      { claude, codex, opencode }: how many conversations of each agent
  *   shapes      { <shape>: { claude: [id], codex: [id], opencode: [id] } }: the ids of each shape (SHAPES names those the
  *               window steps read); an agent with none can be left out

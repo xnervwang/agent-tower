@@ -136,13 +136,13 @@ async function run(t) {
           const r = await until(async () => { const v = await chat.evaluate(readNotices).catch(() => null); return v && v.theme === tag && v.notices.length === 3 ? v : null; }, 20000, 200);
           const n = r ? r.notices : [];
           check(n.length === 3 && n.every((x) => x.mark && x.name === 'Agent Tower' && !x.dashed && x.inColumn && !x.open),
-            `${p.agent}, ${tag}: each notice, while idle and while a turn ran, has Agent Tower's mark at its left and the name Agent Tower, folded, with no dashed frame`, r);
+            `${p.agent}, ${tag}: each notice, whether it came while idle or during a turn, is folded, with Agent Tower's mark at its left, the name Agent Tower and no dashed frame`, r);
           check(n.length === 3 && NOTICES.every((want, i) => n[i].words.includes(`"${want.name}"`) && n[i].words.includes(want.what) && !/claude:0000/.test(n[i].words)),
-            `${p.agent}, ${tag}: each notice's line says which conversation and what happened: its turn ended, it waits for the user, it no longer asks a question`, n.map((x) => x.words));
+            `${p.agent}, ${tag}: each notice's line names the conversation and which of the three events happened`, n.map((x) => x.words));
           check(n.length === 3 && !!r.lineHeight && n.every((x) => x.lineHeight <= r.lineHeight * 1.2 + 12),
             `${p.agent}, ${tag}: each notice is a single line, the same height as a line of the other conversation's message bubble`, r && { lines: n.map((x) => x.lineHeight), lineHeight: r.lineHeight });
           check(n.length === 3 && !!r.peerFont && n.every((x) => x.wordsFont === r.peerFont && x.nameFont === r.peerHeadFont),
-            `${p.agent}, ${tag}: the notice's words and its name in the type of another conversation's message and its sender's line`, r && { notice: n.map((x) => [x.wordsFont, x.nameFont]), peer: [r.peerFont, r.peerHeadFont] });
+            `${p.agent}, ${tag}: the notice's text and its name use the type of another conversation's message and sender line`, r && { notice: n.map((x) => [x.wordsFont, x.nameFont]), peer: [r.peerFont, r.peerHeadFont] });
           if (tag === 'dark') {
             await picture(p.engine, { features: ['tower-notice-look'], part: EDITOR,
               expect: `A ${p.agent} page in a dark theme: three of Agent Tower's notices, each with Agent Tower's mark (a dark rounded square with three coloured parts) at its left, "Agent Tower" and a time over a grey bubble of one line, '"Release notes" finished its turn', '"Docs pass" is waiting for the user' (between a command and a reply) and '"Plan review" no longer asks the user this question', each with a chevron; below them the supervisor's message and Build helper's message with its round letter mark, in the same type. Not: a dashed frame, the notice's whole text spread out, or an id like claude:0000.` });

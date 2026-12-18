@@ -11,20 +11,20 @@
  *
  * The cases named live-… picture what only a running turn shows: a request waiting for the user (a command's, a file
  * change's, a permission's, an MCP tool's form, a question), a command printing as it runs and one left running in the
- * background, a reply and a thinking row streaming, an MCP call and a sub-agent still running, a plan updated. Each
- * sends a message once its conversation is open and has the model stand-in answer it with the calls of `respond`, then
- * pictures the page once the entry shows. config() gives Codex the tools those calls need: the plan and question tools,
- * sub-agents, the permissions tool and the made-up MCP server test/corpus/codex-demo-mcp.js.
+ * background, a reply and a thinking row streaming, an MCP call and a sub-agent still running, and a plan being
+ * updated. Each sends a message once its conversation is open and has the model stand-in answer it with the calls of
+ * `respond`, then pictures the page once the entry shows. config() gives Codex the tools those calls need: the plan and
+ * question tools, sub-agents, the permissions tool and the made-up MCP server test/corpus/codex-demo-mcp.js.
  */
 const fs = require('fs');
 const path = require('path');
 const { conversation } = require(path.join(__dirname, '..', '..', '..', 'corpus', 'codex-work-items.js'));
 
 const DAY = 86400000;
-/* Case ids: made up, one per case, in the form Codex gives its threads. */
+/* Made-up case ids, one per case, shaped like Codex thread ids. */
 const idOf = (n) => `019b2b00-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
-/* Two small pictures, a red one and a blue one, as PNG files. */
+/* Two small PNG images, one red and one blue. */
 function png(w, h, rgb) {
   const zlib = require('zlib');
   const crc = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
@@ -80,7 +80,7 @@ function cases({ cwd, now }) {
       { raw: ['Raw reasoning text with no summary at all.'] },
       { say: 'It needs a regex that keeps quoted fields whole.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Think it through before you answer.', live: [tower('each reasoning item is a Thought row, the commentary and the answer replies of their own', ['Thought', 'The parser splits on every comma.', 'It needs a regex that keeps quoted fields whole.']),
+  }, { ready: 'Think it through before you answer.', live: [tower('each reasoning item is a Thought row, and the commentary and the answer are separate replies', ['Thought', 'The parser splits on every comma.', 'It needs a regex that keeps quoted fields whole.']),
     ...opened('The parser splits on every comma', 'Paragraph 1 of a long chain', 'It needs a regex')] });
 
   add('replies', 2, (c) => {
@@ -166,7 +166,7 @@ function cases({ cwd, now }) {
       { image: { prompt: 'A small red square icon for the parser', result: RED.toString('base64') } },
       { say: 'I looked it up, looked at two pictures and made an icon.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Look it up and show me.', live: [tower('each web search is a row of what it searched, opened or found; two image views share one row, and a generated image shows', ['Web search', 'csv split quoted commas javascript', 'https://example.com/csv', "'quoted' in https://example.com/csv", 'Viewed 2 images', 'A small red square icon for the parser']),
+  }, { ready: 'Look it up and show me.', live: [tower('each web search is a row showing what was searched, opened or found; two image views share one row, and a generated image shows', ['Web search', 'csv split quoted commas javascript', 'https://example.com/csv', "'quoted' in https://example.com/csv", 'Viewed 2 images', 'A small red square icon for the parser']),
     ...opened('Look it up and show me.', 'I looked it up')] });
 
   const child = conversation({ id: idOf(91), cwd, start: start + 120000 });
@@ -189,10 +189,10 @@ function cases({ cwd, now }) {
     child.turn({ user: 'Count the lines in src and report the total.', steps: [{ command: 'wc -l src/*.js', output: ' 20 src/a.js\n 22 src/b.js\n 42 total\n' }, { say: 'There are 42 lines in total.', phase: 'final_answer' }] });
     child.turn({ user: 'Also say which file is longer.', steps: [{ say: 'b.js is longer, with 22 lines.', phase: 'final_answer' }] });
     return [{ id: child.id, lines: child.lines }];
-  }, { ready: 'Count the lines with a helper agent.', live: [tower('each sub-agent call is a row of what it asked or did, each report the sub-agent\'s words, and the activity of one Codex started by itself a row of its name; no conversation ids or tool names of the protocol',
+  }, { ready: 'Count the lines with a helper agent.', live: [tower('each sub-agent call is a row of what it asked or did, each report shows the sub-agent\'s words, and a sub-agent Codex started on its own is a row with its name; no conversation ids or tool names of the protocol',
       ['Count the lines in src and report the total.', 'Wait for sub-agents', 'Also say which file is longer.', 'Close a sub-agent', 'There are 42 lines in total.', 'b.js is longer, with 22 lines.', 'Verify totals', 'The helper counted 42 lines; b.js is longer.'],
       [child.id, 'closeAgent', 'sendInput', 'spawnAgent']), ...opened('Count the lines with a helper agent.', 'The helper counted')] });
-  /* The sub-agent's own conversation, opened by itself, as a click on its row opens it. */
+  /* The sub-agent's conversation opened on its own, as a click on its row would open it. */
   out.push({ name: 'agent-transcript', rollouts: [{ id: child.id, lines: child.lines }, out[out.length - 1].rollouts[0]], ready: 'There are 42 lines in total.',
     live: [tower('a sub-agent\'s own conversation shows each of its turns', ['wc -l src/*.js', 'There are 42 lines in total.', 'Also say which file is longer.', 'b.js is longer, with 22 lines.'])] });
 
@@ -262,7 +262,7 @@ function cases({ cwd, now }) {
     'Which target should the build use?', checked(tower('the model\'s question, not blocking as Codex sends it, is a card to answer with its options', ['Which target should the build use?', 'Release (Recommended)', 'Debug', 'Submit answer'], ["Couldn't show this part", 'Something went wrong'])));
   liveCase('live-command-running', 27, 'Run the slow tests.',
     [{ items: [exec('for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done', { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
-    { official: 'Running command', tower: 'slow test 6 passed' }, { ...afterEnd('The slow tests passed.'), ...checked(tower('a running command shows what it prints as it runs, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
+    { official: 'Running command', tower: 'slow test 6 passed' }, { ...afterEnd('The slow tests passed.'), ...checked(tower('a running command shows its output as it comes, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
     'running in the background', { ...afterEnd('running in the background'), ...checked(tower('a command still running when its turn ends is marked as started in the background', ['Started in the background', '1 terminal'])) });

@@ -6,25 +6,24 @@
 /*
  * The parts of an OpenCode page's behaviour that earlier steps read only once the page is at rest, or not at all, for
  * test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Where a part of the page moves it is read on
- * every animation frame, as lib/opencode-layout.js reads it, a log at its end counting as off it only on two frames in a
- * row more than NEAR pixels from it:
+ * every animation frame, as lib/opencode-layout.js reads it; a log at its end counts as having left it only after two
+ * frames in a row more than NEAR pixels away:
  *   OG1  the chat's group made narrower and wider across the width at which the row under the message box goes onto two
- *        lines (chat/media/composer-fit.js, chat.css @container composer): on no frame, read once it has been drawn, is a
- *        part of the row out of the row or the page, over another part, or the send button off the end of the buttons'
- *        line
+ *        lines (chat/media/composer-fit.js, chat.css @container composer): no frame drawn has a part of the row outside
+ *        the row or the page, over another part, or the send button past the end of the buttons' line
  *   OG2  the message box in a conversation: it grows a line at a time with its words, up to 36% of the page's height
  *        and its padding, past which it scrolls; six lines pasted make it as tall as the same six lines typed, and it is
  *        one line again once they are sent; a log scrolled to its end stays there meanwhile
  *   OG3  a message sent while a turn runs waits at the end of the log, as high on every frame while what it says is the
  *        same, over the message box, the log staying scrolled to its end until the message's own turn has ended
  *   OG4  a permission request coming to a log at its end, then answered with Yes: its card keeps its height on every frame
- *        while what it says stays the same, and the log stays at its end before the answer and after it
+ *        while its text is unchanged, and the log stays at its end before and after the answer
  *   OG5  a thinking row: its head keeps its place in the log as its label changes from Thinking… to the thinking time, and
  *        stays under the pointer on every frame as a click opens the row and another closes it
  *   OG6  a log scrolled up with the wheel while a reply streams into it stays where it was on every frame after, never
  *        brought back to its end
  *   OG7  a model and an effort picked on one conversation's model button are that conversation's: agentTower.chat.model
- *        stays as it was, and a conversation started after it has the model and the effort a new one had before
+ *        stays as it was, and a conversation started afterwards gets the model and effort a new one had before
  *   OG8  a model's geographies unfolded in the model menu: the page keeps them unfolded in its memory, so that they are
  *        so again once the menu is closed and opened, and records them nowhere, so that they are folded once the page
  *        reloads (Developer: Reload Webviews)
@@ -59,7 +58,7 @@ const SIDE_PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#w
    and still count as the same. */
 const NEAR = 2;
 const SAME = 0.5;
-/* The width of the message box's content at and under which the row under it goes onto two lines (chat.css). */
+/* The widest message box content at which the row below the box goes onto two lines (chat.css). */
 const NARROW_BOX = 400;
 const FILLER = Array.from({ length: 50 }, (_, i) => `- Gap note ${i + 1}, a line to fill the log.`).join('\n');
 /* A 32 by 32 blue PNG. */
@@ -168,7 +167,7 @@ function thinkNow() {
     label: (s.querySelector('.label') || s).textContent.replace(/\s+/g, ' ').trim(), open: d.open } };
 }
 /* In the page: what is compared across a reload: whether the page is seen, the box's words and their height, what waits
-   in the box to go with a message, the pill of the file beside, and the log's rows. */
+   in the box to go with a message, the pill for the file open beside it, and the log's rows. */
 function draftNow() {
   const body = document.body;
   const i = document.getElementById('input');
@@ -328,8 +327,8 @@ async function run(t) {
     if (before.length) console.log(`  note  opencode-gaps: ${before.length} frames seen before the first paint at ${painted} ms are left out, the first ${JSON.stringify({ t: Math.round(before[0].t), head: before[0].head, middle: before[0].middle, foot: before[0].foot, tools: before[0].tools.length })}`);
     return { ...tl, samples: painted === undefined ? [] : tl.samples.filter((x) => x.t >= painted) };
   };
-  /* Of a page read with lib/open-flash.js's reader, timeline `tl`: what it shows once it has painted before its log
-     has rows, and the checks that once the log has rows its header, log and foot keep their place and size. */
+  /* For timeline `tl` of a page read with lib/open-flash.js's reader: what it shows once it has painted before its log
+     has rows, and the check that the header, log and foot then stay put. */
   const rowsStay = (kind, tl) => {
     const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
     const seen = tl.samples.filter((x) => x.seen && painted !== undefined && x.t >= painted);
@@ -378,7 +377,7 @@ async function run(t) {
     /* How the conversation's row in the sidebar's lists begins: its title is the message's words and the line after. */
     titles.A = 'List the gap notes.';
 
-    // OG1. The row under the box, frame by frame, as the chat narrows and widens across the width it goes onto two lines.
+    // OG1. The row under the box, frame by frame, as the chat narrows and widens across the width where the row wraps.
     await part('OG1', async () => {
       await toEnd(a.f);
       const inset = await a.f.evaluate((w) => innerWidth - w, (await a.f.evaluate(toolsNow)).inner);
@@ -442,9 +441,9 @@ async function run(t) {
       const s = await stopWatch(a.f);
       keep('og2-box-grows', { empty, grew, most, typed, pasted, sent, samples: s });
       const steps = grew.slice(1).map((h, i) => h - grew[i]);
-      console.log(`  note  opencode-gaps: the box ${empty}px empty, ${JSON.stringify(grew)} with 1 to 24 lines, its most ${most}px; six lines typed ${typed}px, pasted ${pasted}px; sent ${sent}px`);
+      console.log(`  note  opencode-gaps: the box ${empty}px empty, ${JSON.stringify(grew)} with 1 to 24 lines, ${most}px at most; six lines typed ${typed}px, pasted ${pasted}px; sent ${sent}px`);
       check(grew[1] > grew[0] + SAME && steps.every((d) => d >= -SAME) && Math.abs(Math.max(...grew) - most) <= 1 && !!full.input && full.input[1] > full.input[2] + 1,
-        "the message box grows a line at a time with its words, up to 36% of the page's height and its padding, and its words scroll past that", { grew, most, full: full.input });
+        "the message box grows a line at a time as words are added, up to 36% of the page's height plus its padding; past that the text scrolls", { grew, most, full: full.input });
       check(Math.abs(pasted - typed) <= SAME && Math.abs(cleared - empty) <= SAME, 'six lines pasted make the box as tall as the same six lines typed, and with its words gone it is one line again', { typed, pasted, empty, cleared });
       check(!!ended && Math.abs(sent - empty) <= SAME, 'once they are sent the box is one line again', { empty, sent });
       check(s.length > 0 && !seenOff(s).length, `as the box grows and shrinks, the log stays within ${NEAR}px of its end, never off it for two frames in a row`, offRuns(s).slice(0, 5));
@@ -477,7 +476,7 @@ async function run(t) {
       const under = held.filter((x) => typeof x.end === 'number' && x.end <= NEAR && x.q[1] + x.q[3] > top(x) + SAME);
       const underTwice = under.filter((x) => under.some((y) => y !== x && Math.abs(s.indexOf(y) - s.indexOf(x)) === 1));
       check(!!waiting && held.length > 0 && !changed.length, 'a message sent while a turn runs waits at the end of the log, at the same height on every frame while its words do not change', { frames: held.length, changed });
-      check(!underTwice.length, 'and over the message box, on no two frames in a row under it while the log is at its end', underTwice.slice(0, 2).map((x) => ({ t: x.t, q: x.q, box: x.box })));
+      check(!underTwice.length, 'the waiting message stays above the message box, never below it for two frames in a row while the log is at its end', underTwice.slice(0, 2).map((x) => ({ t: x.t, q: x.q, box: x.box })));
       check(!!ended && !seenOff(s).length && lastOf(s).end <= NEAR, `the log stays within ${NEAR}px of its end while the message waits, and through its own turn`, { off: offRuns(s).slice(0, 5), last: lastOf(s) && lastOf(s).end });
       check(!flowOf(s).length, 'nothing overlaps or leaves the page while the message waits', flowOf(s).slice(0, 3));
     });
@@ -566,7 +565,7 @@ async function run(t) {
       console.log(`  note  opencode-gaps: scrolled up from ${before.top}px (${before.end}px from the end) to ${later.length ? later[0].top : '-'}px; after it the log's scroll is ${JSON.stringify([...new Set(tops)].slice(0, 8))}`);
       check(!!ended && before.end <= NEAR && later.length > 10 && later[0].top < before.top - 100,
         'a log at its end is scrolled up with the wheel while a reply streams into it', { before: { top: before.top, end: before.end }, after: later[0] && { top: later[0].top, end: later[0].end }, frames: later.length });
-      check(later.length > 10 && spread(tops) <= 1 && later.every((x) => x.end > NEAR), 'on every frame after, as the reply goes on and ends, the log stays where it was scrolled to and is never brought back to its end',
+      check(later.length > 10 && spread(tops) <= 1 && later.every((x) => x.end > NEAR), 'as the reply goes on and ends, the log stays where it was scrolled to on every frame',
         { tops: [...new Set(tops)].slice(0, 8), back: later.filter((x) => x.end <= NEAR).slice(0, 2).map((x) => ({ t: x.t, top: x.top })) });
       await away();
       await toEnd(a.f);
@@ -604,7 +603,7 @@ async function run(t) {
       console.log(`  note  opencode-gaps: the first conversation went from ${m0} ${e0.step} to ${picked} ${effortPicked && effortPicked.step}; the next one has ${mB0} then ${mB} ${eB.step}; agentTower.chat.model ${JSON.stringify(setBefore)} then ${JSON.stringify(setAfter)}`);
       check(picked === m1 && same(setBefore, setAfter), "a model picked on one OpenCode conversation's model button leaves agentTower.chat.model as it was, in every scope", { m0, picked, setting: [setBefore, setAfter] });
       check(mB0 === m0 && mB === m0, 'a conversation started afterwards has a new conversation\'s model through its first turn, not the one picked', { before: m0, picked: m1, next: [mB0, mB] });
-      check(!!effortPicked && e0.steps.length > 1 && eB.step === e0.step, "an effort picked there is that conversation's too: the next conversation has the effort a new one had before", { before: e0, picked: effortPicked, next: eB });
+      check(!!effortPicked && e0.steps.length > 1 && eB.step === e0.step, "an effort picked there stays with that conversation: the next new conversation starts with the earlier default", { before: e0, picked: effortPicked, next: eB });
       check(mA === m1 && eA.step === e1, 'and the first conversation keeps the model and the effort picked on it', { model: mA, effort: eA });
     });
 
@@ -629,7 +628,7 @@ async function run(t) {
       await sleep(300);
       const reopened = await rows();
       check(first.variants === 0 && !!unfolded && !!closed && !!again && reopened.variants >= 2,
-        "a model's geographies unfolded in the model menu are unfolded again once the menu is closed and opened on the same page, which keeps them in its memory", { first, unfolded, closed, reopened });
+        "geographies unfolded in the model menu are still unfolded after the menu is closed and opened on the same page, which keeps them in memory", { first, unfolded, closed, reopened });
       await closeMenu(f);
       /* The page reloaded: it records them nowhere. */
       const id = b && b.f ? b.id : A;
@@ -681,7 +680,7 @@ async function run(t) {
         inClaude = claude.f ? (await until(async () => { const p = await sound(claude.f); return p && p.pressed === want ? p : null; }, 5000)) || await sound(claude.f) : null;
       }
       console.log(`  note  opencode-gaps: the sound button went from ${JSON.stringify(before)} to ${JSON.stringify(flipped)}; agentTower.chat.chime ${JSON.stringify(setNow)}; another OpenCode page ${JSON.stringify(other)}, a Claude Code page ${JSON.stringify(inClaude)}`);
-      check(!!flipped && !!setNow, "the sound button of an OpenCode page turns agentTower.chat.chime in the user settings with it", { before, flipped, setting: await rawGlobal('agentTower.chat.chime') });
+      check(!!flipped && !!setNow, "the sound button of an OpenCode page toggles agentTower.chat.chime in the user settings", { before, flipped, setting: await rawGlobal('agentTower.chat.chime') });
       check(!!other && other.pressed === want, "and another OpenCode page's sound button follows", other);
       check(!claude || (!!inClaude && inClaude.pressed === want), "and a Claude Code page's sound button follows", inClaude);
       await show(A);
@@ -727,7 +726,7 @@ async function run(t) {
       const values = [...new Set(seen.map((x) => x.value))];
       const heights = [...new Set(seen.map((x) => x.input))];
       console.log(`  note  opencode-gaps: before the reload the box held ${JSON.stringify(before.value)} with ${before.chips} things to go with it; the new page read on ${rec.samples.length} frames, seen on ${seen.length}, its box ${JSON.stringify(values)} ${JSON.stringify(heights)}px high`);
-      check(!!rec.f && seen.length > 0, 'the page reloads, and its new page is read from its first frame', { found: !!rec.f, frames: rec.samples.length, painted, opened: rec.opened });
+      check(!!rec.f && seen.length > 0, 'the page reloads, and the reloaded page is read from its first frame', { found: !!rec.f, frames: rec.samples.length, painted, opened: rec.opened });
       const filled = seen.find((x) => x.value === DRAFT);
       check(seen.length > 0 && values.length === 1 && values[0] === DRAFT && heights.length === 1, 'the draft is in the box from the first frame the page is seen after painting, and the box keeps the same height on every such frame',
         { painted, values, heights, first: seen[0], seenBefore: rec.samples.filter((x) => x.seen).length - seen.length, filled: filled && { t: filled.t, input: filled.input, rows: filled.rows, status: filled.status }, emptyFrames: seen.filter((x) => x.value !== DRAFT).length });

@@ -123,7 +123,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
    */
   const taken = new Set([path.resolve(profile.folder)]);
   const openWindow = async ({ name, folder = profile.folder, workspace = true, ms = 90000 } = {}) => {
-    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} is not letters, digits and dashes`);
+    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} must be letters, digits and dashes only`);
     const base = path.dirname(profile.control);
     const control = path.join(base, `ctl-${name}`);
     const helper = path.join(base, `helper-${name}`);

@@ -10,9 +10,9 @@
  * overloaded" in place of the turn's word, as the Claude Code panel's new look shows that reason on its spinner row,
  * and has a note under it with the wait and the attempt, but not the error's own words. A second turn's retry follows
  * an error that names none of the panel's reasons, a token that expired: the working line keeps the turn's word, and
- * the note ends with the error's words. Then the turns that fail, as the Claude Code panel's new look tells of them: a
+ * the note ends with the error's words. Then the failed turns, drawn as the Claude Code panel's new look draws them: a
  * turn the provider fails is a row with a red dot, its time, its first words in red, Copy and Switch model, and no
- * figures (Switch model opens the model list with no ring round its lit row until a key moves it, even though the
+ * figures (Switch model opens the model list with no focus ring on its highlighted row until a key moves it, even though the
  * message was just sent with Enter); one whose program quits is a red box over the log with Details, Show logs and ×,
  * gone with the next message. Last, a click on the log's empty room gives the log the focus, as the Claude Code panel's
  * list of messages takes it, a letter typed then going to the message box; one on a reply's words does not put the

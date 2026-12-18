@@ -8,7 +8,7 @@
  * carry them out for a Claude Code conversation:
  *   - with rememberModelPerConversation or rememberEffortPerConversation off, a change that needs it is refused in
  *     the same words in a window (chat/src/host/set-model.js) and in the host (src/agent-host/module-api.js),
- *     and nothing is set or kept; with them on it is made, and the chat tabs that show the conversation are told the
+ *     and nothing is set or kept; with them on, the change is made, and the chat tabs that show the conversation are told the
  *     new model at once (`changed`), which a tab shows as if the model had been picked there (ChatPanel modelChanged);
  *   - a Claude Code conversation idle 30 minutes with a plan row waiting on a build is reported to its lead, under its
  *     own source id, unless its engine's pending event lists something it waits for

@@ -6,7 +6,7 @@
 /*
  * Chat page display settings set at workspace level, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js). agentTower.chat.timestamps and agentTower.chat.turnFigures are window settings, as the
- * extensions they replace had them: set to false in this workspace's settings, with the user settings not setting them,
+ * extensions they replace had them: set to false in this workspace's settings, with the user settings saying nothing,
  * a Claude Code page leaves out those parts (the page's body names them in data-off), and taken out of the workspace's
  * settings the page shows them again. agentTower.chat.escapeStops, which the chat pages take from the user settings
  * alone as Claude Code does, is refused in the workspace's settings. The folder's settings file is put back as it was.

@@ -14,9 +14,9 @@
  * Passes when, in every window:
  *   - no warning line says "<agent> did not list its conversations in time" at any of those reads; and
  *   - where the corpus's manifest gives `listed` for the window's folder, the list reaches that many rows of each agent
- *     before the wait ends, which is every conversation of the folder, since Agent Tower lists them all; rows under
- *     Recently closed are not counted. OpenCode's count is left out where the run's OpenCode is the fake backend
- *     (AGENT_TOWER_CHAT_TEST_BACKEND), which does not read the corpus and lists none of its conversations.
+ *     before the wait ends; rows under Recently closed are not counted. OpenCode's count is left out where the run's
+ *     OpenCode is the fake backend (AGENT_TOWER_CHAT_TEST_BACKEND), which does not read the corpus and lists none of
+ *     its conversations.
  * The counts of every read are written to <out>/corpus-list-time.json, with the time each warning was first seen.
  *
  * A corpus smaller than the one that shows the warning passes the first part on code that has the problem too: the

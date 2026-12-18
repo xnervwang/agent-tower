@@ -10,7 +10,7 @@
  * (chat/src/opencode/mapper.js replay, times.js) is held by chat/test/opencode/*.test.js. Three conversations:
  *   your messages  a picture sent with a message is drawn as its thumbnail card, a selection as its file and lines, a
  *                  slash command the page knows starts with its name in the command font and one it does not know does
- *                  not; words a plugin gave the model alone (a <system-update> note, text for the assistant only) draw
+ *                  not; words a plugin gave only to the model (a <system-update> note, text for the assistant only) draw
  *                  nothing; what OpenCode gives back for a /review (the command's prompt) is a plain message, and for a
  *                  /compact only the compaction's line; a turn that failed is its error row; a call still running when
  *                  you stop the turn says Stopped and the turn ends with Interrupted; a command left in the background
@@ -28,9 +28,9 @@
  *                  subagent of more than 60 steps says older steps are not shown, and one no call started is a card of
  *                  its own;
  *   requests       a request to read outside the folder or to use another tool asks "Allow <tool>?" with what it is
- *                  about; one the turn ended before an answer says so where it has no call of its own, and leaves the
- *                  call's row Stopped where it has; a question you cancel says Dismissed; a message no OpenCode took is
- *                  taken out of the log and put back in the message box, its error unlabelled, as is the words of a
+ *                  about; one still unanswered when the turn ended says so if it has no call of its own, and leaves its
+ *                  call's row Stopped if it has one; a question you cancel says Dismissed; a message no OpenCode took
+ *                  is taken out of the log and put back in the message box, its error unlabelled, as is the words of a
  *                  turn the extension ended for OpenCode; an error that comes with no turn is a plain notice; a quiet
  *                  reply hides with its calls and figures, and so do the figures of a turn that only compacted; a
  *                  compaction that failed or was cancelled says so; a model picked from the list draws no line in the
@@ -97,7 +97,7 @@ function readTools() {
   document.body.append(probe);
   const mono = getComputedStyle(probe).fontFamily;
   probe.remove();
-  /* The words a mark before or after `e` draws, its CSS string read as the text it stands for. */
+  /* The text of `e`'s ::before or ::after content, with the CSS string decoded. */
   const mark = (e, where) => {
     const v = e ? getComputedStyle(e, where).content : '';
     if (!v || v === 'none' || v === 'normal') return '';
@@ -222,7 +222,7 @@ async function run(t) {
       const review = await k.userStarting('/review'), none = await k.userOf('is not one of the commands');
       check(!!review && !!review.cmd && review.cmd.text === '/review' && review.cmd.name === 'review' && review.cmd.weight === '600' && review.cmd.font === review.cmd.editorFont
         && !!none && !none.cmd,
-      "a slash command the page knows starts your message with its name in the editor's font, in bold, as the Claude Code panel draws it; one it does not know is plain words", { review, none });
+      "a slash command the page knows starts your message with its name in the editor's font, in bold, as the Claude Code panel draws it; an unknown one is plain text", { review, none });
       await shot('oi01-your-messages', { features: ['message attachments', 'sent slash command'], part: oc.EDITOR,
         expect: 'An OpenCode conversation: your message "What colour is this picture?" with a small square card above its words holding a blue picture and the word Image; "What colour of the day does the attached selection name?" with a card "colors.js" and "2"; "Explain these lines." with a card "sum.js" and "2-4"; "/review the working tree" whose "/review" is in a bold monospaced font; "/nosuch is not one of the commands" all in the message\'s own font. Each message has its short reply under it.' });
 
@@ -233,7 +233,7 @@ async function run(t) {
         user('Only the model reads this line.', { synthetic: true }), say('Marked.')]));
       const quiet = await k.rest();
       check((await k.users()).length === before + 1 && !/Row 2 of the plan is done|Only the model reads this line/.test(quiet.log) && quiet.asides === asidesBefore,
-        'words a plugin gave the model alone, a <system-update> note or text for the assistant only, draw nothing in the log', { users: (await k.users()).length - before, asides: quiet.asides - asidesBefore });
+        'words a plugin gave only to the model (a <system-update> note, or text for the assistant only) draw nothing in the log', { users: (await k.users()).length - before, asides: quiet.asides - asidesBefore });
       sent.push(await k.turn([user(REVIEW_PROMPT), say('The working tree has no changes.')]));
       const prompt = await k.userOf('You are a code reviewer.');
       sent.push(await k.turn([user('Remember the word OSPREY.'), say('ok'), { type: 'turnEnd', reason: 'endTurn' },
@@ -241,7 +241,7 @@ async function run(t) {
       const compacted = await until(async () => { const r = await k.rest(); return r.compactions.length ? r : null; }, 10000) || await k.rest();
       check(!!prompt && !prompt.cmd && prompt.text.startsWith('You are a code reviewer.') && !(await k.users()).some((u) => u.text.startsWith('/compact'))
         && compacted.compactions.some((x) => x.shown && x.label.startsWith('Conversation compacted')),
-      'what OpenCode gives back for a /review, the prompt it ran, is a plain message, and a /compact given back as its compaction alone is the compaction\'s line with no message', { prompt, compactions: compacted.compactions });
+      'what OpenCode returns for a /review (the prompt it ran) is a plain message, and a /compact that returns only its compaction is the compaction\'s line with no message', { prompt, compactions: compacted.compactions });
 
       // A turn that failed, one you stopped, a command left in the background, and what the engine does not map.
       const ERROR = 'prompt is too long: 210000 tokens > 200000 maximum';
@@ -284,7 +284,7 @@ async function run(t) {
       const reloaded = await c.again();
       const reviewReloaded = reloaded ? await until(async () => { const u = await k.users().catch(() => []); return u.some((x) => x.text.includes('Plan the change')) ? k.userStarting('/review') : null; }, 30000) : null;
       check(!!reviewReloaded && !!reviewReloaded.cmd && reviewReloaded.cmd.text === '/review' && reviewReloaded.cmd.font === reviewReloaded.cmd.editorFont,
-        'once the page is drawn again, as after a reload of its webview, the slash command still starts the message in its font', { reloaded: !!reloaded, reviewReloaded });
+        'after a webview reload redraws the page, the slash command still starts the message in its font', { reloaded: !!reloaded, reviewReloaded });
 
       // Opened again: the same cards, command, error row, stopped call, Interrupted row and background rows.
       const back = await k.reopen();
@@ -295,14 +295,14 @@ async function run(t) {
       const oneBack = await k.userOf('What colour of the day'), manyBack = await k.userOf('Explain these lines.');
       check(JSON.stringify([sel(oneBack), sel(manyBack)]) === JSON.stringify([sel(one), sel(many)]), 'and the same cards of its selections', { oneBack, manyBack });
       const reviewBack = await k.userStarting('/review');
-      check(!!reviewBack && !!reviewBack.cmd && reviewBack.cmd.text === '/review' && reviewBack.cmd.font === reviewBack.cmd.editorFont, 'and the command in its font', reviewBack);
+      check(!!reviewBack && !!reviewBack.cmd && reviewBack.cmd.text === '/review' && reviewBack.cmd.font === reviewBack.cmd.editorFont, 'and the command in the editor font', reviewBack);
       const failedBack = await errorRow();
       check(!!failedBack && failedBack.head === failedLive.head && failedBack.rest === failedLive.rest, 'and the failed turn ends with the same error row', failedBack);
       const stoppedBack = await k.toolOf('bash', 'Build the project');
       check(!!stoppedBack && stoppedBack.state === 'Stopped' && (await k.rest()).interrupted === stoppedRest.interrupted, 'and the stopped call says Stopped, the turn ending with Interrupted', { stoppedBack });
       const bgBack = await bg();
       check(!!bgBack.watch && bgBack.watch.cls.includes('bg-runs') && !!bgBack.docs && !bgBack.docs.cls.includes('bg-runs'),
-        'and the command still in the background keeps its ring, the one that ended its dot', bgBack);
+        'the command still in the background keeps its ring, and the one that ended keeps its dot', bgBack);
       check(sent.every(Boolean), 'every turn of the message checks ended', sent);
     } finally {
       await c.close();
@@ -366,7 +366,7 @@ async function run(t) {
       const edit = await k.toolOf('edit'), write = await k.toolOf('write');
       check(!!edit && edit.state === 'Failed' && edit.cls.includes('ef-failed') && edit.open && /^Error: Could not find oldString/.test(edit.out || '') && edit.diff > 0 && edit.outBeforeDiff
         && !!write && write.state === 'Failed' && /EACCES/.test(write.out || ''),
-      'a failed edit or write says Failed at its end, with the error in its words over its change', { edit, write });
+      'a failed edit or write says Failed at its end, with the error text above the change', { edit, write });
       const grep = await k.toolOf('grep'), glob = await k.toolOf('glob');
       const searched = (r, pattern, where) => !!r && !!r.pattern && r.pattern.text === pattern && r.pattern.font === r.pattern.mono && r.pattern.weight === '500'
         && r.pattern.before === '"' && r.pattern.after === '"' && r.pattern.folder === `in ${where}` && r.pattern.folderBefore === '(' && r.pattern.folderAfter === ')';
@@ -404,7 +404,7 @@ async function run(t) {
       await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool')].find((x) => (x.querySelector('.tool-summary') || {}).textContent === 'Read every note'); const d = r && r.querySelector('.child-steps'); if (d && !d.open) d.open = true; });
       const sixty = await until(async () => { const r = (await k.tools()).find((x) => x.name === 'task' && x.summary === 'Read every note' && x.child); return r && r.child.more ? r : null; }, 5000);
       check(!!sixty && sixty.child.more === 'Older steps are not shown' && sixty.child.listed === 60 && sixty.child.steps === `Its steps (${STEPS})`,
-        'a subagent of more steps than the page keeps lists its last 60 under "Older steps are not shown", with no count, as the Claude Code panel words it', sixty && sixty.child);
+        'a subagent with more steps than the page keeps lists only its last 60 under "Older steps are not shown", with no count, as the Claude Code panel words it', sixty && sixty.child);
       const lone = (await k.tools()).filter((x) => x.cls.includes('subagent') && x.child && x.child.title === 'Check the links').pop() || null;
       check(!!lone && lone.shown && lone.child.label === 'Subagent' && lone.child.state === 'Running…',
         'a subagent that no call in the conversation started is a card of its own, showing its title and state', lone);
@@ -464,7 +464,7 @@ async function run(t) {
       const withdrawn = await k.userOf(UNSENT);
       const notStarted = back ? back.notices.filter((n) => n.cls.includes('turn-error') && n.text.includes(NOT_STARTED)).pop() : null;
       check(!!back && !!withdrawn && !withdrawn.shown && /^Your message wasn’t sent\. It’s back in the message box\.$/.test(back.note),
-        'a message no OpenCode took, as when OpenCode did not start, goes from the log and back into the message box, which says so', { withdrawn, input: back && back.input, note: back && back.note });
+        'a message OpenCode never took (as when OpenCode did not start) leaves the log and goes back into the message box, with a note saying so', { withdrawn, input: back && back.input, note: back && back.note });
       check(!!notStarted && notStarted.shown && `${notStarted.head}${notStarted.rest}` === NOT_STARTED,
         "the turn's error says only that OpenCode did not start and why, without a model-error label", notStarted);
       await shot('oi04-not-sent', { features: ['message not sent'], part: oc.EDITOR,
@@ -472,7 +472,7 @@ async function run(t) {
       await c.f.fill('#input', '');
       sent.push(await k.turn([user('Stop if you can.'), { type: 'turnEnd', reason: 'error', error: { kind: 'stuck', message: STUCK } }]));
       const stuck = (await k.rest()).notices.filter((n) => n.cls.includes('turn-error') && n.text.includes('did not stop the turn')).pop() || null;
-      check(!!stuck && `${stuck.head}${stuck.rest}` === STUCK, 'a turn OpenCode did not stop, which the extension ended, says so in its own words, with no label', stuck);
+      check(!!stuck && `${stuck.head}${stuck.rest}` === STUCK, 'a turn the extension ended because OpenCode did not stop it shows the reason as given, with no label', stuck);
       const OUTSIDE = 'OpenCode lost the session.';
       sent.push(await k.turn([user('Say done.'), say('Done.'), { type: 'turnEnd', reason: 'endTurn' }, { type: 'turnEnd', reason: 'error', error: { kind: 'unavailable', message: OUTSIDE } }]));
       const lone = await until(async () => (await k.rest()).notices.filter((n) => n.text.includes(OUTSIDE)).pop() || null, 10000);
@@ -508,11 +508,11 @@ async function run(t) {
       sent.push(await k.turn([user('Which model answers now?'), say('Fake Large answers.')]));
       const large = await k.rest();
       check(!!picked && !/Switched to/.test(large.log) && /Fake Large/.test(large.modelName) && /fake-large$/.test((large.figures.pop() || {}).text || ''),
-        'a model picked from the list draws no line in the log: its button names it, and the next turn\'s figures', { model: large.model, button: large.modelName, figures: large.figures.slice(-1) });
+        'a model picked from the list draws no line in the log: the model button and the next turn\'s figures name it', { model: large.model, button: large.modelName, figures: large.figures.slice(-1) });
       sent.push(await k.turn([{ type: 'turnStart', modelId: SONNET }, user('And on Bedrock?'), say('Sonnet answers.')]));
       const sonnet = (await k.rest()).figures.pop() || null;
       check(!!sonnet && /(?:^|· )sonnet-4-5$/.test(sonnet.text) && !/\(US\)|claude-/.test(sonnet.text) && sonnet.title.includes(`Model: ${SONNET}`),
-        "a turn's figures name a Bedrock model as the Claude Code panel does, without its region or claude- in front, and their hover has its whole id", sonnet);
+        "a turn's figures name a Bedrock model as the Claude Code panel does, without the region or the claude- prefix, and their hover shows the full model id", sonnet);
       check(sent.every(Boolean), 'every turn of the request and error checks ended', sent);
     } finally {
       await c.close();

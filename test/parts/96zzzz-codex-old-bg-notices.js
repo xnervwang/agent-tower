@@ -71,7 +71,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const bgNotices = (id) => (notices.get(id) || []).filter((n) => n.includes('claude --bg'));
 
   try {
-    /* A window that has looked a while already: another conversation is open, with nothing launched. */
+    /* A window that has been scanning for a while: another conversation is open, with nothing launched. */
     opened(P);
     await scan();
     await scan(10e3);
@@ -119,7 +119,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await scan(2000);
     await scan(bg.BATCH_QUIET_MS + 1000);
     await scan(bg.BATCH_MS);
-    eq(bgNotices(P).filter((n) => n.includes('(0d1e0008) failed')).length, 1, 'a session launched while the conversation is open that has failed when it is first found is told');
+    eq(bgNotices(P).filter((n) => n.includes('(0d1e0008) failed')).length, 1, 'a session that had already failed when first found is reported to the conversation that launched it');
   } finally {
     part.dispose();
   }

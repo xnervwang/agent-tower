@@ -182,7 +182,7 @@ async function run(t) {
       const focus = async (f, on) => { await f.click('#focusBtn'); return t.until(async () => { const x = await read(f); return x.on === on ? x : null; }, 10000); };
       const on = await focus(c.f, true);
       check(!!on && on.texts.every(Boolean) && on.calls === 0,
-        'with Focus view on, an OpenCode turn keeps its three texts, the earlier two between calls too, and hides its calls', on);
+        'with Focus view on, an OpenCode turn keeps all three of its texts, including the two between calls, and hides its calls', on);
       const off = await focus(c.f, false);
       check(!!off && off.calls >= 2 && off.texts.every(Boolean), 'with Focus view off again the calls show', off);
       const d = await oc.open(t);

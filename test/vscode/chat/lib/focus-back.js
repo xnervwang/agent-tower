@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The focus taken out of a chat page and given back as VS Code gives it back once another part of the window had it
+ * The focus taken out of a chat page and returned the way VS Code returns it after another part of the window had it
  * (the Explorer shown, then the editor group focused again), for the window steps that check where it lands
  * (media/chat.js focusBack). The page's own handling of the focus coming back runs in a task the window's focus event
  * starts; the step adds its own listener after the page's, so its task runs after the page's, and waits for it. Given
- * back also by a click on the log's empty room, as the agents' panels' lists of messages take one, and a click there
- * with the page keeping the focus.
+ * back also by a click on the log's empty room, which the message lists of the agents' own panels take too, and a click
+ * there with the page keeping the focus.
  *
  * VS Code puts the focus into a webview in two parts: it focuses the webview's outer frame at once, and 50 ms later, if
  * it still counts the webview as focused, tells that frame to focus the page in it; nothing else passes the focus on to

@@ -6,9 +6,9 @@
 /*
  * Another Claude Code session's message in a Claude Code conversation, for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/t6-asks-peer.js), which sends two such messages the way Claude Code delivers
- * one sent with SendMessage: one the program takes up while a turn runs, replayed in that turn after the call it came with, and
- * one that comes while the conversation is idle and begins a turn of its own. The engine reads them from the stream
- * and the page draws each as a message of its sender's, not the user's, as the Claude Code panel's new look draws another
+ * one sent with SendMessage: one arrives while a turn runs and is replayed in that turn after the call it came with;
+ * the other comes while the conversation is idle and starts its own turn. The engine reads them from the stream and the
+ * page draws each as a message of its sender's, not the user's, as the Claude Code panel's new look draws another
  * session's message: one line, its time, "Message from" the name the envelope gives and the words inside the envelope,
  * each answered by the model. Neither the envelope nor the line before it shows.
  */
@@ -55,7 +55,7 @@ async function run(t) {
     if (!check(!!r, `the turn ends with "${P.MID_REPLY}", and the message that comes later begins a turn that ends with "${P.IDLE_REPLY}"`, await f.evaluate(readLog))) return;
     const members = r.rows.filter((x) => x.kind === 'member');
     check(members.length === 2 && members.every((m) => m.line && m.label === `Message from ${P.SENDER.name}` && m.time && !m.box),
-      `each message is drawn as ${P.SENDER.name}'s, not the user's: one line, its time, "Message from ${P.SENDER.name}" and its words, with no box`, members);
+      `each message is drawn as ${P.SENDER.name}'s rather than the user's, on one line with its time, "Message from ${P.SENDER.name}" and its words, and no box`, members);
     check(members.length === 2 && members[0].words === P.MID && members[1].words === P.IDLE, 'only the words inside the envelope show, each message its own', members);
     const order = r.rows.map((x) => (x.kind === 'member' ? `member:${x.words}` : `${x.kind}:${x.words}`));
     const at = (k) => order.indexOf(k);

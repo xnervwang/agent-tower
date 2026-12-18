@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The window step new-once, on the fake backend: one click on the session list's New bar starts one conversation of the
- * chat's source. New in tab clicked once adds one conversation; double-clicked, it still adds one, not a second that
- * opens over the first and leaves the first empty. Counted from the conversations the backend lists, a moment after the
- * tab opened. The conversations made are deleted at the end.
+ * chat's source. New in tab, double-clicked, still adds only one, not a second that opens over the first and leaves the
+ * first empty. Counted from the conversations the backend lists, a moment after the tab opened. The conversations made
+ * are deleted at the end.
  */
 const sessionList = require('./session-list');
 
@@ -47,7 +47,7 @@ async function run(t) {
     check(!!once.front && once.now.length === 1, 'one click on New in tab starts one conversation of the chat\'s source', once);
     const twice = await added(() => half.dblclick());
     check(!!twice.front && twice.now.length === 1 && twice.now[0] === twice.front,
-      'a double click on New in tab starts one conversation too, the one it opens in front', twice);
+      'a double click on New in tab also starts only one conversation, the one it opens in front', twice);
   } finally {
     for (const id of made) {
       await h.close(id).catch(() => {});

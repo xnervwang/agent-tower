@@ -5,14 +5,14 @@
 'use strict';
 /*
  * Loaded as a development extension into the window that test/vscode/chat/run.js drives, which cannot reach the vscode
- * API from outside. run.js writes <id>.req.json into the folder AGENT_TOWER_CHAT_UI_CONTROL names; this runs its body as
- * an async function of (vscode, require, arg) and writes <id>.res.json. Files rather than a socket, because the window
- * is reloaded during a run and a request left in the folder waits for the next extension host, which announces itself
- * in host-<pid>.json. A request written as <id>.next.json is run only by an extension host that starts after it was
- * written, as it activates, for what has to happen as the window comes back from a reload. This extension has Agent
- * Tower's activation events too, so such a request starts while Agent Tower is activating. A copy of this folder with a
- * control.json in it serves another window of the same VS Code on a control folder of its own (lib/window.js
- * openWindow()); host-<pid>.json names the window's folders and workspace file.
+ * API from outside. run.js writes <id>.req.json into the folder AGENT_TOWER_CHAT_UI_CONTROL names; this runs its body
+ * as an async function of (vscode, require, arg) and writes <id>.res.json. Files rather than a socket, because the
+ * window is reloaded during a run and a request left in the folder waits for the next extension host, which announces
+ * itself in host-<pid>.json. A request written as <id>.next.json is run only by an extension host that starts after it
+ * was written, while that host activates: this is for work that must happen as the window comes back from a reload.
+ * This extension has Agent Tower's activation events too, so such a request starts while Agent Tower is activating. A
+ * copy of this folder with a control.json in it serves another window of the same VS Code on a control folder of its
+ * own (lib/window.js openWindow()); host-<pid>.json names the window's folders and workspace file.
  */
 const fs = require('fs');
 const path = require('path');

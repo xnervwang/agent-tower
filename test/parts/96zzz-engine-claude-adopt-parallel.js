@@ -9,12 +9,12 @@
  * connection, src/agent-host/runners.js connectRunner()).
  *
  * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.
- * A next engine that takes their programs on one at a time and one that takes them on at its default number at once
- * give back the same conversations, in the order given and in the state the first engine handed over; the program whose
- * output cannot be asked for is not killed but has its input closed, to finish what it runs by itself, and the others
- * are taken on all the same. With each program's output held until the check lets it go, the order of what the engine
- * does shows that it reads several programs again at once, no more than that number, and starts on the next as one is
- * done. Each turn then ends there under the id the first engine gave it.
+ * A next engine that takes over their programs one at a time and one that takes over as many at once as its default
+ * allows give back the same conversations, in the order given and in the state the first engine handed over; the
+ * program whose output cannot be asked for is not killed but has its input closed, to finish what it runs by itself,
+ * and the others are taken on all the same. With each program's output held until the check lets it go, the order of
+ * what the engine does shows that it reads several programs again at once, no more than that number, and starts on the
+ * next as one is done. Each turn then ends there under the id the first engine gave it.
  *
  * A line of megabytes that comes in many chunks is read whole, by the protocol and by the runner's connection, as are
  * several lines in one chunk, each as JSON reads it. A runner that sends a program's output again (runner.js follow)
@@ -319,7 +319,7 @@ module.exports = async ({ eq, ok, note, tmp, root, wait }) => {
   eq([manyConvs.map((c) => c.id), oneConvs.map((c) => c.id)], [ids, ids], 'both give back the conversations taken on in the order given, not the order they were done');
   eq([kids.map((c) => c.stops.length), oneStops, kids.map((c) => c.stdin.writableEnded), oneEnded],
     [Array(N).fill(0), Array(N).fill(0), Array(N).fill(false).map((x, i) => i === FAILS), Array(N).fill(false).map((x, i) => i === FAILS)],
-    'neither stops a program: the one that could not be taken on, and that one alone, has its input closed to finish what it runs by itself');
+    'neither stops a program: only the one that could not be taken over has its input closed, so it can finish on its own');
   eq(manyConvs.map(digest), oneDigests, 'the conversations taken on at once are as those taken on one at a time');
   eq(oneDigests, handed.slice(0, FAILS), 'and as the first engine handed them over: waiting for the permission, with the same title, model and options');
   eq(manyConvs.map((c) => c.pid()), progs.slice(0, FAILS).map((p) => p.pid), 'each runs on the program it took on');

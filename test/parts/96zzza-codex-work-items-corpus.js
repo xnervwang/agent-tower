@@ -35,7 +35,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   eq([...new Set(kinds(byName.get('agents')))], ['UserMessage', 'AgentMessage', 'CollabAgentToolCall', 'SubAgentActivity', 'Extension'], 'the sub-agent case keeps the sub-agent calls, their activity and a sleep');
   let numbered = true;
   for (const c of a) for (const r of c.rollouts) if (r.lines.some((l, i) => l.ordinal !== i)) numbered = false;
-  eq(numbered, true, 'every line has its place in the rollout as its ordinal, as Codex resumes a paginated thread only so');
+  eq(numbered, true, 'every line\'s ordinal is its place in the rollout, which Codex needs to resume a paginated thread');
   eq(a.every((c) => c.rollouts.every((r) => r.lines[0].type === 'session_meta' && r.lines[0].payload.history_mode === 'paginated')), true, 'each rollout is of the paginated history mode');
 
   const write = (c) => {
@@ -85,6 +85,6 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const patch = mapper.toolCallOf({ type: 'fileChange', id: 'f2', status: 'completed', changes: [{ path: '/w/src/generated.js', kind: { type: 'add' }, diff: big }, { path: '/w/b.txt', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-a\n+b\n' }] });
   const change = vm.changeOf(patch.name, patch.input, undefined, 'codex');
   eq([change.rows.length < 400, change.files], [true, { 'Add /w/src/generated.js': { added: 400, removed: 0 }, 'Update /w/b.txt': { added: 1, removed: 1 } }],
-    'each file of a change counts all its lines, also past the rows the diff shows');
+    'each changed file counts all its lines, including those beyond the rows the diff shows');
   if (!a.length) bad('no cases'); else ok('the cases are built');
 };

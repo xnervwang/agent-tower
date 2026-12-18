@@ -44,7 +44,7 @@ module.exports = async ({ eq, tmp, root }) => {
   write(own, 'later.json', 'written after the merge');
   const again = await mergeOnce({ to, from: profileStorageDirs(own) });
   eq([again.copied, again.merged, fs.existsSync(path.join(to, 'later.json'))], [0, [], false], 'a folder merged once is not merged again');
-  eq(JSON.parse(fs.readFileSync(path.join(to, MARK), 'utf8')).merged, [own, work], 'the folders merged are listed in the folder');
+  eq(JSON.parse(fs.readFileSync(path.join(to, MARK), 'utf8')).merged, [own, work], 'the merged folders are recorded in the target folder');
   write(empty, 'c.json', 'p2 c');
   eq((await mergeOnce({ to, from: profileStorageDirs(own) })).merged, [empty], 'a profile seen later is merged then');
   eq((await mergeOnce({ to: '', from: [own] })).copied, 0, 'no folder to merge into, nothing done');

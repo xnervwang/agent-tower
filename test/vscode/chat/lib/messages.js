@@ -15,7 +15,7 @@
  * Parser fix sends Fix CI a message with the plugin's message_conversation tool: the fake backend plays the call and
  * runs the plugin's own message-tool.py, and Agent Tower confirms the call with this extension before it delivers. Then
  * each stand-in sends Fix CI one by writing a request into Agent Tower's request folder, the way the shared messaging.py
- * does. Fix CI's page draws each as a message from its sender, not the user's, as another member's in a group chat: a
+ * does. Fix CI's page draws each as its sender's message, like another member's in a group chat, not as the user's: a
  * round mark with the first letter of the sender's name in the palette's next colour (purple for its supervisor); above
  * the words, the sender's name, which opens its conversation, and the time; and the words in a grey bubble. The
  * pictures are taken in English and Chinese, in the dark and the light theme. The turns these messages start are not
@@ -177,7 +177,7 @@ async function run(t) {
     && r1.body === 'Please rebase onto main before the review.' && !l.line && r1.above && r1.nameFirst && r1.timeShown && r1.tag === '',
   "Fix CI shows Parser fix's message as another member's, without the first line: its name, a link, and the time over the words", l);
   check(!!r1 && r1.mark === 'P' && r1.round && r1.markLeft && r1.bar === FIRST_THREE[0] && r1.fill === 'rgba(128, 128, 128, 0.12)' && r1.fits && !r1.sup,
-    "its round mark at the left is in the palette's first colour, Parser fix being the first to write, and the words are in a grey bubble as wide as they need", r1);
+    "its round mark at the left is in the palette's first colour (Parser fix wrote first), and the words are in a grey bubble as wide as they need", r1);
   const afterOne = await listed(Y);
   check(!!afterOne && afterOne.lastTurnByUser === false && afterOne.lastUserAt === userAt,
     "the turn the message started is not the user's, and lastUserAt is still the user's own message", { afterOne, userAt });
@@ -266,8 +266,8 @@ async function run(t) {
   await yf.press('#input', 'Enter');
   const working = await until(() => yf.evaluate(() => document.body.dataset.status === 'working' || null), 20000);
   const queuedAnswer = request('codex', CX, 'Check the docs once this turn is over.');
-  /* The queue, the log's last row but for the working line, which an OpenCode page draws under a queue that holds a
-     message: the message drawn like Docs pass's other messages, with a dashed edge and Queued. */
+  /* The queue: the log's last row apart from the working line, which an OpenCode page draws below a queue that holds a
+     message; the message drawn like Docs pass's other messages, with a dashed edge and Queued. */
   const chips = () => yf.evaluate(() => [...document.querySelectorAll('#queued .queued-msg')].map((c) => {
     const from = c.querySelector('.queued-from'), box = c.querySelector('.user-box'), mark = c.querySelector('.peer-mark');
     const after = [];

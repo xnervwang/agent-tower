@@ -6,10 +6,11 @@
 /*
  * Each agent's page in its own colour, for test/vscode/chat/run.js on the stand-ins (a Claude Code conversation on
  * helper/claude-stand-in.js, a Codex one on test/fake-codex-app-server.js, an OpenCode one on the fake backend): Claude
- * Code in Claude's orange, Codex in the green of the extension's icon and OpenCode in its blue. Each page with one message of yours answered, in Dark Modern and Light Modern, and for your message
- * and the context ring in Default High Contrast and Default High Contrast Light too. Every colour is read as the 8-bit
- * sRGB a canvas paints it in, over the page's ground where it lets the ground through, and compared, with each channel
- * off by two at most, against the colour the page's own colour variables give for it:
+ * Code in Claude's orange, Codex in the green of the extension's icon and OpenCode in its blue. Each page is read with
+ * one message of yours answered, in Dark Modern and Light Modern, and (for your message and the context ring only) in
+ * Default High Contrast and Default High Contrast Light too. Every colour is read as the 8-bit sRGB a canvas paints it
+ * in, over the page's background wherever the part is see-through, and compared, with each channel off by two at most,
+ * against the colour the page's own colour variables give for it:
  *
  *   the page's mark       the icon's orange #ff8a5b (#c35422 in a light theme), its green #3dd68c (#147f4e), its
  *                         blue #5aa9ff (#2a78cc): your message's bar, the message box's edge with
@@ -26,13 +27,12 @@
  *                         fill whose contrast with its words is at least 4.5 to 1: #c35422, the green, #2a78cc
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
- * The words of your message are read against its fill, at 4.5 to 1 at least. What keeps the theme's own colour is read
- * to be the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures and the
- * keyboard's focus ring, the theme's own on a Codex page too. With
- * agentTower.chat.userMessageEdge off, your message has no bar and its own fill alone. Some parts are not on the page
- * at rest; they are added for the measurement with the classes the page's script gives them, and removed after. The
- * values read are written to agent-colors.json in the run's results; the themes, the channels and the setting are put
- * back as they were.
+ * The words of your message are read against its fill, at 4.5 to 1 at least. The parts that keep the theme's own colour
+ * must read the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures
+ * and the keyboard's focus ring, the theme's own on a Codex page too. With agentTower.chat.userMessageEdge off, your
+ * message has no bar and its own fill alone. Some parts are not on the page at rest; they are added for the measurement
+ * with the classes the page's script gives them, and removed after. The values read are written to agent-colors.json in
+ * the run's results; the themes, the channels and the setting are put back as they were.
  */
 const fs = require('fs');
 const os = require('os');
@@ -91,7 +91,7 @@ function readColors(want) {
   const out = { ground, light, hc, got: {}, want: {} };
   const put = (key, got, wanted) => { out.got[key] = got; if (wanted !== undefined) out.want[key] = wanted; };
 
-  /* Your message: its bar, its fill and its words, the fill's formula worked out in the message. */
+  /* Your message: its bar, its fill and its words, and the fill the formula gives, computed in the page. */
   const msg = [...log.querySelectorAll('.msg.user:not(.supervisor):not(.peer):not(.queued-msg)')].pop();
   if (msg) {
     const box = msg.querySelector('.user-box');
@@ -120,7 +120,7 @@ function readColors(want) {
   put('boxRest', want.rest ? paint(want.rest, raised) : 'not read', hc ? undefined : paint(resolve(composer, `color-mix(in srgb, ${want.mark} 30%, var(--box-raised))`), raised));
   put('boxFocus', paint(resolve(composer, 'var(--box-mode)'), raised), hc ? undefined : want.mark);
   put('boxFocused', composer.matches(':focus-within') ? paint(cs(composer).borderTopColor, raised) : 'not focused', hc ? undefined : want.mark);
-  /* The send button with words to send and with none, and the stop button, which the page keeps while hidden. */
+  /* The send button, with and without words to send, and the stop button, which the page keeps while it is hidden. */
   const send = document.getElementById('send'), stop = document.getElementById('stop');
   const wasEmpty = send.classList.contains('empty');
   send.classList.remove('empty');
@@ -129,7 +129,7 @@ function readColors(want) {
   put('sendEmpty', paint(cs(send).backgroundColor, raised));
   send.classList.toggle('empty', wasEmpty);
   put('stop', paint(cs(stop).backgroundColor, raised), hc ? undefined : want.fill);
-  /* The context ring: its arc, and its outline once the context runs low. */
+  /* The context ring. */
   const ring = document.getElementById('ring') || document.querySelector('.ring');
   if (ring) {
     const fillEl = ring.querySelector('.fill');
@@ -328,7 +328,6 @@ async function run(t) {
       if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent).catch(() => '')) === NAMES[agent], `agent colours: the page shows a ${NAMES[agent]} conversation`, id)) continue;
       await f.fill('#input', ASKS[agent]);
       await f.press('#input', 'Enter');
-      /* Codex: the page is found again, by what it shows. */
       f = await until(() => answeredPage(agent, ASKS[agent]), 60000, 500);
       if (!check(!!f, `agent colours: the ${NAMES[agent]} page shows your message and a reply`)) continue;
       const front = ((await tabs()) || []).find((y) => y.active);
@@ -337,7 +336,7 @@ async function run(t) {
         await theme(which);
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[which]).catch(() => false), 15000);
         const where = `${THEMES[which]}, a ${NAMES[agent]} page`;
-        /* The box's edge at rest is read with the focus out of the page, then the rest with the focus in its box. */
+        /* The box's edge at rest is read with the focus outside the page; the other colours with the focus in the box. */
         await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }).catch(() => {});
         await sleep(300);
         const rest = await f.evaluate(() => getComputedStyle(document.getElementById('composer')).borderTopColor).catch(() => '');

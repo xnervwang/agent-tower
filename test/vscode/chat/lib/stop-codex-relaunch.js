@@ -7,12 +7,16 @@
  * A Codex conversation whose channel changes how Codex is started while a command it left running continues in a
  * background terminal of its app-server (src/engines/codex/conversation.js runsHere, worksHere), for
  * test/vscode/chat/run.js on the stand-in app-server (test/fake-codex-app-server.js with test/fake-codex/background.js,
- * whose "leave for <ms>" ends its turn with a command that ends <ms> later, and channel-move.js, Codex's writer lock).
- * The Work channel's variables change, each time with a log of its own, which tells its app-servers apart: a command
- * running in the background the conversation stays in the app-server it already had, which is not asked to stop the
- * command; once the command has ended by itself, the conversation goes on in an app-server started with the new
- * settings, and its row says the command finished nothing running the conversation moves at once to a newly started
- * app-server, and the next message runs there The channel setting is put back as it was, and the tab closes.
+ * whose "leave for <ms>" ends its turn with a command that ends <ms> later, and channel-move.js, which holds Codex's
+ * writer lock). The Work channel's variables change, each time with its own log file, so that its app-servers can be
+ * told apart:
+ *   a command running in the background   the conversation stays in the app-server it already had, which is not asked
+ *                                         to stop the command; once the command has ended by itself, the conversation
+ *                                         goes on in an app-server started with the new settings, and its row says the
+ *                                         command finished
+ *   nothing running                       the conversation moves at once to a newly started app-server, and the next
+ *                                         message runs there
+ * The channel setting is put back as it was, and the tab closes.
  */
 const fs = require('fs');
 const path = require('path');

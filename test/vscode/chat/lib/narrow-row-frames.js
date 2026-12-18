@@ -7,12 +7,11 @@
  * The row under a narrow message box (400 pixels or less, chat/media/composer-fit.js) is already fitted on the first
  * frame that shows a change, for test/vscode/chat/run.js, on each agent's page, in the Dark 2026 and Light 2026 themes.
  * The page is read on every frame (lib/frame-rows.js) while its tab is made 393, 300, 262, 346 and again 393 pixels
- * wide by sizing its editor group beside an empty one, as dragging the sash between them does, and while a sub-agent's
- * row comes into the log, which shows the sub-agent filter in the row while the page draws in an animation frame. While
- * the page keeps a width and the filter stays as it is, the row keeps its shape: on no frame does it have a line too
- * many, the send button off its line, a part cut short or other steps, to change on the next frame. composer-fit.js
- * fits the row in the resize event's frame and in the microtask after its parts change, where it fitted them on the
- * frame after.
+ * wide by sizing its editor group beside an empty one (as dragging the sash between them does), and while a sub-agent's
+ * row comes into the log, which adds the sub-agent filter to the row as the page draws in an animation frame. While the
+ * page keeps a width and the filter stays as it is, the row keeps its shape: on no frame does it have a line too many,
+ * the send button off its line, a part cut short or other steps, to change on the next frame. composer-fit.js fits the
+ * row in the resize event's frame and in the microtask after its parts change, where it fitted them on the frame after.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
@@ -34,7 +33,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const STEADY = path.join(__dirname, 'cx-composer-steady.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Narrow row stand-in';
-/* The words a message starts with for the stand-in to play its turn a line at a time (cx-composer-steady.js handle()). */
+/* The prefix that makes the stand-in play a message's turn one line at a time (cx-composer-steady.js handle()). */
 const WORD = 'Hold steady';
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light']]);
 /* The page's widths, each inside the narrow box, the first and last the same. */
@@ -131,7 +130,7 @@ async function open(t, agent, look, setting) {
   return { f, refind: find, close };
 }
 
-/* Reads the page while it is made each width of WIDTHS and a sub-agent's row comes, and checks the row's shape. */
+/* Reads the page while its tab is set to each width in WIDTHS and a sub-agent's row comes, and checks the row's shape. */
 async function watch(t, o) {
   const { call, check, shot, until, sleep } = t;
   const who = `${o.agent}, ${o.theme}`;

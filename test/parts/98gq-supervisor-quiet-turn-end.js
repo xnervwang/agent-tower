@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A supervisor is told of the end of a turn that answered with quiet replies only (a dash or [[quiet]] after its last
- * tool call), as of any other turn that stops, whatever its reply said; the
- * conversation stays read. Such a turn leaves lastReplyAt where it was, and its source says when it ended in `quietAt`.
+ * tool call), as of any other turn that stops; the conversation stays read. Such a turn leaves lastReplyAt where it
+ * was, and its source says when it ended in `quietAt`.
  *
- *   - The core keeps a conversation's quietAt (src/sources.js). A window writes it in its report of each conversation it
- *     reports and reads the newest any window reports (src/attention.js). A stopped conversation with nothing unread that
+ *   - The core keeps a conversation's quietAt (src/sources.js). Each window writes it into its report of a conversation
+ *     and reads back the newest value any window has reported (src/attention.js). A stopped conversation with nothing unread that
  *     the window does not show stays out of its report, and the quiet turn is not announced to the user.
  *   - A window's session table takes a turn's end as the later of the reported lastReplyAt and quietAt, and the
  *     conversation host's quietAt for one whose agent goes on there (src/supervisors/window.js, src/agent-host/alive.js).

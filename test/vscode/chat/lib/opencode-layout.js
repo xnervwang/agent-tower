@@ -11,10 +11,10 @@
  * the foot keep their order and their place, a log at its end stays within NEAR pixels of it (a page read on the
  * frame a change lands can be one frame behind it, so only two frames in a row off the end, or with its last row under
  * the foot, count), and what floats over the log stays inside the page.
- *   LA1  a new conversation's empty page in a folder with conversations: from its first frame seen the wordmark stays
+ *   LA1  a new conversation's empty page in a folder with conversations: from the first frame seen the wordmark stays
  *        where it is and the page does not swap its hint for the list of the latest conversations (the hint is never
  *        seen, and the list is missing only while the page holds it back as it opens); the header keeps
- *        its height and its buttons their place as the title comes late
+ *        its height and its buttons stay in place when the title arrives late
  *   LA2  a reply streamed into a log at its end, its markdown laid out again as it grows: the log follows its end; the
  *        working line shows at the log's end while the turn runs and goes after it; as the turn ends with the reply's
  *        Copy and Bookmark and its usage, the reply's first line stays where it is and the log at its end
@@ -24,7 +24,7 @@
  *   LA5  the / list, the @ list and the model menu: each over the box, inside the page, nothing under it moving
  *   LA6  images pasted into the box: their strip grows the box once, on one line, and shrinks it once when the last
  *        goes
- *   LA7  an image in a reply drawn once it has been read: the log at its end after it
+ *   LA7  an image in a reply, drawn once it has loaded: the log is still at its end afterwards
  *   LA8  a call's card near the end of the log, opened while the log is at its end: its head stays under the pointer,
  *        and the next update brings the log back to its end
  *   LA9  what floats over the log: Jump to the latest message, the list of your messages, the pinned message of
@@ -36,9 +36,9 @@
  *   LA12 the window reloaded with the conversation's tab in front: the four checks of lib/open-flash.js, and nothing
  *        moving once seen
  *   LA13 a conversation whose folder is a worktree of the workspace folder's repository, opened from its id: its log
- *        shows only with the In worktree bar above it, and does not move
+ *        never shows without the In worktree bar above it, and does not move
  *   LA14 a conversation the conversation host is busy with, its tab restored in front as the window reloads with
- *        agentTower.chat.runInBackground off: its log shows only with the read-only banner above it, and does not move
+ *        agentTower.chat.runInBackground off: its log never shows without the read-only banner, and does not move
  * The frames read go into <out>/opencode-layout/<part>.json. The workspace folder's repository, the conversations'
  * tabs and the settings changed are put back as they were.
  */
@@ -187,8 +187,8 @@ const rightOf = (x) => x[0] + x[2];
 const near = (a, b) => (!a && !b) || (!!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= SAME));
 /* What overlaps, is cut off or leaves the page in frame `s`: the header, the bars under it and the log's part one after
    the other, each inside the page, as the foot is; what the foot holds over the message box above it; the log's last
-   row, or the working line after it, above all that the foot shows of its own once the log is at its end (the log's
-   part runs on under the foot, whose fading strip lies over the log's room under its last row); what floats, inside
+   row, or the working line after it, above everything the foot draws itself once the log is at its end (the log's
+   part runs on under the foot, whose fading strip covers the space under the log's last row); what floats, inside
    the page. */
 function flowProblems(s) {
   const bad = [];
@@ -209,7 +209,7 @@ function flowProblems(s) {
   return bad;
 }
 /* The frames of `samples` with something wrong in them. A row under the foot counts only where the frame before or after
-   has it too: on the frame a change lands the page can be read before it has followed it, as with the log's end. */
+   has it too: on the frame a change lands, the page can be read before it has caught up, as with the log's end. */
 function flowOf(samples) {
   const all = samples.map((s) => ({ t: s.t, bad: flowProblems(s) }));
   const cut = (x) => !!x && x.bad.some((b) => /under the foot/.test(b));
@@ -247,7 +247,7 @@ async function run(t) {
   const toEnd = async (f) => { await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; l.dispatchEvent(new Event('scroll')); }); await sleep(400); };
   const lastOf = (samples) => samples.filter((s) => s && !s.error).pop() || null;
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
-  /* Sends conversation `id` the message `words` that plays `steps`, from the extension rather than from its page, so
+  /* Sends conversation `id` the message `words`, which plays `steps`, from the extension rather than from its page, so
      that sending it does not bring the log to its end as the page's own box does (agentTower.chat.scrollToBottomOnSend). */
   const sendFromHost = (id, steps, words) => ext('await api.test.send(arg.id, arg.text); return true;', { id, text: `${words}\nPlay: ${JSON.stringify(steps)}` });
 
@@ -279,7 +279,7 @@ async function run(t) {
     return { f: found, samples, opened: await opened };
   }
   const byId = (id) => ({ test: (x) => !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), arg: id });
-  /* The frames of an opening the user sees: the page shown, its log too. */
+  /* The frames of an opening that the user sees: the page and its log are both shown. */
   const seenLog = (samples) => samples.filter((s) => s && !s.error && s.midSeen);
   /* Reloads the window and reads the page of conversation `id` it builds, with the reader `src` (partsNow, or
      open-flash.js readNow), from the first frame a script can reach until `shown(last)` has held for 1500 ms: { f,
@@ -311,7 +311,7 @@ async function run(t) {
     return { f: found, samples, paint, up: await back };
   }
 
-  /* Plays (with `play`) an edit of a dozen lines as the last row of the conversation on page `f`, and watches it. */
+  /* Plays an edit of a dozen lines as the last row of the conversation on page `f`, and watches it. */
   const editRow = async (f, play, ended, what, picture) => {
     const file = path.join(folder, 'lay-table.txt');
     fs.writeFileSync(file, `${TABLE.join('\n')}\n`);
@@ -361,7 +361,7 @@ async function run(t) {
       const listed = seen.findIndex((s) => s.recent);
       const swapped = seen.filter((s, i) => s.hint || (listed >= 0 && i > listed && !s.recent) || (!s.recent && !/\brecent\b/.test(s.opening || '')));
       check(!!last && last.welcome && last.recent, 'a new conversation in a folder that has others shows its empty page with the latest conversations listed', last);
-      check(seen.length > 0 && !swapped.length, "from the first frame it is seen, the empty page does not swap its hint for the list of the latest conversations",
+      check(seen.length > 0 && !swapped.length, "from its first frame the empty page shows the latest conversations, never the hint in their place",
         { frames: seen.length, swaps: [...new Set(seen.map((s) => JSON.stringify(shows(s))))], first: seen[0] && { t: seen[0].t, shows: shows(seen[0]), opening: seen[0].opening }, lastChange: swapped.pop() });
       const marks = seen.filter((s) => s.mark && last.mark && !near(s.mark, last.mark));
       check(!marks.length, 'and its wordmark stays where it is', { moved: marks.slice(0, 2).map((s) => ({ t: s.t, mark: s.mark })), last: last && last.mark });
@@ -376,13 +376,13 @@ async function run(t) {
         const end = lastOf(named);
         const heads = named.filter((s) => !near(s.head, end.head) || !same(s.btns, end.btns));
         check(!!end && end.title === 'A title that came late' && named.some((s) => s.title !== end.title) && !heads.length,
-          'the header keeps its height and its buttons their place as the title comes', { titles: [...new Set(named.map((s) => s.title))], moved: heads.slice(0, 2), last: end && { head: end.head, btns: end.btns } });
+          'the header keeps its height and its buttons stay in place when the title appears', { titles: [...new Set(named.map((s) => s.title))], moved: heads.slice(0, 2), last: end && { head: end.head, btns: end.btns } });
         await closeTab(B);
         await gone(B);
       }
     });
 
-    // LA2. A reply streamed into a log at its end, and the turn's end.
+    // LA2. A reply streaming into a log at its end, and the end of the turn.
     await part('LA2', async () => {
       await front(`agenttowerchat-session:/${A}`);
       await toEnd(c.f);
@@ -406,7 +406,7 @@ async function run(t) {
       const lines = s.filter((x) => x.reply && x.reply.off !== null);
       const lastLine = lastOf(lines);
       const moved = lines.filter((x) => Math.abs(x.reply.off - lastLine.reply.off) > SAME);
-      check(!!lastLine && lastLine.reply.acts && !moved.length, "as the turn ends with the reply's Copy and Bookmark and its usage, the reply's first line stays where it is in the log",
+      check(!!lastLine && lastLine.reply.acts && !moved.length, "when the turn ends and the reply gets Copy, Bookmark and its usage, the reply's first line does not move",
         { moved: moved.slice(0, 2).map((x) => ({ t: x.t, off: x.reply.off })), last: lastLine && lastLine.reply });
       check(!!lastLine && !seenOff(s.filter((x) => x.reply && x.reply.acts)).length && lastLine.end <= NEAR, `and the log stays within ${NEAR}px of its end`, { last: lastLine && lastLine.end, off: offRuns(s.filter((x) => x.reply && x.reply.acts)) });
       check(!flowOf(s).length, 'nothing on the page overlaps or leaves it meanwhile', flowOf(s).slice(0, 3));
@@ -538,7 +538,7 @@ async function run(t) {
       keep('la6-attachments', s);
       const heights = [];
       for (const x of s) if (x.box && (!heights.length || Math.abs(heights[heights.length - 1] - x.box[3]) > SAME)) heights.push(x.box[3]);
-      check(added.every(Boolean) && removed.every(Boolean), 'eight pasted images show in the box one after the other, and each goes with its remove button', { added, removed });
+      check(added.every(Boolean) && removed.every(Boolean), 'eight pasted images show in the box one after the other, and each is removed by its remove button', { added, removed });
       check(heights.length <= 3 && heights[0] === heights[heights.length - 1], 'the box grows once when the first image is added and shrinks once when the last is removed, not for each image',
         { heights });
       const rows = s.filter((x) => x.chips && x.chips.length > 1).filter((x) => new Set(x.chips.map((r) => r[1])).size > 1);
@@ -577,7 +577,7 @@ async function run(t) {
       await c.ended('The files are listed.');
       await toEnd(c.f);
       const marked = await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool')].pop(); if (r) r.setAttribute('data-lay-card', ''); return !!r; });
-      /* A command's card with its output may be drawn open: it is closed first, to be opened at the log's end. */
+      /* A command's card with output may already be open, so it is closed first and then opened at the log's end. */
       if (await c.f.evaluate(() => { const r = document.querySelector('[data-lay-card]'); return !!r && r.classList.contains('open'); })) {
         await c.f.click('[data-lay-card] .tool-head');
         await until(() => c.f.evaluate(() => (!document.querySelector('[data-lay-card]').classList.contains('open') ? true : null)).catch(() => null), 5000);
@@ -785,7 +785,7 @@ async function run(t) {
     }
   });
 
-  // LA14. A conversation the conversation host is busy with, its tab restored as the window reloads.
+  // LA14. A conversation busy in the conversation host, with its tab restored on reload.
   await part('LA14', async () => {
     try {
       await setting('agentTower.chat.runInBackground', true);

@@ -12,7 +12,7 @@
  * one-line text before a call stays a reply, so the card is a box at the column's edge, off the line of the calls. The
  * same reply, posted again with words that render, is drawn in place of the card. Reloaded, the page shows the
  * conversation as the extension has it. Then, on the pages of a new Claude Code conversation and a new OpenCode one,
- * three turns whose remark throws come in the orders a real conversation can bring them, update by update as the
+ * three turns whose remark throws arrive in each order a real conversation can bring them in, update by update as the
  * extension posts a turn's events: all at once; the remark first, its words drawn and thrown before its call comes; and
  * the call in the same moment as the remark, before its words are drawn. On both pages, whose replies' one-line texts
  * before a call stay replies, each card is a box at the column's edge, drawn the same in all three.
@@ -255,7 +255,7 @@ async function arrival(t, agent, take) {
         await sleep(300);
       }
     }
-    /* A reply's text stays a reply when its call comes, on either page: its card stays the box it was. */
+    /* On either page, a reply's text stays a reply when its call arrives, and its card stays the same box. */
     const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && /echo after/.test(last.call) ? last : null; }, 10000, 100);
     check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
       `${agent}, ${order.name}: the card is still a box at the column's edge after its call arrives, not on the call's line`, got || (await cards()).slice(before));

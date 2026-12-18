@@ -91,7 +91,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => contexts.withEnv(contexts.lastEnv(), () => contexts.contexts().claude.claudeSettings().windowName) === 'A2');
     await ca.send('four');
     await cb.send('five');
-    eq(seen.slice(3), ['four:A2', 'five:B'], 'a window that changed its settings has its conversation follow, the other keeps its own');
+    eq(seen.slice(3), ['four:A2', 'five:B'], 'after a window changes its settings its conversation uses the new ones, and the other window\'s conversation keeps its own');
     ca.dispose();
     cb.dispose();
   } finally {

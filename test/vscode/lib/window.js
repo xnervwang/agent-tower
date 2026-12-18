@@ -103,13 +103,13 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
    * Another window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
    * window's: the same user data and extensions, as a user's second window. VS Code reloads the window of an extension
    * development path it has already rather than open another, so the window loads its own copy of the helper
-   * (helper/control.json names its control folder) and has its own call(). A folder another window of the run has open
-   * is opened through a workspace file of its own, <control>/../<name>.code-workspace. Resolves with { name, page, call,
+   * (helper/control.json names its control folder) and has its own call(). When another window of the run already has
+   * the folder open, this one opens it through its own workspace file, <control>/../<name>.code-workspace. Resolves with { name, page, call,
    * hostUp, close, folder, workspace }; close() closes that window alone.
    */
   const taken = new Set([path.resolve(profile.folder)]);
   const openWindow = async ({ name, folder = profile.folder, ms = 90000 } = {}) => {
-    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} is not letters, digits and dashes`);
+    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} must be letters, digits and dashes only`);
     const base = path.dirname(profile.control);
     const control = path.join(base, `ctl-${name}`), helper = path.join(base, `helper-${name}`);
     fs.mkdirSync(control, { recursive: true });

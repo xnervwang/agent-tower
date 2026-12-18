@@ -133,7 +133,7 @@ async function run(t) {
       'corpus-cx-list: rows whose turns the list reads after answering are listed with no dot while that reading is held back', seen.held);
     const releasedAt = Date.now();
     fs.writeFileSync(gate, '');
-    /* Every reading kept back has its answer, and the list has read Codex again since the last of them. */
+    /* Every held-back read has been answered, and the list has asked Codex again since the last answer. */
     const again = await until(() => {
       const rs = requests();
       const ids = new Set(rs.filter((r) => r.dir === 'held').map((r) => String(r.id)));
@@ -233,7 +233,7 @@ async function run(t) {
     check(!!seen.twoLocks && !!twoRow && twoRow.dim && /2 processes/.test(twoRow.procs),
       'corpus-cx-list: held by two processes, its row says "2 processes" in red after its title', seen.two);
     check(/runs this conversation in 2 processes at once/.test(twoTip) && (twoTip.match(/pid \d+, started [^,]+, in terminal pts\/\d+/g) || []).length === 2,
-      'corpus-cx-list: and its hover names each of them, with its pid, when it started and its terminal', twoTip);
+      'corpus-cx-list: the row\'s hover names each process with its pid, start time and terminal', twoTip);
     await t.shot('corpus-cx-list-02-processes', { on: a.page, part: SIDEBAR, features: ['corpus-cx-list'],
       expect: 'The conversation list in the side bar, one dimmed row with "· 2 processes" in red after its title and its hover box open: a line saying Codex runs this conversation in 2 processes at once, then one line for each process with its pid, when it started and "in terminal pts/<number>". Not: the red words cut off or over the time.' });
     await list.away();

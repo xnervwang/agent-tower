@@ -14,10 +14,10 @@
  * after one turn, and a Codex conversation with an earlier turn on the stand-in app-server
  * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. Then, in Dark Modern, with Agent
  * Tower's plan bar over the message box (lib/menu-over-bar.js): the / list, the model menu and the mode menu (the
- * approval mode menu on a Codex page) each cover the bar's capsules they overlap: where they overlap, the topmost
- * element is the menu's, and its surface hides the capsule. Then, with the chat as wide as the editor again, which
- * parts of the bar open a hover list (lib/plan-bar-hover.js). The theme, the layout, the channels and the tabs are put
- * back as they were.
+ * approval mode menu on a Codex page) each cover the bar's capsules they overlap: the topmost element there is the
+ * menu's, and its surface hides the capsule. Then, with the chat as wide as the editor again, which parts of the bar
+ * open a hover list (lib/plan-bar-hover.js). The theme, the layout, the channels and the tabs are put back as they
+ * were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');

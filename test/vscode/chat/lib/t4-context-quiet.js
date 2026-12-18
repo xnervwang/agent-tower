@@ -11,10 +11,10 @@
  * put an untitled editor in front of the conversation's tab, so that nobody looks at the reply as it lands.
  *
  * First a reply with words: once its turn ends behind the editor, the conversation's row in the session list has the
- * envelope of a reply not read, and the engine's row its time as the last reply; with the tab in front again the
- * envelope goes. Then a reply that is only a dash, and one that runs ls and then answers only [[quiet]]: behind the
- * editor too, the row gets no envelope, the tab's title gets none, and the engine's row keeps the time of the reply
- * with words, while its time of last activity moves on. The page shows neither quiet reply.
+ * unread-reply envelope, and the engine's row its time as the last reply; with the tab in front again the envelope
+ * goes. Then a reply that is only a dash, and one that runs ls and then answers only [[quiet]]: behind the editor too,
+ * the row gets no envelope, the tab's title gets none, and the engine's row keeps the time of the reply with words,
+ * while its time of last activity moves on. The page shows neither quiet reply.
  *
  * Each turn is let past its gate only once the list draws the row with the dot of a turn running, and each check of
  * the row is made once the list has drawn the turn's end, the dot gone, and the row's envelope agrees with the

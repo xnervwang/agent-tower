@@ -9,7 +9,7 @@
  * sign-in whose program is t5-signin's launcher named claude, so the page shows and a way in opens VS Code's terminal.
  *
  *   - Claude.ai subscription's card is filled in the page's deeper orange mixed with 8% black, about RGB 179, 77, 31, with white
- *     words; the clay is the one the page's send button has.
+ *     words; the clay matches the page's send button.
  *   - The line under Anthropic Console is the panel's quiet ink, which this step works out from the theme's foreground
  *     and the page's background with the panel's formula, independently of the page's CSS, and compares.
  *   - Tab from the heading puts the focus on the first way in, ringed in the page's accent, 1px wide, 2px outside it.

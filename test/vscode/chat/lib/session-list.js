@@ -190,7 +190,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       const fresh = await until(async () => { const f = await h.frontId(); return f && f !== before ? f : null; }, 30000);
       await h.show();
       const listedNew = !!fresh && !!h.sl && await h.wait((r) => { const x = h.find(r, fresh, 'ungrouped'); return !!x && x.title === 'New conversation' && x.stripe === 'here'; }, 15000);
-      check(!!listedNew, 'a new conversation with no message yet, open in this window, is listed in Ungrouped as New conversation with the solid stripe',
+      check(!!listedNew, 'an open new conversation with no message yet is listed in Ungrouped as New conversation, with the solid stripe',
         fresh && h.sl ? (await h.rows()).filter((r) => r.id === fresh) : { fresh });
       if (fresh) {
         await h.closeLoaded(fresh);

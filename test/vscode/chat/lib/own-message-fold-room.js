@@ -14,7 +14,7 @@
  *            fades out, at the box's right, over no word of the lines above it
  *   opened   with the box scrolled to its foot, the box ends at most one line under the message's last words, Show
  *            less lying on that last line, clear of its words by 8px where its fade starts
- *   blank    a message whose fold hides only runs of blank lines, its words all shown, has Show more over none of them
+ *   blank    a message whose fold hides only runs of blank lines shows all its words, and Show more covers none of them
  *   clicks   Show more opens the message and Show less folds it again as it was; with the keyboard, Enter on Show more
  *            opens it and gives Show less the focus, and Space on Show less folds it and gives Show more the focus
  *
@@ -174,7 +174,7 @@ async function run(t) {
           check(f.gap <= f.line + 0.5, `${at}: folded, the box ends at most one line (${f.line}px) under the last words that show (${f.gap.toFixed(1)}px)`, { gap: f.gap, last: f.last, box: f.box, more: f.more.rect });
           check(mid(f.more.rect) >= f.last.top - 0.5 && mid(f.more.rect) <= f.last.bottom + 0.5 + f.line / 4 && f.more.rect.bottom <= f.box.bottom + 0.5 && f.more.rect.right <= f.box.right + 0.5,
             `${at}: folded, Show more lies on the last line that shows, in the box`, { more: f.more.rect, last: f.last, box: f.box });
-          check(f.more.overAbove === 0, `${at}: folded, Show more is over no word of the lines above the last one`, f.more);
+          check(f.more.overAbove === 0, `${at}: folded, Show more covers no word on the lines above the last one`, f.more);
           await picture(`${p.engine} ${tag} folded`, { features: ['own message fold room'], part: EDITOR,
             expect: `A ${p.agent} chat tab in a ${tag} theme: your long message "Line 1 of a long message…" folded to a few lines in its box, the last of them fading out, and "Show more" with a small down arrow at the right end of that last faded line, the box ending just under it. Not: an empty strip under the faded line with Show more alone in it.` });
 
@@ -204,7 +204,7 @@ async function run(t) {
           check(!!k1, `${at}: Enter on Show more opens the message and gives Show less the focus`, k1 || await read(LONG_START));
           await long().locator('.fold-less').press('Space');
           const k2 = await when(LONG_START, (x) => x.folded && !!x.more && x.more.focused);
-          check(!!k2, `${at}: Space on Show less folds it and gives Show more the focus`, k2 || await read(LONG_START));
+          check(!!k2, `${at}: Space on Show less folds the message again, with the focus on Show more`, k2 || await read(LONG_START));
           await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }).catch(() => {});
 
           // A fold that hides only blank lines.

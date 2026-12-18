@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The agent map's pill when a turn ends while a command it started is still running, for test/vscode/chat/run.js, on each
- * agent's page, in the Dark 2026 and Light 2026 themes. The page is read on every frame (lib/frame-rows.js) from the
- * moment the pill shows the command until a second after the turn has ended, and the pill keeps its words all along: on
- * no frame does it drop the command or disappear, even for a frame. As the turn ends, the page's head stops
- * counting the turn's own commands and the agent map lists the command left running; the host sends the two in one
- * message (chat/src/ui/chat-panel.js flush), which the page draws together (chat/media/chat.js), where two messages
- * left a frame between them with neither. Then the command ends and the pill goes.
+ * The agent map's pill when a turn ends while a command it started is still running, for test/vscode/chat/run.js, on
+ * each agent's page, in the Dark 2026 and Light 2026 themes. The page is read on every frame (lib/frame-rows.js) from
+ * the moment the pill shows the command until a second after the turn has ended, and the pill keeps its words all
+ * along: on no frame does it drop the command or disappear. As the turn ends, the page's head stops counting the turn's
+ * own commands and the agent map lists the command left running; the host sends the two in one message
+ * (chat/src/ui/chat-panel.js flush), which the page draws together (chat/media/chat.js), where two messages left a
+ * frame between them with neither. Then the command ends and the pill goes.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js): a
  *              turn starts a command through unified exec that runs on after the turn's end (its `keep`), which the
@@ -36,7 +36,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const STEADY = path.join(__dirname, 'cx-composer-steady.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Turn end stand-in';
-/* The words a message starts with for the stand-in to play its turn a line at a time (cx-composer-steady.js handle()). */
+/* The prefix that makes the stand-in play a message's turn one line at a time (cx-composer-steady.js handle()). */
 const WORD = 'Hold steady';
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light']]);
 /* The frames read after the turn has ended, about a second. */
@@ -74,7 +74,7 @@ const closeChat = (call) => call(`const tab = vscode.window.tabGroups.activeTabG
   if (tab && tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "agentTower.chat.chat") await vscode.window.tabGroups.close(tab);
   return true;`).catch(() => false);
 
-/* Reads the page `f` from now until `end()` has ended the turn and AFTER more frames, and returns the readings. */
+/* Reads page `f` from now until AFTER frames after `end()` has ended the turn, and returns the readings. */
 async function readEnd(t, f, end, idle) {
   const { until } = t;
   if (!(await f.evaluate(FR.startRows).catch(() => false))) return null;
@@ -96,7 +96,7 @@ function judge(t, who, got, words) {
   check(shown.length > 0 && words.test(shown[0].pill), `${who}: the pill shows the command before the turn ends`, shown[0]);
   check(after.length >= AFTER - 5 && after.every((s) => words.test(s.pill)), `${who}: and still shows it after the turn has ended`, [...new Set(after.map((s) => s.pill))]);
   const breaks = FR.pillBreaks(got);
-  check(!breaks.length, `${who}: as a turn that leaves a command running ends, the agent map's pill keeps its words on every frame`, breaks.slice(0, 4));
+  check(!breaks.length, `${who}: when a turn ends with a command still running, the agent map's pill keeps its text on every frame`, breaks.slice(0, 4));
   console.log(`  note  ${who}: the pill read ${got.length} frames: ${[...new Set(got.map((s) => JSON.stringify(s.pill)))].join(' then ')}`);
 }
 

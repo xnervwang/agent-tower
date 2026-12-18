@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a Claude Code conversation is told of the `claude --bg` sessions it started when it is opened again
+ * What a Claude Code conversation, when opened again, is told about the `claude --bg` sessions it started
  * (src/engines/claude/notices.js, follow.js recall(), background.js createJobs()), on records in a Claude Code folder
  * of the check's own as Claude Code 2.1.351 writes them (times as ISO strings; once as numbers, as a test corpus has
  * them):
@@ -58,7 +58,6 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.mkdirSync(path.join(home, 'jobs', job), { recursive: true });
     fs.writeFileSync(path.join(home, 'jobs', job, 'state.json'), JSON.stringify({ name: `docs ${job}`, intent: 'Check the docs links', tokens: 900, ...fields }));
   };
-  /* The session's live process is this check's own. */
   const live = (job) => {
     fs.mkdirSync(path.join(home, 'sessions'), { recursive: true });
     fs.writeFileSync(path.join(home, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, kind: 'bg', jobId: job, status: 'busy' }));
@@ -136,14 +135,14 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(fs.readdirSync(path.join(told, N.TOLD_DIR)).filter((n) => n.includes(job)).length, 1, 'its claim is a file in the folder the windows share');
     a.close(); a.open();
     await run(70000);
-    eq([...a.sent, ...b.sent].filter((t) => t.includes(`(${job})`)).length, 1, 'and it is not told again when the tab takes the conversation up again');
+    eq([...a.sent, ...b.sent].filter((t) => t.includes(`(${job})`)).length, 1, 'and is not reported again when the tab takes the conversation back');
     const later = opened(sid);
     await run(70000);
     eq(later.sent, [], 'nor by a follower that starts afresh, as after a reload');
     fs.rmSync(path.join(home, 'sessions'), { recursive: true, force: true });
   }
 
-  /* ── A session launched while the conversation is open that has failed by its first event ── */
+  /* ── Failed by its first event ── */
   {
     const sid = sidOf(30), job = jobOf(30);
     transcript(sid, '');

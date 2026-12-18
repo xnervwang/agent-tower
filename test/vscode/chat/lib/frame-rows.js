@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Reads a chat page's agent map pill and its row under the message box on every frame, for the window steps that check
- * that neither is drawn for a frame in a state the page does not settle on (lib/turn-end-pill.js,
+ * that neither shows, even for one frame, a state the page does not settle on (lib/turn-end-pill.js,
  * lib/narrow-row-frames.js). In the page, startRows() reads after each frame's layout and before it is painted: a 1px
  * probe off the page changes its width on each animation frame, and its ResizeObserver, made after the page's own, reads
  * the page then, as lib/cx-composer-steady.js reads it. Each reading has the page's width, the name the step last gave
@@ -27,7 +27,7 @@ function startRows() {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
   const nameOf = (e) => e.id || [...e.classList].slice(0, 2).join('.') || e.tagName.toLowerCase();
   const half = (v) => Math.round(v * 2) / 2;
-  /* The pixels of `e`'s words cut short, in it or in anything inside it laid out in the flow. */
+  /* How many pixels of `e`'s text are cut off, in `e` or in any element laid out in the flow inside it. */
   const cut = (e) => [e, ...e.querySelectorAll('*')].some((x) => x instanceof HTMLElement && getComputedStyle(x).display !== 'inline'
     && getComputedStyle(x).position !== 'absolute' && x.scrollWidth - x.clientWidth > 1);
   function read() {
@@ -89,7 +89,7 @@ function rowsStop() {
 
 /* ---- in the test ---- */
 
-/* The row's shape in a reading, which stays the same while nothing changes in the row or the page's width. */
+/* The row's shape in one reading; it stays the same while neither the row nor the page width changes. */
 const shapeOf = (s) => `${s.lines} lines, ${s.height}px high, the box ${s.box}px${s.off ? ', the send button off its line' : ''}${s.cut ? `, cut: ${s.cut}` : ''}${s.lowered ? `, steps: ${s.lowered}` : ''}`;
 
 /*
@@ -113,7 +113,7 @@ function pillBreaks(samples) {
 
 /*
  * The frames on which the row's shape differs from the one it then settles on while the page keeps its width and the
- * sub-agent filter stays as it is: a run of readings with the same width and filter whose shape changes. Readings whose
+ * sub-agent filter stays as it is. Readings whose
  * mark is in `skip` are left out. Each is { mark, width, sub, from, to, frames } (`frames` how many readings had `from`).
  */
 function shapeBreaks(samples, skip = []) {
