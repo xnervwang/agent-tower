@@ -14,6 +14,9 @@
  *             middles of the three are level, within a page pixel; no call's row has a line of times over its name,
  *             as the Claude Code panel's new look draws a call, and an Agent row whose subagent has ended shows no
  *             line of its start and end times under it, so that its time shows at most once
+ *   compact   a turn that holds nothing but your /compact, its compaction drawn after it outside the turn, as a
+ *             conversation reopened from its record has it: no line of the turn's figures (the model alone) shows
+ *             for it, as the Claude Code panel's new look draws no line for a turn with no reply
  *   narrow    with the chat 262 and 393 pixels wide beside an editor, and as wide as the editor area, in a dark and a
  *             light theme: the time line and the buttons do not overlap, the time line ends in an ellipsis or wraps
  *             where it does not fit, and neither runs past the log's column, which does not scroll sideways
@@ -69,6 +72,24 @@ function turnOf(engine, t0) {
     { type: 'turnEnd', turnId: 'rm1', reason: 'endTurn', at: t0 + 9000 },
   ];
   return { head, words, tail };
+}
+
+/* The events of a turn that holds nothing but your /compact, after the turn `turn` gives, and its compaction after it,
+   outside the turn. */
+function compactAfter(engine, t0) {
+  return [
+    { type: 'userMessage', text: '/compact', at: t0 + 20000 },
+    { type: 'turnStart', turnId: 'rm2', at: t0 + 20000, modelId: MODELS[engine], effort: 'medium' },
+    { type: 'turnEnd', turnId: 'rm2', reason: 'endTurn', at: t0 + 20500 },
+    { type: 'compaction', status: 'completed', trigger: 'manual', preTokens: 30000, postTokens: 3000, at: t0 + 21000 },
+  ];
+}
+
+/* In the page: the rows of turn figures drawn on their own and the compaction lines it shows. */
+function readAlone() {
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  return { rows: [...document.querySelectorAll('#log > .figures-row')].filter(shown).map((r) => r.textContent.trim()),
+    compactions: [...document.querySelectorAll('#log > .compaction')].filter(shown).length };
 }
 
 /* In the page: the reply's first line of words, its time line, Copy and Bookmark, and the rows it is compared with. */
@@ -245,6 +266,13 @@ async function run(t) {
     await p.wide({ features: ['reply time line'], part: EDITOR,
       expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"), neither with a line of grey times over its name nor the Agent row with one under it, then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
 
+    /* A turn of nothing but /compact: no line of its figures on their own. */
+    const alone = vm.toView(vm.reduceAll([...turn.head, ...turn.words, ...turn.tail, ...compactAfter(p.engine, t0)], vm.initialState(), t0 + 30000));
+    await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), alone);
+    const a = await until(async () => { const x = await chat.evaluate(readAlone).catch(() => null); return x && x.compactions > 0 ? x : null; }, 15000, 300)
+      || await chat.evaluate(readAlone).catch(() => null);
+    check(!!a && a.compactions > 0 && a.rows.length === 0, `on the ${p.agent} page a turn of nothing but /compact draws no line of its figures`, a);
+
     /* Narrow: at each width and theme, the time line and the buttons apart and inside the column. */
     for (const [name, kind] of THEMES) {
       await theme(name);
@@ -319,4 +347,4 @@ async function run(t) {
   await single();
 }
 
-module.exports = { run, turnOf, readLine, moves };
+module.exports = { run, turnOf, compactAfter, readLine, readAlone, moves };
