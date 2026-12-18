@@ -19,6 +19,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -52,8 +53,6 @@ function makeRepo(folder) {
 
 /* The editor's tabs: each one's label and whether it is the active one of the active group. */
 const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t, i) => ({ label: t.label, index: i, active: t.isActive && g.isActive, web: !!(t.input && t.input.viewType), uri: t.input && t.input.uri ? String(t.input.uri) : "" })));';
-/* Closes the webview tabs after the first `keep` of them. */
-const CLOSE_AFTER = 'const web = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input && t.input.viewType); await vscode.window.tabGroups.close(web.slice(arg[0])); return true;';
 
 /* Whether the / menu's rows `rows` list Code review, its /review: the page's list comes with the page's first messages,
    and the menu opened before it is drawn again once it is there. */
@@ -92,12 +91,14 @@ async function run(t) {
      only once that answer has run out. */
   const madeAt = Date.now();
   await setting(QUIET, false).catch(() => {});
-  let kept = null;
+  /* The window's chat tabs as the step began: those it opens are closed by the ids they are named by, whatever a step
+     before left open. */
+  let had = null;
   try {
     await setting('agentTower.chat.codex.reviewDelivery', 'detached');
     await setting('agentTower.chat.codex.channels', [{ name: 'Review stand-in', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: log } }]);
     await sleep(500);
-    kept = (await call(TABS).catch(() => [])).filter((x) => x.web).length;
+    had = await chatTabs(call);
     if (made) await sleep(Math.max(0, madeAt + REPO_KEPT_MS + 250 - Date.now()));
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1500);
@@ -149,7 +150,7 @@ async function run(t) {
 
     if (made) await gitInitWithPageOpen(t, undo).then((u) => { undo = u; });
   } finally {
-    if (typeof kept === 'number') await call(CLOSE_AFTER, [kept]).catch(() => {});
+    if (had) await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting('agentTower.chat.codex.reviewDelivery', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
@@ -199,4 +200,4 @@ async function gitInitWithPageOpen(t, undo) {
   return again;
 }
 
-module.exports = { run, listsReview };
+module.exports = { run: ownTabsClosed(run), listsReview };

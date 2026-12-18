@@ -37,6 +37,7 @@ const { sideLeftAsFound } = require('./editor-room');
 const SP = require('./screen-px');
 const CC = require('./cx-composer');
 const CTR = require('./cx-timeline-rows');
+const { ownTabsClosed, closeChatTabs } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const NEW_TAB = 'Ask Codex anything. @ to use plugins or mention files';
@@ -117,6 +118,14 @@ function readSideHead() {
     placeholder: document.getElementById('input').placeholder };
 }
 
+/* Closes the tab of the new conversation `id`, by the id it is named by, and of the conversation its page `frame` now
+   shows, which its first message started in its place; then gives the window its own Codex back. */
+async function leave(t, id, frame) {
+  const now = frame ? await frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : '';
+  await closeChatTabs(t.call, [id, now]);
+  await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
@@ -126,7 +135,7 @@ async function run(t) {
   try {
     if (manualWas === true) await ext('return api.test.keepManualApprovals(false);').catch(() => null);
     /* ── a new conversation in a tab, then its turn's four approvals ── */
-    const { chat } = await CC.openCodex(t);
+    const { id: fourId, chat } = await CC.openCodex(t);
     if (!check(!!chat, 'a new Codex conversation opens a Codex page in a tab')) return;
     const fresh = await chat.evaluate(readPage);
     check(fresh.placeholder === NEW_TAB, `a new conversation's message box in a tab says "${NEW_TAB}", as Codex's composer does`, fresh.placeholder);
@@ -211,11 +220,11 @@ async function run(t) {
     check(!!words && ['turn/start', 'turn/steer', 'thread/queue/add'].includes(words.method), 'Enter then sends the words typed to Codex as a message',
       words ? words.method : CC.requests().map((r) => r.method).slice(-12));
     await until(() => chat.evaluate(readPage).then((r) => (!r.working && /Running it\./.test(r.log) ? true : null)), 15000);
-    await CC.leave(t, 1);
+    await leave(t, fourId, chat);
     await CC.standIn(t);
 
     /* ── a message typed in the box and sent with Enter, then its turn's first approval ── */
-    const { chat: typedIn } = await CC.openCodex(t);
+    const { id: typedId, chat: typedIn } = await CC.openCodex(t);
     if (!check(!!typedIn, 'another new Codex conversation opens a Codex page in a tab')) return;
     await typedIn.focus('#input');
     await page.keyboard.type('three');
@@ -236,11 +245,11 @@ async function run(t) {
       const three = await until(() => typedIn.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
       check(three === 'The commands were accept, accept, accept.', 'Codex was told Allow once for each of the three, the first by Enter on the answer that had the focus', three);
     }
-    await CC.leave(t, 1);
+    await leave(t, typedId, typedIn);
     await CC.standIn(t);
 
     /* ── the scrollbar of a long conversation, scrolled to its end ── */
-    const { chat: long } = await CC.openCodex(t);
+    const { id: longId, chat: long } = await CC.openCodex(t);
     if (!check(!!long, 'a second new Codex conversation opens a Codex page in a tab')) return;
     const v = CC.longView(Date.now(), 30);
     await long.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
@@ -299,7 +308,7 @@ async function run(t) {
     }
     await shot('cx-frame-track', { features: ['codex-log-scrollbar'], part: EDITOR,
       expect: 'A Codex conversation scrolled to its end: the last turns "What does part 30 of the parser do?" and their answers above the message box. At the right edge the scrollbar thumb ends just above the area of the message box; beside the message box the scrollbar\'s lane is empty, the page\'s plain background.' });
-    await CC.leave(t, 1);
+    await leave(t, longId, long);
 
     /* ── the side bar: a new conversation's box, then a long title in Codex's header ── */
     const where = await ext('return api.test.sidebar();');
@@ -352,5 +361,5 @@ async function run(t) {
 }
 
 /* The side bar the step opens for its page there is left as the step found it: a wide one left open would squeeze the
-   editor area of the steps after this one. */
-module.exports = { run: sideLeftAsFound(run), readPage, readTrack, readSideHead };
+   editor area of the steps after this one. The tabs it opens are closed however it ends (lib/own-tabs.js). */
+module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readPage, readTrack, readSideHead };

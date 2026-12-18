@@ -15,16 +15,13 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const PARTS = ['account', 'settings'].map((n) => path.join(ROOT, 'test', 'fake-codex', `${n}.js`)).join(path.delimiter);
 const EDITOR = '#workbench\\.parts\\.editor';
 const WHY = 'Codex uses Amazon Bedrock. Logging out would take its Amazon Bedrock settings out of config.toml, so Log out is not offered.';
-/* The editor's webview tabs, each one's label and whether it is the active one. */
-const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => ({ label: t.label, active: t.isActive && g.isActive, web: !!(t.input && t.input.viewType) })));';
-/* Closes the webview tabs after the first `keep` of them. */
-const CLOSE_AFTER = 'const web = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input && t.input.viewType); await vscode.window.tabGroups.close(web.slice(arg[0])); return true;';
 
 /* The methods the stand-in was asked, in order. */
 function asked(log) {
@@ -76,12 +73,14 @@ async function run(t) {
   fs.writeFileSync(settingsFile, JSON.stringify({ config: { model_provider: 'amazon-bedrock', model: 'a-bedrock-model', model_providers: { 'amazon-bedrock': { name: 'Amazon Bedrock' } } } }));
   const config = fs.readFileSync(settingsFile, 'utf8');
   const state = { account: { account: { type: 'amazonBedrock' }, requiresOpenaiAuth: false } };
-  let kept = null;
+  /* The window's chat tabs as the step began: those it opens are closed by the ids they are named by, whatever a step
+     before left open. */
+  let had = null;
   try {
     await setting('agentTower.chat.codex.channels', [{ name: 'Bedrock stand-in', program: process.execPath, args: [FAKE],
       env: { FAKE_CODEX_EXTRA: PARTS, FAKE_CODEX_LOG: log, FAKE_CODEX_SETTINGS_FILE: settingsFile, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(state) } }]);
     await sleep(500);
-    kept = (await call(TABS).catch(() => [])).filter((x) => x.web).length;
+    had = await chatTabs(call);
     await clear();
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     const chat = await until(async () => {
@@ -122,9 +121,9 @@ async function run(t) {
     const gone = await until(async () => { rows = await paletteRows(page, call, until, 'Log Out of'); return rows && rows.some((r) => /Log Out of Claude Code/.test(r)) && !rows.some((r) => /Log Out of Codex/.test(r)) ? true : null; }, 10000);
     check(!!gone, 'the Command Palette then has Log Out of Claude Code and no Log Out of Codex', rows);
   } finally {
-    if (typeof kept === 'number') await call(CLOSE_AFTER, [kept]).catch(() => {});
+    if (had) await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
   }
 }
 
-module.exports = { run };
+module.exports = { run: ownTabsClosed(run) };

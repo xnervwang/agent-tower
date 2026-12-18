@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cx = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 const FA = require('./cx-cx101menu');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
@@ -426,8 +427,8 @@ async function run(t) {
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, second.uri);
+    await cx.closeTab(call, opened.uri);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
@@ -435,4 +436,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+/* Its two tabs are closed however the step ends, by the ids they are named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run) };
