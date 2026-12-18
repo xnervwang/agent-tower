@@ -100,8 +100,9 @@ async function run(t) {
     await t.call('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
     const pre = c.f.locator(OUT_PRE).first();
     await pre.hover().catch(() => {});
-    const opens = await until(() => c.f.evaluate((sel) => { const b = document.querySelector(sel).closest('.tool-out'); return b.classList.contains('opens') ? { title: b.title } : null; }, OUT_PRE), 5000, 100);
-    check(!!opens && opens.title === 'Open in an editor', 'pointed at, its box says it opens in an editor', opens);
+    /* The page's own tip takes the title into data-tip while the pointer is on it (media/claude-page-tip.js). */
+    const opens = await until(() => c.f.evaluate((sel) => { const b = document.querySelector(sel).closest('.tool-out'); return b.classList.contains('opens') ? { tip: b.title || b.getAttribute('data-tip') || '' } : null; }, OUT_PRE), 5000, 100);
+    check(!!opens && opens.tip === 'Open in an editor', 'pointed at, its box says it opens in an editor', opens);
     await pre.click().catch(() => {});
     const tab = await until(() => t.call(`const e = vscode.window.activeTextEditor;
       return e && e.document.uri.scheme === "agent-tower-content" ? { text: e.document.getText() } : null;`), 15000, 200);
