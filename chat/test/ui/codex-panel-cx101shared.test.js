@@ -60,7 +60,7 @@ function htmlOf(engine, { inSidebar = false } = {}) {
 const headOf = (engine, opts) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, opts)) || [''])[0];
 const headButtons = (h) => [...h.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
 
-test("a Codex page in a tab has the new look's header: its title is the title button, and its one button of the page's is Bookmarks", () => {
+test("a Codex page in a tab has the new look's header: its title is the title button, and Bookmarks is the only button the shared page draws in it", () => {
   const codex = headOf('codex');
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header, drawn by claude-page-head.js");
   assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text"/);
@@ -200,8 +200,7 @@ test("in the new look's header Codex's More and Settings come before Bookmarks, 
   const p = chromePage();
   try {
     const acts = p.doc.body.querySelector('.page-acts');
-    assert.deepEqual(acts.children.map((c) => c.id || c.className), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks'],
-      "Codex's More and Settings first among the header's buttons, no Recent chats or New chat");
+    assert.deepEqual(acts.children.map((c) => c.id || c.className), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks']);
     const spinners = () => p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length;
     p.state.head = { status: 'working', title: 'Fix the test' };
     p.chrome.paint();

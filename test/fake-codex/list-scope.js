@@ -4,13 +4,15 @@
 
 'use strict';
 /*
- * What the stand-in app-server answers for the checks of which rows of a Codex listing the engine reads more for
- * (test/parts/96gb-codex-list-scope.js).
- *   FAKE_CODEX_SCOPE   JSON { threads: [{ id, cwd }], moved: { thread id: folder } }: thread/list gives `threads`, those
- *                      of the folders it names when asked by folder, every one when asked for the newest of the machine;
- *                      thread/read gives a thread of `moved` that folder, as Codex gives the folder a conversation went
- *                      on in. thread/turns/list, thread/items/list and thread/goal/get answer with nothing, for any
- *                      thread.
+ * What the stand-in app-server answers for test/parts/96gb-codex-list-scope.js, which checks which rows in a Codex
+ * listing trigger further engine requests for questions, goals and turns.
+ *   FAKE_CODEX_SCOPE   JSON { threads: [{ id, cwd }], moved: { thread id: folder } }: When a thread/list request names
+ *                      folders, it returns only entries from `threads` whose cwd matches one of those folders. When the
+ *                      request asks for the most recent conversations on the machine without naming a folder, it
+ *                      returns all entries from `threads`. If a thread has an entry in `moved`, thread/read returns the
+ *                      thread with the folder specified there, matching how Codex reports the folder where a
+ *                      conversation continued. thread/turns/list, thread/items/list and thread/goal/get answer with
+ *                      nothing, for any thread.
  */
 const scope = JSON.parse(process.env.FAKE_CODEX_SCOPE || '{"threads":[],"moved":{}}');
 

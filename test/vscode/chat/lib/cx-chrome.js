@@ -888,6 +888,6 @@ async function runSettings(t) {
   }
 }
 
-/* The sign-in step focuses the chat's sidebar view, which opens the secondary side bar when the view is there. Steps
-   after it lay out the editor area by width, so the step leaves the side bar as it found it. */
+/* The sign-in step focuses the chat's sidebar view, and when that view sits in the secondary side bar, focusing it
+   opens the side bar. Later steps lay out the editor area by width, which an open side bar narrows. */
 module.exports = { run, runSignIn: sideLeftAsFound(runSignIn), runSettings, readCodexPage, readCodexMenu, readLocalHover, readWake, readSignIn, readSettings, readUsage, readUpgrade };

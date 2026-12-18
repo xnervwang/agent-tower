@@ -5,11 +5,12 @@
 'use strict';
 /*
  * The keyboard's focus ring on a Codex page is the theme's, as on the other two pages: a Codex page points the theme's
- * focus colour at its green (media/chat.css), so a ring drawn in --vscode-focusBorder there comes out green. Every
- * outline in a Codex page's own sheets that names the theme's focus colour takes it through --at-theme-accent, the
- * theme's own accent media/chat.css keeps on the root, with the focus colour only as what is left where the sheet is
- * used without chat.css. The message box's focused edge is not a ring and stays in the page's colour. The bar of the
- * account and usage meter is in the page's colour, not the theme's chart blue.
+ * focus colour at its green (media/chat.css), so a ring drawn in --vscode-focusBorder there comes out green. In
+ * media/codex-*.css, outlines that use --vscode-focusBorder write the colour as var(--at-theme-accent,
+ * var(--vscode-focusBorder)): media/chat.css sets --at-theme-accent on the root to the theme's own accent colour, and
+ * --vscode-focusBorder is the fallback when the sheet loads without media/chat.css. The message box's focused edge is
+ * not a ring and stays in the page's colour. The bar of the account and usage meter is in the page's colour, not the
+ * theme's chart blue.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -49,10 +50,10 @@ test('every outline in a Codex page\'s own sheets that names the theme\'s focus 
   assert.deepEqual(wrong, []);
 });
 
-test('the sign-in box\'s edge with the focus in it is the same colour as its ring', () => {
+test('the sign-in box\'s border while it has the focus is the same colour as its ring', () => {
   const decls = declarations(fs.readFileSync(path.join(MEDIA, 'codex-signin.css'), 'utf8')).filter(([s]) => s === '.cx-signin-input:focus');
   const edge = decls.find(([, p]) => p === 'border-color');
-  assert.ok(edge, 'the sign-in box has an edge for the focus');
+  assert.ok(edge, 'the sign-in box sets a border colour for :focus');
   assert.equal(edge[2], RING);
 });
 

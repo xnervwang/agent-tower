@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The model pill of a Codex page while the models load: its loading bar from the page's first frame, not the words the
- * page is written with ("Loading models…"), which showed for a frame, a little narrower than the bar, before the first
- * paint drew the bar, so that the pill widened and then narrowed to the model's name as the page opened
- * (media/codex-chrome.js). A pill chat.js has drawn already is left as it is. The window step cx-jumps reads the pill
- * on the first frames of the conversations it opens.
+ * While the model list loads, the Codex page shows the model pill's loading bar from the first frame
+ * (media/codex-chrome.js); waiting until the first paint to draw the bar would show the slightly narrower "Loading
+ * models…" text from the page's HTML for one frame, so the pill would widen to fit the bar and then narrow to fit the
+ * model's name. If chat.js already shows a model's name, the page leaves the pill as it is; if chat.js shows only the
+ * loading text, the page draws the bar. The window step cx-jumps reads the pill on the first frames of the
+ * conversations it opens.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,8 +19,8 @@ const path = require('path');
 const OWN = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 
-test('the page is written with words in the model pill, which a Codex page turns into its loading bar as it starts', () => {
-  assert.match(PANEL, /<button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…<\/button>/, 'the words the page is written with');
+test('the page\'s HTML has words in the model pill, which a Codex page turns into its loading bar as it starts', () => {
+  assert.match(PANEL, /<button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…<\/button>/, 'the words in the page\'s HTML');
   assert.match(OWN, /let modelsState = 'loading';/, 'the models load as the page starts');
   assert.match(OWN, /const MODEL_LOADING_WORDS = 'Loading models…';/, 'the words chat.js and the page give the pill while the models load');
   const at = OWN.indexOf("if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);");
@@ -29,7 +30,7 @@ test('the page is written with words in the model pill, which a Codex page turns
   assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js gives the pill those words while the models load');
 });
 
-test('while the models load, the pill gives up room first and the wider row keeps none beside it, so the bar takes no line of its own', () => {
+test('while the models load, the pill shrinks first and the wider row reserves no room beside it, so the bar does not wrap onto a line of its own', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
   assert.match(CSS, /body\.cx-chrome #tools:not\(\[data-cx-guess\]\) \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex-shrink: 9999;\n\}/);
   assert.match(OWN, /const keep = !guess && !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/);
@@ -44,7 +45,7 @@ test('in a box wider than 400px, Plan and IDE context have the row\'s room for t
   const block = CSS.slice(at, CSS.indexOf('\n}\n', at));
   assert.match(block, /:is\(#planToggle, #ideCtx\) \{\n\s+flex-grow: 10000;\n\s+\}/, 'their words first');
   assert.match(block, /#tools:not\(\[data-cx-guess\]\) \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex: 100 9999 40px;\n\s+max-width: max-content;\n\s+\}/, 'then the bar, up to its own width, before the spacer');
-  assert.match(CSS, /body\.cx-chrome #tools #planToggle, body\.cx-chrome #tools #ideCtx \{\n\s+box-sizing: border-box;\n\s+flex: 100 1 28px;/, 'the weight theirs is a hundred times');
+  assert.match(CSS, /body\.cx-chrome #tools #planToggle, body\.cx-chrome #tools #ideCtx \{\n\s+box-sizing: border-box;\n\s+flex: 100 1 28px;/, 'outside that block their flex-grow is 100, the same as the bar\'s inside it');
 });
 
 test('the wider row does not take the loading bar for words cut short, which its sliding band makes it look like', () => {
@@ -73,7 +74,7 @@ test('while the models load, the wider row is laid out for the name the pill wil
   assert.match(OWN, /guessSheet\.replaceSync\('body\.cx-chrome #tools\[data-cx-guess\] #model \.cx-model-shimmer \{\}'\);/, 'the width in a sheet of the page\'s own');
 });
 
-test('laying the wider row out changes nothing its observers hear, so that it lays the row out at once without laying it out again', () => {
+test('laying out the wider row changes nothing its mutation observers watch, so the row is laid out in the same frame and only once', () => {
   const FIT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer-fit.js'), 'utf8');
   assert.ok(!/new MutationObserver\(later\)\.observe\(row/.test(OWN), 'no observer of the row puts its layout off to the next frame');
   const lists = [OWN.slice(OWN.indexOf('new MutationObserver(fitWords).observe(row')), FIT.slice(FIT.indexOf('new MutationObserver(now).observe(tools'))]

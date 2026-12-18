@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * The part of the stand-in app-server (test/fake-codex-app-server.js, FAKE_CODEX_EXTRA) for the window step that watches
- * a Codex page for parts that jump (test/vscode/chat/lib/cx-jumps.js), in the shapes of Codex 0.177.4.
+ * The stand-in app-server (test/fake-codex-app-server.js) loads this add-on through FAKE_CODEX_EXTRA to send messages
+ * in Codex 0.177.4 formats for the window step (test/vscode/chat/lib/cx-jumps.js) that watches for parts of a Codex
+ * page that move as the page updates.
  *
- * A turn whose message starts with WORD starts and stays in progress, and does what each line the step adds to the
- * file FAKE_CODEX_JUMPS names says, one line at a time, in order (the lines in the file when the turn starts are an
- * earlier turn's):
+ * A turn whose message begins with WORD stays in progress and skips lines already in the file named by FAKE_CODEX_JUMPS
+ * because they belong to an earlier turn; as the step appends command lines, the turn carries out each new line in
+ * order, finishing one before it reads the next:
  *   think <id>            a thinking item, its summary in two parts, and its end
- *   stream <id> <n>       a reply item whose words come in as n deltas, 40ms apart, then its end
+ *   stream <id> <n>       a reply item streamed in n deltas, 40ms apart, then completed
  *   cmd <id>              a command starts and runs; cmdend <id> ends it
  *   slow <id> <ms>        a command that runs `ms` milliseconds and ends
  *   quick <id> <n> <ms>   n commands, one after the other, each running `ms` milliseconds
@@ -28,9 +29,9 @@
  * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
- * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress,
- * its reply going on in deltas once the conversation is resumed. thread/turns/list pages them newest first as Codex
- * 0.177 does (test/fake-codex/longhist.js).
+ * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
+ * reply going on in deltas once the conversation is resumed. thread/turns/list pages them newest first as Codex 0.177
+ * does (test/fake-codex/longhist.js).
  */
 const fs = require('fs');
 
@@ -87,7 +88,8 @@ function threadOf(id, turns) {
     historyMode: 'paginated', turns };
 }
 
-/* A conversation's turns read: the running one goes on once it is resumed. */
+/* thread/resume, thread/read and thread/turns/list for the THREADS conversations; resuming RUNNING streams the rest of
+   its last reply. */
 const goingOn = new Set();
 function openThread(method, params, fake) {
   const id = params && params.threadId;
@@ -129,15 +131,16 @@ function openThread(method, params, fake) {
   return false;
 }
 
-/* The sub-agents spawned, by the line's id: { child, turnId, threadId }. */
+/* Sub-agents started by `agent <id>` lines, keyed by that id. */
 const agents = new Map();
-/* The turns under way, by turn id: the function that stops reading their lines. */
+/* For each turn under way, the function that stops reading its lines; turn/interrupt calls it. */
 const live = new Map();
-/* The commands kept running after their turn (keep), by the line's id: { threadId, turnId, item }. */
+/* Commands from `keep <id>` lines, which run on after their turn, keyed by that id. */
 const kept = new Map();
-/* The stand-in's models with the names Codex lists its own by: a model's id written in capitals, as GPT-5.6-Sol for
-   gpt-5.6-sol, from which the page tells the name a conversation's model will have before the list comes
-   (chat/media/codex-chrome.js guessWidth). The stand-in's own list names them otherwise (GPT Test for gpt-test). */
+/* For model/list, MODELS uses the same display name pattern that Codex uses for its own models: the id with its parts
+   capitalized, as in GPT-5.6-Sol for gpt-5.6-sol. Before the model list arrives, guessWidth in
+   chat/media/codex-chrome.js uses that pattern to predict the model pill's display name from the conversation's model
+   id. For gpt-test, MODELS uses GPT-Test and the base list in test/fake-codex-app-server.js uses GPT Test. */
 const MODELS = Object.freeze([
   { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT-Test', isDefault: true, hidden: false, inputModalities: ['text', 'image'], defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: [{ reasoningEffort: 'low', description: 'Fast' }, { reasoningEffort: 'medium', description: '' }, { reasoningEffort: 'high', description: '' }] },

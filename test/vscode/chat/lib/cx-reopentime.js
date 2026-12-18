@@ -42,7 +42,6 @@ async function run(t) {
     await shot('cxrt1-reopened', { features: ['codex reopened time'], part: EDITOR,
       expect: 'A Codex conversation tab titled "Fix the parser" with "Earlier question" and "Earlier answer" in its log, and under them a "Working folder changed" line saying the stand-in\'s folder /w is no longer there; nothing sent since, and its message box is empty and ready for a message.' });
 
-    /* Its reply bookmarked, the tab closed and the conversation opened again. */
     const marks = (f) => f.evaluate(() => { const l = [...document.querySelectorAll('#log .reply-mark')]; return { all: l.length, pressed: l.filter((b) => b.getAttribute('aria-pressed') === 'true').length }; }).catch(() => null);
     const kept = () => ext('return api.test.keptBookmarks(arg);', THREAD).catch(() => null);
     const markable = await until(async () => { const m = await marks(chat); return m && m.all > 0 ? m : null; }, 15000);
@@ -59,7 +58,7 @@ async function run(t) {
     const shown = await until(async () => { const m = await marks(again); return m && m.all > 0 && m.pressed > 0 ? m : null; }, 15000) || await marks(again);
     const keptAgain = await kept();
     check(!!shown && shown.pressed === 1 && Array.isArray(keptAgain) && keptAgain.length === 1,
-      "opened again, the Codex reply still has its bookmark, once: one reply shows it and the conversation keeps one", { shown, kept: keptAgain });
+      "after it is opened again, exactly one Codex reply shows the bookmark and the conversation keeps exactly one bookmark", { shown, kept: keptAgain });
     await page.mouse.move(2, 450);
     await shot('cxrt2-bookmark-reopened', { features: ['codex bookmark reopened'], part: EDITOR,
       expect: 'The same Codex conversation opened again after its tab was closed: "Earlier question" and "Earlier answer" in its log, and under the answer its small Copy, Bookmark and More buttons, the Bookmark one shown pressed: drawn in the accent colour on a lit square, while Copy and More stay grey. Not: the Bookmark button grey like the others.' });
