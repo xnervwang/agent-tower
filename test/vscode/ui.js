@@ -6685,25 +6685,39 @@ exports.handle = (method, p, fake) => {
       const b = await sidebarBox().boundingBox().catch(() => null);
       if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12, { steps: 4 }); await sleep(600); }
     };
-    /* Scrolls the log of page `f` until its folded line whose words include `words` is in the middle of the log's view:
-       true then, else what was found of the line and its ancestors up to the log. */
-    const cxScrollToAside = async (f, words) => {
+    /* Scrolls the log of page `f` so that its folded line whose words include `words` is at the top of the part of the
+       log that shows: under the pinned message and the band under it, when one shows, and above the bottom bar, which
+       floats over the log's foot (chat.css #bottom) and hides what is under it, from the top of the message box's panel
+       (#dock) down. Then reads where the line is and where the first row after it whose words include `after` ends:
+       { ok, line, row, view } with their tops and bottoms; ok when the line is in that part and the row ends above the
+       panel. */
+    const cxScrollToAside = async (f, words, after) => {
       let last = null;
       for (let i = 0; i < 3; i++) {
-        last = await f.evaluate(async (w) => {
+        last = await f.evaluate(async ([w, a]) => {
           const log = document.getElementById('log');
+          const dock = document.getElementById('dock');
+          const pin = document.getElementById('pinned');
           /* The line itself: Codex's page draws a notice as one folded line and hides its summary. */
           const el = [...document.querySelectorAll('#log details.aside')].find((n) => n.textContent.includes(w));
-          if (!el || !log) return { found: !!el, log: !!log };
-          el.scrollIntoView({ block: 'center' });
+          if (!el || !log || !dock) return { found: !!el, log: !!log, dock: !!dock };
+          const shown = (n) => !n.hidden && n.getClientRects().length > 0;
+          const top = () => {
+            const p = pin && shown(pin) ? pin.getBoundingClientRect() : null;
+            return p ? p.bottom + 16 : log.getBoundingClientRect().top;
+          };
+          log.scrollTop += el.getBoundingClientRect().top - top() - 4;
           await new Promise((r) => setTimeout(r, 400));
-          const x = el.getBoundingClientRect(), y = log.getBoundingClientRect();
-          if (x.height > 0 && x.top >= y.top + 40 && x.bottom <= y.bottom - 40) return true;
-          const up = [];
-          for (let n = el; n && n !== log; n = n.parentElement) { const c = getComputedStyle(n); up.push(`${n.tagName.toLowerCase()}.${[...n.classList].join('.')} ${c.display}/${c.visibility} h${Math.round(n.getBoundingClientRect().height)}`); }
-          return { rect: [Math.round(x.top), Math.round(x.height)], log: [Math.round(y.top), Math.round(y.height), log.scrollTop, log.scrollHeight], up };
-        }, words).catch((e) => ({ error: String(e) }));
-        if (last === true) return true;
+          let row = null;
+          for (let n = el.nextElementSibling; n && !row; n = n.nextElementSibling) if (shown(n) && (n.textContent || '').includes(a)) row = n;
+          const box = (n) => { const r = n.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+          const view = { top: Math.round(top()), bottom: Math.round(dock.getBoundingClientRect().top) };
+          const line = box(el);
+          const r = row ? box(row) : null;
+          return { ok: line.top >= view.top - 0.5 && line.bottom <= view.bottom + 0.5 && !!r && r.bottom <= view.bottom + 0.5, line, row: r,
+            rowWords: row ? (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : null, view, scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
+        }, [words, after]).catch((e) => ({ error: String(e) }));
+        if (last && last.ok) return last;
         await sleep(500);
       }
       return last;
@@ -6750,7 +6764,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
       }
       await cxRest();
-      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the blue Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the white Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
     });
 
     await step('cx-sidebar-new-chat', async () => {
@@ -6759,10 +6773,13 @@ exports.handle = (method, p, fake) => {
       const rowsBefore = (await cxRows()).filter((r) => r.s === 'codex').map((r) => r.id);
       await exec('agentTower.chat.openCodexSidebar');
       const f = await cxPage('side');
-      const fresh = f && await f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
+      const readFresh = () => f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
         text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300) })).catch(() => null);
-      /* Codex's new chat page: its words, or the project's recent sessions where it has some. */
-      check(!!fresh && fresh.agent === 'Codex' && !fresh.messages && (fresh.text.includes(NEW_PAGE) || fresh.text.includes('Recent sessions')),
+      /* Codex's new chat page: its words, or the project's recent sessions where it has some, which come once the session
+         list has read the project's conversations (a home with thousands of them takes some seconds). */
+      const newPage = (x) => !!x && x.agent === 'Codex' && !x.messages && (x.text.includes(NEW_PAGE) || x.text.includes('Recent sessions'));
+      const fresh = f && (await until(async () => { const x = await readFresh(); return newPage(x) ? x : null; }, 20000, 300) || await readFresh());
+      check(newPage(fresh),
         'with New Conversation starting OpenCode, Open Codex Sidebar shows a new Codex conversation\'s page in the chat sidebar, with no message', fresh);
       if (!f) return;
       const standby = await f.evaluate(() => document.body.dataset.conversation || '');
@@ -6784,7 +6801,7 @@ exports.handle = (method, p, fake) => {
       const readThere = id && await cxRowWait(id, (r) => !r.unread && !r.envelope, 6000);
       check(!!readThere, 'and its reply, shown in the chat sidebar the message was sent from, is read: no envelope on its row', readThere || await cxRow(id));
       check(!!listed && !(await cxRows()).some((r) => r.id === standby), 'and the session list now has its row, and none for the page it took over', { listed, standby });
-      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation: the message Reply from the sidebar at the top of its log (kept there while the log scrolls) and, under it, the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below. The Conversations side bar at the left has a row Reply from the sidebar with the blue Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation: the message Reply from the sidebar at the top of its log (kept there while the log scrolls) and, under it, the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below. The Conversations side bar at the left has a row Reply from the sidebar with the white Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
 
@@ -6838,7 +6855,7 @@ exports.handle = (method, p, fake) => {
       check(!!archived, 'and the session list shows the conversation under Archived', archived || await cxRow(id));
       await slOpen('Archived sessions').catch(() => {});
       await cxRest();
-      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the blue Codex logo.' }, sidebarBox());
+      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the white Codex logo.' }, sidebarBox());
     });
 
     await step('cx-quiet-reply', async () => {
@@ -6861,7 +6878,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (blue Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (white Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -6875,7 +6892,7 @@ exports.handle = (method, p, fake) => {
       const dashed = await cxRow(DASHED);
       check(!!dashed && !dashed.unread && !dashed.envelope, 'one whose last turn replied with only "-" has none', dashed);
       await cxRest();
-      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has a small envelope just before its time, and so has Answered in words; Answered with a dash, also with the blue Codex logo, has none.' }, sidebarBox());
+      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has a small envelope just before its time, and so has Answered in words; Answered with a dash, also with the white Codex logo, has none.' }, sidebarBox());
     });
 
     await step('cx-wakeup-suggestion', async () => {
@@ -6912,9 +6929,32 @@ exports.handle = (method, p, fake) => {
       f = await cxPage('editor', id);
       const after = f && await f.evaluate((t) => { const c = document.querySelector(`[aria-label="${t}"]`); const w = document.querySelector('#log .wake-badge');
         return { card: !!c && !!c.offsetParent, badge: w ? w.textContent.trim() : '' }; }, NUDGE);
-      check(!!after && after.card && after.badge === 'Scheduled wake-up', 'and the page shows its message with the Scheduled wake-up badge, the suggestion still above the message box', after);
+      check(!!after && after.card && after.badge === 'Scheduled wake-up', 'and the page shows its message with the Scheduled wake-up badge, the suggestion still in the message box\'s place', after);
       await f.evaluate(() => { const b = document.querySelector('#log .wake-badge'); const m = b && (b.closest('.msg') || b); if (m) m.scrollIntoView({ block: 'center' }); }).catch(() => {});
-      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. Above the message box, the card ${NUDGE} with Keep manual approvals and Approve for me, still there after the wake-up.` },
+      /* The rail on the right of the log beside the suggestion, which takes the message box's place as Codex's card does
+         (its composer draws the card instead of the box): each of the rail's buttons, and each of the card's, has the
+         point in its middle to itself. In a page too low for the rail over the card, the bottom bar leaves the rail's
+         column (rail-over.js), so that Work locally and the card do not cover the rail's last buttons. */
+      const railBeside = () => f.evaluate((t) => {
+        const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        const named = (e) => (e ? `${e.tagName.toLowerCase()}${[...e.classList].map((c) => `.${c}`).join('')}` : null);
+        const middle = (e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          return { what: e.id || (e.textContent || '').trim().slice(0, 30), top: Math.round(r.top), bottom: Math.round(r.bottom), own: !!at && (at === e || e.contains(at)), at: named(at) }; };
+        const rail = document.getElementById('rail');
+        const card = document.querySelector(`[aria-label="${t}"]`);
+        const bar = document.getElementById('bottom');
+        const form = document.getElementById('composer');
+        if (!shown(rail) || !shown(card)) return { rail: shown(rail), card: shown(card) };
+        const buttons = [...rail.querySelectorAll('.rail-btn')].filter(shown).map(middle);
+        const answers = [...card.querySelectorAll('button, a[href]')].filter(shown).map(middle);
+        return { rail: true, card: true, buttons, answers, covered: [...buttons, ...answers].filter((x) => !x.own), barBy: !!bar && bar.classList.contains('rail-by'),
+          box: !!form && shown(form) };
+      }, NUDGE).catch((e) => ({ error: String(e) }));
+      const beside = await until(async () => { const r = await railBeside(); return r && r.rail && r.card && r.buttons.length && !r.covered.length ? r : null; }, 3000, 100) || await railBeside();
+      check(!!beside && beside.rail && beside.card && beside.buttons.length > 0 && !beside.covered.length,
+        'with the suggestion in the message box\'s place, each of the rail\'s buttons beside the log and each of the card\'s has the point in its middle to itself: no part of the bottom bar covers the rail', beside);
+      check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
+      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is whole, none of it behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
     });
@@ -6956,9 +6996,9 @@ exports.handle = (method, p, fake) => {
         const f = await cxPage('editor', id);
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
-        const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
-        if (placed !== true) note(`cx-notice-batch: the notice line could not be scrolled into the middle of the log for the picture: ${JSON.stringify(placed)}`);
-        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled to one line in small grey words: Agent Tower notice: 2 commands this conversation left running detached are no longer running. Under it Codex's reply to the notice (Thought, ${REPLIED}, Edited a.txt); above it the end of the turn before, its plan card under the pinned message Start the build watch. Only one such notice line.` },
+        const placed = f ? await cxScrollToAside(f, 'Agent Tower notice', 'a.txt') : null;
+        check(!!placed && placed.ok, 'with the notice line scrolled to the top of the log\'s view, under the pinned message, the reply to it shows under it down to its edit of a.txt, above the message box and none of it behind the bottom bar', placed);
+        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice (Thought, ${REPLIED}, Edited a.txt), all of it above Work locally and the message box, none of it behind them. Only one such notice line.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {
         left.forEach(stop);
