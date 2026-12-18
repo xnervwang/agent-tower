@@ -4106,7 +4106,8 @@ async function main() {
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A question Codex's model asks with request_user_input, on codex itself with a model stand-in on 127.0.0.1 that
        config.toml names (lib/cx-ask-live.js): a card to answer, in a tab and in the side bar, and the turn going on. */
-    if (!real && step('cx-ask-live')) await require('./lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root });
+    if (!real && step('cx-ask-live')) await require('./lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root,
+      codexGuard: { program: (prog, o) => codexNetGuard.guardProgram(prog, netGuard, { env, ...o }), env: () => (WIN ? netGuard.env() : {}) } });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
