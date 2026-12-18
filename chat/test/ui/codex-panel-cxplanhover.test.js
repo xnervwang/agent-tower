@@ -6,8 +6,8 @@
 /*
  * The work plan's line of the box over a Codex conversation's context ring, which the panel reads from the agent's
  * information (src/host/info-rows.js engineRows, src/ui/chat-panel.js meterInfo): the engine's Work plan row is not a
- * row of the information box, which keeps its six rows: the Work plan row's text is the `plan` property of the list
- * engineRows returns, which the ring's box gets. A Claude Code conversation's engine gives no such row, nor do an
+ * row of the information box, which keeps its six rows: the Work plan row's text, which the ring's box gets, is the
+ * `plan` property of the list engineRows returns. A Claude Code conversation's engine gives no such row, nor do an
  * OpenCode conversation's information rows, and neither conversation's ring gets a line.
  */
 const test = require('node:test');
