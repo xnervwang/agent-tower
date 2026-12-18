@@ -3278,8 +3278,8 @@
      one saved state keeps apart from the others' (view-state.js). The subagent filter is 'all', 'main' or a subagent's
      childId: the extension keeps it with the conversation and sends it in 'view' (chat/src/host/view-record.js), and
      until then the page starts from what an older saved state held (C.savedSubagentView). */
-  /* A page that opens in place of another page of its conversation (a new conversation's tab opened again under its title
-     after a reload, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
+  /* A page that opens in place of another page of its conversation (a tab opened again under its conversation's title
+     before VS Code 1.106, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
      extension gives it (data-views, src/ui/views-carry.js). The page tells the extension what it keeps ('viewsKept'),
      now and with each change (keep). */
   const kept = (() => {
@@ -17278,6 +17278,8 @@
       }
       if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
       input.value = text;
+      /* Pasted text cards a restored tab's draft held, given to the page of the tab put in its place. */
+      if (Array.isArray(m.pastes) && m.pastes.length) restorePastes(m.pastes);
       saveDraft();
       paintSend();
       input.focus();
