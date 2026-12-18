@@ -127,8 +127,8 @@ test("a plan's Open shows it in an editor tab, and Implement this plan? offers C
   assert.equal(await H.openPlan(fake, '  '), false, 'an empty plan opens nothing');
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /case 'openPlan':\n {8}codexTimeline\.openPlan\(this\.vscode, msg\.text\)\.catch\(\(err\) => this\.showError\(err\)\);/);
-  assert.deepEqual(CT.IMPLEMENT_WORDS, { question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' },
-    "the words of Codex's page, which names ChatGPT in the box");
+  assert.deepEqual(CT.IMPLEMENT_WORDS, { question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell Codex what to do differently', skip: 'Skip' },
+    "the words of Codex's plan card, which names Codex in the box");
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(SRC, /yes\.addEventListener\('click', \(\) => yesOld\.click\(\)\);/, 'Yes answers through the question\'s own Yes');
   assert.match(SRC, /noOld\.click\(\);\n {8}const input = document\.getElementById\('input'\);/, 'the words go as the next message once the plan is declined');

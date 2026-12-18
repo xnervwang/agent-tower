@@ -95,7 +95,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   const i = PAGE.indexOf('  function focusComingAsk(tries) {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /const entry = openPermission\(\);\n\s*if \(!entry \|\| askFocused\.has\(entry\)\) return;/, 'the oldest approval waiting, once');
+  assert.match(body, /const entry = openPermission\(\);\n\s*if \(!entry\) \{ focusComingQuestion\(tries\); return; \}\n\s*if \(askFocused\.has\(entry\)\) return;/, 'the oldest approval waiting, once; with none, a question');
   assert.match(body, /b\.classList\.contains\('primary'\) && canFocus\(b\)/, 'its first answer, Allow once');
   assert.match(body, /requestAnimationFrame\(\(\) => focusComingAsk\(tries \+ 1\)\)/, 'looked for again until its card shows');
   assert.match(body, /askFocused\.add\(entry\);\n\s*if \(!document\.hasFocus\(\) \|\| \[\.\.\.document\.querySelectorAll\('\[aria-modal="true"\]'\)\]\.some\(canFocusIn\)\) return;/,

@@ -478,7 +478,7 @@
   "steps": ["cx-composer-menu"], "looks": ["cx-composer-slash-none"], "settings": [], "commands": [], "views": [] },
 { "id": "codex-slash-lit-enter", "what": "Enter in a Codex page's \"/\" menu takes the row that is lit, the best match with no arrow key pressed: \"/stat\" opens Status and \"/ren\" renames the conversation, and the words typed are not sent",
   "steps": ["cx-composer-menu", "cx-composer-turn"], "looks": ["cx-composer-slash-stat"], "settings": [], "commands": [], "views": [] },
-{ "id": "codex-status-dialog", "what": "/status on a Codex page opens the Status dialog a Claude Code page has, in the middle of the page over a veil, with its Session and Rate limits sections, closed by Esc, by its close button or by a click beside it, the message box then having the focus; before the first message it names no conversation, as Codex's /status, and after it the Session/Chat row has the conversation's id",
+{ "id": "codex-status-dialog", "what": "/status on a Codex page shows Codex's Status card over the message box, as Codex's own /status does, with its rows of the conversation, the context and the rate limits, closed by Esc or by its Close, the message box then having the focus; before the first message it names no conversation, as Codex's /status, and after it the Session/Chat row has the conversation's id",
   "steps": ["cx-composer-menu", "cx-composer-turn"], "looks": ["cx-composer-status-standby", "cx-composer-status-begun"], "settings": [], "commands": [], "views": [] },
 { "id": "codex-slash-rename", "what": "/rename in the \"/\" menu of a Codex conversation that has begun, in the Claude Code panel's words Rename the current conversation, under Codex and found by \"/re\" beside Resume session; taken, it asks for a new title and names the thread in Codex",
   "steps": ["cx-composer-turn"], "looks": ["cx-composer-rename"], "settings": [], "commands": [], "views": [] },
@@ -1824,4 +1824,18 @@
   "steps": ["cx-frame"], "looks": ["cx-frame-track"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-side-title", "what": "The title of a Codex conversation in the side bar's Codex header, too long for it, ends in an ellipsis short of the header's buttons, as in a tab's header and on Codex's own page, rather than being cut mid-letter",
   "steps": ["cx-frame"], "looks": ["cx-frame-side-title"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-question-first-answer", "what": "Codex's question (request_user_input) on a Codex conversation's page, which Codex answers itself if nobody does, says so with no countdown when Codex gives no time; Enter in the empty message box answers it with its first answer, as Enter on Codex's own card does, and asked while the keyboard is in no field it takes the focus on its first answer, where Enter answers with it",
+  "steps": ["cx-cards"], "looks": ["cx-cards-ask"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-hooks-dialog-focus", "what": "The Review hooks dialog of a Codex conversation's page opens with the keyboard's focus inside it, on its first hook's box, so that Esc closes it and gives the message box the focus back",
+  "steps": ["cx-cards"], "looks": ["cx-cards-hooks"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-full-access-shift-tab", "what": "Shift+Tab in a Codex conversation's message box, moving the approval mode on to Full access, asks in the page's own Turn on Full Access? dialog, as the approval menu's Full access does, not in a VS Code dialog; Esc there leaves the mode as it was and the message box with the focus",
+  "steps": ["cx-cards"], "looks": ["cx-cards-full-access"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-status-card", "what": "/status on a Codex conversation's page shows Codex's status as a card over the message box, as Codex's own page does, not as a dialog over the page; its Context counts the last call's whole tokens, what went in and came out; Esc and Close put it away",
+  "steps": ["cx-cards"], "looks": ["cx-cards-status"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-subagent-ask-words", "what": "A Codex subagent's request on its parent's page asks in Codex's words that name the subagent, \"Do you want <subagent> to run this command?\", with no \"#from subagent\" tag after the question",
+  "steps": ["cx-cards"], "looks": ["cx-cards-subagent"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-file-row-name", "what": "The row of a Codex file change in the log keeps the file's name whole before its folder: a folder too long for the row is cut with an ellipsis, and the name only once the folder has no room left",
+  "steps": ["cx-cards"], "looks": ["cx-cards-file-row"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-plan-card-ellipsis", "what": "Implement this plan? on a Codex conversation's page names Codex in its box to say what to do instead, \"No, and tell Codex what to do differently\", as Codex's plan card does, and in a narrow page cuts those words with an ellipsis inside the card",
+  "steps": ["cx-cards"], "looks": ["cx-cards-plan-narrow"], "settings": [], "commands": [], "views": [] }
 ]

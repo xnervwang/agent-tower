@@ -3155,6 +3155,9 @@
       if (fullAccess) fullAccess.close(false);
       if (!W || !id) { if (id) api.postMessage({ type: 'fullAccessAnswer', id, ok: false }); return; }
       const cyber = m.cyber === true;
+      /* Asked from the message box (Shift+Tab there, chat.js stepMode), the box has the focus again once it is answered. */
+      const from = document.activeElement;
+      const fromBox = !!from && from.id === 'input';
       closePop(false);
       hideTip();
       const mark = (name, cls) => { const s = el('span', cls); s.innerHTML = FULL_ACCESS_MARKS[name] || ''; return s; };
@@ -3199,7 +3202,8 @@
           fullAccess = null;
           cover.remove();
           api.postMessage({ type: 'fullAccessAnswer', id, ok: yes === true });
-          if (!yes && modeBtn && modeBtn.isConnected) modeBtn.focus();
+          if (fromBox && from.isConnected) from.focus();
+          else if (!yes && modeBtn && modeBtn.isConnected) modeBtn.focus();
         },
       };
       fullAccess = handle;

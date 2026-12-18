@@ -1202,6 +1202,21 @@ body.cx-tl #implementAsk:not([hidden]) {
   min-width: 1em;
   opacity: 0.7;
 }
+/* The box to say what to do instead takes what room its row has left, its words cut with an ellipsis where that is
+   too narrow for them, as Codex's are, rather than cut off at its edge. */
+.cx-impl-no {
+  min-width: 0;
+}
+.cx-impl-no > .cx-impl-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cx-impl-no > .cx-impl-words::placeholder {
+  text-overflow: ellipsis;
+}
 /* A code review's prompt, drawn as the message of yours the review answers is (codex-timeline.js paintReview), in place
    of the review's line, with that message's look and room around it; the rows of the review's work its Worked line
    folds away; a hook's feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback
@@ -1599,6 +1614,11 @@ body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   overflow: hidden;
   overflow-wrap: normal;
   text-overflow: ellipsis;
+}
+/* A file's row keeps the file's name whole before its folder, as Codex's row names the file: where the row is too
+   narrow for both, the folder gives up its room first, down to nothing, and only then is the name cut. */
+body.cx-tl #log .tool-head > .tool-dir:not([hidden]) {
+  flex-shrink: 100000;
 }
 body.cx-tl #log .tool-head > .tool-act.tool-copy:not([hidden]) {
   order: 4;
