@@ -38,10 +38,18 @@ function readRows() {
     const sum = head.querySelector('.tool-summary');
     const s = (e) => getComputedStyle(e);
     const box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
-    /* The boxes of the head's words: the tool's name, its words, its folder and its state's pill. */
-    const wordBoxes = [...head.querySelectorAll('.tool-name, .tool-summary, .tool-dir, .tool-state')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => {
-      const rg = document.createRange(); rg.selectNodeContents(e); const b = rg.getBoundingClientRect(); return { x: b.left, y: b.top, right: b.right, bottom: b.bottom };
-    }).filter((b) => b.right > b.x);
+    /* The boxes of the head's words as drawn, line by line: the text of the tool's name, its words, its folder and its
+       state's pill (their text alone, not the boxes of the elements that hold it). */
+    const wordBoxes = [];
+    for (const e of head.querySelectorAll('.tool-name, .tool-summary, .tool-dir, .tool-state')) {
+      if (e.hidden || !e.getClientRects().length) continue;
+      const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (!t.data.trim() || !t.parentElement.getClientRects().length) continue;
+        const rg = document.createRange(); rg.selectNodeContents(t);
+        for (const b of rg.getClientRects()) if (b.width > 0.5) wordBoxes.push({ x: b.left, y: b.top, right: b.right, bottom: b.bottom });
+      }
+    }
     const pre = r.querySelector('.tool-in pre');
     return {
       tool: r.dataset.tool, failed: r.classList.contains('state-error'), words: sum ? sum.textContent : '', name: head.querySelector('.tool-name') ? head.querySelector('.tool-name').textContent : '',

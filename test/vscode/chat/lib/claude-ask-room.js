@@ -73,7 +73,9 @@ function readRoom() {
     topLine: rgb(fcs.borderTopColor), footLine: rgb(fcs.borderBottomColor), quiet: ink('--at-ink-quiet'), mask: fcs.maskImage,
     box: rect(form), main: rect(main),
     row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, words: step ? step.textContent : '', ...rect(row),
-      cut: !!step && step.scrollWidth > step.clientWidth + 1,
+      /* The words cut where they reach past the button's own box (its ::after, a larger target, is not its words). */
+      cut: !!step && (() => { const rg = document.createRange(); rg.selectNodeContents(step); const w = rg.getBoundingClientRect(), b = step.getBoundingClientRect();
+        return w.left < b.left - 0.5 || w.right > b.right + 0.5; })(),
       arrow: step && step.querySelector('.q-more-arrow') ? step.querySelector('.q-more-arrow').className : '', after: row.previousElementSibling === form },
     focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
     low: lowOf(),

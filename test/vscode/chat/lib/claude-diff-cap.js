@@ -100,7 +100,9 @@ function readCard() {
         rect: rect(next), words: text(next.querySelector('.box-more-words')), label: more.getAttribute('aria-label') || '', arrow: arrow && !arrow.hidden ? arrow.className : '',
         below: next.hasAttribute('data-below'), bg: rs.backgroundColor, side: rs.borderLeftColor, top: rs.borderTopColor, shadow: rs.boxShadow,
         footRadius: [rs.borderBottomLeftRadius, rs.borderBottomRightRadius].map(parseFloat),
-        more: { color: ms.color, size: parseFloat(ms.fontSize), weight: ms.fontWeight, decoration: ms.textDecorationLine, rect: rect(more), cut: more.scrollWidth > more.clientWidth + 1 },
+        more: { color: ms.color, size: parseFloat(ms.fontSize), weight: ms.fontWeight, decoration: ms.textDecorationLine, rect: rect(more),
+          /* Cut where its words reach past its own box (its ::after, a larger target, is not its words). */
+          cut: (() => { const rg = document.createRange(); rg.selectNodeContents(more); const w = rg.getBoundingClientRect(), b = more.getBoundingClientRect(); return w.left < b.left - 0.5 || w.right > b.right + 0.5; })() },
       };
     }
   }
