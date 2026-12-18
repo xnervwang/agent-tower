@@ -10886,6 +10886,18 @@ body .question.settled.decision-answered > .perm-title {
 .question.q-shut .q-state .chev::before {
   content: '\eab6';
 }
+/* On an OpenCode page an answered question keeps the question it asked after "Question", and the line under its title
+   says what was answered ("Answered: Config: Staging"), as OpenCode Agent Plus writes the row; the button at the right
+   that folds the box is its arrow alone, that line saying Answered already. */
+body[data-agent="OpenCode"] .question.settled .perm-title .perm-summary:not(:empty) {
+  display: inline;
+}
+body[data-agent="OpenCode"] .question.settled.decision-answered > .perm-result:not(:empty) {
+  display: block;
+}
+body[data-agent="OpenCode"] .question.settled .q-state > :not(.chev) {
+  display: none;
+}
 body .question.settled.q-shut > .q-box {
   display: none;
 }

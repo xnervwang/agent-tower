@@ -2528,6 +2528,25 @@ async function main() {
             });
             check(askedOnce.calls === 0 && /red|blue/i.test(askedOnce.asked) && /→/.test(askedOnce.time),
               "the question shows once, in place of the question tool's row, which goes once it is answered", askedOnce);
+            /* On an OpenCode page the answered question keeps the question after "Question" and says under its title
+               what was answered, above its box, as OpenCode Agent Plus writes the row; the button at the right that folds
+               the box shows its arrow alone. */
+            const answeredLook = await chat.evaluate(() => {
+              const c = [...document.querySelectorAll('#log .question.settled')].pop();
+              const seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+              const asked = c && c.querySelector('.perm-title .perm-summary');
+              const result = c && c.querySelector(':scope > .perm-result');
+              const box = c && c.querySelector('.q-box');
+              const state = c && c.querySelector('.q-state');
+              const r = seen(result) ? result.getBoundingClientRect() : null;
+              return { asked: seen(asked) ? asked.textContent : '', result: r ? result.textContent : '',
+                under: !!r && seen(asked) && r.top >= asked.getBoundingClientRect().bottom - 1 && (!seen(box) || r.bottom <= box.getBoundingClientRect().top + 1),
+                stateWords: state ? [...state.children].filter((x) => !x.classList.contains('chev') && seen(x)).map((x) => x.textContent) : null,
+                arrow: !!state && seen(state) && seen(state.querySelector('.chev')) };
+            });
+            check(/red|blue/i.test(answeredLook.asked) && /^Answered: .*Blue/i.test(answeredLook.result) && answeredLook.under
+              && Array.isArray(answeredLook.stateWords) && answeredLook.stateWords.length === 0 && answeredLook.arrow,
+              'the answered question still shows the question after "Question", and under its title, above its box, "Answered: " with the choice; its fold button shows only its arrow', answeredLook);
             /* The answered question's row ends with its box, the form and Show all options in it, so the reply sits as
                far below that as below an open call's box. */
             const formGap = await chat.evaluate(() => {
@@ -2548,7 +2567,7 @@ async function main() {
             const answeredGap = await logGap();
             check(answeredGap < 2, 'once the question is answered, the log is at its end and shows the reply', { answeredGap });
             await shot('12b-answered', { features: ['question answered'],
-              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight and, at the right end of that line, a small grey "Answered" with a down chevron; under that a box on a slightly lighter fill, without a frame, holding the question about red or blue and both choices, Red faded with an empty round button and Blue with a filled blue one, neither in bold (with only one choice left out every choice shows, so there is no "Show all options"); no answer buttons; below it the reply "Blue" (or "blue"), its first line starting with its time and the figures in small grey type, and Copy and Bookmark under it.',
+              expect: 'The answered question appears once in the log, with no question tool row above it: its time on a line of its own (a start and an end time) with the figures after it, then "Question" in the text\'s own weight followed by the question about red or blue in grey and, at the right end of that line, a small grey down chevron with no word beside it; under that line a small grey line "Answered: " and the colour picked (Blue); under that a box on a slightly lighter fill, without a frame, holding the question about red or blue and both choices, Red faded with an empty round button and Blue with a filled blue one, neither in bold (with only one choice left out every choice shows, so there is no "Show all options"); no answer buttons; below it the reply "Blue" (or "blue"), its first line starting with its time and the figures in small grey type, and Copy and Bookmark under it.',
               part: '#workbench\\.parts\\.editor' });
           }
 
