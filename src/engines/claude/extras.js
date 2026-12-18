@@ -469,11 +469,16 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         await c.start();
         return true;
       };
+      /* The model auto mode is read for, as Claude Code's panel reads it: the one the conversation runs on, else the one
+         chosen for it, its settings name or Default (modelSelection()), which stays provisional until a model is
+         chosen or the program says which it runs. */
       c.autoMode = () => {
         const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
         if (!info) return null;
-        const model = String(typeof c.getModel === 'function' ? c.getModel() : '').replace(/^claude\//, '');
-        return dialogs.autoModeOf(info, { effective: s.effective, model, answered: s.later || autoAnswered(),
+        const bare = (m) => String(m || '').replace(/^claude\//, '');
+        const ran = bare(typeof c.getModel === 'function' ? c.getModel() : '');
+        const model = ran || bare(typeof c.modelSelection === 'function' ? c.modelSelection() : '');
+        return dialogs.autoModeOf(info, { effective: s.effective, model, provisional: !ran, answered: s.later || autoAnswered(),
           switchAnswered: typeof c.bypassSwitchAnswered === 'function' && c.bypassSwitchAnswered(), mode: typeof c.permissionMode === 'function' ? c.permissionMode() : '' });
       };
       c.answerAutoDefault = async (choice) => {

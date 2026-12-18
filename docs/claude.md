@@ -232,7 +232,7 @@ After you submit, the conversation row takes its name from the questions, showin
 
 ## Permission modes
 
-Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings. Press Shift+Tab in the message box to move to the next mode.
+Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. If Claude Code doesn't say that any of its models support auto mode, the menu leaves **Auto** out. Press Shift+Tab in the message box to move to the next mode.
 
 | Mode | Its line in the menu |
 | --- | --- |

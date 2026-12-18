@@ -2203,8 +2203,9 @@ function createConversation(opts) {
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
-       `bypassRefused` while the program that runs has refused it. */
+       `unavailable` where its menu gives a reason (none where no model runs auto mode, which its menu leaves out
+       then), and Bypass permissions while the settings allow it, marked `bypassRefused` while the program that runs
+       has refused it. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
@@ -2215,7 +2216,7 @@ function createConversation(opts) {
        the value meanwhile, but the program may run in another (auto mode where the model cannot run it). */
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
       ...(named && !modeHeld ? {} : { pending: true }),
-      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}),
+      ...(autoOff && auto.unavailable ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable }] } : {}),
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
