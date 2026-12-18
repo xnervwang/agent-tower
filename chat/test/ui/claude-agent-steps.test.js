@@ -68,13 +68,13 @@ test('the steps of a subagent its call\'s row draws: those that came as it ran, 
   assert.equal(AS.steps({ entries: [{ ...said, replayed: true }, { ...read, replayed: true }], dropped: 2 }, false), null,
     'none for steps read back from a transcript, as the panel shows none of a subagent\'s messages in a conversation it opens again');
   assert.deepEqual(AS.steps({ entries: [{ ...said, replayed: true }, read], dropped: 3 }, false), { entries: [read], dropped: 0 },
-    'the steps that came live after those read back, without a count of steps that fell off the start');
-  assert.deepEqual(AS.steps({ entries: [said], dropped: 3 }, false), { entries: [said], dropped: 3 }, 'the steps that fell off the start are counted while all came live');
+    'the steps that came live after those read back, with no count of steps dropped from the start');
+  assert.deepEqual(AS.steps({ entries: [said], dropped: 3 }, false), { entries: [said], dropped: 3 }, 'steps dropped from the start are counted when every step came live');
   assert.equal(AS.steps({ entries: [{ kind: 'text', text: '  ' }], dropped: 0 }, false), null, 'no row for words that are only spaces');
   assert.equal(AS.steps(null, false), null);
 });
 
-test('paint() draws a row a step under the call, keeps an unchanged one, and hides them once there are none to draw', () => {
+test('paint() draws a row for each step under the call, keeps the row of a step that did not change, and hides the box once there is no step', () => {
   const doc = fakeDoc();
   const entry = callRow(doc);
   const name = (tool) => TN.rowName(tool) || tool;
@@ -86,7 +86,7 @@ test('paint() draws a row a step under the call, keeps an unchanged one, and hid
   assert.ok(entry.el.classes.has(AS.ROW), 'the row is marked as one with steps');
   assert.deepEqual(box.children.map((r) => r.className), ['agent-step step-text', 'agent-step step-call state-running step-bare']);
   assert.equal(textOf(box.children[0]), said.text, 'the subagent\'s words, through the page\'s markdown');
-  assert.equal(textOf(box.children[1]), 'Web fetchhttps://example.com', 'its call named as the panel names it, its words after the name');
+  assert.equal(textOf(box.children[1]), 'Web fetchhttps://example.com', 'the call as "Web fetch", the panel\'s name for it, then its words');
   const first = box.children[0];
   AS.paint(entry, agentCall([said, { ...fetch, state: 'done', result: 'Fetched.' }]), { doc, name, render: (target, text) => { target.textContent = text; } });
   assert.equal(box.children[0], first, 'an unchanged step keeps its row');
@@ -115,7 +115,7 @@ test('the sheet draws the steps on the log\'s line, hides them with the main con
     'the subagent\'s call row draws them, unless the agent map or its call says it runs in the background');
 });
 
-test('the view model marks the steps read back from a transcript, and does not run live words on from them', () => {
+test('the view model marks the steps read back from a transcript, and keeps the words that come live after them out of those steps', () => {
   const base = [{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'toolCall', id: 't1', name: 'Agent', input: { description: 'Look around' }, at: 1 },
     { type: 'subagent', childId: 't1', title: 'Look around', status: 'running', toolId: 't1', at: 1 }];
   const step = (event, replayed) => ({ type: 'subagent', childId: 't1', title: 'Look around', status: 'running', toolId: 't1', event, ...(replayed ? { replayed: true } : {}) });
@@ -165,7 +165,7 @@ test('a replay marks each of a subagent\'s steps read from its own transcript', 
   }
 });
 
-test('the names the panel gives the rows of calls it draws no row of its own for', () => {
+test('the panel\'s names for the rows of calls that have no row of their own: Enter worktree, Create task and the like', () => {
   const cases = [['EnterWorktree', 'Enter worktree'], ['ExitWorktree', 'Exit worktree'], ['TaskCreate', 'Create task'], ['TaskUpdate', 'Update task'],
     ['TaskList', 'List tasks'], ['TaskGet', 'Read task'], ['SendMessage', 'Send message'], ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'],
     ['WaitForMcpServers', 'Wait for MCP servers'], ['propose_skills', 'Propose skills'], ['SubagentHandback', 'Send report'], ['RemoteTrigger', 'Remote trigger'],

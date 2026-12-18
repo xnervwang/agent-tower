@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * When a Claude Code transcript says a call ran with input other than its own, as Claude Code's panel 2.1.352 reads it
- * once it opens the conversation from its transcript: the record's executedInput names the sources of the change, a
- * list of at least one, each a mod, a hook of the settings or the user's answer to the permission request
- * (src/engines/claude/mapper.js transcriptResultMeta()). The program writes only that list there, { sources: [...] };
+ * How a Claude Code transcript says that a call ran with input other than its own, read as Claude Code's panel 2.1.352
+ * reads it when it opens a conversation from its transcript (src/engines/claude/mapper.js transcriptResultMeta()). The
+ * record's executedInput names the sources of the change: a list of one or more, each a mod, a settings hook or the
+ * user's answer to the permission request. The program writes only that list there, { sources: [...] };
  * any other executedInput is no change. The records are shaped as Claude Code 2.1.352 writes them; ids are made up.
  */
 const test = require('node:test');
@@ -27,14 +27,14 @@ test('a transcript\'s executedInput counts as changed input only for the sources
     assert.equal(changed({ sources }), true, `sources ${JSON.stringify(sources)}`);
   }
   for (const [x, what] of [[{ sources: [] }, 'no source'], [{ sources: ['plugin-hook'] }, 'a source the panel does not know'],
-    [{ sources: ['settings-hook', 'plugin-hook'] }, 'one source it does not know among them'], [{ sources: 'settings-hook' }, 'a source not in a list'],
+    [{ sources: ['settings-hook', 'plugin-hook'] }, 'a source it does not know beside one it knows'], [{ sources: 'settings-hook' }, 'a source not in a list'],
     [{ command: 'ls -la' }, 'the input alone, with no sources'], [{}, 'an empty one'], [true, 'true'], ['settings-hook', 'a string']]) {
     assert.equal(changed(x), false, what);
   }
   assert.equal(M.transcriptResultMeta({ executedInput: { sources: ['plugin-hook'] } }), null, 'nothing else said, the record has no entry');
 });
 
-test('a replayed call is marked as run with other input by the sources its record names', async () => {
+test('a replayed call is marked as having run with other input only when its record names a source the panel knows', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exec-input-'));
   try {
     const R = 'b7c1d2e3-f4a5-4b6c-8d7e-9f0a1b2c3d4e';

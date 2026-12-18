@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Which failed calls' rows say Failed on a Claude Code page, as the Claude Code panel's new look marks them
- * (media/claude-edit-failure.js failedWord): every call that failed of its own, but the ones whose row says how it ended
- * in words of its own, and none the program refused or stopped. A failed Glob's, Grep's, Skill's, WebFetch's or
- * WebSearch's row shows the result alone, without the call's input, as the panel's card of one does; any other keeps
+ * (media/claude-edit-failure.js failedWord): every call that failed by itself, except those whose rows have their own
+ * word for how they ended, and none that the program refused or stopped. A failed Glob's, Grep's, Skill's, WebFetch's
+ * or WebSearch's row shows the result alone, without the call's input, as the panel's card of one does; any other keeps
  * its input, and its result's OUT label with it (claude-edit-failure.css).
  */
 const test = require('node:test');
@@ -29,7 +29,7 @@ test('a failed call of any tool says Failed on a Claude Code page', () => {
   assert.equal(E.failedWord(call('Glob')), 'Failed', 'a Claude Code page is the default');
 });
 
-test('a call whose row says how it ended in its own words gets no Failed', () => {
+test('a command\'s, a question\'s, a plan\'s or a subagent\'s call gets no Failed', () => {
   /* A command's exit code, a question's and a plan's own rows, a subagent's own pill (claude-running-rows.js). */
   for (const name of ['Bash', 'PowerShell', 'TaskOutput', 'AskUserQuestion', 'ExitPlanMode', 'Agent', 'Task']) {
     assert.equal(E.failedWord(call(name), 'Claude Code'), '', name);
@@ -51,7 +51,7 @@ test('a call the program refused, withheld or stopped is not Failed', () => {
     'File is covered by a Read deny rule in your permission settings and cannot be written.']) {
     assert.equal(E.failedWord(call('Read', { result: words })), '', words);
   }
-  assert.equal(E.failedWord(call('Glob', { result: 'Glob failed: Cancelled: parallel tool call Bash(ls) errored' })), 'Failed', 'only a result that is that sentence');
+  assert.equal(E.failedWord(call('Glob', { result: 'Glob failed: Cancelled: parallel tool call Bash(ls) errored' })), 'Failed', 'a result that holds that sentence among other words still says Failed');
 });
 
 test('an OpenCode page and a Codex page keep their rows', () => {
@@ -92,14 +92,14 @@ test('any other failed call keeps its input, and its row says so', () => {
     assert.equal(r.inBox.hidden, false, `${name}: its input stays`);
     assert.ok(r.classes.has('ef-with-input'), name);
   }
-  /* One whose input another part hid (an MCP call's under Request, a list's) is not drawn as having it. */
+  /* A call whose input another part of the page hid, as an MCP call's under Request, is not marked as showing it. */
   const hid = row();
   hid.inBox.hidden = true;
   E.paint(hid, call('mcp__tracker__get_issue'), 'Claude Code');
   assert.ok(!hid.classes.has('ef-with-input'));
 });
 
-test('a row drawn again once it did not fail gets its marks taken off', () => {
+test('a row painted again for a call that went through loses the failure marks', () => {
   const r = row();
   E.paint(r, call('ToolSearch'), 'Claude Code');
   assert.ok(r.classes.has('ef-failed') && r.classes.has('ef-with-input'));
@@ -116,7 +116,7 @@ test('a row drawn again once it did not fail gets its marks taken off', () => {
   assert.ok(bare.classes.has('ef-failed') && !bare.classes.has('ef-with-input'));
 });
 
-test('the result alone has no OUT label nor the panel\'s spacing when the input shows; the box is red in a high contrast theme', () => {
+test('the OUT label and spacing of a result shown alone, and the red box in a high contrast theme', () => {
   const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, `${sel} has a rule`); return CSS.slice(i, CSS.indexOf('}', i)); };
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));

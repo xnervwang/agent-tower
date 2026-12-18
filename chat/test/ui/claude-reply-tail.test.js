@@ -80,7 +80,7 @@ test("Copy's icon is the panel's two squares, drawn in the button's ink", () => 
   assert.equal(value(sel, 'height'), '16px');
 });
 
-test("the time line is no longer laid out here: it is a line under the words, the row of Copy and Bookmark", () => {
+test("the time line is a line under the words, in the row of Copy and Bookmark, which other sheets lay out", () => {
   const text = TAIL.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/> \.meta\b/.test(text), 'no rule for the reply\'s time line, which chat.css and claude-reply-room.css lay out');
   assert.ok(!/--meta-drop/.test(text), 'nor its drop onto a heading\'s baseline');

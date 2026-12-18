@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The foot of a command's output box on any agent's page once it shows the whole output where no other fold draws
- * one, a short listing's and a failed command's, and every long one's on a Codex page (media/claude-out-less.js,
+ * The foot of a command's output box on any agent's page once it shows the whole output where no other fold draws one:
+ * the box of a short listing, of a failed command, and on a Codex page of every long output (media/claude-out-less.js,
  * media/claude-out-less.css and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new
  * look has it: Show less, its arrow pointing up, with Open in editor at its right; Show less folds the box back to its
- * count of more lines, or to Show more while a line is cut, the button keeping the focus and its place in the view; a
- * held Enter or Space does nothing more. The fold over an output's middle and a long listing's keep their own Show less.
+ * count of more lines, or to Show more while a line is cut, the button keeping the focus and its place in the view;
+ * a held Enter or Space does nothing more. The fold over an output's middle and a long listing's keep their own
+ * Show less.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -208,7 +209,7 @@ test('Show less\'s arrow points up and is not read out on every page, its words 
 /* ---------- the page ---------- */
 
 test('the page folds a whole output again with this Show less on every page, where no other fold draws one', () => {
-  assert.match(PAGE, /const OF = window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/, 'on a Codex and an OpenCode page too, not on a Claude Code page alone');
+  assert.match(PAGE, /const OF = window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/, 'on a Codex and an OpenCode page too');
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];

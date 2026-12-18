@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * Tests for what a Claude Code WebSearch call's row takes from the program beside the result's words, as the Claude
- * Code panel 2.1.352 reads it (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
+ * Tests for what a Claude Code WebSearch call's row reads from the program besides the result text, as the Claude Code
+ * panel 2.1.352 reads it (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
  *   - a result not marked an error whose text ends on "Web search error: <code>" with no Links line is a failed call:
  *     its row is an error's, says Failed, and a subagent's call ends Failed; live and from the transcript;
  *   - the row lists no page where a plugin rewrote the result, where the call ran a query other than its input's, or
  *     where a plugin may have screened the result and its text does not carry the pages; live and from the transcript,
  *     whose account the panel reads as its own history reader keeps it;
- *   - the first line of the result counts as the program's in words other than its own only where the query the
- *     account says the call ran is the input's; a result the program marked an error is shown as it is.
+ *   - a first line in words other than the program's own is taken for the program's only when the query the account
+ *     says the call ran is the input's query; a result the program marked an error is shown as it is.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,8 +50,8 @@ function rowsOf(evs) {
   return s.items.filter((i) => i.kind === 'tool' && i.name === 'WebSearch');
 }
 
-/* The events of one live WebSearch call with input `input` whose result is `text` (is_error `isError`), with the
-   program's account `account` and tool_result_meta `meta` on the message, from a subagent's call `parent` when set. */
+/* The events of one live WebSearch call: its input, its result text and is_error, the program's account of it and the
+   message's tool_result_meta, and the subagent call it came from when `parent` is set. */
 function live({ input = { query: QUERY }, text = TEXT, isError = false, account = accountOf(), meta = undefined, parent = null } = {}) {
   const m = M.createMapper({ now: () => T, jobs: null, durable: () => [] });
   m.startTurn('turn-1');
@@ -126,7 +126,7 @@ test('a subagent\'s search that failed so ends Failed among its calls', () => {
   assert.equal(done.end, undefined, 'a search that found its pages is Done');
 });
 
-test('a conversation opened again draws the same search failed', async () => {
+test('a conversation opened again shows the same search as failed', async () => {
   const evs = await replayed({ text: FAILED_TEXT, account: FAILED_ACCOUNT, extra: NEW });
   assert.equal(resultOf(evs).failed, true);
   const [row] = rowsOf(evs);
@@ -147,10 +147,10 @@ test('while it runs, a row lists no page where a plugin rewrote the result or th
   assert.equal(countOf(live({ meta: [{ id: 'toolu_m1', input_changed: true }] })), '2 results', 'its input changed, but not its query');
   assert.equal(countOf(live({ input: { query: 'harbour cranes' }, account: accountOf(QUERY) })), '2 results', 'a query of other words with no change of input');
   assert.equal(countOf(live({ input: { query: 'quay \\u202Eflip' }, account: accountOf('quay \u202Eflip'), meta: [{ id: 'toolu_m1', input_changed: true }] })), '2 results',
-    'the account\'s query is compared with the characters that turn text written as escapes');
+    'a query with \\u202E written as an escape matches the account\'s query holding the character itself');
 });
 
-test('while it runs, a row lists no page where a plugin may have screened the result and its text lacks them', () => {
+test('while it runs, a result a plugin may have screened lists its pages only when its text holds every one of them', () => {
   assert.equal(countOf(live({ text: BARE, meta: [{ id: 'toolu_m1', screened_by_plugin: true }] })), null, 'screened, and no page in its text');
   assert.equal(countOf(live({ text: TEXT, meta: [{ id: 'toolu_m1', screened_by_plugin: true }] })), '2 results', 'screened, with every page in its text as the program writes them');
   assert.equal(countOf(live({ text: textOf(QUERY, PAGES.slice(0, 1)), meta: [{ id: 'toolu_m1', screened_by_plugin: true }] })), null, 'one page missing');
@@ -167,7 +167,7 @@ test('opened again, the row reads the account as the panel\'s history reader kee
     'the transcript names no source of a change the panel knows');
   assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { version: '2.1.300', executedInput: { sources: ['settings-hook'] } } })), '2 results',
     'a transcript of an older program keeps no query to compare');
-  assert.equal(countOf(await replayed({ text: BARE, extra: NEW })), null, 'the transcript does not say no plugin screened it, and its text lacks the pages');
+  assert.equal(countOf(await replayed({ text: BARE, extra: NEW })), null, 'the transcript does not rule out a plugin\'s screening, and the text lacks the pages');
   assert.equal(countOf(await replayed({ text: BARE, extra: { ...NEW, toolResultScreened: false } })), '2 results', 'it says none did');
 });
 

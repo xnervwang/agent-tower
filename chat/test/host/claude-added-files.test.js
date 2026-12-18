@@ -6,11 +6,11 @@
 /*
  * What a Claude Code message shows of the lines of a file and the files added to it in the message box: as on Claude
  * Code's panel 2.1.352, which draws a selection that went with a message as a card and not in the message's words, the
- * words show as typed and each of them is a card beside them. What goes to the program is unchanged: after the words, a
- * block of the lines (`<path>:<lines>:` and the lines in a ``` fence) or a mention of the file
- * (src/engines/claude/conversation.js contentOf()). The same message shows so while it runs, when the program replays it
- * and once the conversation is opened again from its transcript (attachments.js addedFilesOf(), history.js, mapper.js).
- * Paths and words are made up.
+ * words show as typed and each selection or file is a card beside them. The program gets, after the words, a block of
+ * the lines (`<path>:<lines>:` and the lines in a ``` fence) or a mention of the file
+ * (src/engines/claude/conversation.js contentOf()). The message shows this way while it runs, when the program replays
+ * it and once the conversation is opened again from its transcript (attachments.js addedFilesOf(), history.js,
+ * mapper.js). Paths and words are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +40,7 @@ const SENT = [
   ['', [TIDES]],
 ];
 
-test('a message sent with lines of a file or a file added to it shows its words as typed, each of them a card', () => {
+test('a message sent with lines of a file or a whole file added shows its words as typed and a card for each', () => {
   for (const [words, files] of SENT) {
     const r = C.contentOf(words, { files }, { cwd: '/w' });
     const sent = r.blocks.find((b) => b.type === 'text').text;
@@ -50,20 +50,20 @@ test('a message sent with lines of a file or a file added to it shows its words 
   }
 });
 
-test('the words keep what the user typed: a block or a mention for a file they mention goes, with no card', () => {
+test('what the user typed stays in the words: a file they mention with @ gets no card, nor does a fence they typed', () => {
   const r = C.contentOf('Look at @lib/x.js', { files: [{ path: '/other/lib/x.js', name: 'x.js' }] }, { cwd: '/w' });
   assert.equal(r.shown, 'Look at @lib/x.js');
   assert.deepEqual(r.attachments, []);
   assert.deepEqual(A.addedFilesOf('What does @b.js#L3-4 do?\n\n/w/b.js:3-4:\n```\nx = 1\n```'), { words: 'What does @b.js#L3-4 do?', added: [] },
     'lines of a file the words mention with #L, as an earlier release kept them');
   assert.deepEqual(A.addedFilesOf('Run it:\n\n```\nnpm test\n```'), { words: 'Run it:\n\n```\nnpm test\n```', added: [] }, 'a fence the user typed, under no path');
-  assert.deepEqual(A.addedFilesOf('See notes:3:\n```\nx\n```'), { words: 'See notes:3:\n```\nx\n```', added: [] }, 'nor under a path that is not absolute');
+  assert.deepEqual(A.addedFilesOf('See notes:3:\n```\nx\n```'), { words: 'See notes:3:\n```\nx\n```', added: [] }, 'a fence under a path that is not absolute');
   assert.deepEqual(A.addedFilesOf('Why?\n\n/w/a.txt:\n```\nwhole\n```'),
     { words: 'Why?', added: [{ kind: 'selection', name: 'a.txt', path: '/w/a.txt', text: '/w/a.txt:\n```\nwhole\n```' }] }, 'a selection that names no lines');
   assert.deepEqual(A.addedFilesOf('Why?\n\nC:\\w\\a.txt:2:\n```\ntwo\n```').added.map((x) => [x.name, x.path, x.startLine]), [['a.txt', 'C:\\w\\a.txt', 2]], 'a Windows path');
 });
 
-test('the program\'s replay of such a message shows it so too', () => {
+test('the program\'s replay of a message with a selection shows its words and its cards the same way', () => {
   const m = M.createMapper({ now: () => 1, durable: () => [], newTurnId: () => 'own-1', claudeDir: () => '' });
   const [words, files] = SENT[1];
   const content = C.contentOf(words, { files }, { cwd: '/w' }).blocks;

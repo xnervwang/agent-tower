@@ -197,7 +197,7 @@ test('should VS Code give the conversation\'s group the active place back a mome
   } finally { c.chat.dispose(); }
 });
 
-test('should VS Code give the conversation\'s group the active place back while the diff opens, before the open answers, the diff\'s group is made the active one again', async () => {
+test('if VS Code gives the conversation\'s group the active place back after the diff opens but before the open call returns, the diff\'s group is made the active one again', async () => {
   const c = open({ files: 1, backWhileOpening: true });
   try {
     c.ask('k3m6', '/w/file0.txt');
@@ -206,7 +206,7 @@ test('should VS Code give the conversation\'s group the active place back while 
     assert.deepEqual([c.ui.calls[1].opts.preserveFocus, c.ui.calls[1].opts.viewColumn, c.ui.calls[1].opts.preview], [true, 2, false]);
     assert.equal(c.ui.focus(), 'page', 'the focus still in the conversation');
     assert.equal(c.vscode.rec.commands.filter((x) => /^workbench\.action\.focus\w+EditorGroup$/.test(x[0])).length, 0, 'no group is focused');
-    /* That was the once: a later hand back is the user's own. */
+    /* Only that first hand back is undone: a later one is the user's own. */
     c.ui.takeBack();
     for (let i = 0; i < 5; i++) await turnOver();
     assert.equal(c.ui.calls.length, 2);

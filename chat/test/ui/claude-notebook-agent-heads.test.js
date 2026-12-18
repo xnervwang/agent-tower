@@ -6,12 +6,13 @@
 /*
  * Tests for two call rows of a Claude Code page, as the Claude Code panel's new look draws them:
  *
- *   - a NotebookEdit's card: the cell's new source under the row, numbered from 1, its lines counted at the row's
- *     right ("1 line"), the notebook's name a link whether or not the notebook is there, the source kept under a
- *     failure's words, and no box of the call's raw input (src/ui/view-model.js changeOf, media/claude-notebook-row.js,
- *     media/claude-file-name-link.js, media/claude-edit-failure.js, media/claude-card-diff.js);
- *   - a subagent's call of a kind of its own named for that kind, "Explore agent", with a dot before its description
- *     (media/claude-running-rows.js kindName, media/claude-running-rows.css).
+ *   - a NotebookEdit's card: the cell's new source under the row, numbered from 1, with its line count at the row's
+ *     right ("1 line"). The notebook's name is a link even before the extension finds the file, a failed call keeps
+ *     the source under its error, and the call's raw input gets no box (src/ui/view-model.js changeOf,
+ *     media/claude-notebook-row.js, media/claude-file-name-link.js, media/claude-edit-failure.js,
+ *     media/claude-card-diff.js);
+ *   - a subagent's call of a kind other than the default, named for its kind ("Explore agent"), with a dot before its
+ *     description (media/claude-running-rows.js kindName, media/claude-running-rows.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +32,7 @@ const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const ROWS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 const T = 1700000000000;
 
-/* The row of a Claude Code NotebookEdit call of input `input`, after its result `result` (none while it runs). */
+/* The row of a Claude Code NotebookEdit call with the given input, after the given result (no result while it runs). */
 function notebookRow(input, result) {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   const events = [{ type: 'turnStart', turnId: 't1', at: T }, { type: 'toolCall', id: 'toolu_nb1', name: 'NotebookEdit', input, at: T + 1 }];
@@ -97,7 +98,7 @@ test('the row shows no box of the call\'s raw input, nor the program\'s sentence
   assert.match(PAGE, /\n\s*if \(own && own\.notebook && item\.state === 'done'\) entry\.outBox\.hidden = true;\n/, 'no OUT box once it went through');
 });
 
-/* Just enough of a row for EF.paint(): its classes, and a body holding its result's box and its change's box. */
+/* Just enough of a row for EF.paint(): its classes and a body with the result box and the change box. */
 function fakeEntry() {
   const classes = new Set();
   const body = { children: [] };
@@ -122,7 +123,7 @@ test('a failed NotebookEdit keeps the cell\'s lines under its failure\'s words',
   assert.equal(same.diffBox.hidden, true, 'an edit that changes nothing still shows no lines');
 });
 
-test('the page names a NotebookEdit\'s row from its head, as before', () => {
+test('the page names a NotebookEdit\'s row from its head', () => {
   assert.match(PAGE, /if \(item\.name === 'NotebookEdit' && NBR\) \{ const h = NBR\.head\(item\.input\); return \{ name: h\.name, summary: h\.words, notebook: h \}; \}/);
 });
 
@@ -133,7 +134,7 @@ const agentCall = (input, extra = {}) => ({ kind: 'tool', name: 'Agent', state: 
 test('a subagent of a kind of its own is named for it, "Explore agent"', () => {
   assert.equal(CLR.kindName(agentCall({ description: 'Find other slow readers', prompt: 'p', subagent_type: 'Explore' })), 'Explore\u00a0agent');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'Plan' })), 'Plan\u00a0agent');
-  assert.equal(CLR.kindName({ kind: 'tool', name: 'Task', state: 'running', input: { subagent_type: 'code-reviewer' } }), 'code-reviewer\u00a0agent', 'a Task call too, its input an object');
+  assert.equal(CLR.kindName({ kind: 'tool', name: 'Task', state: 'running', input: { subagent_type: 'code-reviewer' } }), 'code-reviewer\u00a0agent', 'a Task call too, whose input is an object');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'code-review-agent' })), 'code-review-agent', 'a kind that ends in "agent" not said twice');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'pkg:explorer.agent' })), 'pkg:explorer.agent');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'superagent' })), 'superagent\u00a0agent', 'as the panel: only a separate word "agent"');
@@ -153,7 +154,7 @@ test('the default kinds, and any name the panel would not show, leave the row "A
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'x'.repeat(64) })), `${'x'.repeat(64)}\u00a0agent`, 'up to 64 characters');
 });
 
-test('the page names the row for its kind, and draws a dot between the name and the description', () => {
+test('chat.js names the row "<kind> agent" and puts a dot after the name when the call has a description', () => {
   assert.match(PAGE, /if \(\(item\.name === 'Agent' \|\| item\.name === 'Task'\) && CLR && NEW_LOOK\) \{\n\s*const kind = CLR\.kindName\(item\);\n\s*if \(kind\) return \{ name: kind, summary: String\(item\.summary \|\| ''\), agentKind: true \};/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('agent-kind', !!own && own\.agentKind === true && !asking\);/);
   assert.match(ROWS_CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-kind > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\s*content: '\\00a0\\00b7' \/ '';/);

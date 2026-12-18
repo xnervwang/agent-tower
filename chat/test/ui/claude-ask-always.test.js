@@ -7,8 +7,9 @@
  * The second answer of a Claude Code question's card (media/claude-ask-always.js, wired in media/chat.js ccAskCard,
  * fill and answerAsk): a button after Submit answer, shown while the question waits and its request offers a grant,
  * "Yes, and don't ask again" for a grant that names nothing and the words of a request's second answer for one that
- * names rules, as the Claude Code panel's card has them; pressed, the card sends its answers as they are with `always`
- * and the place the grant goes to, without waiting for every question to be answered, as the panel's card does.
+ * names rules, as the Claude Code panel's card has them. Pressing it sends the card's answers as they are, with
+ * `always` and the place the grant goes to, without waiting for every question to be answered, as the panel's card
+ * does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -53,7 +54,7 @@ test('the button stands right after Submit answer, hidden until the card is fill
   b.click();
   b.disabled = true;
   b.click();
-  assert.equal(pressed, 1, 'shown it presses once, and not while disabled');
+  assert.equal(pressed, 1, 'once shown, a click presses it, but not while it is disabled');
 });
 
 test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel\'s card words it', () => {
@@ -62,11 +63,11 @@ test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel
   AA.paint(b, entry, { grant: {}, decision: null }, o());
   assert.equal(b.hidden, false);
   assert.equal(b.textContent, "Yes, and don't ask again");
-  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, for the button to stand on a row of its own and the box to give up its room');
+  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, which gives the button a row of its own and takes that row from the questions\' box');
   assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and it names no place to keep it in');
 });
 
-test('a grant that names rules says what it allows and where, at the place last chosen when it offers that one', () => {
+test('a grant that names rules says what it allows and where; the place is the one last chosen, if the grant offers it', () => {
   const entry = card();
   const b = AA.make(mk, entry, () => {});
   const item = { grant: named, decision: null };
@@ -111,7 +112,7 @@ function asked(grant) {
   return entry;
 }
 
-test('pressed, the card sends its answers as they are with always and the place, without going on to the next question', () => {
+test('the button sends the answers as they stand, with always and the place, and does not go on to the next question', () => {
   const posted = [];
   const answerAsk = answerAskOf(posted);
   const entry = asked(named);
@@ -124,7 +125,7 @@ test('pressed, the card sends its answers as they are with always and the place,
   assert.equal(posted.length, 1, 'once sent it sends nothing more');
 });
 
-test('Submit answer still waits for its answers, and a card with no second answer sends none', () => {
+test('Submit answer still goes on to the next question first, and a card with no second answer sends nothing for it', () => {
   const posted = [];
   const answerAsk = answerAskOf(posted);
   const entry = asked(undefined);

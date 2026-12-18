@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Tests for the model a Claude Code page's list checks while a model picked from it is being set (src/ui/chat-panel.js
- * setModel, postModels): the list is given to the page with the conversation's choice (modelSelection), which until the
- * pick is set is still the one from before it. A list given meanwhile, as when the program lists other models as it
- * starts, checks the pick; once the pick is set the page is given the list with the conversation's choice as it now is,
- * and a pick that fails has the list check the choice from before it again. Otherwise the list goes on checking Default
- * with the model picked on the button, and a pick of Default after it is taken for a pick of the row in use, which sends
+ * Tests for which model a Claude Code page's model list checks while the model the user picked is being set
+ * (src/ui/chat-panel.js setModel, postModels). The page gets the list with the conversation's choice (modelSelection),
+ * which stays the earlier model until the pick is set. A list sent in the meantime, as when the program lists other
+ * models as it starts, checks the pick; once the pick is set the list checks the conversation's new choice, and a pick
+ * that fails has the list check the earlier model again. Without this the list would go on checking Default while the
+ * button shows the picked model, and picking Default next would count as picking the row already in use, which sends
  * nothing.
  */
 const test = require('node:test');
@@ -33,7 +33,7 @@ const MODELS = Object.freeze([
 const drained = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 const later = () => { let resolve, reject; const p = new Promise((y, n) => { resolve = y; reject = n; }); return { p, resolve, reject }; };
 
-/* A Claude Code conversation on Default whose program runs, its picks set only when the check says, and its page. */
+/* A Claude Code conversation on Default with its program running, its page, and picks set only when the test says. */
 async function setup() {
   const vscode = createFakeVscode();
   vscode.workspace.textDocuments = [];
@@ -59,7 +59,7 @@ test('a list given while a pick is being set checks the pick, and once it is set
   assert.equal(lists().slice(-1)[0].selection, DEFAULT, 'before a pick the list checks Default');
   chat.onMessage({ type: 'setModel', id: SONNET });
   await drained();
-  /* The program lists other models while the pick is being set: the pages are given the list again. */
+  /* The program lists other models while the pick is being set. */
   const before = lists().length;
   c.emit({ type: 'modelsChanged' });
   await drained();
@@ -71,7 +71,7 @@ test('a list given while a pick is being set checks the pick, and once it is set
   assert.equal(lists().slice(-1)[0].selection, SONNET, 'and the list the page was given last checks the conversation\'s choice, the model picked');
 });
 
-test('a pick that fails has the list check the conversation\'s choice from before it again', async () => {
+test('a pick that fails has the list check the earlier model again', async () => {
   const { s, chat, lists } = await setup();
   chat.onMessage({ type: 'setModel', id: SONNET });
   await drained();

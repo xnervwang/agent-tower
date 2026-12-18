@@ -5,11 +5,11 @@
 'use strict';
 /*
  * Tests for a Claude Code WebSearch call's row as the Claude Code panel's new look draws it: the engine gives the pages
- * the call found from the program's account of it (src/engines/claude/web-search-hits.js, through search-count.js),
- * whose count at the row's right folds their list under the row, the sites they are on under the row while it is
- * folded (media/claude-search-count.js); a call that lists no page shows what it gave the model in its box from the
- * start, without the search's own first line or its reminder to the model, and without its input
- * (media/claude-web-search.js); the sites a search keeps to or keeps off are a line under the row; chat.js wires them.
+ * the call found from the program's account of it (src/engines/claude/web-search-hits.js, through search-count.js).
+ * The count at the row's right opens and folds their list, and while the row is folded the sites they are on show
+ * under it (media/claude-search-count.js). A call that lists no page shows what it gave the model in its box from the
+ * start, without the search's own first line, its reminder to the model or its input (media/claude-web-search.js).
+ * The sites a search keeps to or keeps off are a line under the row; chat.js wires them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ test('the engine gives the pages a search found, with their count, from the prog
   assert.equal(searchCountOf('WebSearch', TEXT, null, false), null, 'no account');
   assert.equal(searchCountOf('WebSearch', 'Web search failed', ACCOUNT, true), null, 'a failed call');
   assert.deepEqual(searchCountOf('WebSearch', TEXT, account([{ content: [{ title: 1, url: 'https://a.example' }, { title: 'kept', url: 'https://b.example' }, null] }]), false).hits,
-    [{ title: 'kept', url: 'https://b.example' }], 'a page without a title and an address of words is no page');
+    [{ title: 'kept', url: 'https://b.example' }], 'an entry whose title or address is not text is dropped');
   const many = Array.from({ length: HITS_MOST + 5 }, (_, i) => ({ title: `t${i}`, url: `https://p${i}.example` }));
   assert.equal(searchCountOf('WebSearch', TEXT, account([{ content: many }]), false).hits.length, HITS_MOST, 'at most HITS_MOST pages');
   const long = searchCountOf('WebSearch', TEXT, account([{ content: [{ title: 'x'.repeat(TEXT_MOST + 9), url: `https://a.example/${'y'.repeat(TEXT_MOST)}` }] }]), false).hits[0];
@@ -196,7 +196,7 @@ test('what a search that lists no page gave the model, without its first line, i
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n\n${said}\n\n${reminder}`, QUERY),
     'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
   assert.equal(WS.bodyText(`Results for "${QUERY}":\n${said}`, QUERY, QUERY), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.',
-    'a first line of other words that ends soon after the query, where that query is the one the call ran');
+    'a first line in other words that ends soon after the query, when the call ran that query');
   assert.equal(WS.bodyText(`${'w'.repeat(70)} ${QUERY} ${'w'.repeat(70)}\n${said}`, QUERY, QUERY), '', 'not a first line that runs on far past it');
   assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'nor a query after the first line');
   assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'nor a text in angle brackets but for the program\'s own first line');
@@ -213,7 +213,7 @@ test('what a search that lists no page gave the model, without its first line, i
   assert.equal(WS.shownText({ ...item, name: 'WebFetch' }, `Web search results for query: "${QUERY}"\nx`), `Web search results for query: "${QUERY}"\nx`, 'only a WebSearch');
 });
 
-test('the sites a search keeps to or keeps off, in the words of the look the page has', () => {
+test('the line of sites a search keeps to or keeps off, in the new look\'s words or the old one\'s', () => {
   const input = JSON.stringify({ query: QUERY, allowed_domains: ['ledger.example', 'docs.example.org'], blocked_domains: 'spam.example' });
   assert.equal(WS.limitsOf(input, true), 'Only on ledger.example, docs.example.org \u00b7 Not on spam.example');
   assert.equal(WS.limitsOf(input, false), 'Allowed: ledger.example, docs.example.org \u00b7 Blocked: spam.example');
@@ -252,11 +252,11 @@ test('a search\'s row: no input box, a list or its text from the start, the site
   assert.equal(WS.opensAtOnce(item, { listed: false, declined: true }), false);
   assert.equal(WS.opensAtOnce({ ...item, state: 'running' }, { listed: false, declined: false }), false);
   assert.equal(WS.opensAtOnce({ ...item, state: 'error' }, { listed: false, declined: false }), false, 'a failed one opens as any failed call does');
-  assert.equal(WS.boxOpens(item), true, 'the box of what it gave the model opens it in an editor, as the panel\'s does');
+  assert.equal(WS.boxOpens(item), true, 'the box with what it gave the model opens that text in an editor, as the panel\'s does');
   assert.equal(WS.boxOpens({ ...item, state: 'error' }), false);
 });
 
-test('the page wires a search\'s row on a Claude Code page, and the page\'s own list of pages is gone', () => {
+test('the page wires a search\'s row on a Claude Code page, and the page has no list of pages of its own', () => {
   assert.match(PAGE, /const WS = AGENT === 'Claude Code' && window\.ClaudeWebSearch \? window\.ClaudeWebSearch : null;/);
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && item\.name === 'WebSearch'\) \{\n\s+entry\.inBox\.hidden = true;\n\s+WS\.paint\(entry, item, \{ sites: listed \? SCT\.sitesOf\(entry\.countEnd\.hits \|\| \[\]\) : \[\], declined: !!declined, newLook: NEW_LOOK, doc: document \}\);/);
   assert.match(PAGE, /if \(!entry\.shownOnce && prompt == null && WS\.opensAtOnce\(item, \{ listed, declined: !!declined \}\)\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);

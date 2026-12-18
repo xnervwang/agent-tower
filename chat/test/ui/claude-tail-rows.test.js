@@ -10,8 +10,8 @@
  *     wider than the row, so the parts that take no room, the arrow and an empty state (media/claude-row-look.css),
  *     stay on its first line instead of a line of their own that would add an empty line under the words
  *   the caret after an Agent row's title (media/claude-sub-rows.css, media/claude-running-rows.css): a subagent's row
- *     draws only the caret in its title, not the prompt's caret after it, clear of the title's last letter, in sight
- *     while the row is open as well as while it is pointed at
+ *     draws only the caret in its title, not the prompt's caret after it, clear of the title's last letter, visible
+ *     while the row is open as well as under the pointer
  * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn; of the six calls it draws, only the Web search row opens
  * a box once they have ended (media/claude-web-search.js), which that step leaves out of the room it compares.
  */
@@ -34,16 +34,16 @@ const CALL_HEADS = rulesOf(read('claude-call-heads.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const CHAT = rulesOf(read('chat.css'));
 
-test("a subagent's row draws one caret: its title's, clear of the title, in sight while the row is open", () => {
+test("a subagent's row has one caret, in its title, 2px clear of the last letter and visible while the row is open", () => {
   assert.equal(of(SUB, 'body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret').display, 'none',
     "the prompt's caret after the title is not drawn on a subagent's row, which has the one in its title");
   const clear = 'body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary > .agent-caret.agent-caret';
   assert.equal(of(RUNNING, clear)['margin-left'], '2px', 'clear of the last letter');
   const prompt = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret';
   assert.equal(of(SUB, prompt).margin, '0', "claude-sub-rows.css's caret rule, which comes later, sets no room before it");
-  assert.ok(compare(specificity(clear), specificity(prompt)) > 0, 'so the room is set more specifically than that rule');
+  assert.ok(compare(specificity(clear), specificity(prompt)) > 0, 'so the margin rule is more specific than that one');
   assert.ok(at('claude-sub-rows.css') > at('claude-running-rows.css'));
-  assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret').visibility, 'visible', 'in sight while the row is open');
+  assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret').visibility, 'visible', 'visible while the row is open');
 });
 
 test("a call row's words are never wider than the row, so its arrow and an empty state add no line under them", () => {
@@ -53,7 +53,7 @@ test("a call row's words are never wider than the row, so its arrow and an empty
   const lead = of(FILE_ROW, `${ROWS} > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead`);
   assert.equal(lead['max-width'], '100%', "a row's words are no wider than the row");
   assert.equal(lead['min-width'], '0');
-  assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as a file's row with its folder has them");
+  assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
   const run = of(CALL_HEADS, 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
   assert.equal(run['max-width'], '100%', "a failed command's and an MCP call's words too");
   /* What the words leave on their line: the head's gap before each part, less what each part takes. */
@@ -65,7 +65,7 @@ test("a call row's words are never wider than the row, so its arrow and an empty
   assert.equal(gap + parseFloat(state['margin-right']), 0, 'nor an empty state');
 });
 
-test("of the window step's six calls, only the Web search opens its box once they have ended, as the step expects", () => {
+test("of the six calls in the window step, only the Web search opens its box once the calls end", () => {
   const tools = (ended) => {
     const t0 = 1700000000000;
     return VM.toView(VM.reduceAll(STEP.callsTurn('/ws', t0, ended), VM.initialState(), t0 + 6000)).items.filter((i) => i.kind === 'tool');

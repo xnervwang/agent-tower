@@ -77,7 +77,7 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
-test('while Edit message\'s box is open in your message, the buttons shown on pointing at it are not there on any page, and back once it closes', () => {
+test('while Edit message\'s box is open in your message, the buttons that show under the pointer are hidden on every page, and come back once it closes', () => {
   assert.strictEqual(rule(`${P} .msg.user:has(> .edit-box) > .user-actions`), 'display: none;', 'the row takes no room, as Codex\'s panel shows only Cancel and Send then');
   /* The rule keys on where the page puts the box: right after the message's own box, inside the message, and taken out
      again on Send's redraw, Cancel or Esc (media/chat.js openEdit). */

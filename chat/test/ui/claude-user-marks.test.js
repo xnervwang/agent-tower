@@ -8,7 +8,7 @@
  * codeBlock, media/claude-user-marks.css): as the Claude Code panel's new look draws such a message, on every agent's
  * page, a list item's - or * is a dot and fenced code in a language the panel names, or none, is a filled block with
  * that language at its top right, every character kept; the rest of the words, a command's words and one read by a
- * screen reader are drawn as before.
+ * screen reader are drawn as typed.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -197,7 +197,7 @@ test("fenced code is the panel's block: full width, its spacing, corner, code fo
 test("your words' first line leaves the panel's 20px at its right for Fork or rewind, the attachments' row in its place where it is shown", () => {
   const OWN = 'body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
   const room = decls(`${OWN} > .user-att[hidden] + .fold > .fold-clip::before`);
-  assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'a box of no ink a line high at the right of the first line');
+  assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'an empty float, one line high, at the right of the first line');
   assert.strictEqual(decls(`${OWN} > .user-att:not([hidden])::before`).replace(/\s+/g, ' ').trim(),
     'content: ""; float: right; width: 20px; height: 1lh; height: calc(var(--vscode-chat-font-size, 13px) + 11px);', 'as high as a chip beside the attachments');
 });
