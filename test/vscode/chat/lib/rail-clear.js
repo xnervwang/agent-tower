@@ -298,7 +298,9 @@ async function run(t) {
           let r = await until(async () => { const x = await f.evaluate(readClear, where).catch(() => null); return x && x.card && x.message && ((x.railOn && !x.overlap) || x.railHidden) ? x : null; }, 5000, 250)
             || await f.evaluate(readClear, where).catch(() => null);
           if (narrow && r) {
-            /* At rest, then with the rail shown by a turn of the wheel. */
+            /* At rest, once the rail shown for the reading before has gone, then with the rail shown by a turn of the
+               wheel. */
+            r = await until(async () => { const x = await f.evaluate(readClear, where).catch(() => null); return x && x.card && x.message && (!x.railOn || !x.railDrawn) ? x : null; }, 4000, 250) || r;
             if (r.railOn) {
               check(!r.railDrawn && !r.railClicks, `${tag}: at rest the rail of a page this narrow is not drawn and takes no clicks`, { drawn: r.railDrawn, clicks: r.railClicks, rail: r.rail });
             }
