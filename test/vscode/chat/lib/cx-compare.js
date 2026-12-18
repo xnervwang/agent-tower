@@ -457,6 +457,9 @@ async function boxOf(frame, side) {
  *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
  *                          to last, once each (the folds of a page, say)
  *   { scroll: text }       scrolls the page to `text`, as a mark does
+ *   { expect: { side, has, lacks, what } }   a check of the run (t.check), on `side` ('official' or 'tower'; both
+ *                          when not given): the page shows each text of `has` and none of `lacks` (a text or a list),
+ *                          named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
@@ -498,6 +501,14 @@ async function live(t, frame, side, steps, dir, got) {
         return true;
       }, words), 15000, 300);
       if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
+    }
+    if (s.expect && (!s.expect.side || s.expect.side === side)) {
+      const shown = String(await frame.evaluate(() => document.body.innerText).catch(() => ''));
+      const has = [].concat(s.expect.has || []);
+      const lacks = [].concat(s.expect.lacks || []);
+      const absent = has.filter((x) => !shown.includes(x));
+      const present = lacks.filter((x) => shown.includes(x));
+      if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
     }
     if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }
   }

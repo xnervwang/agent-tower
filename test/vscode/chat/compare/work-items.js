@@ -203,6 +203,8 @@ function cases({ cwd, now }) {
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
   }, { ready: 'Get ready.', live: [{ respond }, { send }, { wait }, { picture: 'live' }, ...(more.after || [])], note: more.note });
+  /* Once the turn has ended, Codex's fold of its work opened and the page pictured again (live-open). */
+  const afterEnd = (text) => ({ after: [{ wait: text }, { clickAll: { official: 'Worked for' } }, { picture: 'live-open' }] });
 
   liveCase('live-approval-command', 21, 'Make the build folder outside the sandbox.',
     [{ items: [exec('mkdir -p /tmp/cxp-build', { sandbox_permissions: 'require_escalated', justification: 'Create the build folder the release needs' })] }, reply('Made it.')],
@@ -225,26 +227,26 @@ function cases({ cwd, now }) {
     'Which target should the build use?');
   liveCase('live-command-running', 27, 'Run the slow tests.',
     [{ items: [exec('for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done', { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
-    { official: 'Running command', tower: 'slow test 6 passed' });
+    { official: 'Running command', tower: 'slow test 6 passed' }, afterEnd('The slow tests passed.'));
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
-    'running in the background');
+    'running in the background', afterEnd('running in the background'));
   liveCase('live-streaming', 29, 'Explain the change slowly.',
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
     'Sentence 3 of');
   liveCase('live-thinking', 30, 'Think about it first.',
     [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
-    { official: 'Think about it first.', tower: 'Think about it first.' });
+    { official: 'Think about it first.', tower: 'Think about it first.' }, afterEnd('The regex it is.'));
   liveCase('live-mcp-running', 31, 'Wait for the slow tool.',
     [{ items: [search('demo slow')] }, { items: [call('slow', { ms: 25000 }, 'mcp__demo')] }, reply('The slow tool finished.')],
-    { official: 'Thinking', tower: 'Slow' });
+    { official: 'Thinking', tower: 'Slow' }, afterEnd('The slow tool finished.'));
   liveCase('live-subagent-running', 32, 'Ask a helper to check the totals.',
     [{ items: [search('spawn agent wait')] }, { items: [call('spawn_agent', { message: 'Check the totals slowly.' }, 'multi_agent_v1')] }, { items: (body) => [call('wait_agent', { targets: [spawned(body)], timeout_ms: 60000 }, 'multi_agent_v1')] }, reply('The helper is done.'),
       { child: true, gapMs: 3000, items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Checking the totals one row at a time, which takes a while to finish, so the helper is still running when the page is pictured.' }] }] }],
-    { official: 'background agent', tower: 'Check the totals slowly' });
+    { official: 'background agent', tower: 'Check the totals slowly' }, afterEnd('The helper is done.'));
   liveCase('live-plan', 33, 'Fix it step by step.',
     [{ items: [call('update_plan', { explanation: 'Three steps.', plan: [{ step: 'Read the parser', status: 'completed' }, { step: 'Handle quoted commas', status: 'in_progress' }, { step: 'Run the tests', status: 'pending' }] })] }, reply('Working through the plan.')],
-    'Working through the plan.');
+    'Working through the plan.', afterEnd('Working through the plan.'));
 
   return out;
 }
