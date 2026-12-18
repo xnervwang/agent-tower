@@ -9,8 +9,8 @@
  *   a hidden model   a conversation Codex runs on gpt-5.6-sol, which model/list marks hidden: its model pill names the
  *                    model, "5.6 Sol High", not "Custom", its popup's list has no row for it and its efforts' row has
  *                    the model's own efforts, Ultra among them; the popup floats over the conversation, the bottom
- *                    bar as high as before, its foot above the box by no more than the height of one of its rows,
- *                    all of it on the page (lib/menu-float.js readFloat)
+ *                    bar as high as before, the popup's foot above the message box by no more than the height of
+ *                    one of its rows, all of it on the page (lib/menu-float.js readFloat)
  *   open elsewhere   a conversation another Codex process holds: its history under a banner with Codex's title "This is
  *                    open in another app" on a line of its own over "Close it there to continue here.", and Retry
  * The channel setting goes back as it was, and the two tabs close.
@@ -46,15 +46,15 @@ const readPopupRoom = () => {
 };
 
 /* `open` is readFloat's reading (lib/menu-float.js) with the model popup open, `shut` the one taken before it opened,
-   and `room` readPopupRoom's. The message box's top here is the top of the parts joined to it; a foot further above
-   it than one row's height would leave the popup hanging loose of it. */
+   and `room` readPopupRoom's. The message box's top here is the top of Work locally, or of the goal bar over it, where
+   they show; a foot further above it than one row's height would leave the popup hanging loose of it. */
 function checkPopup(check, shut, open, room) {
   const near = (a, b) => Math.abs(a - b) <= 0.5;
   const seen = { shut, open, room };
   const read = !!shut && !!open && open.open && !!open.menu && !!open.box && !!shut.bar && !!open.bar && !!room && room.row > 0;
   if (!check(read && open.position === 'absolute', 'the model popup opens out of the bottom bar\'s flow', seen)) return;
   check(near(open.bar.height, shut.bar.height) && near(open.bar.top, shut.bar.top) && open.room === shut.room,
-    `with the model popup open the bottom bar is as high as before (${Math.round(shut.bar.height)}px) and the log keeps its room under its last row`, seen);
+    `with the model popup open the bottom bar is as high as before (${Math.round(shut.bar.height)}px) and the log keeps the padding under its last row`, seen);
   const gap = open.box.top - open.menu.bottom;
   check(gap >= -0.5 && gap <= room.row, "the model popup's foot is above the message box by no more than the height of one of its rows", { gap, row: room.row, ...seen });
   check(open.menu.left >= -0.5 && open.menu.right <= room.page + 0.5, 'all of the model popup is on the page', seen);

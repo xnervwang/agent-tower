@@ -9,7 +9,7 @@
  * channel, in an editor tab:
  *   the goal bar        with Work locally under it, the rail over the message box as on Codex's page: the bar and
  *                       Work locally as far in from the box's left side as from its right and sharing their sides,
- *                       the target ending before the goal's words and level with them, the words whole, Work
+ *                       the target icon ending before the goal's words and level with them, the words whole, Work
  *                       locally running on under the box's round top corners so that no notch shows there, the box
  *                       drawn over it
  *   Goal achieved       once the model marks the goal complete: its words and the rule before them in colours that
@@ -76,13 +76,14 @@ function channels(c) {
   m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
   return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
-/* Whether colour `a`, laid over colour `b` with its own alpha, shows on `b`: some channel apart by more than one step. */
+/* Whether colour `a`, laid over colour `b` with `a`'s alpha, shows on `b`: some channel more than 1 apart on the 0-255
+   scale. */
 function standsOut(a, b) {
   const x = channels(a), y = channels(b);
   return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1);
 }
 
-/* In the page: the Goal achieved line under the reply, its row and that row's buttons, its colours and the
+/* In the page: the Goal achieved line under the reply, the row of buttons it sits in, the line's colours and the
    background they are drawn on (the first visible fill of the line or of an element it is in). */
 function readAchieved() {
   const line = document.querySelector('#log .goal-achieved');

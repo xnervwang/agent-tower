@@ -49,9 +49,9 @@ const QUIET = 'agentTower.notifications.waiting';
 
 /* ---- the page ---- */
 
-/* Whether the label of the goal's row `x` ends inside the words' box. A window zoomed out draws the label's letters at
-   the size of its screen pixels, where they may run up to one screen pixel wider: the box then cuts off less than a
-   screen pixel of the label, which is not a label cut short. */
+/* Whether the label of the goal's row `x` ends inside the words' box (`.goal-text`). A window zoomed out draws the
+   label's letters at the size of its screen pixels, where they may run up to one screen pixel wider: the box then cuts
+   off less than a screen pixel of the label, which is not a label cut short. */
 function goalLabelWhole(x, px = 1) {
   return !!x && typeof x.labelRight === 'number' && x.labelRight <= x.textRight + (px > 1 ? px : 0.5);
 }
@@ -59,7 +59,7 @@ function goalLabelWhole(x, px = 1) {
 /* Whether the goal's row `x`, read at `w` pixels wide in a page whose screen pixel is `px` page pixels (lib/screen-px.js),
    has the target, the words and the buttons clear of each other, the buttons alike and evenly spaced, as much room
    before the target as after the last button, the label whole and a gap after it before the objective, and one before
-   the figure. */
+   the figure after the objective (its time or tokens used). */
 function goalRowClear(x, w, px = 1) {
   const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
   return !!x && near(x.width, w) && x.iconRight <= x.labelLeft + 0.5 && x.buttons.length === 3 && x.textRight <= x.buttons[0][0] + 0.5
@@ -299,7 +299,7 @@ async function chatStep(t) {
     check(!!room && [220, 304, 499].every((w, k) => goalRowClear(room.wide[k], w, px)),
       "the goal's row at 220, 304 and 499 pixels wide: the target, the words and the buttons clear of each other, the buttons alike and evenly spaced, as much room before the target as after the last button, the label whole, a gap before the objective and one before the figure", room);
     check(!!room && goalLabelWhole(room.narrow, px) && room.narrow.objective <= 0.5 && room.narrow.objectiveCut && !room.narrow.figureShown,
-      'in a bar just wide enough for the label, the label shows whole and the objective, its dot and the figure are cut off after it', room && room.narrow);
+      'in a bar just wide enough for the label, the label shows whole and the objective, the dot after it and the figure are cut off after it', room && room.narrow);
     /* Its icons are Codex's: the target before the words, and an active goal's trash, pause in a ring and pencil. */
     const marks = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
@@ -409,7 +409,7 @@ async function chatStep(t) {
       "the goal bar's Edit opens Edit goal with the goal's objective, Save waiting for other words", dialog);
     check(!!dialog && dialog.mark && dialog.close === 'Close' && dialog.closeRight !== null && dialog.closeRight >= 0 && dialog.closeTop >= 0 && dialog.closeClear && dialog.closeOwn
       && dialog.textLeft >= 2 && Math.abs(dialog.textLeft - dialog.textRight) <= 1,
-      "the box has the goal's mark over its title, a close button inside its top right that is clear of the title with nothing over its middle, and a text box with as much room at either side", dialog);
+      "the box has the goal's mark over its title, a close button inside its top right, clear of the title and with nothing over the button's middle, and a text box with as much room at either side", dialog);
     check(!!dialog && dialog.left >= 0 && dialog.right <= dialog.page && Math.abs(dialog.left - (dialog.page - dialog.right)) <= 1,
       'the box is centred on the page, none of it past a side', dialog);
     await page.mouse.move(2, 450);

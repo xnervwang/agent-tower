@@ -17,11 +17,12 @@
  * (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
  * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
- * and its words from 393; the pill's dot is the map's idle grey; the context ring is followed by the share in use its
- * name for a screen reader gives, whole, level with the ring and clear of it, or by nothing while the name gives none.
- * Then, the window itself as wide as each page, Work locally shows its icon alone on a page 346 pixels wide and its
- * words on pages 393 and 440 wide, as the official footer gives up its smallest controls' words where it is no wider
- * than 300px. Clear goal's fill under the pointer is read (a visible fill other than the one at rest) before it
+ * and its words from 393; the pill's dot is the map's idle grey; the context ring is followed by the share of the
+ * context window in use that its name for a screen reader gives, whole, level with the ring and clear of it, or by
+ * nothing while the name gives none. Then, the window itself as wide as each page, Work locally shows its icon alone
+ * on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives up its smallest
+ * controls' words where it is no wider than 300px, 48px less than the page. Clear goal's fill under the pointer is
+ * read (a visible fill other than the one at rest) before it
  * clears the goal; the channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
@@ -94,7 +95,7 @@ function measure(w) {
       const said = /(\d+)% of the window/.exec(ring ? ring.getAttribute('aria-label') || '' : '');
       const sr = shown(share) ? share.getBoundingClientRect() : null, mr = shown(mark) ? mark.getBoundingClientRect() : null;
       return { said: said ? `${said[1]}%` : '', share: shown(share) ? share.textContent : '', cut: cut(share),
-        /* The share after the ring's mark, not over it, and how far apart their middles are. */
+        /* The share after the ring's mark, not over it, and how far apart their middles are vertically. */
         after: !!sr && !!mr && sr.left >= mr.right - 0.5, off: sr && mr ? Math.round(Math.abs(sr.top + sr.height / 2 - (mr.top + mr.height / 2)) * 10) / 10 : null };
     })(),
   };
@@ -216,7 +217,7 @@ async function run(t) {
         check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || (!m.ring.cut && m.ring.after && typeof m.ring.off === 'number' && m.ring.off <= Math.max(1, m.px || 1))),
-          `${w}px, ${word}: the context ring is followed by the share in use its name gives, whole, level with the ring and clear of it, or by nothing while its name gives none (${m.ring.said || 'none'})`, m.ring);
+          `${w}px, ${word}: the context ring is followed by the share of the context window in use its name gives, whole, level with the ring and clear of it, or by nothing while its name gives none (${m.ring.said || 'none'})`, m.ring);
         console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}, pill ${m.pillRight}px and send ${m.sendRight}px from the row's right edge`);
       }
     }

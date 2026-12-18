@@ -127,8 +127,8 @@ function channels(c) {
 }
 const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(String(c || '')); return m ? Number(m[1] || m[2]) : 1; };
 const clear = (c) => /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(String(c || ''));
-/* Whether colour `a`, laid over colour `b` with its own alpha, can be told from `b`: some channel apart by more than one
-   step. */
+/* Whether colour `a`, laid over colour `b` with `a`'s alpha, can be told from `b`: some channel more than 1 apart on
+   the 0-255 scale. */
 const standsOut = (a, b) => { const x = channels(a), y = channels(b); return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1); };
 const overlap = (a, b) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 /* Whether the menu `m` has an edge or a shadow round it, and a surface that is opaque or blurs what is under it. */

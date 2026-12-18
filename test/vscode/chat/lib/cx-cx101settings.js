@@ -19,11 +19,12 @@
  *                     once: one card at a time, the question first, the approval once it is answered; over the box,
  *                     the question exactly as wide as the box, its × whole on the page with nothing over its middle,
  *                     on pages 262, 393 and 541 pixels wide and as wide as the editor, in a dark and a light theme;
- *                     the row of the command held back behind the question with no word of the command broken across
- *                     lines, the command given all the room the row leaves it and crossing neither Command nor the
- *                     arrow, and on the page 262 pixels wide, with the pointer on the row, its Copy command clear of
- *                     both; then on that page the rows of a read, a search, a command that printed nothing, a long
- *                     command and a failed one, each the same, its Copy command clear of its exit code too
+ *                     the row of the command whose approval is held back behind the question with no word of the
+ *                     command broken across lines, the command given all the room the row leaves it (readCallRows)
+ *                     and crossing neither Command nor the arrow, and on the page 262 pixels wide, with the pointer
+ *                     on the row, its Copy command clear of both; then on that page the rows of a read, a search, a
+ *                     command that printed nothing, a long command and a failed one, each the same (rowRoomy,
+ *                     copyClear), its Copy command clear of its exit code too
  */
 const cx = require('./cx-timeline-rows');
 
@@ -149,8 +150,8 @@ function readAskFit() {
     sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
   };
 }
-/* A × cut by the page's side still has its middle on the page until half of it is past the side, so closeOwn alone
-   does not show it whole. */
+/* A × cut by the page's side still has its middle on the page until half of it is past the side, so finding nothing
+   over its middle (closeOwn) does not alone show it whole. */
 const askFits = (r) => !!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1 && r.closeWhole && r.closeOwn;
 /* The pages the question is read on: 0 for the editor's own width. */
 const ASK_WIDTHS = [262, 393, 541, 0];
@@ -176,10 +177,10 @@ function askEvents(at, { answered = false } = {}) {
 const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
   && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
 /* In the page: each call's row in the log and the room it leaves its words (`.tool-summary`): from where the words
-   start to the head's inner right edge, less the gap before each part laid out after them (one with no words, say an
-   empty state, still has its gap) and the widths of the ones shown. A part laid out but not shown (a
-   visibility: hidden button) counts no width, so a hidden part that still takes up space leaves the words narrower
-   than this room. */
+   start to the inner right edge of the row's head (`.tool-head`), less the gap before each part laid out after them
+   (one with no words, say an empty state, still has its gap) and the widths of the ones shown. A part laid out but not
+   shown (a visibility: hidden button) counts no width, so a hidden part that still takes up space leaves the words
+   narrower than this room. */
 function readCallRows() {
   const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, width: Math.round(r.width * 10) / 10 }; };
   const drawn = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -413,12 +414,12 @@ async function run(t) {
           check(!!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1,
             `${where}: the question over the message box has its left and right sides within 1px of the box's`, r && { card: r.card, box: r.box, page: r.page });
           check(!!r && !!r.close && r.closeWhole && r.closeOwn, `${where}: the question's × is whole on the page with nothing over its middle`, r && { close: r.close, at: r.at, page: r.page });
-          /* The row of the command held back behind the question: its words have the room the row leaves them, whole
-             words on each line, clear of Command and of the arrow at its right. */
+          /* The row of the command whose approval is held back behind the question: its words have the room the row
+             leaves them, whole words on each line, clear of Command and of the arrow at its right. */
           const row = await until(async () => { const x = commandRow(await chat.evaluate(readCallRows)); return x && Math.abs(x.page - wide) <= 2 && rowRoomy(x) ? x : null; }, 3000, 100)
             || commandRow(await chat.evaluate(readCallRows).catch(() => null));
           console.log(`  note  command row behind the question, ${where}: ${JSON.stringify(row)}`);
-          check(rowRoomy(row), `${where}: the row of the command held back behind the question breaks no word of the command across lines, the command has the room its row leaves it, and it crosses neither Command nor the arrow`,
+          check(rowRoomy(row), `${where}: the row of the command whose approval is held back behind the question breaks no word of the command across lines, the command has the room its row leaves it, and it crosses neither Command nor the arrow`,
             row && { lines: row.lines, summary: row.summary, room: row.room, textWidth: row.textWidth, overlaps: row.overlaps });
           if (want === 262) {
             const pointed = await pointAtRow(chat, until, COMMAND);
