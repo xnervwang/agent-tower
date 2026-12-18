@@ -13565,6 +13565,11 @@
   let refocusTimer = 0;
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
+  /* When the message box last took the focus back here, for a Codex page's approvals (focusComingAsk); -Infinity again
+     once the focus leaves the box, which is then no longer where this page put it. Only the timer below knows that the
+     page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
+  let refocusedAt = -Infinity;
+  if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
   function noteAsks() {
     if (CS) CS.sync();
     const was = asksWaiting;
@@ -13579,14 +13584,17 @@
       refocusTimer = 0;
       if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
       input.focus();
+      refocusedAt = performance.now();
     }, 100);
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
      while the focus is in no field that takes typed text (codex-chrome.js askTakesFocus): not from the message box,
-     which stays under the card here. Once for each request, when its card can first take the focus, and not while the
-     page has not got the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is
-     looked for again a frame later, ASK_FOCUS_FRAMES times. */
+     which stays under the card here, unless this page put the focus back in the box once the request before was
+     answered and the box is still empty, nothing typed since, so that Enter allows one request after another as on
+     Codex's page. Once for each request, when its card can first take the focus, and not while the page has not got
+     the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is looked for again a
+     frame later, ASK_FOCUS_FRAMES times. */
   const ASK_FOCUS_FRAMES = 10;
   const askFocused = new WeakSet();
   function focusComingAsk(tries) {
@@ -13599,7 +13607,7 @@
     }
     askFocused.add(entry);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    if (window.CodexChrome.askTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
+    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
   }
 
   /* Whether the page's Find in session bar is open. */

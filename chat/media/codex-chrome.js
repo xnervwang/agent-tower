@@ -568,12 +568,14 @@
      Codex's approval takes it from the message box too, but it comes in the box's place and takes the box away, so the
      user sees that the box is gone; this page keeps the box under the card, and a user typing there would not see the
      focus go and would allow the command with the Enter that ends the line. So the focus in the message box, or in
-     another field (an input, a text box or an editable part), stays where it is. `active` is the focused element, `box`
-     the message box. */
+     another field (an input, a text box or an editable part), stays where it is; except in the empty message box when
+     the page put the focus there itself once the request before was answered and nothing was typed since (`putBack`),
+     so that Enter allows a run of requests one after another, as on Codex's page, where each takes the focus.
+     `active` is the focused element, `box` the message box. */
   const TYPED_FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
-  function askTakesFocus(active, box) {
+  function askTakesFocus(active, box, putBack = false) {
     if (!active) return true;
-    if (active === box) return false;
+    if (active === box) return putBack === true && !box.value;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
