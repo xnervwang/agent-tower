@@ -224,7 +224,7 @@ test('the host opens a shell call\'s command alone, in a tab labelled Command', 
     const id = chat.state.items.find((i) => i.kind === 'tool' && i.name === 'Bash').id;
     panel.fromPage({ type: 'openToolPart', itemId: id, part: 'command' });
     const doc = await opened;
-    assert.match(doc.uri.path, /^\/[a-z0-9]+\/Command $/, 'labelled Command alone, as the Claude Code panel\'s new look labels a folded command');
+    assert.match(doc.uri.path, /^\/[a-z0-9]+\/Command $/, 'labelled Command alone');
     assert.equal(doc.languageId, 'claude-wrapped-text', 'in Plain Text (wrapped)');
     assert.equal(vscode.rec.providers.get('agent-tower-content').provideTextDocumentContent(doc.uri), LONG, 'the command alone, not the call\'s input');
   } finally { chat.dispose(); }

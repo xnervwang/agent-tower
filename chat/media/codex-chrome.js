@@ -563,19 +563,26 @@
     if (started) return 'Ask for follow-up changes';
     return home ? 'Do anything' : 'Ask Codex anything. @ to use plugins or mention files';
   }
-  /* Whether a request that has just come in takes the focus on its first answer (Allow once), so that Enter allows
-     it: only from what takes no typed text, such as the page itself, the log or a button, or with nothing focused.
-     Codex's approval takes it from the message box too, but it comes in the box's place and takes the box away, so the
-     user sees that the box is gone; this page keeps the box under the card, and a user typing there would not see the
-     focus go and would allow the command with the Enter that ends the line. So the focus in the message box, or in
-     another field (an input, a text box or an editable part), stays where it is; except in the empty message box when
-     the page put the focus there itself once the request before was answered and nothing was typed since (`putBack`),
-     so that Enter allows a run of requests one after another, as on Codex's page, where each takes the focus.
-     `active` is the focused element, `box` the message box. */
+  /* Whether a question of Codex's that has just come in, or the suggestion of Approve for me, takes the focus on its
+     first answer, so that Enter answers with it: only from what takes no typed text, such as the page itself, the log
+     or a button, or with nothing focused. The focus in the message box, or in another field (an input, a text box or an
+     editable part), stays where it is; except in the empty message box when the page put the focus there itself once
+     the request before was answered and nothing was typed since (`putBack`). `active` is the focused element, `box`
+     the message box. */
   const TYPED_FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
   function askTakesFocus(active, box, putBack = false) {
     if (!active) return true;
     if (active === box) return putBack === true && !box.value;
+    return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
+  }
+  /* Whether an approval that has just come in takes the focus on its first answer, Allow once, so that Enter allows
+     it, as Codex's own page has its approval take it: from the message box too, whatever it holds, the words typed
+     there staying in it for after the approval, as Codex's page keeps them in its box; from what takes no typed text,
+     such as the page itself, the log or a button, or with nothing focused; not from another field the user may be
+     typing in (an input, a text box or an editable part, such as the Find in session bar's). `active` is the focused
+     element, `box` the message box. */
+  function approvalTakesFocus(active, box) {
+    if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
@@ -1793,6 +1800,47 @@
   }
 
   /* ---------- the page ---------- */
+
+  /*
+   * The keys of a dialog over a Codex page while it is open, as Codex's dialogs take them: the focus stays among its
+   * controls, Tab from the last going on to the first and Shift+Tab from the first back to the last, and Esc dismisses
+   * it wherever the focus is; a focus that comes to rest outside it some other way is brought back to the control
+   * that had it last. holdDialog(doc, box, { controls, dismiss }): `controls()` gives the dialog's controls in their
+   * order, `dismiss()` is run for Esc. Returns the function that lets the keys and the focus go, to run as it closes.
+   */
+  function holdDialog(doc, box, { controls, dismiss }) {
+    let last = null;
+    const usable = () => (typeof controls === 'function' ? controls() : []).filter((c) => c && !c.disabled && !c.hidden && c.isConnected !== false);
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof dismiss === 'function') dismiss();
+        return;
+      }
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+      const list = usable();
+      if (!list.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at = list.indexOf(doc.activeElement);
+      const next = at < 0 ? (e.shiftKey ? list.length - 1 : 0) : (at + (e.shiftKey ? list.length - 1 : 1)) % list.length;
+      list[next].focus();
+    };
+    const onIn = (e) => {
+      const t = e && e.target;
+      if (t && box.contains(t)) { last = t; return; }
+      const back = last && box.contains(last) && usable().includes(last) ? last : usable()[0];
+      if (back) back.focus();
+    };
+    doc.addEventListener('keydown', onKey, true);
+    doc.addEventListener('focusin', onIn, true);
+    return () => {
+      if (typeof doc.removeEventListener !== 'function') return;
+      doc.removeEventListener('keydown', onKey, true);
+      doc.removeEventListener('focusin', onIn, true);
+    };
+  }
 
   function create(deps) {
     const { api, el, icon } = deps;
@@ -3195,6 +3243,7 @@
      * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
+     * While it is open Tab and Shift+Tab go round Learn more, Cancel and Confirm (holdDialog).
      */
     let fullAccess = null;
     function askFullAccess(m) {
@@ -3244,10 +3293,12 @@
       foot.append(cancel, ok);
       d.append(foot);
       cover.append(d);
+      let release = null;
       const handle = {
         close(yes) {
           if (fullAccess !== handle) return;
           fullAccess = null;
+          if (release) release();
           cover.remove();
           api.postMessage({ type: 'fullAccessAnswer', id, ok: yes === true });
           if (fromBox && from.isConnected) from.focus();
@@ -3258,10 +3309,10 @@
       cancel.addEventListener('click', () => handle.close(false));
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
-      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handle.close(false); } });
       document.body.append(cover);
-      /* As in Codex, Learn more has the focus when the dialog opens. */
+      /* As in Codex, Learn more has the focus when the dialog opens, and the focus stays in the dialog until it closes. */
       learn.focus();
+      release = holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
     /* The page's content security policy lets it fetch nothing, so the data: URL is decoded here. */
     function addImage(img) {
@@ -3454,11 +3505,11 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
-    FOCUS_KEYS, keyboardFocus, create };
+    FOCUS_KEYS, keyboardFocus, holdDialog, create };
 }));

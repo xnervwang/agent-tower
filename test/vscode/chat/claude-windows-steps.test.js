@@ -16,6 +16,11 @@
  *                            setting back
  *   the time line's dots     claude-call-cost narrows the Edit's time line a pixel at a time, so that a line beginning
  *                            with a "·" is found whatever widths the machine's fonts give
+ *   the time line's wrap     claude-call-cost asks the Edit's time line to wrap only at a width where it is wider on one
+ *                            line than its row, which on Windows, whose monospace font is narrower, 393px is not, and
+ *                            asks that it wraps at one of the widths at least
+ *   the selection's path     claude-sent-selection-eye looks for the file's path in the text that went for a selection
+ *                            as VS Code has it, with a lower-case drive letter on Windows, not as the run gave the folder
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -70,4 +75,27 @@ test("the Edit's time line is narrowed a pixel at a time and each dot is found o
   assert.match(src, /for \(let w = full; w >= least; w--\) \{\n\s*meta\.style\.width = `\$\{w\}px`;/);
   assert.match(src, /meta\.style\.width = was;\n\s*return \{ full, least, dots, starts \};/, 'the line is put back as it was');
   assert.match(src, /const across = await c\.f\.evaluate\(dotsAcross, \['Edit', editName\]\);\n\s*check\(!!across && across\.full > across\.least && !across\.dots\.length && !across\.starts\.length,/);
+});
+
+test("the Edit's time line is asked to wrap only where it is wider on one line than its row, and to wrap at one width at least", () => {
+  const CC = require('./lib/claude-call-cost');
+  /* A line narrower than its row, one within half a pixel of it, and one wider. */
+  assert.equal(CC.mustWrap({ oneLine: 312.4, room: 318.6 }), false, 'a line narrower than its row stays on one line');
+  assert.equal(CC.mustWrap({ oneLine: 312.4, room: 312.2 }), false, 'within half a pixel of the row it is taken to fit');
+  assert.equal(CC.mustWrap({ oneLine: 340.1, room: 271.6 }), true, 'a line wider than its row must wrap');
+  assert.equal(CC.mustWrap(null), false);
+  const src = read('claude-call-cost.js');
+  assert.match(src, /meta\.style\.width = '10000px';\n\s*const oneLine = stamp \? r2\(stamp\.getBoundingClientRect\(\)\.width\) : 0;\n\s*meta\.style\.width = was;/,
+    'the one-line width is read with the row made wide enough for the line, and the row put back');
+  assert.match(src, /check\(!!v && \(wraps \? lines\.length >= 2 : lines\.length === 1\),/, 'the wrap check follows mustWrap, not the width alone');
+  assert.match(src, /check\(wrapped\.length > 0, /, 'the line has to wrap at one of the widths at least');
+  assert.doesNotMatch(src, /check\(!!v && lines\.length >= 2,/, 'no width is taken to wrap the line whatever the fonts');
+});
+
+test('the text that went for a selection is looked for with the file\'s path as VS Code has it', () => {
+  const src = read('claude-sent-selection-eye.js');
+  assert.match(src, /const sentPath = await call\('return vscode\.Uri\.file\(arg\)\.fsPath;', file\)/);
+  assert.match(src, /const editorSaid = `The user selected the lines \$\{EDITOR_LINE \+ 1\} to \$\{EDITOR_LINE \+ 1\} from \$\{sentPath\}:/);
+  assert.match(src, /const addedSaid = `\$\{sentPath\}:\$\{ADDED_LINE \+ 1\}:/);
+  assert.doesNotMatch(src, /Said = `[^`]*\$\{file\}/, 'neither text is looked for with the path the run gave');
 });

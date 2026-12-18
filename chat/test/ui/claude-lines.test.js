@@ -164,7 +164,7 @@ test("a Claude Code question is Claude Code's card: above the message box while 
   assert.match(PAGE, /put\(entry\.hint, 'Esc to cancel'\);/);
   assert.match(PAGE, /if \(cc\) label\.append\(el\('span', 'q-num', String\(n \+ 1\)\)\);/, 'its answers are numbered');
   assert.match(PAGE, /other\.placeholder = 'Other';/, 'its own answer is the last numbered row');
-  assert.match(PAGE, /if \(resetDock\) resetDock\.before\(m\.items\);/, 'a reset takes it away with the log (reset-dock.js)');
+  assert.match(PAGE, /if \(resetDock\) resetDock\.before\(m\.items\);/, 'a reset takes the docked card away with the log (reset-dock.js)');
   assert.match(CSS, /\.question\.cc-ask\.docked \{/);
   assert.match(CSS, /\.question\.cc-ask\.q-folded > :not\(\.q-card-head\) \{\n\s*display: none;/);
 });

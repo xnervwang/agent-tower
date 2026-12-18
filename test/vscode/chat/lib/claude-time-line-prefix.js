@@ -6,7 +6,7 @@
 /*
  * What comes first on a Claude Code reply's first line, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-time-line-prefix.js; chat/media/chat.css and
- * claude-time-line.css): the reply's words, its time line under them on the line of its Copy and Bookmark (chat.js
+ * claude-time-line.css): the reply's words, and its time line under them, level with its Copy and Bookmark (chat.js
  * puts the line after the words), in Dark 2026 and Light 2026:
  *   a reply that starts with a heading
  *                        the heading's first letter at the column's edge, with nothing before it on its line; the time
@@ -25,10 +25,10 @@ const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
 
-/* The page's theme and, for the last reply: its first block's tag, the time line's words, its box's top and foot and
-   the right edge of the line it is on, the reply's right edge, the first block's first letter and first word's width,
-   the lines of the first block (each one's top, left and right), the box of the reply's words, and the colours of the
-   time, of the first block and of the reading ink. */
+/* The page's theme and, for the last reply: its first block's tag; the time line's words, the top and foot of its box
+   and the right edge of the line it is on; the reply's right edge; where the first block's first letter is and how
+   wide its first word is; the lines of the first block (each one's top, left and right); the box of the reply's words;
+   and the colours of the time, of the first block and of the reading ink. */
 function readPrefix() {
   const cls = document.body.classList;
   const theme = cls.contains('vscode-light') ? 'light' : 'dark';
@@ -109,8 +109,7 @@ async function run(t) {
     const ended = await c.ended(PREFIX.headingLast);
     check(!!ended, `the turn ends with "${PREFIX.headingLast}"`, ended || await c.state().catch(() => null));
 
-    // TP1. A reply that starts with a heading: the heading first, at the edge; the time line under the words, in the
-    // reading ink.
+    // TP1. A reply that starts with a heading.
     for (const [name, tag] of THEMES) {
       await setting('workbench.colorTheme', name);
       const got = await settled(tag, 'h1');
@@ -126,8 +125,7 @@ async function run(t) {
       else await shot('claude-time-line-prefix-02-heading-light', opts);
     }
 
-    // TP2. Narrow enough that the heading wraps: each of its lines from the edge, the time line still under the words
-    // and inside the row.
+    // TP2. The reply narrow enough that its heading wraps.
     await setting('workbench.colorTheme', THEMES[0][0]);
     const wide = await settled('dark', 'h1');
     const px = wide.word && wide.lines.length ? Math.max(Math.ceil(wide.word) + 4, Math.ceil((wide.lines[0].right - wide.md.left) * 0.6)) : 0;

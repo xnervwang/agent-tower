@@ -124,7 +124,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq(at('Question 3') >= 0 && at('Question 3') < c && c < at('Question 4'), true,
         `in one ${said} the compaction sits between turns 3 and 4`);
       eq([evs[c - 1] && evs[c - 1].type, evs[c + 1] && evs[c + 1].type], ['turnEnd', 'turnStart'],
-        `in one ${said} the compaction falls outside any turn, so its line is drawn between turns`);
+        `in one ${said} the compaction falls outside any turn, so the chat page draws its line between turns`);
     }
   });
   await section('over 5 MiB, with a compaction', async () => {

@@ -12,7 +12,7 @@
  * the window load the plugin again by itself: nothing asks to trust its hooks then, in a dialog or a notification, nor
  * once a new Codex conversation opens, nor once the first one, its tab closed, is opened again by its id. A message sent
  * to the conversation as the window sends one (api.test.send) goes in and is answered at once, while over the message
- * box the page asks "Trust the work plan hooks in Codex?" with how many hooks wait, Show the hooks, Not now and Trust
+ * box the page asks "Trust work plan hooks?" with how many hooks wait, Show the hooks, Not now and Trust
  * them, taking no focus. Trust them puts the card away and trusts the hooks, and Review hooks goes. The channel and the
  * token mode go back to their defaults afterwards. On a machine with no Python 3 the Install command first asks to
  * download one, and without it the plugin goes into Codex with no hooks, so nothing waits for trust: the step says so
@@ -20,6 +20,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { widthTo } = require('./editor-room');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -27,7 +28,11 @@ const PLUGINS = path.join(ROOT, 'test', 'fake-codex', 'plugin.js');
 const INSTALL = 'agentTower.chat.installCodexWorkPlanPlugin';
 const NEW = 'agentTower.chat.newCodexConversation';
 const QUESTION = 'Trust the work plan hooks in Codex?';
+/* The page's card asks it without "in Codex" (src/host/codex-work-plan.js ASK_TITLE). */
+const CARD_TITLE = 'Trust work plan hooks?';
 const WORDS = 'Reply with only the word trusted.';
+/* As wide as a narrow tab or the side bar, where the card's question takes one line and its words five at most. */
+const NARROW = 300;
 /* The page's first message, and the words of the stand-in's answer to every message (test/fake-codex-app-server.js
    runTurn). */
 const FIRST = 'hello';
@@ -102,7 +107,29 @@ async function installAsk(page, until, call) {
 const noPythonNote = (step) => console.log(`  note  ${step}: this machine has no Python 3, so the work plan plugin goes into Codex without its hooks and none `
   + 'waits for trust; the rest of the step is not run here');
 /* How many hooks the card's words say wait for trust, or 0. */
-const countIn = (words) => { const m = /\b(\d+|One) work plan hooks? needs? your trust/.exec(words || ''); return !m ? 0 : m[1] === 'One' ? 1 : Number(m[1]); };
+/* In the page: its width, and the lines the card's question and its words take, a line being each run of the text's
+   boxes that start within 4px of each other from the top; Show the hooks, a button, is one box. */
+function readCardLines() {
+  const card = document.querySelector('.cx-trust-ask');
+  if (!card) return null;
+  const lines = (n) => {
+    if (!n) return 0;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    const tops = [...r.getClientRects()].filter((b) => b.width > 0).map((b) => b.top).sort((a, b) => a - b);
+    let count = 0, last = -Infinity;
+    for (const top of tops) if (top - last > 4) { count++; last = top; }
+    return count;
+  };
+  const show = card.querySelector('.cx-trust-ask-show');
+  const desc = card.querySelector('.cx-trust-ask-desc');
+  return { page: innerWidth, title: lines(card.querySelector('.cx-trust-ask-title')), words: lines(desc),
+    showLast: !!show && !!desc && Math.abs(show.getBoundingClientRect().bottom - desc.getBoundingClientRect().bottom) <= 4,
+    height: Math.round(card.getBoundingClientRect().height), wordsWidth: desc ? Math.round(desc.getBoundingClientRect().width) : 0 };
+}
+/* How many hooks the dialog's words ("N work plan hooks need your trust") or the card's ("Codex skips N work plan hooks
+   until you trust them") count. */
+const countIn = (words) => { const m = /\b(\d+|One|one) work plan hooks?(?: needs? your trust| until you trust)/.exec(words || ''); return !m ? 0 : /^one$/i.test(m[1]) ? 1 : Number(m[1]); };
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, out } */
 async function run(t) {
@@ -189,8 +216,8 @@ async function run(t) {
     const asked = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.card && r.card.shown ? r : null; }, 20000);
     if (!check(!!asked, 'the message has the page ask to trust the hooks over its message box', await chat.evaluate(readPage, REPLY))) return;
     const n = countIn(asked.card.desc);
-    check(asked.card.title === QUESTION && n > 0 && asked.card.role === 'status' && asked.card.above && !asked.card.focused
-      && asked.card.desc.endsWith('Trusted hooks run outside Codex\'s sandbox, from your next message. Show the hooks')
+    check(asked.card.title === CARD_TITLE && n > 0 && asked.card.role === 'status' && asked.card.above && !asked.card.focused
+      && asked.card.desc.endsWith('Trusted hooks run outside its sandbox, from your next message. Show the hooks')
       && JSON.stringify([asked.card.show, asked.card.later, asked.card.trust]) === JSON.stringify([{ text: 'Show the hooks', disabled: false },
         { text: 'Not now', disabled: false }, { text: 'Trust them', disabled: false }]),
     'the card names the question and how many hooks wait, over the box, with Show the hooks, Not now and Trust them, and takes no focus', asked.card);
@@ -203,7 +230,18 @@ async function run(t) {
     check(shield === `Review hooks · ${n} ${n === 1 ? 'needs' : 'need'} approval`, 'and Review hooks by the box counts the same hooks', { shield, card: n });
     await clear();
     await shot('cxta1-trust-ask', { features: ['codex trust ask'], part: EDITOR,
-      expect: `A Codex conversation, with no dialog over the window: its log holds the user's messages "${FIRST}" and "${WORDS}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card as wide as the box with a yellow shield at its left, "${QUESTION}" in bold, and under it in grey "${n} work plan hooks need your trust. Codex skips them until you trust them. Trusted hooks run outside Codex's sandbox, from your next message." ending in an underlined link "Show the hooks"; at its right two round buttons, "Not now" and "Trust them" filled in the theme's button colour. The shield button among the message box's buttons has its small yellow dot. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
+      expect: `A Codex conversation, with no dialog over the window: its log holds the user's messages "${FIRST}" and "${WORDS}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card as wide as the box with a yellow shield at its left, "${CARD_TITLE}" in bold, and under it in grey "Codex skips ${n} work plan hooks until you trust them. Trusted hooks run outside its sandbox, from your next message." ending in an underlined link "Show the hooks"; at its right two round buttons, "Not now" and "Trust them" filled in the theme's button colour. The shield button among the message box's buttons has its small yellow dot. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
+
+    /* In a page about 300 pixels wide the card's question takes one line and its words five at most, Show the hooks at
+       the end of the last: the card leaves the log the room over the box it can (src/host/codex-work-plan.js ASK_TITLE). */
+    const narrow = await widthTo({ page, call, until }, chat, NARROW, { most: 0.85, least: 0.08, tries: 6, hit: (w, px) => Math.abs(w - px) <= 8 });
+    const tight = await chat.evaluate(readCardLines);
+    check(Math.abs(narrow.width - NARROW) <= 8 && !!tight && tight.title === 1 && tight.words >= 1 && tight.words <= 5 && tight.showLast,
+      `in a page about ${NARROW} pixels wide the card's question takes one line and its words five at most`, { narrow, lines: tight });
+    await clear();
+    await shot('cxta1-trust-ask-narrow', { features: ['codex trust ask'], part: EDITOR,
+      expect: `A Codex conversation about ${NARROW} pixels wide at the left of the editor area. Over the message box the card with the yellow shield: "${CARD_TITLE}" in bold on one line, then its grey words on five lines at most, the last ending in the underlined "Show the hooks", and under them "Not now" and "Trust them" side by side across the card.` });
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 
     await chat.click('.cx-trust-ask-trust');
     const trusted = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return !r.card ? r : null; }, 30000);
@@ -214,6 +252,7 @@ async function run(t) {
     await shot('cxta2-trusted', { features: ['codex trust ask'], part: EDITOR,
       expect: `The same Codex conversation with nothing over the message box: no card asking to trust the hooks, the "Work locally" row right on the box, and no shield button among the box's buttons. The log as before, "${WORDS}" answered "${REPLY}".` });
   } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (await dialogOf(page)) await press(page, 'Cancel');
     await setting('agentTower.tokenMode', null).catch(() => {});
     await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
@@ -221,4 +260,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION };
+module.exports = { run, readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION, CARD_TITLE };

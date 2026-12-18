@@ -184,7 +184,7 @@ async function run(t) {
       check(!!back && !back.menu, 'Esc on the first step closes the dialog and returns the focus to the message box', back || await read());
     }
 
-    /* A program that lists no /output-style: the panel offers Output styles all the same. */
+    /* A program that lists no /output-style. */
     await k.close(id);
     id = '';
     const unlisted = path.join(root, 'claude-output-style-unlisted.jsonl');
@@ -199,7 +199,7 @@ async function run(t) {
         await g.press('#input', 'Enter');
         const shown = await until(async () => { const z = await g.evaluate(readStyles); return z.menu && z.rows && z.rows.length === 4 ? z : null; }, 15000, 200);
         check(!!shown && !shown.dialog && shown.focused && shown.rows.map((r) => r.name).join('|') === 'Default|Explanatory|Learning|Build a custom style',
-          'Enter opens the Output styles menu with the program\'s styles, the keyboard still in the box', shown || await g.evaluate(readStyles));
+          'Enter opens the Output styles menu with the program\'s styles, the focus still in the box', shown || await g.evaluate(readStyles));
         const box = await g.evaluate(() => document.getElementById('input').value);
         check(!sentIn(unlisted).length && box === '', 'nothing is sent to the program, and the box is left as it was before the slash', { sent: sentIn(unlisted), box });
         await page.keyboard.press('Escape');

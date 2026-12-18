@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * A subagent whose Agent call the user declined, on a Claude Code page, as the Claude Code panel counts it: declined,
- * not failed. For test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/
+ * On a Claude Code page, a subagent whose Agent call the user declined counts as declined, not failed, as in the Claude
+ * Code panel. For test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/
  * claude-agent-declined.js, on the background profile of lib/t7-bg-kit.js, with its transcript), in a dark theme:
  *   - while the conversation runs, a turn with one Agent call that failed of itself and one the user declined: the
- *     pill under the box says "1 agent failed", not "2 agents failed"; the failed call's row says Failed at its right;
- *     the declined call's row says Declined and nothing else there, not Declined and Failed side by side, and opened
- *     it shows no box of a subagent and no icon for its transcript, since it has none; a third call the user stopped
- *     says Interrupted and nothing else beside it, the icon for its transcript at the row's right after the word; the
- *     agent map lists the declined and the stopped ones as stopped, not failed;
+ *     pill under the box says "1 agent failed"; the failed call's row says Failed at its right; the declined call's
+ *     row says Declined and nothing else there, and opened it shows no box of a subagent and no icon for its
+ *     transcript, since it has none; a third call the user stopped says Interrupted and nothing else beside it, the
+ *     icon for its transcript at the row's right after the word; the agent map lists the declined and the stopped ones
+ *     as stopped, not failed;
  *   - once its tab is closed and opened again, the page drawn from the transcript says the same.
  * The channel setting and the tab are put back as they were.
  */
@@ -32,7 +32,7 @@ function read() {
     const head = r.querySelector(':scope > .tool-head');
     const end = head ? head.querySelector('.agent-end') : null;
     const state = head ? head.querySelector(':scope > .tool-state') : null;
-    /* The words at the head's right: its state, then what the subagent's line adds, as each shows. */
+    /* The words shown at the head's right: its state, then what the subagent's line adds. */
     const words = [state, end].filter((n) => shown(n) && text(n)).map(text);
     const fits = [state, end].filter((n) => shown(n) && text(n)).every((n) => n.scrollWidth <= n.clientWidth + 1);
     const icon = head ? head.querySelector('.agent-report') : null;
@@ -40,7 +40,7 @@ function read() {
     const left = (n) => (n ? n.getBoundingClientRect().left : 0);
     /* The icon, where it shows: at the head's right, after the words (within the 4px it reaches past them). */
     const iconAtEnd = !shown(icon) || ([state, end].filter((n) => shown(n) && text(n)).every((n) => left(icon) >= right(n) - 0.5) && right(head) - right(icon) <= 8);
-    /* The head's parts in order, with where each starts and how wide it is, for a failure's report. */
+    /* The head's parts in order, each with its left edge and width, for the report when a check fails. */
     const parts = head ? [...head.children].map((n) => `${n.className || n.tagName}${shown(n) ? `@${Math.round(left(n))}+${Math.round(n.getBoundingClientRect().width)}` : ' (hidden)'}`) : [];
     return { title: text(r.querySelector('.tool-summary')), words, fits, open: r.classList.contains('open'), box: shown(r.querySelector(':scope > .child')),
       icon: shown(icon), iconAtEnd, parts };
@@ -63,7 +63,7 @@ async function run(t) {
   const now = () => c.f.evaluate(read);
   const when = (ok, ms = 20000) => until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const rowOf = (r, d) => (r ? r.rows.find((x) => x.title.includes(d.description)) || null : null);
-  /* The page says each call ended as it should: the pill, both rows, the declined row opened, and the map. */
+  /* The checks of the turn's end, run on the live page and again on the page drawn from the transcript. */
   const checks = async (tag) => {
     const r = await when((x) => x.status === 'idle' && x.log.includes(RUN.closing) && x.shown && !!rowOf(x, RUN.declined) && !!rowOf(x, RUN.failing) && !!rowOf(x, RUN.stopping), 60000);
     if (!check(!!r, `${tag}: the turn ends with its three Agent calls drawn and the pill under the box`, r || await now())) return false;
@@ -76,7 +76,6 @@ async function run(t) {
     const stopped = rowOf(r, RUN.stopping);
     check(JSON.stringify(stopped.words) === JSON.stringify(['Interrupted']) && stopped.fits && stopped.iconAtEnd,
       `${tag}: the stopped call's row says Interrupted and nothing else at its right, its icon after the word at the row's right`, stopped);
-    /* Opened, the declined row shows no box of a subagent that never ran. */
     await c.f.evaluate((d) => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].find((x) => x.textContent.includes(d)); if (r && !r.classList.contains('open')) r.querySelector('.tool-summary').click(); }, RUN.declined.description);
     const opened = await when((x) => { const d = rowOf(x, RUN.declined); return !!d && d.open; }, 3000) || await now();
     const d2 = rowOf(opened, RUN.declined);
@@ -100,7 +99,6 @@ async function run(t) {
       await shot('claude-agent-declined-01-live', { features: ['claude-agent-declined'], part: kit.EDITOR,
         expect: `A Claude Code chat tab in a dark theme after a turn with two Agent calls: a row "Agent ${RUN.failing.description}" with a red "Failed" pill at its right and its prompt and "${RUN.failed}" under it, then a row "Agent ${RUN.declined.description}" with a grey "Declined" pill at its right and nothing else beside it, then a row "Agent ${RUN.stopping.description}" with "Interrupted" and a small page icon at its right, then the reply "${RUN.closing}". Under the message box a pill with a red dot that says "1 agent failed". Not: "2 agents failed" or "3 agents failed", a "Failed" or "Stopped" pill next to "Declined" or "Interrupted", a "Failed" squeezed to one letter, a box with a dot and "Stopped" under the declined row, a page icon right after a title.` });
     }
-    // The tab closed and opened again: the page is drawn from the transcript.
     const uri = await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); return x ? x.input.uri.toString() : "";', c.id);
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', c.id).catch(() => false);
     await until(async () => ((await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);', c.id)) ? null : true), 15000, 300);

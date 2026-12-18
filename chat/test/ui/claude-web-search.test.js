@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * Tests for a Claude Code WebSearch call's row as the Claude Code panel's new look draws it: the engine gives the pages
- * the call found from the program's account of it (src/engines/claude/web-search-hits.js, through search-count.js),
- * whose count at the row's right folds their list under the row, the sites they are on under the row while it is
- * folded (media/claude-search-count.js); a call that lists no page shows what it gave the model in its box from the
- * start, without the search's own first line or its reminder to the model, and without its input
- * (media/claude-web-search.js); the sites a search keeps to or keeps off are a line under the row; chat.js wires them.
+ * Tests for a Claude Code WebSearch call's row as the panel's new look draws it: the engine gives the pages the call
+ * found from the program's account of it, its tool result rather than the Links line in the text
+ * (src/engines/claude/web-search-hits.js, through search-count.js). The count at the row's right opens and folds their
+ * list, and while the row is folded the sites they are on show under it (media/claude-search-count.js). A call that
+ * lists no page shows what it gave the model in the row's output box from the start, without the search's own first
+ * line or its reminder to the model, and the row hides its input box (media/claude-web-search.js). A search's allowed
+ * and blocked sites are a line under the row; chat.js wires them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -49,17 +50,17 @@ const account = (results) => ({ query: QUERY, results, durationSeconds: 1.4 });
 const ACCOUNT = account([{ tool_use_id: 'srvtoolu_01', content: PAGES.slice(0, 4) }, { tool_use_id: 'srvtoolu_02', content: PAGES.slice(4) }, 'Rounding there is half-even.']);
 const HITS = PAGES.map((p) => ({ title: p.title, url: p.url }));
 
-test('the engine gives the pages a search found, with their count, from the program\'s account of the call', () => {
+test('the engine lists the pages a search found, with their count, from the program\'s account of the call', () => {
   assert.deepEqual(searchCountOf('WebSearch', TEXT, ACCOUNT, false), { words: '6 results', opens: false, hits: HITS }, 'every search the call ran, in order');
   assert.deepEqual(searchCountOf('WebSearch', TEXT, account([{ tool_use_id: 's', content: PAGES.slice(1, 2) }]), false),
     { words: '1 result', opens: false, hits: HITS.slice(1, 2) }, 'one page');
   assert.equal(searchCountOf('WebSearch', TEXT, account([]), false), null, 'an account with no page lists none, though the text has a Links line');
-  assert.equal(searchCountOf('WebSearch', TEXT, account(['Web search error: unavailable']), false), null, 'nor one whose search failed');
+  assert.equal(searchCountOf('WebSearch', TEXT, account(['Web search error: unavailable']), false), null, 'not one whose search failed');
   assert.equal(searchCountOf('WebSearch', TEXT, account([{ content: PAGES }, 'Web search error: too_many_requests']), false), null);
   assert.equal(searchCountOf('WebSearch', TEXT, null, false), null, 'no account');
   assert.equal(searchCountOf('WebSearch', 'Web search failed', ACCOUNT, true), null, 'a failed call');
   assert.deepEqual(searchCountOf('WebSearch', TEXT, account([{ content: [{ title: 1, url: 'https://a.example' }, { title: 'kept', url: 'https://b.example' }, null] }]), false).hits,
-    [{ title: 'kept', url: 'https://b.example' }], 'a page without a title and an address of words is no page');
+    [{ title: 'kept', url: 'https://b.example' }], 'an entry whose title or address is not text is dropped');
   const many = Array.from({ length: HITS_MOST + 5 }, (_, i) => ({ title: `t${i}`, url: `https://p${i}.example` }));
   assert.equal(searchCountOf('WebSearch', TEXT, account([{ content: many }]), false).hits.length, HITS_MOST, 'at most HITS_MOST pages');
   const long = searchCountOf('WebSearch', TEXT, account([{ content: [{ title: 'x'.repeat(TEXT_MOST + 9), url: `https://a.example/${'y'.repeat(TEXT_MOST)}` }] }]), false).hits[0];
@@ -74,7 +75,7 @@ const rowsOf = (evs) => {
   return s.items.filter((i) => i.kind === 'tool' && i.name === 'WebSearch');
 };
 
-test('while the conversation runs, the pages reach the row, whose count then folds their list', () => {
+test('while the conversation runs, the row gets the pages, and its count folds their list', () => {
   const m = M.createMapper({ now: () => T, jobs: null, durable: () => [] });
   m.startTurn('turn-1');
   const evs = [{ type: 'turnStart', turnId: 'turn-1', at: T }];
@@ -87,8 +88,8 @@ test('while the conversation runs, the pages reach the row, whose count then fol
   assert.deepEqual(end, { words: '6 results', opens: false, hits: HITS });
   assert.equal(SCT.folds(end), true);
   assert.deepEqual(SCT.foldOf(end), { name: '6 results' }, 'the button is named by its words alone');
-  assert.equal(SCT.endOf({ ...row, display: { search: { words: '6 results', opens: false, hits: [{ title: 'x', url: 7 }] } } }), null, 'pages that are not the engine\'s are none');
-  assert.equal(SCT.endOf({ ...row, state: 'running' }), null, 'nor before the call ends');
+  assert.equal(SCT.endOf({ ...row, display: { search: { words: '6 results', opens: false, hits: [{ title: 'x', url: 7 }] } } }), null, 'pages not in the engine\'s shape are not listed');
+  assert.equal(SCT.endOf({ ...row, state: 'running' }), null, 'not before the call ends');
   assert.equal(SCT.endOf({ ...row, name: 'WebFetch' }), null, 'only a WebSearch lists pages');
 });
 
@@ -114,12 +115,12 @@ test('a conversation opened again reads the same pages from its transcript', asy
   }
 });
 
-test('the sites under a folded row: the first three the pages are on, without www., that are names of sites', () => {
+test('the sites under a folded row: the first three, without www.', () => {
   assert.deepEqual(SCT.sitesOf(HITS), ['ledger.example', 'docs.example.org', 'notes.example.net'], 'ledger.example once, though two pages are on it');
   assert.deepEqual(SCT.sitesOf([{ title: '', url: 'http://localhost:8080/x' }, { title: '', url: 'ftp://files.example/a' }, { title: '', url: 'https://a.example' }]), ['a.example'],
     'not a server without a dot in its name, nor an address that is not the web\'s');
   assert.equal(SCT.hostOf('https://www.ledger.example:8443/p'), 'ledger.example:8443');
-  assert.equal(SCT.hostOf('not an address'), 'not an address', 'what is not an address is its own name');
+  assert.equal(SCT.hostOf('not an address'), 'not an address', 'text that is not an address comes back as it is');
 });
 
 /* A row's parts as chat.js makes them for paintList: its OUT box, the box's text and the foot with Open in editor. */
@@ -146,7 +147,7 @@ function rowParts() {
 }
 const shown = (pre) => pre.querySelectorAll('.search-hit').filter((r) => !r.closest('[hidden]'));
 
-test('the list shows a row for each page: its title, a link to it, and the site it is on; four of them over "N more results"', () => {
+test('the list shows a row for each page: its title, a link to it, and the site it is on; the first four rows over "N more results"', () => {
   const { doc, entry } = rowParts();
   const posted = [];
   SCT.paintList(entry, { words: '6 results', opens: false, hits: HITS }, { openFile: () => posted.push(['file']), openResult: () => posted.push(['result']) });
@@ -169,51 +170,51 @@ test('the list shows a row for each page: its title, a link to it, and the site 
   entry.searchMore.click();
   assert.equal(shown(entry.outPre).length, 4);
   rows[0].querySelector('.search-host').dispatchEvent(doc.event('click', { detail: 1 }));
-  assert.deepEqual(posted.shift(), ['result'], 'a click on the list but on a link opens the whole result');
+  assert.deepEqual(posted.shift(), ['result'], 'a click anywhere on the list except a link opens the call\'s whole output');
   title.dispatchEvent(doc.event('click', { detail: 1 }));
-  assert.equal(posted.length, 0, 'a page\'s link is the page\'s to open');
+  assert.equal(posted.length, 0, 'a click on a page\'s link is left to the link');
   assert.equal(entry.outOpen.hidden, false, 'Open in editor shows under the list');
   SCT.clearList(entry);
   assert.equal(entry.outPre.textContent, TEXT, 'the output chat.js wrote is back');
   SCT.paintList(entry, { words: '5 results', opens: false, hits: HITS.slice(0, 5) }, {});
   assert.equal(shown(entry.outPre).length, 4);
-  assert.equal(entry.searchMore.textContent, '1 more result', 'five pages fold one');
+  assert.equal(entry.searchMore.textContent, '1 more result', 'with five pages one is folded');
   SCT.paintList(entry, { words: '4 results', opens: false, hits: HITS.slice(0, 4) }, {});
   assert.equal(shown(entry.outPre).length, 4);
-  assert.equal(entry.searchMore.hidden, true, 'four pages fold none');
+  assert.equal(entry.searchMore.hidden, true, 'with four pages none is folded');
   const odd = SCT.paintList(entry, { words: '1 result', opens: false, hits: [{ title: 'Odd', url: 'javascript:alert(1)' }] }, {});
   assert.equal(odd, undefined);
-  assert.equal(entry.outPre.querySelector('.search-title').tagName, 'SPAN', 'an address that is not the web\'s is no link');
+  assert.equal(entry.outPre.querySelector('.search-title').tagName, 'SPAN', 'an address outside the web, such as javascript:, is not a link');
   const files = { words: '2 files', opens: false, list: { folder: '/w', files: ['a.py', 'b.py'] } };
   SCT.paintList(entry, files, {});
   assert.equal(entry.outPre.querySelectorAll('.search-hit').length, 0, 'a list of files after a list of pages');
   assert.equal(entry.outPre.querySelectorAll('.search-file').length, 2);
 });
 
-test('what a search that lists no page gave the model, without its first line, its reminder or its empty lines', () => {
+test('the text a search that lists no page shows in its box', () => {
   const said = 'Links: [{"title":"A","url":"https://a.example"}]\n\n\nRounding there is half-even.';
   const reminder = 'REMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks.';
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n\n${said}\n\n${reminder}`, QUERY),
     'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
   assert.equal(WS.bodyText(`Results for "${QUERY}":\n${said}`, QUERY, QUERY), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.',
-    'a first line of other words that ends soon after the query, where that query is the one the call ran');
+    'a first line in other words that ends soon after the query');
   assert.equal(WS.bodyText(`${'w'.repeat(70)} ${QUERY} ${'w'.repeat(70)}\n${said}`, QUERY, QUERY), '', 'not a first line that runs on far past it');
-  assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'nor a query after the first line');
-  assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'nor a text in angle brackets but for the program\'s own first line');
+  assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'not a query after the first line');
+  assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'not a text in angle brackets but for the program\'s own first line');
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n${reminder}`, QUERY), '', 'nothing left but the reminder');
   assert.equal(WS.queryOf(JSON.stringify({ query: QUERY })), QUERY);
   assert.equal(WS.queryOf('not json'), '');
   const item = { kind: 'tool', name: 'WebSearch', state: 'done', input: JSON.stringify({ query: QUERY }) };
   assert.equal(WS.shownText(item, `Web search results for query: "${QUERY}"\n\n${said}`), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
-  assert.equal(WS.shownText(item, 'A text of its own'), 'A text of its own', 'a text it cannot read is shown as it is');
+  assert.equal(WS.shownText(item, 'A text of its own'), 'A text of its own', 'a text shownText cannot read is shown unchanged');
   assert.equal(WS.shownText({ ...item, state: 'error', failed: true }, `Web search results for query: "${QUERY}"\nWeb search failed`), 'Web search failed',
-    'one that failed in the program\'s words too');
+    'one marked failed on the program\'s own error line too');
   assert.equal(WS.shownText({ ...item, state: 'error' }, `Web search results for query: "${QUERY}"\nWeb search failed`), `Web search results for query: "${QUERY}"\nWeb search failed`,
-    'not one the program marked an error, shown as it is');
+    'not one the program marked an error: its text as it is');
   assert.equal(WS.shownText({ ...item, name: 'WebFetch' }, `Web search results for query: "${QUERY}"\nx`), `Web search results for query: "${QUERY}"\nx`, 'only a WebSearch');
 });
 
-test('the sites a search keeps to or keeps off, in the words of the look the page has', () => {
+test('the line of a search\'s allowed and blocked sites, in the new look\'s words or the old one\'s', () => {
   const input = JSON.stringify({ query: QUERY, allowed_domains: ['ledger.example', 'docs.example.org'], blocked_domains: 'spam.example' });
   assert.equal(WS.limitsOf(input, true), 'Only on ledger.example, docs.example.org \u00b7 Not on spam.example');
   assert.equal(WS.limitsOf(input, false), 'Allowed: ledger.example, docs.example.org \u00b7 Blocked: spam.example');
@@ -222,7 +223,7 @@ test('the sites a search keeps to or keeps off, in the words of the look the pag
   assert.equal(WS.limitsOf('not json', true), '');
 });
 
-test('a search\'s row: no input box, a list or its text from the start, the sites and the limits under the head', () => {
+test('a search\'s row: no input box, a list of pages or the search\'s text from the start, the sites and the limits under the head', () => {
   const doc = new Doc();
   const el = doc.createElement('div');
   const head = doc.createElement('div');
@@ -248,21 +249,21 @@ test('a search\'s row: no input box, a list or its text from the start, the site
   WS.paint(entry, item, { sites: [], newLook: true, declined: true, doc });
   assert.equal(limits.hidden, true, 'a declined search shows only that it was declined');
   assert.equal(WS.opensAtOnce(item, { listed: false, declined: false }), true, 'a search that lists no page shows its text from the start');
-  assert.equal(WS.opensAtOnce(item, { listed: true, declined: false }), false, 'one that lists its pages waits for its count');
+  assert.equal(WS.opensAtOnce(item, { listed: true, declined: false }), false, 'one that lists its pages stays folded under its count');
   assert.equal(WS.opensAtOnce(item, { listed: false, declined: true }), false);
   assert.equal(WS.opensAtOnce({ ...item, state: 'running' }, { listed: false, declined: false }), false);
-  assert.equal(WS.opensAtOnce({ ...item, state: 'error' }, { listed: false, declined: false }), false, 'a failed one opens as any failed call does');
-  assert.equal(WS.boxOpens(item), true, 'the box of what it gave the model opens it in an editor, as the panel\'s does');
+  assert.equal(WS.opensAtOnce({ ...item, state: 'error' }, { listed: false, declined: false }), false, 'a failed one does not open on this rule');
+  assert.equal(WS.boxOpens(item), true, 'the box with what it gave the model opens that text in an editor, as the Claude Code panel\'s box does');
   assert.equal(WS.boxOpens({ ...item, state: 'error' }), false);
 });
 
-test('the page wires a search\'s row on a Claude Code page, and the page\'s own list of pages is gone', () => {
+test('the page wires a search\'s row on a Claude Code page', () => {
   assert.match(PAGE, /const WS = AGENT === 'Claude Code' && window\.ClaudeWebSearch \? window\.ClaudeWebSearch : null;/);
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && item\.name === 'WebSearch'\) \{\n\s+entry\.inBox\.hidden = true;\n\s+WS\.paint\(entry, item, \{ sites: listed \? SCT\.sitesOf\(entry\.countEnd\.hits \|\| \[\]\) : \[\], declined: !!declined, newLook: NEW_LOOK, doc: document \}\);/);
   assert.match(PAGE, /if \(!entry\.shownOnce && prompt == null && WS\.opensAtOnce\(item, \{ listed, declined: !!declined \}\)\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && it\.name === 'WebSearch'\) result = WS\.shownText\(it, result\);/, 'the box shows what the search said without its first line');
   assert.match(PAGE, /CFD\.folds\(entry\)\)\n\s+\|\| \(part === 'output' && typeof WS !== 'undefined' && !!WS && WS\.boxOpens\(entry\.item\) && !box\.classList\.contains\('search-list'\)\)\n\s+\|\| part === 'output' && !!entry\.outMore/,
-    'its box opens the whole text in an editor, counted as a box that shows only part of its text');
+    'its box opens the whole text in an editor, like any box that shows only part of its text');
   assert.doesNotMatch(PAGE, /function paintHits\(|function searchHits\(|tool-hits/, 'no list of its own read from the text');
   assert.doesNotMatch(CHAT_SHEET, /\.tool-hits|\.tool-hit\b/);
   assert.ok(at('claude-web-search.css') > at('claude-search-count.css'), 'the sheet after the search list\'s, whose rows it adds to');

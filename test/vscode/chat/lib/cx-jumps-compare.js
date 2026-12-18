@@ -25,7 +25,9 @@
  *
  * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, up to 40 a
  * case; at the end one note, kept as tally.json too, says how many of each kind each page had in each case. The checks
- * are that both pages opened and were read. Which jumps Agent Tower's page must not have is checked by cx-jumps, on the
+ * are that both pages opened and were read, that the file the tab case opened is closed again with the page as wide as
+ * before it, that each message is typed into the page's box with the keyboard's focus there, and that the step leaves
+ * no file with unsaved changes. Which jumps Agent Tower's page must not have is checked by cx-jumps, on the
  * stand-in app-server; this step tells which of them Codex's own page has too. AGENT_TOWER_CX_JUMPS, a regular
  * expression of case names, runs only those.
  */
@@ -273,18 +275,31 @@ async function run(t) {
       if (doing('tab')) {
         await begin('before');
         await f.evaluate(JW.mark, 'away');
-        await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); return true;').catch(() => {});
+        const other = await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); const e = vscode.window.activeTextEditor; return e ? e.document.uri.toString() : "";').catch(() => '');
         await sleep(1500);
         await call('await vscode.commands.executeCommand("workbench.action.previousEditor"); return true;').catch(() => {});
         await f.evaluate(JW.mark, 'back').catch(() => {});
         await framesMore(f, 120);
         report(side, 'tab', await f.evaluate(JW.stop).catch(() => null));
-        await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); return true;').catch(() => {});
+        /* That file closed again, unsaved, and the editor area one group again: the conversation's group is locked, so
+           the file opened in a group beside it, and the cases after this one would have the page at half its width, with
+           that file's editor where the keyboard's typing goes. */
+        const left = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.toString() === arg);
+          if (d) { await vscode.window.showTextDocument(d); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
+          return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && x.input.uri.toString() === arg).length;`, other).catch(() => -1);
+        const whole = await pageWidth(f, 0);
+        check(!!other && left === 0 && !!whole, `${STEP}: ${side}: the file the tab case opened is closed again, and the page is as wide as before it`, { file: other, tabsLeft: left, width: whole });
       }
+      /* A message typed into the page's box: only once a click on the box has given it the keyboard's focus, as typed
+         keys go wherever the focus is, another editor's file too. */
       const send = async (words) => {
         await f.click(box[side], { timeout: 10000 }).catch(() => {});
+        const focused = await until(() => f.evaluate((sel) => { const b = document.querySelector(sel); const a = document.activeElement;
+          return document.hasFocus() && !!b && !!a && (a === b || b.contains(a)) ? true : null; }, box[side]).catch(() => null), 3000, 100);
+        if (!check(!!focused, `${STEP}: ${side}: a click on the message box gives it the keyboard's focus, for "${words}"`)) return false;
         await page.keyboard.type(words, { delay: 2 });
         await page.keyboard.press('Enter');
+        return true;
       };
       const shows = (w, ms = 30000) => until(() => f.evaluate((x) => (document.body.innerText.includes(x) ? true : null), w).catch(() => null), ms, 200);
       const replyWas = prepared.model.state.reply;
@@ -384,6 +399,8 @@ async function run(t) {
     fs.writeFileSync(path.join(keep, 'tally.json'), JSON.stringify(tally, null, 2));
   } finally {
     await setTheme(themeWas).catch(() => {});
+    const unsaved = await call('return vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.toString());').catch(() => null);
+    check(Array.isArray(unsaved) && !unsaved.length, `${STEP}: the step leaves no file with unsaved changes, which closing the editors after it would ask about`, unsaved);
     await compare.close(t);
   }
 }

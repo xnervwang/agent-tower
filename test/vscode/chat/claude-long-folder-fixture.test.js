@@ -5,9 +5,9 @@
 'use strict';
 /* Checks the long folder of the window step cards-file (lib/t2-cards-file.js, its stand-in's turn in
    helper/stand-in-turns/t2-cards-file.js) against the fonts of the systems the window runs on: the card cuts it in its
-   middle to the folder the step expects, and the whole folder, which the box shows in the height it had once it has
-   the focus, takes more lines than the cut one at any width a line of the card holds, so that it scrolls with Down
-   whatever the font. The lines are counted as the card wraps a folder, after its slashes only
+   middle to the folder the step expects, and the whole folder, which the card's folder box shows at the height it takes
+   once it has the focus, takes more lines than the cut one at every line width the card can have, so that it scrolls
+   with Down whatever the font. The lines are counted as the card wraps a folder, after its slashes only
    (chat/media/claude-request-card.js folderParts). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +18,7 @@ const RC = require(path.join(ROOT, 'chat', 'media', 'claude-request-card.js'));
 const { DEEP } = require('./helper/stand-in-turns/t2-cards-file');
 
 const CUT = 'cards/deep/the_first_level_of_a_long_folder/…/the_seventh_level_of_it/the_eighth_level_of_it/the_ninth_level_of_it';
-/* The lines folder `text` takes where a line holds `width` characters, wrapped after its slashes. */
+/* How many lines folder `text` takes at `width` characters a line, wrapped after its slashes. */
 function linesOf(text, width) {
   let lines = 1;
   let used = 0;
@@ -38,12 +38,12 @@ test('the card cuts the long folder to the same folder with slashes and with bac
   }
 });
 
-test('the whole long folder takes a line more than the cut one at least, at any width of a line from 50 to 160 characters', () => {
+test('the whole long folder takes at least one line more than the cut one at any line width from 50 to 160 characters', () => {
   const folder = DEEP.file.slice(0, DEEP.file.lastIndexOf('/'));
   const longest = Math.max(...RC.folderParts(folder).map((p) => p.length));
   assert.ok(longest < 50, `no name between two slashes is longer than the narrowest line: ${longest}`);
-  /* The card's folder line is some 420px to 600px wide in the windows the step runs in, at 12px: five to eight and a
-     half pixels a character, from the narrower fonts of Windows to the wider ones of Linux. */
+  /* The card's folder line is some 420px to 600px wide in the windows the step runs in, at a 12px font: five to eight
+     and a half pixels a character, from the narrower fonts of Windows to the wider ones of Linux. */
   for (let width = 50; width <= 160; width++) {
     const cut = linesOf(RC.folderShown(folder), width);
     const whole = linesOf(RC.folderWhole(folder), width);

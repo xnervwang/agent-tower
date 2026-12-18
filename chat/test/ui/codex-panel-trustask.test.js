@@ -22,7 +22,8 @@ const { createCodexWorkPlan, COMMANDS } = require('../../src/host/codex-work-pla
 const gate = require('../../src/host/codex-turn-gate');
 const trustAsk = require('../../src/host/codex-trust-ask');
 
-const QUESTION = 'Trust the work plan hooks in Codex?';
+/* The pages' card asks without the dialog's "in Codex" (src/host/codex-work-plan.js ASK_TITLE). */
+const QUESTION = 'Trust work plan hooks?';
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-cx-trustask-')));
 const later = () => { let resolve; const p = new Promise((a) => { resolve = a; }); return { p, resolve }; };
 const tick = () => new Promise((r) => setImmediate(r));
@@ -100,8 +101,8 @@ test('the first message puts the ask up on every Codex page and goes at once, un
   await started(t);
   assert.equal(await c.send('Implement the plan'), 'sent', 'the message goes without an answer');
   assert.deepEqual(c.sent, ['Implement the plan']);
-  const ask = { title: QUESTION, busy: false, detail: '2 work plan hooks need your trust. Codex skips them until you trust them. '
-    + 'Trusted hooks run outside Codex\'s sandbox, from your next message.' };
+  const ask = { title: QUESTION, busy: false, detail: 'Codex skips 2 work plan hooks until you trust them. Trusted hooks run outside its sandbox, '
+    + 'from your next message.' };
   assert.deepEqual([p.ask(), o.ask(), t.dialogs()], [ask, ask, []], 'both pages ask over their boxes, and no dialog does');
   o.say({ type: 'codexTrustAnswer', pick: 'nothing of the kind' });
   o.say({ type: 'codexTrustAnswer' });
@@ -214,7 +215,7 @@ test('the page draws the ask over its message box as Codex\'s banners are drawn,
   assert.equal(part.handles('codexTrustAsk'), true);
   const card = () => dock.find((c) => c.classList.contains('cx-trust-ask-wrap'));
   const part1 = (cls) => card() && card().find((c) => c.classList.contains(cls));
-  const detail = '2 work plan hooks need your trust. Codex skips them until you trust them. Trusted hooks run outside Codex\'s sandbox, from your next message.';
+  const detail = 'Codex skips 2 work plan hooks until you trust them. Trusted hooks run outside its sandbox, from your next message.';
   part.onMessage({ type: 'codexTrustAsk', ask: null });
   assert.equal(card(), null, 'nothing asked, nothing drawn');
   part.onMessage({ type: 'codexTrustAsk', ask: { title: QUESTION, detail, busy: false } });
