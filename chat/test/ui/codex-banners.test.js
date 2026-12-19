@@ -60,7 +60,7 @@ function fakeEl(tag = 'div') {
       for (const fn of [...((d.listeners && d.listeners.focusin) || [])]) fn({ type: 'focusin', target: this });
     },
     contains(x) { for (let p = x; p; p = p.parent) if (p === this) return true; return false; },
-    /* The controls in it: the dialogs' key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
+    /* The dialogs' key handling only ever queries FOCUSABLE (codex-chrome.js focusables). */
     querySelectorAll() { return this.all((c) => ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)); },
     find(pred) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) return c; const f = c.find(pred); if (f) return f; } return null; },
     all(pred, out = []) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) out.push(c); c.all(pred, out); } return out; },

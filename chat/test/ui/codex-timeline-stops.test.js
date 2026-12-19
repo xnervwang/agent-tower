@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js), around a turn that did not end as
- * planned: the line of a turn's reconnects, drawn again at each reconnect, removed once the turn continues, and
- * replaced by the turn's error, which the page draws in a row of its own. Also a card of the agent map, whose click
+ * planned: the reconnect line, drawn again at each reconnect, removed once the turn continues, and replaced by the
+ * turn's error, which the page draws in a row of its own. Also a card of the agent map, whose click
  * nothing in the log needs to catch.
  */
 const test = require('node:test');
@@ -130,7 +130,7 @@ test('a turn that failed after reconnecting has no Worked for line, its error th
   assert.ok(!CSS.includes('cx-error-card'));
 });
 
-test('the reconnect line disappears when the turn continues, as Codex\'s page drops the retry with the reply\'s next words, and no Worked for line appears', () => {
+test('the reconnect line goes when the turn continues, as on Codex\'s page, and no Worked for line appears', () => {
   const u = user();
   let head = { status: 'working', retry: { attempt: 1, maxAttempts: 5, message: 'Reconnecting... 1/5', at: 2000 } };
   const list = [u];

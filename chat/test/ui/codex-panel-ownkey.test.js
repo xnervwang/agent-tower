@@ -153,10 +153,10 @@ test("groupBack clicks the conversation's tab in front of its group once the pla
 });
 
 /* The extension host and VS Code's editor groups as keyboardFound drives them: `front` is the active group's tab, 'chat'
-   (the conversation's), 'file' (the file beside it) or ''. Opening the file gives it the keyboard: the page holds none
-   and the file's group is the active one. A click on the page gives the page the keyboard, and VS Code finds it there
+   (the conversation's), 'file' (the file beside it) or ''. Opening the file moves the keyboard to it: the page has none
+   and the file's group is the active one. A click on the page gives it the keyboard, and VS Code finds it there
    only after `lag` more reads of the groups, making the conversation's group the active one then. `late` reads after
-   the first opening of the file, VS Code finds the keyboard the page held before, making the conversation's group
+   the file first opens, VS Code finds the keyboard where the page had it before, making the conversation's group
    active again while the page holds none. Records every opening, click and closing in `log`. */
 function groupsStandIns({ lag = 2, late = 0 } = {}) {
   const st = { front: 'chat', focused: false, found: -1, late: -1 };
@@ -194,7 +194,7 @@ function groupsStandIns({ lag = 2, late = 0 } = {}) {
   return { t: { call, until }, chat, log, st };
 }
 
-test('keyboardFound clicks the page once the file beside it has the keyboard, and is done once VS Code has found the page holding it', async () => {
+test('keyboardFound clicks the page after the file beside it takes the keyboard, and returns when VS Code finds the keyboard in the page', async () => {
   assert.equal(typeof STEP.keyboardFound, 'function', 'codex-own.js exports keyboardFound');
   const g = groupsStandIns({ lag: 3 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
@@ -206,7 +206,7 @@ test('keyboardFound clicks the page once the file beside it has the keyboard, an
   assert.equal(fs.readFileSync(file, 'utf8'), '');
 });
 
-test('keyboardFound gives the file the keyboard again when VS Code finds the page\'s earlier keyboard late, and clicks only after that', async () => {
+test('keyboardFound gives the file the keyboard again when VS Code reports the page\'s earlier keyboard late, and only then clicks', async () => {
   const g = groupsStandIns({ lag: 2, late: 1 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
   const r = await STEP.keyboardFound(g.t, g.chat, 'agenttowerchat-session:/x', file);
@@ -214,7 +214,7 @@ test('keyboardFound gives the file the keyboard again when VS Code finds the pag
   assert.deepEqual(g.log, ['open file', 'open file', 'click #log', 'close file, keyboard kept']);
 });
 
-test('keyboardFound says not found when VS Code never finds the page holding the keyboard, and still closes the file', async () => {
+test('keyboardFound returns found: false when VS Code never sees the keyboard in the page, and still closes the file', async () => {
   const g = groupsStandIns({ lag: 1000 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
   const r = await STEP.keyboardFound(g.t, g.chat, 'agenttowerchat-session:/x', file);
@@ -222,12 +222,12 @@ test('keyboardFound says not found when VS Code never finds the page holding the
   assert.deepEqual(g.log, ['open file', 'click #log', 'close file, keyboard kept']);
 });
 
-test('the step clicks the plan\'s title only after keyboardFound, and checks what it gave', () => {
+test('the step clicks the plan\'s title only after keyboardFound, and checks its result', () => {
   const src = fs.readFileSync(STEP_FILE, 'utf8');
   const run = src.slice(src.indexOf('async function run('));
   const found = run.indexOf('await keyboardFound(t, chat, uri, ');
   const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
   assert.ok(found > 0 && click > found, 'keyboardFound comes before the click on the plan\'s title');
-  assert.match(run.slice(found, click), /check\(keys\.found, "the conversation's page holds the keyboard, and VS Code has found that it does, before the plan's title is clicked", keys\);/);
+  assert.match(run.slice(found, click), /check\(keys\.found, "VS Code has found the keyboard in the conversation's page before the plan's title is clicked", keys\);/);
   assert.equal(run.slice(found, click).split('await ').length - 1, 1, 'nothing else is awaited between keyboardFound and the click');
 });

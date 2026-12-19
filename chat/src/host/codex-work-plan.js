@@ -46,7 +46,7 @@
  *                 Codex home), and answered with answerTrustAsk() (codex-trust-ask.js); it follows the list the
  *                 passes find, and goes once none waits
  *   checking()    whether a message is waiting on a pass (beforeTurn), as after an update the window's first pass
- *                 installs the new plugin: its page says so
+ *                 installs the new plugin; the message's page shows that it waits
  *                 (codex-turn-gate.js createTrustWait)
  *   onDidChangeHooks
  *                 fires when the hooks waiting for trust, by key, hash and status, are not those the window last
@@ -96,15 +96,15 @@ const PASS_WAIT_MS = 15 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
 const TRUST_ROUNDS = 3;
 const QUESTION = 'Trust the work plan hooks in Codex?';
-/* The question of the pages' ask (trustAsk()), on a Codex page and so without the dialog's "in Codex": in a page 300
-   pixels wide it takes one line of the card, and the card's words take five. */
+/* The title of the ask on the Codex pages (trustAsk()). Being on a Codex page, it leaves out the dialog's "in Codex";
+   in a page 300 pixels wide it takes one line of the card, and the card's words take five. */
 const ASK_TITLE = 'Trust work plan hooks?';
-/* What the Trust command says when no hook waits for trust: all of them are trusted only where Codex lists some. With
-   its plugins feature off it lists none, and with the plugin not loaded none of the plugin's. */
+/* What the Trust command says when no hook waits for trust. All of them are trusted only if Codex lists some: it lists
+   no hook while its plugins feature is off, and none of the plugin's while the plugin is not loaded. */
 const ALL_TRUSTED = 'Every work plan hook in Codex is trusted already.';
 const PLUGINS_OFF = 'Codex has its plugins feature off (features.plugins is false in config.toml), so it loads no plugin and runs none of '
   + 'the work plan hooks. There is nothing to trust while it is off.';
-const NO_HOOKS = 'Codex lists no hook of the work plan plugin, so there is nothing to trust. It lists them once it loads the plugin.';
+const NO_HOOKS = 'Codex lists none of the work plan hooks, so there is nothing to trust yet. They show up once Codex loads the plugin.';
 /* The answers the pages' ask takes (answerTrustAsk). */
 const PICKS = Object.freeze(['trust', 'show', 'later']);
 const HOOKS_SCHEME = 'agenttower-codex-hooks';
@@ -644,7 +644,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     shownAsk = a;
     askChanged.fire(trustAsk());
   };
-  /* Updates the pages' ask after anything changes the hooks waiting for trust: it closes once no hook waits, or in
+  /* Updates the pages' ask after any change to the hooks waiting for trust: it closes when none is left, or in
      Restricted Mode. Not while Trust them is being saved: that write reports its own result. */
   function followAsk() {
     if (askList && !askBusy) {
@@ -664,7 +664,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * Before each message the window sends a Codex conversation (codex-turn-gate.js), which starts a turn, the first
    * moment Codex would run the hooks: the pages ask to trust the ones waiting for it, and the message goes on without
    * waiting for the answer, Codex running the turn without them. Until a pass has listed the hooks, the message first
-   * waits up to PASS_WAIT_MS for the one under way, so that its turn runs the plugin that pass installs.
+   * waits up to PASS_WAIT_MS for a pass under way, so that the turn runs the plugin it installs.
    */
   async function beforeTurn() {
     if (disposed || !trusted()) return;
@@ -681,9 +681,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /*
    * The answer to the pages' ask, `pick` one of PICKS: Show the hooks lists them in "Work plan hooks" and leaves the
    * ask up; Not now puts it away for that list in this window, the row above the plan and Review hooks still offering
-   * the trust; Trust them has the engine write the same trust entries as Codex's own Trust, for exactly the hooks the
-   * ask named. When those, or Codex's home, changed meanwhile, nothing is written and the ask names the new list
-   * instead, for the user to answer again. For Trust them it resolves to whether the hooks ended up trusted.
+   * the trust; Trust them has the engine write each hook's trusted_hash as Codex's own Trust does, for exactly the
+   * hooks the ask named. When those, or Codex's home, changed meanwhile, nothing is written and the ask names the new
+   * list instead, for the user to answer again. For Trust them it resolves to whether the hooks ended up trusted.
    */
   async function answerTrustAsk(pick) {
     if (disposed || !askList || askBusy || !PICKS.includes(pick)) return false;
@@ -752,7 +752,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /*
    * Codex runs the plugin's hooks only once they are trusted, and asks again whenever the plugin's files change. The
    * user decides: this names how many wait in a dialog and writes the trust (answerTrustAsk). For the commands only,
-   * which the user runs: `command` for the Trust command, which lists them first; `installed` for the Install command.
+   * which the user runs: the Trust command, which lists the hooks first, sets `command`, and the Install command sets
+   * `installed`.
    */
   async function trustFlow({ command = false, installed = false, list = null } = {}) {
     const question = (text, ...rest) => ask('warning', text, ...rest);
@@ -939,13 +940,13 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     start,
     sync,
     beforeTurn,
-    /* What the Codex pages ask about the hooks waiting for trust, or null (the header above); onDidChangeTrustAsk fires
-       with it on each change. */
+    /* What the Codex pages ask about the hooks waiting for trust, or null (the header above); each change fires
+       onDidChangeTrustAsk with the new value. */
     trustAsk,
     onDidChangeTrustAsk: askChanged.event,
     answerTrustAsk,
     /* Whether beforeTurn waits for a pass that had not listed the hooks when it was called, until that pass ends or for
-       PASS_WAIT_MS; onDidChangeChecking fires with true or false on each change. */
+       PASS_WAIT_MS; onDidChangeChecking fires with the new value, true or false. */
     checking: () => checks > 0,
     onDidChangeChecking: checkingChanged.event,
     /* Fires when the hooks waiting for trust are not those last listed (the header above). */

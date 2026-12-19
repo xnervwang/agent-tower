@@ -908,10 +908,10 @@
     /* The message went: its pastes, files and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
     /*
-     * Whether a file dropped or pasted is a file that a card in the box names whole (not a range of its lines): one
-     * with the same name and the same bytes, as the extension reads it ('sameFile', chat/src/host/codex-files.js). The
-     * page keeps one of the two, as Codex's panel adds a file picked twice only once. Resolves false when no card has
-     * that name, and when the extension gives no answer within SAME_WAIT_MS, so that a file is kept.
+     * Whether a dropped or pasted file is the same as a file that a card in the box names as a whole (not a range of
+     * its lines): same name and same bytes, as the extension reads them ('sameFile', chat/src/host/codex-files.js).
+     * The page keeps only one of the two, as Codex's panel does with a file picked twice. Resolves false, which keeps
+     * the file, when no card has that name or the extension gives no answer within SAME_WAIT_MS.
      */
     const sameAsked = new Map();
     let sameSeq = 0;

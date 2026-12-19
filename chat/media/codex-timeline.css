@@ -1685,7 +1685,7 @@ body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   text-overflow: ellipsis;
 }
 /* A file's row shows the file name whole before its folder: where the row is too narrow for both,
-   the folder shrinks first, down to nothing, and only then is the name cut. */
+   the folder shrinks to nothing before the name is cut. */
 body.cx-tl #log .tool-head > .tool-dir:not([hidden]) {
   flex-shrink: 100000;
 }
@@ -2211,14 +2211,14 @@ body.cx-tl #log .forked-from .forked-link:hover {
   background: color-mix(in srgb, var(--vscode-errorForeground) 10%, transparent);
 }
 /* A thinking row already says how long the model thought (Thought for 12s), and an answered request's time is when
-   it was asked and when it was answered: the seconds after your message that a row's time line adds would read as a
-   second duration, so these rows show the time alone (chat.js stampIn). */
+   it was asked and when it was answered: the delay since your message that the time line adds would read as a second
+   duration, so these rows show the time alone (chat.js stampIn). */
 body[data-agent="Codex"] details.reasoning > summary > .elapsed,
 body[data-agent="Codex"] .cx-ranged .meta > .time + .elapsed {
   display: none;
 }
 /* In a narrow log a thinking row leaves out the model after its time, and the "·" before it, as the time line under a
-   reply does (chat.css): the row shows the time, then the words with their arrow, and no "·" is left to end a line.
+   reply does (chat.css), so no "·" is left at the end of a line.
    The time's own margin is 0 here because the hidden delay follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
 @container (max-width: 600px) {
   body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .call-figures {

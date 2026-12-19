@@ -148,7 +148,7 @@ function hookLook() {
   };
 }
 
-/* A click on the page `chat` where its log has nothing of its own, as the user's click to put the focus in the page:
+/* A click on the page `chat` where its log has nothing of its own, as a user clicks to put the focus in the page:
    down the log's left edge, below the message pinned over the log's top (#pinned, which is not in the log and takes a
    click there). Gives '' once clicked, else why not. */
 async function clickLog(chat, ms) {
@@ -212,13 +212,13 @@ async function pressInPage({ page, until }, chat, key, ms = 5000) {
  * having found it there. VS Code finds out whether a webview's page holds the keyboard by looking every 250 milliseconds
  * (trackFocus in its webview's own page), and makes the page's group the active one when it finds that the page does.
  * A page that took the keyboard by itself just before such a click, as the Hook stats box does when a script opens it,
- * can be found holding it only after the tab the click opened has made its own group the active one, and VS Code then
+ * can be found holding it only after the new tab has made its own group active, and VS Code then
  * makes the conversation's group active again. So the empty file `file` opens beside the conversation and takes the
- * keyboard, until the page holds none, and with that nothing VS Code has yet to find in it; a click where the page's
+ * keyboard, until the page holds none and VS Code has nothing left to find in it; a click where the page's
  * log has nothing (clickLog) gives the keyboard to the page, and the conversation's tab `uri` coming forward as the
  * active group's is VS Code having found it there. The file's tab closes then, leaving the keyboard where it is. Gives
- * { found, beside, held, click }: found once VS Code has found it, beside once the file had the keyboard, click why the
- * click on the log did not happen ('' once it did).
+ * { found, beside, held, click }: `found` when VS Code saw the page holding the keyboard, `beside` when the file had
+ * it, `held` whether the page holds it at the end, and `click` why the click on the log did not happen ('' once it did).
  */
 async function keyboardFound({ call, until }, chat, uri, file) {
   fs.writeFileSync(file, '');
@@ -230,7 +230,7 @@ async function keyboardFound({ call, until }, chat, uri, file) {
   let beside = false;
   try {
     /* The file takes the keyboard again when the conversation's group came forward meanwhile; the group is read after
-       the page is seen holding none, so that it shows any finding VS Code made before. */
+       the page is seen without the keyboard, so that it reflects anything VS Code found before. */
     for (let i = 0; i < 3 && !beside; i++) {
       await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg.file));
         const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((y) => y.input instanceof vscode.TabInputText && y.input.uri.fsPath === vscode.Uri.file(arg.file).fsPath));
@@ -342,12 +342,12 @@ async function run(t) {
     "its Hook stats count the turn's two runs, one blocked, and list them in order", stats);
   await chat.evaluate(() => { const b = document.querySelector('.hook-cover .hook-close'); if (b) b.click(); });
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
-  /* The plan's title opens the plan's tab, the one a Claude Code page opens for its plan, clicked in a page that holds
-     the keyboard as VS Code has found it, as for a user who has been reading the conversation (keyboardFound). */
+  /* The plan's title opens the same plan tab a Claude Code page opens. It is clicked in a page that VS Code has found
+     holding the keyboard, as for a user who has been reading the conversation (keyboardFound). */
   await unasked();
   const convTab = await call(FRONTS, uri).catch(() => '');
   const keys = await keyboardFound(t, chat, uri, path.join(path.dirname(settingsFile), 'beside.txt'));
-  check(keys.found, "the conversation's page holds the keyboard, and VS Code has found that it does, before the plan's title is clicked", keys);
+  check(keys.found, "VS Code has found the keyboard in the conversation's page before the plan's title is clicked", keys);
   await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
   /* VS Code makes the conversation's group active again a moment after the plan's tab came to the front (groupBack),
      as it does when it finds the page holding the keyboard late; the tab comes to the front again. The tab can be
