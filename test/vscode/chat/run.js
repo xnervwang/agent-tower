@@ -5628,6 +5628,10 @@ async function main() {
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A subagent's requests turned down on the page, No on one card and Esc on the next, answered as Claude Code's panel
+       answers a subagent's: denied in the program's words for a subagent's refused call and not interrupting, so the
+       subagent goes on and the turn ends with no Interrupted row, on the stand-in claude program (lib/claude-sub-deny.js). */
+    if (!real && step('claude-sub-deny')) await require('./lib/claude-sub-deny').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
        at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
     /* A Codex conversation's agent map pill for a paused and a blocked goal, at widths from 262 to 786px: after the

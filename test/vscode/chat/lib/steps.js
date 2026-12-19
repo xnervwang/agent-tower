@@ -479,6 +479,7 @@ const NEEDS = {
   'claude-late-record': [],
   'claude-row-ends': [],
   'claude-monitor-started': [],
+  'claude-sub-deny': [],
   'cx-goalpill': [],
   'cx-bgstop': [],
   'cx-frame': [],

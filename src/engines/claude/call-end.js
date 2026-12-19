@@ -356,4 +356,4 @@ function createCallRuns({ most = 2000 } = {}) {
 }
 
 module.exports = { callEnd, subCallKind, ruleDeclined, notDelivered, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf,
-  createCallRuns, ROW_BLOCKED, STOP_AND_WAIT };
+  createCallRuns, ROW_BLOCKED, STOP_AND_WAIT, SUBAGENT_REFUSED };
