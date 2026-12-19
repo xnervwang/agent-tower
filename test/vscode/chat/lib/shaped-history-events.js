@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * A long conversation's history made up for timing keys on a long log. Its shape is invented, not measured from any
- * conversation: per turn of the user's, four to twelve tool calls (three in four of them shell commands), now and then
- * a run of reply text between them and a short thought, and a reply at the end, with lengths drawn from these made-up
- * quantiles (characters):
+ * The history of a long conversation, for timing keys while the page shows thousands of rows. Its shape is invented,
+ * not measured from any conversation: each user turn has four to twelve tool calls (three in four of them shell
+ * commands) and ends with a reply, and between calls there is sometimes a run of reply text or a short thought. The
+ * lengths are drawn from these quantiles (characters):
  *   the user's message   p10 40, p50 300, p90 2000, p99 12000
- *   reply text           p10 60, p50 250, p90 1200, p99 4000; one reply in twenty-five has a table, one in twenty-five code
+ *   reply text           p10 60, p50 250, p90 1200, p99 4000; 4 % of replies have a table and 4 % a code block
  *   a command's input    p10 80, p50 300, p90 1500, p99 6000
  *   a command's output   p10 100, p50 800, p90 6000, p99 40000
- * The words are made up too; the same arguments give the same events. history(engine, { rows }) makes about `rows`
- * rows of the chat's view, counted as lib/big-history-events.js counts them.
+ * The same arguments give the same events. With history(engine, { rows }) the chat's view comes to about that many
+ * rows, counting rows the way lib/big-history-events.js does.
  */
 const { TOOLS } = require('./big-history-events');
 

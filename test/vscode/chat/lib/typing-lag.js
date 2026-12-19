@@ -51,15 +51,13 @@
  * long cases on both and the push case on Agent Tower's page (the panel has no host posts of that kind to stand in
  * for). It judges nothing but that the keys went in; the numbers are for the comparison.
  *
- * Step typing-lag-long, taken only when AGENT_TOWER_CHAT_UI_STEPS names it: each page given a conversation of each of
- * LONG_SIZES rows of a made-up long conversation (lib/shaped-history-events.js), as the host gives a page the view
- * of one ('reset'), and once the log has drawn them all (its count of rows the same for DRAWN_MS), LONG_KEYS letters,
- * then LONG_GROW times Shift+Enter and Backspace, every key PACED ms after the one before, so that each key's time is its
- * own rather than how long it waited behind the keys before it on a page slower than the typing. The conversation of
- * LONG_JUDGED rows is held to LONG_LIMITS, each page's median and 95th percentile of key down to drawn for each kind of
- * key; the others are recorded for the comparison. A frame watch of lib/jump-watch.js in the step's pages, put there by
- * a step that ran just before in the same window (cx-jumps, cx-jumps-compare, claude-page-steady), queries the whole
- * page on each frame and would slow every key, so the step fails at once when one is being put in, and is run alone.
+ * Step typing-lag-long, taken only when AGENT_TOWER_CHAT_UI_STEPS lists it. Each page is given a made-up long
+ * conversation (lib/shaped-history-events.js) at each size in LONG_SIZES, the way the host gives a page a
+ * conversation's view ('reset'). Once the log has drawn it, the step types LONG_KEYS, then presses Shift+Enter and
+ * Backspace LONG_GROW times each, PACED ms between keys: on a page slower than the typing, a key that came sooner would
+ * wait behind the one before and its time would include that wait. A frame watch of lib/jump-watch.js (cx-jumps,
+ * cx-jumps-compare and claude-page-steady put one in) queries the whole page on each frame and would slow every key, so
+ * the step fails at once if one is being put in; run it on its own.
  *
  * Everything goes to <out>/typing-lag/<step>.json, and each page's profiles to <out>/typing-lag/<page>-<case>.cpuprofile.gz
  * (open in Chrome DevTools' Performance panel after gunzip).
@@ -105,8 +103,6 @@ const GROW_GAP = 400;
    many as a Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
 const LOG_ROWS = 600;
 const OFFICIAL_STATES = ['history', 'long'];
-/* Step typing-lag-long: the sizes of conversation each page is given, the one judged, the letters typed, how far apart
-   each key goes in, and how long the log keeps its count of rows before it counts as drawn. */
 const LONG_SIZES = [50, 3000, 10000];
 const LONG_JUDGED = 10000;
 const LONG_KEYS = 'abcdefghijklmnopqrst';
@@ -114,21 +110,21 @@ const LONG_GROW = 16;
 const PACED = 400;
 const DRAWN_MS = 6000;
 /*
- * The ceilings of step typing-lag-long on the made-up conversation of LONG_JUDGED rows (9304 rows of the log, 290 to 380
- * thousand elements), in ms of key down to drawn, the median and the 95th percentile of each kind of key, by page. On a
- * Linux test machine (c7a.2xlarge, software rendering), with the log's rows out of sight skipped once drawn at their own
- * height (chat.js data-drawn), the pages measured on two runs (median / 95th percentile):
+ * The ceilings of step typing-lag-long on the made-up conversation of LONG_JUDGED rows (9304 rows of the log, 290 to
+ * 380 thousand elements), in ms from key down to drawn. On a Linux test machine (c7a.2xlarge, software rendering), with
+ * rows that have been drawn once skipped while out of sight, at their own height (chat.js data-drawn), the pages
+ * measured on two runs (median / 95th percentile):
  *   Codex        letter 21.3 / 26.9 and 22.5 / 27.4, Shift+Enter 138.5 / 151.6 and 138.2 / 281.1,
  *                Backspace 160.9 / 204.3 and 159.5 / 168.9
  *   Claude Code  letter 43.9 / 54.8 and 37.8 / 49.7, Shift+Enter 165.6 / 184.1 and 150.4 / 165.7,
  *                Backspace 149.7 / 168.2 and 135.6 / 146.5
  *   OpenCode     letter 51.2 / 56.8 and 42.7 / 53.5, Shift+Enter 163.2 / 186 and 177.2 / 191.7,
  *                Backspace 148.4 / 174.5 and 169.4 / 192.2
- * The medians of two runs differed by up to 15 %, so each median's ceiling is about 1.3 times the higher median
- * measured: a page that lays out and paints the whole log again on each key goes over. The 95th percentile of 16 keys
- * or so is near their longest, and one pause of the page's garbage collector has put a Shift+Enter or a Backspace up
- * to about 190 ms over the median, so those ceilings are the higher median measured and 200 ms; a letter's is about
- * 2.5 times its median.
+ * The medians of two runs differed by up to 15 %, so each median ceiling is about 1.3 times the higher of the two: a
+ * page that lays out and paints the whole log again on each key goes over. The 95th percentile of 16 keys or so is near
+ * their longest, and one pause of the page's garbage collector has put a Shift+Enter or a Backspace up to about 190 ms
+ * over the median, so those ceilings are the higher median measured plus 200 ms; a letter's is about 2.5 times its
+ * median.
  */
 const LONG_LIMITS = Object.freeze({
   Codex: Object.freeze({ letter: [30, 60], enter: [185, 340], backspace: [210, 370] }),
@@ -178,7 +174,7 @@ function startLag() {
   if (window.__typingLag && typeof window.__typingLag.stop === 'function') window.__typingLag.stop();
   const rec = { keys: [], events: [], frames: [], messages: [], msg: null };
   window.__typingLag = rec;
-  /* Found once: a query of the whole page after each key would itself take the page's time on a long log. */
+  /* Found once: querying the whole page after each key would itself slow each key on a long log. */
   const barEl = document.getElementById('bottom');
   const boxEl = document.querySelector('[data-typing-box]');
   const now = () => performance.now();
@@ -842,8 +838,8 @@ function keep(out, name, data) {
 const lean = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' ? (({ profile, ...rest }) => rest)(v) : v]));
 
 
-/* Which of LONG_LIMITS page `agent`'s figures `r` ({ letter, enter, backspace }, each stats() of key down to drawn)
-   break, as sentences; empty when none. */
+/* The ceilings in LONG_LIMITS[agent] that `r` goes over. `r` holds stats() of key down to drawn for letter, enter and
+   backspace. */
 function overLong(r, agent, limits = LONG_LIMITS) {
   const lim = limits[agent];
   if (!lim) return [`no ceilings for ${agent}`];
@@ -858,8 +854,9 @@ function overLong(r, agent, limits = LONG_LIMITS) {
   return out;
 }
 
-/* Gives page `o` of `agent` a conversation of `rows` rows (lib/shaped-history-events.js) through the host's channel,
-   and waits until its log keeps its count of rows for DRAWN_MS: { items, rows, elements, skipped, ms }, or null. */
+/* Gives page `o` of `agent` a made-up conversation of `rows` rows (lib/shaped-history-events.js) through the host's
+   channel and waits until its log's count of rows has stayed the same for DRAWN_MS. Returns what was drawn
+   ({ items, rows, elements, skipped, ms }), or null if the page did not draw it. */
 async function shapedLog(t, o, agent, rows) {
   const shaped = require('./shaped-history-events');
   const engine = { Codex: 'codex', 'Claude Code': 'claude', OpenCode: 'opencode' }[agent];
@@ -872,7 +869,7 @@ async function shapedLog(t, o, agent, rows) {
     if (n !== last) { last = n; since = Date.now(); }
     return n >= Math.min(rows, 40) / 2 && Date.now() - since >= DRAWN_MS ? n : null;
   }, 300000, 500);
-  const ok = t.check(sent === true && !!got, `typing-lag-long, ${agent}: the page draws the ${view.items.length}-item conversation of ${rows} rows`, { sent, rows: got || last });
+  const ok = t.check(sent === true && !!got, `typing-lag-long, ${agent}: the page draws the conversation of ${rows} rows (${view.items.length} items)`, { sent, rows: got || last });
   if (!ok) return null;
   const dom = await o.f.evaluate(() => {
     const l = document.getElementById('log');
@@ -883,8 +880,8 @@ async function shapedLog(t, o, agent, rows) {
   return { items: view.items.length, ms: Date.now() - t0 - DRAWN_MS, ...(dom || {}) };
 }
 
-/* LONG_KEYS letters into the box of page `f`, then LONG_GROW times Shift+Enter and Backspace, PACED ms apart, after the
-   box is emptied: { letter, enter, backspace, landed }, each stats() of key down to drawn. */
+/* Empties the box of page `f`, types LONG_KEYS, then presses Shift+Enter and Backspace LONG_GROW times each, PACED ms
+   between keys. `landed` is whether the box ends up holding the letters. */
 async function pacedKeys(t, f) {
   const { page, sleep } = t;
   await clearBox(t, f);
@@ -905,10 +902,9 @@ async function pacedKeys(t, f) {
     landed: !!box && box.text.trim() === LONG_KEYS };
 }
 
-/* In a page: a row put at the end of its log hidden, its words 120px high, with the log scrolled to its top so that
-   the row is out of sight: whether it was marked drawn while hidden, whether it is once it shows (still out of sight),
-   and its height then, as a row skipped while out of sight keeps it, and once scrolled into sight. Nothing of it is
-   left on the page. */
+/* Runs in a page. Appends a hidden row with 120px of content to the end of the log, scrolled to its top so the row is
+   out of sight, then shows it. Returns whether the row was marked drawn while hidden and after it showed, whether it
+   is skipped (content-visibility: auto), and its heights. The row is removed and the scroll position put back. */
 async function hiddenRow() {
   const log = document.getElementById('log');
   const frames = (n) => new Promise((done) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : done()); f(); });
@@ -939,8 +935,8 @@ async function hiddenRow() {
 /* Step typing-lag-long. t: { page, call, check, until, sleep, frameWith, out } */
 async function runLong(t) {
   const { page, call, check, out } = t;
-  /* lib/jump-watch.js marks the window it is putting its watch into every page of (install()). */
-  if (!check(!(page.__jwUntil > Date.now()), 'typing-lag-long: no frame watch of lib/jump-watch.js is being put into the pages it opens (a step that puts one in ran just before in this window: run typing-lag-long on its own)', { until: page.__jwUntil || null })) return;
+  /* lib/jump-watch.js install() sets page.__jwUntil ahead of now while it is putting its watch into every page. */
+  if (!check(!(page.__jwUntil > Date.now()), 'typing-lag-long: lib/jump-watch.js is not putting a frame watch into the pages this step opens (it is when a step that adds one ran just before in this window; run typing-lag-long on its own)', { until: page.__jwUntil || null })) return;
   await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   const all = { sizes: LONG_SIZES, judged: LONG_JUDGED, keys: LONG_KEYS.length, grow: LONG_GROW, paced: PACED, limits: LONG_LIMITS, platform: `${process.platform} ${process.arch}`, cpus: os.cpus().length, pages: {} };
   for (const agent of ['Codex', 'Claude Code', 'OpenCode']) {
@@ -955,21 +951,21 @@ async function runLong(t) {
         const k = await pacedKeys(t, o.f);
         all.pages[agent][rows] = { log, ...k };
         console.log(`  note  typing-lag-long: ${agent}, ${rows} rows (${log.rows} rows of the log, ${log.elements} elements, ${log.skipped} skipped while out of sight, drawn in ${log.ms} ms): a letter median ${k.letter.median} p95 ${k.letter.p95}; Shift+Enter median ${k.enter.median} p95 ${k.enter.p95}; Backspace median ${k.backspace.median} p95 ${k.backspace.p95} ms`);
-        check(k.landed && k.letter.n === LONG_KEYS.length && k.enter.n === LONG_GROW && k.backspace.n === LONG_GROW, `typing-lag-long, ${agent}, ${rows} rows: every key went into the box, which holds the letters after`,
+        check(k.landed && k.letter.n === LONG_KEYS.length && k.enter.n === LONG_GROW && k.backspace.n === LONG_GROW, `typing-lag-long, ${agent}, ${rows} rows: every key went into the box, and the box holds the letters at the end`,
           { landed: k.landed, letters: k.letter.n, enter: k.enter.n, backspace: k.backspace.n });
         if (rows === LONG_SIZES[1]) {
           /* A row that comes hidden is skipped only once it has been drawn, at its own height (chat.js data-drawn). */
           const h = await o.f.evaluate(hiddenRow).catch((e) => ({ error: String(e) }));
           all.pages[agent].hiddenRow = h;
           check(!h.error && !h.whileHidden && h.shown && h.skipped && Math.abs(h.outOfSight - 120) < 1 && Math.abs(h.inSight - 120) < 1,
-            `typing-lag-long, ${agent}: a row that comes hidden is not marked drawn until it shows, and then, out of sight and skipped, keeps its own height (120px), not that of a row never drawn`, h);
+            `typing-lag-long, ${agent}: a row that comes hidden is marked drawn only once it shows; out of sight and skipped, it keeps its own height (120px) rather than that of a row never drawn`, h);
           await o.f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
           await t.sleep(500);
         }
         if (rows === LONG_JUDGED) {
           const over = overLong(k, agent);
           const lim = LONG_LIMITS[agent];
-          check(!over.length, `typing-lag-long, ${agent}: on a conversation of ${rows} rows a key shows within its ceilings (median / 95th percentile: a letter ${lim.letter.join(' / ')} ms, Shift+Enter ${lim.enter.join(' / ')} ms, Backspace ${lim.backspace.join(' / ')} ms)`, over);
+          check(!over.length, `typing-lag-long, ${agent}: on a conversation of ${rows} rows each kind of key stays within its ceilings (median / 95th percentile: a letter ${lim.letter.join(' / ')} ms, Shift+Enter ${lim.enter.join(' / ')} ms, Backspace ${lim.backspace.join(' / ')} ms)`, over);
         }
       }
     } finally {
@@ -1080,8 +1076,8 @@ async function runOfficial(t) {
     expect: 'The editor area after the last page closed: no editor open, and the rest of the window as the step found it.' });
 }
 
-/* Step typing-lag, with `official` step typing-lag-official, with `long` step typing-lag-long; one run() so that
-   lib/step-guard.js guards them all. */
+/* run() takes step typing-lag, or typing-lag-official when `official` is set, or typing-lag-long when `long` is; one
+   run() so that lib/step-guard.js guards all three. */
 const run = (t) => (t && t.official ? runOfficial(t) : t && t.long ? runLong(t) : runOwn(t));
 
 module.exports = { run, stats, summarize, topOf, overLimits, overLong, grownKeys, traceLayouts, roomCosts, withRequest, openPage: open, LIMITS, LONG_LIMITS, LONG_SIZES, LONG_JUDGED, LONG_KEYS, LONG_GROW, PACED, TYPED, LONG, CASES, GROW };

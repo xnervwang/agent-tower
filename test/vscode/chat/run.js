@@ -6447,9 +6447,8 @@ async function main() {
        short draft, a long one, and the host posting the page lists and plans meanwhile; each must stay under a ceiling
        (lib/typing-lag.js). */
     if (!real && step('typing-lag')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
-    /* The same keys, paced, on conversations of up to ten thousand rows, held to ceilings on the longest: taken only when
-       AGENT_TOWER_CHAT_UI_STEPS names it, as a check before a release and on a fix of how the page draws its log, on its
-       own, away from the steps that put a frame watch in every page (lib/typing-lag.js). */
+    /* The same keys on conversations of up to 10,000 rows. It runs only when AGENT_TOWER_CHAT_UI_STEPS names it,
+       before a release or after a change to how the page draws its log. */
     if (!real && picked && picked.has('typing-lag-long') && step('typing-lag-long')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT, long: true });
     /* How much CPU the conversation host and the extension host take on average over a few minutes while a Codex, a
        Claude Code and an OpenCode page are open and nothing happens; each must stay under a ceiling (lib/idle-cpu.js). */
