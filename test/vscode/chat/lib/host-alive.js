@@ -180,14 +180,14 @@ async function run(t) {
   const drawn = rf ? await until(() => rf.evaluate((words) => {
     const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].find((x) => ((x.querySelector('.bubble') || {}).textContent || '') === words);
     if (!m) return null;
-    const tag = m.querySelector('.peer-tag'), name = m.querySelector('a.peer-name');
-    return { sup: m.classList.contains('peer-sup'), name: name ? name.textContent : '', tag: tag && !tag.hidden ? tag.textContent : '' };
+    const by = m.querySelector('.relay-by');
+    return { relayed: m.classList.contains('supervisor'), by: by ? by.textContent.replace(/\s+/g, ' ').trim() : '' };
   }, RELAYED).catch(() => null), 20000) : null;
-  check(!!drawn && drawn.sup && drawn.name === 'Alive lead' && drawn.tag === 'supervisor \u00b7 not from you',
-    'opened afterwards, its page shows the message as the user\'s side of the turn, marked as its supervisor Alive lead\'s and not from the user', drawn);
+  check(!!drawn && drawn.relayed && drawn.by === 'Sent by Alive lead',
+    'opened afterwards, its page draws the message as one its supervisor passed on, "Sent by Alive lead" under it, as a page open at the time draws it', drawn);
   await page.mouse.move(2, 450);
   await shot('ha3-relayed-unshown', { part: EDITOR, features: ['host-alive', 'message from another conversation'],
-    expect: 'The "Alive docs" chat tab, opened after its supervisor Alive lead passed it a message while its tab was closed. Near the bottom, the message "Reply with only the word relayed." in a grey bubble under a small round purple mark, the name "Alive lead" in the link colour and "supervisor · not from you" beside it, then the reply "relayed". No error.' });
+    expect: 'The "Alive docs" chat tab, opened after its supervisor Alive lead passed it a message while its tab was closed. Near the bottom, "Reply with only the word relayed." in a box like the user\'s own but with a purple bar down its left edge, small grey "Sent by Alive lead" under it with the name in the link colour, then the reply "relayed". Above it the earlier messages with blue bars. No error.' });
 
   // A7b. With New conversations turned on for Alive lead in the Supervisor panel, a conversation opened after it is
   //      ticked for Alive lead: the host's supervisors take a conversation in as new by when it started, which the
