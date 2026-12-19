@@ -73,6 +73,27 @@ test('a Claude Code page offers the deny box, and its words reach respond() as t
   chat.dispose();
 });
 
+test('the window hands an answer given with words to the conversation as it is, as it does Deny; any other answer saves the edits first and passes on what an allow takes', async () => {
+  const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  const at = INDEX.indexOf('      respond: (requestId, decision, opts) => ');
+  const end = INDEX.indexOf(',\n      beforeSend: saveEdited,', at);
+  assert.ok(at > 0 && end > at, 'the respond the window gives the panel');
+  const calls = [];
+  const conv = { respond: (...a) => { calls.push(['respond', ...a]); return true; } };
+  const saveEdited = () => { calls.push(['save']); return Promise.resolve(); };
+  const { allowExtras } = require('../../src/host/model-choice');
+  const respond = new Function('conv', 'saveEdited', 'allowExtras', `return ${INDEX.slice(at + '      respond: '.length, end)};`)(conv, saveEdited, allowExtras);
+  respond('p1', 'cancel', { message: 'Use the staging table instead' });
+  respond('p2', 'decline', { message: 'Use the staging table instead' });
+  respond('p3', 'deny', { message: 'Use yarn test instead' });
+  assert.deepEqual(calls, [['respond', 'p1', 'cancel', { message: 'Use the staging table instead' }], ['respond', 'p2', 'decline', { message: 'Use the staging table instead' }],
+    ['respond', 'p3', 'deny', { message: 'Use yarn test instead' }]], 'a Codex request\'s decline and cancel with words go with them, at once, as Deny does');
+  calls.length = 0;
+  await respond('p4', 'decline');
+  await respond('p5', 'allowOnce', { input: { content: 'x' } });
+  assert.deepEqual(calls, [['save'], ['respond', 'p4', 'decline'], ['save'], ['respond', 'p5', 'allowOnce', { input: { content: 'x' } }]], 'without words, as before');
+});
+
 test('a page whose conversation names no engine has no deny box, and words sent for one are neither passed on nor sent', async () => {
   const { panel, chat, answers, sent } = setup(undefined);
   panel.fromPage({ type: 'ready' });
