@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * What a chat page shows while it opens, in place of a page with nothing on it: the agent's official logo, the drawing
- * its tab's icon is made from (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title,
- * and Opening… under it, on the editor's background in a tab and the side bar's in the sidebar, in the theme's own
- * colours. The logo breathes slowly, its opacity going up and down, and stays still where motion is reduced.
+ * What a chat page shows while it opens: the agent's official logo, the drawing its tab's icon is made from
+ * (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title, and Opening… under it, on
+ * the editor's background in a tab and the side bar's in the sidebar, in the theme's own colours. The logo breathes
+ * slowly, its opacity going up and down, and stays still where motion is reduced.
  *
  * It is plain HTML and CSS, the logo's SVG written into the HTML, so that it is there from the page's first frame,
  * before any of the page's files has loaded. A tab or the sidebar shows a page of it alone (page()) from the moment its
@@ -34,15 +34,15 @@ const LATE_MS = 3000;
    conversation (media/chat.js). */
 const PAGE_FILES = "Loading the page's files";
 const PAGE_DRAWING = 'Drawing the conversation';
-/* The line of a tab whose conversation takes a while to open: what the opening waits for (chat/index.js
+/* The line of a tab whose conversation takes a while to open: the stage the opening waits on (chat/index.js
    openingStages), or, when that is not known, that it is slow. */
 const SLOW = 'Taking longer than usual';
 const whyOf = (stage) => { const s = String(stage || '').trim(); return s ? `Waiting for ${s}` : SLOW; };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/* An SVG file's drawing in a 40px box of its own viewBox, without its title, which would show on hover; '' when the file
-   is not one SVG element with a viewBox. */
+/* An SVG file's drawing as a 40px SVG with the file's viewBox, without its title, which would show on hover; '' when
+   the file is not one SVG element with a viewBox. */
 function drawn(file, cls, rename = (s) => s) {
   let svg = '';
   try { svg = fs.readFileSync(file, 'utf8'); } catch (_) { return ''; }
@@ -74,7 +74,7 @@ function logoOf(engine) {
   return out;
 }
 
-/* The line over Opening…: the agent's name, and the conversation's title after it where it has one. */
+/* The line over Opening…: the agent's name, then the conversation's title if it has one. */
 function nameLine(engine, title) {
   const agent = AGENT_NAMES[engine] || brand.displayName;
   const t = String(title || '').replace(/\s+/g, ' ').trim();
@@ -119,8 +119,8 @@ body:not(.vscode-dark):not(.vscode-high-contrast) #${ID} .at-splash-dark, body.v
 body.vscode-reduce-motion #${ID} .at-splash-logo { animation: none; }`;
 }
 
-/* A page of the block alone, for a tab or the sidebar until its chat page is made: `place` 'tab' or 'sidebar'. Its
-   style goes by its nonce; it runs no script. */
+/* A page of the block alone, for a tab or the sidebar (`place`) until its chat page is made. Its style goes by its
+   nonce; it runs no script. */
 function page({ engine = '', title = '', why = '', place = 'tab', conversation = '', nonce = crypto.randomBytes(16).toString('base64') } = {}) {
   return `<!DOCTYPE html><html lang="en" data-place="${place === 'sidebar' ? 'sidebar' : 'tab'}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}';">

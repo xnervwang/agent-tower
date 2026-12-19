@@ -27,8 +27,8 @@
  * window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
  * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
  * program is starting the turn for a message queued behind it, and that message would be lost: such a host is asked
- * only once every such conversation it lists is stopped, looked at again every oldYieldCheckMs. A request the host
- * turns away because it is stopping is sent again to the next host.
+ * only once every such conversation it lists is stopped (yieldWhenStopped). A request the host turns away because it is
+ * stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -107,9 +107,9 @@ const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession
 const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkBefore']);
 /* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
 const ANSWERS_KEPT = 100;
-/* How long a message's send waits to reach its conversation in the host (live(): a host started if none runs, which the
-   client allows 20 s, then the conversation opened and attached), and then for the host to say it has the message
-   (`received`, which a host says as it reads the request). Each is tried once more, connected anew, before the message
+/* How long sending a message waits for it to reach its conversation in the host (live(): a host started if none runs,
+   which the client allows 20 s, then the conversation opened and attached), and then for the host to confirm it has the
+   message (`received`, sent as the host reads the request). Each is tried once more, connected anew, before the message
    goes back to its page as not sent. */
 const REACH_MS = 30000;
 const RECEIVED_MS = 15000;
@@ -598,7 +598,7 @@ function connectHost(options = {}) {
           try {
             const at = Date.now();
             log(`sending ${op} to ${p.id}${given ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
-            /* A message sent before its tab closed still goes, to the conversation the host keeps. */
+            /* A message whose tab has closed is still sent, to the conversation the host keeps. */
             await within(p.disposed ? (c.connected ? null : c.ensure()) : p.live(), reachMs, 'reaching the conversation in the host');
             epoch = p.epoch;
             /* Listened for before the request goes, as the host may say `received` at once. */
@@ -783,8 +783,8 @@ function connectHost(options = {}) {
       dispose() {
         if (p.disposed) return;
         p.disposed = true;
-        /* Its tab closed while messages were on their way: they are kept for the page that opens the conversation
-           next, which sends them again under the same ids (options.keepUnsent), and they go on meanwhile. */
+        /* Its tab closed while messages were on their way: they are kept (options.keepUnsent) for the page that opens
+           the conversation next, which sends them again under the same ids; their sends carry on meanwhile. */
         if (p.outbox.size && typeof options.keepUnsent === 'function') {
           const left = conv.unsent();
           log(`${p.id} let go of with ${left.length} message(s) the host has not said it has; kept for its next page`);

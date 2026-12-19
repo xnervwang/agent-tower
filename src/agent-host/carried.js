@@ -15,21 +15,22 @@
  *
  *   { format, at, from, to, conversations: [{ key, engine, id, cwd, messages: [{ text, extra?, at, op? }] }] }
  *
- * `at` is when the host handed over, `from` and `to` its build and the one it handed over to; a message's `at` is when
- * it was handed to the conversation, `op` the window's operation id for it. The file is written before the host lets
- * go of its lock, so the next host reads it once it has the lock.
+ * `at` is the time of the hand-over, `from` and `to` the builds it went from and to; a message's `at` is when it was
+ * handed to the conversation, `op` the window's operation id for it. The file is written before the host lets go of its
+ * lock, so the next host reads it once it has the lock.
  *
  * The next host takes the file once (take(), which removes it), and goes on with it only within CARRY_MAX_MS of `at`:
- * an older one is from a host that the next one did not follow at once, and what became of its messages meanwhile is
- * not known. For each message, the conversation's record gives one of these fates (fateOf()):
+ * an older file is from a host the next one did not take over from at once, and what became of its messages meanwhile
+ * is not known. For each message, the conversation's record gives one of these fates:
  *
- *   answered   a userMessage of its words, handed no earlier than it was (less SLACK_MS, a record's times being whole
- *              seconds), with a turnEnd after it that is neither a stop nor an error: nothing to do
- *   cut        the same, its turn ended 'aborted' or not at all, with nothing of the agent's after the message: its turn
- *              was begun and stopped with the program, which no one else could do (the host saw no abort for it, and
- *              the next host answers none before this): the next host goes on with it, by the conversation's
- *              resumeInterrupted() where it can resume the turn (Codex's, which Codex's own panel's Resume is), else by
- *              sending the message again
+ *   answered   a userMessage with the same words, dated no earlier than the message was handed (less SLACK_MS, a
+ *              record's times being whole seconds), with a turnEnd after it that is neither a stop nor an error:
+ *              nothing to do
+ *   cut        the same, its turn ended 'aborted' or not at all, with nothing of the agent's after the message: its
+ *              turn was begun and stopped with the program, which no one else could do (the host saw no abort for it,
+ *              and the next host answers none before this): the next host goes on with it, by the conversation's
+ *              resumeInterrupted() where it can resume the turn (Codex's, the same as the Resume in Codex's own panel),
+ *              else by sending the message again
  *   partial    the same, but the agent had begun to answer: resumed only by resumeInterrupted(), never sent again
  *   failed     its turn ended in an error: left as it is, as the user sees it
  *   later      another message of the user's comes after it: left as it is
@@ -46,8 +47,7 @@ const FILE = 'carried.json';
 const FORMAT = 1;
 /* How long after the hand-over the next host still goes on with what it carried. */
 const CARRY_MAX_MS = 120000;
-/* How long before the message was handed its userMessage in the record may be dated: a record's turn times are whole
-   seconds, and the clocks are the same machine's. */
+/* A record's turn times are whole seconds, and the clocks are the same machine's. */
 const SLACK_MS = 2000;
 /* The agent's events in a turn, any of which says it had begun to answer. */
 const AGENT = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'permission', 'question']);

@@ -964,8 +964,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
   }
   const setTemp = (pairs, value) => { store.setTemp(pairs, value); store.flush(); tellTemp(); };
-  /* Writes the temporary record of `pairs` in the record of project `where`, this one's when it is '' or this
-     project's key. */
+  /* Writes the temporary record of `pairs` into project `where`'s record; into this project's when `where` is '' or
+     this project's key. */
   function setTempIn(where, pairs, value) {
     if (!where || where === project.key) { setTemp(pairs, value); return; }
     const other = createStore({ dir: shared('session-list'), key: where, now, log: say, writable: () => !host.trusted || host.trusted(), localId });
@@ -1000,8 +1000,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
   /* The titles of the temporary conversations this window deleted, for a button pressed after that. */
   const goneTitles = new Map();
-  /* The title a notice gives conversation `key`, the first there is of: its row's, the one its record kept when it
-     closed, and the one it had when this window deleted it. */
+  /* The title a notice gives conversation `key`. */
   const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
   /* What a Keep, Delete Now or Open says when it is pressed after it stopped applying: the conversation is kept
      already, or deleted already. */
@@ -1075,7 +1074,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (told) tellTempClosed(r, ms);
     armTempTimer();
   }
-  /* Whether this window shows row `r` now, checked as lookNow() checks it, for this row alone. */
+  /* Whether this window shows row `r` now, checked as lookNow() checks it. */
   function shownNow(r) {
     const e = entryOf(r.sourceId);
     if (!e) return false;
@@ -1087,7 +1086,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /* The temporary conversations this window showed at the last look and shows no more, closed at once rather than once
      the sources are read again: a tab closed, the sidebar showing another conversation. One another window or program
-     had open as well waits for the refresh, where checkTemps() looks at where it is open then. */
+     had open as well waits for the refresh, when checkTemps() looks again at where it is open. */
   function closeTempsNow() {
     if (closed || (host.trusted && !host.trusted())) return;
     for (const r of [...rows.values()]) {
@@ -1147,8 +1146,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /* The minutes a countdown line says are left until `deleteAt`: whole minutes, rounded up, at least one. */
   const minutesLeft = (deleteAt) => Math.max(1, Math.ceil((deleteAt - now()) / 60e3));
-  /* The temporary conversations counting down to their deletion, for the lines above the list: this project's, and
-     another project's this window lists, the soonest first, as [{ key, title, deleteAt, text }]. */
+  /* The temporary conversations counting down to their deletion, for the lines above the list, soonest first: this
+     project's, and those of another project that this window lists. Each is { key, title, deleteAt, text }. */
   function countdowns() {
     const out = [];
     const add = (sourceId, sessionId, t) => {
@@ -2047,7 +2046,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
-    /* The source id of the agent the New bar shows, which every new conversation that names no agent starts with
+    /* The source id of the agent the New bar shows, which a new conversation starts with when it names no agent
        (newSourceOf); '' with no agent registered. */
     newAgent,
     /* fn(sourceId) once newAgent() has changed. */

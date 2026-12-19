@@ -21,8 +21,8 @@
  * record removed; a window that changes it later writes a record holding only the change.
  *
  * A temporary conversation (docs/protocol.md, Temporary conversations) has the field `t`: { by, addedAt, closedAt,
- * deleteAt, title }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open; `title` is the
- * one it had when it closed, for the list's countdown lines once its source no longer lists it.
+ * deleteAt, title }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open; `title` is
+ * its title when it closed, which the list's countdown lines use once its source no longer lists it.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -385,11 +385,11 @@ function archivedIn(dir = path.join(sharedHome(), STORE_DIR)) {
 }
 
 /*
- * The temporary records of every project's record under `dir`, as a Map from storeKey() to { temp, project }: `project`
- * is the key of the project whose record has it, where the conversation became temporary. A conversation temporary in
- * one project's record and made ordinary in another's keeps the later change. A file is parsed again only when it
- * changes. A window on the same folder in another project (a workspace file, a multi-root workspace) reads these to
- * leave the conversation out of its list too.
+ * The temporary conversations recorded in every project's record under `dir`, as a Map from storeKey() to { temp,
+ * project }: `project` is the key of the project whose record has it, where the conversation became temporary. A
+ * conversation temporary in one project's record and made ordinary in another's keeps the later change. A file is
+ * parsed again only when it changes. A window on the same folder in another project (a workspace file, a multi-root
+ * workspace) reads these to leave the conversation out of its list too.
  */
 const tempFiles = new Map();
 function tempsIn(dir = path.join(sharedHome(), STORE_DIR)) {

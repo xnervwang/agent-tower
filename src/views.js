@@ -674,7 +674,7 @@ function create(host, opts = {}) {
     if (!home || home.here) return false;
     return showAt({ sourceId: target.sourceId, sessionId: target.sessionId }, row, home);
   };
-  /* Opens it here at the user's word, as from the notification's Open Here: the source opens one it never listed
+  /* Opens it here when the user asks, as with the notification's Open Here: the source opens one it never listed
      (`asked`), else the session list opens it from its row. */
   const openHereAsked = async (target, row, openHere) => {
     let ok = false;

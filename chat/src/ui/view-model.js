@@ -2851,8 +2851,8 @@ function reduce(s, ev, now) {
       /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
          Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
       if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
-      /* What a Claude Code call's row says at its end beyond the user's answer (src/engines/claude/mapper.js rowEndOf),
-         which media/claude-end-words.js and media/claude-refusal-words.js write. */
+      /* How a Claude Code call's row ends besides the user's answer (src/engines/claude/mapper.js rowEndOf), written by
+         media/claude-end-words.js and media/claude-refusal-words.js. */
       if (s.engine === 'claude') Object.assign(patch, claudeRowEnd(ev));
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {

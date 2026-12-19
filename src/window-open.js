@@ -71,7 +71,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * sessionId)` says whether this window shows that conversation, and `model(sourceId, sessionId, { model, effort, by })`
  * resolves the result of setModel() (src/set-model.js). For showing a conversation in the window it belongs in,
  * `canShow(sourceId, sessionId)` says whether this window can open it here, and `show(sourceId, sessionId, row)`
- * opens it here, resolving to true once it is shown. `pid` is this window's process id, which a show request names.
+ * opens it here, resolving to true once it is shown. `pid` is this window's process id.
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
   waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false, pid = process.pid,

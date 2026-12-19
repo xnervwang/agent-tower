@@ -343,22 +343,22 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
    where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
-   What a ticked row says after its title (its state or plan) keeps its width while the title has room to wrap: the
-   title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. For that the title has the
-   large flex-shrink (100000 against the state's 1); a state with a factor below 1 would not do: once the title is down
-   to 4em the state is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of
-   what is left, so the row would run past the panel's edge. The factor is that large because the state's share while
-   the title gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
+   A ticked row's state or plan after its title keeps its width while the title has room to wrap: the title gives way
+   first, down to its 4em, and only then is the state cut, with an ellipsis. For that the title has the large
+   flex-shrink (100000 against the state's 1); a state with a factor below 1 would not do: once the title is down to 4em
+   the state is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of what is
+   left, so the row would run past the panel's edge. The factor is that large because the state's share while the title
+   gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
    supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
    room on its line with its crown keeps them there. It takes the room the line leaves after the title (a flex basis of
    0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any shrinking would
    wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
-   line by itself: the title keeps room for it at its right (.name.sup), into which it reaches from after the last word.
-   Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own
-   under the row, starting below its role, so that they get the panel's width less that indent: beside the title they
-   would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the
-   row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat tabs' dots
-   (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme. */
+   line by itself: the title keeps room for it at its right (.name.sup), and the crown reaches into that room from the
+   end of the last word. Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on
+   a line of their own under the row, starting below its role, so that they get the panel's width less that indent:
+   beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
+   wrapping, so that the row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat
+   tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}

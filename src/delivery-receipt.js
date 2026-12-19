@@ -181,7 +181,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       else if (steerSignal && ours && clientId && ev.clientId === clientId) taken('steered');
       return;
     }
-    /* Held and not yet written to the program (Claude Code's `waiting`): the program does not have it. */
+    /* Held and not yet written to the program (Claude Code's `waiting`). */
     if (ev.type === 'userMessage' && ev.waiting === true) return;
     if (ev.type === 'userMessage' && ev.synthetic !== true && flat(ev.text) === want) {
       if (ours && ev.held !== true) return;

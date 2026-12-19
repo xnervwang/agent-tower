@@ -248,9 +248,6 @@ function start(context, log, opts = {}) {
     if (Array.isArray(disposables)) disposables.push(sub);
     return sub;
   };
-  /* The agent for new conversations that do not name one, for the chat pages (newAgent below): the one the session
-     list's New bar shows, once the views are built. The agent the chat pages' settings pick is handed to the list,
-     which uses it while none is picked in the bar. */
   const newAgentChanges = sources.emitter();
   let newDefault = '';
   host.newDefault = () => newDefault;

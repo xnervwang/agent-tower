@@ -892,16 +892,16 @@
  *                    own (its stop line among them). A call the program says was interrupted, cancelled or left
  *                    unanswered is 'interrupted' whatever its words. A refused call that may have run (no answer of the
  *                    user's on the page refused it, and nothing says whether it ran) is 'interrupted' with `cut: true`,
- *                    the row saying Interrupted, `beforeRun: true` too where the program says its request still waited;
- *                    one cancelled with another call of its reply is 'interrupted'. A Claude Code call of the
- *                    conversation itself carries what its row says at its end beyond the user's answer
+ *                    and its row says Interrupted; it also has `beforeRun: true` where the program says its request
+ *                    still waited. One cancelled with another call of its reply is 'interrupted'. A Claude Code call of
+ *                    the conversation itself carries what its row says at its end beyond the user's answer
  *                    (src/engines/claude/mapper.js rowEndOf): `endWord` 'Not run', 'Blocked', 'Withheld' or 'Stopped'
- *                    for an error no answer of the user's ended; `turnedDown: true` where the settings or auto mode
- *                    turned it down; `longSleep`, `checkFailure`, `removalRisk` and `ruleTool` for the sentence that
- *                    says why; `rewritten: true` where a plugin rewrote a failed call's result; and for a Bash call
- *                    that is not an error, `runFailure` (the program's word for a call that failed even so, 'tests'
- *                    when its tests failed) and `exitWords` with `exitMeaning` (what the program makes of its exit
- *                    code).
+ *                    for an error that the user's answer did not end; `turnedDown: true` where the settings or auto
+ *                    mode turned it down; `longSleep`, `checkFailure`, `removalRisk` and `ruleTool` for the sentence
+ *                    that says why; `rewritten: true` where a plugin rewrote a failed call's result; and for a Bash
+ *                    call that is not an error, `runFailure` (the program's word for a call that failed even so,
+ *                    'tests' when its tests failed) and `exitWords` with `exitMeaning` (what the program makes of its
+ *                    exit code).
  *                    Claude Code's `failed: true` is set on a result whose `isError` is false but whose words, as the
  *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no
  *                    `Links:` line); a page draws it as a failed call. A WebSearch's `display.query` is the query the

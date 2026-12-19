@@ -836,7 +836,7 @@ function modelForPage(m) {
      model a Claude Code program runs for the row (its Default's), names the row on the model button; `promoListPrice`,
      a Claude Code program's list price of a row offered for less, is struck out in its line; `overflow` and `disabled`,
      as a Claude Code program marks a row, fold it into its menu's More models row and leave it out of the rows each
-     side of that fold counts; `unavailable`, a model its program lists as one the account cannot use, is drawn locked. */
+     side of that fold counts; `unavailable`, a model its program says the account cannot use, is drawn locked. */
   return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
     ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}),
     ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}),
@@ -1217,9 +1217,9 @@ class ChatPanel {
        box. */
     const wholePage = engine === 'codex' && heldWelcome;
     /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
-       until they are drawn ('title'): its header is drawn there only once the conversation has a title
-       (media/claude-side-head.css), which comes with them, so that its first frames would otherwise have no header and
-       the log at the page's top, both moving once the messages come. */
+       until they are drawn ('title'). Its header there is drawn only once the conversation has a title
+       (media/claude-side-head.css), and the title comes with the messages; without the hold, its first frames would
+       have no header and the log would sit at the page's top, and both would move once the messages came. */
     const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
@@ -1243,7 +1243,7 @@ class ChatPanel {
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
     /* The page's body starts with the block of src/ui/opening-splash.js (the agent's logo, its name with the
        conversation's title, and Opening…), which shows while the body is still hidden and covers the page until
-       media/chat.js has drawn the conversation the host sends it first; media/chat.js then takes it away. */
+       media/chat.js has drawn the conversation the host sends it first, then takes it away. */
     let splashTitle = '';
     try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
     if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
@@ -2958,7 +2958,6 @@ ${files.scripts}
     if ((this.conversation.engine || '') !== 'claude' || !Array.isArray(this.models)) return;
     const value = String(selection || 'default').replace(/^claude\//, '');
     const bare = value.replace(/\[1m\]$/i, '');
-    /* With the row added for the conversation's choice (postModels). */
     const rows = [...this.models, ...(this.ownRowShown ? [this.ownRowShown] : [])].filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
     const own = (m) => m.id.slice('claude/'.length);
     const row = rows.find((m) => own(m) === value) || rows.find((m) => own(m) === bare)
@@ -3198,8 +3197,8 @@ ${files.scripts}
       case 'heldAction':
         this.heldAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
         break;
-      /* Switch now on the line over messages that wait for a program that has to go (head().sendWait): the agent stops
-         it and has a new one take them. */
+      /* Switch now, on the line over held messages that wait for a stale program to stop (head().sendWait): the agent
+         stops that program and a new one takes the messages. */
       case 'switchNow':
         if (typeof this.conversation.switchNow !== 'function') break;
         this.logLine(`${this.conversation.id}: the page asked for a new program now for the messages that wait`);
