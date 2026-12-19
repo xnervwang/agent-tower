@@ -608,8 +608,11 @@
   /* The width at which the row last needed the narrow box's lines, in the narrow box or as a wider box's fit, with its
      parts then (F.stays). */
   let linesAt = null;
+  /* The box's width the row was last fitted at. */
+  let fittedAt = -1;
   function fit() {
     queued = false;
+    fittedAt = composer.clientWidth;
     stageAt(0, []);
     if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
     /* Reads the parts with no step taken, as for a wider box. */
@@ -679,19 +682,22 @@
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {
+    /* The box's observer hears of a new width once the frame has been laid out with it, before the frame is drawn. A
+       width the row was not fitted at (fit() fittedAt) is fitted here, before that frame is drawn: a page in a side bar
+       that is dragged now and then has a new width laid out with no fitting for it on that frame, as when its resize
+       event comes a frame late, and the frame would be drawn with the old width's steps. So is a change the row missed
+       while the box was out of the page. */
     new ResizeObserver(() => {
       if (outOfPage() || (composer.clientWidth === width && !missed)) return;
       width = composer.clientWidth;
-      if (missed) now(); else later();
+      if (missed || width !== fittedAt) now();
     }).observe(composer);
     sizes = new ResizeObserver(later);
   }
   /* When the page is resized (its tab or the side bar changed width), the row is fitted to the new width in the same
-     frame. The resize event comes before that frame's animation frame callbacks and its layout,
-     while the observer above hears of the new width only once the frame has been laid out with the old width's steps,
-     and the row would be drawn so for that frame (a line too many, or a part squeezed). The fitting goes to the frame's
-     animation frame callbacks rather than here, so that it reads the row as every listener of the resize left it, as
-     codex-chrome.js lays out a Codex page's wider row. */
+     frame. The resize event comes before that frame's animation frame callbacks and its layout, as a rule; the fitting
+     goes to the frame's animation frame callbacks rather than here, so that it reads the row as every listener of the
+     resize left it, as codex-chrome.js lays out a Codex page's wider row. */
   if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { closeMenu(false); if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } });
   /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. */
   if (typeof MutationObserver === 'function') {
