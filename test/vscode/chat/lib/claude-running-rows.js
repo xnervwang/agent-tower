@@ -213,7 +213,7 @@ async function run(t) {
     const ended = await until(async () => { const x = await read(); return x.agent && !x.agent.runs && x.agent.state === 'state-done' && x.agent.end && x.status === 'idle' ? x : null; }, 30000, 200);
     check(!!ended && /^(\d+s|Finished)$/.test(ended.agent.end.text) && near(ended.agent.end.size, small) && ended.agent.end.color === ended.agent.quiet
       && ended.agent.times === '' && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
-      'after the subagent ended, its row shows the time it took once, at the right in the small quiet ink; no times under the row, its dot in the success mark, no box', ended ? ended.agent : await read());
+      'after the subagent ended, its row shows the time it took once, at the right in the small quiet ink', ended ? ended.agent : await read());
 
     // RR8. The command's end: left in the column with a short line in front, its end at the right, no time; its row's pill gone.
     fs.writeFileSync(path.join(gates, RUN.commandEnd), 'completed');

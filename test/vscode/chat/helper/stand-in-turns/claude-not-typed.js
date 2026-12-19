@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-not-typed]`, used by the window test of
- * the list of your messages on a Claude Code page (lib/claude-own-outline.js). It answers LINES.done, then writes five
- * turns into the transcript, each started by a message the user did not type and answered with one line: a
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-not-typed]`, used by the window test
+ * of the list of your messages on a Claude Code page (lib/claude-own-outline.js). It answers LINES.done, then writes
+ * five turns into the transcript, each started by a message the user did not type and answered with one line: a
  * supervisor's message, a message of another conversation that Agent Tower passed on, one another session sent with
- * SendMessage, Agent Tower's notice of what a `claude --bg` session handed back, and a scheduled prompt whose text is
- * in the record. These show once the conversation is drawn again from its transcript. 1.5 s after the answer, while the
- * program still runs, a schedule set before the program started fires: the program sends a command_lifecycle message
- * with a wakeup_source and no prompt, and answers it with LINES.after.
+ * SendMessage, Agent Tower's notice of what a `claude --bg` session handed back, and a scheduled prompt whose text
+ * is in the record. They appear on the page once it redraws the conversation from its transcript. 1.5 s after the
+ * answer, while the program still runs, a schedule set before the program started fires: the program sends a
+ * command_lifecycle message with a wakeup_source and no prompt, and answers it with LINES.after.
  */
 const LINES = Object.freeze({
   done: 'Noted.',
