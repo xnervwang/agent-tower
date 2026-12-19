@@ -11,8 +11,8 @@
  *   auth-ok      auth_status: the sign-in command starts and prints a line, prints another `ms` (default 2500) later,
  *                and ends without an error `ms` after that; then a reply streams
  *   auth-fail    auth_status: the command starts, prints a line and an error, and `ms` later ends with that error
- *   limit        rate_limit_event: the 5-hour window at 82%, warned of (allowed_warning), with its windows, and `ms` later
- *                at 91%
+ *   limit        rate_limit_event: the 5-hour window at 82% with a warning (allowed_warning) and all its windows, then
+ *                at 91% `ms` later
  *   limit-off    rate_limit_event: the 5-hour window allowed again
  *   refuse       the model's first answer (sent whole, not streamed), then a model_refusal_fallback that takes it back
  *                and says the turn runs on the fallback model, then the fallback model's answer, streamed

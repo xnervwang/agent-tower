@@ -3,11 +3,10 @@
 // All rights reserved.
 
 'use strict';
-/* Checks the stand-in claude program's (helper/claude-stand-in.js) answer to initialize when it is started with
-   CLAUDE_STAND_IN_CRON_LIST, as lib/claude-stopped-timers.js starts it. While the named file exists, the answer reports
-   its contents as work_in_flight.session_cron_list, where Claude Code 2.1.351 and later list the session's scheduled
-   prompts that the program picked up. If the variable is unset or the file is missing, the answer has no
-   work_in_flight field. The ids and words are made up. */
+/* Checks the stand-in claude program's answer to initialize when it is started with CLAUDE_STAND_IN_CRON_LIST, as
+   lib/claude-stopped-timers.js starts it. While the named file exists, the answer reports its contents as
+   work_in_flight.session_cron_list, where Claude Code 2.1.351 and later list the session's scheduled prompts that the
+   program picked up. The ids and words are made up. */
 const test = require('node:test');
 const assert = require('node:assert');
 const cp = require('child_process');

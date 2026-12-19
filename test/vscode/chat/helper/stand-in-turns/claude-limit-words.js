@@ -5,9 +5,9 @@
 'use strict';
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-limit-words] <what> [ms]`, used by
- * the window test of the usage banner's text (lib/claude-limit-words.js) and its unit check
- * (test/parts/96og-claude-limit-words.js). Each `what` emits the rate_limit_event that Claude Code 2.1.352 sends in
- * that situation, with made-up words, and ends the turn with a result and no reply:
+ * the usage banner's window test (lib/claude-limit-words.js) and unit check (test/parts/96og-claude-limit-words.js).
+ * Each `what` emits the rate_limit_event that Claude Code 2.1.352 sends in that situation, with made-up words, and
+ * ends the turn with a result and no reply:
  *   offer        the 5-hour window reached, usage credits not on, with a credit offer labelled OFFER_LABEL
  *   warn         the 5-hour window at 85% (allowed_warning, usage credits off), resetting at the time
  *                CLAUDE_LIMIT_WORDS_RESET gives (epoch seconds), so that two conversations warn of the same window
@@ -25,7 +25,7 @@
 const OFFER_LABEL = '20% off';
 const ASK = Object.freeze({ label: 'Request more', confirmPrompt: 'Ask your admin for more usage?', doneLabel: 'Request sent' });
 
-/* The reset time of the window `warn` warns of: CLAUDE_LIMIT_WORDS_RESET, else three hours on, to the minute. */
+/* The reset time for the `warn` window: CLAUDE_LIMIT_WORDS_RESET, else three hours on, to the minute. */
 const warnReset = () => Number(process.env.CLAUDE_LIMIT_WORDS_RESET) > 0 ? Number(process.env.CLAUDE_LIMIT_WORDS_RESET) : Math.floor(Date.now() / 60000) * 60 + 3 * 3600;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

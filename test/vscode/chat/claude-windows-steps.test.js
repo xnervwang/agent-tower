@@ -148,7 +148,7 @@ test("the long conversation's open limit is 2.5 s on Windows and 2 s elsewhere, 
   const src = fs.readFileSync(path.join(LIB, 'claude-long-open.js'), 'utf8');
   assert.equal(new Set(LO.IDS).size, 3, 'three separate conversations');
   assert.match(src, /const files = IDS\.map\(\(id\) => data\.write\(home, folder, id, data\.long\(id, folder, /, 'each with its own transcript');
-  assert.match(src, /observed\.best = shown\.length === IDS\.length \? Math\.min\(\.\.\.shown\) : -1;/, 'the fastest is checked, and only after all three have shown');
+  assert.match(src, /observed\.best = shown\.length === IDS\.length \? Math\.min\(\.\.\.shown\) : -1;/, 'the fastest open is used, once all three have shown');
   assert.match(src, /check\(observed\.best >= 0 && observed\.best <= OPEN_MS, /);
 });
 

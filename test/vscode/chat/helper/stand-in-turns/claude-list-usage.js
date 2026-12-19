@@ -18,7 +18,7 @@
 const WARNING = 80;
 const CREDITS = Object.freeze({ is_enabled: true, monthly_limit: 5000, used_credits: 1234, currency: 'USD', utilization: null });
 
-/* The windows said so far: { <window>: { utilization, resetsAt }, meter }. */
+/* The windows reported so far: { <window>: { utilization, resetsAt }, meter }. */
 const held = {};
 
 /* The rate_limit_info of `what`. */

@@ -4,7 +4,7 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-ends]`, for the window test of
-   how a Claude Code page ends the row of a call the user did not refuse, and what the call's box says
+   how a Claude Code page marks the end of a call the user did not refuse, on its row and in its box
    (lib/claude-row-ends.js). After each call comes its result as Claude Code 2.1.352 sends it, with a tool_result_meta
    entry and a tool_use_result:
      stop     a Bash call whose permission request was cut off when the turn was stopped

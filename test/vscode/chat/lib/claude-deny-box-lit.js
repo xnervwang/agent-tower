@@ -19,10 +19,10 @@
  * In Dark Modern and Light Modern the lit Yes keeps its fill and its ring under the pointer. In Dark Modern also: a
  * page narrower than 35em writes "Enter" and keeps less room; "Enter to send" is written exactly where the page is
  * wider than 35em of the chat's size (edgeCases()); Enter from the empty message box with the box lit denies with its
- * words; Esc in the box declines the request by stopping the turn, its words going to the message box after the draft
- * there, with the focus. Colours are compared as the card resolves the theme's variables, within one of each channel;
- * lengths within half a pixel. The theme, the chat's font size, the editor's layout and the channel setting are
- * restored afterwards.
+ * words; Esc in the box declines the request by stopping the turn and moves the box's words, with the focus, into the
+ * message box after the draft there. Colours are compared as the card resolves the theme's variables, within one of
+ * each channel; lengths within half a pixel. The theme, the chat's font size, the editor's layout and the channel
+ * setting are restored afterwards.
  */
 const common = require('./t3-replies-common');
 const room = require('./editor-room');
@@ -125,7 +125,7 @@ const NARROW_SIZES = Object.freeze([10]);
  * measured container. The box has the page's font size, and its text area is 75px narrower than the page's middle, or
  * 67px on a page under 400px (claude-look.css .perm-deny-row). EDGE_SIZES are checked with the page as wide as the
  * editor lays it out, and NARROW_SIZES at NARROW_PAGE, with the chat's editor group resized to give that width
- * (lib/editor-room.js). The chat's font size and the editor's layout are restored afterwards.
+ * (lib/editor-room.js).
  */
 async function edgeCases(t, c, box) {
   const { call, check, until } = t;

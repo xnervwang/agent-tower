@@ -81,9 +81,8 @@ function cutOut(all, box, px = PX) {
 /* Screenshots the whole window `page` and cuts the locator `strip` out of it, using the strip's bounding box read just
    before and just after the screenshot. A cut is kept only if the two boxes match; otherwise it tries again, up to
    `tries` times. Returns { img, boxes }: img is null if the boxes never matched, and boxes holds the pair read on each
-   try. A screenshot of the strip alone (its locator's screenshot()) is taken where the strip was a moment earlier: on
-   Windows that was 2 pixels off, and in a zoomed-out window page pixels are read as screen pixels, which is somewhere
-   else. */
+   try. The strip locator's own screenshot() is taken where the strip was a moment earlier: on Windows that was 2
+   pixels off, and in a zoomed-out window page pixels are read as screen pixels, which is somewhere else. */
 async function stripPicture(page, strip, tries = 5) {
   await strip.scrollIntoViewIfNeeded().catch(() => {});
   const boxes = [];

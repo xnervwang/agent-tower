@@ -133,7 +133,7 @@ async function run(t) {
     check(!!step && step.cls.includes('step-text') && step.text === TURN.agent.reply && !sub.open,
       `under the Agent row, without opening it, the subagent's words "${TURN.agent.reply}" on a row of their own`, sub);
     check(!!step && Math.abs(step.left - sub.nameLeft) <= 2 && SP.near(parseFloat(step.dot.width), 7, px, 0) && step.dot.radius === '50%',
-      'that row starts where the call\'s name starts, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft, px });
+      'that row lines up with the call\'s name, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft, px });
     await shot('cb1-claude-tool-rows', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
       expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it, and below it, after a gap, a grey dot on the same line down the left side with the subagent's words "${TURN.agent.reply}" in the text's colour, the line running from the Agent row's dot to that grey dot; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
 
@@ -147,7 +147,7 @@ async function run(t) {
     const stepCalls = subs.length === 1 ? subs[0].steps.filter((s) => s.cls.includes('step-call')) : null;
     const calls = stepCalls ? stepCalls.map((s) => s.name) : null;
     check(!!calls && calls.length === NAMED.STEPS.length && calls.every((n, i) => n === NAMED.STEPS[i]) && stepCalls.every((s, i) => s.text.includes(NAMED.WORDS[i])),
-      `the second Agent row lists ${NAMED.STEPS.map((n, i) => `"${n}${NAMED.WORDS[i] ? ` ${NAMED.WORDS[i]}` : ''}"`).join(', ')}, as the panel does`,
+      `the second Agent row lists ${NAMED.STEPS.map((n, i) => `"${n}${NAMED.WORDS[i] ? ` ${NAMED.WORDS[i]}` : ''}"`).join(', ')}`,
       { calls: stepCalls, rows: named ? named.rows.slice(before) : null });
 
     // CB6. A Task call (Agent's older name) is named Agent; a ToolSearch has no row, in the log or under the Agent row;

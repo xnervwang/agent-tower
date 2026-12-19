@@ -11,9 +11,9 @@
  *     pill under the box says "1 agent failed"; the failed call's row says Failed at its right; the declined call's
  *     row says Declined and nothing else there, and opened it shows no box of a subagent and no icon for its
  *     transcript, since it has none; a third call, which the user stopped and whose result is just the program's stop
- *     line with no reason, shows nothing at its right, since the panel shows no word for it; none of the three, all
- *     run in the foreground, has the icon that opens a transcript, since the panel links a subagent's transcript only
- *     on a background subagent's row; the agent map lists the declined and the stopped ones as stopped, not failed;
+ *     line with no reason, shows nothing at its right; none of the three, all run in the foreground, has the icon
+ *     that opens a transcript, since the panel links a subagent's transcript only on a background subagent's row; the
+ *     agent map lists the declined and the stopped ones as stopped, not failed;
  *   - once its tab is closed and opened again, the page drawn from the transcript says the same.
  * The channel setting and the tab are put back as they were.
  */
@@ -71,7 +71,7 @@ async function run(t) {
     check(r.label === '1 agent failed' && r.dot === 'failed', `${tag}: the pill says "1 agent failed" with its red dot, not "2 agents failed"`, { label: r.label, dot: r.dot });
     const failed = rowOf(r, RUN.failing);
     check(JSON.stringify(failed.words) === JSON.stringify(['Failed']) && !failed.icon,
-      `${tag}: the failed call's row says Failed at its right and has no transcript icon, since its subagent ran in the foreground`, failed);
+      `${tag}: the failed call's row says Failed at its right and has no transcript icon`, failed);
     const declined = rowOf(r, RUN.declined);
     check(JSON.stringify(declined.words) === JSON.stringify(['Declined']) && declined.fits && !declined.icon,
       `${tag}: the declined call's row says Declined and nothing else at its right, whole, not Declined and Failed side by side, and has no icon for a transcript`, declined);

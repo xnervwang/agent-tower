@@ -12,12 +12,12 @@
  *     conversation shows no line for any of these endings and no line saying the agent started those turns. Each
  *     command's row shows how it ended: the completed one has a filled dot and nothing at its right, the failed one a
  *     red dot and Failed in the error pill, the stopped one a ring and Stopped;
- *   - reopened: a conversation whose transcript (written as that program writes it, lib/cc-probe.js writeBgReopen())
- *     has three such commands and one background subagent. Each task notice shows only as a line for its ending
- *     (Command “…” Finished, Command “…” Exit code 1, Agent “…” Finished), indented 20px from the column's left, with a
- *     short dash in front, the ending at the right and no time. The subagent's report is not shown as a message, and
- *     its row says 3s, the duration in its notice. The command whose ending the transcript does not record has a grey
- *     filled dot, and the failed one says Failed.
+ *   - reopened: a conversation whose transcript (lib/cc-probe.js writeBgReopen()) has three such commands and one
+ *     background subagent. Each task notice shows only as a line for its ending (Command “…” Finished, Command “…”
+ *     Exit code 1, Agent “…” Finished), indented 20px from the column's left, with a short dash in front, the ending at
+ *     the right and no time. The subagent's report is not shown as a message, and its row says 3s, the duration in its
+ *     notice. The command whose ending the transcript does not record has a grey filled dot, and the failed one says
+ *     Failed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -67,7 +67,7 @@ async function run(t) {
   const read = (f = c.f) => f.evaluate(readEnds, { names, agent: REOPEN.agent.description });
   let other = '';
   try {
-    // B1. Live: three background commands end, and no line is shown for any of the endings.
+    // B1. Live.
     await c.send(ASK);
     if (!check(!!(await until(async () => ((await read()).log.includes(BGCMDS.started) ? true : null), 60000, 200)), 'bg-ends: the turn starts its three commands', await read())) return;
     c.open(BGCMDS.gates[0]);
@@ -114,7 +114,7 @@ async function run(t) {
       'bg-ends reopened: the command that failed says Failed in the error pill, and the one that completed shows nothing', { r0, r1 });
     check(!!back && r2.said === '' && !ring(r2.dot) && r2.dot.background === r2.quiet,
       `bg-ends reopened: "${names[2]}", whose ending the transcript does not record, has a filled dot in the quiet ink`, r2);
-    /* The look of an end's line, as lib/claude-running-rows.js measures it. */
+    /* The ending line's layout, as lib/claude-running-rows.js measures it. */
     await f.evaluate((x) => { const n = [...document.querySelectorAll('#log .task-line')].find((e) => e.textContent.includes(x)); if (n) n.scrollIntoView({ block: 'center' }); }, names[0]);
     await sleep(400);
     const e = (await f.evaluate(readRows)).end;
@@ -122,7 +122,7 @@ async function run(t) {
       check(e.text === `Command“${names[0]}”Finished` && e.padLeft === '20px' && e.padTop === '3px' && e.padBottom === '10px' && e.align === 'left' && near(e.size, e.small),
         'bg-ends reopened: the line "Command “…” Finished" is 20px in from the column\'s left, 3px under the row above and 10px over the next, in 12/13 of the chat\'s size', e);
       check(e.dash.display === 'block' && near(e.dash.w, 7) && e.dash.style === 'solid' && SP.isEdge(e.dash.width, 1, PX) && e.dash.color === e.quiet && e.dash.left === '3px' && e.dash.top === '11.25px',
-        'bg-ends reopened: a short line, 7px long, 1px in the quiet ink, stands in front of it where a row\'s dot is', e.dash);
+        'bg-ends reopened: a 7px dash, 1px thick in the quiet ink, sits in front of it where a row\'s dot would be', e.dash);
       check(e.time === 'none' && e.kind.weight === '500' && e.kind.color === e.quiet && e.name === e.primary && e.endFloat === 'right' && near(e.endRight, e.right),
         'bg-ends reopened: no time; Command at weight 500 in the quiet ink, the name in the primary ink, Finished at the line\'s right end', e);
     }

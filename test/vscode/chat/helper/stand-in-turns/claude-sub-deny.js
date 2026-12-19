@@ -7,14 +7,14 @@
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-sub-deny]`, for the window test of a
  * subagent's requests the user turns down on a Claude Code page (lib/claude-sub-deny.js): the model starts a subagent
  * in the foreground, which reads RUN.read and then asks permission to run RUN.bash and to apply RUN.edit, each request
- * naming the subagent (agent_id) as Claude Code's subagents do. When CLAUDE_STAND_IN_LOG is set, each answer is
- * appended to it as a line { pid, answered }.
+ * carrying the subagent's agent_id, as in Claude Code. When CLAUDE_STAND_IN_LOG is set, each answer is appended to it
+ * as a line { pid, answered }.
  *
  * A denial with interrupt set stops the whole turn, as in the program: the call's result is DECLINE, the Agent call's
  * result is INTERRUPT, the same line follows as a message, and the turn's result has the terminal reason
- * aborted_tools. Any other denial lets the turn continue: the subagent gets the denial's words as the call's result,
- * marked user-rejected and refused (tool_result_meta), says it will try another way (RUN.after), and once both
- * requests are turned down hands back its report (RUN.report); the turn then ends with RUN.closing. An allow is
+ * aborted_tools. Any other denial lets the turn continue: the denial's message becomes the call's result, marked
+ * user-rejected and refused (tool_result_meta); the subagent says it will try another way (RUN.after) and, once both
+ * requests are turned down, hands back its report (RUN.report); the turn then ends with RUN.closing. An allow is
  * treated as a call that ran. The ids and words are made up.
  */
 const fs = require('fs');

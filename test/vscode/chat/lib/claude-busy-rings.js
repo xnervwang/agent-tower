@@ -66,8 +66,8 @@ async function run(t) {
   const k = kit(t);
   const was = await k.channels();
   const log = path.join(root, 'claude-busy-rings.jsonl');
-  /* The program holds its list_permission_rules answers while this file is missing. The file exists at first, so the
-     dialog opens with its rules, and is removed just before Remove rule is pressed. */
+  /* The file whose presence lets the list_permission_rules answers through: it exists at first, so the dialog opens
+     with its rules, and is removed just before Remove rule is pressed. */
   const letGo = path.join(root, 'claude-busy-rings-rules');
   fs.writeFileSync(letGo, '');
   let id = '';
@@ -85,11 +85,11 @@ async function run(t) {
     const list = await until(async () => { const x = await f.evaluate(readRules, BOX); return x && x.rules === 2 && x.settled ? x : null; }, 30000, 300);
     const listSeen = list || await f.evaluate(readRules, BOX);
     if (!check(!!list, '/permissions opens Permission rules with the program\'s two rules, the dialog settled once they are drawn', listSeen)) return;
-    check(near(list.kept, list.height, 1), 'the dialog keeps the height it has with its rules drawn', { kept: list.kept, height: list.height });
+    check(near(list.kept, list.height, 1), 'the dialog\'s recorded height matches its height with the rules drawn', { kept: list.kept, height: list.height });
 
     await f.locator(`${BOX} .cl-rule-remove`).first().click({ timeout: 5000 });
     const ask = await until(async () => { const x = await f.evaluate(readRules, BOX); return x && x.buttons.length === 2 && x.buttons[0].text === 'Remove rule' ? x : null; }, 5000, 100);
-    if (!check(!!ask && ask.title === 'Remove allow rule?' && !ask.busy && !ask.buttons[0].ring, 'Remove on a rule asks Remove allow rule? with Remove rule and Cancel, nothing working',
+    if (!check(!!ask && ask.title === 'Remove allow rule?' && !ask.busy && !ask.buttons[0].ring, 'Remove on a rule asks Remove allow rule? with Remove rule and Cancel, and nothing is busy yet',
       ask || await f.evaluate(readRules, BOX))) return;
     const rest = ask.buttons[0].width;
 

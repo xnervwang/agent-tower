@@ -57,9 +57,8 @@ function oneTurn(cwd, env, text, session = SESSION) {
   });
 }
 
-/* Appends `records` to transcript `file` of `session` in `cwd` the way another process writes them: the first is
-   parented to the transcript's last record with a uuid, each later one to the record before it. Returns the uuid of
-   the last one. */
+/* Appends `records` to the transcript the way another process writes them: the first is parented to the transcript's
+   last record with a uuid, each later one to the record before it. Returns the uuid of the last one. */
 function appendRecords(file, cwd, session, records) {
   const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.uuid);
   let parent = rows.length ? rows[rows.length - 1].uuid : null;
@@ -70,7 +69,7 @@ function appendRecords(file, cwd, session, records) {
   }
   return parent;
 }
-/* An assistant record from another process's model, with `content` as its blocks and `stop` as its stop reason. */
+/* An assistant record written by another process's model. */
 const otherAnswer = (content, stop) => ({ type: 'assistant', message: { model: 'claude-other-1', id: `msg_other_${crypto.randomUUID()}`, type: 'message', role: 'assistant', content,
   stop_reason: stop, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
 

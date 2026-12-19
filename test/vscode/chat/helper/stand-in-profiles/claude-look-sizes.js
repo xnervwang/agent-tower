@@ -7,7 +7,7 @@
    program lists MODELS, each with a description line, more of them than the model popup shows at once. Its Default
    resolves to the model the stand-in runs and reports (OWN), so the menu checks Default as it does for the real
    program. Every model takes the five efforts, with Medium applied; get_settings reports Ultracode as available and
-   off; and get_status returns STATUS, two sections of facts for the Status dialog. */
+   off; and get_status returns STATUS, two sections for the Status dialog. */
 const OWN = 'claude-stand-in-1';
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODELS = Object.freeze([['default', 'Default', 'Use the default model (currently Stand-in 1)'],

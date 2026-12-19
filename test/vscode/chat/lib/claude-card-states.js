@@ -351,7 +351,7 @@ async function run(t) {
     }, MODE).catch(() => '');
     if (widest) await f.selectOption(MODE, widest).catch(() => {});
     /* Waits until the picker shows that mode and reserves no space, to within a screen pixel in a zoomed-out window,
-       where the select's width and the measured words differ by a fraction of one. Until then it can still hold the
+       where the select's width and the measured text differ by a fraction of a pixel. Until then it can still hold the
        space reserved for the mode shown before. A failure reports the select's width and the measured width of its
        text. */
     const roomOf = () => f.evaluate(([sel, v]) => {
@@ -368,7 +368,7 @@ async function run(t) {
     }, [MODE, widest]).catch(() => null);
     let roomLast = null;
     const roomNow = await until(async () => { const x = await roomOf(); if (x) roomLast = x; return x && SP.near(parseFloat(x.room), 0, PX, 0) ? x : null; }, 5000, 100);
-    check(!!widest && !!roomNow, 'the mode with the longest name is picked, and its picker reserves no extra space', { widest, ...(roomNow || roomLast || {}) });
+    check(!!widest && !!roomNow, 'the longest mode name is selected, with no extra space reserved beside the picker', { widest, ...(roomNow || roomLast || {}) });
     const again = await k.send(f, log, `${TURN} once more`);
     check(again, 'the turn is sent again from the empty box', sentIn(log));
     const foldBtn = () => f.locator('.permission:not(.settled) button.perm-fold').first();
@@ -407,7 +407,7 @@ async function run(t) {
       const breaks = FR.shapeBreaks(got.shown);
       const first = got.shown[0], last = got.shown[got.shown.length - 1];
       const fresh = await fittedAgain();
-      check(!!last && !!last.lowered && last.lowered === fresh, `${how}, at ${width}px the row under the box has the same steps as a fresh fit at that width`,
+      check(!!last && !!last.lowered && last.lowered === fresh, `${how}, at ${width}px the row under the box has the same steps as a fresh fit`,
         { kept: last && FR.shapeOf(last), fresh });
       check(!!first && !breaks.length && FR.shapeOf(first) === FR.shapeOf(last),
         `${how}, the row's layout does not change after the box's first frame back`,

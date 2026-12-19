@@ -27,7 +27,7 @@
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record is parented to the one this
  * process wrote before it. With CLAUDE_STAND_IN_CHAIN=1 the first one is parented to the transcript's last record with
  * a uuid, whatever key its JSON starts with (chainEnd()), since a resumed program continues from that record, and a
- * message read from stdin is recorded under the uuid it came with, as the program records it.
+ * message read from stdin is recorded under the uuid it came with.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -73,8 +73,8 @@
  *
  * Each call a subagent makes (a turn's answer with its `parent`) comes after the task_progress message the program
  * sends as the call begins: its words as the program writes them (activityWords), its tool and the count of the
- * subagent's calls so far. The message names the task a turn's task_started gave, or else a task named after the Agent
- * call.
+ * subagent's calls so far. The message gives the task from the turn's task_started, or failing that a task named after
+ * the Agent call.
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
@@ -137,9 +137,9 @@ function shortReply(text) {
 }
 
 /* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading",
-   "Writing" or "Editing" and the file, relative to the folder it runs in when the file is inside that folder; "Running"
-   and a command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for
-   any other call, whose message then names the subagent's task instead. */
+   "Writing" or "Editing" and the file (as a relative path when it lies inside the working folder); "Running" and a
+   command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any
+   other call, whose message then names the subagent's task instead. */
 function activityWords(name, input, cwd) {
   const i = input && typeof input === 'object' ? input : {};
   const at = (p) => {
