@@ -8,10 +8,13 @@
  * host, for test/vscode/chat/run.js on the stand-in claude program (helper/claude-stand-in.js). In the host, the
  * conversation's turn (helper/stand-in-turns/claude-stopped-timers.js) schedules a session-only prompt and a durable
  * one, and its Agent map has both, to be delivered. After Stop, with the host and its claude gone and no other session
- * of the project holding its scheduler lock, the open page's map drops the session-only prompt and has the durable one
- * as not to be delivered: a grey dot, and over it "Will not be delivered: no Claude Code runs in this project to
- * deliver it.", as when the conversation's claude ends on its own. The map, opened with /tasks before Stop, stays open
- * and is read in the page. The settings go back as they were and the window reloads with the host off.
+ * of the project holding its scheduler lock, the open page's map has both as not to be delivered, each with a grey
+ * dot: the session-only prompt with "Not delivered while no Claude Code process runs this conversation: its next
+ * process takes it up again." over it, as the next claude that resumes the session takes it up from the transcript, and
+ * the durable one with "Will not be delivered: no Claude Code runs in this project to deliver it.". The map, opened with
+ * /tasks before Stop, stays open and is read in the page. A message sent then starts the host and a claude again, and
+ * the session-only prompt is to be delivered again. The settings go back as they were and the window reloads with the
+ * host off.
  */
 const path = require('path');
 const { TIMERS } = require('../helper/stand-in-turns/claude-stopped-timers');
@@ -20,6 +23,7 @@ const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOT_DELIVERED = 'Will not be delivered: no Claude Code runs in this project to deliver it.';
+const NOT_NOW = 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.';
 
 /* In the page: the scheduled prompts' cards of the open Agent map, as [title, dot, hover]. */
 function readCards() {
@@ -75,8 +79,8 @@ async function run(t) {
     const shown = await until(async () => { const c = await cards(); return c && same(c.map((x) => x.slice(0, 2)).sort(), [[TIMERS.durable.prompt, 'timer'], [TIMERS.session.prompt, 'timer']].sort()) ? c : null; }, 15000, 250);
     check(!!shown, '/tasks opens the map with both prompts, each with the orange timer dot', await cards());
 
-    // ST3. Stop Background Conversations stops the host; the open page's map then has only the durable prompt, not
-    //      to be delivered.
+    // ST3. Stop Background Conversations stops the host; the open page's map then has both prompts, neither to be
+    //      delivered while no claude runs.
     const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
     call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
     const asked = await until(async () => { const x = await dialog(); return /background/.test(x) ? x : null; }, 15000);
@@ -84,16 +88,27 @@ async function run(t) {
     await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
     const gone = await until(async () => ((await askHost('conversations', { d }).catch(() => null)) === null ? true : null), 20000, 250);
     check(!!gone, 'after Stop nothing answers on the host\'s entry');
-    const left = [[TIMERS.durable.id, false]];
-    const after = await until(async () => { const s = await scheduled(id); return same(s, left) ? s : null; }, 15000, 250);
+    const left = [[TIMERS.session.id, false], [TIMERS.durable.id, false]].sort();
+    const after = await until(async () => { const s = await scheduled(id); return s && same([...s].sort(), left) ? s : null; }, 15000, 250);
     const trail = [];
     if (!after) for (let i = 0; i < 3; i++) { trail.push(await scheduled(id)); await sleep(1000); }
-    check(!!after, 'once the host has stopped, the open page\'s Agent map drops the session-only prompt and has the durable one as not to be delivered', { want: left, trail });
-    const drawn = await until(async () => { const c = await cards(); return c && c.length === 1 && c[0][0] === TIMERS.durable.prompt && c[0][1] === 'idle' && c[0][2].startsWith(NOT_DELIVERED) ? c : null; }, 15000, 250);
-    check(!!drawn, 'and the open map draws it so: only the durable prompt, with the grey dot and the reason over it', await cards());
+    check(!!after, 'once the host has stopped, the open page\'s Agent map has both prompts, neither to be delivered', { want: left, trail });
+    const byPrompt = (c, p) => (c || []).find((x) => x[0] === p);
+    const drawn = await until(async () => {
+      const c = await cards();
+      const se = byPrompt(c, TIMERS.session.prompt), du = byPrompt(c, TIMERS.durable.prompt);
+      return c && c.length === 2 && se && du && se[1] === 'idle' && du[1] === 'idle' && se[2].startsWith(NOT_NOW) && du[2].startsWith(NOT_DELIVERED) ? c : null;
+    }, 15000, 250);
+    check(!!drawn, 'and the open map draws them so: each with the grey dot, the session-only one saying no process delivers it now and the next one takes it up', await cards());
     await shot('cst1-stopped-timers', { features: ['claude-stopped-timers'], part: EDITOR,
-      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there is one scheduled prompt, "${TIMERS.durable.prompt}", with a small grey dot (not orange) before it; "${TIMERS.session.prompt}" is not listed.` });
+      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it.` });
     await f.click('#background .map-close').catch(() => {});
+
+    // ST4. A message sent then starts the host and a claude again, which takes the session-only prompt up again.
+    await f.fill('#input', 'Say the single word timersback');
+    await f.press('#input', 'Enter');
+    const back = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === true) ? s : null; }, 60000, 500);
+    check(!!back, 'a message sent then starts a claude again, and the session-only prompt is to be delivered again', await scheduled(id));
   } finally {
     if (id) await closeTab(id);
     await setting('agentTower.chat.claude.channels', was).catch(() => {});

@@ -7,8 +7,10 @@
  * A window whose conversation host stops (src/agent-host/remote.js): the host closes each conversation it has open,
  * and the Claude Code program of each ends with it, but the host has stopped listening to the conversation by then,
  * so the pending list that program's end gives (src/engines/claude/mapper.js processEnded()) never reaches the window.
- * The window gives it in its place, from the last pending list it heard: the prompts only the process kept are gone,
- * and a durable one is to be delivered only while a session holding its project's scheduler lock runs.
+ * The window gives it in its place, from the last pending list it heard: a prompt its session scheduled with CronCreate
+ * stays, not to be delivered while no program runs the conversation (the next program that resumes it takes it up
+ * again), its wake-up is gone, and a durable prompt is to be delivered only while a session holding its project's
+ * scheduler lock runs.
  *
  * The host here is a stand-in client (remote.js makeClient) that answers createSession and attach and is told the
  * host's notifications by hand.
@@ -46,7 +48,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return { window, conv, seen, tell, rec };
   }
   const timer = (id, durable) => ({ kind: 'timer', id, label: id, prompt: `prompt ${id}`, cron: '4 11 17 12 *', recurring: false, durable, firedAt: 0, armed: true, until: Date.now() + 3600000 });
-  const pending = { type: 'pending', items: [{ kind: 'command', label: 'sleep 600' }, timer('session-only', false), timer('kept', true)] };
+  const wake = { kind: 'wakeUp', label: 'Checking later', prompt: 'Look again', until: Date.now() + 600000 };
+  const pending = { type: 'pending', items: [{ kind: 'command', label: 'sleep 600' }, timer('session-only', false), timer('kept', true), wake] };
   const stopHost = async ({ tell, rec }) => { tell('stopping', { byUser: true, handoff: false }); tell('closed', { key: rec.key, epoch: rec.epoch }); await wait(50); };
   const lastPending = (seen) => seen.filter((e) => e && e.type === 'pending').pop();
 
@@ -55,8 +58,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const w = await windowWith(tmp('stopped-timers-cwd'), pending);
     await stopHost(w);
     const last = lastPending(w.seen);
-    eq(last && last.items.filter((x) => x.kind === 'timer').map((x) => [x.id, x.armed]), [['kept', false]],
-      'once the host stops, the conversation\'s page is told its program ended: the prompt only its process kept is gone, and the durable one will not be delivered');
+    eq(last && last.items.filter((x) => x.kind === 'timer').map((x) => [x.id, x.armed]), [['session-only', false], ['kept', false]],
+      'once the host stops, the conversation\'s page is told its program ended: the prompt of its session stays, not to be delivered while no program runs it, and the durable one will not be delivered');
+    eq(last && last.items.some((x) => x.kind === 'wakeUp'), false, 'and its wake-up is gone');
     eq(last && last.items.filter((x) => x.kind !== 'timer'), [{ kind: 'command', label: 'sleep 600' }], 'and the rest of its pending list is as the host last gave it');
     await w.window.dispose();
   }
@@ -69,8 +73,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const w = await windowWith(cwd, pending);
     await stopHost(w);
     const last = lastPending(w.seen);
-    eq(last && last.items.filter((x) => x.kind === 'timer').map((x) => [x.id, x.armed]), [['kept', true]],
-      'with a session holding the project\'s scheduler lock, the durable prompt stays to be delivered');
+    eq(last && last.items.filter((x) => x.kind === 'timer').map((x) => [x.id, x.armed]), [['session-only', false], ['kept', true]],
+      'with a session holding the project\'s scheduler lock, the durable prompt stays to be delivered, and the prompt of the session alone is not');
     await w.window.dispose();
   }
 

@@ -2115,9 +2115,9 @@ function createConversation(opts) {
    */
   const deliver = (e) => {
     unwritten.add(e);
-    /* Sent while an earlier message waits to be written, it waits behind that one: given held at once, as that one is,
-       so that it can be taken back too. */
-    if (!e.withdrawn && !suspended && [...waiting].some((x) => !x.withdrawn && !x.shown)) hold(e);
+    /* Sent while an earlier message waits to be written, or while a stale program has not gone, it waits: given held
+       at once, so that it can be taken back too. */
+    if (!e.withdrawn && !suspended && ([...waiting].some((x) => !x.withdrawn && !x.shown) || (!!stale && !!proc && proc !== ending))) hold(e);
     const enqueue = () => { queue = queue.then(run, run).then(() => {}, () => {}); };
     reviewIdle();
     const run = async () => {

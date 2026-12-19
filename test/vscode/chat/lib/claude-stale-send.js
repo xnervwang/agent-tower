@@ -18,7 +18,8 @@
  *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled;
  *   CS5  with the program at work of its own as another process adds a turn (a message another conversation sent it,
  *        which it said it started on), a message waits for that work's turn: its row says Queued, a line over it says
- *        what it waits for, and Switch now stops the old program and has a new one answer;
+ *        what it waits for, a second one that waits too has Remove from queue and no Send now, Remove takes it off and
+ *        it is never sent, and Switch now stops the old program and has a new one answer the first;
  *   CS6  with the conversation open in another process (Claude Code's panel, as its session record says) that adds a
  *        turn and keeps it open, a message waits, and the line says why and what to do; the row and the line are
  *        still there after the tab is closed and opened again and after the window reloads, and once that process
@@ -163,9 +164,24 @@ async function run(t) {
     check(!!waits, 'claude-stale-send: the message waits, Queued, under a line that says it waits for the turn the program runs, with Switch now', await state());
     await shot('cl1-stale-wait', { features: ['claude-stale-send'], part: EDITOR,
       expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word staletwo" in a dashed box with Queued; over it a line saying Claude Code takes it in a new process once the turn it runs ends, with a Switch now button.' });
+    await say('Say the single word staleremoved');
+    check(!!await until(async () => { const s = await state(); return s && s.queued.some((q) => q.includes('staleremoved')) ? s : null; }, 15000, 300),
+      'claude-stale-send: a second message waits too, Queued', await state());
+    const removed = await f.evaluate(() => {
+      const r = [...document.querySelectorAll('#queued .queued-msg')].find((x) => x.textContent.includes('staleremoved'));
+      const b = r && r.querySelector('.queued-act[data-action="remove"]');
+      const send = r && r.querySelector('.queued-act[data-action="send"]');
+      if (b) b.click();
+      return { remove: !!b, send: !!send };
+    }).catch(() => null);
+    check(!!removed && removed.remove && !removed.send, 'claude-stale-send: a message that waits has Remove from queue on its row, and no Send now', removed);
+    check(!!await until(async () => { const s = await state(); return s && !s.queued.some((q) => q.includes('staleremoved')) && s.queued.some((q) => q.includes('staletwo')) ? s : null; }, 15000, 300),
+      'claude-stale-send: Remove from queue takes it off the page, and the first stays Queued', await state());
     await f.click('.send-wait .send-wait-switch').catch(() => {});
     const two = await answered('staletwo');
     check(!!two && programs(id).length > before5.length, 'claude-stale-send: Switch now stops the old program and a new one answers the message', { page: await state(), programs: programs(id) });
+    check(!lines().some((l) => typeof l.received === 'string' && l.received.includes('staleremoved')) && !(two && two.log.includes('staleremoved')),
+      'claude-stale-send: the message taken back is sent to no program', { page: await state() });
     fs.writeFileSync(release, '1');
 
     // CS6. Claude Code's panel takes the conversation up and adds a turn, and keeps it open.
