@@ -10,7 +10,7 @@
  * subagents have finished, one has failed and the user has stopped one:
  *   - the failed subagent's own command ends its row with "Exit code 1" in the error pill, its output without that
  *     line; the stopped one's command says Stopped in the outcome pill, its box the command alone, without the
- *     program's sentence for the stop;
+ *     program's sentence for the stop, and its dot is a ring with nothing inside, not the failed one's filled dot;
  *   - a subagent in the foreground opened, one that finished and the one stopped, shows its prompt and what came back,
  *     and no box of the subagent, nor does the failed one that opens of itself, which writes no OUT before what came
  *     back;
@@ -48,8 +48,10 @@ function readEnds({ titles, report }) {
     const pill = head && head.querySelector('.step-exit');
     const end = head && head.querySelector('.step-end');
     const out = s.querySelector('.step-out');
+    const dot = getComputedStyle(s, '::before');
     return { words: text(head && head.querySelector('.step-words')), exit: pill ? { text: text(pill), pill: pill.classList.contains('exit-code') } : null,
-      end: end ? { text: text(end), failed: end.classList.contains('failed') } : null, out: out ? out.textContent : null };
+      end: end ? { text: text(end), failed: end.classList.contains('failed') } : null, out: out ? out.textContent : null,
+      dot: { border: `${dot.borderTopWidth} ${dot.borderTopStyle}`, fill: dot.backgroundColor } };
   });
   const lines = [...document.querySelectorAll('#log .focus-line')].filter(shown);
   const line = lines[lines.length - 1] || null;
@@ -87,6 +89,10 @@ async function run(t) {
     const rebuild = v1.steps.find((s) => s.words === REBUILD) || {};
     check(!!ended && !!rebuild.end && rebuild.end.text === 'Stopped' && !rebuild.end.failed && rebuild.out === null,
       `the stopped subagent's command "${REBUILD}" says Stopped in the outcome pill, its box the command alone`, rebuild);
+    /* A dot with no fill: transparent, as getComputedStyle gives it. */
+    const empty = (c) => /^(transparent|rgba\(0, 0, 0, 0\))$/.test(String(c || ''));
+    check(!!ended && !!rebuild.dot && rebuild.dot.border === '1.5px solid' && empty(rebuild.dot.fill) && !!lint.dot && !empty(lint.dot.fill) && lint.dot.border !== '1.5px solid',
+      `the stopped command's dot is a ring with nothing inside, as the Claude Code panel draws a call that was stopped, and the failed command "${LINT}" keeps its filled dot`, { rebuild: rebuild.dot, lint: lint.dot });
 
     // S2. The foreground rows opened: no box of the subagent.
     const failedRow = card(v1, SUBROWS.endings[0].description);
@@ -101,7 +107,7 @@ async function run(t) {
     check(!!opened && !card(v2, SUBROWS.agents[2].description).box && !card(v2, SUBROWS.endings[1].description).box,
       'opened, a subagent in the foreground that finished and one the user stopped show their prompts and no box of the subagent', v2.cards);
     await shot('claude-subagent-ends-01-rows', { features: ['claude-subagent-ends'], part: kit.EDITOR,
-      expect: `A Claude Code chat tab: the Agent rows, "${SUBROWS.agents[2].description}" open on its prompt alone, "${SUBROWS.endings[0].description}" with a red Failed pill open on its prompt and "${SUBROWS.failed}", "${SUBROWS.endings[1].description}" with a grey Stopped pill open on its prompt; no box with "Its steps" under any of them; after them the subagents' rows, "Bash ${LINT}" with a red "Exit code 1" pill and a box of "$ ${SUBROWS.lint.command}" over "docs/guide.md: 3 warnings", and "Bash ${REBUILD}" with a grey "Stopped" pill and a box of "$ ${SUBROWS.rebuild.command}" alone.` });
+      expect: `A Claude Code chat tab: the Agent rows, "${SUBROWS.agents[2].description}" open on its prompt alone, "${SUBROWS.endings[0].description}" with a red Failed pill open on its prompt and "${SUBROWS.failed}", "${SUBROWS.endings[1].description}" with a grey Stopped pill open on its prompt; no box with "Its steps" under any of them; after them the subagents' rows, "Bash ${LINT}" with a red "Exit code 1" pill and a box of "$ ${SUBROWS.lint.command}" over "docs/guide.md: 3 warnings", and "Bash ${REBUILD}" with a grey ring for its dot, a grey "Stopped" pill and a box of "$ ${SUBROWS.rebuild.command}" alone.` });
 
     // S3. In Focus view the run's row counts the stopped ones as stopped.
     await toggle();

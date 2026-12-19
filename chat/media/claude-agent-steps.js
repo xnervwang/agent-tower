@@ -199,6 +199,10 @@
 
   /* The words for how a call ended that are a failure's, drawn in the error ink (claude-agent-steps.css step-end). */
   const FAILED_END = /^Failed\b/;
+  /* A call that ended without failing, one the user stopped, declined or interrupted (its end a word that is not a
+     failure's, or its exit code one that names no failure), is marked step-halted: its dot is the ring the panel draws
+     for such a call, not the red dot of one that failed (claude-agent-steps.css). */
+  const halted = (e, exit) => e.state === 'error' && (exit ? exit.failed === false : !!e.end && !FAILED_END.test(String(e.end)));
   function stepRow(doc, e, d, open) {
     const make = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
     if (e.kind === 'tool') {
@@ -218,10 +222,11 @@
         else if (body.end) head.append(make('span', 'step-said', body.end));
         row.append(head);
         if (body.box) row.append(boxOf(body.box, make));
+        if (halted(e, body.exit)) row.classList.add('step-halted');
         row.dataset.step = String(e.id || '');
         return row;
       }
-      const row = make('details', `agent-step step-call ${state}`);
+      const row = make('details', `agent-step step-call ${state}${halted(e, null) ? ' step-halted' : ''}`);
       const head = make('summary', 'step-head');
       const name = typeof d.name === 'function' ? d.name(String(e.name || ''), e) : '';
       head.append(make('span', 'step-name', name || String(e.name || 'Tool')));

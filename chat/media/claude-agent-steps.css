@@ -6,7 +6,8 @@
    as the Claude Code panel's new look draws a subagent's own messages. Each step is a row on the log's line: the first
    one row's height below the call, the others spaced as a turn's rows are. A message the subagent wrote is in the
    reply's look after a grey dot. A call the subagent makes shows its name in the quiet ink, its summary after it and a
-   dot for its state (green when done, red when failed, pulsing while it runs), and its result under it once opened. The
+   dot for its state (green when done, red when failed, a ring when it was stopped or declined, pulsing while it runs),
+   and its result under it once opened. The
    line runs from the Agent call's dot to the last step's dot (--steps-up, --steps-down, measured by the script),
    however the Agent call's own row draws its line. */
 body[data-agent="Claude Code"] #log .tool > .agent-steps {
@@ -53,6 +54,14 @@ body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-done::before
 }
 body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-error::before {
   background: var(--cc-error-mark, var(--fail));
+}
+/* A call the user stopped, declined or interrupted (step-halted, claude-agent-steps.js) is no failure: its dot is a ring
+   1.5px wide in the quiet ink with nothing inside it, as the panel draws it and as the main conversation's row of such
+   a call has it (claude-row-look.css). */
+body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-error.step-halted::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
+  background: transparent;
 }
 body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-running::before {
   background: var(--vscode-progressBar-background);
