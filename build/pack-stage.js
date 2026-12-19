@@ -7,7 +7,9 @@
  * Makes what the package holds besides the files build/pack.sh lists: shared/build/pack-vsix.js calls stage(root, ext)
  * once those files are copied into the package's folder `ext`. It makes the chat page's style sheets into one file and
  * its scripts into another, chat/bundle/page.css and chat/bundle/page.js, from the copied files and in the order
- * chat/src/ui/page-files.js lists them; chat/src/ui/chat-panel.js html() then loads those two in their place.
+ * chat/src/ui/page-files.js lists them; chat/src/ui/chat-panel.js html() then loads those two in their place. The Sketch
+ * editor's own files, which a page loads only the first time Sketch opens (page-files.js SKETCH), are made the same way
+ * into chat/bundle/sketch.css and chat/bundle/sketch.js; the library it uses stays a file of its own.
  *
  * Each script runs as it did as a file of its own. One that starts with 'use strict' is put in a function of its own,
  * which keeps its mode its own, and a throw as it starts is reported as the page reports a script's and does not stop
@@ -15,8 +17,9 @@
  * page's. One that does not start so is put in as it is, and stays in the bundle's mode, which is not strict either.
  * The style sheets are put one after another; an address in one (url()) is made relative to the bundle's folder.
  *
- *   make(ext)        { script, style, scripts, styles }: the two files' text and the paths of the files in each
- *   stage(root, ext) writes them into ext/chat/bundle/
+ *   make(ext)        { script, style, scripts, styles, sketch }: the two files' text and the paths of the files in each,
+ *                    and the same for the Sketch editor's two
+ *   stage(root, ext) writes the four into ext/chat/bundle/
  *
  * A file the bundle cannot keep as it was stops the build, naming it.
  */
@@ -27,6 +30,8 @@ const pageFiles = require('../chat/src/ui/page-files.js');
 
 const SCRIPT_HEAD = "/* Agent Tower's chat page: its scripts, in the order chat/src/ui/page-files.js lists them, made into one file when the package was built (build/pack-stage.js). */\n;\n";
 const STYLE_HEAD = "/* Agent Tower's chat page: its style sheets, in the order chat/src/ui/page-files.js lists them, made into one file when the package was built (build/pack-stage.js). */\n";
+const SKETCH_SCRIPT_HEAD = "/* Agent Tower's Sketch editor: its scripts, in the order chat/src/ui/page-files.js lists them in SKETCH, made into one file when the package was built (build/pack-stage.js). */\n;\n";
+const SKETCH_STYLE_HEAD = "/* Agent Tower's Sketch editor: its style sheets, in the order chat/src/ui/page-files.js lists them in SKETCH, made into one file when the package was built (build/pack-stage.js). */\n";
 /* The line before each file's text in the bundle, naming it by its path in the package. */
 const mark = (rel) => `/* page file: ${rel} */`;
 const MARK = /^\/\* page file: (\S+) \*\/$/gm;
@@ -126,7 +131,13 @@ function make(ext) {
   const script = SCRIPT_HEAD + scripts.map((rel) => scriptPart(rel, read(rel))).join('');
   const style = STYLE_HEAD + styles.map((rel) => stylePart(rel, read(rel), bundleDir)).join('');
   try { new vm.Script(script, { filename: 'page.js' }); } catch (e) { throw new Error(`the page bundle's script does not compile: ${e.message}`); }
-  return { script, style, scripts, styles };
+  /* The Sketch editor's files are the extension's own, so each is there. */
+  const own = (entries) => entries.map((e) => pageFiles.inExtension(e[0], e[1]));
+  const sketch = { scripts: own(pageFiles.SKETCH.scripts), styles: own(pageFiles.SKETCH.styles) };
+  sketch.script = SKETCH_SCRIPT_HEAD + sketch.scripts.map((rel) => scriptPart(rel, read(rel))).join('');
+  sketch.style = SKETCH_STYLE_HEAD + sketch.styles.map((rel) => stylePart(rel, read(rel), bundleDir)).join('');
+  try { new vm.Script(sketch.script, { filename: pageFiles.SKETCH.bundle.script }); } catch (e) { throw new Error(`the Sketch editor's bundled script does not compile: ${e.message}`); }
+  return { script, style, scripts, styles, sketch };
 }
 
 /* The paths of the files in a bundle's text, in their order. */
@@ -140,6 +151,8 @@ function stage(root, ext) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, pageFiles.BUNDLE.style), made.style);
   fs.writeFileSync(path.join(dir, pageFiles.BUNDLE.script), made.script);
+  fs.writeFileSync(path.join(dir, pageFiles.SKETCH.bundle.style), made.sketch.style);
+  fs.writeFileSync(path.join(dir, pageFiles.SKETCH.bundle.script), made.sketch.script);
   return made;
 }
 

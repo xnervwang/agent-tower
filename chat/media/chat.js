@@ -3370,14 +3370,31 @@
   /* The rail of a narrow Claude Code or OpenCode page, which keeps no room beside the log there, drawn while it is in
      use (rail-peek.js, claude-row-look.css). */
   if (!CT && AGENT !== 'Codex' && window.RailPeek) window.RailPeek.create({ rail, log });
+  /* Sketch on every page (media/sketch.js): the editor that its "+", "@" and "/" rows open, offered while the page takes
+     images, no request or question waits for its answer and a Codex page is not in goal mode. What is drawn is attached
+     as an image pasted is (addImageFile). A Codex page holds the editor's keys as its own dialogs (codex-chrome.js). */
+  const sketchOffered = () => !!window.ChatSketch && window.ChatSketch.offered({ images: caps.images === true, waiting: !!waitingAsk(), goal: goalMode === true });
+  const SK = window.ChatSketch ? window.ChatSketch.create({ offered: sketchOffered, addImage: (f, o) => sketchImage(f, o), attachments: () => attachEl,
+    showNote: (t) => showNote(t), focusBack: () => input.focus(), holdDialog: AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.holdDialog : null }) : null;
+  /* A sketch attached as any image is (addImageFile), or in place of the one it was opened again from (`opts`): true
+     once it goes in, else { refused }, the page's words for why (the message already has its 8 images), said as for a
+     file left out; the editor then stays open on the drawing. */
+  function sketchImage(file, opts) {
+    const refused = [];
+    addImageFile(file, refused, opts);
+    if (!refused.length) return true;
+    showLeftOut(refused.join(' '));
+    return { refused: refused.join(' ') };
+  }
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
-    adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
-    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
+    adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions),
+      sketch: !!SK && sketchOffered() && window.ChatSketch.plusRow() }),
+    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(), openSketch: () => { if (SK) SK.open(); },
     /* The ids of the models the model list has, for a banner's button that switches to one; none while the page is
        still being set up, before the list exists. */
     models: () => { try { return models.list.map((x) => x && x.id).filter(Boolean); } catch (_) { return []; } },
@@ -16137,6 +16154,8 @@
       chip.setAttribute('role', 'button');
       chip.setAttribute('aria-label', imageLabel(img));
       chip.tabIndex = 0;
+      /* A sketch's card opens its editor again instead, as on Codex's page (media/sketch.js reopen). */
+      if (img.sketch) chip.dataset.sketch = String(img.id);
       const thumb = el('img');
       thumb.src = img.url;
       thumb.alt = img.name;
@@ -16241,22 +16260,30 @@
   }
 
   /* Images being read: several pasted or dropped at once are all asked for before the first is read, so the limit
-     counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own. */
+     counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own.
+     A sketch (media/sketch.js) comes with `opts`: `sketch`, what its editor keeps, goes with the image, a sketch opened
+     again from its card takes the place of image `replace` there, keeping its id and not counting against the limit,
+     and `added()` is called once the image is in. */
   let imagesReading = 0;
-  function addImageFile(file, more) {
+  function addImageFile(file, more, opts = {}) {
     const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); };
+    const swap = opts && opts.replace != null && images.some((i) => i.id === opts.replace);
     if (!caps.images) { say('This agent does not accept images.'); return; }
-    if (images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
+    if (!swap && images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
     if (file.size > MAX_IMAGE_BYTES) { say(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
     const reader = new FileReader();
-    imagesReading++;
-    reader.onerror = () => { imagesReading--; leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
+    if (!swap) imagesReading++;
+    reader.onerror = () => { if (!swap) imagesReading--; leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
-      imagesReading--;
+      if (!swap) imagesReading--;
       const img = C.imageOfDataUrl(reader.result);
       if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); return; }
-      images.push({ id: ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result });
+      const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
+      const item = { id: at >= 0 ? images[at].id : ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result,
+        ...(opts && opts.sketch ? { sketch: opts.sketch } : {}) };
+      if (at >= 0) images[at] = item; else images.push(item);
       renderAttachments();
+      if (opts && typeof opts.added === 'function') opts.added();
     };
     reader.readAsDataURL(file);
   }
@@ -16346,9 +16373,9 @@
     const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
     if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
     /* An image going with the message opens in the page's viewer, as an image in the conversation does, on every
-       agent's page. */
+       agent's page; a sketch opens its editor again while the page takes one (openCard). */
     const pic = !x && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
-    if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
+    if (pic && pic.getAttribute('src')) { e.preventDefault(); openCard(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : kind === 'doc' ? documents : selections;
@@ -16369,8 +16396,15 @@
     const pic = chip && (e.key === 'Enter' || e.key === ' ') ? chip.querySelector('img') : null;
     if (!pic || !pic.getAttribute('src')) return;
     e.preventDefault();
-    openImage(pic);
+    openCard(pic);
   });
+  /* An image card's picture `pic` opened: a sketch's in its editor again while the page takes a sketch, as Codex's
+     composer opens one, else in the page's viewer. */
+  function openCard(pic) {
+    const chip = pic.closest('.att-chip');
+    const sketch = chip && chip.dataset.sketch ? images.find((i) => String(i.id) === chip.dataset.sketch) : null;
+    if (!(sketch && SK && SK.reopen(sketch))) openImage(pic);
+  }
   /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
   attachEl.addEventListener('click', (e) => {
     const pasted = !e.target.closest('button[data-remove]') && e.target.closest('.att-pasted');
@@ -16394,11 +16428,14 @@
     if (menu && menu.kind === 'plus') closeMenu(); else openPlus();
   });
   function openAdd() {
-    const items = C.addMenu({ ...takes(), browser: !!CR && CR.offered() });
+    const items = C.addMenu({ ...takes(), browser: !!CR && CR.offered(), sketch: !!SK && sketchOffered() && window.ChatSketch.addRow() });
     if (!items.length) return;
     menu = { kind: 'add', items, index: 0, token: { start: input.selectionStart, end: input.selectionEnd, query: '' } };
     renderMenu();
   }
+  /* Sketch's row at the top of a Claude Code or OpenCode page's "@" list, while Sketch is offered and the words after the
+     @ find it (sketch, draw, drawing). */
+  const atSketch = (query) => (SK && sketchOffered() && window.ChatSketch.matches(query) ? [window.ChatSketch.atRow()] : []);
   /* Mention file: an @ at the caret, a space before it after a word, which opens the list of files. */
   function startMention() {
     const at = input.selectionStart;
@@ -16740,6 +16777,8 @@
       if (resume && !resume.aliases) resume.aliases = ['resume', 'continue'];
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
+    /* Sketch, which every page lists as Codex's composer lists it (media/sketch.js). */
+    if (SK && sketchOffered()) own(window.ChatSketch.command(() => SK.open()));
     /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */
     if (AGENT === 'Claude Code' && caps.files) {
       list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
@@ -16904,7 +16943,7 @@
       row.setAttribute('role', 'option');
       /* Code review's rows are their words alone, as on Codex's page. */
       if (menu.kind === 'review') row.append(el('span', 'menu-name', it.label));
-      else if (menu.kind === 'add') { row.append(icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
+      else if (menu.kind === 'add') { row.append(it.sketch ? window.ChatSketch.mark() : icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
       else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
         /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
         const track = el('span', `switch-track${it.toggle ? ' on' : ''}${it.name === 'ultracode' ? ' ultracode' : ''}`);
@@ -16917,13 +16956,14 @@
         /* On a Codex page, as on Codex's own, every row starts with an icon: the one codex-chrome.js has for each of
            Codex's own commands (slashIcon), or a blank as wide for a command it has none for. */
         const lead = it.page ? it.icon || 'symbol-event' : CH ? CH.slashIcon(it) : '';
-        if (grouped || it.page || CH) row.append(lead ? icon(lead) : el('span', 'menu-icon-space'));
+        if (grouped || it.page || CH) row.append(it.page && it.name === 'sketch' && SK ? window.ChatSketch.mark() : lead ? icon(lead) : el('span', 'menu-icon-space'));
         /* On a Codex page the rows that Codex's own panel shows by title (IDE context, Branch chat) are named by their
            title too, and the Goal row by the title it takes from the words typed (C.goalTitle). */
         const title = CH ? (typeof it.displayTitle === 'string' && it.displayTitle) || CH.slashTitle(it) : '';
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
-      } else {
+      } else if (it.sketch) row.append(window.ChatSketch.mark(), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.description));
+      else {
         /* A file or folder by its name, a folder's with a / after it ("artifacts/"), then the folder it is in
            ("expenses/"), as Claude Code's panel lists them; none for one at the top of the folder. Its name marks the
            words typed after the last /, \ or : letter by letter, as the panel marks them. */
@@ -16934,7 +16974,7 @@
       }
       rows.push(row);
     });
-    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : (AGENT === 'Codex' ? 'No file matches' : 'No files found')));
+    if (menu.kind === 'at' && (!rows.length || (!CX && menu.items.every((it) => it.sketch)))) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : (AGENT === 'Codex' ? 'No file matches' : 'No files found')));
     /* Claude Code's panel says when nothing answers the words typed after the slash. */
     if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
     /* Codex's composer says so in its own words. */
@@ -17036,8 +17076,8 @@
     }
     const at = caps.files ? C.atToken(text, caret) : null;
     if (at) {
-      if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: CX ? CX.atItems(at.query, null) : [], index: 0, token: at, loading: true };
-      else { menu.token = at; menu.loading = true; if (CX) menu.items = CX.atItems(at.query, menu.files || null); }
+      if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: CX ? CX.atItems(at.query, null) : atSketch(at.query), index: 0, token: at, loading: true };
+      else { menu.token = at; menu.loading = true; menu.items = CX ? CX.atItems(at.query, menu.files || null) : [...atSketch(at.query), ...menu.items.filter((x) => !x.sketch)]; }
       clearTimeout(fileTimer);
       const seq = ++fileSeq;
       /* A Claude Code or OpenCode page lists the files in Claude Code's panel's order (file-search.js claudeRank). */
@@ -17170,6 +17210,16 @@
     }
     if (menu.kind === 'review') { acceptReview(it); return; }
     if (menu.kind === 'add' && it.id === 'browser' && CR) { closeMenu(); CR.insertMention(); return; }
+    if (menu.kind === 'add' && it.id === 'sketch') { closeMenu(); if (SK) SK.open(); return; }
+    /* Sketch from the "@" list: the @ and the words after it leave the box, and the editor opens. */
+    if (menu.kind === 'at' && it.sketch) {
+      putBox(input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, ''), menu.token.start);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      if (SK) SK.open();
+      return;
+    }
     if (menu.kind === 'add') {
       closeMenu();
       if (it.id === 'upload') api.postMessage({ type: 'attachPick' });
@@ -19007,7 +19057,7 @@
       if (!at) { closeMenu(); return; }
       const files = Array.isArray(m.items) ? m.items : [];
       /* `error`: the search failed, which the Files part of the list says (Unable to search files). */
-      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files,
+      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : [...atSketch(at.query), ...files], index: 0, token: at, loading: false, files,
         ...(typeof m.error === 'string' && m.error ? { error: m.error } : {}) };
       renderMenu();
     } else if (m.type === 'fold') {

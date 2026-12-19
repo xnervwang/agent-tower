@@ -20,7 +20,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 - [Getting started](docs/getting-started.md): from installing to your first conversation
 - [Coming from another extension](docs/migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
-- [Chat pages](docs/chat.md): starting and opening conversations, and the parts of the page all three agents share
+- [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all three agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock

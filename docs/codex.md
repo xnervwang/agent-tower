@@ -533,7 +533,7 @@ When you use a model outside Codex's list, the model button shows its name and e
 
 A file you drop on the page or paste into the message box goes with your message as a square in the message box, like a file added with **+** > **Files and folders**. The Codex extension takes only images by dropping or pasting. Agent Tower keeps a copy of the file in the conversation's own folder under `CODEX_HOME` and sends Codex its path. If a file is already in the message box, adding it again won't create a second copy, even if you use **+**.
 
-Agent Tower has no sketch, no dictation and no choice of interface language. Codex sessions do not appear in VS Code's Chat view.
+Agent Tower has no dictation and no choice of interface language. Codex sessions do not appear in VS Code's Chat view.
 
 **Local** is the only option under **Work locally**. Conversations do not run in the cloud.
 

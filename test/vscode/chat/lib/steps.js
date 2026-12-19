@@ -409,6 +409,8 @@ const NEEDS = {
   'cx-replyimg': [],
   'replyimg-keys': [],
   'composer-image-view': [],
+  'sketch-pages': [],
+  'sketch-tools': [],
   'failed-row-fold': [],
   'cx-reopentime': [],
   'open-flash': [],

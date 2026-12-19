@@ -81,6 +81,24 @@ DOMPurify, lodash-es, chevrotain and Langium, under the MIT, ISC, BSD 3-Clause a
 also under the Mozilla Public License 2.0). Its license, its third-party notice and the license of each bundled library
 are packed as chat/licenses/mermaid.txt.
 
+polygon-clipping
+
+node_modules/polygon-clipping/dist/polygon-clipping.umd.min.js is polygon-clipping 0.15.7 by Mike Fogel and Alexander
+Milevski (https://github.com/mfogel/polygon-clipping). The chat pages' Sketch editor uses it to cut what the eraser
+passes over out of a drawing. It is licensed under the MIT license. The build bundles splaytree 3.1.2 (MIT), the orient2d
+predicate of robust-predicates (Unlicense) and a helper of tslib (Apache License 2.0). These licenses, with the full
+text of the Apache License 2.0, are packed as chat/licenses/polygon-clipping.txt.
+
+Codex sketch icons
+
+The icons of Sketch on the chat pages are drawings of the icon table in webview/assets/async/391223.eff55bab8c.js of
+OpenAI's Codex extension for Visual Studio Code (openai.chatgpt, version 26.1215.40051), their 16-unit paths copied
+unchanged: the multicolour scribble that marks Sketch in the "+", "@" and "/" menus (chat/media/sketch.js), and the
+cross, the two U-turn arrows, the check mark, the rounded cursor of the select tool, the pen, the text tool's T, the
+circle and square of Shapes and the eraser of the Sketch editor's buttons, and the line, the arrow, the rectangle, the
+circle, the triangle, the diamond, the star and the heart of its menu of shapes (chat/media/sketch-ui.js). Copyright
+OpenAI.
+
 Starlark grammar
 
 chat/syntaxes/codex-rules.tmLanguage.json is the Starlark grammar from vscode-bazel

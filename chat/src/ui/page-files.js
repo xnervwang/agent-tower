@@ -16,8 +16,9 @@
  * Each entry is [folder, file] or [folder, file, attribute]. `folder` is a key of FOLDERS. A library's file (any folder
  * but media and rows) is left out while the library is not installed. `attribute` names a data-* attribute that html()
  * puts on the file's tag, read by the file from document.currentScript as it starts: 'library' is the address of
- * mermaid, which media/mermaid-view.js loads once a reply has a Mermaid block. In the package that attribute is on the
- * bundle's tag, which is then the current script.
+ * mermaid, which media/mermaid-view.js loads once a reply has a Mermaid block, and 'sketch' the addresses of the Sketch
+ * editor's files (SKETCH), which media/sketch.js loads the first time Sketch opens. In the package those attributes are
+ * on the bundle's tag, which is then the current script.
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +33,8 @@ const FOLDERS = Object.freeze({
   highlight: ['..', 'node_modules', '@highlightjs', 'cdn-assets'],
   /* Mermaid's browser build: not one of the page's files, but where it is loaded from when a reply needs it. */
   mermaid: ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'],
+  /* polygon-clipping's browser build, which the Sketch editor erases with (SKETCH). */
+  'polygon-clipping': ['..', 'node_modules', 'polygon-clipping', 'dist'],
   /* What build/pack-stage.js makes; only in the package. */
   bundle: ['bundle'],
   /* The pictures a page shows by their address: the welcome art on a Claude Code page's sign-in page (chat-panel.js
@@ -453,6 +456,8 @@ const STYLES = Object.freeze([
      ring, and the second line of a row in the agent map, after chat.css, claude-row-look.css, claude-footer-marks.css and
      agent-map-detail.css, whose rules for them it replaces. */
   ['media', 'claude-sub-rows.css'],
+  /* Sketch's rows' mark and the picture it attaches flying into its card (media/sketch.js). */
+  ['media', 'sketch.css'],
   /* Last: it shows the page, which its HTML keeps hidden until every style sheet before it has applied. */
   ['media', 'page-shown.css'],
 ].map(Object.freeze));
@@ -714,6 +719,10 @@ const SCRIPTS = Object.freeze([
      no other page script, so it stays out of the run from kit.js to chat.js. */
   ['media', 'edit-history.js'],
   ['highlight', 'highlight.min.js'],
+  /* Sketch's rows in the "+", "@" and "/" menus and the loading of its editor (SKETCH), which chat.js makes; it uses no
+     other page script, so it stands before kit.js, which chat.js and the files from it to chat.js follow without a
+     break. */
+  ['media', 'sketch.js', 'sketch'],
   ['media', 'enter-keys.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
@@ -735,6 +744,35 @@ const SCRIPTS = Object.freeze([
 /* The two files the package makes of them, in FOLDERS.bundle. */
 const BUNDLE = Object.freeze({ style: 'page.css', script: 'page.js' });
 
+/*
+ * The Sketch editor's files, which a page loads the first time Sketch opens (media/sketch.js) and never before, so they
+ * are not among STYLES and SCRIPTS: the library it erases with, its style sheet and its scripts, each after those it
+ * uses. This is the one list that names them. The package makes its own files into `bundle`'s two, in FOLDERS.bundle
+ * (build/pack-stage.js); the library stays a file of its own.
+ */
+const SKETCH = Object.freeze({
+  library: Object.freeze(['polygon-clipping', 'polygon-clipping.umd.min.js']),
+  styles: Object.freeze([['media', 'sketch-editor.css']].map(Object.freeze)),
+  scripts: Object.freeze([
+    ['media', 'sketch-doc.js'],
+    ['media', 'sketch-erase.js'],
+    ['media', 'sketch-text.js'],
+    ['media', 'sketch-editor.js'],
+    ['media', 'sketch-view.js'],
+    ['media', 'sketch-ui.js'],
+  ].map(Object.freeze)),
+  bundle: Object.freeze({ style: 'sketch.css', script: 'sketch.js' }),
+});
+/* The addresses media/sketch.js loads the editor from, in their order, one string with a space between them, for its
+   tag's data-sketch: the library (left out while it is not installed), then the style sheet and the scripts, or the
+   package's bundle of them. uri() and has() are as tags() takes them. */
+function sketchFiles({ uri, has = () => true, withBundle = false }) {
+  const [lib, file] = SKETCH.library;
+  const library = has(lib, file) ? [uri(lib, file)] : [];
+  if (withBundle) return [uri('bundle', SKETCH.bundle.style), ...library, uri('bundle', SKETCH.bundle.script)].join(' ');
+  return [...library, ...SKETCH.styles.map((e) => uri(e[0], e[1])), ...SKETCH.scripts.map((e) => uri(e[0], e[1]))].join(' ');
+}
+
 /* Whether the package's bundle is in the chat folder `chatDir` (a path), as it is once the package is built. Once found
    it is taken to stay: a page built again while one of its files cannot be read still asks for the bundle, which its
    webview's folders were set for. */
@@ -747,9 +785,11 @@ function bundled(chatDir) {
 }
 
 /* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, the bundle's, the icon
-   font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address. */
+   font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address and the
+   Sketch editor's library. */
 function roots(withBundle) {
-  return withBundle ? ['bundle', 'codicons', 'mermaid', 'images'] : ['media', 'markdown-it', 'codicons', 'highlight', 'rows', 'mermaid', 'images'];
+  return withBundle ? ['bundle', 'codicons', 'mermaid', 'images', 'polygon-clipping']
+    : ['media', 'markdown-it', 'codicons', 'highlight', 'rows', 'mermaid', 'images', 'polygon-clipping'];
 }
 
 /* The page's tags, one a line: { styles, scripts }. uri(folder, file) is a file's address for the page and has(folder,
@@ -813,4 +853,4 @@ function place(chatDir, at) {
   return placed(startsOf.get(file), at);
 }
 
-module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, bundled, roots, tags, inExtension, starts, placeIn, place };
+module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn, place };
