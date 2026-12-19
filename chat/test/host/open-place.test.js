@@ -41,8 +41,8 @@ test('both are commands of the Command Palette, once the workspace is trusted, t
     assert.deepEqual([cmd.title, cmd.category], [title, 'Agent Tower']);
     assert.ok(c.menus.commandPalette.some((m) => m.command === `agentTower.chat.${id}` && m.when === 'isWorkspaceTrusted'));
   }
-  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInNewWindow`, \(\) => newConversationId\(\{ where: 'window', waits: true \}\)\.then\(\(id\) => !!id\)\)/);
-  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInPrimaryEditor`, \(\) => newConversationId\(\{ where: 'primary', waits: true \}\)\.then\(\(id\) => !!id\)\)/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInNewWindow`, \(\) => newConversationId\(\{ where: 'window', waits: true, user: true \}\)\.then\(\(id\) => !!id\)\)/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInPrimaryEditor`, \(\) => newConversationId\(\{ where: 'primary', waits: true, user: true \}\)\.then\(\(id\) => !!id\)\)/);
 });
 
 test('the tab opens in its place, its conversation opened before it moves, and a new window takes it with its group locked as the setting says', () => {

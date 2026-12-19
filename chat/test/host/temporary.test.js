@@ -139,6 +139,29 @@ test('the tracker: this window registers a conversation Agent Tower left unregis
   assert.ok(logged.some((l) => /did not register .* as temporary: only a new conversation/.test(l)), logged.join('\n'));
 });
 
+test('the tracker: register() marks a conversation this window started as temporary on its own and registers it at once', async () => {
+  const core = fakeCore();
+  const { t, timers } = tracker();
+  t.attach(core);
+  assert.equal(t.sourceId, SOURCE, 'the tracker names the source it registers under');
+  t.starting(ID);
+  t.answered(ID);
+  const done = t.register(ID);
+  assert.equal(t.is(ID), true, 'marked while Agent Tower is asked');
+  await done;
+  assert.deepEqual(core.added, [[SOURCE, ID, { by: 'source' }]], 'registered now, by its source');
+  assert.equal(timers[0].cleared, true, 'the later confirmation an answer armed is cancelled');
+  assert.equal(t.registered(ID), true);
+  await t.register(ID);
+  assert.equal(core.added.length, 1, 'one registered already is not asked for again');
+
+  const refusing = fakeCore({ addAnswer: { ok: false, reason: 'this window is in Restricted Mode' } });
+  const second = tracker();
+  second.t.attach(refusing);
+  await second.t.register(OTHER);
+  assert.equal(second.t.is(OTHER), false, 'the mark goes when Agent Tower refuses');
+});
+
 test('one record per source: each engine\'s conversations are marked and registered under its own source', async () => {
   const THREAD = '0a1b2c3d-0000-4000-8000-00000000000c';
   const listeners = new Set();
