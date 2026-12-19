@@ -8,7 +8,7 @@
  * what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded under Show more
  * when long, and no badge; one the program fired without giving its words stays the line that says what fired it. Its
  * words, read back from the transcript once the prompt has fired, take the place of the prompt's empty message. The
- * Codex and OpenCode pages fold a wake-up's prompt to a line as before. /rewind's list, and Edit prompt and retry, take
+ * Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's list, and Edit prompt and retry, take
  * the messages typed into the conversation that have words, as the panel's do.
  */
 const test = require('node:test');
@@ -27,7 +27,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
 const WOKE = { kind: 'user', wakeup: true, fired: 'Scheduled task started', text: 'Post the count of passing tests.' };
 
-test('on a Claude Code page a scheduled prompt with words keeps its box; the other pages fold it to a line as before', () => {
+test('on a Claude Code page a scheduled prompt with words keeps its box; the other pages fold it to a line', () => {
   assert.equal(LM.lineOf(WOKE, false, true), null, 'a Claude Code page (`mark`) draws its box');
   assert.equal(LM.lineOf(WOKE, true, true), null, 'in Chinese badges too');
   assert.equal(LM.lineOf({ ...WOKE, fired: 'Loop woke up' }, false, true), null, 'a wake-up a ScheduleWakeup set as well');

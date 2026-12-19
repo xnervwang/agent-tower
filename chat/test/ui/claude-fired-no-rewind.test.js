@@ -7,8 +7,8 @@
  * A scheduled prompt on a Claude Code page has no Fork or rewind, as the Claude Code panel draws none on a fired
  * prompt's box and its /rewind list leaves such prompts out: its menu offers nothing, so the button under the pointer
  * stays hidden, whether the prompt came with its words or not and whether a turn runs. A message you typed, one another
- * conversation sent and one a supervisor passed on keep the button, and the Codex and OpenCode pages are as they were
- * (media/chat.js msgMenuRows, showRewind).
+ * conversation sent and one a supervisor passed on keep the button, and on the Codex and OpenCode pages a wake-up keeps
+ * its buttons (media/chat.js msgMenuRows, showRewind).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,7 +74,7 @@ test('another conversation\'s message and a supervisor\'s on a Claude Code page 
   assert.equal(sup.menu, true, 'a message a supervisor passed on');
 });
 
-test('the Codex and OpenCode pages show a wake-up\'s buttons as before', () => {
+test('the Codex and OpenCode pages show a wake-up\'s buttons', () => {
   const [, codex] = page('Codex', [MINE, { text: 'Check the build', wakeup: true }]);
   assert.deepEqual([codex.rewind, codex.fork], [true, true], 'a Codex page: Rewind to here and Fork from here');
   const [, open] = page('OpenCode', [MINE, { text: 'Check the build', wakeup: true }]);
