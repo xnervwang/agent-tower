@@ -51,6 +51,7 @@ const { launchOf, pick: pickChannel } = require('../channels');
 const listFiles = require('./list-files');
 const { createUnsentIds } = require('../unsent-ids');
 const { createPausedQueues } = require('./paused-queues');
+const { createHeldSettings } = require('./held-settings');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
@@ -374,6 +375,9 @@ function createEngine(ctx = {}) {
   /* The conversations the user stopped with follow-ups still queued; their queues stay paused when they are opened
      again (paused-queues.js). */
   const pausedQueues = createPausedQueues({ dir: dataDir, log });
+  /* The picks of each conversation that Codex has not taken yet, which a conversation opened again starts from
+     (held-settings.js). */
+  const heldSettings = createHeldSettings({ dir: dataDir, log });
   /* The models each channel's Codex lists (modelList), by channel name, { list, at }: channels can run Codexes with
      models of their own (another account, provider or profile). `serverChannel` is the channel of each app-server. */
   const modelsBy = new Map();
@@ -920,8 +924,11 @@ function createEngine(ctx = {}) {
       return o && typeof o.value === 'string' ? o.value : '';
     } catch (_) { return ''; }
   };
-  /* The model `id` runs with: as last seen, else as Codex records it; '' when neither says. */
+  /* The model `id` runs with: one picked that Codex has not taken, else as last seen, else as Codex records it; '' when
+     none says. */
   async function modelOf(s, id) {
+    const picked = (heldSettings.get(id) || {}).model;
+    if (picked) return String(picked);
     if (threadModels.has(id)) return threadModels.get(id);
     try {
       const r = await s.request('thread/read', { threadId: id, includeTurns: false });
@@ -929,21 +936,23 @@ function createEngine(ctx = {}) {
     } catch (_) { /* not known */ }
     return threadModels.get(id) || '';
   }
-  /* The model and effort `id` runs with, as its open conversation has them, else as Codex records them: { model,
-     effort }, each '' when nothing says. */
+  /* The model and effort `id` runs with, as its open conversation has them, else as picked and not yet taken by Codex
+     (heldSettings), else as Codex records them: { model, effort }, each '' when nothing says. */
   async function choiceOf(s, id) {
     const conv = open.get(id);
     if (conv) {
       const effort = ((typeof conv.options === 'function' ? conv.options() : []).find((o) => o && o.id === 'effort') || {}).value;
       return { model: modelIdOfConv(conv), effort: String(effort || '') };
     }
+    const picked = heldSettings.get(id) || {};
+    const over = (c) => ({ model: String(picked.model || c.model || ''), effort: String(picked.effort || c.effort || '') });
     try {
       const r = await s.request('thread/read', { threadId: id, includeTurns: false });
       const t = (r && r.thread) || {};
       noteModel(id, t.model);
-      return { model: String(t.model || threadModels.get(id) || '').replace(/^codex\//, ''), effort: String(t.reasoningEffort || '') };
+      return over({ model: String(t.model || threadModels.get(id) || '').replace(/^codex\//, ''), effort: String(t.reasoningEffort || '') });
     } catch (_) {
-      return { model: threadModels.get(id) || '', effort: '' };
+      return over({ model: threadModels.get(id) || '', effort: '' });
     }
   }
   /*
@@ -1026,6 +1035,14 @@ function createEngine(ctx = {}) {
       listModels: async () => (await modelList(await server(channelNow()))).map(withWindow),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
+      /* What was picked for it that Codex had not taken when it was last closed, and the place its picks are kept until
+         Codex takes them (held-settings.js); not for one made for a page that waits, or with no folder, which keep their
+         picks themselves. */
+      held: extra.held || null,
+      holdSettings: extra.standby === true || extra.noFolder ? undefined : (picked) => {
+        heldSettings.set(String(thread.id), picked);
+        if (picked && picked.model) noteModel(thread.id, picked.model);
+      },
       /* Codex's requirements and permission profiles for the conversation's folder, if they were read before the
          conversation was made. */
       picks: extra.picks || null,
@@ -1606,7 +1623,7 @@ function createEngine(ctx = {}) {
         const thread = { ...t.thread, turns: [] };
         try { await Promise.all(each('beforeOpen', handle, thread)); } catch (e) { log(`beforeOpen of ${thread.id}: ${e.message}`); }
         const conv = wrap(handle, key, thread, { existing: true, model: (t.now && t.now.model) || thread.model || '', effort: (t.now && t.now.effort) || '', policy: (t.now && t.now.policy) || null,
-          collaborationMode: t.now && t.now.collab === 'plan' ? { mode: 'plan' } : null, memories: (t.now && t.now.memories) || null });
+          collaborationMode: t.now && t.now.collab === 'plan' ? { mode: 'plan' } : null, memories: (t.now && t.now.memories) || null, held: heldSettings.get(thread.id) });
         const { early, reqs } = conv._takeOver(t, { replayTo });
         missing.attach(conv);
         a.convs.push(conv);
@@ -1884,9 +1901,12 @@ function createEngine(ctx = {}) {
       const recorded = thread ? thread.cwd : '';
       await missing.opened(s, id, thread, { folders: opts.folders, codexHome: codexHomeOf(s) });
       if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
+      const heldPicks = heldSettings.get(id);
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
-        memories: memoriesOfConfig(await folderRead) });
-      if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
+        memories: memoriesOfConfig(await folderRead), held: heldPicks });
+      /* A speed picked that Codex has not taken is the one it runs at from its next turn. */
+      if (heldPicks && 'serviceTier' in heldPicks) each('tierOpened', conv.id, heldPicks.serviceTier);
+      else if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       /* Its last activity is when its last turn read ended, as its row of the session list has it (session-list.js), or
          that of its record when none is read, until a message is sent or answered: opening it again is no activity of
          its own. */
