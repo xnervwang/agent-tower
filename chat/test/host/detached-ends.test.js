@@ -176,7 +176,7 @@ test('ends close together share one notice; nothing is reported while the notice
   s.page.release();
   await s.c.advance(10 * BATCH_QUIET_MS);
   assert.equal(s.conv.sent.length, 1, 'the page closed before it went');
-  assert.deepEqual(s.ends.saw(SID, []), [], 'a conversation no page shows hears nothing');
+  assert.deepEqual(s.ends.saw(SID, []), [], 'a conversation that no page shows gets no notice');
 });
 
 test('a busy conversation gets the notice after its turn, never in it', async () => {

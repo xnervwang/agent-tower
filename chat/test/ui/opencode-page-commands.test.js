@@ -32,21 +32,21 @@ const OWN = Object.freeze([
 const OPENCODE = Object.freeze([{ name: 'compact', description: 'Compact the session' }, { name: 'init', description: 'Write AGENTS.md' }, { name: 'review', description: 'Review changes' }]);
 const how = { agentName: 'OpenCode' };
 
-test("an OpenCode page lists the four, none of them standing in for OpenCode's own commands", () => {
+test("an OpenCode page lists the four, none of them replacing one of OpenCode's own commands", () => {
   assert.ok(BLOCK, 'the block of the OpenCode page commands');
   for (const name of ['effort', 'bookmarks', 'mention', 'help']) assert.match(BLOCK, new RegExp(`own\\(\\{ name: '${name}'`), name);
   assert.doesNotMatch(BLOCK, /over: true/, 'none replaces an OpenCode command of the same name');
   assert.match(BLOCK, /if \(caps\.files\) \{/, '/mention while files can be mentioned');
   assert.match(BLOCK, /if \(modelMenu\.hidden\) openModels\(\);\n\s*const step = effortBox\.hidden \? null : effortBox\.querySelector\('\[role="slider"\]'\) \|\| effortBox\.querySelector\('\.effort-step\.current'\)/, '/effort opens the model menu at its effort levels');
   assert.match(BLOCK, /own\(\{ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,\n\s*run: \(\) => \{ input\.value = '\/'; input\.setSelectionRange\(1, 1\); input\.focus\(\); updateMenu\(\); \} \}\);/,
-    '/help opens the menu a slash in the box opens');
+    '/help opens the same menu as typing / in the box');
   assert.ok(C.slashItems(OPENCODE, OWN, '', how).some((c) => c.name === 'compact' && c.section === 'Slash Commands'), "which lists OpenCode's own commands");
   assert.match(BLOCK, /run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\)/, '/bookmarks opens the list of your messages and bookmarks');
   assert.match(PAGE, /const pickEffort = \(value\) => \(CH \? CH\.pickEffort\(value\) : api\.postMessage\(\{ type: 'setOption', id: 'effort', value \}\)\);/,
     "an effort picked there sets the conversation's effort option");
 });
 
-test("in the menu they take their places as on a Claude Code page, and an OpenCode command of a name hides the page's", () => {
+test("in the menu they take their places as on a Claude Code page, and an OpenCode command with the same name hides the page's", () => {
   const all = C.slashItems(OPENCODE, OWN, '', how);
   const by = (label) => all.find((c) => c.label === label);
   assert.equal(by('Bookmarks').section, 'Session');

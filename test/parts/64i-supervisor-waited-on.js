@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A supervisor's own plan waiting on a managed conversation, by a row that waits on it or names it, is no reason to tell
- * the supervisor that the conversation finished a turn (src/supervisors/notices.js): only the first turn to end after
- * the supervisor's latest message reached it is reported; a later turn, such as one the end of its background work
- * started, is not, and the first turn after the next message is reported again. A question in the conversation's plan is known by its row, so new
- * words for it are not a new question.
+ * A row in a supervisor's own plan that waits on a managed conversation or names it is no reason to tell the supervisor
+ * that the conversation finished a turn (src/supervisors/notices.js): only the first turn to end after the supervisor's
+ * latest message reached it is reported; a later turn, such as one the end of its background work started, is not, and
+ * the first turn after the next message is reported again. A question in the conversation's plan is known by its row,
+ * so new words for it are not a new question.
  */
 const fs = require('fs');
 const path = require('path');
@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'waiting', waitingOn: 'user', question: 'Keep the old token names?' }] }));
   await step(61000); await step(61000);
   eq([sent.filter((t) => /has a question for the user/.test(t)).length, sent.filter((t) => /no longer asks/.test(t)).length], [1, 0],
-    'new words for the same row are neither a new question nor one taken back');
+    'new words for the same row are not a new question, and do not withdraw the old one');
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'done' }] }));
   await step(61000);
   eq(sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t)).length, 1,

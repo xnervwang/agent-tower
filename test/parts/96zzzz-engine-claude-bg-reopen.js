@@ -84,7 +84,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'each notice is drawn as its end line only, as the Claude Code panel draws a conversation it read from its transcript');
   eq(items.filter((it) => it.kind === 'user' && it.sender).length, 0, 'the subagent\'s report is not a message');
   const tools = (id) => items.find((it) => it.kind === 'tool' && it.toolId === id) || {};
-  eq(commands.map(([id]) => tools(id).backgroundOutcome || ''), ['completed', 'failed', 'unknown'], 'its row\'s command ended as the notice says, or in a way not known');
+  eq(commands.map(([id]) => tools(id).backgroundOutcome || ''), ['completed', 'failed', 'unknown'], 'its row\'s command ended as its notice says, or with an unknown end');
   const view = V.toView(s);
   const row = view.items.find((it) => it.kind === 'tool' && it.toolId === 'ta4') || {};
   eq(row.child && row.child.tookMs, 3095, 'the subagent\'s row says it ran 3095 ms, not the 25 s from its call to its notice nor the 8 s of its own transcript');

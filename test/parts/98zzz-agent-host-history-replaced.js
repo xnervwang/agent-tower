@@ -8,8 +8,8 @@
  * historyReplaced event of src/engines/contract.js): the host starts the conversation's events again from the history
  * the event gives, as after a reload, and every attached window reads the whole conversation again (remote.js
  * onDidReset), the event itself handed to none of them; a window that attaches later reads that history and then the
- * events after it. An OpenCode conversation's event of that name is an event like any other. The engine is the fake
- * one of test/fake-host-engine.js; ids and words are made up.
+ * events after it. For an OpenCode conversation, an event with that name is handled like any other. The engine is the
+ * fake one of test/fake-host-engine.js; ids and words are made up.
  */
 const path = require('path');
 

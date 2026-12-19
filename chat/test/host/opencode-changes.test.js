@@ -154,7 +154,7 @@ test('a reading that fails is shown as a warning with OpenCode\'s words', async 
   assert.equal(s.last().reading, false);
 });
 
-test('a file whose patch gives no text is named as not compared; the others open', async (t) => {
+test('a file whose patch has no text is listed as not compared; the others open', async (t) => {
   const s = setup(t, { ...THREE, files: [THREE.files[1], { file: 'app/logo.png', status: 'modified', additions: 0, deletions: 0, patch: 'Binary files differ\n' }] });
   assert.equal(await s.part.review(), 'partial');
   assert.deepEqual(s.vscode.rec.infos, ['Couldn’t compare logo.png because OpenCode gave no text of it.']);

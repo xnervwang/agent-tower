@@ -15,7 +15,8 @@
  *     host sends it once more, and a window that sends it again gets the end of that turn;
  *   - a message the user stopped after it was handed is not carried;
  *   - the next host continues a turn its record shows cut off: it resumes the turn where the conversation can, and
- *     otherwise sends the message once more; a turn the record shows answered, or begun with no resume, is left alone;
+ *     otherwise sends the message once more; a turn the record shows as answered, or one started without a resume, is
+ *     left alone;
  *   - the next host leaves alone what an earlier host carried two minutes or more before, and a record that shows a
  *     turn cut off with nothing carried, as an older host without carried.json leaves it.
  */

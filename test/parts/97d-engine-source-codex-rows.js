@@ -139,7 +139,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     codex.sessionsInView([ACTIVE, CC, PAUSED, ACTIVE, 5]);
     await new Promise((r) => setImmediate(r));
     eq([asked.slice(from), typeof claude.sessionsInView], [[['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]], 'undefined'],
-      'the rows the session list has on the screen go to the Codex engine to read their goals: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
+      'the Codex engine is asked to read the goals of the session list\'s rows on screen: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
     const again = asked.length;
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));

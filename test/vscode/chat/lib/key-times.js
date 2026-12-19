@@ -59,7 +59,7 @@ async function run(t) {
   await sleep(800);
   const none = await show();
   /* A page an earlier step left in the chat sidebar still answers. */
-  if (none && none.figures === null) check(/^No chat page is open\./.test(none.text), 'key-times: with no chat page open, Show Typing Delay says so', none);
+  if (none && none.figures === null) check(/^No chat page is open\./.test(none.text), 'key-times: with no chat page open, Show Typing Delay says "No chat page is open."', none);
   else console.log(`  note  key-times: a chat page an earlier step left open answered, so the case with none is not read here: ${JSON.stringify(none).slice(0, 200)}`);
 
   try {
@@ -86,7 +86,7 @@ async function run(t) {
         check(!!r && /, key down to drawn, (?:the latest )?\d+ keys(?: of \d+)?: median [\d.]+ ms, 95th percentile [\d.]+ ms; slowest [\d.]+ ms \([A-Za-z+]+\)/.test(r.text || '') && !/hello|world/.test(r.text || ''),
           `key-times, ${agent}: its text has those figures and none of the words typed`, r && r.text);
         const shown = await until(async () => { const n = await notices(page); return n.find((x) => x.startsWith('Typing delay in the message box')) || null; }, 8000, 200);
-        check(!!shown && shown.includes(String(fig && fig.count)), `key-times, ${agent}: the notification shows them`, shown);
+        check(!!shown && shown.includes(String(fig && fig.count)), `key-times, ${agent}: the notification shows the figures`, shown);
         if (agent === 'Claude Code') await shot('key-times-01-shown', { features: ['key-times'],
           expect: 'A Claude Code chat tab whose message box holds "hello worl"; at the bottom right a notification on one line, "[<time>] Typing delay in the message box of "New conversation…", cut short at the window\'s edge.' });
 
@@ -97,7 +97,7 @@ async function run(t) {
         await page.keyboard.type('q');
         const logged = await until(() => { const l = slowLines(o.id); return l.length > before ? l.slice(before) : null; }, 10000, 250);
         const m = logged && /a key \(letter\) took (\d+) ms from key down to the end of the frame that showed it, with (\d+) rows? in its log$/.exec(logged[0]);
-        check(!!m && logged.length === 1 && Number(m[1]) >= SLOW && Number(m[2]) === rows, `key-times, ${agent}: a key the page took ${SLOW} ms over writes one line to the log, with the conversation, the kind of key, its time and the log's ${rows} rows`,
+        check(!!m && logged.length === 1 && Number(m[1]) >= SLOW && Number(m[2]) === rows, `key-times, ${agent}: a key that kept the page busy ${SLOW} ms writes one line to the log, with the conversation, the kind of key, its time and the log's ${rows} rows`,
           { logged, rows });
 
         if (agent === 'Claude Code') {

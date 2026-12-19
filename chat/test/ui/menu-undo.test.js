@@ -128,7 +128,7 @@ test('a page behind another tab, or a closed one, gets no command', async () => 
   mu.dispose();
 });
 
-test('a page that cannot be told leaves the others and VS Code\'s own command to run', async () => {
+test('a page the command cannot reach leaves the others and VS Code\'s own command to run', async () => {
   const f = fakeVscode();
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
   mu.page({ post: () => { throw new Error('disposed'); }, panel: { visible: true } });
@@ -206,7 +206,7 @@ function fakeWindow({ focused = false, held = false, parentThrows = false, colla
   const hold = (type) => { for (const f of [...(upListeners[type] || [])]) f({}); };
   return { win, doc, parent, listeners, upListeners, focusCalls, commands, element, fire, hold, send: (data) => fire('message', data), focusIn: (el) => { doc.activeElement = el; fire('focusin'); } };
 }
-/* Attaches the page's side to `w`, and resolves with what came of the next command: [command, ran]. */
+/* Attaches the page's side to `w`, and resolves with the result of the next command: [command, ran]. */
 const attached = (w, waitMs = 200) => {
   let heard = null;
   const next = () => new Promise((r) => { heard = r; });
@@ -313,7 +313,7 @@ test('with nothing focused on the page, the element focused last takes the focus
   assert.deepEqual(order, [['focus', { preventScroll: true }], ['run', 'undo']]);
 });
 
-test('with the focus left in VS Code\'s frame that holds the page, never moved on into the page, the page does nothing', async () => {
+test('the page does nothing while the focus stays in VS Code\'s frame around it and never moves into the page', async () => {
   const w = fakeWindow({ held: true });
   const next = attached(w, 60);
   const events = [];

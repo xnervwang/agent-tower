@@ -7,13 +7,13 @@
  * Where the keyboard's focus goes as the Command Palette closes over a chat page, for test/vscode/chat/run.js beside
  * lib/menu-undo.js: in the window lib/cc-compare.js prepares, Claude Code's own panel in an editor tab, Agent Tower's
  * Claude Code page and Agent Tower's Codex page each get words typed into their message box, then the palette's Undo
- * and Redo TRIES times each, in turn; then the palette is opened and closed with Escape and more words typed. A note after
- * each gives what the box held and a time line of the focus in three places: the window (W), the webview's frame that
- * holds the page (H) and the page (P), with the moments the step pressed its keys, and the editing commands the page ran
- * and the focus() it asked for, each with whether its frame had the focus then. Then
- * Claude Code's panel in front with the focus in its side bar view's box, given words and the palette's Undo. The
- * probes judge nothing. Taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
- * extension.
+ * and Redo TRIES times each, in turn; then the palette is opened and closed with Escape and more words typed. A note
+ * after each gives what the box held and a time line of the focus in three places: the window (W), the webview's frame
+ * that holds the page (H) and the page (P), with the moments the step pressed its keys, and the editing commands the
+ * page ran and the focus() it asked for, noting for each whether its frame had the focus. Then Claude Code's panel is
+ * brought to the front with the focus in its side bar view's box, words are typed there and the palette's Undo runs.
+ * The probes judge nothing. Taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
+ * Code's extension.
  */
 const path = require('path');
 const cc = require('./cc-compare');

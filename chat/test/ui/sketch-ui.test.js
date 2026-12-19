@@ -50,7 +50,7 @@ test('the slider is the stroke width of the pen and the shapes, the text size of
   assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 4, max: 96, value: 32, kind: 'eraser', label: 'Eraser size', locked: false });
 });
 
-test('the shapes\' menu: the eight under Shapes, four by two, named as Codex names them, each with Codex\'s icon of it', () => {
+test('the shapes\' menu: the eight under Shapes, in four columns and two rows, with Codex\'s names and icons', () => {
   assert.deepEqual(['text', 'shapes', 'textSize', 'line', 'arrow', 'rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'heart'].map((k) => U.WORDS[k]),
     ['Text', 'Shapes', 'Text size', 'Line', 'Arrow', 'Rectangle', 'Ellipse', 'Triangle', 'Diamond', 'Star', 'Heart']);
   for (const k of ['text', 'shapes', 'line', 'arrow', 'rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'heart']) {
@@ -106,7 +106,7 @@ test('a field the user types in keeps its own Undo; the colour and range inputs 
   assert.equal(U.typesIn(null), false);
 });
 
-test('the box closes only once the page took the sketch; refused, it stays open and says why', () => {
+test('the box closes only once the page has taken the sketch; if the page refuses it, the box stays open and says why', () => {
   assert.equal(U.refusalOf({ refused: 'A message can have at most 8 images.' }), 'A message can have at most 8 images.');
   assert.equal(U.refusalOf({ attached: true }), '');
   assert.equal(U.refusalOf(undefined), '');
@@ -130,7 +130,7 @@ test('the box\'s words are Codex\'s', () => {
   assert.equal(U.WORDS.close, 'Close sketch editor');
 });
 
-test('the editor\'s style sheet holds together as one the package can bundle', () => {
+test('the editor\'s style sheet is a single file the package can bundle, with balanced braces', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-editor.css'), 'utf8');
   assert.doesNotMatch(css, /@import|@charset/);
   assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length);

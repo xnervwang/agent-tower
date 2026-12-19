@@ -39,7 +39,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'auth_status: the command runs with its output and error, fails with its error, which stays until the model streams again, or ends without one');
   }
 
-  /* ── the clock of the answer to initialize ── */
+  /* ── the time limit for the answer to initialize ── */
   {
     let t = 0;
     const timers = [];
@@ -92,7 +92,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const w = N.refusalWords(refusal, models);
     eq([w.headline, /^Opus 5\.5's safeguards flagged this session\. You may be seeing this for the first time: Opus 5\.5 is more capable/.test(w.why),
       w.why.endsWith('Sonnet 5.5 is answering instead, or you can edit and retry with Opus 5.5.')], ['Switched to Sonnet 5.5', true, true],
-      'model_refusal_fallback: the band says the fallback model by its name, and Why? what the panel says the first time Opus 5.5 flags a coding task');
+      'model_refusal_fallback: the band names the fallback model, and Why? shows what the panel says the first time Opus 5.5 flags a coding task');
     eq(N.refusalWords({ ...refusal, originalModel: 'claude-haiku-5-1', category: '' }, models).why,
       'Haiku 5.1\'s safeguards flagged this message. This sometimes happens with safe, normal conversations. You can continue with a different model.', 'model_refusal_fallback: and the general words for any other refusal');
   }
@@ -111,7 +111,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(kinds(m.feed({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.9 }, ...base(24) })), ['rateLimit'], 'mapper: rate_limit_event is a rateLimit event');
     eq([kinds(m.feed({ type: 'system', subtype: 'notification', key: 'hybrid-connection-changed', text: 'x', priority: 'low', ...base(25) })),
       m.feed({ type: 'system', subtype: 'notification', key: 'some-other-key', text: 'x', priority: 'low', ...base(26) })], [['programNotice'], []],
-      'mapper: a notification of a key the panel acts on is a programNotice event, any other nothing');
+      'mapper: a notification of a key the panel acts on is a programNotice event, and any other is no event');
     m.startTurn('t1');
     m.feed({ type: 'assistant', message: { id: 'msg_r', model: 'claude-opus-5-5', role: 'assistant', content: [{ type: 'text', text: 'Taken back.' }, { type: 'tool_use', id: 'toolu_r', name: 'Bash', input: { command: 'ls' } }] }, parent_tool_use_id: null, ...base(27) });
     m.feed({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_r', content: 'a', is_error: false }] }, parent_tool_use_id: null, ...base(28) });
@@ -179,7 +179,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.x.onEvent({ type: 'notify', level: 'warning', text: 'The connection changed.', id: 'n-2' });
     await wait(10);
     eq([h.vscode.rec.errors, other.vscode.rec.errors, h.vscode.rec.warnings.map((w) => w[0])], [['Your model pick was undone.'], [], ['The connection changed.']],
-      'host: each notice shows its notification once, in the level the panel gives it, whichever pages show the conversation');
+      'host: each notice is shown once as a notification, at the level the panel gives it, however many pages show the conversation');
     h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 4 });
     await wait(20);
     h.posted.length = 0;
@@ -215,7 +215,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const files = require(path.join(root, 'chat', 'src', 'ui', 'page-files.js'));
     const scripts = (files.SCRIPTS || []).map((x) => x[1]);
     eq([scripts.indexOf('claude-banners.js') > scripts.indexOf('claude-extras.js'), (files.STYLES || []).some((x) => x[1] === 'claude-banners.css')], [true, true],
-      'page: the page loads the boxes after claude-extras.js, whose reset words they use, with their style');
+      'page: the page loads the boxes and their style after claude-extras.js, whose reset wording they use');
   }
 
   /* ── a conversation on the stand-in program ── */
@@ -271,7 +271,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await c.send(`${TAG} other`);
       await wait(300);
       eq([hybrid && [hybrid.level, hybrid.text], since(n).filter((e) => e.type === 'notify' || e.type === 'programNotice').length],
-        [['warning', 'The hybrid connection changed. [Learn more] (https://example.invalid/hybrid)'], 0], 'conversation: a hybrid connection\'s change is a warning, and a key the panel leaves alone is nothing');
+        [['warning', 'The hybrid connection changed. [Learn more] (https://example.invalid/hybrid)'], 0], 'conversation: a hybrid connection\'s change is a warning, and a key the panel ignores gives no event');
 
       n = events.length;
       await c.send(`${TAG} refuse 50`);

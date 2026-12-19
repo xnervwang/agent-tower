@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The chat pages' timing of the keys typed into the message box (media/key-times.js), with a fake frame callback, clock
- * and message channel: each key is timed from its keydown's time stamp to the message the frame after it posts, the
+ * and message channel: each key is timed from its keydown's time stamp to the message posted by the frame after it, the
  * keys of one frame share one callback and one message, the latest SIZE times are kept and the oldest overwritten, a
  * key over the threshold is reported to the extension with its kind and the log's rows and one under it is not, a key's
  * kind never holds what it typed, and with the setting off, or before the page is told it is on, nothing is timed. Also
@@ -67,7 +67,7 @@ test('a key\'s kind names the key, never the character it typed', () => {
   }
 });
 
-test('the ring keeps the latest times, overwriting the oldest, oldest first', () => {
+test('the ring keeps the latest times, overwriting the oldest, and lists them oldest first', () => {
   const r = KT.ring(3);
   assert.deepEqual(r.list(), []);
   r.push(1, 'letter');

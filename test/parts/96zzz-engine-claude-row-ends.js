@@ -14,8 +14,8 @@
  *  - the word at the end of its row when the user's answer did not end it (`endWord`: Not run, Blocked, Withheld,
  *    Stopped), whether the settings or auto mode turned it down (`turnedDown`) and the facts the sentence explaining
  *    why needs (`longSleep`, `checkFailure`, `removalRisk`, `ruleTool`, `rewritten`);
- *  - for a Bash call that is not an error, the program's word for one that failed all the same (`runFailure`) and
- *    what it makes of its exit code (`exitWords`, `exitMeaning`), from an account the panel trusts;
+ *  - for a Bash call that is not an error, whether the program still calls it failed (`runFailure`) and what it makes
+ *    of its exit code (`exitWords`, `exitMeaning`), from an account the panel trusts;
  *  - opened again from the transcript: the decision, the parts written for the model alone and a request left
  *    unanswered, as the transcript keeps them.
  * The program's output and transcript records are shaped as Claude Code 2.1.35x writes them; the ids are made up.

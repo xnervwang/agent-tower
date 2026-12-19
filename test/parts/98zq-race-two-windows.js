@@ -7,7 +7,7 @@
  * Two windows of newer builds that want the conversation host at the same time, on the fake engine of
  * test/fake-host-engine.js, in this process:
  *
- *   - both claim the host (handoff.js claim()), the later-installed build first and the other after it, and both
+ *   - both claim the host (handoff.js claim()), the later-installed build first and then the other, and both
  *     requests to hand over reach the host in the same turn of its event loop (one write of two lines, which the host's
  *     line reader hands on before it returns): the earlier build's claim does not replace the later one's, the host
  *     hands over once, and the claim names the later build;

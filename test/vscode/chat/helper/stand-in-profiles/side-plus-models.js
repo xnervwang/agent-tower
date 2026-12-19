@@ -45,7 +45,7 @@ function userModel() {
   } catch (_) { return ''; }
 }
 
-/* The model asked for last by --model, set_model or the flag settings, '' for none. */
+/* The model asked for last, '' for none. */
 let asked = arg('--model');
 let seq = 0;
 const model = () => listed(asked || userModel() || 'default').resolvedModel;

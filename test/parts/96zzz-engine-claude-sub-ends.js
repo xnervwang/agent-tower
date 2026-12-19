@@ -44,7 +44,7 @@ module.exports = async ({ eq, root, tmp }) => {
   eq([end(STOP, kind('user-rejected', { permission_decision: { decision: 'reject', source: 'config' } })), end('This command requires approval', kind('user-rejected')),
     end('You haven\'t granted it yet.', null, { account: ACCOUNT }), end('This command requires approval', kind('user-rejected', { permission_decision: { decision: 'reject', source: 'user_reject' } })),
     end(STOP, kind('user-rejected', { permission_decision: { decision: 'reject', source: 'config', reason_type: 'rule' } }))],
-  ['Blocked', 'Blocked', 'Blocked', 'Stopped', 'Stopped'], 'Blocked when the settings refused it with no reason type, or when there is no decision and the words ask for an approval');
+  ['Blocked', 'Blocked', 'Blocked', 'Stopped', 'Stopped'], 'Blocked when the settings refused it with no reason type, or when there is no decision and its text asks for an approval');
   eq([end(STOP, kind('user-rejected', { permission_decision: { decision: 'reject', source: 'hook' } })), end(STOP, kind('user-rejected'), { unanswered: true }), end(STOP, null, { account: ACCOUNT, unanswered: true })],
     ['Blocked', 'Stopped', 'Stopped'], 'a hook\'s refusal is Blocked, and a request left unanswered is Stopped');
   eq([end(LINE), end(STOP), end(REFUSED), end('Cancelled: parallel tool call Bash(ls) errored'), end('denied', { id: 't', refused_by: 'hook' }), end('Exit code 1')],

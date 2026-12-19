@@ -16,17 +16,19 @@
  *   RN1 the rail is not drawn and takes no clicks, as on any page that narrow at rest.
  * Then with the list opened by the rail's handle, and each of those four brought into the rail's height in turn:
  *   RN2 the rail is drawn and takes clicks while the list is open;
- *   RN3 none of the part's words runs past the log's column (how far its rightmost word in the rail's height ends from
- *       the column's end is noted: a message of yours runs to its box's edge, so a rail over the column's end meets it);
+ *   RN3 none of the part's words runs past the log's column (the step notes how far its rightmost word in the rail's
+ *       height ends from the column's end: a message of yours runs to its box's edge, so a rail over the column's end
+ *       meets it);
  *   RN4 no word of the log overlaps the rail's buttons by more than half a pixel. A word is each run of characters
  *       but spaces in the log's text, measured by the boxes of its drawn letters (without the font's room above the
  *       tallest and under the deepest) and clipped by the boxes around it that clip what they hold, such as a block
  *       of code that scrolls sideways; words that are not drawn, a screen reader's own among them, do not count.
  * Then with the list closed by a click in the log:
- *   RN5 the log's column is as it was before the list was opened, and the rail is not drawn again.
- * And as the list opens from its handle, and as that click closes it, the log's lines wrapping again at the other width:
+ *   RN5 the log's column is back where it was before the list opened, and the rail is not drawn again.
+ * Each time the list opens from its handle or that click closes it, with the log's lines wrapping again at the other
+ * width:
  *   RN6 the row being read (the first row that reaches below the log's top) keeps its distance from the top, within
- *       a pixel. How far the first line of your message and of the block of code moved is noted.
+ *       a pixel. The step also notes how far the first line of your message and of the block of code moved.
  *
  * The step leaves the side bar shown or closed and as wide as it found it, and puts back the agent of new
  * conversations, the stand-in's channel and the rail's setting.
@@ -258,7 +260,7 @@ async function run(t) {
   const navWas = await was('agentTower.chat.conversationNavigation');
   const bar = PART.includes('auxiliarybar') ? 'auxiliarybar' : 'sidebar';
   const barWidth = () => page.evaluate((id) => { const e = document.getElementById(`workbench.parts.${id}`); return e ? Math.round(e.getBoundingClientRect().width) : 0; }, bar);
-  /* The side bar's width, dragged by its inner edge until it is `want` pixels wide. */
+  /* Drags the side bar by its inner edge until it is `want` pixels wide, and resolves to its width. */
   const barTo = async (want) => {
     for (let i = 0; i < 4; i++) {
       const edge = await page.evaluate((id) => {
@@ -344,8 +346,8 @@ async function run(t) {
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         let posted = false;
         for (const want of WIDTHS) {
-          /* The side bar dragged until the page is `want` pixels wide: the frame is narrower than the side bar by as
-             much at every width. */
+          /* Drag the side bar until the page is `want` pixels wide; the frame is narrower than the side bar by the same
+             amount at every width. */
           let got = await pageWidth(chat);
           for (let i = 0; i < 4 && got !== want; i++) {
             const b = await barWidth();
@@ -424,7 +426,7 @@ async function run(t) {
           // RN5.
           if (check(!!closed && !closed.listOpen, `${at}: a click in the log closes the list`, closed && { listOpen: closed.listOpen })) {
             check(Math.abs(closed.column.left - rest.column.left) <= 0.5 && Math.abs(closed.column.right - rest.column.right) <= 0.5,
-              `${at}: with the list closed again the log's column is as it was before the list was opened`, { before: rest.column, open: before && before.column, after: closed.column });
+              `${at}: with the list closed again the log's column is back where it was before the list opened`, { before: rest.column, open: before && before.column, after: closed.column });
             check(!closed.drawn && !closed.clicks, `${at}: and the rail is not drawn and takes no clicks again`, { drawn: closed.drawn, clicks: closed.clicks });
             // RN6.
             check(!!rowShut && !!rowShutAfter && Math.abs(rowShutAfter.offset - rowShut.offset) <= 1,

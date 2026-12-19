@@ -73,8 +73,8 @@ function page(agent, { parts = [], narrow = false } = {}) {
   let clock = 0;
   const performanceNow = () => (clock += 16);
   run();
-  /* The box's observer told of the box alone, or with the page's root (`withPage`), as the browser gives it the
-     entries of the round it is told in. */
+  /* Calls the box's observer with the box alone, or with the page's root too (`withPage`), as the browser passes it
+     the entries of the round it is called in. */
   const sized = (withPage = false) => resizes[0].cb(withPage ? [{ target: root }, { target: composer }] : [{ target: composer }]);
   return { tools, composer, root, frames, run, resize: () => resized.forEach((fn) => fn()), sized, changed: () => mutations[0].cb([]),
     looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, resizes, mutations, made, F: window.ComposerFit };
@@ -157,7 +157,7 @@ test('a width only the box took is fitted on the next animation frame, never in 
       const was = p.fits();
       p.sized();
       assert.equal(p.composer.dataset.fit, 'probe', `${agent} ${w}px: not fitted in the observer`);
-      assert.equal(p.frames.length, 1, `${agent} ${w}px: an animation frame is asked for`);
+      assert.equal(p.frames.length, 1, `${agent} ${w}px: an animation frame is requested`);
       assert.equal(p.fits(), was + 1, `${agent} ${w}px: one fitting counted`);
       p.run();
       assert.equal(p.composer.dataset.fit, undefined, `${agent} ${w}px: fitted on that frame`);
@@ -175,7 +175,7 @@ test('a width only the box took is fitted on the next animation frame, never in 
 });
 
 test('a change to the row\'s parts or the page\'s looks while a width only the box took waits to be fitted is fitted with it on the next frame', () => {
-  /* The box squeezed by a part beside it squeezes the mode picker too, and pick-room.js sets the picker's room in its own
+  /* A part beside the box that squeezes it squeezes the mode picker too, and pick-room.js sets the picker's room in its own
      observer, in the same round as the box's observer: fitted at once through the row's mutation observer, the row would
      change the box's height after the bottom bar's and the log's observers had been called, the loop the box's
      observer leaves the fitting to the next frame for. */

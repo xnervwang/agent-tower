@@ -31,8 +31,8 @@
  *       no word in the message's box falls outside it. Where the list covers all of the message the
  *       pointer cannot reach it, and the buttons' boxes are measured where the page lays them out, shown or not.
  *
- * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations and the
- * programs' channels as they were.
+ * The step leaves the side bar shown or closed and as wide as it found it, and puts back the agent of new
+ * conversations and the programs' channels.
  */
 const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
@@ -135,8 +135,8 @@ function readButtons(arg) {
     list: list && !list.hidden && list.getClientRects().length ? R(list.getBoundingClientRect()) : null, listOpen: document.body.classList.contains('outline-open') };
 }
 
-/* In the page: a spot of the words' box of the message whose words start with `start` that the list of your messages
-   does not cover, at least 3px from either edge, as { x, y } from the box's top left; null where the list covers it
+/* In the page: a spot in the words' box of the message that starts with `start`, where the list of your messages
+   does not cover it, at least 3px from either edge, as { x, y } from the box's top left; null where the list covers it
    all. The box gets data-own-spot. */
 function spotOf(start) {
   const m = [...document.querySelectorAll('#log > .msg.user')].find((n) => ((n.querySelector('.bubble') || {}).textContent || '').startsWith(start));
@@ -313,7 +313,7 @@ async function run(t) {
             const r4 = await until(async () => { const x = await read(); return x && x.listOpen && want4(x) && (!spot || x.buttons.some((b) => b.shown)) ? x : null; }, 10000, 200) || await read();
             console.log(`  note  ${atList}, ${who}: pointer ${spot ? JSON.stringify(spot) : 'not on it (the list covers it)'}, box ${r4 && JSON.stringify(r4.box)}, list ${r4 && JSON.stringify(r4.list)}, buttons ${r4 && JSON.stringify(r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, shown: b.shown, over: b.over })))}`);
             if (!check(!!r4 && r4.listOpen && want4(r4), `${atList}: ${who} lays out ${p.engine === 'codex' ? 'Copy message' : 'Fork or rewind'}`, r4)) continue;
-            if (spot) check(r4.buttons.some((b) => b.shown), `${atList}: ${who}, with the pointer on the part of it the list leaves uncovered, shows its buttons`, r4.buttons);
+            if (spot) check(r4.buttons.some((b) => b.shown), `${atList}: with the pointer where the list does not cover it, ${who} shows its buttons`, r4.buttons);
             check(r4.words > 0 && r4.buttons.every((b) => b.over === 0), `${atList}: no button lies over any word of ${who}, its time${start === PEER_START ? ' and its sender\'s mark and name' : ''} included`,
               { buttons: r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r4.box, msg: r4.msg });
             check(r4.cut.length === 0, `${atList}: no word of ${who} falls outside its box`, { cut: r4.cut, box: r4.box, msg: r4.msg });

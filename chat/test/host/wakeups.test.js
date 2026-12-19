@@ -218,7 +218,7 @@ test('while another window holds the claim it is left to that window; a claim le
   s.set({ setMinutesAgo: 10 });
   const claimDir = path.join(s.dir, `${SID}.waking`);
   fs.mkdirSync(claimDir);
-  /* Its age is told by the folder's time against the window's clock, the test's here. */
+  /* Its age is the folder's time measured against the window's clock, which here is the test's. */
   const fresh = s.c.now() / 1000;
   fs.utimesSync(claimDir, fresh, fresh);
   s.turns.open(conv);
