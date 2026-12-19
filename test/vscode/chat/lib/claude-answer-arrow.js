@@ -185,7 +185,7 @@ async function run(t) {
 
       const strip = f.locator(ANSWERS).nth(1).locator(':scope > .perm-more');
       const pic = await stripPicture(page, strip);
-      if (!check(!!pic.img, `${at}: the strip's box reads the same just before and just after the picture of the window it is cut from`, pic.boxes)) continue;
+      if (!check(!!pic.img, `${at}: the strip's box stayed put while the window's picture was taken`, pic.boxes)) continue;
       const img = pic.img;
       /* A cut-out holds the screen pixels the strip touches, a part of one at either end: its scale is the window's. */
       const scale = 1 / PX;

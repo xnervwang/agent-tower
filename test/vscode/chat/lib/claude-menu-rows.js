@@ -22,7 +22,8 @@
  *              out of its row
  *   /pl        Slash commands (/plan, /plugin) before Customize (Plugins), as the panel finds Plugins by Manage plugins
  *   /sign      Account has Sign out, Switch account, /login and /logout, nothing beside them
- *   /btw       its line in the panel's words; Switch model has Default at its right, the model menu's name for it
+ *   /btw       its description in the panel's wording; Switch model has Default at its right, the model menu's name
+ *              for it
  *   refused    once a turn says the organization refuses feedback, Report a problem is not listed, /feedback and /bug
  *              are, and /feedback with Enter says feedback is turned off
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
@@ -169,15 +170,15 @@ async function run(t) {
     const sign = await k.menuFor(f, '/sign', (x) => x.open && namesIn(x, 'Account').length > 0, 10000) || await f.evaluate(readMenu);
     const signRows = ((sign.sections || []).find((x) => x.title === 'Account') || { rows: [] }).rows;
     check(JSON.stringify(signRows.map((r) => r.name)) === JSON.stringify(['Sign out', 'Switch account', '/login', '/logout']) && signRows.every((r) => !r.note),
-      '"/sign": Account has Sign out, Switch account, /login and /logout, nothing beside them, as the panel lists them once words are typed', signRows);
+      '"/sign": the Account section holds Sign out, Switch account, /login and /logout with no note beside them, as in the panel', signRows);
     await shot('claude-menu-rows-05-sign-dark', { features: ['claude-menu-rows'], part: EDITOR,
       expect: 'A Claude Code chat tab in Dark Modern with "/sign" in the box and the command menu open over it: the "Account" heading over four rows, "Sign out", "Switch account", "/login" and "/logout", with no grey words beside any of them. No red error card.' });
     const btw = await k.menuFor(f, '/btw', (x) => x.open && namesIn(x, 'Slash commands').includes('/btw'), 10000) || await f.evaluate(readMenu);
     const btwRow = ((btw.sections || []).find((x) => x.title === 'Slash commands') || { rows: [] }).rows.find((r) => r.name === '/btw');
-    check(!!btwRow && btwRow.note === 'Ask a quick side question without interrupting Claude', "/btw's line is the panel's words", btwRow);
+    check(!!btwRow && btwRow.note === 'Ask a quick side question without interrupting Claude', "/btw's description is worded as in the panel", btwRow);
     const modelRow = ((all.sections || []).find((x) => x.title === 'Model') || { rows: [] }).rows.find((r) => r.name === 'Switch model');
     check(!!modelRow && modelRow.trail === 'Default' && all.pill.name !== 'Default',
-      "Switch model has the model menu's name for the model at its right, Default, as the panel's menu has it, where the model button names the model it runs", { row: modelRow, pill: all.pill });
+      "Switch model shows Default at its right, as the panel's menu does, while the model button names the model the program runs", { row: modelRow, pill: all.pill });
     await f.fill('#input', '');
 
     /* Once a turn says the organization refuses feedback: /feedback and /bug stay, Report a problem goes. */
