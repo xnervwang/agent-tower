@@ -1084,8 +1084,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const shows = sources.optional(e.source, 'shows');
     try { return !!shows && shows(r.sessionId) === true; } catch (_) { return false; }
   }
-  /* The temporary conversations this window showed at the last look and shows no more, closed at once rather than once
-     the sources are read again: a tab closed, the sidebar showing another conversation. One another window or program
+  /* The temporary conversations this window showed at the last look and no longer shows, closed now instead of after
+     the next read of the sources: a tab closed, the sidebar showing another conversation. One another window or program
      had open as well waits for the refresh, when checkTemps() looks again at where it is open. */
   function closeTempsNow() {
     if (closed || (host.trusted && !host.trusted())) return;

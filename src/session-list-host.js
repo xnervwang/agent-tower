@@ -111,8 +111,8 @@ function startSessionList(host, opts = {}) {
     asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
     stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault,
   }, opts.list || {});
-  /* A conversation in the agent and place the New bar would use, started here rather than by the page: for New Session
-     while the page has no model to start it from. Temporary while the bar's hourglass is on, as from the page. */
+  /* A conversation in the agent and place the New bar would use, started here rather than by the page (newSession
+     below). Temporary while the bar's hourglass is on, as from the page. */
   const startHere = async () => {
     await list.refresh();
     const m = list.model();

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a chat page shows while it opens: the agent's official logo, the drawing its tab's icon is made from
+ * What a chat page shows while it opens: the agent's official logo, the same drawing as its tab's icon
  * (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title, and Opening… under it, on
  * the editor's background in a tab and the side bar's in the sidebar, in the theme's own colours. The logo breathes
  * slowly, its opacity going up and down, and stays still where motion is reduced.
@@ -30,8 +30,8 @@ const OPENING = 'Opening…';
 /* How long a chat page goes without its first rows before its line shows: as long as a tab waits for its conversation
    before its own line shows (src/host/chat-editor.js SLOW_OPEN_MS). */
 const LATE_MS = 3000;
-/* The line of a chat page that takes a while: while its files load, and once its script runs and draws the
-   conversation (media/chat.js). */
+/* The line of a chat page that takes a while: as its files load, and once its script runs and draws the conversation
+   (media/chat.js). */
 const PAGE_FILES = "Loading the page's files";
 const PAGE_DRAWING = 'Drawing the conversation';
 /* The line of a tab whose conversation takes a while to open: the stage the opening waits on (chat/index.js

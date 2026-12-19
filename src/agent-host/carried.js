@@ -32,7 +32,7 @@
  *              resumeInterrupted() where it can resume the turn (Codex's, the same as the Resume in Codex's own panel),
  *              else by sending the message again
  *   partial    the same, but the agent had begun to answer: resumed only by resumeInterrupted(), never sent again
- *   failed     its turn ended in an error: left as it is, as the user sees it
+ *   failed     its turn ended in an error: left as the user sees it
  *   later      another message of the user's comes after it: left as it is
  *   queued     not in the record, but in the conversation's queue (queued()), which its program starts by itself
  *   missing    in neither: sent again
@@ -45,7 +45,7 @@ const { readJson, writeAtomic } = require('./files');
 
 const FILE = 'carried.json';
 const FORMAT = 1;
-/* How long after the hand-over the next host still goes on with what it carried. */
+/* How long after the hand-over the next host still takes up the carried messages. */
 const CARRY_MAX_MS = 120000;
 /* A record's turn times are whole seconds, and the clocks are the same machine's. */
 const SLACK_MS = 2000;
@@ -91,9 +91,9 @@ function take(d, now = Date.now()) {
   return { at: Number(v.at), from: String(v.from || ''), to: String(v.to || ''), conversations, count };
 }
 
-/* What the record's `events` (a conversation's history and what came since, as plain events) say became of carried
-   message `m` ({ text, at }); `queued` the texts of the conversation's queue, or null where it keeps a queue that
-   could not be read. One of the fates above. */
+/* What `events`, the conversation's history and what came since, say became of carried message `m` ({ text, at });
+   `queued` is the texts of the conversation's queue, or null where it keeps a queue that could not be read. Returns one
+   of the fates above. */
 function fateOf(events, m, { queued = [] } = {}) {
   const evs = Array.isArray(events) ? events : [];
   const want = flat(m && m.text);

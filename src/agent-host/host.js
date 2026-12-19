@@ -700,7 +700,7 @@ function createHost(deps) {
   }
   const heldIds = (rec) => rec.held.size + (rec.queuedItems || 0);
   /* Whether messages wait in `rec` for a turn its program starts by itself: held behind its turn, or in its program's
-     queue unless the user's stop paused that queue (Codex's `paused`), from which nothing starts until the user goes on. */
+     queue unless the user's stop paused that queue (Codex's `paused`). */
   const waitsToStart = (rec) => rec.held.size > 0 || (rec.queuedItems > 0 && !rec.queuePaused);
   /* A conversation whose engine cannot leave its programs, as event `ev` comes: once no turn of it runs while messages
      wait to start one (waitsToStart()), as when a turn ends with a message queued behind it, the hand-over waits for
@@ -1089,8 +1089,8 @@ function createHost(deps) {
       }
     }
   }
-  /* The texts in `rec`'s queue once it has come, [] for a conversation that keeps none, null for one whose queue did not
-     come within QUEUE_READ_MS. */
+  /* The texts in `rec`'s queue, read after its first `queue` event; [] for a conversation that keeps none, null for one
+     whose queue did not come within QUEUE_READ_MS. */
   async function queueOf(rec) {
     if (typeof rec.conv.queued !== 'function') return [];
     const seen = () => rec.ring.all().some((ev) => ev && ev.type === 'queue');
@@ -1238,8 +1238,7 @@ function createHost(deps) {
       /* Sent before anything else, so that the window can drop the copy of the message it keeps until a host has it. */
       if (c && op) send(c, { method: 'received', params: { key: rec.key, op } });
       if (op && rec.ops.has(op)) { log(`${rec.key}: message ${op} came again from a window; it has the answer of the first`); return rec.ops.get(op); }
-      /* A message an earlier host carried over and this host resumed or sent again (goOnCarried()): answered with the
-         end of that turn. */
+      /* A message an earlier host carried over (goOnCarried()): answered with the end of that turn. */
       if (op && rec.carriedOps.has(op)) { log(`${rec.key}: message ${op} came again from a window; an earlier host carried it over, and this one went on with it`); return rec.carriedOps.get(op); }
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again; with
          none, `taken` says it was taken. */

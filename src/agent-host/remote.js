@@ -109,8 +109,8 @@ const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkB
 const ANSWERS_KEPT = 100;
 /* How long sending a message waits for it to reach its conversation in the host (live(): a host started if none runs,
    which the client allows 20 s, then the conversation opened and attached), and then for the host to confirm it has the
-   message (`received`, sent as the host reads the request). Each is tried once more, connected anew, before the message
-   goes back to its page as not sent. */
+   message (`received`, sent as the host reads the request). Each step is tried once more on a new connection before the
+   message goes back to its page as not sent. */
 const REACH_MS = 30000;
 const RECEIVED_MS = 15000;
 /* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
@@ -586,7 +586,7 @@ function connectHost(options = {}) {
         const words = String(text || '');
         const ex = Array.isArray(extra) ? { images: extra } : (extra || {});
         if (!p.outbox.has(op)) p.outbox.set(op, { op, text: words, extra: plain(ex), at: Date.now() });
-        /* What the page does first (saving the edited files), once the message is kept here. */
+        /* The page's first step (saving the edited files), run once the message is kept here. */
         if (how && typeof how.before === 'function') { try { await how.before(); } catch (e) { log(`before sending ${op} to ${p.id}: ${(e && e.message) || e}`); } }
         const params = () => ({ key: p.key, text: words, extra: ex, op, ...(taken.has(op) ? { again: true } : {}) });
         const done = (end) => { taken.delete(op); p.outbox.delete(op); return end; };
@@ -784,7 +784,7 @@ function connectHost(options = {}) {
         if (p.disposed) return;
         p.disposed = true;
         /* Its tab closed while messages were on their way: they are kept (options.keepUnsent) for the page that opens
-           the conversation next, which sends them again under the same ids; their sends carry on meanwhile. */
+           the conversation next, which sends them again under the same ids. */
         if (p.outbox.size && typeof options.keepUnsent === 'function') {
           const left = conv.unsent();
           log(`${p.id} let go of with ${left.length} message(s) the host has not said it has; kept for its next page`);
