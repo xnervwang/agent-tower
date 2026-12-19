@@ -1707,7 +1707,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, amazon-bedrock/us.xai.grok-4.7 for OpenCode. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, Claude Code and Codex use their default, and OpenCode asks for a model at a conversation's first message. Later OpenCode conversations use that model. It is saved in this setting only when agentTower.chat.engine is opencode, so it doesn't change the agent of New Conversation."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when agentTower.chat.engine is opencode. Choosing a model on the chat page does not change which agent New Conversation starts."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1838,7 +1838,7 @@
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name, whatever this says."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, OpenCode. If it finds none, it picks OpenCode. Setting this to `claude`, `codex` or `opencode` selects that agent just as if you picked it on the bar. Setting it back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of its own agent. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",

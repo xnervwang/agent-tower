@@ -2296,31 +2296,53 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
-  /* The agent New Conversation starts (src/host/new-engine.js chosen): a Claude Code or Codex model in the model
-     setting picks its agent; otherwise the engine setting does, and at auto an OpenCode model picks OpenCode, else the
-     agent new-engine.js picks from the programs found, looked for before each new conversation (not at activation,
-     which loads no backend: until the first, auto names the first agent of that order). The context key NEW_ENGINE
-     has it, so that the editor title bar leaves out its New Codex Conversation button while the New Conversation button
-     beside it starts Codex as well. */
+  /* The agent New Conversation and every other way of starting a conversation that names no agent start
+     (src/host/new-engine.js chosen): the agent the session list's New bar shows, which the core gives (its newAgent),
+     else, in a window with no session list, the one the settings pick: the engine setting, and at auto the agent
+     new-engine.js picks from the programs found, looked for before each new conversation (not at activation, which loads
+     no backend: until the first, auto names the first agent of that order). The list shows the agent the settings pick
+     while none is picked in its bar, so the two are one value. The model setting picks no agent. The context key
+     NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation button while the New
+     Conversation button beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
+  const newAgentOf = core && core.newAgent && typeof core.newAgent.now === 'function' ? core.newAgent : null;
+  const engineSetting = () => vscode.workspace.getConfiguration(brand.prefix).get('engine');
+  const listedEngine = () => { try { return newAgentOf ? newEnginePick.engineOfSource(newAgentOf.now()) : ''; } catch (_) { return ''; } };
   function newEngine() {
-    const model = named();
-    return newEnginePick.chosen({ model, engineOfModel, setting: vscode.workspace.getConfiguration(brand.prefix).get('engine'), auto: autoEngine });
+    return newEnginePick.chosen({ listed: listedEngine(), setting: engineSetting(), auto: autoEngine });
   }
+  /* The agent the settings pick, which the list's New bar shows while none is picked there. */
+  const offerDefault = () => {
+    if (!newAgentOf) return;
+    try { newAgentOf.setDefault(newEnginePick.sourceOf(newEnginePick.chosen({ setting: engineSetting(), auto: autoEngine }))); } catch (_) { /* the bar keeps its own */ }
+  };
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
+  /* The sidebar's empty view follows the agent New Conversation starts. */
+  const newEngineMoved = () => {
+    noteNewEngine();
+    try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
+  };
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => {
       if (id !== autoEngine) {
         autoEngine = id;
-        noteNewEngine();
-        /* The sidebar's empty view follows the agent New Conversation starts. */
-        try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
+        offerDefault();
+        newEngineMoved();
       }
       return id;
     }, () => autoEngine);
+  offerDefault();
   noteNewEngine();
+  if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
+    if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
+    if (e.affectsConfiguration(`${brand.prefix}.engine`)) {
+      offerDefault();
+      /* An agent set in the engine setting counts as picked in the New bar; auto leaves the bar's pick as it is. */
+      const set = String(engineSetting() || 'auto');
+      if (newAgentOf && newEnginePick.ORDER.includes(set)) { try { newAgentOf.choose(newEnginePick.sourceOf(set)); } catch (_) { /* the bar keeps its own */ } }
+    }
+    noteNewEngine();
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
@@ -3537,7 +3559,13 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.rejectChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, false) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.acceptChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, true) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.rejectChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, false) === ''),
-    vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().catch((e) => fail('The models could not be listed', e))),
+    /* Choose Model for New Conversations: a model of another agent than the one new conversations start makes that agent
+       theirs, as picking it on the New bar does, since the model setting picks no agent. */
+    vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().then((m) => {
+      const e = m ? engineOfModel(m) : '';
+      if (newAgentOf && newEnginePick.ORDER.includes(e) && e !== newEngine()) { try { newAgentOf.choose(newEnginePick.sourceOf(e)); } catch (_) { /* the bar keeps its own */ } }
+      return m;
+    }).catch((e) => fail('The models could not be listed', e))),
     vscode.commands.registerCommand(fetcher.COMMAND, () => { usedEngine('opencode'); return fetcher.run(); }),
     vscode.commands.registerCommand(`${brand.prefix}.setBedrockApiKey`, () => settings.setApiKey()),
     vscode.commands.registerCommand(`${brand.prefix}.clearBedrockApiKey`, () => settings.clearApiKey()),

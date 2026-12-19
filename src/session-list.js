@@ -78,12 +78,13 @@ const CARRIED_KEY = 'agentTower.sessions.closedCarried';
 /* How many of the conversations a window lists count as closed lately: Recently closed shows the newest of them, and
    their rows have the grey stripe. */
 const CLOSED_KEEP = 50;
-/* { where }: the half of the New bar picked last, 'tab' or 'sidebar'. */
+/* { where, agent }: the half of the New bar used last, 'tab' or 'sidebar', and the agent picked last in its menu, a
+   source id, in any window. */
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
-/* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
-   start conversations, then any other source that can, in the registry's order. The ids are the agents'
-   source ids. Every list of the agents in a window uses this order too (byAgent), any other source after them in the
-   registry's order. */
+/* The agent the New bar starts with when none is picked in its menu and the chat pages' settings give none it has
+   (host.newDefault): the first of these that is registered and can start conversations, then any other source that
+   can, in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this
+   order too (byAgent), any other source after them in the registry's order. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
@@ -233,7 +234,9 @@ function resultsOf(answer, ids, why) {
 
 /*
  * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento,
- * asksOf(sourceId, session, { near }), waits(), open(target), shared(name), storageDir }. `storageDir` is the window's
+ * asksOf(sourceId, session, { near }), waits(), open(target), shared(name), storageDir, newDefault() }. `newDefault`,
+ * optional, gives the source id of the agent the chat pages' settings pick for new conversations (agentTower.chat.engine),
+ * which the New bar shows while none is picked in its menu, or ''. `storageDir` is the window's
  * workspace storage folder of this extension, '' without one. `asksOf` says how many questions the
  * conversation's plan puts to the user after their last message; `waits` is called once a build and gives a function of
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
@@ -275,8 +278,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const queues = new Map();
   let placed = null;
   const lastNew = () => (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
-  /* The agent last picked in the New bar's menu, in any window: kept with the half of the bar in LAST_NEW_KEY. */
-  let chosenNew = typeof lastNew().agent === 'string' ? lastNew().agent : '';
+  /* The agent picked in the New bar's menu in this window until LAST_NEW_KEY has it: after that the key says, read each
+     time, so that an agent picked in another window is this window's as well. */
+  let pickedHere = null;
+  const pickedNew = () => (pickedHere !== null ? pickedHere : typeof lastNew().agent === 'string' ? lastNew().agent : '');
+  const defaultNew = () => { try { const d = host.newDefault ? host.newDefault() : ''; return typeof d === 'string' ? d : ''; } catch (_) { return ''; } };
+  const newListeners = new Set();
+  let newSeen = null;
 
   const settings = () => Object.assign({ archiveAfterDays: 14, deleteArchived: true, deleteAfterDays: 90, recentlyClosed: 10, hideBackground: true,
     tempMinutes: 10 }, host.settings ? host.settings() : {});
@@ -1136,18 +1144,38 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return 'done';
   }
 
+  /* An agent picked in the New bar's menu, saved with the half `where`; with no `where` the half used last stays, as
+     for an agent the chat pages pick when agentTower.chat.engine is set to it. */
   function chooseNew(sourceId, where) {
     if (!entryOf(sourceId)) return;
-    chosenNew = sourceId;
+    const at = where === 'sidebar' || where === 'tab' ? where : lastNew().where === 'sidebar' ? 'sidebar' : 'tab';
+    pickedHere = sourceId;
+    noteNew();
     if (!host.globalMemento) { schedule(0); return; }
-    Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: where === 'sidebar' ? 'sidebar' : 'tab', agent: sourceId })).then(() => schedule(0), () => schedule(0));
+    Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: at, agent: sourceId }))
+      .then(() => { if (pickedHere === sourceId) pickedHere = null; schedule(0); }, () => schedule(0));
   }
+  /* The agent the New bar shows and every new conversation that names none starts with, of `srcs` as the model lists
+     them: the one picked in the bar's menu, else the one the chat pages' settings give, else the first of NEW_ORDER,
+     always one that can start conversations while any can. */
   function newSourceOf(srcs) {
     const can = srcs.filter((x) => (x.create || []).length);
-    const chosen = can.find((x) => sourceIds.same(x.id, chosenNew));
-    if (chosen) return chosen.id;
+    for (const want of [pickedNew(), defaultNew()]) {
+      const hit = want ? can.find((x) => sourceIds.same(x.id, want)) : null;
+      if (hit) return hit.id;
+    }
     const first = byAgent(can)[0];
     return first ? first.id : (srcs[0] || {}).id || '';
+  }
+  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
+  /* Tells onDidChangeNewAgent's listeners when newAgent() answers differently from the last time it was looked at: after
+     a pick in the bar, a refresh (which a window coming to the front runs, after a pick in another window), or a new
+     default. */
+  function noteNew() {
+    const now = newAgent();
+    if (now === newSeen) return;
+    newSeen = now;
+    for (const fn of newListeners) { try { fn(now); } catch (_) { /* a failing listener is ignored */ } }
   }
 
   async function rename(key, title) {
@@ -1395,10 +1423,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'moveGroupUp': if (at > 0) store.moveGroup(groupId, order[at - 1].id); break;
       case 'moveGroupDown': if (at >= 0 && at < order.length - 1) store.moveGroup(groupId, order[at + 2] ? order[at + 2].id : null); break;
       case 'deleteGroup': store.deleteGroup(groupId); break;
-      case 'newInGroup': {
-        const last = (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
-        return create(pick || newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))), last.where, groupId);
-      }
+      case 'newInGroup': return create(pick || newAgent(), lastNew().where, groupId);
       default: return 'nothing';
     }
     schedule(0);
@@ -1679,6 +1704,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
     modelValue = null;
     fire();
+    noteNew();
   };
   async function refresh({ relist = false } = {}) {
     if (closed) return;
@@ -1722,6 +1748,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
       modelValue = null;
       fire();
+      noteNew();
       sweep().catch((err) => say(`session list: sweep: ${(err && err.message) || err}`));
       deleteDueTemps().catch((err) => say(`session list: deleting temporary conversations: ${(err && err.message) || err}`));
     })();
@@ -1775,6 +1802,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
+    /* The source id of the agent the New bar shows, which every new conversation that names no agent starts with
+       (newSourceOf); '' with no agent registered. */
+    newAgent,
+    /* fn(sourceId) once newAgent() has changed. */
+    onDidChangeNewAgent(fn) { newListeners.add(fn); return { dispose: () => newListeners.delete(fn) }; },
+    /* host.newDefault() may give another agent now: the bar is drawn again. */
+    newDefaultChanged: () => { noteNew(); schedule(0); },
     renameGroup: (id, name) => { if (store.renameGroup(id, name)) schedule(0); },
     moveTo: (keys, groupKey) => {
       if (host.trusted && !host.trusted()) return;

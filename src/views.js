@@ -635,7 +635,9 @@ function create(host, opts = {}) {
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere,
-    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId) }, opts.sessionList || {});
+    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
+    /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
+    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   let attentionLists = [];

@@ -549,7 +549,7 @@ async function run(t) {
   });
 
   // PT9. At agentTower.chat.engine auto the model picked at the first message is kept apart from agentTower.chat.model,
-  // where an OpenCode model would make New Conversation start OpenCode; the next new OpenCode conversation takes it.
+  // which stays as the user set it; the next new OpenCode conversation takes it.
   await part('the first model kept apart', async () => {
     const was = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
     const engineWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;');
