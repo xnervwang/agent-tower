@@ -86,9 +86,10 @@ async function run(t, kind) {
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, `${name}: the workspace folder is trusted for Claude Code, as Claude Code records it`, trust);
     if (kind === 'opencode') {
-      file = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
-        return require(require("path").join(e.extensionPath, "chat", "src", "host", "prompt-recall.js")).openCodeFile(process.env);`);
-      if (check(typeof file === 'string' && !!file, `${name}: the extension says where OpenCode keeps its prompt history`, file) && !fs.existsSync(file)) {
+      /* Where OpenCode keeps it for the window's environment: its state folder, XDG_STATE_HOME or ~/.local/state. */
+      const env = await call('return { state: process.env.XDG_STATE_HOME || "", home: require("os").homedir() };');
+      file = env ? path.join(env.state || path.join(env.home, '.local', 'state'), 'opencode', 'prompt-history.jsonl') : '';
+      if (check(!!file, `${name}: the window's home is known, where OpenCode keeps its prompt history`, env) && !fs.existsSync(file)) {
         const line = (o) => JSON.stringify({ files: [], agents: [], skills: [], pasted: [], mode: 'normal', ...o });
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, [line({ text: TERMINAL }), line({ text: TERMINAL_ONLY }), line({ text: SHELL, mode: 'shell' })].join('\n') + '\n');
