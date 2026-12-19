@@ -3992,6 +3992,10 @@ async function main() {
        the host restarts, hands over to a newer build and is killed: the app-server goes on under the next host each
        time, and the work ends there, each reply once (lib/host-handover-codex.js). */
     if (!real && step('host-handover-codex')) await require('./lib/host-handover-codex').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
+    /* Two Claude Code conversations, one with a turn running and one idle, as the package under test is installed over a
+       build of its own: the idle one goes to the newer host at once, the busy one once its turn and the message queued
+       behind it are over, each message read once, and the earlier host then exits (lib/host-handover-each.js). */
+    if (!real && step('host-handover-each')) await require('./lib/host-handover-each').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     /* The window's side of sending on a Codex page and an OpenCode page in the conversation host: a message queued
        behind a turn is kept when its tab closes and when the window reloads, and is answered once; a save that hangs,
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
