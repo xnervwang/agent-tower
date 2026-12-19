@@ -5189,7 +5189,8 @@
       const t = e.target;
       const was = answeredBefore;
       answeredBefore = boxes.map((_, i) => isAnswered(i));
-      if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
+      /* An answer picked with Up or Down on a Codex page's card stays picked on its question (cxCardKey). */
+      if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1 || entry.cxArrowPick) return;
       /* On a Claude Code page a pick while the card waits to go on from another is the answer, but the wait and its mark
          stay with the first pick, as the panel's do. */
       if (entry.ccTabs && timer) return;
@@ -5217,7 +5218,8 @@
       }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      /* A Codex page's card takes its arrows itself (cxCardKey). */
+      if (AGENT === 'Codex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
       /* A Claude Code page's card turns its questions whatever key is held with Left or Right, and none while it is
          folded to its head, as the panel's does; a Codex page's only with no key held. */
       if (entry.ccTabs ? entry.askFolded : e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -5442,6 +5444,7 @@
       const field = t.closest && t.closest('.q-field');
       return !!field && [...field.querySelectorAll('input')].some((i) => (i.type === 'radio' || i.type === 'checkbox') && i.checked && !(i.otherBox && !i.otherBox.value.trim()));
     };
+    if (AGENT === 'Codex') entry.el.addEventListener('keydown', (e) => cxCardKey(entry, e));
     if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
       const t = e.target;
       const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
@@ -5530,6 +5533,70 @@
     pick.click();
     return pick.checked;
   }
+  /*
+   * The arrow keys on a Codex question's card `entry`, as Codex's card takes them (keydown `e` anywhere on the card):
+   * Up and Down pick the answer before or after the one with the focus, else the one picked (of several, the last of
+   * those ticked), the focus going along when an answer had it. A question of one answer with nothing picked starts on
+   * its first, as Codex's card does (cxPickFirst); with none (one's own answer chosen, or none ticked of several), Down
+   * goes to the box for an answer of one's own, Up picks the last. Down from the last answer goes to that box too; at
+   * either end nothing more happens, with no going round, but the answer the card starts on is then shown picked. An
+   * answer of one question is picked without going on to the next (cxArrowPick); one of several is ticked or unticked. Left and Right show the question before or after on a card of several, the focus on the card,
+   * nothing past the first or the last. Up in the box for one's own answer picks the last answer and puts the focus
+   * on the card; the box keeps every other key, and so do the question's words (P.CARD_WORDS). None with a key held.
+   */
+  function cxCardKey(entry, e) {
+    if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (entry.askFolded || entry.sent || (entry.item && entry.item.decision)) return;
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    const words = t.closest(P.CARD_WORDS);
+    if (words && entry.el.contains(words)) return;
+    const field = () => cxShownField(entry);
+    const choicesOf = (f) => [...f.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
+    const pick = (i) => { entry.cxArrowPick = true; try { i.click(); } finally { entry.cxArrowPick = false; } };
+    if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text')) {
+      const f = e.key === 'ArrowUp' ? field() : null;
+      const answers = f ? choicesOf(f).filter((i) => !i.dataset.other && !i.disabled) : [];
+      if (!f || t !== f.querySelector('input.q-other') || !answers.length) return;
+      e.preventDefault();
+      pick(answers[answers.length - 1]);
+      entry.el.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const count = entry.form.querySelectorAll('.q-field').length;
+      if (!entry.el.classList.contains('q-paged') || count < 2 || typeof entry.showQuestion !== 'function') return;
+      e.preventDefault();
+      const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
+      if (n < 0 || n >= count) return;
+      entry.showQuestion(n);
+      entry.el.focus({ preventScroll: true });
+      return;
+    }
+    const f = field();
+    if (!f) return;
+    e.preventDefault();
+    const choices = choicesOf(f);
+    const answers = choices.filter((i) => !i.dataset.other && !i.disabled);
+    if (!answers.length) return;
+    const own = f.querySelector('input.q-other');
+    const ownChosen = choices.some((i) => i.dataset.other && i.checked) || (!!own && !!String(own.value || '').trim());
+    const down = e.key === 'ArrowDown';
+    const single = answers[0].type === 'radio';
+    const on = answers.indexOf(t);
+    const ticked = answers.filter((i) => i.checked);
+    const at = on >= 0 ? on : ticked.length ? answers.indexOf(ticked[ticked.length - 1]) : single && !ownChosen ? 0 : -1;
+    const last = answers.length - 1;
+    if (down && own && (at === -1 || at === last)) { own.focus(); return; }
+    const to = at === -1 && !down ? last : at + (down ? 1 : -1);
+    if (to < 0 || to > last) {
+      if (single && at >= 0 && !answers[at].checked) pick(answers[at]);
+      return;
+    }
+    pick(answers[to]);
+    if (on >= 0) answers[to].focus();
+  }
+
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it. With `opts.always`, the card's
      second answer (ClaudeAskAlways), it sends the form's answers as they stand and keeps what the request suggests. */
   function answerAsk(entry, accepting, opts) {
@@ -14422,6 +14489,9 @@
       const typing = !!at && at.matches('input[type="text"], textarea, [contenteditable]');
       /* On the new look's card Enter does what its main button does, and nothing while that button cannot be pressed. */
       const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));
+      /* On a Codex page Enter on one of the card's buttons (Skip, Cancel, Submit, a question's header) is that button's
+         own, as Codex's card leaves Enter to the button that has the focus. */
+      if (AGENT === 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && ask.el.contains(at)) return;
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
