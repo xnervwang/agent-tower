@@ -234,7 +234,8 @@ async function run(t) {
       const logo = document.querySelector('#clSignIn .signin-logo');
       window.signInLookBlurs = [];
       logo.addEventListener('blur', () => window.signInLookBlurs.push({ hasFocus: document.hasFocus(), at: Math.round(performance.now()) }));
-      /* Where the focus is once the click has been handled: the document hears the click after the card's button. */
+      /* Reads where the focus is after the click is handled; the document's click listeners get the click after the
+         card's button does. */
       document.addEventListener('click', () => {
         const a = document.activeElement;
         window.signInLookPicked = { on: a ? a.tagName : '', onLogo: a === document.querySelector('#clSignIn .signin-logo') };

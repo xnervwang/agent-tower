@@ -37,6 +37,19 @@ module.exports = async ({ eq, tmp, root }) => {
       of(() => {}),
     ], [true, true, true, true, true, false, false, false, false, false, false],
     'a turn ends quietly when its words after its last tool call are quiet, pieces of one text joined, with nothing but thinking besides');
+    const may = (f) => { const t = Q.createReplyTail(); f(t); return t.mayBeQuiet(); };
+    eq([
+      may((t) => { t.text('[[qui'); }),
+      may((t) => { t.text('  [['); }),
+      may((t) => { t.text('-'); }),
+      may((t) => { t.text('[[quiet]]'); t.thinking(); }),
+      may((t) => { t.text('[[quiet]] for now'); }),
+      may((t) => { t.text('[[qx'); }),
+      may((t) => { t.text('Done.'); }),
+      may((t) => { t.text('-'); t.call(); }),
+      may(() => {}),
+    ], [true, true, true, true, false, false, false, false, false],
+    'words may still be a quiet reply while they are one so far or the start of [[quiet]], and no longer once other words or a tool call come');
   }
 
   /* ---------- from a transcript ---------- */
@@ -157,13 +170,21 @@ module.exports = async ({ eq, tmp, root }) => {
       const id = ID(11), opened = Date.parse('2026-12-05T10:00:02.000Z');
       transcript(id, 11, new Date(opened).toISOString());
       const c = await engine.session(id, { cwd });
+      /* The last reply as each text of a turn comes, which the conversation host writes as it goes. */
+      const atText = [];
+      const offText = c.on((ev) => { if (ev && ev.type === 'text') atText.push(c.lastReplyAt); });
       await withTimeout(c.send('say:[[quiet]]'), 20000, 'a quiet turn');
+      eq([atText.length > 0, atText.every((x) => x === opened)], [true, true],
+        'while a turn answers [[quiet]] its words do not move the last reply, so that nothing reads it as a reply before the turn ends');
       eq([c.status, c.lastReplyAt, (await row(id)).lastReplyAt, c.lastSaidAt > opened, c.lastActiveAt > opened], ['idle', opened, opened, true, true],
         'a turn run here that answers [[quiet]] leaves the conversation\'s last reply, and its row\'s, at the reply before it, and is activity all the same');
       await withTimeout(c.send('stepsay:-'), 20000, 'a command, then a dash');
       eq([c.lastReplyAt, (await row(id)).lastReplyAt], [opened, opened], 'so does a turn that runs a command and then answers with a dash');
+      atText.length = 0;
       await withTimeout(c.send('say:Done.'), 20000, 'a turn in words');
       const done = c.lastReplyAt;
+      offText();
+      eq([atText.length > 0, atText.every((x) => x > opened)], [true, true], 'words to read move the last reply as they come');
       eq([done > opened, (await row(id)).lastReplyAt], [true, done], 'a turn that answers in words is the last reply');
       await withTimeout(c.send('say: — '), 20000, 'a dash of another kind');
       eq([c.lastReplyAt, (await row(id)).lastReplyAt], [done, done], 'a quiet turn after it leaves the last reply at that one');

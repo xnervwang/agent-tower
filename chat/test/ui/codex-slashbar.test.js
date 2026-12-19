@@ -429,8 +429,8 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
   });
 });
 
-test('Work locally and the sidebar header are right from the page\'s first frame, when its HTML says whether the folder is in git and the conversation has started', () => {
-  /* host.whereOf gives the host's word on both. */
+test('Work locally and the sidebar header show or hide from the page\'s first frame, by what its HTML says about git and whether the conversation has started', () => {
+  /* host.whereOf gives both, as the host sees them. */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cxwhere-'));
   fs.mkdirSync(path.join(dir, '.git'));
   fs.writeFileSync(path.join(dir, '.git', 'HEAD'), 'ref: refs/heads/main\n');

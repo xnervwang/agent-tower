@@ -87,6 +87,13 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(wrapped.filter((c) => !/^agentTower\./.test(String(c))), [], 'a runCommands key binding runs only commands of ours');
   const settings = Object.keys(pkg.contributes.configuration.properties);
   eq(settings.filter((k) => !k.startsWith('agentTower.')), [], 'every setting is in the agentTower namespace');
+  /* The settings-scope window step reads test/vscode/lib/settings-scope.js for where each setting can be set; a setting
+     added to package.json without a line there, or with another scope, fails here as well as in that step. */
+  const { SCOPES } = require(path.join(root, 'test', 'vscode', 'lib', 'settings-scope.js'));
+  const props = pkg.contributes.configuration.properties;
+  eq({ missing: settings.filter((k) => !SCOPES[k]), extra: Object.keys(SCOPES).filter((k) => !props[k]),
+    other: settings.filter((k) => SCOPES[k] && SCOPES[k] !== (props[k].scope || 'window')) },
+  { missing: [], extra: [], other: [] }, 'test/vscode/lib/settings-scope.js gives every setting of package.json the scope it declares, and names no other');
   const schemas = (pkg.contributes.jsonValidation || []).filter((v) => (v.fileMatch || []).includes('**/.claude/settings.json'));
   eq([schemas.length, schemas[0] && schemas[0].url, schemas[0] && schemas[0].fileMatch.includes('**/.claude/settings.local.json')],
     [1, './schemas/claude-code-settings.json', true], 'Claude Code\'s settings files are checked against the copy of SchemaStore\'s schema the package carries');

@@ -507,7 +507,7 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
 });
 
-test('a turn with nothing else in the log, such as one whose prompt a hook blocked, has no figures either, as Codex\'s page draws nothing for it', () => {
+test('a turn with nothing else in the log has no figures either, as Codex\'s page draws nothing for it: for example one whose prompt a hook blocked', () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const items = [{ kind: 'user', id: 'u1', turn: 't1', text: 'Where is it?' }, { kind: 'text', id: 'x1', turn: 't1', text: 'Here.' },
     { kind: 'figures', id: 'f1', turn: 't1', reason: 'endTurn', text: '9s' }, { kind: 'figures', id: 'f2', turn: 't2', reason: 'endTurn', text: '9s' }];
@@ -901,7 +901,7 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   void posted;
 });
 
-test("in the everyday detail mode a row that does not open is not a button, as Codex's page draws it there, and back in the default mode it is one again", () => {
+test("in the everyday detail mode, as on Codex's page, a row that does not open is not a button, and back in the default mode it is one again", () => {
   const evs = [{ type: 'userMessage', text: 'Do it.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3),
     { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: notes.txt\n+first\n*** End Patch', path: 'notes.txt' }, at: 4 }, done('p1', 4),
     { type: 'turnEnd', reason: 'done', at: 5 }];
@@ -937,18 +937,17 @@ test("in the everyday detail mode a row that does not open is not a button, as C
     assert.deepEqual([h.getAttribute('role'), h.getAttribute('tabindex'), h.getAttribute('aria-expanded'), h.title], [null, null, null, ''], `${id}: no button in the everyday mode`);
     assert.ok((removed.get(id) || []).includes('tabindex'), `${id}: out of the Tab order`);
   }
-  /* chat.js draws the row again. */
   draw();
   assert.deepEqual([row('c1').head.getAttribute('role'), row('c1').head.getAttribute('aria-expanded'), row('c1').head.title], [null, null, ''], 'drawn again, still no button');
   f.page.setDetail('STEPS_COMMANDS');
   const h = row('c1').head;
   assert.deepEqual([h.getAttribute('role'), h.tabIndex, h.getAttribute('aria-expanded'), h.title], ['button', 0, 'true', 'Show the input and result'],
-    "back in the default mode it is a button again, open as before, with chat.js's tip until chat.js draws the row again");
+    "a button again, open as before, with chat.js's tip until the row is next drawn");
 });
 
-test("on a Codex page a click in a command's output or on the command opens nothing, as on Codex's page, while its count's Open in editor still opens the output", () => {
+test("a click on a command or in its output opens nothing, as on Codex's own page, while Open in editor under a long output still opens it", () => {
   assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && P\.isShell\(entry\.item\.name\)\)\n/,
-    "a command's boxes on a Codex page, its output and the command, are never cut for a click, however long the command is for a narrow page");
+    "on a Codex page the command and its output never count as cut, at any length or page width");
   assert.match(PAGE, /entry\.outOpen\.addEventListener\('click', \(e\) => \{\n\s+e\.stopPropagation\(\);\n\s+if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/,
     'Open in editor under a long output opens it');
 });
@@ -1071,5 +1070,5 @@ test("while Codex compacts, its row in Codex's words is the only line: no workin
     'the working line hidden while a shown compaction row runs, on a Codex page only');
   assert.match(PAGE, /\n\s*if \(compactRow\) return;\n/, 'and not drawn');
   const now = Date.now();
-  assert.equal(CT.compactionWords({ kind: 'compaction', status: 'running', at: now }, { now }), 'Compacting context', "the row's words, as Codex writes them");
+  assert.equal(CT.compactionWords({ kind: 'compaction', status: 'running', at: now }, { now }), 'Compacting context', "Codex's words for the row");
 });

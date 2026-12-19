@@ -5,15 +5,15 @@
 'use strict';
 /*
  * A Claude Code request the user turns down on the page (src/engines/claude/conversation.js respondPermission,
- * answerPlan, respondQuestion), answered as Claude Code's own panel answers it for the main conversation and for a
+ * answerPlan, respondQuestion), answered the way Claude Code's own panel answers, for the main conversation and for a
  * subagent, whose request names it (agent_id):
  *  - Without words (No, Esc, a question closed or declined), the main conversation's request is denied in the words of
  *    a call the user turned down and the turn stops (`interrupt: true`); a subagent's is denied in the program's words
  *    for a subagent's refused call, and nothing stops, so the subagent goes on and tries something else. A plan kept
  *    without words is "stay in plan mode" for both, stopping only the main conversation.
- *  - With the user's words, or only comments on a plan, the answer is the same for both and stops nothing.
+ *  - With the user's words, or with only comments on a plan, both get the same answer and nothing stops.
  *  - Esc adds byEscape for both, and every denial carries the user's rejection as its classification.
- *  - The page's own No to a subagent's request still makes its refused call Declined in the agent map.
+ *  - When the page answers No to a subagent's request, the agent map still shows its refused call as Declined.
  * The program is a stand-in in this process, with made-up ids.
  */
 const path = require('path');
@@ -28,7 +28,7 @@ const BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool 
 const KEEP = 'User chose to stay in plan mode and continue planning';
 const COMMENTS = 'Comments on the plan:\n[Re: "step two"] Do this one first.';
 
-/* A spawn that starts a stand-in program in this process; `script(api)` runs once per start: api.next(pred) resolves
+/* A spawn() for the stand-in program; `script(api)` runs once per start: api.next(pred) resolves
    with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation, and
    api.interrupts counts the interrupt requests the conversation sent. A control request the script does not take is
    answered with success. */
@@ -71,7 +71,7 @@ function scripted(script) {
   return { spawn };
 }
 
-/* An object with its keys in order, so that two answers compare whatever order their fields were written in. */
+/* Sorts an object's keys, so two answers compare equal whatever order their fields were written in. */
 const sorted = (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])) : o);
 
 module.exports = async ({ eq, tmp, root }) => {
@@ -90,8 +90,8 @@ module.exports = async ({ eq, tmp, root }) => {
    * One turn whose request for `tool` comes from the main conversation or, with `sub`, from a subagent its Agent call
    * started, answered on the page with `answer(conversation, event)`. The program then gives the call's result in the
    * answer's words and goes on: the subagent, when there is one, says it tries something else and hands back its
-   * report, and the turn ends normally. What the program was told, how many interrupt requests it was sent, the end the
-   * subagent's refused call was given, and how the turn ended.
+   * report, and the turn ends normally. Returns what the program was told, how many interrupt requests it was sent, the
+   * end the subagent's refused call was given, and how the turn ended.
    */
   const turn = async (tool, sub, answer) => {
     let response = null, interrupts = 0;
@@ -131,14 +131,14 @@ module.exports = async ({ eq, tmp, root }) => {
   const deny = (opts) => (c, ev) => c.respondPermission(ev.requestId, 'deny', opts);
   const close = (action) => (c, ev) => c.respondQuestion(ev.requestId, { action });
   const R = { decisionClassification: 'user_reject' };
-  /* [what the user did, the tool, the answer, what the main conversation's program is told, what a subagent's is told,
-     whether the subagent's call is then Declined as the page's own No] */
+  /* [what the user did, the tool, the answer, what the main conversation's program is told, what a subagent's program
+     is told, whether the subagent's call is then Declined (the page answered No)] */
   const CASES = [
     ['No', 'Bash', deny(), { behavior: 'deny', message: STOP, interrupt: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, ...R }, true],
     ['Esc', 'Bash', deny({ byEscape: true }), { behavior: 'deny', message: STOP, interrupt: true, byEscape: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, byEscape: true, ...R }, true],
-    ['No with words', 'Bash', deny({ message: 'not now' }), { behavior: 'deny', message: `${BECAUSE}not now`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE}not now`, interrupt: false, ...R }, false],
+    ['No with words', 'Bash', deny({ message: 'not now' }), { behavior: 'deny', message: `${BECAUSE} not now`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE} not now`, interrupt: false, ...R }, false],
     ['a plan kept', 'ExitPlanMode', deny(), { behavior: 'deny', message: KEEP, interrupt: true, ...R }, { behavior: 'deny', message: KEEP, interrupt: false, ...R }, true],
-    ['a plan kept with words', 'ExitPlanMode', deny({ message: 'shorter' }), { behavior: 'deny', message: `${BECAUSE}shorter`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE}shorter`, interrupt: false, ...R }, false],
+    ['a plan kept with words', 'ExitPlanMode', deny({ message: 'shorter' }), { behavior: 'deny', message: `${BECAUSE} shorter`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE} shorter`, interrupt: false, ...R }, false],
     ['a plan kept with comments', 'ExitPlanMode', deny({ message: COMMENTS }), { behavior: 'deny', message: `${KEEP}\n\n${COMMENTS}`, interrupt: false, ...R }, { behavior: 'deny', message: `${KEEP}\n\n${COMMENTS}`, interrupt: false, ...R }, false],
     ['a question closed', 'AskUserQuestion', close('cancel'), { behavior: 'deny', message: STOP, interrupt: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, ...R }, true],
     ['a question declined', 'AskUserQuestion', close('decline'), { behavior: 'deny', message: STOP, interrupt: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, ...R }, true],
@@ -149,7 +149,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(m.told, sorted(main), `${what} (${tool}), the main conversation's request: the panel's answer`);
     eq(s.told, sorted(sub), `${what} (${tool}), a subagent's request: the panel's answer, which ${sub.interrupt ? 'stops the turn' : 'stops nothing'}`);
     eq([m.interrupts, s.interrupts], [0, 0], `${what} (${tool}): no separate interrupt request is sent`);
-    eq(s.ends, ['endTurn'], `${what} (${tool}): a subagent the user turned down goes on, and its turn ends normally`);
-    eq(s.subEnd, saidNo ? 'Declined' : 'Stopped', `${what} (${tool}): the subagent's refused call is ${saidNo ? 'Declined, the page\'s own No' : 'Stopped, as no No of the page refused it'}`);
+    eq(s.ends, ['endTurn'], `${what} (${tool}): a turned-down subagent carries on, and the turn ends normally`);
+    eq(s.subEnd, saidNo ? 'Declined' : 'Stopped', `${what} (${tool}): the subagent's refused call is ${saidNo ? 'Declined, as the page answered No' : 'Stopped, as the page did not answer No'}`);
   }
 };

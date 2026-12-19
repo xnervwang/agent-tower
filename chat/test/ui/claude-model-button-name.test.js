@@ -4,13 +4,10 @@
 
 'use strict';
 /*
- * The words of a Claude Code page's model button, its tooltip and the Agent map card's model, as the Claude Code
- * panel's button, pill title and card give them (media/claude-model-name.js buttonName and cardName, composer.js
- * modelPillTip, chat.js paintModelBtn and mapModelName): a row whose model the panel cannot name by the row's name
- * ("Default" for the stand-in program's Default and a gateway's), a model the list has no row of by its id with
- * "(1M)" and "Fast", else "Other model", a Bedrock profile's ARN by the profile's id with the ARN in the tooltip, and
- * "Model" for an empty list. The page's lines are taken from chat.js as it is and run on lists in the shape the chat
- * panel hands the page. The ids are made up.
+ * How a Claude Code page names the model on its model button, in the button's tooltip and on the Agent map's card, as
+ * the Claude Code panel does (media/claude-model-name.js buttonName and cardName, composer.js modelPillTip, chat.js
+ * paintModelBtn and mapModelName). The page's code is taken from chat.js as it is and run on lists shaped as the chat
+ * panel sends them. The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,13 +30,12 @@ function slice(from, to) {
   assert.ok(at >= 0 && end > at, `chat.js has ${from}`);
   return PAGE.slice(at, end);
 }
-/* The model button's lines up to where it reads the effort (paintModelBtn), and the card's function (mapModelName). */
+/* The part of paintModelBtn before it reads the effort, and the whole of mapModelName. */
 const PILL = slice('  function paintModelBtn(loading) {', '    const effort = loading').slice('  function paintModelBtn(loading) {'.length);
 const CARD = `${slice('  function mapModelName() {', '\n  }\n')}\n  }\n`;
 
-/* What a page of agent `agent` writes on the model button and the map's card for the conversation on model `current`,
-   with the model list `list`, the newest reply from `served` (the model the conversation was on then is `current`).
-   Read so that the page's lines from before buttonName run too, for checking that these tests fail on them. */
+/* What a page of `agent` writes on the model button and the map's card when the conversation is on model `current`
+   with the model list `list`, and its newest reply came from model `served`. */
 function page({ agent = 'Claude Code', list, current, served = '', selection = '' }) {
   assert.ok(LISTED && SERVED, 'chat.js has listedName and servedNow');
   const ctx = {
@@ -72,21 +68,21 @@ test('a Default that resolves to a model of no known family is named "Default", 
   const gateway = [row('default', 'Default', 'corp-gateway/large'), row('opus', 'Opus', 'opus-gateway-large', 'Opus 4.8 \u00b7 Most capable for complex work')];
   assert.equal(page({ list: gateway, current: 'claude/corp-gateway/large' }).name, 'Default', "a gateway's own name for the model");
   assert.equal(page({ list: gateway, current: 'claude/opus' }).name, 'Opus',
-    "a family's row that resolves to a gateway's name by the row's name, not by the version its line gives");
+    "a family's row that resolves to a gateway's model is named by the row's name, not by the version in its description");
 });
 
-test('Claude models keep the names they had: by the model a row resolves to, or by the model the reply came from', () => {
+test('Claude models are named after the model a row resolves to, or the model of the latest reply', () => {
   assert.equal(page({ list: REAL, current: 'claude/claude-opus-5-5' }).name, 'Opus 5.5');
   assert.equal(page({ list: REAL, current: 'claude/default' }).name, 'Opus 5.5');
   assert.equal(page({ list: REAL, current: 'claude/sonnet' }).name, 'Sonnet 5.5');
   const haiku = page({ list: REAL, current: 'claude/claude-opus-5-5', served: 'claude-haiku-4-5' });
   assert.equal(haiku.name, 'Haiku 4.5', 'a reply from another family names that model');
-  assert.equal(haiku.card, 'Opus 5.5', "the map's card counts no reply, as the panel's card");
+  assert.equal(haiku.card, 'Opus 5.5', "the map's card ignores the reply, like the panel's card");
   const own = [...REAL, row('research', 'Research profile', 'claude-opus-5-5', 'A profile of the organization')];
-  assert.equal(page({ list: own, current: 'claude/research' }).name, 'Research profile', 'a row of a name of its own keeps it');
+  assert.equal(page({ list: own, current: 'claude/research' }).name, 'Research profile');
 });
 
-test('a model the list has no row of is named by its id with (1M) and Fast, else "Other model"; the card names none', () => {
+test('a model with no row in the list is named from its id with (1M) and Fast, else "Other model"; the card shows no model', () => {
   for (const [id, name] of [
     ['claude/claude-sonnet-4-5', 'Sonnet 4.5'],
     ['claude/claude-opus-4-1[1m]', 'Opus 4.1 (1M)'],
@@ -102,7 +98,7 @@ test('a model the list has no row of is named by its id with (1M) and Fast, else
   assert.equal(N.OTHER, 'Other model');
 });
 
-test("a Bedrock profile's ARN is named by the profile's id, or a family's row by the family, the ARN in the tooltip", () => {
+test("a Bedrock profile's ARN is named by the profile's id, or by the family on a family's row, with the ARN in the tooltip", () => {
   const def = row('default', 'Default', 'claude-opus-5-5');
   const own = row(ARN, ARN, ARN, 'Custom model');
   const opus = row('opus', ARN, ARN, 'Custom model');
@@ -112,7 +108,7 @@ test("a Bedrock profile's ARN is named by the profile's id, or a family's row by
   assert.deepEqual(N.buttonName(opus, [def, opus], { model: 'claude-sonnet-5-5', on: opus.id, n: 1 }, opus.id), { name: 'abcd1234', address: ARN },
     'after a reply from another family');
   assert.equal(N.cardName(opus, [def, opus], null, opus.id), 'Opus');
-  assert.deepEqual(N.buttonName(def, [def, opus], null, 'claude/default'), { name: 'Opus 5.5', address: '' }, 'another row is named as before');
+  assert.deepEqual(N.buttonName(def, [def, opus], null, 'claude/default'), { name: 'Opus 5.5', address: '' }, 'another row is named by its model');
   const got = page({ list: [def, own], current: own.id });
   assert.deepEqual([got.name, got.address, got.card], ['abcd1234', ARN, 'abcd1234']);
 });
@@ -123,7 +119,7 @@ test('an empty list names no model: "Model", marked unknown', () => {
   assert.deepEqual(N.buttonName(null, [], null, 'claude/claude-opus-5-5'), { name: '', address: '' });
 });
 
-test("before a model runs, the pick is named as the panel's button names it then", () => {
+test("before a model runs, the button names the picked model as the panel's does", () => {
   const pick = (list, selection) => { const got = page({ list, current: '', selection }); return [got.name, got.unknown]; };
   const aliases = [row('default', 'Default', '', 'The model the program picks'), row('opus', 'Opus')];
   assert.deepEqual(pick(REAL, 'claude/default'), ['Opus 5.5', false]);
@@ -142,10 +138,10 @@ test("the tooltip says Switch model without an effort, and names the ARN of a pr
   assert.equal(C.modelPillTip('abcd1234', false, { address: ARN, effort: true }), `Switch model or effort (${ARN})`);
   assert.equal(C.modelPillTip('abcd1234', true, { address: ARN, effort: false }), `Switch model (${ARN})`, 'the ARN before the name');
   assert.match(PAGE, /pillTipMore = \{ address: pill \? pill\.address : '', effort: !!effort \};\n\s*modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\), pillTipMore\);/);
-  assert.match(PAGE, /const tip = C\.modelPillTip\(pillTipName, pillOwnRow\(\), pillTipMore\);/, 'and again when the pointer or the focus reaches it');
+  assert.match(PAGE, /const tip = C\.modelPillTip\(pillTipName, pillOwnRow\(\), pillTipMore\);/, 'and again on hover or focus');
 });
 
-test('an OpenCode page names its model as before, by the list\'s name or its id', () => {
+test('an OpenCode page names its model by the list\'s name or its id', () => {
   const list = [{ id: 'amazon-bedrock/model-a', name: 'Model A', vendor: 'Amazon Bedrock' }];
   assert.equal(page({ agent: 'OpenCode', list, current: 'amazon-bedrock/model-a' }).name, 'Model A');
   const other = page({ agent: 'OpenCode', list, current: 'amazon-bedrock/model-b' });

@@ -11,9 +11,9 @@
  *                  (composer.js) both use them
  *   Claude Code    claudeMenu filters and orders sections of commands as the command menu of Claude Code's panel does
  *                  in its new look; the pages of Claude Code's and OpenCode's conversations use it (composer.js), and
- *                  matchIn to mark the words typed in the rows of their / and @ lists. claudeMenuRegrouped does it from
- *                  the sections the panel registers its rows in, and lists them in those of its new look, as the panel
- *                  does with words typed; a Claude Code conversation's page uses it
+ *                  matchIn to mark the words typed in the rows of their / and @ lists. claudeMenuRegrouped does the
+ *                  same from the panel's registered sections and lists the result in the sections of its new look,
+ *                  as the panel does with words typed; a Claude Code conversation's page uses it
  *
  * No DOM, so the tests can require it. The pages load it as window.SlashMatch.
  */
@@ -408,7 +408,7 @@
   }
 
   /* With a good match first, the menu leaves out the commands the search only came near: it keeps those that are a
-     good match or whose name, id, description, alias or words beside it in the menu (`hint`) hold q. */
+     good match or whose name, id, description, alias or `hint` (the words beside it in the menu) holds q. */
   function withoutNearMisses(sections, q) {
     const first = sections.length ? sections[0][1][0] : undefined;
     if (!first || !claudeGood(q, first)) return sections;
@@ -436,9 +436,9 @@
    * new look: `sections` [[name, commands]] are the sections the panel registers its rows in, each in the order the
    * panel keeps it, each command as there (claudeMenu). The commands are searched and ordered as claudeOrder does, then
    * listed in the sections of the new look: each in its `group` (else its own section's name), the sections in the
-   * order their first command comes in, going through the ordered sections and their commands in turn, a command
-   * keeping that place in its new section; a command with `shown` ({ label, aliases }) is listed by those, the name
-   * its new look gives it and the one it is registered by. withoutNearMisses then leaves out the near misses.
+   * order their first command comes in the ordered list, each command keeping its place within its new section. A
+   * command with `shown` ({ label, aliases }) is listed under that label and those aliases: the name its new look gives
+   * it and the one it is registered by.
    */
   function claudeMenuRegrouped(sections, query) {
     const lower = String(query || '').toLowerCase();

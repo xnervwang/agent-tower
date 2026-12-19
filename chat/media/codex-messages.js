@@ -55,7 +55,6 @@
   const PASTE_PREVIEW_CHARS = 80;
   /* A paste longer than this can no longer be put back in the message box. */
   const PASTE_RESTORE_MAX = 25000;
-  /* How long the page waits for the extension to say whether a dropped file is one a card names (sameAsCard). */
   const SAME_WAIT_MS = 5000;
   /* The × of the message box's cards (a paste's, a selection's and a whole file's), Codex's own: its 12px cross. */
   const REMOVE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2125 3.215625c0.159375-0.159375 0.4125-0.159375 0.571875 0 0.159375 0.159375 0.159375 0.4125 0 0.571875l-2.221875 2.2125 2.221875 2.2125c0.159375 0.159375 0.159375 0.4125 0 0.571875-0.159375 0.159375-0.4125 0.159375-0.571875 0l-2.2125-2.221875-2.2125 2.221875c-0.159375 0.159375-0.4125 0.159375-0.571875 0-0.159375-0.159375-0.159375-0.4125 0-0.571875l2.221875-2.2125-2.221875-2.2125c-0.159375-0.159375-0.159375-0.4125 0-0.571875 0.159375-0.159375 0.4125-0.159375 0.571875 0l2.2125 2.221875 2.2125-2.221875z" fill="currentColor"/></svg>';
@@ -909,10 +908,10 @@
     /* The message went: its pastes, files and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
     /*
-     * Whether a file dropped or pasted, `name` with base64 `data`, is the file a whole file's card in the box names: one
-     * of the same name whose bytes are the same, as the extension reads it ('sameFile', chat/src/host/codex-files.js).
-     * The page keeps one of the two, as Codex's panel keeps a file picked twice once. Resolves false when no card has
-     * that name, and when the extension gives no answer within SAME_WAIT_MS, so that a file is kept rather than lost.
+     * Whether a dropped or pasted file is the same as a file that a card in the box names as a whole (not a range of
+     * its lines): same name and same bytes, as the extension reads them ('sameFile', chat/src/host/codex-files.js).
+     * The page keeps only one of the two, as Codex's panel does with a file picked twice. Resolves false, which keeps
+     * the file, when no card has that name or the extension gives no answer within SAME_WAIT_MS.
      */
     const sameAsked = new Map();
     let sameSeq = 0;

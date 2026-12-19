@@ -235,6 +235,10 @@ const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 /* How long a Claude Code request that waited behind others waits, once it is at the head of the conversation's queue,
    before its diff opens by itself, as Claude Code's panel waits (followQueue). */
 const NEXT_DIFF_MS = 250;
+/* How long a message waits for the edited files to be saved before it goes (saveFirst()): a save takes well under a
+   second, a formatter that runs on save a second or two; past this, a save that does not end (a save participant that
+   hangs) no longer holds the message back, and the save goes on by itself. */
+const SAVE_MS = 10000;
 /* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
    that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
 const KEEP_AHEAD_MS = 2000;
@@ -336,6 +340,7 @@ const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { createModePicks } = require('../host/claude-mode-picks');
+const ownModelRow = require('../host/claude-own-model-row');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
@@ -712,10 +717,9 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
-/* The PDF, text and other files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from
-   the page's: of the kinds the agent takes (`takes`, its attachments(): `pdf`, `text`, and `anyFile` for a 'file'),
-   each a file's name without a folder and the base64 of a file that is not empty, within the page's limits
-   (media/composer.js documentFits), counted again here.
+/* A message's PDF, text and other files from the page, made into what send() takes (src/engines/contract.js
+   DocumentAttachment). Only the kinds the agent takes are kept, within the page's limits (media/composer.js
+   documentFits).
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
    folder.
@@ -830,11 +834,14 @@ function ownColor(value) {
 function modelForPage(m) {
   /* `description`, where the engine gives one, is the line the model list shows under its name; `resolvedModel`, the
      model a Claude Code program runs for the row (its Default's), names the row on the model button; `promoListPrice`,
-     a Claude Code program's list price of a row offered for less, is struck out in its line. */
+     a Claude Code program's list price of a row offered for less, is struck out in its line; `overflow` and `disabled`,
+     as a Claude Code program marks a row, fold it into its menu's More models row and leave it out of the rows each
+     side of that fold counts; `unavailable`, a model its program says the account cannot use, is drawn locked. */
   return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
     ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}),
     ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}),
-    ...(typeof m.promoListPrice === 'string' && m.promoListPrice.trim() ? { promoListPrice: m.promoListPrice.trim().slice(0, 40) } : {}) };
+    ...(typeof m.promoListPrice === 'string' && m.promoListPrice.trim() ? { promoListPrice: m.promoListPrice.trim().slice(0, 40) } : {}),
+    ...(m.overflow === true ? { overflow: true } : {}), ...(m.disabled === true ? { disabled: true } : {}), ...(m.unavailable === true ? { unavailable: true } : {}) };
 }
 
 class ChatPanel {
@@ -962,6 +969,8 @@ class ChatPanel {
     this.replyImagesOn = typeof opts.replyImages === 'function' ? opts.replyImages : null;
     this.links = opts.links && typeof opts.links.current === 'function' ? opts.links : null;
     this.beforeSend = typeof opts.beforeSend === 'function' ? opts.beforeSend : null;
+    /* For checks: how long saveFirst() waits, else SAVE_MS. */
+    this.saveMs = opts.saveMs > 0 ? opts.saveMs : SAVE_MS;
     this.view = opts.view && typeof opts.view.focus === 'function' ? opts.view : null;
     this.marks = opts.marks && typeof opts.marks.get === 'function' && typeof opts.marks.set === 'function' ? opts.marks : null;
     this.connectProvider = typeof opts.connectProvider === 'function' ? opts.connectProvider : null;
@@ -1208,9 +1217,9 @@ class ChatPanel {
        box. */
     const wholePage = engine === 'codex' && heldWelcome;
     /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
-       until they are drawn ('title'): its header is drawn there only once the conversation has a title
-       (media/claude-side-head.css), which comes with them, so that its first frames would otherwise have no header and
-       the log at the page's top, both moving once the messages come. */
+       until they are drawn ('title'). Its header there is drawn only once the conversation has a title
+       (media/claude-side-head.css), and the title comes with the messages; without the hold, its first frames would
+       have no header and the log would sit at the page's top, and both would move once the messages came. */
     const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
@@ -1232,9 +1241,9 @@ class ChatPanel {
        locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
        host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
-    /* Until it has drawn the conversation the host sends it first, the page shows the block of src/ui/opening-splash.js
-       over itself, the first thing in its body, which shows while the body is still hidden: the agent's logo, its name
-       with the conversation's title, and Opening…. media/chat.js takes it away then. */
+    /* The page's body starts with the block of src/ui/opening-splash.js (the agent's logo, its name with the
+       conversation's title, and Opening…), which shows while the body is still hidden and covers the page until
+       media/chat.js has drawn the conversation the host sends it first, then takes it away. */
     let splashTitle = '';
     try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
     if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
@@ -2911,7 +2920,34 @@ ${files.scripts}
     /* While a model picked in the page is being set, the conversation still reports the earlier model; the list marks
        the pick as chosen meanwhile (setModel). */
     if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
-    this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
+    /* A Claude Code conversation's list also holds the models its program says the account cannot use, which its menu
+       draws locked, and names the model its settings choose, whose row its menu keeps out of the More models fold
+       (src/engines/claude/index.js unavailableModels, conversation.js savedModel). */
+    let locked = [];
+    let saved = '';
+    if ((this.conversation.engine || '') === 'claude') {
+      try { locked = typeof this.conversation.unavailableModels === 'function' ? this.conversation.unavailableModels() : []; } catch (_) { locked = []; }
+      try { saved = typeof this.conversation.savedModel === 'function' ? String(this.conversation.savedModel() || '') : ''; } catch (_) { saved = ''; }
+    }
+    let lockedRows = (Array.isArray(locked) ? locked : []).filter((m) => m && typeof m.id === 'string' && !shown.some((x) => x && x.id === m.id))
+      .map((m) => ({ ...m, unavailable: true }));
+    /* The row of the conversation's choice, added to the list once the program's list no longer has it: after the
+       models on offer or, where it was locked, after the locked ones, as Claude Code's panel keeps it
+       (host/claude-own-model-row.js). It is remembered while the choice is held on a running program (pickHeldBy), for
+       the account the list is for (src/engines/claude/index.js listedFor). */
+    this.ownRowShown = null;
+    if ((this.conversation.engine || '') === 'claude') {
+      let heldBy = '';
+      try { heldBy = typeof this.conversation.pickHeldBy === 'function' ? String(this.conversation.pickHeldBy() || '') : ''; } catch (_) { heldBy = ''; }
+      const offered = shown.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+      const from = offered.find((m) => typeof m.listedFor === 'string');
+      const own = ownModelRow.keep(this.claudeOwnRow || null, { offered, locked: lockedRows, selection, heldBy, account: from ? from.listedFor : '' });
+      this.claudeOwnRow = own.kept;
+      if (own.add && own.add.locked) lockedRows = [...lockedRows, { ...own.add.row, unavailable: true }];
+      else if (own.add) shown = [...shown, own.add.row];
+      if (own.add) this.ownRowShown = own.add.locked ? { ...own.add.row, unavailable: true } : own.add.row;
+    }
+    this.post({ type: 'models', models: [...shown, ...lockedRows].map(modelForPage), current, ...(selection ? { selection } : {}), ...(saved ? { saved } : {}), error: this.modelsError });
     this.pickResolves(selection);
   }
 
@@ -2922,7 +2958,7 @@ ${files.scripts}
     if ((this.conversation.engine || '') !== 'claude' || !Array.isArray(this.models)) return;
     const value = String(selection || 'default').replace(/^claude\//, '');
     const bare = value.replace(/\[1m\]$/i, '');
-    const rows = this.models.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+    const rows = [...this.models, ...(this.ownRowShown ? [this.ownRowShown] : [])].filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
     const own = (m) => m.id.slice('claude/'.length);
     const row = rows.find((m) => own(m) === value) || rows.find((m) => own(m) === bare)
       || rows.find((m) => m.resolvedModel === value || m.resolvedModel === bare);
@@ -3044,11 +3080,13 @@ ${files.scripts}
       case 'editMessage':
         this.editMessage(String(msg.itemId || ''), typeof msg.text === 'string' ? msg.text.slice(0, 200000) : '');
         break;
-      /* Another conversation of this window's, as the line a forked conversation starts with links it. */
+      /* Another conversation of this window's, as the line a forked conversation starts with links it, or the review a
+         detached /review started; it was started in this conversation's folder, which no list may have for it yet. */
       case 'openSibling': {
         const sessionId = String(msg.sessionId || '').slice(0, 200);
         if (!sessionId || !this.links) break;
-        Promise.resolve().then(() => this.links.open(ownId.current(), sessionId)).catch((err) => this.showError(err));
+        const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
+        Promise.resolve().then(() => this.links.open(ownId.current(), sessionId, { cwd })).catch((err) => this.showError(err));
         break;
       }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
@@ -3132,8 +3170,15 @@ ${files.scripts}
           this.giveBack(text, queued);
           return true;
         };
-        Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
-          .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
+        /* A conversation of the conversation host (keepsSends) holds the message under its operation id from before the
+           files are saved, so that a tab closed or a window reloaded meanwhile does not lose it, and runs the save
+           (`before`) itself. */
+        const op = crypto.randomBytes(8).toString('hex');
+        const words = ide ? { ...extra, ideContext: ide } : extra;
+        const going = () => (this.conversation.keepsSends === true
+          ? this.conversation.send(text, words, { op, before: () => this.saveFirst(op) })
+          : this.saveFirst(op).then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, words) : this.conversation.send(text))));
+        Promise.resolve().then(going)
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
@@ -3141,13 +3186,27 @@ ${files.scripts}
             if ((r === null || (r && r.type === 'turnEnd' && (r.reason === 'error' || r.reason === 'aborted'))) && notTaken()) return;
             if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex' && (this.errorEnds || 0) === errorsBefore) this.showError(new Error(String(r.error.message)));
           })
-          .catch((err) => { notTaken(); this.showError(err); });
+          .catch((err) => {
+            /* One that never reached the conversation host (src/agent-host/remote.js) comes back to the box, whatever
+               the agent. */
+            if (err && err.code === 'unsent' && !this.disposed) { this.dispatch({ type: 'ui.unsent', text }); this.giveBack(text, queued); } else notTaken();
+            this.showError(err);
+          });
         break;
       }
       /* A button of a held message: Remove from queue, Edit (its words go back into the message box) and Send now, as
          Claude Code's own page has them. */
       case 'heldAction':
         this.heldAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+        break;
+      /* Switch now, on the line over held messages that wait for a stale program to stop (head().sendWait): the agent
+         stops that program and a new one takes the messages. */
+      case 'switchNow':
+        if (typeof this.conversation.switchNow !== 'function') break;
+        this.logLine(`${this.conversation.id}: the page asked for a new program now for the messages that wait`);
+        Promise.resolve(this.conversation.switchNow()).then((done) => {
+          if (!done) this.post({ type: 'note', text: `${this.agentName()} has no process to switch from now; the messages go as soon as they can.` });
+        }).catch((err) => this.showError(err));
         break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
@@ -3531,8 +3590,13 @@ ${files.scripts}
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
         break;
       case 'setModel': {
-        const model = (this.models || []).find((m) => m.id === msg.id);
+        /* The row added for the conversation's choice (postModels) is picked like any other, unless it is locked. */
+        const kept = this.ownRowShown && this.ownRowShown.id === msg.id && this.ownRowShown.unavailable !== true ? this.ownRowShown : null;
+        const model = (this.models || []).find((m) => m.id === msg.id) || kept;
         if (!model) break;
+        /* A failed pick restores the choice and the row remembered for it, as Claude Code's panel puts its own model
+           row back (postModels). */
+        const ownBefore = this.claudeOwnRow || null;
         this.settingModel = (this.settingModel || 0) + 1;
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
@@ -3547,6 +3611,7 @@ ${files.scripts}
           (err) => {
             settled();
             this.showError(err);
+            this.claudeOwnRow = ownBefore;
             this.postModels();
             /* The program went on with another model than the one asked for (followModel). */
             this.followModel();
@@ -3780,6 +3845,22 @@ ${files.scripts}
     const c = this.conversation;
     if (!this.takesBack() || typeof c.sendNow !== 'function') return false;
     try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendNow); } catch (_) { return false; }
+  }
+
+  /* Saves the edited files before message `op` goes (beforeSend), for SAVE_MS at most, each step a line of the
+     window's log. Never rejects. */
+  saveFirst(op) {
+    if (!this.beforeSend) return Promise.resolve();
+    const at = Date.now();
+    const who = `${this.conversation.id || 'a conversation'}: message ${op}`;
+    this.logLine(`${who}: saving the edited files before it goes`);
+    let timer = null;
+    const saved = Promise.resolve().then(() => this.beforeSend()).then(() => 'saved', (e) => `failed (${(e && e.message) || e})`);
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve(''), this.saveMs); if (timer.unref) timer.unref(); });
+    return Promise.race([saved, late]).then((how) => {
+      clearTimeout(timer);
+      this.logLine(how ? `${who}: the edited files ${how} in ${Date.now() - at} ms` : `${who}: saving had not finished after ${this.saveMs / 1000} s; it goes on, and the save goes on by itself`);
+    });
   }
 
   /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what

@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The agent of a new conversation that names none (New Conversation, the Agent Tower Chat view's +, the empty sidebar,
- * Open in Primary Editor and the like). It is one value with the agent the session list's New bar shows
- * (src/session-list.js newAgent): the agent picked there, in any window, else the one the settings give, which these
- * pages hand the list for that (chat/index.js offerDefault). agentTower.chat.model is the model of new conversations of
+ * Open in Primary Editor and the like). It is always the agent the session list's New bar shows (src/session-list.js
+ * newAgent): the agent picked there in any window or, if none is picked, the one the settings give, which these pages
+ * hand to the list for that (chat/index.js offerDefault). agentTower.chat.model is the model of new conversations of
  * its own agent and picks no agent.
  *
  * At auto the settings give the first of Claude Code, Codex and OpenCode whose program is on this machine, the order the

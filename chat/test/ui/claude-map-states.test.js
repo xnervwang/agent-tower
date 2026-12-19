@@ -6,8 +6,8 @@
 /*
  * A Claude Code conversation's states as the Claude Code panel draws them (media/claude-map-states.js and its sheet):
  * the pill's hover once nothing runs, the dot of the conversation's own row, and the rules for a slash command's name
- * in a message, for the compaction line and the plan bar under the pointer, for the map's running marks and for the
- * red of a wait for you on the pill and in the map.
+ * in a message, for the compaction line and the plan bar under the pointer, for the map's running marks, and for the
+ * red the pill and the map show while the conversation waits for you.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ test('the pill says no agent works once nothing of the map runs', () => {
   assert.equal(S.idleTip(null), 'No agents are working · Click to open the agent map');
 });
 
-test('the conversation row is drawn as its tab: red while it waits, working while its turn runs, a ring only once the turn has ended', () => {
+test('the conversation row takes its tab\'s dot, and a ring only once the turn has ended', () => {
   assert.equal(S.meDot({ dot: 'working' }, []), 'working');
   assert.equal(S.meDot({ dot: 'waiting' }, [{ ended: true }]), 'waiting');
   assert.equal(S.meDot({ dot: 'waiting' }, [{ dot: 'working' }]), 'waiting');
@@ -39,7 +39,6 @@ test('the conversation row is drawn as its tab: red while it waits, working whil
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', dot: 'working' }]), 'background');
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', ended: true }, { key: 'b', dot: 'stopped' }]), 'stopped');
   assert.equal(S.meDot({}, []), 'stopped');
-  /* Its turn runs while a subagent it started runs: its turn is what the row says, working. */
   assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }]), 'working');
   assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }], [{ dot: 'working' }]), 'working');
   assert.equal(S.meDot.length, 2);
@@ -75,7 +74,7 @@ test('the map marks running items in the green of the tab marks and rings the co
   assert.match(rule('.map-main .map-dot.dot-background'), /box-shadow:\s*inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e/);
 });
 
-test('the pill and the map mark a wait for you in the fixed red of the tab marks, as a Codex page does', () => {
+test('while the conversation waits for you, the pill and the map\'s dots are the fixed red of the tab marks, as on a Codex page', () => {
   assert.match(rule('body[data-agent="Claude Code"] #background[data-dot="waiting"] > summary::before'), /background:\s*#ef4444/);
   assert.ok(CSS.includes('body[data-agent="Claude Code"] .map-dot.dot-waiting'), 'the map\'s waiting dots share the rule');
   assert.match(rule('body[data-agent="Claude Code"] .map-dot.dot-waiting'), /background:\s*#ef4444/);

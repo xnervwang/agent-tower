@@ -104,7 +104,8 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
     api: { postMessage: (m) => posted.push(m) }, saveDraftSoon: () => {},
   };
   const names = Object.keys(deps);
-  /* The page's putBox sets the box's words as the browser's editing would (media/chat.js), and pasteHeld is its own. */
+  /* A stand-in for the page's putBox (media/chat.js) that sets the value and the caret directly; pasteHeld is the
+     test's own. */
   const putBox = (next, caret) => { input.value = next; input.selectionStart = input.selectionEnd = caret; return false; };
   const made = new Function(...names, 'putBox', `let attSeq = 0;\nlet pasteHeld = new Map();\n${parts()}\nreturn { renderAttachments };`)(...names.map((n) => deps[n]), putBox);
   const paste = (words) => fire(input, 'paste', { clipboardData: { items: [], getData: (t) => (t === 'text/plain' ? words : '') } });

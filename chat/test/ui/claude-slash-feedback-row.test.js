@@ -10,7 +10,7 @@
  * (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Either row picked with Enter or a click opens
  * the box at once, as the panel runs them (media/page-extras.js runsWhenPicked). Thinking is a
  * switch of the Model section whenever the conversation offers it (src/engines/claude/conversation.js options()); the
- * page's model menu draws none, as the panel's has none. An OpenCode page keeps one row.
+ * page's model menu has no such switch, as the panel's has none. An OpenCode page keeps one row.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

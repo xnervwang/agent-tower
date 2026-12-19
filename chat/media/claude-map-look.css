@@ -161,8 +161,8 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-sum {
   color: var(--cc-primary);
   font-weight: 500;
 }
-/* On a Claude Code page, a call's folder after its file's name, and what follows the name (a Read's lines), in the quiet
-   ink and the weight of the call's name, as the panel's new look writes them in a subagent's details. */
+/* On a Claude Code page, a call's folder after its file's name, and what follows the name (a Read's lines), in the
+   quiet ink and the weight of the call's name, as in a subagent's details in the panel's new look. */
 body[data-agent="Claude Code"] .map-calls :is(.map-tool-dir, .map-tool-after) {
   color: var(--cc-dialog-quiet, var(--cc-quiet));
   font-weight: 400;
@@ -185,6 +185,38 @@ body.vscode-dark:not(.vscode-high-contrast):not([data-agent="Codex"]) .map-calls
 }
 body:not([data-agent="Codex"]) .map-calls .map-tool-file:is(:hover, :focus-visible),
 body.vscode-high-contrast:not([data-agent="Codex"]) .map-calls .map-tool-file {
+  text-decoration: underline;
+}
+/* In a running subagent's details, the line that says what it is doing: the tool's name in the quiet ink, the call's
+   words in the strong ink at medium weight, a file's name as a link, and what follows that name (a Read's lines) in
+   the quiet ink (chat.js subActivity). */
+/* A dot separates an MCP call's server from its tool's words in the list of calls and in that line, as in the panel's
+   new look; a screen reader reads it as a colon. */
+body[data-agent="Claude Code"] :is(.map-calls, .map-sub-call) .map-tool-name.map-tool-mcp::after {
+  content: '\00a0\00b7' / ':';
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-name {
+  color: var(--cc-dialog-quiet, var(--cc-quiet));
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-sum {
+  color: var(--cc-primary);
+  font-weight: 500;
+}
+body[data-agent="Claude Code"] .map-sub-call .map-tool-after {
+  color: var(--cc-dialog-quiet, var(--cc-quiet));
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-file {
+  color: var(--cm-link, var(--vscode-textLink-foreground));
+  text-decoration: none;
+  cursor: pointer;
+}
+body.vscode-dark:not(.vscode-high-contrast):not([data-agent="Codex"]) .map-sub-call .map-tool-file {
+  color: oklab(from var(--cm-link, var(--vscode-textLink-foreground)) max(l, .76) a b / 1);
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-file:is(:hover, :focus-visible),
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-sub-call .map-tool-file {
   text-decoration: underline;
 }
 /* A call that did not end Done gets the panel's pill at the line's end, saying how it ended: the reading ink on 17% of

@@ -265,7 +265,7 @@ function newerThanRecent(home, cwd, recent, now = Date.now()) {
    of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart, or
    closer together when the latest other conversation leaves less room before the newest (never less than RECENT_LEAST
    apart), and later than `after` too, a time by which conversations the folder has no transcript of may have been
-   active. Resolves to { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
+   active. Returns { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
    of any other conversation, and the ids of any other conversations later than the oldest of them, which there are only
    when the folder leaves no room. */
 function writeRecent(home, cwd, now = Date.now(), after = 0) {

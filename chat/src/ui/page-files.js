@@ -257,6 +257,9 @@ const STYLES = Object.freeze([
   /* The model menu's and the mode menu's inks, lines and frame on a Claude Code or OpenCode page, after chat.css,
      claude-look.css and claude-menu-hover.css, whose rules for them it replaces. */
   ['media', 'claude-menu-inks.css'],
+  /* A Claude Code page's More models row and its locked models, after claude-look.css and claude-menu-inks.css, which
+     style the rows it adds to, and claude-panel-icons.css, which has the chevron it draws. */
+  ['media', 'claude-model-more.css'],
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
@@ -329,7 +332,7 @@ const STYLES = Object.freeze([
   /* A call auto mode refused: its dot, Blocked and "Auto mode:" (chat.js fill). After chat.css and
      claude-call-heads.css, because for these calls it replaces their rules for a failed call's dot and output. */
   ['media', 'claude-call-says.css'],
-  /* That sentence's look in the call's box (claude-refusal-words.js). */
+  /* The look of the sentence claude-refusal-words.js writes in the box of a refused call. */
   ['media', 'claude-refusal-words.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
@@ -493,8 +496,8 @@ const SCRIPTS = Object.freeze([
   /* The words a Claude Code page's rows end in where the panel words them by what the program says of the call (Not
      applied, Failed, a command's exit code), before chat.js, which reads it as window.ClaudeEndWords. */
   ['media', 'claude-end-words.js'],
-  /* The sentence a Claude Code page writes in the box of a call the settings, a hook, a mode or auto mode turned down,
-     before chat.js, which reads it as window.ClaudeRefusalWords. */
+  /* The sentence a Claude Code page writes in the box of a call turned down by the settings, a hook, a mode or auto
+     mode; before chat.js, which reads it as window.ClaudeRefusalWords. */
   ['media', 'claude-refusal-words.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
@@ -558,6 +561,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
+  /* How a Claude Code page's model menu orders, folds and locks its rows, which chat.js reads as window.ClaudeModelMore. */
+  ['media', 'claude-model-more.js'],
   /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
   ['media', 'claude-start-pills.js'],
   /* Which mode a Claude Code page keeps as Shift+Tab goes round faster than the program answers (window.ClaudeModePicks),
@@ -685,6 +690,9 @@ const SCRIPTS = Object.freeze([
   /* How a Claude Code page names a subagent's call in the agent map's details, which chat.js reads as
      window.ClaudeCallHead. */
   ['media', 'claude-call-head.js'],
+  /* The words shown for a running subagent's progress in its agent map row, its call's row and its details, which
+     chat.js reads as window.ClaudeSubagentProgress. */
+  ['media', 'claude-subagent-progress.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
@@ -697,13 +705,13 @@ const SCRIPTS = Object.freeze([
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
+  ['media', 'enter-keys.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],
   ['media', 'context-usage.js'],
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
-  ['media', 'enter-keys.js'],
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],

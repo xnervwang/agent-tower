@@ -21,36 +21,34 @@
  * and once the turn has ended, what the box holds. The turns: `allow`, one command allowed with Enter; `escape`, one
  * command, Tab, Shift+Tab, then Esc; `chain`, two commands one after the other, each allowed with Enter, the page read
  * between them with the model holding its answer; `again`, one command allowed with Enter, then Enter pressed once
- * more as soon as the keyboard is back in the box, the model still holding its answer, and what came of it read: the
- * box's words kept or gone, and whether they reached the model as a message of their own once the turn was over;
+ * more as soon as the keyboard is back in the box, the model still holding its answer, after which the step reads
+ * whether the box's words stayed and whether they reached the model as a message of their own once the turn was over;
  * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box
- * and the page shows the decline (within five seconds; on Agent Tower's page the host has then said the request is
- * over), the model still holding its answer; `escape-twice`, one command, Esc pressed twice in one go, the second
- * before the page has had a moment of its own to give the keyboard back; `escape-thrice`, as escape-again with the Esc
- * after the decline pressed twice in one go. For those three, what came of the second Esc (and the third) is read:
- * where it landed (as it went down and as it came up), whether a stop button shows "Esc", armed for a second press
- * (looked for within one and a half seconds of the two it is armed for; only read, as Codex's own page shows no stop
- * button while words are in the box, its arming showing only in what a further Esc does), whether the turn was stopped
- * (the codex program then drops the request the model stand-in holds; waited for three seconds) or went on to its end
- * once the model answered, where the keyboard is, what the box holds and where its caret is, and whether a card or a
- * notice came (an approval, an element with the role of a dialog, a menu, a list, a tooltip or an alert, and the lines
- * of text new in the page). And `escape-typing`, Esc pressed twice in one go while the turn waits for the model with
- * the words typed in the box, before any approval, the same read of what came of it; when the turn goes on, its command
- * is allowed with Enter.
- * Each page is also read the moment the key that answers an approval has been handled (armAnswerRead): in the same
- * task as the answer, so before anything the host sends about the request, its end among it, can come in.
+ * and the page shows the decline (within five seconds; on Agent Tower's page the host has by then said the request is
+ * over), the model still holding its answer; `escape-twice`, one command with Esc pressed twice in one go, the second
+ * press coming before the page can give the keyboard back; `escape-thrice`, as escape-again but with two presses after
+ * the decline. For those three the step reads what the second Esc (and the third) did: which element it went down and
+ * came up on; whether a stop button shows "Esc", armed for a second press (looked for within one and a half of the two
+ * seconds it stays armed, and only noted, since Codex's own page shows no stop button while words are in the box and
+ * its arming shows only in what a further Esc does); whether the turn stopped (the codex program then drops the
+ * request the model stand-in holds; waited for three seconds) or went on once the model answered; the keyboard, the
+ * box's words and the caret; and whether anything new came up (an approval, an element with the role of a dialog, a
+ * menu, a list, a tooltip or an alert, and lines of text new in the page). `escape-typing` presses Esc twice in one go
+ * while the turn waits for the model with the words typed in the box, before any approval, and reads the same; if the
+ * turn goes on, its command is allowed with Enter.
+ * Each page is also read the moment the key that answers an approval has been handled (armAnswerRead), in the same
+ * task as the answer, before any message from the host about the request, such as its end, can arrive.
  * Agent Tower's suggestion of Approve for me, which would take the box's place after the third approval allowed by
  * hand, is kept off for the step. Each page's readings go to <out>/cx-approval-typed/<side>.json and are logged as
  * notes, with pictures of each page as its first approval shows, after its Enter, after Esc, between the two approvals
  * of a turn and after the second Esc of escape-again and of escape-twice. The checks: each page showed the approval
- * with the words typed in its box; Agent Tower's page puts the keyboard where Codex's own does, shows or hides its box
- * as Codex's does while an approval waits and once it is answered, keeps the words and the caret as Codex's does, its
- * Enter and Esc do what Codex's do, and so does an Esc pressed again once an approval is declined, in the turn it stops
- * or leaves going on, the keyboard, the words, the caret and the cards it leaves; and on its own, its box and the row
- * of buttons under it are out of the page while an approval waits, and back with the keyboard, the words and the caret
- * once it is answered, and that already the moment it is answered, its card put away then, before the host says the
- * request is over, and after a second Esc the box is still there with the keyboard, the words and the caret, no
- * approval showing. After its turns, each page's row of buttons under the box is read while a turn runs and while none
+ * with the words typed in its box, and Agent Tower's page does what Codex's own does with the keyboard, the box, its
+ * words and the caret while an approval waits and once it is answered, on Enter and on Esc, and on an Esc pressed
+ * again after a decline, including whether that Esc stops the turn and which cards it leaves. Agent Tower's page is
+ * also checked on its own: its box and the row of buttons under it are out of the page while an approval waits, and
+ * from the moment the approval is answered, before the host says the request is over, they are back with the card
+ * gone and the keyboard, the words and the caret as they were; after a second Esc they are all still there and no
+ * approval shows. After its turns, each page's row of buttons under the box is read while a turn runs and while none
  * does, and held to Codex's own, as lib/cx-busy-foot.js says. A run takes the step only when its steps name it, as it
  * installs Codex's own extension from the marketplace.
  */
@@ -65,7 +63,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = 'Approval check: run the command that asks first';
 /* No digit, which would answer a request from the box on Agent Tower's page. */
 const TYPED = 'and then tell me what it printed';
-/* How many characters before the end of TYPED the caret is put. */
+/* The caret goes this many characters before the end of TYPED. */
 const BACK = 5;
 const DONE = 'Approval check done.';
 const COMMAND = 'echo approval-check';
@@ -88,7 +86,7 @@ const PAGES = { official: 'Codex\'s own page', tower: 'Agent Tower\'s Codex page
 
 const wanted = (picked) => !!picked && picked.has(STEP);
 
-/* The words of the user's last message a request carries, or ''. */
+/* The words of the last user message in request `body`, or ''. */
 function lastUserOf(body) {
   try {
     const input = JSON.parse(body).input || [];
@@ -100,7 +98,7 @@ function lastUserOf(body) {
   } catch (_) { /* not JSON */ }
   return '';
 }
-/* The outputs of calls a request carries after the user's last message, as text. */
+/* The outputs of the calls in request `body` after its last user message, as text. */
 function outputsOf(body) {
   try {
     const input = JSON.parse(body).input || [];
@@ -132,7 +130,7 @@ function readSide({ box, typed, layout = false }) {
     editable: n.isContentEditable === true || n.tagName === 'TEXTAREA' || n.tagName === 'INPUT' });
   const page = (document.body ? document.body.innerText : '').replace(/\s+/g, ' ');
   const inBox = textOf(b);
-  /* A text box's words are not in the page's text; an editable part's are, while it shows. */
+  /* innerText skips a text box's words but includes a contenteditable element's while it is shown. */
   const elsewhere = page.split(typed).length - 1 - (!field && shown(b) && inBox.includes(typed) ? 1 : 0);
   /* The caret: the text box's selection, or the page's selection where it is in the editable part. */
   let caret = null;
@@ -172,16 +170,17 @@ function readSide({ box, typed, layout = false }) {
   return out;
 }
 
-/* Arms the page `f` (`side`'s) to read itself (readSide) the moment the key `key` that answers an approval has been
+/* Arms page `f` of `side` to run readSide on itself the moment the key `key` that answers an approval has been
    handled: by listeners the window gets last, in the bubbling phase after every handler of the page's own, for the
    key's keydown and for a click it brings (Enter on a focused button answers through the button's own click, which
-   comes after the keydown), each reading taking the place of the one before, until the key comes up. The last is in
-   the same task as the answer, so before anything the host sends about the request can come in, its end among it
+   comes after the keydown), each reading taking the place of the one before, until the key comes up. The last reading
+   is in the same task as the answer, so it comes before any message from the host about the request, such as its end
    (each of the host's messages is a task of its own). With `presses` above one, the key is pressed that many times
    and the reading is the first press's. Where each press landed is kept too, as it went down and as it came up (a
    page that takes the key in a listener of its own before this one's sees no keydown here, the keyup still): the
    element the key went to, whether it is the box or Allow once. The readings are kept on the page until answerRead
-   takes them ({ now, landed, up }; now null when the key never came). The readSide given is passed in as source, the page's own scripts not seeing it. */
+   takes them ({ now, landed, up }; now null when the key never came). readSide is passed in as source, since the
+   page's own scripts do not have it. */
 function armAnswerRead(f, side, key, presses = 1) {
   const src = `(() => {
     const readSide = ${readSide.toString()};
@@ -226,8 +225,8 @@ const answerRead = (f) => f.evaluate(() => {
   window.__cxKeysUp = [];
   return x;
 }).catch(() => ({ now: null, landed: [], up: [] }));
-/* In the page: a button in its lower part that shows "Esc" in place of its words or mark, drawn over it or as its
-   words, as a stop button armed by a first Esc on a running turn shows it; what it is, or null. */
+/* In the page: a button in the page's lower part that shows "Esc" in place of its words or mark (as its words or drawn
+   over it), as a stop button armed by a first Esc on a running turn does. Returns what the button is, or null. */
 function escMarkOf() {
   const vh = window.innerHeight;
   for (const n of document.querySelectorAll('button, [role="button"]')) {
@@ -261,8 +260,8 @@ async function run(t) {
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   if (!check(!!installed, `${STEP}: Codex's own extension is installed beside Agent Tower (${compare.official()})`, installed)) return;
   console.log(`  note  ${STEP}: Codex's own extension ${installed}`);
-  /* The model's answers, and what each request of a turn it was sent carried: the turn the step is in (t.round), the
-     user's last message, the calls' outputs. A turn's request asks for its next command until each has an output,
+  /* The model's answers, and a record of each request it is sent during a turn: the turn the step is in (t.round),
+     the user's last message, the calls' outputs. A turn's request asks for its next command until each has an output,
      then gets the turn's last words. */
   const asked = [];
   const replyWas = model.state.reply;
@@ -353,7 +352,7 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   check(ready.boxText === r.message, `${name}: the message is typed in the box`, ready);
   await page.keyboard.press('Enter');
   const went = await until(async () => { const x = await read(); return x.boxText === '' && model.turns() > turnsWere ? x : null; }, 30000) || await read();
-  if (!check(went.boxText === '' && model.turns() > turnsWere, `${name}: the message goes from the box with Enter and reaches the model`, { page: went, requests: model.turns() - turnsWere })) { model.release(); return null; }
+  if (!check(went.boxText === '' && model.turns() > turnsWere, `${name}: Enter sends the message from the box and the model gets it`, { page: went, requests: model.turns() - turnsWere })) { model.release(); return null; }
   /* The user types the next words into the box while the turn waits, and puts the caret BACK characters before their
      end. */
   await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
@@ -361,7 +360,7 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   for (let i = 0; i < BACK; i++) await page.keyboard.press('ArrowLeft');
   const caretAt = TYPED.length - BACK;
   const typing = await until(async () => { const x = await read(); return x.inBox && x.boxText === TYPED && x.caret && x.caret.end === caretAt ? x : null; }, 10000) || await read();
-  check(typing.inBox && typing.boxText === TYPED && !typing.asking, `${name}: the words are typed in the box, the keyboard in it, before the approval comes`, typing);
+  check(typing.inBox && typing.boxText === TYPED && !typing.asking, `${name}: before the approval comes, the words are typed in the box and the keyboard is still in it`, typing);
   const before = await read(true);
   const result = { before, approvals: [] };
   let stopped = false;
@@ -388,15 +387,14 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   for (const [k, key] of (stopped ? [] : [...r.keys.entries()])) {
     /* The approval of this command: after the one before it, once the model was sent that one's output. */
     const came = await until(async () => { const x = await read(); return x.asking && (k === 0 || asked.slice(from).some((y) => y.outputs >= k)) ? x : null; }, 30000);
-    if (!check(!!came, `${name}: approval ${k + 1}, of "${r.commands[k]}", shows with its Allow once`, await read())) break;
-    /* The keyboard is waited for on its Allow once for three seconds, and where it is then is read. */
+    if (!check(!!came, `${name}: approval ${k + 1}, of "${r.commands[k]}", shows with an Allow once button`, await read())) break;
     const moved = await until(async () => { const x = await read(); return x.onAllow ? x : null; }, 3000);
     void moved;
     const at = await read(true);
     const one = { command: r.commands[k], key, at };
     result.approvals.push(one);
     await compare.dismissDialogs(page);
-    if (r.key === 'allow') await snap(side, 'asked', `${PAGES[side]} with the short conversation: the message "${MESSAGE}" sent, and the approval of the command "${COMMAND}" waiting with Allow once; the words "${TYPED}" typed after it, in the message box or kept from it.`);
+    if (r.key === 'allow') await snap(side, 'asked', `${PAGES[side]} with the short conversation: the message "${MESSAGE}" sent, and the approval of the command "${COMMAND}" waiting with Allow once; the words "${TYPED}" typed after it, in the message box or held while the box is hidden.`);
     if (r.tab) {
       await page.keyboard.press('Tab');
       one.tab = await read();
@@ -404,8 +402,8 @@ async function turn(t, { f, read, side, r, asked, snap }) {
       one.shiftTab = await read();
     }
     /* The key, with the model holding its next answer, so that the turn goes on; then whatever came of it within ten
-       seconds: the card gone or the model sent a request. The box is then waited for three seconds. On escape-twice the
-       key is pressed twice in one go, the page's text read first to tell what came of it. */
+       seconds: the card gone or the model sent a request. Then the box gets up to three seconds to come back. On
+       escape-twice the key is pressed twice in one go, the page's text read first to tell what came of it. */
     const sent = model.turns();
     const cutWas = model.dropped();
     model.hold();
@@ -423,10 +421,10 @@ async function turn(t, { f, read, side, r, asked, snap }) {
     else if (r.key === 'escape') await snap(side, 'escape', `${PAGES[side]} with the short conversation, after Esc was pressed with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined or the turn stopped, the message box back with the words or not yet.`);
     else if (r.key === 'chain' && k === 0) await snap(side, 'between', `${PAGES[side]} with the short conversation, between the two approvals of one turn: the first, of "${r.commands[0]}", allowed with Enter and the model holding its next answer, which asks for "${r.commands[1]}"; the message box back with the words "${TYPED}" or not.`);
     /* Esc once more (twice on escape-thrice) as soon as the keyboard is back in the box and the page shows the
-       decline, the model still holding its answer, or the second of the two pressed in one go (escape-twice); then
-       what came of it: a stop button showing "Esc", looked for within one and a half seconds (it is armed for two)
-       and pictured then, whether the codex program dropped the request the model stand-in holds, as it does when the
-       turn is stopped, waited for three seconds, and the page then, with the lines of text new in it. */
+       decline, the model still holding its answer, or the second of the two pressed in one go (escape-twice). Then the
+       step reads what came of it: a stop button showing "Esc", looked for within one and a half of the two seconds it
+       stays armed and pictured then; whether the codex program dropped the request the model stand-in holds within
+       three seconds, as it does when the turn is stopped; and the page, with the lines of text new in it. */
     if (r.escAgain === 'after' && one.heard) {
       one.declinedShown = !!(await until(async () => ((await declinedIn(f)) > declinedWas ? true : null), 5000));
       await until(async () => { const x = await read(); return x.inBox ? x : null; }, 3000);
@@ -443,8 +441,8 @@ async function turn(t, { f, read, side, r, asked, snap }) {
       one.escMark = await until(() => f.evaluate(escMarkOf).catch(() => null), 1500);
       one.escSoon = await read(true);
       one.soonText = newLines(was, await pageText(f));
-      if (r.key === 'escape-thrice') { /* pictured as escape-again is */ } else if (r.key === 'escape-again') await snap(side, 'escape-again', `${PAGES[side]} with the short conversation, after Esc declined the approval of "${r.commands[k]}" with "${TYPED}" typed, then Esc again once the keyboard was back in the message box, the model holding its next answer: the turn stopped or going on, the box with the words or not, a card or notice or none.`);
-      else await snap(side, 'escape-twice', `${PAGES[side]} with the short conversation, after Esc was pressed twice in one go with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined, the turn stopped or going on, the box with the words or not, a card or notice or none.`);
+      if (r.key === 'escape-thrice') { /* no picture of its own: escape-again's covers it */ } else if (r.key === 'escape-again') await snap(side, 'escape-again', `${PAGES[side]} with the short conversation, after Esc declined the approval of "${r.commands[k]}" with "${TYPED}" typed, then Esc again once the keyboard was back in the message box, the model holding its next answer; the picture shows whether the turn stopped and whether the words are still in the box.`);
+      else await snap(side, 'escape-twice', `${PAGES[side]} with the short conversation, after Esc was pressed twice in one go with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer; the picture shows the approval declined, whether the turn stopped, and any card or notice that came.`);
       one.cut = !!(await until(() => (model.dropped() > cutWas ? true : null), 3000));
       one.escAfter = await read(true);
       one.newText = newLines(was, await pageText(f));
@@ -466,12 +464,12 @@ async function turn(t, { f, read, side, r, asked, snap }) {
     one.ran = !!one.output && one.output.includes(r.commands[k].replace(/^echo /, ''));
     if (one.cut) { stopped = true; break; }
   }
-  /* A request still waiting is allowed from its card, and the turn is let end. */
+  /* Allows a request still waiting from its card, and lets the turn end. */
   await f.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && /^Allow once\b/.test(x.innerText.trim())); if (b) b.click(); return !!b; }).catch(() => false);
   if (!stopped) result.done = !!(await until(() => f.evaluate((w) => (document.body.innerText.includes(w) ? true : null), r.done).catch(() => null), 30000));
   result.stopped = stopped;
-  /* Words the second Enter took from the box go to the model as a message of their own once the turn is over, when
-     they went at all: waited for within fifteen seconds. */
+  /* Words the second Enter took from the box go to the model as a message of their own once the turn is over, if
+     they went at all; the step waits up to fifteen seconds for that. */
   const again = r.again ? result.approvals[0] : null;
   if (again && again.again && again.again.boxText === '') {
     await until(() => (asked.slice(from).some((x) => x.last.includes(TYPED)) ? true : null), 15000);
@@ -514,8 +512,8 @@ function compareSides(check, o, w) {
   const did = (one) => (!one.heard ? 'nothing' : one.ran ? 'allowed' : 'declined');
   for (const r of ROUNDS) {
     const oa = o[r.key].approvals, wa = w[r.key].approvals;
-    /* Esc twice while typing (escape-typing): whether the turn stops, and the page then, as on Codex's own page; a
-       turn it stopped there takes no approval. */
+    /* escape-typing, Esc twice while typing: whether the turn stops and what the page shows afterwards, held to
+       Codex's own page. A turn stopped there gets no approval. */
     if (r.typingEsc) {
       const x = o[r.key], y = w[r.key];
       const fate = (res) => (res.typingCut ? 'stops the turn' : 'leaves the turn going on');
@@ -527,7 +525,7 @@ function compareSides(check, o, w) {
       const p = x.typingAfter, q = y.typingAfter;
       if (p && q) {
         check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
-        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are ${words(p)} in the box then, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
+        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are then ${words(p)}, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
       }
     }
     const shows = r.typingEsc && o[r.key].typingCut ? 0 : r.keys.length;
@@ -535,14 +533,14 @@ function compareSides(check, o, w) {
     for (const [k, x] of oa.entries()) {
       const y = wa[k];
       const at = `${STEP}: ${r.key}: approval ${k + 1}`;
-      check(where(y.at) === where(x.at), `${at}: as it comes in while the user types, Agent Tower's page puts the keyboard where Codex's own does (${where(x.at)})`, { official: x.at.focus, tower: y.at.focus });
+      check(where(y.at) === where(x.at), `${at}: as it comes in while the user types, Agent Tower's page gives the keyboard to the same place as Codex's own (${where(x.at)})`, { official: x.at.focus, tower: y.at.focus });
       check(box(y.at) === box(x.at), `${at}: and its message box is ${box(x.at)} while the approval waits, as on Codex's own page`, { official: x.at, tower: y.at });
-      /* Two Esc presses in one go: whether the refusal reached the model before the turn stopped is a race of the
-         page's two messages, so what they did is held to Codex's own below, by whether the turn stopped. */
+      /* Two Esc presses in one go: whether the refusal reached the model before the turn stopped is a race between
+         the page's two messages, so the check below compares whether the turn stopped instead. */
       if (r.escAgain !== 'together') check(did(y) === did(x), `${at}: ${x.key} then ${did(x) === 'allowed' ? 'allows' : did(x) === 'declined' ? 'declines' : 'does nothing to'} the command, as on Codex's own page`, { official: { heard: x.heard, output: x.output }, tower: { heard: y.heard, output: y.output } });
       check(box(y.after) === box(x.after) && where(y.after) === where(x.after), `${at}: once it is answered, the turn going on, the box is ${box(x.after)} with the keyboard ${where(x.after) === 'box' ? 'in it' : `at ${where(x.after)}`}, as on Codex's own page`,
         { official: x.after, tower: y.after });
-      if (x.after.boxShown) check(words(y.after) === words(x.after), `${at}: and the words typed are ${words(x.after)} in the box then, as on Codex's own page`, { official: x.after.boxText, tower: y.after.boxText });
+      if (x.after.boxShown) check(words(y.after) === words(x.after), `${at}: and the words typed are then ${words(x.after)}, as on Codex's own page`, { official: x.after.boxText, tower: y.after.boxText });
       if (x.after.boxShown && x.after.caret && x.after.inBox) {
         check(!!y.after.caret && y.after.caret.start === x.after.caret.start && y.after.caret.end === x.after.caret.end,
           `${at}: and the caret is where Codex's own page has it (${x.after.caret.start})`, { official: x.after.caret, tower: y.after.caret });
@@ -555,7 +553,7 @@ function compareSides(check, o, w) {
       const x = oa[0], y = wa[0];
       const second = (one, res) => (!one.again ? 'not pressed' : one.again.boxText === TYPED ? 'the words kept in the box'
         : one.again.boxText === '' ? (res.typedWent ? 'the words sent as a message once the turn was over' : 'the words taken from the box, not sent') : 'the words changed');
-      check(second(y, w[r.key]) === second(x, o[r.key]), `${STEP}: again: Enter pressed once more as soon as the approval is answered, the keyboard back in the box, does what it does on Codex's own page (${second(x, o[r.key])})`,
+      check(second(y, w[r.key]) === second(x, o[r.key]), `${STEP}: again: Enter pressed once more as soon as the approval is answered, with the keyboard back in the box, has the same result as on Codex's own page (${second(x, o[r.key])})`,
         { official: { at: x.againAt, after: x.again, went: o[r.key].typedWent }, tower: { at: y.againAt, after: y.again, went: w[r.key].typedWent } });
       const outs = (res) => Math.max(0, ...res.model.map((m) => m.outs.filter((t) => t.includes(r.commands[0].replace(/^echo /, ''))).length));
       check(outs(w[r.key]) === outs(o[r.key]), `${STEP}: again: and the command is answered no more often than on Codex's own page (${outs(o[r.key])})`, { official: outs(o[r.key]), tower: outs(w[r.key]) });
@@ -569,13 +567,13 @@ function compareSides(check, o, w) {
       const how = r.escAgain === 'together' ? 'Esc pressed twice in one go on the approval'
         : `Esc pressed ${r.presses === 2 ? 'twice more in one go' : 'once more'} as soon as the approval is declined, the keyboard back in the box,`;
       const fate = (one, res) => (one.cut || (!one.heard && !one.after.asking) ? 'stops the turn' : !one.heard ? 'leaves the approval waiting'
-        : res.done ? 'leaves the turn going on to its end' : 'leaves the turn not ending');
+        : res.done ? 'lets the turn run to its end' : 'leaves the turn unfinished');
       const seen = (one, res) => ({ heard: one.heard, cut: one.cut, output: one.output, done: res.done, stopped: res.stopped, landed: one.escLanded || one.landed, up: one.escUp || one.up });
       check(fate(y, w[r.key]) === fate(x, o[r.key]), `${STEP}: ${r.key}: ${how} ${fate(x, o[r.key])}, as on Codex's own page`, { official: seen(x, o[r.key]), tower: seen(y, w[r.key]) });
       if (check(!!x.escAfter === !!y.escAfter, `${STEP}: ${r.key}: the second Esc is pressed on both pages`, { official: !!x.escAfter, tower: !!y.escAfter }) && x.escAfter) {
         const p = x.escAfter, q = y.escAfter;
         check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
-        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are ${words(p)} in the box then, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
+        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are then ${words(p)}, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
         if (p.boxShown && p.caret && p.inBox) {
           check(!!q.caret && q.caret.start === p.caret.start && q.caret.end === p.caret.end, `${STEP}: ${r.key}: and the caret is where Codex's own page has it (${p.caret.start})`, { official: p.caret, tower: q.caret });
         }
@@ -583,9 +581,7 @@ function compareSides(check, o, w) {
       }
     }
   }
-  /* What Agent Tower's page does on its own, which the checks above hold to Codex's: an approval takes the box's place
-     with the keyboard on its Allow once, and once it is answered the box is back with the keyboard in it, the words
-     typed and the caret where they were. */
+  /* What Agent Tower's page does on its own, which the checks above hold to Codex's. */
   for (const r of ROUNDS) {
     for (const [k, y] of (w[r.key].approvals || []).entries()) {
       const at = `${STEP}: tower: ${r.key}: approval ${k + 1}`;
@@ -595,13 +591,11 @@ function compareSides(check, o, w) {
         `${at}: and the row of buttons under the box is out of the page with it`, y.at.controls);
       check(y.after.boxShown && y.after.inBox && y.after.boxText === TYPED && !!y.after.caret && y.after.caret.start === TYPED.length - BACK && y.after.caret.end === TYPED.length - BACK,
         `${at}: once it is answered the box is back with the keyboard in it, the words typed and the caret ${BACK} characters before their end`, y.after);
-      /* The moment its key has been handled, in the same task as the answer (armAnswerRead), before the host can say
-         the request is over: Codex's own page has the box back with the keyboard in it then, and no card left. */
+      /* Read in the same task as the answer (armAnswerRead), before the host can say the request is over; Codex's
+         own page is already in this state then. */
       const n = y.now;
       check(y.armed === true && !!n && n.boxShown && n.inBox && n.boxText === TYPED && !!n.caret && n.caret.start === TYPED.length - BACK && n.caret.end === TYPED.length - BACK && !n.asking,
         `${at}: and already the moment ${y.key} answers it, before the host says the request is over: the box back with the keyboard in it, the words and the caret as they were, the card put away`, { armed: y.armed, now: n });
-      /* Esc again once it is declined: the keyboard was back in the box for it (escape-again), and after it the box is
-         still there with the keyboard, the words and the caret, no approval showing. */
       if (r.escAgain === 'after') check(!!y.escAt && y.escAt.inBox, `${at}: the keyboard is back in the box for the second Esc`, y.escAt || null);
       const q = y.escAfter;
       if (r.escAgain) {

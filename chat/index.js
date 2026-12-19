@@ -410,6 +410,10 @@ function start(context, log, gate, channel, core) {
     host: inHost,
     options: () => ({
       log,
+      /* When this window lets go of a conversation in the conversation host (its tab closed) before messages sent to it
+         have reached the host, they are kept with the messages a closed window kept (src/host/unsent.js), and its next
+         page sends them again. Read when the backend is first used, after `unsent` below is made. */
+      keepUnsent: (id, items) => unsent.keep(id, items),
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
@@ -596,9 +600,9 @@ function start(context, log, gate, channel, core) {
   const temps = temporaries.of('opencode');
   if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
   /* Whether conversation `id` goes on with no page of it in this window: in the conversation host it does, as it does
-     with its window closed, unless it is temporary. Closing the last page of a temporary conversation is the user
-     done with it (docs/temporary-conversations.md, After you close it): the turn it runs stops there, a permission or
-     a question it waits on is declined, and Agent Tower deletes it once its grace period is over. */
+     with its window closed, unless it is temporary. Closing the last page of a temporary conversation means the user is
+     done with it (docs/temporary-conversations.md, After you close it): the turn it runs stops there, a permission or a
+     question it waits on is declined, and Agent Tower deletes it once its grace period is over. */
   const outlivesPage = (id) => backend.usesHost && !temporaries.is(String(id || ''));
   const crowns = createSupervisorMarks({ log });
   subs.push(crowns);
@@ -612,22 +616,20 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   const codexPrompts = createPromptHistory({ memo: context.globalState });
-  /* What opening each conversation waits for now, for the log of a tab whose conversation is slow to open
+  /* What each conversation's opening is waiting for, which the log names when a tab's conversation is slow to open
      (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
   const openingStages = new Map();
   /* Agent Tower's own window tests hold each opening at its first stage while the file AGENT_TOWER_CHAT_TEST_HOLD_OPEN
-     names is there, a reload included, so that they can read the block a tab shows meanwhile
+     names exists, across reloads too, so that they can read the block a tab shows while it waits
      (test/vscode/chat/lib/opening-splash.js). Nothing is held anywhere else. */
   const holdFile = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? String(process.env.AGENT_TOWER_CHAT_TEST_HOLD_OPEN || '') : '';
   const testHold = async () => { while (holdFile && fs.existsSync(holdFile)) await new Promise((r) => setTimeout(r, 100)); };
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
-    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed; a
-       temporary one does not (outlivesPage). */
     goesOn: (id) => outlivesPage(id),
     keepInterrupted: (id) => interrupted.save(id),
-    keepUnsent: (id, items) => unsent.save(id, items),
+    keepUnsent: (id, items) => unsent.keep(id, items),
     makeConversation: async ({ id }) => {
       openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
       if (holdFile) await testHold();
@@ -978,8 +980,8 @@ function start(context, log, gate, channel, core) {
     openOwn: async (id, handOff, onlyOpen) => {
       const p = manager.panelOf(id);
       if (p) { p.reveal(p.viewColumn); return true; }
-      /* With Agent Tower's core one this window has no page of goes there, which opens it in the window of its project
-         (src/views.js openAnywhere). */
+      /* With Agent Tower's core, a conversation this window has no page of is handed to the core, which opens it in the
+         window of its project (src/views.js openAnywhere). */
       if (handOff) return false;
       /* A supervisor's label or badge opens here only one this window has (conversation-links.js openSession). */
       if (onlyOpen === true && !(locks.holder(id) && locks.ownWindow(id))) return false;
@@ -1009,17 +1011,17 @@ function start(context, log, gate, channel, core) {
   }));
   const foldLines = () => vscode.workspace.getConfiguration(brand.prefix).get('foldedMessageLines');
   /* Returns what manager.send() does: whether the conversation took the message. */
-  const deliverHere = (id, text, extra) => {
+  const deliverHere = (id, text, extra, how) => {
     const e = manager.get(id);
     if (e) for (const c of chats) if (!c.disposed && c.conversation === e.conversation) c.delivered(text);
-    return manager.send(id, text, extra);
+    return how ? manager.send(id, text, extra, how) : manager.send(id, text, extra);
   };
   /* Sends the messages a closed window kept (src/host/unsent.js) in their order: the first starts a turn and the rest
      queue behind it, as they did in that window. */
   const resendUnsent = (id, items) => {
     log(`sending ${items.length} message(s) kept for ${id}`);
     for (const m of items) {
-      try { deliverHere(id, m.text, m.extra); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
+      try { deliverHere(id, m.text, m.extra, m.op ? { op: m.op } : undefined); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
   };
   /* A message sent from the history page of a conversation the Agent Tower background process had, which that process
@@ -1047,8 +1049,8 @@ function start(context, log, gate, channel, core) {
   subs.push(ideContext);
   /* Claude Code's trust in a conversation's folder, offered when a command stopped for want of it. The conversation is
      told once it is trusted, after its turn when one runs. The trust is read and written in the Claude Code config of
-     the environment the conversation's program runs in: the window's with its channel's variables on top, over those
-     set in Claude Code's own extension, as the engine starts it (engineContext). */
+     the environment the conversation's program runs in, as the engine starts it (engineContext): the window's, with the
+     variables set in Claude Code's own extension over it and the channel's over those. */
   const claudeTrustChannels = overOfficialEnv(vscode, createChannels({ vscode, section: brand.prefix, engine: { id: 'claude', label: 'Claude Code' } }));
   const { createClaudeTrust, conversationEnv } = require('./src/host/claude-trust');
   const claudeTrust = createClaudeTrust({
@@ -1237,7 +1239,7 @@ function start(context, log, gate, channel, core) {
       },
       runPageCommand: (name, text) => {
         if (name === 'new') {
-          if (!newFromPage) newFromPage = newConversationId({ engine: conv.engine || 'opencode', waits: true }).finally(() => { newFromPage = null; });
+          if (!newFromPage) newFromPage = newConversationId({ engine: conv.engine || 'opencode', waits: true, user: true }).finally(() => { newFromPage = null; });
           return newFromPage;
         }
         /* The history list above the message box, which the history button also opens and closes; without the
@@ -1364,7 +1366,7 @@ function start(context, log, gate, channel, core) {
        its page. */
     noteRename();
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
-       window's first work plan pass (src/host/codex-turn-gate.js), and asks over its message box to
+       window's first setup of the work plan plugin (src/host/codex-turn-gate.js), and asks over its message box to
        trust the hooks once a turn is about to run them (src/host/codex-trust-ask.js). */
     if (cxComposer) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
@@ -1385,9 +1387,9 @@ function start(context, log, gate, channel, core) {
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
     /* The page holds the keyboard from its focus to its blur (src/host/page-keys.js). Taking it, it is the chat used
-       last, which Claude Code's panel then gives way to; every agent's page, the sidebar's too, is then the one Cmd+Esc
-       from the editor goes back to and the editor's commands add to, as Claude Code's panel goes back to the chat it was
-       used in last. */
+       last, which Claude Code's panel then gives way to. Every agent's page, the sidebar's too, is then the one the
+       editor's commands add to and the one Cmd+Esc from the editor returns to, as Claude Code's panel returns to the
+       chat it was used in last. */
     const offKeys = panel.webview.onDidReceiveMessage((m) => {
       if (!m || (m.type !== 'pageFocused' && m.type !== 'pageBlurred')) return;
       if (m.type === 'pageBlurred') { pageKeys.left(chat); return; }
@@ -1446,7 +1448,6 @@ function start(context, log, gate, channel, core) {
     makePanel: (opts) => new (require('./src/ui/chat-panel').ChatPanel)({
       /* A page that stands for its conversation as an open one's does (src/host/resume-failed.js surfaceOf). */
       ...(opts.asOpen === true ? { ideContext, sound, info: () => infoRows(opts.conversation.id) } : {}),
-      /* The title its opening block shows (src/ui/opening-splash.js). */
       openingTitle: () => openingLook(opts.conversation && opts.conversation.id).title,
       ...opts,
       extensionUri: context.extensionUri,
@@ -1502,10 +1503,10 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
-  /* The chat page Open (the editor title bar's button and the status bar's item) and the commands that add a file or a
-     reference to a conversation go to: frontChat(), except that with no chat tab open the page the empty Agent Tower Chat
-     view holds for a new conversation nothing was sent from does not count, so that they start a conversation in a tab,
-     of the agent the New bar shows. That page is in front whenever the view is on the screen. */
+  /* The chat page that Open (the editor title bar's button and the status bar's item) and the commands that add a file
+     or a reference to a conversation go to: frontChat(). With no chat tab open, the page the empty Agent Tower Chat
+     view holds for a new conversation does not count, so that they start a conversation in a tab, of the agent the New
+     bar shows; that page is in front whenever the view is on the screen. */
   const usedChat = () => {
     const c = frontChat();
     if (!c || !c.conversation || !sidebar.isSidebar(c.panel)) return c;
@@ -2177,8 +2178,8 @@ function start(context, log, gate, channel, core) {
     if (!tab && (where === 'primary' || where === 'window')) {
       await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
         { preview: false, viewColumn: where === 'primary' ? primaryColumn(vscode, ap.isChatTab) : vscode.ViewColumn.Active });
-      /* VS Code shows the tab once it has its opening block (chat-editor.js resolveShown); this resolves once it has
-         opened the conversation, as it did when VS Code waited for that. */
+      /* VS Code shows the tab once it has its opening block (chat-editor.js resolveShown), before its conversation has
+         opened; this waits for the opening too. */
       await editor.settled(id);
       if (where === 'window') {
         await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
@@ -2344,14 +2345,14 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
-  /* The agent New Conversation and every other way of starting a conversation that names no agent start
-     (src/host/new-engine.js chosen): the agent the session list's New bar shows, which the core gives (its newAgent),
-     else, in a window with no session list, the one the settings pick: the engine setting, and at auto the agent
-     new-engine.js picks from the programs found, looked for before each new conversation (not at activation, which loads
-     no backend: until the first, auto names the first agent of that order). The list shows the agent the settings pick
-     while none is picked in its bar, so the two are one value. The model setting picks no agent. The context key
-     NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation button while the New
-     Conversation button beside it starts Codex as well. */
+  /* The agent of a new conversation when nothing names one (New Conversation and the like; src/host/new-engine.js
+     chosen): the agent the session list's New bar shows, which the core gives (its newAgent). In a window with no
+     session list it is the engine setting's agent; at auto, the agent new-engine.js picks from the programs found,
+     looked for before each new conversation (not at activation, which loads no backend: until the first, auto names the
+     first agent of that order). While nothing is picked in the New bar, the bar shows the agent the settings pick, so
+     the two are one value. The model setting picks no agent. The context key NEW_ENGINE has it, so that the editor
+     title bar leaves out its New Codex Conversation button while the New Conversation button beside it starts Codex as
+     well. */
   let autoEngine = newEnginePick.ORDER[0];
   const newAgentOf = core && core.newAgent && typeof core.newAgent.now === 'function' ? core.newAgent : null;
   const engineSetting = () => vscode.workspace.getConfiguration(brand.prefix).get('engine');
@@ -2359,7 +2360,6 @@ function start(context, log, gate, channel, core) {
   function newEngine() {
     return newEnginePick.chosen({ listed: listedEngine(), setting: engineSetting(), auto: autoEngine });
   }
-  /* The agent the settings pick, which the list's New bar shows while none is picked there. */
   const offerDefault = () => {
     if (!newAgentOf) return;
     try { newAgentOf.setDefault(newEnginePick.sourceOf(newEnginePick.chosen({ setting: engineSetting(), auto: autoEngine }))); } catch (_) { /* the bar keeps its own */ }
@@ -2386,15 +2386,28 @@ function start(context, log, gate, channel, core) {
     if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
     if (e.affectsConfiguration(`${brand.prefix}.engine`)) {
       offerDefault();
-      /* An agent set in the engine setting counts as picked in the New bar; auto leaves the bar's pick as it is. */
+      /* Setting an agent in the engine setting also picks it in the New bar; at auto the bar's pick stays. */
       const set = String(engineSetting() || 'auto');
       if (newAgentOf && newEnginePick.ORDER.includes(set)) { try { newAgentOf.choose(newEnginePick.sourceOf(set)); } catch (_) { /* the bar keeps its own */ } }
     }
     noteNewEngine();
   }));
 
+  /* Whether the conversation the user is starting from a New Conversation entry, in `engine`'s agent, is temporary: yes
+     when the session list's hourglass is on and that agent starts temporary conversations here. Taking it turns the
+     hourglass off (the core's newAgent.takeTemporary). */
+  const takeTemporary = (engine) => {
+    if (!newAgentOf || typeof newAgentOf.takeTemporary !== 'function') return false;
+    try {
+      const t = temporaries.of(engine);
+      return t.supported() === true && newAgentOf.takeTemporary(t.sourceId) === true;
+    } catch (_) { return false; }
+  };
+  /* `user`: one the user starts from a New Conversation entry of this window (a command, Ctrl+N, a page's /new), not one
+     the window starts on its own or for the session list; only such a conversation can be made temporary here
+     (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '' } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -2402,6 +2415,13 @@ function start(context, log, gate, channel, core) {
     /* A command that names its agent starts that one. */
     if (!asked) await lookAuto();
     const engine = asked || newEngine();
+    /* A conversation the hourglass makes temporary is registered here, since the session list's create did not start
+       it. Where its agent starts no temporary conversation in the sidebar, it opens in a tab. */
+    const armed = user === true && !temp && !standby && where !== 'none' && takeTemporary(engine);
+    if (armed) {
+      temp = true;
+      if (!engineAgents.temporaryPlaces({ engine }).includes(where === 'sidebar' ? 'sidebar' : 'tab')) where = 'tab';
+    }
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     if (pickedModel && pickedEffort && ofModel === engine) opts.effort = pickedEffort;
@@ -2454,6 +2474,7 @@ function start(context, log, gate, channel, core) {
        waited (startFromStandby). */
     if (typeof givenTitle === 'string' && plainTitle(givenTitle).trim()) titles.set(s.id, plainTitle(givenTitle));
     if (temp) temporaries.of(engine).starting(s.id);
+    if (armed) temporaries.of(engine).register(s.id);
     if (where === 'none') return s.id;
     /* Started for the first message of a Codex conversation that waited in a tab (startFromStandby): it takes over that
        tab's page, as in the sidebar, rather than a tab of its own. */
@@ -2462,7 +2483,7 @@ function start(context, log, gate, channel, core) {
     /* `viewColumn`, the group its caller picked, as that of the tab of the one it is started in place of. */
     return (await openSession(s.id, where, viewColumn ? { viewColumn } : {})) || temp ? s.id : '';
   }
-  const newConversation = () => newConversationId({ waits: true }).then((id) => !!id);
+  const newConversation = () => newConversationId({ waits: true, user: true }).then((id) => !!id);
 
   async function folderConversations() {
     /* As the session list tells a conversation's folder (src/folders.js): real paths, without case on Windows, where
@@ -2677,7 +2698,7 @@ function start(context, log, gate, channel, core) {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
     if (!set) return undefined;
-    /* A reply nobody has read changes the tab's title (label), not its icon. */
+    /* A reply nobody has read is marked in the tab's title (label), not on its icon. */
     return set[dotOf(activity, planAsks.asks(s))];
   };
   let link = null;
@@ -2795,7 +2816,8 @@ function start(context, log, gate, channel, core) {
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
   const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
-    /* The agent New Conversation starts, whose opening block the empty view shows while its conversation is made. */
+    /* The agent New Conversation starts; the empty view shows that agent's opening block while the conversation is
+       made. */
     engine: () => newEngine(),
     key: () => {
       const e = newEngine();
@@ -2955,7 +2977,7 @@ function start(context, log, gate, channel, core) {
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id), keys: pageKeys,
     memo: context.workspaceState,
-    /* Its home page's message box keys follow the settings of the chat pages' boxes. */
+    /* The keys of the home page's message box follow the same settings as a chat page's box. */
     boxKeys: () => ({ ctrlEnter: composerSettings().ctrlEnter, ctrlJ: composerSettings().ctrlJ, behavior: enterBehavior(cfg()) }),
     /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
     start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
@@ -3038,18 +3060,23 @@ function start(context, log, gate, channel, core) {
   const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
   /* The title for a tab restored as the window opens (src/host/restored-front.js titleFor). */
   const restoredTitleOf = (id) => require('./src/host/restored-front').titleFor(titleOf(id), recordedTabTitle(id));
-  /* What the block a chat tab shows while it opens says (src/ui/opening-splash.js): the conversation's agent as far as
-     this window knows it before the conversation is open, from its list, the conversation host or the record of the
-     window's chat tabs, '' when none says; and its title without marks, '' for a new one. */
+  /* The agent and the title on the block a chat tab shows while it opens (src/ui/opening-splash.js). The agent is the
+     one this window knows before the conversation is open, from its list, the conversation host or the record of the
+     window's chat tabs, '' when none of them says; the title has no marks, '' for a new conversation. */
   const openingLook = (id) => {
     if (typeof id !== 'string' || !id) return { engine: '', title: '' };
     const engine = engineKnown(id) || hostEngine(id) || (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
     return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
   };
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
-     is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
+     is clicked, as the Claude Code panel's does; a restored tab of a temporary conversation carries the hourglass
+     before its title, as its page draws it. Once its page is built, the page names it. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
-  const restoredName = (id, t) => { const n = ap.tabName(t); return n && unseenHere(id) ? marks.withEnvelope(n, true, envelope.envelope(vscode)) : n; };
+  const restoredName = (id, t) => {
+    const n = ap.tabName(t);
+    const dressed = n && temporaries.is(id) ? marks.withTemporary(n) : n;
+    return dressed && unseenHere(id) ? marks.withEnvelope(dressed, true, envelope.envelope(vscode)) : dressed;
+  };
   const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
     resolved: (u) => editor.resolved(u), titleOf: (id) => restoredTitleOf(id), tabName: (t, id) => restoredName(id, t),
     uriOf: (id, t) => ap.uriOfName(id, restoredName(id, t)), viewType: ap.VIEW_TYPE, log });
@@ -3080,6 +3107,9 @@ function start(context, log, gate, channel, core) {
   };
   subs.push({ dispose: () => clearTimeout(namesSoon) });
   titlesLearned = nameRestoredSoon;
+  /* A tab restored behind others gets or loses the hourglass as its conversation's temporary state changes, which Agent
+     Tower may report only once this window has started. */
+  subs.push(temporaries.onDidChange(() => nameRestoredSoon()));
   const nameRestored = () => { namesStarted = true; return restoredNames.run().catch((e) => log(`naming the restored chat tabs failed: ${(e && e.message) || e}`)); };
   /* Settles once the dropped tabs were opened again, or were not to be, and the restored ones named, for the window
      tests (startTabs below). */
@@ -3209,14 +3239,14 @@ function start(context, log, gate, channel, core) {
       if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
       return newConversation();
     }),
-    vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode', user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true }).then((id) => !!id)),
     /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's. */
     vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => vscode.commands.executeCommand(`${brand.prefix}.newConversationInSidebar`)),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true }).then((id) => !!id)),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true, user: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true, user: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
        sidebar starts the agent New Conversation would. Ctrl+Shift+Esc (`setsPreferredLocation`) is the Claude Code
@@ -3225,7 +3255,7 @@ function start(context, log, gate, channel, core) {
       const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
       const tab = activeTab();
       const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
-      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true }).then((made) => !!made);
+      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true, user: true }).then((made) => !!made);
       return where === 'tab' && arg && arg.setsPreferredLocation === true ? ok.then(inNewTab) : ok;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
@@ -3454,7 +3484,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.focusInput`, (from) => {
       const ed = from === 'editor' ? vscode.window.activeTextEditor : null;
       const ref = ed && ed.document && ed.document.uri.scheme === 'file' && ed.selection && !ed.selection.isEmpty ? refOf(ed.document.uri.fsPath, ed) : null;
-      /* The page in front, also the empty sidebar's page for a new conversation, which may hold words typed in it. */
+      /* The page in front, the empty sidebar's page for a new conversation included, which may already have a draft. */
       return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); }, frontChat);
     }),
     /* Back from the chat tab to the file editor last in front. */
@@ -3625,8 +3655,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.rejectChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, false) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.acceptChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, true) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.rejectChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, false) === ''),
-    /* Choose Model for New Conversations: a model of another agent than the one new conversations start makes that agent
-       theirs, as picking it on the New bar does, since the model setting picks no agent. */
+    /* Choose Model for New Conversations: picking a model of an agent other than the one new conversations start in
+       makes that agent theirs, as picking it on the New bar does, since the model setting picks no agent. */
     vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().then((m) => {
       const e = m ? engineOfModel(m) : '';
       if (newAgentOf && newEnginePick.ORDER.includes(e) && e !== newEngine()) { try { newAgentOf.choose(newEnginePick.sourceOf(e)); } catch (_) { /* the bar keeps its own */ } }
@@ -4311,6 +4341,14 @@ function start(context, log, gate, channel, core) {
         if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
         return !!c;
       },
+      /* Posts `message` to the chat page of conversation `id` the way the host posts its own updates, such as a new
+         list of conversations or a plan summary (chat-panel.js post()). Returns whether a page took it. */
+      postTo: (id, message) => {
+        const to = ap.heirs.get(id) || id;
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === to);
+        if (c && message && typeof message.type === 'string') c.post(message);
+        return !!c;
+      },
       /* Lets go in this window of the conversation behind the chat page of `id` while the page stays, as a page left
          with a conversation this window closed: whether there was such a page. */
       dropConversationOf: (id) => {
@@ -4323,7 +4361,7 @@ function start(context, log, gate, channel, core) {
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
-      /* The HTML the chat page of conversation `id` was last given, as the page starts from it, or ''. */
+      /* The HTML last given to the chat page of conversation `id`, which the page starts from, or ''. */
       pageHtml: (id) => { const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id); return c && c.panel ? String(c.panel.webview.html || '') : ''; },
       /* How many chat pages this extension host built for conversation `id` since it started. */
       pagesMade: (id) => pagesMade.get(String(id || '')) || 0,
@@ -4337,8 +4375,9 @@ function start(context, log, gate, channel, core) {
         marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
       storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
-      /* Whether Keep manual approvals is kept for every Codex conversation (src/host/codex-composer.js NUDGE_OFF_KEY), set
-         first to `on` when it is given, for a window step that chooses it to leave it as it found it. */
+      /* Whether Keep manual approvals has been chosen for every Codex conversation (src/host/codex-composer.js
+         NUDGE_OFF_KEY). A boolean `on` sets it first, so that a window step can turn it on and put the old value back
+         when it is done. */
       keepManualApprovals: async (on) => {
         if (typeof on === 'boolean') await context.globalState.update(NUDGE_OFF_KEY, on ? true : undefined);
         return context.globalState.get(NUDGE_OFF_KEY, false) === true;

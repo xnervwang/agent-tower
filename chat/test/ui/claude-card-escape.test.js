@@ -105,7 +105,7 @@ test('a folded card, and a held key\'s repeats, take the key and do nothing', ()
 });
 
 test('elsewhere, and on other pages, Esc does what the page\'s Esc does', () => {
-  for (const [o, why] of [[{ alt: true }, 'Alt held'], [{ focus: 'input' }, 'the focus in the message box'], [{ focus: 'body' }, 'the focus nowhere in particular'],
+  for (const [o, why] of [[{ alt: true }, 'Alt held'], [{ focus: 'input' }, 'the focus in the message box'], [{ focus: 'body' }, 'nothing on the page focused'],
     [{ focus: 'field' }, 'the focus in a text field on the card'], [{ newLook: false }, 'the classic look'], [{ rc: null }, 'a Codex page'],
     [{ approval: true }, 'a card asking to approve a tool\'s call'], [{ took: false }, 'a card whose Esc declines nothing']]) {
     const r = page(o);

@@ -28,7 +28,7 @@ module.exports = async ({ eq, root }) => {
   ['Stopped', 'Stopped', 'Failed', 'Stopped'], 'a call the user turned down that the page did not refuse itself is Stopped; one with no kind, Failed');
   eq([end('Bash', 'x', true, { id: 't', non_execution_kind: 'interrupted' }), end('Bash', '[Request interrupted by user for tool use]', true),
     end('Bash', 'x', true, { id: 't', non_execution_kind: 'unanswered' }), end('Bash', 'x', true, { id: 't', non_execution_kind: 'cut' })],
-  ['Stopped', 'Failed', 'Stopped', 'Interrupted'], 'interrupted, left unanswered, or cut off; the stop line with no kind is Failed');
+  ['Stopped', 'Failed', 'Stopped', 'Interrupted'], 'a call interrupted or left unanswered is Stopped and one cut off Interrupted; the stop line alone is Failed');
   eq([end('Bash', 'Blocked: wait', true, { id: 't', non_execution_kind: 'blocked', remedy: { long_sleep: true } }),
     end('Write', 'x', true, { id: 't', non_execution_kind: 'automode-unavailable', remedy: { kind: 'check_failed', check_failure: 'timed_out' } }),
     end('Grep', 'x', true, { id: 't', non_execution_kind: 'blocked', remedy: { long_sleep: true } })],
@@ -36,7 +36,7 @@ module.exports = async ({ eq, root }) => {
   eq([end('Write', 'x', true, { id: 't', non_execution_kind: 'automode-blocked' }), end('Bash', 'x', true, { id: 't', non_execution_kind: 'permission-rule' }),
     end('Bash', 'denied by hook', true, { id: 't', refused_by: 'hook' }), end('Read', 'File is in a directory that is denied by your permission settings.', true),
     end('Bash', '<tool_use_error>Blocked: sleep 600 is not allowed; use run_in_background to work around this block.</tool_use_error>', true)],
-  ['Blocked', 'Blocked', 'Failed', 'Blocked', 'Blocked'], 'refused by auto mode, a rule, a deny rule on the file, or the long-wait block; refused_by alone, with no kind, is Failed');
+  ['Blocked', 'Blocked', 'Failed', 'Blocked', 'Blocked'], 'auto mode, a rule, a deny rule on the file and the long-wait block make a call Blocked; refused_by without a kind makes it Failed');
   eq([end('Bash', '<tool_use_error>Cancelled: parallel tool call Bash(ls) errored</tool_use_error>', true), end('Bash', 'Exit code 1', true)],
     ['Failed', 'Failed'], 'cancelled when a call running alongside it failed, with no kind, and anything else that failed is Failed');
   eq([notDelivered('not json'), notDelivered('[]')], [false, false], 'only SendMessage\'s own answer says it was not delivered');

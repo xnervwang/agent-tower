@@ -8,10 +8,10 @@
  * and programs. checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or
  * the command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
  * accepts and keeps what was already there. The proxy refuses and records a connection to another host and forwards one
- * to this machine; on Windows a far connection made by a program that is not a codex, nor started by one, is recorded
- * as another program's. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
- * are left as they are. On Linux and macOS the program put in place of codex refuses to start it on a configuration
- * checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
+ * to this machine; on Windows a connection to another host from a program that is neither a codex nor started by one
+ * is recorded as another program's. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe
+ * and a codex on Path are left as they are. On Linux and macOS the program put in place of codex refuses to start it on
+ * a configuration checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -135,9 +135,10 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     'refuseIfFar refuses only the configuration that reaches beyond this machine, and watch() passes the refusal on');
   stopWatch();
 
-  /* On Windows the proxy reads which program made a connection to another host, and the programs that started it: one
-     with no codex among them is refused all the same and recorded as 'other', not as codex's; a codex's, or a program a
-     codex started, as before; one that could not be read as before too. */
+  /* On Windows the proxy reads which program made a connection to another host and which programs started it. Every
+     such connection is refused. One with no codex among those programs is recorded as 'other' rather than as codex's;
+     one from a codex, or from a program a codex started, is recorded as codex's, and so is one whose program could not
+     be read, unless it asked for an Anthropic host. */
   {
     const dir = tmp('guard-who');
     const chains = [[{ pid: 41, name: 'claude.exe' }, { pid: 7, name: 'Code.exe' }], [{ pid: 52, name: 'git.exe' }, { pid: 51, name: 'codex.exe' }, { pid: 7, name: 'Code.exe' }], [], []];
@@ -156,12 +157,12 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq([statuses, asked.map((a) => a[0] && a[1] === port), events.map((e) => [e.kind, e.was || '', e.by || '', e.host, (e.program || []).map((x) => x.name).join('<')])],
       [[403, 403, 403, 403], [true, true, true, true], [['other', 'connect', '', 'api.anthropic.com', 'claude.exe<Code.exe'], ['connect', '', '', 'api.github.com', 'git.exe<codex.exe<Code.exe'],
         ['connect', '', '', 'chatgpt.com', ''], ['other', 'connect', 'host', 'api.anthropic.com', '']]],
-      'each far connection is refused; a program with no codex among those that started it is recorded as other, and an unread one too when it asked for a host of Anthropic\'s, a codex\'s and another unread one as before');
+      'each connection to another host is refused; one from a program with no codex among those that started it is recorded as other, and so is one whose program could not be read that asked for an Anthropic host; one from a codex, and another whose program could not be read, are recorded as codex\'s');
     const seenWho = [];
     const stop = G.watch({ events: () => G.readEvents(dir) }, (e) => seenWho.push(e.kind), 10);
     stop();
-    eq(seenWho, ['other', 'connect', 'connect', 'other'], 'watch() hands on the other program\'s too, for the run to note');
-    eq(G.attribute({ kind: 'connect', host: 'api.anthropic.com', port: 443 }, null).kind, 'connect', 'where no program is read (not Windows), a host of Anthropic\'s is a codex\'s as any other');
+    eq(seenWho, ['other', 'connect', 'connect', 'other'], 'watch() also passes on the other program\'s connections, for the run to note');
+    eq(G.attribute({ kind: 'connect', host: 'api.anthropic.com', port: 443 }, null).kind, 'connect', 'where no program is read (not Windows), a connection to an Anthropic host counts as codex\'s like any other');
     const netstat = ['', 'Active Connections', '', '  Proto  Local Address          Foreign Address        State           PID',
       '  TCP    127.0.0.1:52499        0.0.0.0:0              LISTENING       2400', '  TCP    127.0.0.1:52532        127.0.0.1:52499        ESTABLISHED     5120',
       '  TCP    127.0.0.1:52499        127.0.0.1:52532        ESTABLISHED     2400', '  TCP    127.0.0.1:52533        127.0.0.1:52499        TIME_WAIT       0'].join('\r\n');
