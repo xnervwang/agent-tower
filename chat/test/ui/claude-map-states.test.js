@@ -39,7 +39,7 @@ test('the conversation row is drawn as its tab: red while it waits, working whil
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', dot: 'working' }]), 'background');
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', ended: true }, { key: 'b', dot: 'stopped' }]), 'stopped');
   assert.equal(S.meDot({}, []), 'stopped');
-  /* Its turn runs while a subagent it started runs: its turn is what the row says, working. */
+  /* A subagent it started runs during its turn: the row shows the turn, working. */
   assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }]), 'working');
   assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }], [{ dot: 'working' }]), 'working');
   assert.equal(S.meDot.length, 2);

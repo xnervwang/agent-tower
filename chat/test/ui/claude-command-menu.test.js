@@ -67,7 +67,7 @@ test("the page draws the panel's rows: section names with a line between, no ico
   assert.match(PAGE_JS, /With nothing matching, the menu stays to say so \(renderMenu\)/, 'the / menu stays open with nothing matching');
   assert.match(PAGE_JS, /if \(!rows\.length && menu\.kind === 'slash' && NEW_LOOK\) rows\.push\(el\('div', 'menu-empty', menu\.token\.query \? 'No matching commands' : 'No slash commands available'\)\);/);
   assert.match(PAGE_JS, /if \(model\) model\.trail = MN \? switchModelTrail\(\) : \(modelSel\.textContent \|\| ''\)\.trim\(\);/,
-    "a Claude Code page's Switch model names the model as the panel's menu does, an OpenCode page's the model button's words");
+    "on a Claude Code page Switch model names the model as the panel's menu does; on an OpenCode page it shows the model button's words");
   assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);
 });
 
@@ -449,7 +449,7 @@ function extras(conv) {
   return { vscode, x, of: (type) => posted.filter((m) => m.type === type) };
 }
 
-test("/feedback and /bug are listed while reports are turned off too, also where the organization refuses feedback, and say so in a notification, as Claude Code's panel does", async () => {
+test("/feedback and /bug stay listed while reports are turned off, even where the organization refuses feedback, and picking one says so in a notification, as in Claude Code's panel", async () => {
   const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
   const off = extras({ feedback: () => ({ offered: false, turnedOff: true, offNotice: OFF, savesLocally: true }), submitFeedback: async () => ({}) });
   assert.deepEqual(off.x.pageCommands().find((c) => c.name === 'feedback'),
@@ -478,5 +478,5 @@ test("/feedback and /bug are listed while reports are turned off too, also where
     'once a turn said the organization refuses feedback, /feedback is listed as a slash command alone (the panel takes Report a problem out) and /bug as before');
   org.x.run('feedback', '');
   await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual([org.vscode.rec.infos, org.of('claudeOpenDialog')], [[OFF], []], 'picked, it says so, as the panel says it then');
+  assert.deepEqual([org.vscode.rec.infos, org.of('claudeOpenDialog')], [[OFF], []], 'picked, /feedback shows the turned-off notice and opens no dialog, as the panel does');
 });

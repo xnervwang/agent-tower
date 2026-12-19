@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The row of the model a Claude Code conversation chose, which its page's model list goes on with once the program's
- * list has it no more, as Claude Code's panel keeps it (src/host/claude-own-model-row.js; chat-panel.js postModels,
- * pickResolves and its setModel message): remembered while the list has it and the choice is held on a running program
- * (src/engines/claude/conversation.js pickHeldBy), given back after the models on offer, or after the locked ones where
- * it was locked, while the choice, the run and the list's account are the same; Default remembers none. Only a Claude
- * Code conversation's list has it.
+ * When the model a Claude Code conversation chose drops out of the program's model list, the page's model list keeps a
+ * row for it, as Claude Code's panel does (src/host/claude-own-model-row.js; chat-panel.js postModels, pickResolves and
+ * its setModel message). The row is remembered while the list has it and the choice is held on a running program
+ * (src/engines/claude/conversation.js pickHeldBy). It is given back after the models on offer, or after the locked ones
+ * when it was locked, while the choice, the run and the list's account stay the same. Default remembers no row, and
+ * only a Claude Code conversation's list gets one.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,7 +34,7 @@ test('the panel finds the choice\'s row by its value, else by the model a row ot
   assert.equal(own.rowFor(SECOND, X), null);
 });
 
-test('a choice held on a running program is remembered while the list has it and given back once a list has it no more', () => {
+test('a choice held on a running program is remembered while the list has it, and given back on later lists that lack it', () => {
   const first = own.keep(null, { offered: FIRST, locked: LOCKED, selection: X, heldBy: '41:1', account: '' });
   assert.equal(first.add, null, 'the list has it: nothing to add');
   assert.deepEqual([first.kept.row.id, first.kept.row.name, first.kept.locked], [X, 'Sonnet 4.6', false]);
@@ -78,7 +78,7 @@ test('another run of the program, the program gone, another choice or another ac
   assert.equal(now({ selection: 'claude/opus' }).kept.row.id, 'claude/opus', 'a listed choice is remembered in its place');
   assert.equal(now({ account: '{"a":2}' }).add, null, 'a list for another account');
   assert.equal(now({ account: '{"a":2}' }).kept.row.id, X, 'which does not forget it');
-  assert.equal(now({}).add.row.id, X, 'the same of each: given back');
+  assert.equal(now({}).add.row.id, X, 'the same run, choice and account: given back');
   assert.equal(own.keep(k, { offered: [...SECOND, row('sonnet46', 'S', { resolvedModel: 'claude-sonnet-4-6' })], selection: X, heldBy: '41:1', account: '{"a":1}' }).add, null,
     'a list with a row of the model it runs has the choice already');
 });
@@ -109,7 +109,7 @@ test('the host gives the page\'s list the row of the choice after the models on 
   assert.equal(h.self.ownRowShown.id, X);
 });
 
-test('a locked row of the choice is given back after the locked ones, locked', () => {
+test('the row of a locked choice comes back marked locked, after the other locked models', () => {
   const h = hostOf('claude', { locked: [...LOCKED, row('claude-sonnet-4-6', 'Sonnet 4.6')] });
   h.self.models = SECOND.map((m) => ({ ...m, listedFor: '' }));
   h.post();
@@ -135,7 +135,7 @@ test('another agent\'s page, a choice not held, and a list for another account g
   assert.equal(run('claude', {}, SECOND.map((m) => ({ ...m, listedFor: '{"email":"x"}' }))), false, 'another account\'s list');
 });
 
-test('the host resolves the choice with that row, takes a pick of it and, when a pick fails, remembers the row it had', async () => {
+test('the host resolves the choice with that row, passes on a pick of it, and keeps the row when a later pick fails', async () => {
   const h = hostOf('claude');
   h.post();
   h.self.models = SECOND.map((m) => ({ ...m, listedFor: '' }));

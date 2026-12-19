@@ -104,7 +104,7 @@ async function run(t) {
 
     // MM3. A locked row takes no pick: clicked, or lit and Enter pressed, the menu stays open on the same model.
     const before = (await menu()).current;
-    /* A pointer's click: Playwright clicks no element marked aria-disabled of its own accord. */
+    /* Forced: Playwright refuses to click an element marked aria-disabled, which a pointer can still click. */
     await f.click('#modelMenu .model-row.model-locked[data-model-id="claude/fable"]', { force: true });
     await sleep(800);
     const clicked = await menu();

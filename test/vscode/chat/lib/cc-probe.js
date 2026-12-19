@@ -676,8 +676,8 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
 /*
  * The probes. Each runs `run(P)` on Claude Code's panel and then on Agent Tower's page, at `place` (a key of
  * cc-compare's PLACES), with a P of its own for each side (sideOf()), and joins the pictures the two took under the
- * same label; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile
- * for it.
+ * same label; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` is the stand-in profile it
+ * runs with.
  */
 /* The words typed after the slash in probe slashfind: a command's name and the start of it, a word of its description,
    another name it goes by, and words nothing answers. */
@@ -685,10 +685,11 @@ const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th'
   're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
   'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
 
-/* The probe fired's conversation: two messages typed, and between them three scheduled prompts that fired, each answered,
-   their records as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin 'scheduled',
-   no origin): a long one of a scheduled task, a ScheduleWakeup's, and one the program's code worked out, with the lines
-   the program puts before such a prompt. Written for both pages before the probe runs, as prepare() writes the others. */
+/* The conversation of probe fired: two typed messages with three fired scheduled prompts between them, each answered.
+   Their records are as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin
+   'scheduled', no origin): a long prompt of a scheduled task, a ScheduleWakeup's prompt, and a prompt the program's code
+   worked out, with the lines the program puts before such a prompt. It is written for both pages before the probe
+   runs, as prepare() writes the others. */
 const FIRED_ID = '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2d1';
 const FIRED_WORDS = Object.freeze({
   first: 'Watch the nightly build for me.',
@@ -990,8 +991,8 @@ const PROBES = {
     await P.scrollTo('Starting the helper.');
     await P.snap('heads-agent', { window: true });
   } },
-  /* At each gate also what the right end of the Agent call's row says (agentEnds) and what the subagent's row on the
-     agent map's list says of its step (listStepOf), with a picture of the list. */
+  /* At each gate it also notes the right end of the Agent call's row (agentEnds) and the step shown on the subagent's
+     row in the agent map's list (listStepOf), with a picture of the list. */
   substeps: { place: 'mid', items: ['C1.28'], run: async (P) => {
     const S = TURNS.SUBSTEPS;
     if (!(await P.open('empty'))) return;
@@ -1248,7 +1249,7 @@ const PROBES = {
     await sleep(1000);
     P.note('more open', await menuState(P));
     await P.snap('more', { window: true });
-    /* A pointer's click: Playwright clicks no element marked aria-disabled of its own accord. */
+    /* Forced: Playwright refuses to click an element marked aria-disabled, which a pointer can still click. */
     const locked = await P.control({ re: '^Fable 5\\.2', kinds: '[role="option"]' });
     P.note('click a locked row', { hit: locked });
     if (locked && !locked.error) await P.frame.click('[data-ccp-hit]', { timeout: 5000, force: true }).catch((e) => P.note('click failed', { error: e.message }));
@@ -1712,7 +1713,7 @@ async function run(t) {
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
   const asPanel = await cc.panelTrust(t, prep.folder);
-  check(trust === true && asPanel.trusted === true, 'cc-probe: the folder Agent Tower marked trusted is trusted to Claude Code\'s own program started in it as VS Code gives it, as its panel starts it, so the panel does not ask', { trust, asPanel });
+  check(trust === true && asPanel.trusted === true, 'cc-probe: Claude Code\'s own program, started in the folder as its panel starts it, reports the folder Agent Tower marked trusted as trusted, so the panel does not ask', { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     theme: await t.call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined),
