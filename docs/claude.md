@@ -517,7 +517,7 @@ Choose **Log Out of Claude Code** to run `claude auth logout`, or choose **Log o
 
 In the Conversations sidebar, the `Account & usage` section has a Claude Code block. The `Sign-in` row shows how Claude Code signs in. Hover over the row to see where Agent Tower got that information. For the current conversation, the block shows the estimated cost, API time, elapsed time and lines added and removed. With a claude.ai account, you see neither the `Sign-in` row nor the cost. Once Claude Code reports your plan's usage, the block also has a bar for each of the 5-hour, weekly and Fable limits it reports, and a bar that nears its limit stays in view while `Account & usage` is folded.
 
-Choose **View details** in the block to open Claude Code's `Account and usage` dialog over the list. Until Claude Code reports the figures, it shows the block's 5-hour and weekly bars with `Loading usage data…` under them. Typing `/usage` or running **Claude Code Account and Usage** opens the same dialog. If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, the block shows **Log out**.
+Choose **View details** in the block to open Claude Code's `Account and usage` dialog over the list. Until Claude Code reports the figures, it shows the block's 5-hour and weekly bars with `Loading usage data…` under them. Typing `/usage` or running **Claude Code Account and Usage** opens the same dialog on the conversation's page, where it shows your account at once and `Loading usage data…` in place of the bars until Claude Code reports the figures. If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, the block shows **Log out**.
 
 ### Switch account and sign out
 

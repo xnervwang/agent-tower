@@ -165,7 +165,7 @@ test('/usage opens the Account and usage dialog, which asks for the details and 
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
   const cover = byClass(p.doc.body, 'cl-cover');
   assert.equal(byClass(cover, 'cl-dialog-title').textContent, 'Account and usage');
-  assert.equal(byClass(cover, 'cl-dialog-message').textContent, 'Loading usage data…');
+  assert.equal(byClass(cover, 'cl-usage-loading').textContent, 'Loading usage data…');
   assert.deepEqual(p.posted.find((m) => m.type === 'claudeDialog'), { type: 'claudeDialog', kind: 'usage', seq: 1 });
   p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', data: BEDROCK });
   assert.deepEqual(texts(cover, 'cl-section-title'), ['Account', 'Usage']);
@@ -181,6 +181,34 @@ test('/usage opens the Account and usage dialog, which asks for the details and 
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
   p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 2, state: 'ready', data: null, error: 'Claude Code has not started yet.' });
   assert.equal(byClass(p.doc.body, 'cl-dialog-message').textContent, 'Couldn’t load usage data: Claude Code has not started yet.');
+});
+
+test('while Claude Code is asked for the figures, the dialog shows the account at once and Loading usage data… in place of the figures, as the panel\'s chat dialog does', () => {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
+  const cover = byClass(p.doc.body, 'cl-cover');
+  assert.deepEqual([texts(cover, 'cl-usage-loading'), texts(cover, 'cl-label')], [['Loading usage data…'], []], 'before the host has said the account, Loading usage data… alone');
+  const known = [{ label: '5-hour limit', window: 'five_hour', percent: 30, resetsAt: NOW + 3600000, level: 'normal' }];
+  const kept = { ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: '' }, account: { email: 'a@example.com', organization: 'Org', subscriptionType: '' }, figures: null,
+    subscription: 'max', limits: [], known };
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'loading', data: kept });
+  const account = byClass(cover, 'cl-usage-account');
+  assert.deepEqual([texts(account, 'cl-label'), texts(account, 'cl-value')], [['Email', 'Plan'], ['a@example.com', 'Claude Max']], 'the account the engine already knows');
+  assert.deepEqual([texts(cover, 'cl-usage-loading'), cover.querySelectorAll('.cl-usage-bar').length, cover.querySelectorAll('.cl-dialog-message').length], [['Loading usage data…'], 0, 0],
+    'and Loading usage data… in place of the figures, with none of the windows the meter holds, as the panel gives its chat dialog none');
+  const use = cover.querySelectorAll('.cl-section')[1];
+  assert.deepEqual(use.childNodes.map((n) => n.className), ['cl-section-title cl-spoken', 'cl-help cl-usage-loading', 'cl-link'], 'then Manage usage on claude.ai, as the panel has it under the words');
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', again: true, data: { ...kept, limits: known } });
+  assert.deepEqual([texts(cover, 'cl-usage-loading'), cover.querySelectorAll('.cl-usage-bar').length], [['Loading usage data…'], 0], 'a window an event moves meanwhile does not end the wait');
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', data: { ...kept, limits: [{ ...known[0], percent: 40 }] } });
+  assert.deepEqual([texts(cover, 'cl-usage-loading'), texts(cover, 'cl-usage-pct'), texts(byClass(cover, 'cl-usage-account'), 'cl-value')], [[], ['40%'], ['a@example.com', 'Claude Max']],
+    'the answer takes its place');
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'loading', data: kept });
+  assert.deepEqual([texts(cover, 'cl-usage-loading'), texts(cover, 'cl-usage-pct')], [[], ['40%']], 'what the host knew before is not shown again once the answer came');
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 2, state: 'loading', data: { ...BEDROCK, figures: null } });
+  assert.deepEqual([texts(byClass(p.doc.body, 'cl-usage-account'), 'cl-label'), texts(p.doc.body, 'cl-usage-loading'), texts(p.doc.body, 'cl-link')], [['Sign-in'], ['Loading usage data…'], []],
+    'a sign-in that pays by use: its Sign-in row, and no Manage usage');
 });
 
 test('a claude.ai sign-in\'s bars show the percent used and when they reset, and Manage usage opens claude.ai', () => {

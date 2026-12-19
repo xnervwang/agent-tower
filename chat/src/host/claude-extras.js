@@ -84,7 +84,8 @@
  *     there, as the panel makes it;
  *   - Account and usage: /usage opens the page's dialog, which 'claudeDialog' { kind: 'usage' } fills with the figures
  *     the engine keeps for this conversation (its accountInfo()'s `details`), once its program has given them again
- *     (the engine's refreshUsage()), as Claude Code's dialog asks for them each time it opens;
+ *     (the engine's refreshUsage()), as Claude Code's dialog asks for them each time it opens, and until then with
+ *     those it kept before (state 'loading'), whose account the dialog shows meanwhile;
  *   - Open Claude in Terminal: /terminal starts a new claude, with no arguments, in a terminal of the panel, in this
  *     conversation's folder and channel (src/host/claude-terminal.js), as Claude Code's panel runs it;
  *   - the command menu's Switch account (/login) and Sign out (/logout), offered while the program signs in to an
@@ -591,19 +592,23 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (kind === 'usage') {
       /* The Account and usage dialog: the figures the engine keeps for this conversation (its accountInfo's `details`),
          asked of its program again first where the engine can (refreshUsage), as Claude Code's dialog asks get_usage
-         each time it opens, so that the time the conversation has run is as of now. While it stays open, the usage
-         windows the program says changed are given to it again (followUsage). */
+         each time it opens, so that the time the conversation has run is as of now. Until then the dialog is given what
+         the engine keeps already (state 'loading'), whose account it shows at once, as Claude Code's dialog draws its
+         Account section from the sign-in it holds while get_usage is awaited. While it stays open, the usage windows
+         the program says changed are given to it again (followUsage). */
       usageSeq = seq;
       const e = eng();
+      const kept = () => { try { return e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { return null; } };
+      const detailsOf = (i) => (i && typeof i === 'object' && typeof i.then !== 'function' ? plainOf(i.details, RESULT_MAX) : undefined);
       let info = null;
       if (e && typeof e.refreshUsage === 'function') {
+        const before = detailsOf(kept());
+        if (before) answer({ state: 'loading', data: before });
         try { info = await e.refreshUsage(conv.id); } catch (_) { info = null; }
         if (disposed) return;
       }
-      if (!info || typeof info !== 'object') {
-        try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
-      }
-      const details = info && typeof info === 'object' && typeof info.then !== 'function' ? plainOf(info.details, RESULT_MAX) : undefined;
+      if (!info || typeof info !== 'object') info = kept();
+      const details = detailsOf(info);
       answer(details ? { state: 'ready', data: details } : { state: 'ready', data: null, error: e ? 'Claude Code has not reported this session\u2019s account yet.' : 'Claude Code has not started yet.' });
       return;
     }

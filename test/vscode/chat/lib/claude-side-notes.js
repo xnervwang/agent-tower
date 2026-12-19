@@ -12,7 +12,9 @@
  *               command ends; one that ends with an error leaves "Sign-in command failed: <error>" until the model
  *               streams again
  *   usage       a usage window near its limit (rate_limit_event): a warning banner on top of the message box with View
- *               usage, which opens Account and usage, its 5-hour bar named as the panel's new look names it, past the
+ *               usage, which opens Account and usage: until the program answers get_usage (held, CLAUDE_STAND_IN_HOLD),
+ *               the account and Loading usage data… after a ring in Claude's orange, no bars, as the panel's chat dialog
+ *               shows them; then its 5-hour bar named as the panel's new look names it, past the
  *               program's warning share in the warning colour, with when it resets and how long until then, and under
  *               it the usage credits row of the Max plan get_usage gives: its bar at its limit in the error colour,
  *               "$50 / $50 spent", and "You've hit your monthly spend limit" after a warning sign, in the strong ink; the
@@ -24,6 +26,8 @@
  *   notices     model-pick-undone, fast-mode-overage-rejected and hybrid-connection-changed each show a VS Code
  *               notification with the words the panel shows; a notice of another key shows none
  */
+const fs = require('fs');
+const path = require('path');
 const common = require('./t3-replies-common');
 const { WORDS, NOTICE_WORDS } = require('../helper/stand-in-turns/claude-side-notes');
 
@@ -60,6 +64,15 @@ function sideState() {
     band: shown(band) ? { text: flat(band.innerText), why: (band.querySelector('.cl-refusal-why') || {}).textContent || '', expanded: (band.querySelector('.cl-refusal-why') || { getAttribute: () => '' }).getAttribute('aria-expanded') } : null,
     usage: shown(usage) ? flat(usage.innerText) : null,
     usageBars: shown(usage) ? [...usage.querySelectorAll('.cl-usage-bar')].map(usageBar) : [],
+    /* While the program's answer is awaited: the account's names, and the words with the ring before them. */
+    usageAccount: shown(usage) ? [...usage.querySelectorAll('.cl-usage-account .cl-label')].map((n) => flat(n.textContent)) : [],
+    usageLoading: (() => {
+      const l = shown(usage) ? usage.querySelector('.cl-usage-loading') : null;
+      if (!l) return null;
+      const r = getComputedStyle(l, '::before'), a = usage.querySelector('.cl-usage-account');
+      return { text: flat(l.textContent), ring: parseFloat(r.width) || 0, turns: r.animationName, open: /^(rgba\(0, 0, 0, 0\)|transparent)$/.test(r.borderTopColor),
+        ink: rgb(r.borderLeftColor), under: !!a && a.getBoundingClientRect().bottom <= l.getBoundingClientRect().top };
+    })(),
     dark: document.body.classList.contains('vscode-dark'),
     log: log ? flat(log.innerText) : '',
     warningLines: [...document.querySelectorAll('#log .line-warning')].filter(shown).map((n) => flat(n.innerText)),
@@ -88,7 +101,11 @@ function toasts() {
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const c = await common.open(t, 'side-notes', { CLAUDE_STAND_IN_PROFILE: 'claude-side-notes' });
+  /* The program's get_usage answers wait while this file is not there: it is taken away while View usage opens Account
+     and usage, for the dialog to be seen as it shows itself until the answer comes. */
+  const letGo = path.join(t.root, 'claude-side-notes-get-usage');
+  fs.writeFileSync(letGo, '');
+  const c = await common.open(t, 'side-notes', { CLAUDE_STAND_IN_PROFILE: 'claude-side-notes', CLAUDE_STAND_IN_HOLD: `get_usage=${letGo}` });
   if (!c) return;
   const state = () => c.f.evaluate(sideState).catch(() => null);
   const seen = (pred, ms = 20000) => until(async () => { const s = await state(); return s && pred(s) ? s : null; }, ms, 150);
@@ -132,13 +149,23 @@ async function run(t) {
     check(!!s && !s.auth, 'and goes once the model streams again', s && s.auth);
 
     /* ── usage ── */
-    await c.send(`${TAG} limit 9000`);
+    await c.send(`${TAG} limit 12000`);
     s = await seen((x) => !!x.banner && x.banner.text.includes('82%'));
     check(!!s && /^You've used 82% of your 5-hour limit \u00b7 resets (at |soon)/.test(s.banner.text) && s.banner.text.includes('View usage') && s.banner.inForm
       && s.banner.buttons.includes('Dismiss warning'), 'a window near its limit has a warning banner on top of the message box: how much is used, when it resets, View usage and Dismiss warning', s && s.banner);
     await shot('claude-side-notes-03-usage-warning', { features: ['claude-side-notes'], part: common.EDITOR,
       expect: 'A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: a warning sign, "You\'ve used 82% of your 5-hour limit · resets at <time> · View usage" in bold, "View usage" underlined, and × at its right. Not: the words cut or running over ×.' });
+    fs.unlinkSync(letGo);
     await c.f.evaluate(pressIn, { sel: '.cl-limit-banner', words: 'View usage' });
+    s = await seen((x) => !!x.usageLoading && x.usageAccount.length > 0);
+    const loading = s && s.usageLoading;
+    check(!!loading && loading.text === 'Loading usage data\u2026' && s.usageAccount.includes('Sign-in') && loading.under && s.usageBars.length === 0,
+      'until the program answers, Account and usage shows the account the conversation has and, under it, Loading usage data… in place of the bars, as the panel\'s chat dialog does', s && { account: s.usageAccount, loading, bars: s.usageBars, text: s.usage });
+    check(!!loading && loading.ring >= 8 && loading.turns === 'cl-usage-turn' && loading.open && (!s.dark || loading.ink.join() === '217,119,87'),
+      'the words come after a turning ring open at its top, in Claude\'s orange', loading);
+    await shot('claude-side-notes-04-usage-waiting', { features: ['claude-side-notes'], part: common.EDITOR,
+      expect: 'The Account and usage dialog over a Claude Code chat tab while Claude Code has not answered yet: the title and its close button, the line "Sign-in" with how the conversation signs in, a rule under it, and under that a small orange ring open at its top before "Loading usage data…" in quiet grey. Not: any bar, "Couldn\u2019t load usage data", the words alone at the top of the dialog without the sign-in line.' });
+    fs.writeFileSync(letGo, '');
     s = await seen((x) => !!x.usage && x.usage.includes('82%'));
     const five = s && s.usageBars[0];
     check(!!five && /^5-hour limit 82% Resets (at \d{1,2}:\d{2} [AP]M in (3h|2h \d{1,2}m)|soon)$/.test(five.text) && !/Session \(5hr\)|Weekly \(7 day\)/.test(s.usage),
