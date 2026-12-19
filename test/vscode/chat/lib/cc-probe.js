@@ -102,12 +102,13 @@
  *                 then the subagent's, the command's and the folded run's Run in background
  *                 clicked, each answered as a call not moved (the profile stand-in-profiles/
  *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
- *   subrows       a command and five subagents, one in the background (the turn subrows of the probes'      C1.28
- *                 stand-in): the page, then Focus view with the run folded and opened, as all run; again
- *                 once three have ended, folded and not; then once the turn has ended with the background
- *                 one still running, and once that one has ended. At each, Focus view's rows of the
- *                 subagents (subRows()), each Agent call's row (agentCards()) and the working line
- *                 (workingLine()) measured
+ *   subrows       a command and seven subagents, one in the background (the turn subrows ends of the      C1.28
+ *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run;
+ *                 again once three have ended, one has failed and one was stopped, folded and not; then
+ *                 once the turn has ended with the background one still running, and once that one has
+ *                 ended and the program has answered the notice of its end, folded and not. At each, Focus
+ *                 view's rows of the subagents (subRows()) and its folded rows (foldRows()), each Agent
+ *                 call's row (agentCards()) and the working line (workingLine()) measured
  *   fired        a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -339,6 +340,13 @@ function subRows() {
       line: { display: line.display, content: line.content, left: line.left, top: line.top, bottom: line.bottom, width: line.width, background: line.backgroundColor },
       before: name(e.previousElementSibling), after: name(e.nextElementSibling) };
   });
+}
+
+/* Focus view's folded rows of the runs of calls, as each page draws them, in the page's order: their words. */
+function foldRows() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  return [...document.querySelectorAll('[data-testid="focus-fold-row"], #log .focus-line')].filter((e) => e.getClientRects().length)
+    .map((e) => ({ text: tidy(e.innerText), cls: String(e.className || '').slice(0, 120) }));
 }
 
 /* The call row of each subagent named in `descs` as each page draws it now: what the right end of its head says,
@@ -1090,11 +1098,13 @@ const PROBES = {
     const R = TURNS.SUBROWS;
     if (!(await P.open('empty'))) return;
     const FOLD = { sel: '[data-testid="focus-fold-row"], #log .focus-line' };
+    const descs = [...R.agents, ...R.endings].map((a) => a.description);
     const look = async (label) => {
       await sleep(1200);
       await P.settle(2500);
       P.note('subagent rows', { label, rows: await P.frame.evaluate(subRows).catch((e) => e.message) });
-      P.note('agent cards', { label, cards: await P.frame.evaluate(agentCards, R.agents.map((a) => a.description)).catch((e) => e.message) });
+      P.note('fold rows', { label, rows: await P.frame.evaluate(foldRows).catch((e) => e.message) });
+      P.note('agent cards', { label, cards: await P.frame.evaluate(agentCards, descs).catch((e) => e.message) });
       P.note('working line', { label, line: await P.frame.evaluate(workingLine).catch((e) => e.message) });
       await P.snap(label);
     };
@@ -1102,7 +1112,7 @@ const PROBES = {
     const focusKey = async (on) => { await P.box(); await P.key('Control+Alt+f'); focus = on; };
     try {
       await P.box();
-      await P.send('[turn:cc-probe] subrows');
+      await P.send('[turn:cc-probe] subrows ends');
       if (!(await P.waitText(R.opening, 20000))) P.note('no turn', {});
       await sleep(2000);
       await look('live');
@@ -1122,8 +1132,10 @@ const PROBES = {
       await focusKey(true);
       await look('turn-ended-folded');
       P.gate(R.gates[2]);
-      await sleep(1500);
+      if (!(await P.waitText(R.takenUp, 20000))) P.note('no answer to the notice', {});
       await look('all-ended-folded');
+      await focusKey(false);
+      await look('all-ended');
     } finally {
       if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
       for (const g of R.gates) P.gate(g);
