@@ -137,7 +137,8 @@ const ends = (x) => {
 const sigOf = (x) => JSON.stringify(((x && x.row) || []).map((b) => [b.name, b.disabled]));
 
 /* The readings of `side`'s page `f` (see the top of this file). t: cx-approval-typed's, with `asked`, the model's
-   requests as it answered them; `reopen()` opens the conversation on the page again and gives its frame. */
+   requests as it answered them; `reopen(ready)` opens the conversation on the page again and gives its frame once it
+   shows the text `ready`. */
 async function run(t, { f, side, box, typed, asked, reopen }) {
   const { page, until, prepared } = t;
   const model = prepared.model;
@@ -145,10 +146,13 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
   const foot = (fr = f) => fr.evaluate(readFoot, { box, paste: PASTE_HEAD }).catch((e) => ({ error: String(e.message), row: [] }));
   /* The row once it differs from `was` (within `ms`), with `also` true of it; else as it is then. */
   const changed = async (was, also = () => true, ms = 5000) => (await until(async () => { const x = await foot(); return sigOf(x) !== sigOf(was) && also(x) ? x : null; }, ms)) || foot();
+  /* The tooltips the pointer on the button at the row's end brings: those shown then that were not before. */
   const hover = async () => {
     await foot();
+    const was = await f.evaluate(readTips).catch(() => []);
     await f.hover('[data-cx-foot-end]', { timeout: 5000 }).catch(() => {});
-    const tips = (await until(async () => { const x = await f.evaluate(readTips).catch(() => []); return x.length ? x : null; }, 1500)) || [];
+    const fresh = async () => (await f.evaluate(readTips).catch(() => [])).filter((w) => !was.includes(w));
+    const tips = (await until(async () => { const x = await fresh(); return x.length ? x : null; }, 1500)) || [];
     await f.hover(box, { timeout: 5000 }).catch(() => {});
     return tips;
   };
@@ -278,8 +282,11 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
     res.queueWords = await finish(from);
 
     /* steer: both settings at steer and the conversation opened again; the words typed and sent with the button. */
+    /* Opened again once it shows the queue turn's last words: a page shows the end of a long conversation, not its first
+       message. */
     res.steerSet = await followUp(t, 'steer');
-    f = await reopen();
+    f = await reopen(TURNS.queue.done);
+    res.reopened = !!f;
     if (f) {
       from = asked.length;
       const s = await start(TURNS.steer);
@@ -320,8 +327,7 @@ async function followUp(t, mode) {
     }, 5000, 200);
   }
   const read = () => t.call('return [vscode.workspace.getConfiguration("chatgpt").get("followUpQueueMode"), vscode.workspace.getConfiguration("agentTower.chat").inspect("codex.followUpQueueMode").globalValue];').catch(() => []);
-  const want = mode === null ? undefined : mode;
-  const both = await t.until(async () => { const r = await read(); return r[1] === want && (mode === null || r[0] === mode) ? r : null; }, 15000, 300);
+  const both = await t.until(async () => { const r = await read(); return (mode === null ? r[1] == null : r[1] === mode && r[0] === mode) ? r : null; }, 15000, 300);
   return { file: !!file, read: both || await read(), ok: !!both };
 }
 
@@ -351,7 +357,7 @@ function notes(side, res) {
   for (const [key, how] of STATES) console.log(`  note  ${STEP} ${side} foot ${key} (${how}): ${said(res[key])}`);
   for (const k of ['idleTypedTips', 'typedTips', 'attachedTips', 'steerTypedTips']) if (res[k]) console.log(`  note  ${STEP} ${side} foot ${k}: ${JSON.stringify(res[k])}`);
   for (const k of ['sendClick', 'stopClick', 'queueClick', 'steerClick']) if (res[k]) console.log(`  note  ${STEP} ${side} foot ${k}: ${JSON.stringify(res[k])}`);
-  console.log(`  note  ${STEP} ${side} foot: words reached the model: queue ${res.queueWords}, steer ${res.steerWords}; attachment removed by ${JSON.stringify(res.attachRemove || '')}, gone ${res.attachGone}; settings ${JSON.stringify(res.steerSet)} then ${JSON.stringify(res.unset)}`);
+  console.log(`  note  ${STEP} ${side} foot: words reached the model: queue ${res.queueWords}, steer ${res.steerWords}; opened again for steer ${res.reopened}; attachment removed by ${JSON.stringify(res.attachRemove || '')}, gone ${res.attachGone}; settings ${JSON.stringify(res.steerSet)} then ${JSON.stringify(res.unset)}`);
 }
 
 module.exports = { run, compare: compareFoot, notes, readFoot, kindOf, ends, TURNS, STATES, PASTE_HEAD, pasteWords };

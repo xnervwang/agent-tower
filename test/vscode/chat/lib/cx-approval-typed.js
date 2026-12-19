@@ -317,7 +317,7 @@ async function run(t) {
         if (!result) break;
         got[side][r.key] = result;
       }
-      const reopen = () => (side === 'official' ? compare.openOfficial(t, short.officialId, short.ready) : compare.openTower(t, short.towerId, short.ready));
+      const reopen = (ready) => (side === 'official' ? compare.openOfficial(t, short.officialId, ready) : compare.openTower(t, short.towerId, ready));
       got[side].foot = (await busyFoot.run(t, { f, side, box: BOX[side], typed: TYPED, asked, reopen })).readings;
       busyFoot.notes(side, got[side].foot);
       fs.writeFileSync(path.join(keep, `${side}.json`), JSON.stringify(got[side], null, 2));
