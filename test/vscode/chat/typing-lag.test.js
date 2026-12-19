@@ -164,14 +164,14 @@ test('a trace gives the Layout and UpdateLayoutTree events of the renderer that 
 
 /* ---- step typing-lag-long ---- */
 
-/* What the pages measured on a Linux test machine on the made-up conversation of 10,000 rows, medians and 95th
-   percentiles in ms, with the log's rows out of sight skipped once drawn. A page that lays out and paints every row on
+/* What the pages measured on a Linux test machine on the made-up conversation of 10,000 rows, the higher median and
+   95th percentile of two runs in ms, with the log's rows out of sight skipped once drawn. A page that lays out and paints every row on
    each key measured at least half as long again in the median on a conversation like it, so `slower` is each median
    that much higher. */
 const MEASURED = {
-  Codex: { letter: [21.3, 26.9], enter: [138.5, 151.6], backspace: [160.9, 204.3] },
+  Codex: { letter: [22.5, 27.4], enter: [138.5, 281.1], backspace: [160.9, 204.3] },
   'Claude Code': { letter: [43.9, 54.8], enter: [165.6, 184.1], backspace: [149.7, 168.2] },
-  OpenCode: { letter: [51.2, 56.8], enter: [163.2, 186], backspace: [148.4, 174.5] },
+  OpenCode: { letter: [51.2, 56.8], enter: [177.2, 191.7], backspace: [169.4, 192.2] },
 };
 const slower = (m) => Object.fromEntries(Object.entries(m).map(([k, [median, p95]]) => [k, [median * 1.5, p95 * 1.5]]));
 const figures = (m) => Object.fromEntries(Object.entries(m).map(([k, [median, p95]]) => [k, { n: 20, median, p95, max: p95 }]));
