@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * A Claude Code call that may have run when its refusal ended it, and one cancelled with another call of its reply, as
- * the engine gives them (src/engines/claude/mapper.js ranOutcome): the state keeps `cut` (src/ui/view-model.js), the
- * row ends in Interrupted for it and in Stopped for a cancelled one, and a later toolEnd changes a call's end in place.
- * A call whose result, with no kind, is the program's stop line ends with no word, or Stopped for a change
- * (media/claude-end-words.js declinedWord). A page drawn again from the conversation's events ends a call stopped while
- * its request waited Declined (host/claude-drawn-again.js), its toolEnd too.
+ * A Claude Code call that may have run when its refusal ended it, and a call cancelled together with another call of
+ * the same reply, as the engine gives them (src/engines/claude/mapper.js ranOutcome): the state keeps `cut`
+ * (src/ui/view-model.js), the first row ends in Interrupted and the cancelled one in Stopped, and a later toolEnd
+ * changes a call's end in place. A call whose result, with no kind, is the program's stop line ends with no word, or
+ * Stopped for a change (media/claude-end-words.js declinedWord). When a page is drawn again from the conversation's
+ * events, a call stopped while its request waited ends in Declined (host/claude-drawn-again.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,7 @@ function tools(events, engine = 'claude') {
   return st.items.filter((it) => it.kind === 'tool');
 }
 
-test('the state keeps that a call may have run, on a Claude Code page only', () => {
+test('the state records that a call may have run, on a Claude Code page only', () => {
   const events = [
     { type: 'toolCall', id: 'c1', name: 'Edit', input: edit, at: 2 },
     { type: 'toolResult', id: 'c1', content: NO, isError: true, outcome: 'interrupted', cut: true, at: 3 },
@@ -41,7 +41,7 @@ test('the state keeps that a call may have run, on a Claude Code page only', () 
   assert.deepEqual(tools(events, 'opencode').map((it) => it.cut), [undefined, undefined, undefined]);
 });
 
-test('its row ends in Interrupted, and one cancelled with another of its reply in Stopped', () => {
+test('a call that may have run ends in Interrupted, and a call cancelled along with another of the same reply in Stopped', () => {
   const [cut, cancelled] = tools([
     { type: 'toolCall', id: 'c1', name: 'Edit', input: edit, at: 2 },
     { type: 'toolResult', id: 'c1', content: NO, isError: true, outcome: 'interrupted', cut: true, at: 3 },
@@ -84,7 +84,7 @@ test('a call whose result is the stop line, with no kind, says nothing, and a ch
   assert.equal(P.endedOut('Claude Code', row, P.outcomeOf('Claude Code', row)), '', 'its box shows nothing');
 });
 
-test('drawn again, a call stopped while its request waited is declined, its toolEnd too', () => {
+test('a page drawn again declines a call stopped while its request waited, in both its toolResult and its toolEnd', () => {
   const events = [
     { type: 'toolResult', id: 'c1', content: NO, isError: true, outcome: 'interrupted', cut: true, beforeRun: true, at: 3 },
     { type: 'toolEnd', id: 'c2', outcome: 'interrupted', cut: true, beforeRun: true, at: 4 },
@@ -126,7 +126,7 @@ function fakeRow() {
   return { el, head, summary, state };
 }
 
-test("an Agent call whose result is only the stop line says no word and nothing of its subagent's state, and keeps the icon for its transcript", () => {
+test("an Agent call whose result is only the stop line shows no end word or subagent state, and keeps its transcript icon", () => {
   const CR = require('../../media/claude-running-rows.js');
   const stopped = { childId: 'toolu_fake_9', title: 'Count the readers', status: 'stopped', since: 1000, ended: 4000, entries: [], dropped: 0, last: '' };
   const r = fakeRow();
@@ -137,7 +137,7 @@ test("an Agent call whose result is only the stop line says no word and nothing 
     'the row ends in its empty word\'s place, so that the icon is at its right');
   const other = fakeRow();
   CR.paintAgent(other, { name: 'Agent', state: 'error', child: stopped }, { said: '', show: () => {} });
-  assert.equal(other.head.querySelector('.agent-end').textContent, 'Stopped', 'without `ended`, the row says what the subagent was at');
+  assert.equal(other.head.querySelector('.agent-end').textContent, 'Stopped', 'without `ended`, the row shows the subagent\'s status');
   const declined = fakeRow();
   CR.paintAgent(declined, { name: 'Agent', state: 'error', child: stopped }, { said: 'Declined', ended: true, show: () => {} });
   assert.deepEqual([declined.head.querySelector('.agent-report').hidden, declined.el.classList.contains('agent-declined')], [true, true], 'a declined one has no transcript to open');

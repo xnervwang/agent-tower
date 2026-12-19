@@ -6,10 +6,10 @@
 /*
  * A scheduled prompt that fired, on a Claude Code page, as the Claude Code panel draws it: a box headed by a clock and
  * what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded under Show more
- * when long, and no badge; one the program fired without giving its words stays the line that says what fired it. Its
- * words, read back from the transcript once the prompt has fired, take the place of the prompt's empty message. The
- * Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's list, and Edit prompt and retry, take
- * the messages typed into the conversation that have words, as the panel's do.
+ * when long, and no badge; a prompt the program fired without giving its words stays a one-line row labelled with what
+ * fired it. Its words, read back from the transcript once the prompt has fired, take the place of the prompt's empty
+ * message. The Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's list, and Edit prompt and retry,
+ * take the messages typed into the conversation that have words, as the panel's do.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,12 +32,12 @@ test('on a Claude Code page a scheduled prompt with words keeps its box; the oth
   assert.equal(LM.lineOf(WOKE, true, true), null, 'in Chinese badges too');
   assert.equal(LM.lineOf({ ...WOKE, fired: 'Loop woke up' }, false, true), null, 'a wake-up a ScheduleWakeup set as well');
   const empty = LM.lineOf({ ...WOKE, text: '' }, false, true);
-  assert.deepEqual([empty.label, empty.mark], ['Scheduled task started', true], 'without its words, the line that says what fired it');
+  assert.deepEqual([empty.label, empty.mark], ['Scheduled task started', true], 'without its words, a line labelled with what fired it');
   const other = LM.lineOf(WOKE);
   assert.deepEqual([other.kind, other.label, other.preview], ['wake', 'Scheduled wake-up', 'Post the count of passing tests.'], 'a Codex or OpenCode page');
 });
 
-test('a row whose line went, as a prompt\'s does once its words come, has no line and folds as a message does', () => {
+test('once a prompt\'s words arrive, its row loses the line and folds as a message does', () => {
   const doc = fakeDocument();
   doc.createElement = (tag) => fakeEl(tag);
   const el = fakeEl('div');
@@ -68,7 +68,7 @@ test('its words fold as the panel folds a scheduled prompt\'s, past 60px under i
   assert.match(PAGE, /const FIRED_WORDS = 60;\n\s*function firedRoom\(entry\) \{\n\s*if \(AGENT !== 'Claude Code' \|\| !entry\.el\.classList\.contains\('fired'\)\) return 0;/,
     'only a Claude Code page\'s scheduled prompt');
   assert.match(PAGE, /return entry\.meta\.getBoundingClientRect\(\)\.height \+ \(parseFloat\(cs\.marginTop\) \|\| 0\) \+ \(parseFloat\(cs\.marginBottom\) \|\| 0\);/, 'its head, with its margins');
-  assert.match(PAGE, /const max = folded \? `\$\{head \? Math\.round\(head \+ FIRED_WORDS\) : foldAt \* line\}px` : '';/, 'folded, the head and 60px of its words show');
+  assert.match(PAGE, /const max = folded \? `\$\{head \? Math\.round\(head \+ FIRED_WORDS\) : foldAt \* line\}px` : '';/, 'folded, the head and the first 60px of the words show');
 });
 
 const claude = (engine, events) => VM.reduceAll([{ type: 'ui.agent', engine }, ...events], null, 1000);
@@ -89,7 +89,7 @@ test('the words a Claude Code prompt\'s record gives later take the place of its
   assert.equal(again.items.filter((it) => it.kind === 'user' && it.wakeup).length, 2, 'a prompt under another id is a row of its own');
 });
 
-test('/rewind lists, and Edit prompt and retry takes the last of, the messages typed that have words, as the panel\'s list', () => {
+test('/rewind lists the typed messages that have words, and Edit prompt and retry takes the last of them, as in the panel\'s list', () => {
   const list = [
     { id: 'a', text: 'Fix the loader.', at: 1 },
     { id: 'b', text: 'Run the tests.', at: 2 },
@@ -112,5 +112,5 @@ test('/rewind lists, and Edit prompt and retry takes the last of, the messages t
   assert.match(EXTRAS, /function drawRewind\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
   assert.match(EXTRAS, /function editLastPrompt\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
   assert.match(PAGE, /userMessages: \(\) => userEntries\.filter\(\(u\) => u\.item && u\.item\.id\)\.map\(\(u\) => \(\{ id: u\.item\.id, text: String\(u\.item\.text \|\| ''\), at: u\.item\.at,\n\s*wakeup: u\.item\.wakeup === true, origin: u\.item\.origin \|\| '', sender: \(u\.item\.sender && u\.item\.sender\.kind\) \|\| '', sending: u\.item\.sending === true,\n\s*hidden: u\.item\.hidden === true \}\)\),/,
-    'the page gives what the list is picked by');
+    'the page passes the fields the list filters on');
 });

@@ -8,8 +8,8 @@
  * by the head of the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to
  * the conversation's folder; a command's description, or the panel's words for a plain command, or nothing; a search's
  * pattern in quotes with the folder searched; the tool's own words for the others, and the name alone for a tool
- * Claude Code does not have. A Claude Code subagent's step keeps the short fields of its call's input for it
- * (view-model childStep), and only a Claude Code page names its calls so (chat.js). The calls and their expected
+ * Claude Code does not have. A Claude Code subagent's step keeps the short fields of its call's input
+ * (view-model childStep), and only a Claude Code page names its calls this way (chat.js). The calls and their expected
  * names are those of a made-up subagent laid side by side with the panel's transcript of it.
  */
 const test = require('node:test');
@@ -47,7 +47,7 @@ const D = {
 const line = (h) => [h.name, h.file ? `${h.label}${h.after}` : '', h.dir, h.words].filter(Boolean).join(' ').replace(/\u00a0/g, ' ');
 const step = (name, head, more = {}) => ({ kind: 'tool', id: 't', name, summary: '', state: 'done', head, ...more });
 
-test("each call of a subagent is named in the details as the panel's transcript of it names the call's row", () => {
+test("each subagent call in the details reads as the head of its row in the panel's transcript", () => {
   const CASES = [
     [step('Read', { file_path: `${CWD}/src/a.js` }), 'Read a.js src'],
     [step('Read', { file_path: `${CWD}/src/lib/deep/c.js`, offset: 10, limit: 5 }), 'Read c.js (lines 10-14) src/lib/deep'],
@@ -73,7 +73,7 @@ test("each call of a subagent is named in the details as the panel's transcript 
   for (const [s, want] of CASES) assert.equal(line(H.head(s, D)), want, `${s.name} ${JSON.stringify(s.head)}`);
 });
 
-test('a call on a file links the file by its whole path; one with no file is named alone, a notebook by how it edits the cell', () => {
+test('a call on a file links its whole path, and calls without a file or on a notebook are named as the panel names them', () => {
   const h = H.head(step('Edit', { file_path: `${CWD}/src/a.js` }), D);
   assert.deepEqual([h.file, h.label, h.dir, h.words], [`${CWD}/src/a.js`, 'a.js', 'src', '']);
   const read = H.head(step('Read', null, { path: '/work/notes/README.md' }), D);
@@ -86,7 +86,7 @@ test('a call on a file links the file by its whole path; one with no file is nam
   assert.equal(line(H.head(step('Grep', { pattern: 'x', path: CWD, glob: '*.js', type: 'js' }), D)), 'Grep "x" (glob: *.js, type: js)', 'the conversation\'s own folder is not named');
   assert.equal(line(H.head(step('Grep', { pattern: 'x', path: '/var/log' }), D)), 'Grep "x" (in /var/log)');
   assert.equal(line(H.head(step('SubagentHandback', { report: 'done' }, { summary: 'done' }), D)), 'Send report');
-  assert.equal(line(H.head(step('Task', { description: 'Look around', prompt: 'p' }, { summary: 'Look around' }), D)), 'Agent Look around', 'an older name of a tool is one Claude Code has');
+  assert.equal(line(H.head(step('Task', { description: 'Look around', prompt: 'p' }, { summary: 'Look around' }), D)), 'Agent Look around', 'Task, the older name of Agent, is a tool Claude Code has');
   assert.equal(H.head({ kind: 'text', text: 'x' }, D), null);
 });
 
@@ -121,7 +121,7 @@ test("a Claude Code subagent's step keeps its call's short input fields, another
   assert.equal(steps('opencode')[0].head, undefined);
 });
 
-test('only a Claude Code page names its calls so, with the folder and the lines after the name in the quiet ink', () => {
+test('only a Claude Code page names its calls this way, with the folder and the lines after the name in the quiet ink', () => {
   assert.match(CHAT, /const CALLHEAD = AGENT === 'Claude Code' && TN && window\.ClaudeCallHead \? window\.ClaudeCallHead : null;/);
   const card = CHAT.slice(CHAT.indexOf("const words = el('span', 'map-tool-words');"));
   assert.ok(card.indexOf('CALLHEAD.head(t, callHeadOf)') >= 0 && card.indexOf('CALLHEAD.head(t, callHeadOf)') < card.indexOf('ML.callName(t.name)'),

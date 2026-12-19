@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A scheduled prompt on a Claude Code page has no Fork or rewind, as the Claude Code panel draws none on a fired
- * prompt's box and its /rewind list leaves such prompts out: its menu offers nothing, so the button under the pointer
- * stays hidden, whether the prompt came with its words or not and whether a turn runs. A message you typed, one another
+ * prompt's box and its /rewind list leaves such prompts out. Its menu offers nothing, so the button under the pointer
+ * stays hidden, for a prompt with text and one without, idle or while a turn runs. A message you typed, one another
  * conversation sent and one a supervisor passed on keep the button, and on the Codex and OpenCode pages a wake-up keeps
  * its buttons (media/chat.js msgMenuRows, showRewind).
  */
@@ -29,7 +29,7 @@ const SHOW = slice('  function showRewind(entry) {', '\n  /* The box in which Ed
 const ROWS = slice('  function msgMenuRows(entry) {', '\n  /* What the menu of `entry` offers, as one string to compare. */');
 
 /* The menu buttons of user messages `items` on the page of `agent`, drawn and shown by the page's showRewind:
-   for each, whether its Fork or rewind shows, the acts its menu offers, and Rewind to here and Fork from here. */
+   for each, whether its Fork or rewind shows, the actions its menu offers, and Rewind to here and Fork from here. */
 function page(agent, items, { status = 'idle' } = {}) {
   const head = { status };
   const caps = agent === 'Codex'
@@ -55,14 +55,14 @@ const BARE = { text: '', wakeup: true, fired: 'Loop woke up' };
 const PEER = { text: 'Your review is ready', sender: { sessionId: 'sess-peer-1', title: 'Reviewer' }, origin: 'peer' };
 const SUP = { text: 'Run the checks again', supervisor: { name: 'Supervisor' } };
 
-test('on a Claude Code page a scheduled prompt has no Fork or rewind, its menu offering nothing', () => {
+test('on a Claude Code page a scheduled prompt has no Fork or rewind button and an empty menu', () => {
   const [mine, fired, bare] = page('Claude Code', [MINE, FIRED, BARE]);
   assert.equal(mine.menu, true, 'a message you typed keeps it');
-  assert.deepEqual([fired.menu, fired.acts], [false, []], 'a prompt that fired with its words: no button, no menu');
-  assert.deepEqual([bare.menu, bare.acts], [false, []], 'one the program fired without giving its words: none either');
+  assert.deepEqual([fired.menu, fired.acts], [false, []], 'a prompt that fired with text: no button, no menu');
+  assert.deepEqual([bare.menu, bare.acts], [false, []], 'a prompt that fired without text: no button, no menu');
 });
 
-test('while a turn runs a Claude Code page\'s scheduled prompt has none either, and a message you typed keeps it', () => {
+test('while a turn runs, a scheduled prompt on a Claude Code page still has no Fork or rewind, and a typed message keeps it', () => {
   const [mine, fired] = page('Claude Code', [MINE, FIRED], { status: 'running' });
   assert.equal(mine.menu, true);
   assert.deepEqual([fired.menu, fired.acts], [false, []]);
