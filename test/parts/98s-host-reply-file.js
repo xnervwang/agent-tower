@@ -49,4 +49,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   } finally {
     await host.close({});
   }
+
+  /* A turn a synthetic message started (a background task's end) keeps adding to `reply`, and `turn` holds that turn's
+     words alone, what a supervisor's notice quotes. */
+  {
+    const { createReplyState } = require(path.join(root, 'chat', 'src', 'host', 'reply-file.js'));
+    const r = createReplyState();
+    r.take({ type: 'userMessage', text: 'Fix the parser.', at: 1000 });
+    r.take({ type: 'turnStart', at: 1000 }); r.take({ type: 'text', delta: 'Started the build.', at: 1100 }); r.take({ type: 'turnEnd', at: 2000 });
+    r.take({ type: 'userMessage', synthetic: true, text: 'A background task ended.', at: 3000 });
+    r.take({ type: 'turnStart', at: 3000 }); r.take({ type: 'text', delta: 'The build passed.', at: 3100 }); r.take({ type: 'turnEnd', at: 4000 });
+    const b = r.body();
+    eq([b.reply, b.turn, b.turnAt, b.said.map((x) => x.text)], ['Started the build.\n\nThe build passed.', 'The build passed.', 3000, ['Fix the parser.']],
+      'a turn a synthetic message started: the reply goes on, the turn\'s own reply has only its words');
+  }
 };

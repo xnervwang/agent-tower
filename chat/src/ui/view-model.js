@@ -1357,6 +1357,41 @@ function hushTurn(s, id) {
 }
 
 /*
+ * Agent Tower's notices to a supervisor that it answered with quiet replies only, turn after turn, fold into one block
+ * on the page ("N updates"). A turn counts when it ended quiet (quietTurn), holds at least one of Agent Tower's notices
+ * (an aside whose label is TOWER_LABEL's, as chat.js TOWER_NOTICE reads it) and, besides its thinking, its hushed work
+ * and its quiet replies, nothing else: no message of anyone's, no other line, no reply with words. Such a turn's
+ * notices and thinking carry `foldIn`, the id of the first notice of the run they are in; the figures of the turn carry
+ * `foldRun` { lead, n }, by which the next such turn, when nothing shown comes between the two, joins the run; and from
+ * the second turn of a run on, the run's first notice carries `foldCount`, the number of its turns. A turn alone is
+ * drawn as before. A turn that says anything, or anything else between two turns, starts the next run anew.
+ */
+const TOWER_LABEL = /^(?:Supervisor|Steward) notice from /;
+function foldNotices(s, id) {
+  let first = -1;
+  const rows = [];
+  for (let i = 0; i < s.items.length; i++) {
+    const it = s.items[i];
+    if (!it || it.turn !== id) continue;
+    if (first < 0) first = i;
+    if (it.hidden === true) continue;
+    if (it.kind === 'aside') { if (it.system !== true || !TOWER_LABEL.test(String(it.label || ''))) return { s, run: null }; rows.push(it); }
+    else if (it.kind === 'reasoning') rows.push(it);
+    else if (it.kind === 'text') { if (it.quiet !== true) return { s, run: null }; }
+    else if (!WORK.has(it.kind)) return { s, run: null };
+  }
+  const notices = rows.filter((it) => it.kind === 'aside');
+  if (!notices.length) return { s, run: null };
+  let prev = null;
+  for (let i = first - 1; i >= 0 && !prev; i--) if (s.items[i] && s.items[i].hidden !== true) prev = s.items[i];
+  const joins = !!prev && prev.kind === 'figures' && !!prev.foldRun && typeof prev.foldRun.lead === 'string';
+  const run = joins ? { lead: prev.foldRun.lead, n: (Number(prev.foldRun.n) || 1) + 1 } : { lead: notices[0].id, n: 1 };
+  for (const it of rows) if (it.foldIn !== run.lead) s = replace(s, it.id, { foldIn: run.lead });
+  if (run.n >= 2) s = replace(s, run.lead, { foldCount: run.n });
+  return { s, run };
+}
+
+/*
  * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
  * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn).
  * A Claude Code message shows the time the program recorded it at once the program says so (userMessageTime), which a
@@ -1469,7 +1504,13 @@ function endTurn(s, ev, at) {
   };
   figures.showsDuration = showsDuration(figures, s.engine);
   figures.text = figuresText(figures, s.engine);
-  if (quietTurn(s, turn.id)) { figures.quiet = true; s = hushTurn(s, turn.id); }
+  if (quietTurn(s, turn.id)) {
+    figures.quiet = true;
+    s = hushTurn(s, turn.id);
+    const folded = foldNotices(s, turn.id);
+    s = folded.s;
+    if (folded.run) figures.foldRun = folded.run;
+  }
   const hookRuns = hookRunsOf(ev.hookRuns);
   if (hookRuns.length) figures.hookRuns = hookRuns;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;

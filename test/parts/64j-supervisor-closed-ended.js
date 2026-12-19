@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Two notices a lead supervisor gets (src/supervisors/notices.js): the top-level rows a
- * conversation closed in turns that neither a supervisor nor the user started, once it has stopped, each row once, and
- * none for a row closed in a turn the user started; and a claude --bg session or claude -p worker it started that ended
- * without finishing, as its row's `work` says, each once.
+ * Two notices a lead supervisor gets (src/supervisors/notices.js): the top-level rows a conversation closed, whoever
+ * started the turn, once it has stopped, each row once; and a claude --bg session or claude -p worker it started that
+ * ended without finishing, as its row's `work` says, each once, named in the line that says its background work ended
+ * and no turn ran since, once UNWOKEN_GRACE_MS has passed with no turn of its own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -48,11 +48,15 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.writeFileSync(planFile, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'done', closed: Math.floor((clock - 9000) / 1000) * 1000 - 60000 },
       { title: 'Docs', state: 'done', closed: Math.floor((clock + 1000) / 1000) * 1000 }] }));
     row.activity = 'stopped'; await step(3000); await step(3000); await step(61000);
-    eq(notices().filter((t) => /closed a top-level row/.test(t)).length, 1, 'neither a row closed in a turn the user started nor the row told before');
+    const again = notices().filter((t) => /closed a top-level row/.test(t));
+    eq([again.length, /2 "Docs" \(done\)/.test(again[1] || ''), /Ship it/.test(again[1] || '')], [2, true, false],
+      'a row closed in a turn the user started is told too, and the row told before is not told again');
 
     row.work = [{ key: 'job:7', running: false, why: 'claude --bg session "Rebuild" stopped before it finished' }];
     await step(61000); await step(61000);
-    const ended = notices().filter((t) => /its claude --bg session "Rebuild" stopped before it finished/.test(t));
-    eq(ended.length, 1, 'a claude --bg session that ended without finishing is told to the lead, once');
+    const of = () => notices().filter((t) => /no turn has run since[^\n]*Of that work, its claude --bg session "Rebuild" stopped before it finished/.test(t));
+    eq(of().length, 0, 'a claude --bg session that ended without finishing is not told while the conversation may still start a turn to look');
+    await step(4 * 61000); await step(61000);
+    eq(of().length, 1, 'and is told to the lead once, as background work that ended with no turn since, once the grace has passed');
   } finally { svc.dispose(); }
 };

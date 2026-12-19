@@ -780,17 +780,19 @@ test('after a compaction the notes are sent again, separately from the plan, so 
    with the lead "Docs steward"), with this plugin's two changes: the steward_handoff tool for the relay command, and,
    while the lead is open, the sentence on telling it once about a row that waits on the user. */
 const DECISIONS = "Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement.";
-const CLAUDE_LEAD = `Your lead supervisor is "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line \`Sent by the supervisor "<title>" (<session id>) for the user:\`. ${DECISIONS} Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.`;
+const CLAUDE_LEAD = `Your lead supervisor is "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line \`Sent by the supervisor "<title>" (<session id>) for the user:\`. ${DECISIONS} Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a message of its asked, send it one message between conversations through Agent Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands the work back. Send it no other progress. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.`;
 const CLAUDE_CLOSED = 'It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now.';
 const CLAUDE_STILL = `Your lead supervisor is still "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). ${DECISIONS}`;
 const CLAUDE_STILL_CLOSED = `Your lead supervisor is still "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444); it is not open in a VS Code window now, so put questions for the user in your plan. ${DECISIONS}`;
 const CLAUDE_NOW = 'Your lead supervisor is now "Night steward" (was "Docs steward").';
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 const once = (text, from, to) => { assert.equal(text.split(from).length, 2, `once in the original: ${from}`); return text.replace(from, to); };
-const SEES = 'Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them.';
+const SEES = 'Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a message of its asked, send it one message between conversations through Agent Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands the work back. Send it no other progress.';
 const WAITS_ON_USER = 'If a plan row is waiting on something only the user can do and you are about to ask again in a reply, call steward_handoff once with kind "user" instead. Give the row number, what is held up, and exactly what the user needs to do and where. This handoff is not a status message. Ask again only if the row is still waiting after the handoff.';
+/* OpenCode's note hands the work back with its message_conversation tool. */
+const SEES_OC = 'Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a message of its asked, call message_conversation once to tell it what you did and what came of it: that hands the work back. Send it no other progress.';
 const LEAD_TEXT = once(once(CLAUDE_LEAD, "run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding", 'call the steward_handoff tool with'),
-  SEES, `${SEES} ${WAITS_ON_USER}`);
+  SEES, `${SEES_OC} ${WAITS_ON_USER}`);
 const DOCS = { sourceId: 'claude-code', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Docs steward' };
 const NIGHT = { sourceId: 'claude-code', sessionId: 'bbbbbbbb-1111-4222-8333-444444444444', title: 'Night steward' };
 /* The note naming `who` instead of the Docs steward. */
@@ -896,7 +898,7 @@ test('the note is whole on the first turn, after the lead changes and after a co
   assert.equal(await note('msg_7'), naming(CLAUDE_STILL, NIGHT));
   watch(env, SID, NIGHT, false);
   fs.unlinkSync(told);
-  assert.equal(await note('msg_8'), naming(once(LEAD_TEXT, `${SEES} ${WAITS_ON_USER}`, CLAUDE_CLOSED), NIGHT),
+  assert.equal(await note('msg_8'), naming(once(LEAD_TEXT, `${SEES_OC} ${WAITS_ON_USER}`, CLAUDE_CLOSED), NIGHT),
     'without the record the turn counts as the first; the whole note for a lead not open');
 
   watch(env, SID, null);

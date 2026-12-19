@@ -10,7 +10,8 @@
  * typed in the asking conversation is one of these.
  *
  *   <dir>/typed/<hash>   when a text with that hash (table.js textHash) was typed, in ms; kept KEEP_MS
- *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms; kept KEEP_MS
+ *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms, and on the
+ *                        next line that supervisor's key; kept KEEP_MS
  *
  * noteTyped(dir, text, now) records one; typedForOthers(dir, text, now) says whether one was typed in the last KEEP_MS.
  * createLastTyped({ onEvent, dir }) follows the events of the conversations a place runs (the conversation host's
@@ -22,6 +23,7 @@
  *                      time steward-peek.py --said prints, from the transcript), or null
  *   knows(k, at)       whether it has followed the conversation since before `at`, so that typedAt() can tell
  *   arrivedAt(k)       when the latest message a supervisor sent reached it, or 0
+ *   arrivedFrom(k)     { s, at }: the supervisor that sent that message and the same time, or null
  * A synthetic message, a hook's, a notice and a message from another conversation (chat/src/notices.js notTyped) are not
  * typed. A supervisor's message counts as typed, as the engines count it, and arrivedAt() says when the latest one
  * reached the conversation, a moment after the relay handed it over. With `dir`, that moment is also written to
@@ -99,7 +101,7 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
   const all = new Map();
   const recent = new Map();
   const since = new Map();
-  const arrived = new Map();
+  const arrived = new Map(), arrivedBy = new Map();
   const keep = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > MAX_KEPT) m.delete(m.keys().next().value); };
   const fileOf = (k) => path.join(dir, ARRIVED_DIR, textHash(String(k)));
   let sub = null;
@@ -117,16 +119,24 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
       if (why) return;
       keep(last, x.key, { text, at });
       keep(recent, x.key, (recent.get(x.key) || []).concat({ text, at }).slice(-RECENT));
-      if (senderOf(text)) {
+      const from = senderOf(text);
+      if (from) {
         keep(arrived, x.key, at);
-        if (dir) { try { fs.mkdirSync(path.join(dir, ARRIVED_DIR), { recursive: true }); writeAtomic(fileOf(x.key), String(at) + '\n'); } catch (_) { /* this window's own record still holds it */ } }
+        keep(arrivedBy, x.key, from.key);
+        if (dir) { try { fs.mkdirSync(path.join(dir, ARRIVED_DIR), { recursive: true }); writeAtomic(fileOf(x.key), `${at}\n${from.key}\n`); } catch (_) { /* this window's own record still holds it */ } }
       }
     }) : null;
   } catch (_) { sub = null; }
-  const fromFile = (k) => {
-    if (!dir) return 0;
-    try { const at = Number(fs.readFileSync(fileOf(k), 'utf8')) || 0; return Date.now() - at < KEEP_MS ? at : 0; } catch (_) { return 0; }
+  /* { at, s } of the file of conversation `k`; `s` '' in a file written before it kept the key. */
+  const recordOf = (k) => {
+    if (!dir) return { at: 0, s: '' };
+    try {
+      const [a, b] = fs.readFileSync(fileOf(k), 'utf8').split('\n');
+      const at = Number(a) || 0;
+      return Date.now() - at < KEEP_MS ? { at, s: String(b || '').trim() } : { at: 0, s: '' };
+    } catch (_) { return { at: 0, s: '' }; }
   };
+  const fromFile = (k) => recordOf(k).at;
   const second = (t) => Math.floor(Number(t) / 1000) * 1000;
   return {
     of: (k) => last.get(String(k || '')) || null,
@@ -149,7 +159,12 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
     knows: (k, at) => { const s = since.get(String(k || '')); return !!s && s <= Number(at) - SAID_SLACK_MS; },
     /* When the latest message a supervisor sent (src/supervisor-line.js) reached conversation `k`, or 0. */
     arrivedAt: (k) => Math.max(arrived.get(String(k || '')) || 0, fromFile(String(k || ''))),
-    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; for (const m of [last, all, recent, since, arrived]) m.clear(); },
+    arrivedFrom: (k) => {
+      const key = String(k || ''), here = arrived.get(key) || 0, file = recordOf(key);
+      if (here >= file.at && here) return { s: arrivedBy.get(key) || '', at: here };
+      return file.at && file.s ? { s: file.s, at: file.at } : null;
+    },
+    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; for (const m of [last, all, recent, since, arrived, arrivedBy]) m.clear(); },
   };
 }
 

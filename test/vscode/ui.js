@@ -5666,8 +5666,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         const t = (await answers()).slice(toldBefore).filter((a) => a.sessionId === 'svp-lead').map((a) => a.text).join('\n');
         return /ended in the middle of a turn/.test(t) && t;
       }, 90000, 500);
-      check(!!endedTold && (endedTold.match(/\(codex:svp-a\): its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped\./g) || []).length === 1
-        && (endedTold.match(/its `claude -p` worker \(5b5b5b5b\) ended in the middle of a turn\./g) || []).length === 1 && !/2a2a2a2a/.test(endedTold),
+      check(!!endedTold && (endedTold.match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped[.;]/g) || []).length === 1
+        && /\(codex:svp-a\): its background work has ended and no turn has run since[^\n]*Of that work, its /.test(endedTold)
+        && (endedTold.match(/its `claude -p` worker \(5b5b5b5b\) ended in the middle of a turn[.;]/g) || []).length === 1 && !/2a2a2a2a/.test(endedTold),
       'with the window carrying the supervisors out, the lead is told once of the conversation\'s claude --bg session another program stopped and of its claude -p worker that ended in the middle of a turn, as its chat pages heard of them, and not of a session it removed itself in a loop',
       endedTold);
       /* The heading at the panel's widths, from as wide as the window allows (at most 1138 px) down to 290 px every 30 px:

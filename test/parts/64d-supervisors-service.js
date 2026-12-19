@@ -212,8 +212,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a wait is told to the lead alone, naming the call it asks to approve with its command');
     w.delivered.length = 0;
 
-    /* A turn the user typed in the conversation after the supervisor's message: told as the user's, with the first line
-       typed, while the conversation asks the user something; not at all once it asks nothing. */
+    /* A turn the user typed in the conversation after the supervisor's message is not told, whether or not the
+       conversation asks the user something: its question is told on its own. */
     const planFile = path.join(w.dir, `${M}.json`);
     const turnByUser = async (text, asks) => {
       fs.writeFileSync(planFile, JSON.stringify({ nodes: [asks ? { title: 'Parser', state: 'discussing', waitingOn: 'user', question: 'Option A or B?' }
@@ -230,10 +230,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       clock += 3000; await w.svc.pass();
       return w.delivered.filter(([k, t]) => k === SUP && /finished/.test(t)).map(([, t]) => t);
     };
-    const typed = await turnByUser('Use option B, please.\nThanks.', true);
-    eq([typed.length, /finished a turn the user started by typing in it directly, not through you: "Use option B, please\."/.test(typed[0] || ''),
-      /finished its turn/.test(typed[0] || ''), /Its reply began: "B it is\."/.test(typed[0] || '')], [1, true, false, true],
-    'a turn the user typed is told to the lead as the user\'s, with the first line typed and how the reply began, while the conversation asks the user something');
+    eq(await turnByUser('Use option B, please.\nThanks.', true), [], 'a turn the user typed is not told, even while the conversation asks the user something');
     eq(await turnByUser('Thanks, all done.', false), [], 'once it asks nothing, the supervisor whose message started an earlier turn is not told of a turn the user typed');
     w.delivered.length = 0;
     w.add(M, { title: 'Fix the build', activity: 'stopped' });
