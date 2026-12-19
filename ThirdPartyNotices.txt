@@ -147,12 +147,33 @@ filled bookmark, Session history, New session and the rename pencil) and the aut
 drawings of the icon set in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code) version
 2.1.347, copied unchanged (the ring of Automatic written as a path). Copyright Anthropic PBC.
 
-Codex answer arrows
+Codex icons
 
-The up and down arrows that a Codex conversation's Implement this plan? card draws at the end of the answer picked
-(chat/media/codex-timeline.js ANSWER_ARROW_SVG, the down arrow the same drawing turned round) are the
-arrow-up-lg-light-12 icon of webview/assets/async in the Codex extension for VS Code (openai.chatgpt) version
-26.1215.40051, its path copied unchanged. Copyright OpenAI.
+The drawings listed here, which Codex conversations' pages and the chat sidebar's home page show, are icons of the Codex
+extension for VS Code (openai.chatgpt) version 26.1215.40051, their paths copied unchanged from its webview/assets/async
+folder. Each is named by the name the extension's icon set gives it or, where one of the extension's own components
+draws it, by that component's module and the file that holds it. Copyright OpenAI.
+
+- chat/media/codex-chrome.js MODE_MARKS: ask, module ma38 of 464700.d2fd7c3d8f.js; auto-review, module ve0k of
+  113485.1cf6df8956.js; full-access, module SKcY of 390865.f338414a40.js; custom, module Oswc of 388825.566ef30fff.js.
+- chat/media/codex-chrome.js: TICK_MARK, checkmark-lg-light-16; REASONING_TICK, checkmark-md-light-16; LOCAL_MARK,
+  laptop-light-16; BRAIN_MARK, brain-light-16; HAND_MARK, hand-light-16; IDE_MARK, cursor-interactive-light-16;
+  PLAN_MARK, lightbulb-rays-light-16; GOAL_MARK, target-light-16; RETRY_MARK, arrows-clockwise-rotate-lg-light-20;
+  BOLT_MARK, bolt-light-16; BOLT_FILLED, bolt-fill-light-16; ULTRA_MARK, module yD1c of 388825.566ef30fff.js;
+  FAST_PILL_MARK, module Os6E of 388825.566ef30fff.js.
+- chat/media/codex-composer.js DENIED_SVG, terminal-shield-light-16.
+- chat/media/codex-messages.js REMOVE_SVG, xmark-md-light-12.
+- chat/media/codex-messages.css, the mark of a pasted text's card (.att-paste > .codicon-note), module mk5A of
+  330613.a8ae094945.js.
+- chat/media/codex-timeline.js: COPY_SVG, module voGv of 388825.566ef30fff.js; ANCHOR_SVG, hook-light-16;
+  RECOURSE_HAND_SVG, hand-light-16; ANSWER_ARROW_SVG, arrow-up-lg-light-12, which Implement this plan? also draws turned
+  round for its down arrow; RECOURSE_ARROW_SVG, arrow-curved-right-large-typographic-light-20.
+- chat/media/codex-timeline.css, the marks of a turn's changes card: .codicon-diff, square-plus-minus-light-24;
+  .codicon-discard, module giSO of 613960.91c66e2f8f.js; .codicon-sync, module woEq of 388825.566ef30fff.js;
+  .codicon-loading, module wWoP of 388825.566ef30fff.js; .codicon-link-external, module FC4i of 109399.2943b1f2b7.js.
+- chat/media/goal-bar.js MARKS: target, module KhhI of 824438.6a3f7fd183.js; clear, module SIBy of 211172.6511a1003b.js;
+  pause, module Fol5 of 393213.839d8f3248.js; resume, module I6K3 of 393213.839d8f3248.js; edit, module Plpi of
+  388825.566ef30fff.js. SPINNER, module wWoP of 388825.566ef30fff.js; ACHIEVED, checkmark-circle-light-16.
 
 Claude Code link arrow
 

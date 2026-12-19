@@ -174,6 +174,58 @@ test('Implement this plan? marks Yes as the answer picked, as Codex\'s card mark
   assert.doesNotMatch(yesRule, /main-button/, 'no longer a filled button');
 });
 
+/* ThirdPartyNotices.txt's section on the Codex icons the pages draw, from its title to the next section. */
+const codexIcons = () => {
+  const all = read('..', 'ThirdPartyNotices.txt');
+  const at = all.indexOf('Codex icons\n\n');
+  return at < 0 ? '' : all.slice(at, all.indexOf('\n\nClaude Code link arrow', at));
+};
+/* That section as it lists each drawing the pages copy from the Codex extension, word for word. */
+const CODEX_ICONS = [
+  "Codex icons",
+  "",
+  "The drawings listed here, which Codex conversations' pages and the chat sidebar's home page show, are icons of the Codex",
+  "extension for VS Code (openai.chatgpt) version 26.1215.40051, their paths copied unchanged from its webview/assets/async",
+  "folder. Each is named by the name the extension's icon set gives it or, where one of the extension's own components",
+  "draws it, by that component's module and the file that holds it. Copyright OpenAI.",
+  "",
+  "- chat/media/codex-chrome.js MODE_MARKS: ask, module ma38 of 464700.d2fd7c3d8f.js; auto-review, module ve0k of",
+  "  113485.1cf6df8956.js; full-access, module SKcY of 390865.f338414a40.js; custom, module Oswc of 388825.566ef30fff.js.",
+  "- chat/media/codex-chrome.js: TICK_MARK, checkmark-lg-light-16; REASONING_TICK, checkmark-md-light-16; LOCAL_MARK,",
+  "  laptop-light-16; BRAIN_MARK, brain-light-16; HAND_MARK, hand-light-16; IDE_MARK, cursor-interactive-light-16;",
+  "  PLAN_MARK, lightbulb-rays-light-16; GOAL_MARK, target-light-16; RETRY_MARK, arrows-clockwise-rotate-lg-light-20;",
+  "  BOLT_MARK, bolt-light-16; BOLT_FILLED, bolt-fill-light-16; ULTRA_MARK, module yD1c of 388825.566ef30fff.js;",
+  "  FAST_PILL_MARK, module Os6E of 388825.566ef30fff.js.",
+  "- chat/media/codex-composer.js DENIED_SVG, terminal-shield-light-16.",
+  "- chat/media/codex-messages.js REMOVE_SVG, xmark-md-light-12.",
+  "- chat/media/codex-messages.css, the mark of a pasted text's card (.att-paste > .codicon-note), module mk5A of",
+  "  330613.a8ae094945.js.",
+  "- chat/media/codex-timeline.js: COPY_SVG, module voGv of 388825.566ef30fff.js; ANCHOR_SVG, hook-light-16;",
+  "  RECOURSE_HAND_SVG, hand-light-16; ANSWER_ARROW_SVG, arrow-up-lg-light-12, which Implement this plan? also draws turned",
+  "  round for its down arrow; RECOURSE_ARROW_SVG, arrow-curved-right-large-typographic-light-20.",
+  "- chat/media/codex-timeline.css, the marks of a turn's changes card: .codicon-diff, square-plus-minus-light-24;",
+  "  .codicon-discard, module giSO of 613960.91c66e2f8f.js; .codicon-sync, module woEq of 388825.566ef30fff.js;",
+  "  .codicon-loading, module wWoP of 388825.566ef30fff.js; .codicon-link-external, module FC4i of 109399.2943b1f2b7.js.",
+  "- chat/media/goal-bar.js MARKS: target, module KhhI of 824438.6a3f7fd183.js; clear, module SIBy of 211172.6511a1003b.js;",
+  "  pause, module Fol5 of 393213.839d8f3248.js; resume, module I6K3 of 393213.839d8f3248.js; edit, module Plpi of",
+  "  388825.566ef30fff.js. SPINNER, module wWoP of 388825.566ef30fff.js; ACHIEVED, checkmark-circle-light-16.",
+].join('\n');
+
+test('ThirdPartyNotices.txt lists every drawing the Codex pages copy from the Codex extension, and each it names is in the file it names', () => {
+  assert.equal(codexIcons(), CODEX_ICONS, 'the section, word for word');
+  const named = [];
+  for (const line of CODEX_ICONS.split('\n- ').slice(1)) {
+    const file = /^(chat\/media\/[\w.-]+)/.exec(line)[1];
+    const own = read(file.replace(/^chat\//, ''));
+    for (const name of line.match(/\b[A-Z][A-Z_]{3,}\b/g) || []) {
+      named.push(name);
+      assert.match(own, new RegExp(`\\b(?:const ${name} =|${name} = Object\\.freeze)`), `${file} has ${name}`);
+    }
+    for (const sel of line.match(/\.codicon-[\w-]+|\.att-paste/g) || []) assert.ok(own.includes(sel), `${file} has ${sel}`);
+  }
+  assert.equal(named.length, 24, 'the constants named: the mode marks, the 13 marks of codex-chrome.js, 2 of the composer and messages, 5 of the timeline, the goal bar\'s marks, spinner and check');
+});
+
 test('Implement this plan? shows Up and Down at the end of Yes while it is the answer picked, both faint as Yes is the card\'s first answer and its last, as on Codex\'s card; the pointer on the row only lights it', () => {
   const m = implement();
   const arrows = findIn(m.yes, /\bcx-impl-arrows\b/);
@@ -193,8 +245,7 @@ test('Implement this plan? shows Up and Down at the end of Yes while it is the a
   for (const d of [/gap: 2px;/, /margin-left: auto;/, /color: var\(--muted\);/, /visibility: hidden;/]) assert.match(box, d);
   assert.match(rule('.cx-impl-yes.picked .cx-impl-arrows'), /visibility: visible;/);
   assert.match(rule('.cx-impl-arrow svg'), /width: 12px;\n\s*height: 12px;/, 'arrows of 12px, as Codex\'s');
-  assert.match(read('..', 'ThirdPartyNotices.txt'), /Codex answer arrows\n\nThe up and down arrows that a Codex conversation's Implement this plan\? card draws[^]*?arrow-up-lg-light-12 icon of webview\/assets\/async in the Codex extension for VS Code \(openai\.chatgpt\) version\n26\.1215\.40051, its path copied unchanged\. Copyright OpenAI\./,
-    'the notices name the drawing and where it is from');
+  assert.ok(codexIcons().includes('ANSWER_ARROW_SVG, arrow-up-lg-light-12'), 'the notices name the drawing and where it is from');
   assert.match(rule('.cx-impl-down'), /transform: rotate\(180deg\);/);
   assert.match(rule('.cx-impl-arrow.cx-impl-end'), /opacity: 0\.5;/, 'at half strength, as Codex\'s card draws an arrow with no answer past it');
   assert.doesNotMatch(TL_CSS, /\.cx-impl-yes:hover \.cx-impl-arrows/, 'the pointer on a row not picked lights it and shows no arrows, as on Codex\'s card');
