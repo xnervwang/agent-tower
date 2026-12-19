@@ -243,7 +243,8 @@ async function run(t) {
   if (narrow) {
     /* Wide enough that the whole pill no longer fits after the model's name, though it would without its last word: the
        row then takes the step that leaves the word out (composer-fit.js), where it would otherwise give the pill a line
-       of its own. When fitAt's widths could not be read, wide enough that the pill has no room on its line at all. */
+       of its own. If fitAt's widths could not be read, the page is made wide enough that the pill has no room on its
+       line at all. */
     const room = n.composer - (n.pill.right - n.model.left);
     const fitAt = await chat.evaluate(() => {
       const tools = document.getElementById('tools'), s = getComputedStyle(tools), pill = document.getElementById('ctxPill');

@@ -3,14 +3,14 @@
 // All rights reserved.
 
 'use strict';
-/* The figures of the typing-lag window steps (lib/typing-lag.js): what a case's records come to, how a CPU profile is
-   read, and which ceilings a page breaks. */
+/* The arithmetic behind the typing-lag window steps (lib/typing-lag.js): the figures a case's records give, how a CPU
+   profile is read, and when a page goes over a ceiling. */
 const test = require('node:test');
 const assert = require('node:assert');
 const L = require('./lib/typing-lag');
 
-/* Records of `n` keys, each drawn `ms(i)` after its keydown, the parts in a fixed share of it: the input listeners
-   `input` of it, the frame's style and layout half of the frame's work. */
+/* Records of `n` keys, each drawn `ms(i)` after its keydown and split into parts in fixed shares: the input listeners
+   take the share `input`, and style and layout (`raf` to `laid`) take half of the frame's work (`raf` to `done`). */
 function keys(n, ms, input = 0.2) {
   return Array.from({ length: n }, (_, i) => {
     const kd = i * 40, d = ms(i);
@@ -18,14 +18,14 @@ function keys(n, ms, input = 0.2) {
   });
 }
 
-test('stats gives the median, the 95th percentile and the longest of the numbers, leaving out the missing ones', () => {
+test('stats gives the median, the 95th percentile and the maximum, skipping missing numbers', () => {
   assert.deepStrictEqual(L.stats([]), { n: 0, median: null, p95: null, max: null });
   const v = Array.from({ length: 100 }, (_, i) => i + 1);
   assert.deepStrictEqual(L.stats([...v, null, NaN, undefined]), { n: 100, median: 50, p95: 95, max: 100 });
   assert.deepStrictEqual(L.stats([3.14159]), { n: 1, median: 3.1, p95: 3.1, max: 3.1 });
 });
 
-test('a case comes to each key\'s time from keydown to drawn and its parts, and says whether the words reached the box', () => {
+test('a case gives each key\'s time from keydown to drawn, split into parts, and says whether the words reached the box', () => {
   const rec = { keys: keys(120, () => 20), events: [{ name: 'keydown', duration: 24 }, { name: 'keyup', duration: 40 }], frames: [],
     messages: [{ type: 'conversations', ms: 3 }, { type: 'conversations', ms: 5 }, { type: 'planBar', ms: 1 }] };
   const c = L.summarize(rec, { text: `old words\n${L.TYPED} `, typedMs: 6000 });
@@ -43,7 +43,7 @@ test('a case comes to each key\'s time from keydown to drawn and its parts, and 
   assert.strictEqual(L.summarize(null).keys, 0);
 });
 
-test('a profile is read into busy and idle time, and the functions with the most time of their own and with what they called', () => {
+test('a profile is read into busy and idle time, and the functions with the most self time, with their callees', () => {
   const frame = (id, functionName, url = '', lineNumber = 0) => ({ id, callFrame: { functionName, url, lineNumber } });
   const profile = {
     nodes: [
@@ -66,7 +66,7 @@ test('a profile is read into busy and idle time, and the functions with the most
   assert.strictEqual(L.topOf(null), null);
 });
 
-test('a page breaks a ceiling when a short draft is slow, or a long draft or the host\'s posts make it several times slower', () => {
+test('a page goes over a ceiling when a short draft is slow, or a long draft or the host\'s posts make it several times slower', () => {
   const caseOf = (ms, input = 0.02) => L.summarize({ keys: keys(120, () => ms, input) });
   const lim = L.LIMITS;
   assert.deepStrictEqual(L.overLimits({ short: caseOf(12), long: caseOf(20), push: caseOf(30) }), []);
@@ -80,7 +80,7 @@ test('a page breaks a ceiling when a short draft is slow, or a long draft or the
   assert.match(L.overLimits({ short: caseOf(5), long: busy, push: caseOf(5) }).join('\n'), /in the long case the page's input listeners take/);
 });
 
-test('the words typed are letters and spaces only, so that no menu of the box opens, and the long draft is thousands of characters', () => {
+test('the words typed are letters and spaces only, so that no menu of the box opens; the long draft is thousands of characters', () => {
   assert.strictEqual(L.TYPED.length, 120);
   assert.match(L.TYPED, /^[a-z ]+[a-z]$/);
   assert.ok(L.LONG.length > 4000 && L.LONG.split('\n').length > 40);

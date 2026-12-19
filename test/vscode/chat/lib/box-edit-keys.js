@@ -4,26 +4,30 @@
 
 'use strict';
 /*
- * The message box's editing keys, for test/vscode/chat/run.js on the fake backend, on a Claude Code page on the stand-in
- * claude program, a Codex page on the stand-in app-server and an OpenCode page (chat/media/chat.js, the box's keys,
- * putBox, undoPaste). Each key is pressed as a user of the system presses it (keysOf) and the box read back:
+ * The message box's editing keys, for test/vscode/chat/run.js on the fake backend: on a Claude Code page (the stand-in
+ * claude program), a Codex page (the stand-in app-server) and an OpenCode page; the code under test is
+ * chat/media/chat.js (the box's keys, putBox, undoPaste). Each key is pressed with the shortcut the test machine's
+ * system uses (keysOf), and the box is read back:
  *   Select All          every word of the box selected
- *   caret and deletion  a word back and on, the line's start and end, the box's start and end, a word deleted back,
- *                       and on a Mac the line deleted back to its start; each with Shift too, selecting as it goes
- *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (Ctrl+F, P and Y VS Code's webview keeps from every
- *                       page there, as its Find, Print and Redo keys, the panels' too)
- *   Undo and Redo       words typed and undone, then redone, with Ctrl+Y too off a Mac and Cmd+Y on a Codex page on one
+ *   caret and deletion  a word back and forward, the line's start and end, the box's start and end, a word deleted
+ *                       back, and on a Mac the line deleted back to its start; with Shift, a word back and the line's
+ *                       and box's start and end each select as they go
+ *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (VS Code's webview keeps Ctrl+F, P and Y from every page
+ *                       there, in tabs and panels alike, as its Find, Print and Redo keys)
+ *   Undo and Redo       words typed and undone, then redone, also with Ctrl+Y off a Mac, and with Cmd+Y on a Codex
+ *                       page on a Mac
  *   cut, copy, paste    a selection cut and pasted at the start, then copied and pasted at the end
- *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
- *                       caret after it, and Undo again taking back words typed
- *   a long paste, undone  on the Claude Code page, a paste longer than a message takes goes in as a Pasted text card
- *                       in place of the selection; Undo takes the card off, the box's words left, and Undo again brings
- *                       the selection back (the OpenCode page's paste is the same code, and the fake model's limit of
- *                       a message is below the length a paste needs to become a card)
+ *   a pick, undone      "@READ" typed, README.md taken from the @ list with Enter, and Undo bringing back "@READ" with
+ *                       the caret after it, and Undo again taking back words typed
+ *   a long paste, undone  on the Claude Code page, a paste longer than a message can hold goes in as a Pasted text card
+ *                       in place of the selection; Undo takes the card off and leaves the box's words, and Undo again
+ *                       brings the selection back (the OpenCode page's paste is the same code, and the fake model's
+ *                       message limit is shorter than a paste must be to become a card)
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
- * leaves them to the window, where Playwright's own Meta keys would have it select, undo or paste by itself and hide
- * a box that left the key to no one. The channel settings are put back as they were.
+ * leaves them to the window, where Playwright's own Meta keys would have the browser select, undo or paste by itself
+ * and hide a box that leaves the key unhandled. Afterwards the step puts back agentTower.chat.codex.channels, which it
+ * points at the stand-in app-server for the Codex page.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
@@ -62,15 +66,15 @@ const KEYS = keysOf(process.platform);
 const WORD_ON = process.platform === 'win32' ? 6 : 5;
 
 const TEXT = 'alpha beta\ngamma delta';
-/* What a paste longer than a message can hold: as the Claude Code panel takes it, a Pasted text card. */
-const LONG = Array.from({ length: 1200 }, (_, i) => `line ${i} of the long paste, to go in as a card`).join('\n');
+/* Long enough to go in as a Pasted text card. */
+const LONG = Array.from({ length: 1200 }, (_, i) => `line ${i} of a long paste`).join('\n');
 
 /* CDP's bits for the modifiers of a key combination such as "Meta+Shift+z". */
 function modifiersOf(parts) {
   return (parts.includes('Alt') ? 1 : 0) | (parts.includes('Control') ? 2 : 0) | (parts.includes('Meta') ? 4 : 0) | (parts.includes('Shift') ? 8 : 0);
 }
-/* Presses `combo` ("Meta+z", a letter last) as macOS's window gives it to a webview: the key with its modifiers and no
-   editing command for the page's browser to carry out, so that what it does is the page's and VS Code's. */
+/* Presses `combo` ("Meta+z", a letter last) the way macOS's window passes it to a webview: the key and its modifiers,
+   with no editing command attached. */
 async function pressRaw(cdp, combo) {
   const parts = combo.split('+');
   const letter = parts.pop();
@@ -93,8 +97,8 @@ async function pressRaw(cdp, combo) {
   }
 }
 
-/* In the page: the box's words and selection, whether it has the focus, the open list's kind and how many of its rows
-   there are, and the Pasted text cards over it. */
+/* In the page: reads the box's words and selection, whether it has the focus, which list is open and how many rows it
+   has, and the Pasted text cards over it. */
 function boxNow() {
   const i = document.getElementById('input');
   const m = document.getElementById('menu');
@@ -102,7 +106,7 @@ function boxNow() {
     menu: m && !m.hidden ? m.dataset.kind || '' : '', rows: m && !m.hidden ? m.querySelectorAll('.menu-item').length : 0,
     cards: document.querySelectorAll('#attachments .att-pasted').length };
 }
-/* In the page: `words` in the box with the selection from `start` to `end`, as typed there. */
+/* In the page: puts `words` in the box, with the input event typing fires, and selects from `start` to `end`. */
 function putIn([words, start, end]) {
   const i = document.getElementById('input');
   i.focus();
@@ -119,8 +123,8 @@ async function run(t) {
   const cdp = KEYS.mac ? await page.context().newCDPSession(page) : null;
   const press = async (combo) => { if (cdp && KEYS.raw.includes(combo)) await pressRaw(cdp, combo); else await page.keyboard.press(combo); };
   const read = (f) => f.evaluate(boxNow).catch((e) => ({ error: e.message }));
-  /* Reads the box of page `f` until `want` holds of it, within `ms`: VS Code does its part of a key a moment after the
-     key. The last reading, and whether it held. */
+  /* Reads the box of page `f` until `want` is true of the reading or `ms` pass, since VS Code handles its side of a
+     key a moment after the key. Returns the last reading and whether `want` was met. */
   const settle = async (f, want, ms = 3000) => {
     let last = null;
     const got = await until(async () => { last = await read(f); return want(last) ? last : null; }, ms, 50);
@@ -129,7 +133,7 @@ async function run(t) {
   const at = (start, end = start) => (r) => r.start === start && r.end === end;
   const holds = (value, start, end = start) => (r) => r.value === value && r.start === start && r.end === end;
 
-  /* The box of page `f`, on agent `name`'s page: every key in turn. */
+  /* Presses every key in turn in the box of page `f`, agent `name`'s page. */
   const keys = async (f, name, { codex = false, pastes = false } = {}) => {
     const set = async (words, start, end = start) => { await f.evaluate(putIn, [words, start, end]); await sleep(60); };
     const expect = async (what, key, want, ms) => {
@@ -150,9 +154,9 @@ async function run(t) {
     await set(TEXT, 10);
     await expect('a word back puts the caret at the start of the word', KEYS.wordBack, at(6));
     await set(TEXT, 0);
-    await expect('a word on puts the caret past the word', KEYS.wordOn, at(WORD_ON));
+    await expect('a word forward puts the caret past the word', KEYS.wordOn, at(WORD_ON));
     await set(TEXT, 10);
-    await expect('deleting a word back takes the word before the caret', KEYS.deleteWord, holds(TEXT.replace('beta', ''), 6));
+    await expect('deleting a word back removes the word before the caret', KEYS.deleteWord, holds(TEXT.replace('beta', ''), 6));
     await set(TEXT, 8);
     await expect('the line\'s start', KEYS.lineStart, at(0));
     await set(TEXT, 8);
@@ -169,13 +173,13 @@ async function run(t) {
     await set(TEXT, 10);
     await expect('a word back with Shift selects the word', `Shift+${KEYS.wordBack}`, at(6, 10));
     await set(TEXT, 10);
-    await expect('the line\'s start with Shift selects to it', `Shift+${KEYS.lineStart}`, at(0, 10));
+    await expect('Shift and the line-start key select back to the line\'s start', `Shift+${KEYS.lineStart}`, at(0, 10));
     await set(TEXT, 0);
-    await expect('the line\'s end with Shift selects to it', `Shift+${KEYS.lineEnd}`, at(0, 10));
+    await expect('Shift and the line-end key select on to the line\'s end', `Shift+${KEYS.lineEnd}`, at(0, 10));
     await set(TEXT, 3);
-    await expect('the box\'s end with Shift selects to it', `Shift+${KEYS.boxEnd}`, at(3, TEXT.length));
+    await expect('Shift and the box-end key select on to the end of the box', `Shift+${KEYS.boxEnd}`, at(3, TEXT.length));
     await set(TEXT, 15);
-    await expect('the box\'s start with Shift selects to it', `Shift+${KEYS.boxStart}`, at(0, 15));
+    await expect('Shift and the box-start key select back to the start of the box', `Shift+${KEYS.boxStart}`, at(0, 15));
 
     /* The Emacs keys a Mac's text boxes have. */
     if (KEYS.mac) {
@@ -218,7 +222,7 @@ async function run(t) {
     await set('betaalpha ', 10);
     await expect('and paste puts the copy at the caret', KEYS.paste, holds('betaalpha alpha', 15));
 
-    /* A pick from the list of files, undone. */
+    /* Pick a file from the @ list, then undo the pick. */
     await set('', 0);
     await page.keyboard.type('@READ', { delay: 10 });
     const list = await settle(f, (r) => r.menu === 'at' && r.rows > 0, 8000);
@@ -226,18 +230,18 @@ async function run(t) {
       await page.keyboard.press('Enter');
       const pick = await settle(f, (r) => r.value !== '@READ' && /README\.md/.test(r.value || '') && !r.menu, 3000);
       check(pick.held, `${name}: Enter puts the file in the box`, pick.r);
-      await expect('Undo takes the pick back, the caret after the words typed before it', KEYS.undo, holds('@READ', 5));
+      await expect('Undo takes the pick back and leaves the caret after the words typed before it', KEYS.undo, holds('@READ', 5));
       await press('Escape');
-      /* How much of the words typed one Undo takes back is the browser's: the list opening can end one run of typing. */
+      /* The browser decides how much typing one Undo takes back, and opening the list can end a run of typing. */
       await expect('and Undo again takes back words typed before it', KEYS.undo, (r) => r.value.length < 5 && '@READ'.startsWith(r.value));
     }
     await press('Escape');
 
-    /* A long paste, undone. */
+    /* Paste a long text, then undo the paste. */
     if (pastes) {
       await set('alpha beta', 6, 10);
       await call('await vscode.env.clipboard.writeText(arg); return true;', LONG);
-      await expect('a paste longer than a message takes goes in as a Pasted text card in place of the selection', KEYS.paste,
+      await expect('a paste longer than a message can hold goes in as a Pasted text card in place of the selection', KEYS.paste,
         (r) => r.cards === 1 && r.value === 'alpha ', 5000);
       await expect('Undo takes the card off and leaves the words', KEYS.undo, (r) => r.cards === 0 && r.value === 'alpha ');
       await expect('and Undo again brings back the selection the paste replaced', KEYS.undo, (r) => r.cards === 0 && r.value === 'alpha beta');

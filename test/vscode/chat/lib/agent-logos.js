@@ -63,8 +63,8 @@ const LOOK_THEMES = [
 /* The width of the Claude Code panel's page its empty page was measured at, and how far off this one's may land. */
 const LOOK_WIDTH = 393;
 const LOOK_SLACK = 4;
-/* The pages that keep no room for the rail beside the log: the media query claude-row-look.css lays a Claude Code or
-   OpenCode page out by (chat/media/rail-peek.js RAIL_NARROW), which the page at LOOK_WIDTH matches. */
+/* The media query under which claude-row-look.css keeps no room for the rail beside a Claude Code or OpenCode page's
+   log (400px wide or narrower, chat/media/rail-peek.js RAIL_NARROW); a page LOOK_WIDTH pixels wide matches it. */
 const { RAIL_NARROW } = require(path.join(CHAT_ROOT, 'media', 'rail-peek.js'));
 const AGENTS = ['claude', 'codex', 'opencode'];
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
@@ -805,8 +805,8 @@ async function run(t) {
         if (th === LOOK_THEMES[0]) {
           /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
              OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             off, on those two pages its glyph at 0.6 opacity and the button itself, with its focus ring, at full
-             opacity like the About button beside it. */
+             when off, has its glyph at 0.6 opacity on those two pages and the button itself, with its focus ring, at
+             full opacity like the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
           if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s context ring shows no usage', foot);
           else {
@@ -972,11 +972,11 @@ async function run(t) {
           check(!!v && !!v.user && !!v.composer && pad(v.logPad) && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headWords === null || at(v.headWords, side))
             && at(v.composer.left, side) && at(vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
-          /* The rows end at the panel's margin from the right, the scrollbar counted in it, on a Claude Code or
-             OpenCode page as narrow as this one, which keeps no room for the rail (RAIL_NARROW): the rail stands over
-             the rows' right end while it is in use, as the panel's column has its 16px margin there. On a wider one
-             they end no nearer the rail than its 35px beside the scrollbar. A Codex page's log keeps the 44px its rail
-             takes beside the scrollbar (codex-chrome.css --cx-rail-room) and the scrollbar at its right. */
+          /* Where the rows end on the right. A Claude Code or OpenCode page this narrow keeps no room for the rail
+             (RAIL_NARROW): the rows end at the 16px margin the Claude Code panel's column has there, the scrollbar
+             inside it, and the rail stands over their right end while it is in use. On a wider page they end 35px
+             plus the scrollbar's width from the right, the rail's room. A Codex page's log keeps 44px for its rail
+             beside the scrollbar (codex-chrome.css --cx-rail-room). */
           const roomless = agent !== 'codex' && !!v && v.narrow;
           const right = agent === 'codex' ? 44 + (v ? v.sb : 0) : roomless ? side : Math.max(side, 35 + (v ? v.sb : 0));
           if (agent !== 'codex') {
