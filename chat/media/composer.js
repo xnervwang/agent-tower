@@ -1321,12 +1321,15 @@
      that has words, a link in it by its words as the Bookmarks panel's rows have it (media/bookmarks-panel.js).
      With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
-     after it, or '' when there is none yet. */
+     after it, or '' when there is none yet. With `opts.own` (a Claude Code page) a message is a row only when the user
+     typed it: not one a supervisor passed on (`supervisor`), one with a `sender` (another conversation's, a subagent's,
+     a `claude --bg` session's, a hand-off), a scheduled prompt (`wakeup`) or one marked `synthetic`. */
   const MARK_LINKS = /(`[^`]*`)|!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)|<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*|[^<>\s@]+@[^<>\s@]+)>/g;
   const markLinks = (line) => line.replace(MARK_LINKS, (all, code, words, address) => (code !== undefined ? code : words !== undefined ? words : address));
   function outlineRows(items, bookmarks, opts = {}) {
     const marks = bookmarks instanceof Set ? bookmarks : new Set(Array.isArray(bookmarks) ? bookmarks : []);
     const rules = !!(opts && opts.rules);
+    const own = !!(opts && opts.own);
     const clock = opts && typeof opts.clock === 'function' ? opts.clock : null;
     const out = [];
     let open = [];
@@ -1334,6 +1337,7 @@
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true) continue;
       if (it.kind === 'user') {
+        if (own && (it.supervisor || it.sender || it.wakeup || it.synthetic)) continue;
         n += 1;
         for (const r of open) r.target = it.id;
         open = [];

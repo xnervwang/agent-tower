@@ -5864,6 +5864,10 @@ async function main() {
        event, drawn again from the transcript in a dark and a light theme, on the stand-in claude program
        (lib/claude-wake-line.js). */
     if (!real && step('claude-wake-line')) await require('./lib/claude-wake-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The list of your messages on a Claude Code page, which holds only the messages typed while the conversation runs
+       and once it is drawn again from its transcript, and the line of a scheduled prompt fired without its words, on
+       the stand-in claude program (lib/claude-own-outline.js). */
+    if (!real && step('claude-own-outline')) await require('./lib/claude-own-outline').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
        conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
     /* The colours of other conversations' senders' marks, in turn from a fixed palette, kept after reloads, in a dark and
