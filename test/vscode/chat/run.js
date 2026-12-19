@@ -5524,6 +5524,10 @@ async function main() {
        subagent failed, Declined alone on the declined call's row, while the conversation runs and once its tab is
        opened again from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
     if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A subagent's requests turned down on the page, No on one card and Esc on the next, answered as Claude Code's panel
+       answers a subagent's: denied in the program's words for a subagent's refused call and not interrupting, so the
+       subagent goes on and the turn ends with no Interrupted row, on the stand-in claude program (lib/claude-sub-deny.js). */
+    if (!real && step('claude-sub-deny')) await require('./lib/claude-sub-deny').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* How a Claude Code page ends the row of a call the user's answer did not end and what its box says, as the panel
        words them by what the program says of the call (Stopped, Killed · exit 137, Tests failed, No matches found, Not
        run, Blocked with the refuser's sentence), while the conversation runs and once its tab is opened again from the
