@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A release of Agent Tower whose conversation host has work going when a later build of the same version is installed
- * over it, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the stand-in
+ * A release of Agent Tower whose conversation host has work going when a later build, of the same version or a later
+ * one, is installed over it, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the stand-in
  * Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
  * (oldPackage()): in its host a Claude Code conversation runs a command that does not end yet, another waits for a
  * permission, a third is idle, an OpenCode conversation waits for a permission, and an OpenCode and a Codex one are idle.
@@ -100,7 +100,21 @@ async function run(t) {
   const codexLog = path.join(t.root, 'host-mix-codex.jsonl');
   const w = await t.second({ 'agentTower.chat.runInBackground': true,
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, 'hm', { vsix: older });
-  const installed = () => fs.readdirSync(exts).filter((n) => /^xnervwang\.agent-tower-/.test(n)).map((n) => path.join(exts, n))[0] || '';
+  /* The folder of the Agent Tower VS Code has installed now: the one its extensions.json names. When the released
+     package is of another version than the package under test, both folders are there until VS Code clears the one it
+     lists in .obsolete; without extensions.json, the newest folder that list leaves. */
+  const installed = () => {
+    try {
+      const list = JSON.parse(fs.readFileSync(path.join(exts, 'extensions.json'), 'utf8'));
+      const e = (Array.isArray(list) ? list : []).find((x) => x && x.identifier && String(x.identifier.id).toLowerCase() === 'xnervwang.agent-tower');
+      const rel = e && (e.relativeLocation || (e.location && path.basename(e.location.path || e.location.fsPath || '')));
+      if (rel && fs.existsSync(path.join(exts, rel))) return path.join(exts, rel);
+    } catch (_) { /* no list yet: by the folders */ }
+    let gone = {};
+    try { gone = JSON.parse(fs.readFileSync(path.join(exts, '.obsolete'), 'utf8')) || {}; } catch (_) { gone = {}; }
+    return fs.readdirSync(exts).filter((n) => /^xnervwang\.agent-tower-/.test(n) && !gone[n]).map((n) => path.join(exts, n))
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || '';
+  };
   const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
