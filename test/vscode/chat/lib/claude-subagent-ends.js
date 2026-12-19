@@ -27,9 +27,9 @@ const LINT = SUBROWS.lint.description;
 const REBUILD = SUBROWS.rebuild.description;
 const AWAY = SUBROWS.agents[1].description;
 
-/* What the page shows of the turn's subagents `titles`: each Agent call's row and whether it is open with a box of its
-   subagent, the steps of the subagents' commands, the lines of task ends, whether the log shows `report`, Focus view's
-   last run line and the log's words. */
+/* What the page shows of the turn's subagents `titles`: each Agent call's row and whether it is open on its subagent's
+   box; the subagents' command steps; any task-end lines; whether the log shows `report`; Focus view's last run line;
+   and the log's text. */
 function readEnds({ titles, report }) {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const shown = (n) => !!n && !n.hidden && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;

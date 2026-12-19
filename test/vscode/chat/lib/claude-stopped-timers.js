@@ -21,11 +21,11 @@
  * session to here on that next message goes on in a copy, whose map has the first session-only prompt only: as with a
  * copy Claude Code's panel writes, its next claude takes up what was scheduled before the message, less what was
  * deleted after it. Until then the stand-in's answer to initialize lists no prompts, as an older Claude Code's does,
- * and each claude's are read from the transcript. The copy's claude then exits, and the next one lists in its answer to
- * initialize a prompt that is not in the transcript, and leaves out the one that is (the stand-in's
- * CLAUDE_STAND_IN_CRON_LIST): the copy's map has the listed one, to be delivered, and not the other, and when a turn of
- * that claude schedules one more prompt, the map adds it. The settings go back as they were and the window reloads with
- * the host off.
+ * so each claude's prompts come from the transcript. The copy's claude then exits, and the next one lists in its answer
+ * to initialize a prompt that is not in the transcript, and leaves out the one that is (the stand-in's
+ * CLAUDE_STAND_IN_CRON_LIST): the copy's map has the listed prompt, to be delivered, and not the transcript's, and when
+ * a turn of that claude schedules one more prompt, the map adds it. The settings go back as they were and the window
+ * reloads with the host off.
  */
 const fs = require('fs');
 const path = require('path');
