@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for a Claude Code page's command menu once words are typed, listed as Claude Code's panel lists it in its new
- * look (media/composer.js claudeWords, media/slash-match.js claudeMenuRegrouped). Rows are matched within the sections
+ * Tests for a Claude Code page's command menu with words typed, as Claude Code's panel lists it in its new look
+ * (media/composer.js claudeWords, media/slash-match.js claudeMenuRegrouped). Rows are matched within the sections
  * and under the names and ids the panel registers them with, then shown in the new look's sections, ordered by where
  * each section's first match falls. /login and /logout appear beside Switch account and Sign out, and /plugin under
  * Slash commands. Where the organization refuses feedback, /feedback and /bug stay and Report a problem goes. Switch
@@ -58,13 +58,13 @@ function menu(q, own = OWN, agent = [], how = HOW) {
   return out.map(([s, l]) => `${s}: ${l.join(', ')}`);
 }
 
-test('with words, the sections come in the order Claude Code\'s panel lists them, each with its rows in the panel\'s order', () => {
+test('with words typed, the sections and their rows come in the order Claude Code\'s panel lists them', () => {
   assert.deepEqual(menu('re'), ['Session: Rewind, Resume session, Bookmarks', 'Context: Mention file from this project', 'Slash Commands: /rename, /context, /copy, /bug, /feedback',
     'Customize: Output styles, MCP servers, Sandbox, Memory'], 'Context before Slash commands: the panel searches Session\'s rows in its Context section');
   assert.deepEqual(menu('th'), ['Model: Thinking, Switch model', 'Context: Mention file from this project', 'Session: Export session',
     'Slash Commands: /rename, /info, /archive, /copy, /fork, /tasks, /bug, /feedback, /plan, /btw', 'Account: Switch account, /login, Sign out, /logout', 'Customize: Open Claude in Terminal']);
   assert.deepEqual(menu('ta'), ['Slash Commands: /tasks, /plugin', 'Support: Status, View help docs', 'Customize: Plugins, Open Claude in Terminal', 'Context: Attach file',
-    'Session: Clear session, New session'], 'Support and Customize before Context: the panel matches Status within Customize, and Plugins by its registered name, Manage plugins');
+    'Session: Clear session, New session'], 'Support and Customize before Context: the panel matches Status within Customize');
   assert.deepEqual(menu('pl'), ['Slash Commands: /plan, /plugin', 'Customize: Plugins', 'Context: Attach file', 'Session: Export session'],
     'Plugins matches by its registered name, Manage plugins, not as a name starting with "pl"');
   assert.deepEqual(menu('acc'), ['Account: Account and usage, Switch account', 'Support: Status']);

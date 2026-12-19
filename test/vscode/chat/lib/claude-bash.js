@@ -133,8 +133,8 @@ async function run(t) {
     await shot('cb1-claude-tool-rows', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
       expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it, and below it, after a gap, a grey dot on the same line down the left side with the subagent's words "${TURN.agent.reply}" in the text's colour, the line running from the Agent row's dot to that grey dot; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
 
-    // CB5. A subagent's calls under its Agent row get the headings Claude Code's panel gives them: PowerShell its own
-    // name and its description, TodoWrite "Update todos", an MCP tool its server and then its words.
+    // CB5. A subagent's calls under its Agent row get the headings Claude Code's panel gives them: PowerShell by its
+    // own name and its description, TodoWrite "Update todos", an MCP tool by its server and then its words.
     const before = seen.rows.length;
     await f.fill('#input', `[turn:claude-agent-step-names] ${NAMES_ASK}`);
     await f.press('#input', 'Enter');

@@ -24,12 +24,12 @@
  *   the arrow's screenshot   claude-answer-arrow cuts the strip out of a screenshot of the whole window, using the
  *                            strip's box read just before and just after it and only when the two readings agree; a
  *                            screenshot of the strip alone came out 2 pixels off its box on Windows
- *   the long open's limit    claude-long-open gives Windows, whose test machine opens the conversation more slowly, a
+ *   the open-time limit      claude-long-open gives Windows, whose test machine opens the conversation more slowly, a
  *                            time limit of its own, in the same proportion to that machine's usual time as Linux's
  *                            limit is to Linux's, and checks the fastest of three conversations each opened for the
  *                            first time, so that one-time work in the window is not counted against the open
- *   reading the tab          claude-official-glyphs reads the tab while the window has the focus, bringing the window
- *                            to the front again whenever another program's window has taken the focus
+ *   reading the tab          claude-official-glyphs reads the tab only while the window has the focus, bringing the
+ *                            window to the front again whenever it loses it
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -132,7 +132,7 @@ test("the arrow's strip is cut out of a screenshot of the whole window, using a 
   const moved = { x: 10, y: 10, width: 5, height: 4 };
   const later = await AA.stripPicture(page, fakeStrip([box, moved, moved, moved]));
   assert.deepEqual([shots, later.boxes.length, later.img && later.img.data.readUInt32BE((1 * 5 + 2) * 4) >>> 8], [2, 2, 0],
-    'when the box moves during the screenshot, the box and the screenshot are taken again until two box readings agree');
+    'a box that moves gets a new screenshot until two readings agree');
   const never = await AA.stripPicture(page, { scrollIntoViewIfNeeded: async () => {}, boundingBox: (() => { let y = 0; return async () => ({ x: 10, y: y++, width: 5, height: 4 }); })() }, 3);
   assert.deepEqual([never.img, never.boxes.length], [null, 3], 'a box that never settles gives no cut-out');
   const src = fs.readFileSync(path.join(LIB, 'claude-answer-arrow.js'), 'utf8');
@@ -145,7 +145,7 @@ test("the long conversation's open limit is 2.5 s on Windows and 2 s elsewhere, 
   assert.deepEqual([LO.openMs('win32'), LO.openMs('linux'), LO.openMs('darwin')], [2500, 2000, 2000]);
   assert.equal(LO.OPEN_MS, LO.openMs(process.platform));
   const src = fs.readFileSync(path.join(LIB, 'claude-long-open.js'), 'utf8');
-  assert.equal(new Set(LO.IDS).size, 3, 'three separate conversations, so that no open reuses what an earlier open left behind');
+  assert.equal(new Set(LO.IDS).size, 3, 'three separate conversations');
   assert.match(src, /const files = IDS\.map\(\(id\) => data\.write\(home, folder, id, data\.long\(id, folder, /, 'each with a transcript of its own');
   assert.match(src, /observed\.best = shown\.length === IDS\.length \? Math\.min\(\.\.\.shown\) : -1;/, 'the fastest is checked, and only after all three have shown');
   assert.match(src, /check\(observed\.best >= 0 && observed\.best <= OPEN_MS, /);
@@ -161,7 +161,7 @@ test('the stopped tab is read only while the window has the focus, and the windo
   assert.deepEqual([got.value, got.fronted.length, raised, reads], ['plain', 2, 2, 2]);
   const none = await readFocused(page, null, async () => false, async () => 'plain', 30, 5);
   assert.equal(none.value, null, 'without the focus the tab is not read at all');
-  assert.ok(none.fronted.length >= 2, 'and the window is brought to the front each time');
+  assert.ok(none.fronted.length >= 2);
   const src = fs.readFileSync(path.join(LIB, 'claude-official-glyphs.js'), 'utf8');
   assert.match(src, /const read = await readFocused\(page, proc, isFocused, /);
 });

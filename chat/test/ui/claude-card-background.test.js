@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * Tests for Run in background on a call's card, placed where the Claude Code panel's new look puts it: a text button at
- * the right end of a command's head, and a framed button at the right of a line under the head for any other call (a
+ * Tests for Run in background on a call's card, where the Claude Code panel's new look draws it: a text button at the
+ * right end of a command's head, and a framed button at the right of a line under the head for any other call (a
  * subagent's). The button asks with `from: 'card'`, the host answers each call with the engine's outcome
- * (src/ui/chat-panel.js), and when a call did not move the card gives the reason, below the command for a command and
- * above the button for any other call, in the words Focus view shows above its own button (media/focus-view.js
- * NOT_MOVED). The button stays only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
+ * (src/ui/chat-panel.js), and when a call did not move the card gives the reason in the words Focus view shows above
+ * its own button (media/focus-view.js NOT_MOVED). The button stays only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
  * no answer of its own shows no button (media/chat.js paintCardBg, media/focus-view.js rows). A button that goes while
  * it holds the keyboard's focus hands it to its card's head or its Focus view row, as the panel moves it on once its
  * button goes (media/focus-view.js handFocus). The ids are made up.

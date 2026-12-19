@@ -12,10 +12,10 @@
  *
  * A denial that asks to interrupt stops the whole turn the way the program does: the call's result is DECLINE, the
  * Agent call's result is INTERRUPT, INTERRUPT follows again as a message, and the turn's result has the terminal reason
- * aborted_tools. Any other denial lets the turn continue, again as the program does: the subagent gets the denial's
- * words as the call's result, marked user-rejected and refused (tool_result_meta), says it will try another way
- * (RUN.after), and once both requests are turned down hands back its report (RUN.report); the turn then ends with
- * RUN.closing. An allow is treated as a call that ran. The ids and words are made up.
+ * aborted_tools. Any other denial lets the turn continue: the subagent gets the denial's words as the call's result,
+ * marked user-rejected and refused (tool_result_meta), says it will try another way (RUN.after), and once both
+ * requests are turned down hands back its report (RUN.report); the turn then ends with RUN.closing. An allow is
+ * treated as a call that ran. The ids and words are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,8 +31,6 @@ const RUN = Object.freeze({
   report: 'Left the build folder and the setting as they were.',
   closing: 'The helper left the build folder and the setting as they were.',
 });
-/* DECLINE is the program's result for a call the user turned down; INTERRUPT is the line it adds when the user's
-   answer stopped the turn. */
 const DECLINE = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const INTERRUPT = '[Request interrupted by user for tool use]';
 

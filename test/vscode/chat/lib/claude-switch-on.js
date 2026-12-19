@@ -14,8 +14,8 @@
  *   high contrast    the theme's colour for an active option
  *   Ultracode's      the theme's purple chart colour
  *
- * Thinking's switch in the command menu, and the model menu's effort slider's fill, are that fill; Ultracode's switch
- * in both menus is Ultracode's colour. The model menu has no Thinking switch, matching the Claude Code panel's, even
+ * Thinking's switch in the command menu and the model menu's effort slider both use that fill; Ultracode's switch in
+ * both menus is Ultracode's colour. The model menu has no Thinking switch, matching the Claude Code panel's, even
  * though the program's models say thinking can be turned off. The theme and the channel setting are put back as they
  * were.
  */
@@ -115,8 +115,7 @@ async function run(t) {
     for (const [name, idOf, kind] of THEMES) {
       if (!check(!!await themed(idOf, kind), `(${name}) the page takes ${idOf}`, await f.evaluate(() => [document.body.className, document.body.dataset.vscodeThemeId]))) continue;
 
-      // SO1. The model menu: the effort slider has an on switch's fill, Ultracode's on switch has Ultracode's colour,
-      // and there is no Thinking switch.
+      // SO1. The model menu.
       const x = await modelOpen(name);
       if (check(!!x, `(${name}) the model button opens the popup with Ultracode's switch, on`, x || await f.evaluate(readOn, ['model', formulas(name)]))) {
         const s = x.switches;
@@ -134,8 +133,7 @@ async function run(t) {
       }
       check(await shut('model'), `(${name}) Escape closes the popup`);
 
-      // SO2. The command menu: Thinking's on switch has the effort slider's fill, and Ultracode's matches the model
-      // menu.
+      // SO2. The command menu.
       const th = await slashOn(name, '/thinking', 'Thinking');
       if (check(!!th, `(${name}) typing /thinking shows Thinking in the command menu with its switch`, th || await f.evaluate(readOn, ['slash', formulas(name)]))) {
         const s = th.switches.Thinking;

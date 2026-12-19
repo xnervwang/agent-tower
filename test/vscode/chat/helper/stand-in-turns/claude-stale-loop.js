@@ -8,8 +8,8 @@
  * messages sent while another process added to the conversation's transcript (lib/claude-stale-send.js): the model
  * schedules a recurring prompt kept only by its session, as a supervisor's /loop does, and ends its turn, so that the
  * program's pending list is never empty. The result is what Claude Code 2.1.351 gives CronCreate. With `bg=yes` in the
- * words it also starts a command in the background (a Bash call with run_in_background, which the program lists among
- * its background tasks), which runs until the program exits.
+ * words it also starts a background Bash command (run_in_background), which the program lists among its background
+ * tasks and which runs until the program exits.
  *
  * With `open=<file> turn=<file> release=<file>` in the words, the program later starts a turn of its own for a message
  * another conversation sent straight to its inbox. When the first file appears it reports that it started on that

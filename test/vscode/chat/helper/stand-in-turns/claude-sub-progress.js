@@ -5,9 +5,8 @@
 'use strict';
 /*
  * The turn `[turn:claude-sub-progress]` of the stand-in claude program: the model starts a subagent in the foreground,
- * which makes the calls in CALLS, each answered at once, then hands back, and the turn ends. For
- * claude-stand-in-progress.test.js, which reads the task_progress message the stand-in sends before each of the
- * subagent's calls, as the program does.
+ * which makes the calls in CALLS and hands back. For claude-stand-in-progress.test.js, which reads the task_progress
+ * message the stand-in sends before each of the subagent's calls, as the program does.
  */
 const path = require('path');
 

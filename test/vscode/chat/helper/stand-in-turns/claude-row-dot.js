@@ -5,10 +5,9 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-dot]`, for the window test of the
    dots of a Claude Code page's call rows (lib/claude-row-dot.js). The model runs six commands, each followed by its
-   result as the program gives it: one that prints nothing; one that fails; one the user declined, whose entry records
-   the refusing decision, so the call never ran; one the user stopped while it ran; one refused with no word on whether
-   it ran, which no answer on the page refused; and one whose only result is the program's stop line, with no reason
-   given. It then starts a last command whose result has not come when the turn ends. No words come before the calls,
+   result as the program gives it: one that prints nothing; one that fails; one the user declined; one the user stopped
+   while it ran; one refused with no word on whether it ran, which no answer on the page refused; and one whose only
+   result is the program's stop line, with no reason given. It then starts a last command whose result has not come when the turn ends. No words come before the calls,
    so that the turn's rows fit in the window's log without scrolling. */
 
 const ROWS = Object.freeze({

@@ -91,13 +91,13 @@ async function run(t) {
           `${name}: ${what}'s ring is the dot's own 7px circle, where the other rows' dots are`, { dot: d, at });
       }
       for (const [r, fill, what] of [[silent, got.ink.ok, 'the command that went through'], [row(ROWS.failed.description), got.ink.fail, 'the command that failed'],
-        [row(ROWS.interrupted.description), got.ink.fail, 'the command whose result is only the line for a stop']]) {
+        [row(ROWS.interrupted.description), got.ink.fail, 'the command whose only result is the stop line']]) {
         const d = r && r.dot;
         check(!!d && d.bg === fill && d.sides.every((s) => s.width === 0), `${name}: ${what} keeps its filled dot, ${fill === got.ink.ok ? 'green' : 'red'}, with no ring`,
           { dot: d, fill });
       }
       const stopLine = row(ROWS.interrupted.description);
-      check(!!stopLine && stopLine.words === '', `${name}: the command whose result is only the line for a stop says nothing at its end`, stopLine && { words: stopLine.words, classes: stopLine.classes });
+      check(!!stopLine && stopLine.words === '', `${name}: the command whose only result is the stop line shows no word at its end`, stopLine && { words: stopLine.words, classes: stopLine.classes });
 
       const hc = tag.startsWith('high-contrast');
       const opts = { features: ['claude-row-dot'], part: common.EDITOR,

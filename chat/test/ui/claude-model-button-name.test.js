@@ -4,13 +4,10 @@
 
 'use strict';
 /*
- * How a Claude Code page names the model on its model button, in the button's tooltip and on the Agent map's card,
- * matching the Claude Code panel's button, tooltip and card (media/claude-model-name.js buttonName and cardName,
- * composer.js modelPillTip, chat.js paintModelBtn and mapModelName). A row whose model has no known family is named by
- * the row's name ("Default" for the stand-in program's Default and for a gateway's). A model with no row in the list is
- * named from its id, with "(1M)" and "Fast" where the id has them, else "Other model". A Bedrock profile's ARN is named
- * by the profile's id, with the whole ARN in the tooltip. An empty list gives "Model". The page's code is taken from
- * chat.js as it is and run on lists shaped as the chat panel sends them. The ids are made up.
+ * How a Claude Code page names the model on its model button, in the button's tooltip and on the Agent map's card, as
+ * the Claude Code panel does (media/claude-model-name.js buttonName and cardName, composer.js modelPillTip, chat.js
+ * paintModelBtn and mapModelName). The page's code is taken from chat.js as it is and run on lists shaped as the chat
+ * panel sends them. The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -71,7 +68,7 @@ test('a Default that resolves to a model of no known family is named "Default", 
   const gateway = [row('default', 'Default', 'corp-gateway/large'), row('opus', 'Opus', 'opus-gateway-large', 'Opus 4.8 \u00b7 Most capable for complex work')];
   assert.equal(page({ list: gateway, current: 'claude/corp-gateway/large' }).name, 'Default', "a gateway's own name for the model");
   assert.equal(page({ list: gateway, current: 'claude/opus' }).name, 'Opus',
-    "a family's row that resolves to a gateway's name by the row's name, not by the version its line gives");
+    "a family's row that resolves to a gateway's model is named by the row's name, not by the version in its description");
 });
 
 test('Claude models are named by the model a row resolves to, or by the model the reply came from', () => {
@@ -82,10 +79,10 @@ test('Claude models are named by the model a row resolves to, or by the model th
   assert.equal(haiku.name, 'Haiku 4.5', 'a reply from another family names that model');
   assert.equal(haiku.card, 'Opus 5.5', "the map's card counts no reply, as the panel's card");
   const own = [...REAL, row('research', 'Research profile', 'claude-opus-5-5', 'A profile of the organization')];
-  assert.equal(page({ list: own, current: 'claude/research' }).name, 'Research profile', 'a row with a name of its own is named by it');
+  assert.equal(page({ list: own, current: 'claude/research' }).name, 'Research profile');
 });
 
-test('a model the list has no row of is named by its id with (1M) and Fast, else "Other model"; the card names none', () => {
+test('a model with no row in the list is named from its id with (1M) and Fast, else "Other model"; the card names none', () => {
   for (const [id, name] of [
     ['claude/claude-sonnet-4-5', 'Sonnet 4.5'],
     ['claude/claude-opus-4-1[1m]', 'Opus 4.1 (1M)'],

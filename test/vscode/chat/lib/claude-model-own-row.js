@@ -14,7 +14,7 @@
  *   kept       a program started for another conversation lists the second list, and this page then shows it: Opus
  *              4.1 replaces Sonnet 4.6, and Sonnet 4.6 stays, checked, after the models on offer and before the locked
  *              one, with the model button still naming it
- *   another    once Opus 5.5 is picked, the menu shows the second list alone, with Opus 5.5 checked
+ *   another    Opus 5.5 picked: the menu lists the second list alone, Opus 5.5 checked
  *
  * Runs in Dark Modern. The channel setting is restored.
  */
@@ -65,7 +65,7 @@ async function run(t) {
     const picked = await until(async () => { const m = await menu(); return !m.open && m.current === X ? m : null; }, 20000, 300);
     check(!!picked, 'picking Sonnet 4.6 closes the menu and makes it the model in use', await menu());
 
-    // OR2. A program started for another conversation lists the second list.
+    // OR2. Another conversation's program lists the second list; this page's menu lists it with Sonnet 4.6 kept.
     fs.writeFileSync(SECOND_MARK(log), 'the programs started from now on list the second list\n');
     const b = await k.open();
     other = b.id;

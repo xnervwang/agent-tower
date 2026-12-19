@@ -7,17 +7,8 @@
  * The word at the end of a Claude Code call's row, and what the row's box says, when something other than the user's
  * answer ended the call. The Claude Code panel's new look picks these words from what the program reports about the
  * call (media/claude-end-words.js, media/claude-refusal-words.js, media/claude-extras.js blockOf, wired in
- * media/chat.js; the engine's fields carried by src/ui/view-model.js):
- *  - Blocked, Not run, Withheld and Stopped from the engine's `endWord`;
- *  - the exit code on PowerShell and TaskOutput rows too; for a Bash command whose output is only its exit code, how
- *    it ended (Killed · exit 137 and the like); Stopped for a command the user's stop killed; nothing for a result
- *    that is only words for the model;
- *  - Failed or Tests failed for a Bash command whose call succeeded but which the program reports as failed, and the
- *    program's words for its exit code in place of No output;
- *  - in the box, a sentence naming what turned the call down (Deny rule, Hook, Don't ask mode, Claude Code, Auto mode,
- *    Safety check, Privacy check), with the program's own words folded under it where the sentence replaces them, and
- *    under a call auto mode refused, the permission rule that would let it run.
- * None of it on a Codex or an OpenCode page. The ids and words are made up, shaped as Claude Code 2.1.352 gives them.
+ * media/chat.js; the engine's fields carried by src/ui/view-model.js). None of it on a Codex or an OpenCode page. The
+ * ids and words are made up, shaped as Claude Code 2.1.352 gives them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,14 +57,14 @@ test('a call ended by something other than the user\'s answer shows the engine\'
   assert.match(PAGE, /const ended = !!P\.outcomeOf\(AGENT, it\) \|\| \(typeof CEW !== 'undefined' && !!CEW && !!CEW\.heldWord\(it\)\);/, 'its result not drawn in a failing command\'s style');
 });
 
-test('a failed PowerShell or TaskOutput says its exit code from its first line, else Failed; none where its result is only words for the model', () => {
+test('a failed PowerShell or TaskOutput call shows the exit code from its first line, or Failed; nothing when its result is only text meant for the model', () => {
   assert.deepEqual(['Bash', 'PowerShell', 'TaskOutput', 'Read'].map((n) => CEW.leadCode(n, 'Exit code 1\nx')), [1, 1, 1, null]);
   const failed = (over) => CEW.shellFailed(tool(over), CEW.leadCode(over.name || 'Bash', over.result), EFAIL.ownError);
   assert.deepEqual([failed({ name: 'PowerShell', result: 'Get-Item: Cannot find path' }), failed({ name: 'TaskOutput', result: 'No task found with ID: b7' })], ['Failed', 'Failed']);
   const ONLY = 'Note: run it again with --verbose.';
   assert.equal(CEW.muted(tool({ result: ONLY, forClaudeParts: [ONLY] })), true);
   assert.equal(CEW.muted(tool({ result: `Exit code 1\n${ONLY}`, forClaudeParts: [ONLY] })), false);
-  assert.equal(failed({ result: ONLY, forClaudeParts: [ONLY] }), '', 'nothing for a result that is only words for the model');
+  assert.equal(failed({ result: ONLY, forClaudeParts: [ONLY] }), '', 'nothing when the result is only text meant for the model');
   const lead = (item) => pageValue('const lead = CEW', 'Claude Code', { CEW, given: null, item });
   assert.deepEqual([lead(tool({ name: 'PowerShell', result: 'Exit code 2\nx' })), lead(tool({ result: `Exit code 2\n${ONLY}`.replace('Exit code 2\n', ''), forClaudeParts: [ONLY] }))], [2, null]);
   assert.equal(pageValue('const lead = CEW', 'OpenCode', { CEW: null, given: null, item: tool({ name: 'PowerShell', result: 'Exit code 2\nx' }) }), null, 'not on an OpenCode page');
@@ -91,7 +82,7 @@ test('a Bash command whose output is only its exit code says how it ended, and o
   assert.equal(word(137, 'Exit code 137', 'make', { inputChanged: true }), null, 'not one run with other input');
   assert.equal(word(137, 'Exit code 137', 'make', { rewritten: true }), null, 'nor one whose result a plugin rewrote');
   const NOTE = 'Note: try again.';
-  assert.equal(word(137, `Exit code 137\n${NOTE}`, 'make', { forClaudeParts: [NOTE] }).word, 'Killed \u00b7 exit 137', 'the words for the model left out');
+  assert.equal(word(137, `Exit code 137\n${NOTE}`, 'make', { forClaudeParts: [NOTE] }).word, 'Killed \u00b7 exit 137', 'the text meant for the model is left out');
   assert.deepEqual(word(137, 'Exit code 137\n[Request interrupted by user for tool use]\npartial output'), { word: 'Stopped', failed: false });
   assert.deepEqual(word(137, 'Exit code 137\n[Request interrupted by user for tool use]', 'make', { name: 'PowerShell' }), { word: 'Stopped', failed: false }, 'any command\'s');
   const exitAs = pageValue('const exitAs = CEW', 'Claude Code', { CEW, lead: 137, item: tool({ result: 'Exit code 137' }), P });
@@ -109,7 +100,7 @@ test('a Bash command whose call succeeded says Failed or Tests failed when the p
   ['No matches found', 'Condition is false', 'Files differ', '']);
   assert.deepEqual([quiet({ exitWords: 'No matches found', exitMeaning: 'no_match' }, 'grep x a; grep y b'), quiet({ exitWords: 'No matches found', exitMeaning: 'no_match' }, 'cat a | grep -v x'),
     quiet({ exitWords: 'No matches found', exitMeaning: 'no_match' }, 'grep x a || true'), quiet({ exitWords: 'No matches found', exitMeaning: 'no_match', inputChanged: true }, 'grep x a')],
-  ['', '', '', ''], 'not for several commands, a grep that turns its matches round, or a command run with other input');
+  ['', '', '', ''], 'not for several commands, an inverted grep (-v), or a command run with other input');
   assert.match(PAGE, /const quietWord = silent && CEW \? CEW\.quietWords\(item, P\.commandOf\(item\.input\)\) : '';/);
   assert.match(PAGE, /else if \(silent && quietWord\) entry\.state\.textContent = quietWord;\n\s*else if \(silent\) entry\.state\.textContent = 'No output';/);
   assert.match(PAGE, /else if \(shellWord\) entry\.state\.textContent = shellWord;\n\s*else if \(ranFailed\) entry\.state\.textContent = ranFailed;/);
@@ -122,7 +113,7 @@ test('when the settings, a hook or a mode turned a call down, its box says so in
   assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Permission to use Bash with command mkdir -p n has been denied.' }, 'mkdir -p n')), ['Deny rule: Matches this command.', '', true]);
   assert.deepEqual(said(r({ refusedBy: 'rule', name: 'Read', result: 'File is in a directory that is denied by your permission settings.' }, null)), ['Deny rule: Matches this path.', '', true]);
   assert.deepEqual(said(r({ refusedBy: 'rule', name: 'Edit', result: 'File is covered by a Read deny rule in your permission settings and cannot be edited.' }, null)), ['Deny rule: A Read rule matches this path.', '', true]);
-  assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Denied by a rule of the team.' })), ['Deny rule: Denied by a rule of the team.', '', false], 'another refusal of a rule\'s in its own words');
+  assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Denied by a rule of the team.' })), ['Deny rule: Denied by a rule of the team.', '', false], 'any other rule refusal keeps its own words');
   assert.deepEqual(said(r({ refusedBy: 'hook', result: 'PreToolUse:Bash hook error: Notes are kept in another folder.' })), ['Hook: Notes are kept in another folder.', 'PreToolUse', true]);
   assert.deepEqual(said(r({ refusedBy: 'hook', name: 'Read', result: 'PreToolUse:Read hook error: [/p/check.sh]: Not this file.' }, null)), ['Hook: Not this file.', 'PreToolUse \u00b7 /p/check.sh', true]);
   const longScript = `/p/${'a'.repeat(80)}.sh`;
@@ -153,7 +144,7 @@ test('a call auto mode refused shows its reason in the panel\'s wording, with th
   assert.equal(RW.autoFoot({ ...item, result: `${HEAD}Sends the notes.` }), '', 'and only where the program\'s result offers the rule');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Blocked by classifier.` })), 'No reason provided');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Deploying is outside the task. If you have other tasks that don't depend on this action, continue working on those.` })),
-    'Deploying is outside the task.', 'the program\'s advice after the reason left out where it ends the result too');
+    'Deploying is outside the task.', 'the program\'s advice after the reason is left out also when it ends the result');
   assert.equal(X.blockOf(tool({ autoBlock: '[Destructive Action] Deletes the build.' })), 'Destructive action\nDeletes the build.');
 });
 
