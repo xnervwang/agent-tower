@@ -114,12 +114,13 @@ const LIMITS = Object.freeze({
   /* The same for the push case. */
   pushTimes: 3,
   pushPlus: 30,
-  /* The median key down to drawn of the grow case's keys after which the bottom bar's height changed, by page: each
-     such key lays the whole log out again, which costs more the more a page's rows hold. Measured with the log of 600
-     rows: Codex 129, Claude Code 175 to 176 and OpenCode 238 to 239 ms on Linux test machines (c7a.2xlarge, two runs
-     on two machines), 91 to 99, 108 to 134 and 132 to 164 ms on a macOS virtual machine (6 cores), 150, 204 and 281
-     ms on a Windows test machine (8 cores); each ceiling is about one and a half times the slowest. */
-  growMedian: Object.freeze({ Codex: 230, 'Claude Code': 310, OpenCode: 420 }),
+  /* The median key down to drawn of the grow case's keys after which the bottom bar's height changed, by page. When a
+     size container sat around the log, each such key laid the whole log out again: with the log of 600 rows Codex 127
+     to 129, Claude Code 173 to 176 and OpenCode 236 to 239 ms on Linux test machines (c7a.2xlarge), 91 to 99, 108 to
+     134 and 132 to 164 ms on a macOS virtual machine (6 cores), 150, 204 and 281 ms on a Windows test machine (8
+     cores). Without it (chat.css #middle) the same machine measured 23.5, 19.5 and 20.5 ms on Linux. The ceilings are
+     about four times those and under what any machine measured with the whole log laid out again. */
+  growMedian: Object.freeze({ Codex: 80, 'Claude Code': 85, OpenCode: 90 }),
 });
 
 /* ---------- in the page ---------- */
