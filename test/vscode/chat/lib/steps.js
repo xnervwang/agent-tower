@@ -168,6 +168,7 @@ const NEEDS = {
   'token-ask': [],
   'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
+  'temp-close': [],
   'claude-card-diff': [],
   'narrow-log-lines': [],
   'reply-meta-line': [],

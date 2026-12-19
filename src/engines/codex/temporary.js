@@ -14,7 +14,11 @@
  *
  * deleteTemporary(id) deletes one:
  *   refused   while this window has it or one of its sub-agents open, or another process has one of them loaded
- *             (index.js holderOf, and Codex's own refusal when another process holds the writer lock)
+ *             (index.js holderOf, and Codex's own refusal when another process holds the writer lock), or a sub-agent
+ *             still runs once it was told to stop
+ *   stopped   first, as deleting it ends all it does: each sub-agent Codex lists as running, as Codex's panel stops one
+ *             (subagent-stop.js stopChild), and the commands it and its sub-agents left running
+ *             (thread/backgroundTerminals/clean)
  *   deleted   its sub-agents' threads, in the reverse of the order Codex lists them, then its own; one Codex has no
  *             record of, deleted already or never kept, counts as deleted, as does an ephemeral one
  *   removed   for it and each sub-agent, the folder the work plan plugin keeps under $CODEX_HOME/scratch
@@ -22,8 +26,8 @@
  *             than a letter or digit replaced by "-">/<id>), under any parent, so that one that changed folder loses
  *             each; a symbolic link there is removed, not followed. And this engine's record of the ones started here
  *             and sent no message (src/engines/unsent-ids.js).
- *   left      its work plan files, which the chat pages keep in the folder they choose for Codex; its repository files,
- *             worktrees and the commands it left running.
+ *   left      its work plan files, which the chat pages keep in the folder they choose for Codex; its repository files
+ *             and worktrees.
  * It resolves to { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone, children, removed } and never
  * rejects: `gone` says Codex had no record of the conversation itself, `children` lists its sub-agents' ids, for their
  * plan files to go with it, and `removed` the folders removed, relative to CODEX_HOME.
@@ -31,6 +35,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isHeldError } = require('./holders');
+const { stopChild } = require('./subagent-stop');
 const { createUnsentIds } = require('../unsent-ids');
 
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,8 +88,15 @@ function create(api) {
     }
     /* holderOf() leaves out this window's own app-server, so a sub-agent still running there is checked here: the
        conversation is not deleted under it. */
-    const threads = typeof api.subAgentThreadsOf === 'function' ? await api.subAgentThreadsOf(s, id) : [];
+    let threads = typeof api.subAgentThreadsOf === 'function' ? await api.subAgentThreadsOf(s, id) : [];
+    if (threads.some((t) => t.running)) {
+      for (const t of threads.filter((x) => x.running)) await stopChild(s, t.id, log);
+      threads = await api.subAgentThreadsOf(s, id);
+    }
     if (threads.some((t) => t.running)) return result(id, 'refused', 'Not deleted: its sub-agent is still running.', { children });
+    for (const x of [...children, id]) {
+      try { await s.request('thread/backgroundTerminals/clean', { threadId: x }); } catch (_) { /* not loaded, or nothing left running */ }
+    }
     let gone = false;
     for (const x of [...children].reverse().concat(id)) {
       let r;

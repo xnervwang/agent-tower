@@ -26,9 +26,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   let clock = 1e12;
   const worlds = [];
   const done = () => { for (const w of worlds.splice(0)) w.svc.dispose(); };
-  const world = (name) => {
+  const world = (name, at = '') => {
     done();
-    const dir = tmp(`sup-service-${name}`);
+    const dir = at || tmp(`sup-service-${name}`);
     const w = { dir, delivered: [], closed: [], confirms: [], yes: true, sessions: [], acts: new Set([SUP, OBS, CL]), typed: new Map() };
     w.add = (key, over = {}) => { w.sessions = w.sessions.filter((c) => c.key !== key).concat([Object.assign({ key, title: key, activity: 'stopped', open: true, running: true }, over)]); };
     worlds.push(w);
@@ -302,6 +302,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       try { got = JSON.parse(out); } catch (_) { got = out; }
       eq([got && got[0], w.delivered.map(([k]) => k)], ['submitted', [M]], 'a request written by the shared Python\'s request_relay is confirmed, carried out and answered');
     }
+  }
+  /* ── A temporary conversation whose tab closed takes no message, and a supervisor is told why ── */
+  {
+    const shared = tmp('sup-service-temp-shared');
+    const w = world('temp', path.join(shared, 'supervisors'));
+    w.add(SUP, { title: 'Codex supervisor' }); w.add(M, { title: 'Scratch work' });
+    table.setManaged(SUP, [M], { [M]: 'Scratch work' }, { dir: w.dir, title: 'Codex supervisor', now: 1 });
+    const store = require(path.join(root, 'src', 'session-store.js'));
+    const rec = store.createStore({ dir: path.join(shared, store.STORE_DIR), key: '0123456789abcdef', now: () => clock });
+    rec.setTemp([['claude-code', M]], { by: 'user', addedAt: clock - 60000, closedAt: clock - 1000, deleteAt: clock + 599000 });
+    rec.flush();
+    const id = request(w, send(SUP, M, 'Carry on.', termOf(w, M)));
+    await w.svc.pass();
+    eq([answer(w, id) && answer(w, id).outcome, answer(w, id) && /temporary conversation is closed and waiting to be deleted/.test(answer(w, id).reason), w.delivered],
+      ['notReceived', true, []], 'a send to a temporary conversation whose tab closed is not delivered, and the supervisor is told it was closed');
+    rec.setTemp([['claude-code', M]], null);
+    rec.flush();
+    rec.dispose();
+    clock += 1000;
+    const again = request(w, Object.assign(send(SUP, M, 'Carry on.', termOf(w, M)), { at: clock }));
+    await w.svc.pass();
+    eq([answer(w, again) && answer(w, again).outcome, w.delivered.length], ['submitted', 1], 'once kept, it takes the message again');
   }
   done();
   await wait(1);

@@ -146,6 +146,8 @@ class SessionListView {
         return r;
       }
       case 'noticeAction': return list.noticeAction(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);
+      /* Keep, Delete Now or Open on the line of a temporary conversation counting down. */
+      case 'tempAction': return ['keep', 'deleteNow', 'open'].includes(msg.act) ? list.tempAction(str(msg.key), msg.act) : undefined;
       case 'trust': return this.vscode.commands.executeCommand('workbench.trust.manage');
       default: return undefined;
     }

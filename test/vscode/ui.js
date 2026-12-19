@@ -4977,9 +4977,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-temp-open', { expect: `The window with a tab titled with an hourglass and "${title1}" in front, and the Conversations list beside it with no row for that conversation.` });
     await src('return src.close(arg);', first.conv.sessionId);
     const t1 = await toastWith('was closed', 20000);
-    check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now']),
-      'closing it shows a notification that it is deleted in 10 minutes, with Keep and Delete Now', t1);
-    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes., with the buttons Keep and Delete Now.` }, toastLoc('was closed'));
+    check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now', 'Open']),
+      'closing it shows a notification that it is deleted in 10 minutes, with Keep, Delete Now and Open', t1);
+    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes., with the buttons Keep, Delete Now and Open.` }, toastLoc('was closed'));
     await press('was closed', 'Delete Now');
     const gone = await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [first.conv.sessionId]) && c[2] && c[2].temporary === true), 15000, 300);
     check(!!gone, 'Delete Now has its agent delete it, with temporary set');

@@ -595,6 +595,11 @@ function start(context, log, gate, channel, core) {
   subs.push(temporaries.onDidChange(() => noteRename()));
   const temps = temporaries.of('opencode');
   if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
+  /* Whether conversation `id` goes on with no page of it in this window: in the conversation host it does, as it does
+     with its window closed, unless it is temporary. Closing the last page of a temporary conversation is the user
+     done with it (docs/temporary-conversations.md, After you close it): the turn it runs stops there, a permission or
+     a question it waits on is declined, and Agent Tower deletes it once its grace period is over. */
+  const outlivesPage = (id) => backend.usesHost && !temporaries.is(String(id || ''));
   const crowns = createSupervisorMarks({ log });
   subs.push(crowns);
   crowns.check();
@@ -610,8 +615,9 @@ function start(context, log, gate, channel, core) {
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
-    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed. */
-    goesOn: () => backend.usesHost,
+    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed; a
+       temporary one does not (outlivesPage). */
+    goesOn: (id) => outlivesPage(id),
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
@@ -3834,7 +3840,7 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentTowerSource({
     manager,
-    goesOn: () => backend.usesHost,
+    goesOn: (id) => outlivesPage(id),
     restored: (id) => restoredTab(id),
     /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
     restoredConversations: async () => {
@@ -4062,7 +4068,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
-        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
+        closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
