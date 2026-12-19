@@ -135,13 +135,14 @@ async function run(t) {
       `${label}: and leaves that page as it was, its frame, document and box kept and the page not built again`, { gone: after.gone, seen, pages: [before.pages, after.pages] });
     check(!!seen && seen.box === left, `${label}: ${agent === 'Claude Code' ? 'its box is emptied, as the Claude Code panel\'s + leaves its box' : 'its box still holds what was typed, as Codex\'s own New chat leaves it'}`, seen);
     check(!!seen && seen.keyboard === 'its box', `${label}: and the box has the keyboard`, seen);
-    /* The words go, so that the empty sidebar's next page for a new conversation, which takes over the draft of this
-       one (chat/index.js codexStandby), starts with an empty box. */
-    if (left && !after.gone) {
-      await f.fill('#input', '').catch(() => {});
-      await until(async () => ((await ext('return api.test.keptDraft(arg);', want).catch(() => null)) === '' ? true : null), 5000, 150);
-    }
-    return r;
+    return after.gone ? r : { ...r, frame: f, id: want };
+  };
+  /* The words of round `r` go from its box, so that the empty sidebar's next page for a new conversation, which takes
+     over the draft of this one (chat/index.js codexStandby), starts with an empty box. */
+  const emptied = async (r) => {
+    if (!r || !r.frame || !r.typed) return;
+    await r.frame.fill('#input', '').catch(() => {});
+    await until(async () => ((await ext('return api.test.keptDraft(arg);', r.id).catch(() => null)) === '' ? true : null), 5000, 150);
   };
 
   try {
@@ -153,9 +154,10 @@ async function run(t) {
     await showView();
     await round('Codex', 1, '');
     await closeSide();
-    await round('Codex', 2, WORDS);
+    const words = await round('Codex', 2, WORDS);
     await shot('side-plus-01-codex', { features: ['side-plus'], part: SIDE, settle: 300,
       expect: "The secondary side bar Agent Tower Chat showing Codex's page for a new conversation after its + was clicked, the words typed before the click still in its box." });
+    await emptied(words);
     await closeSide();
 
     // Claude Code, on the stand-in claude program.
