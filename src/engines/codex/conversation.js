@@ -73,12 +73,10 @@
  * mode Codex reports for it. implementPlan() leaves plan mode and asks Codex to carry the plan out.
  *
  * Approval requests and questions from the app-server wait for
- * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere. A denial
- * of one of this conversation's own requests may carry words, what the user tells Codex to do instead (the third
- * argument, or its `message`): Codex's answer has no room for them, so they go as the user's message once the denial
- * has gone, steered into the turn while it runs, which it does after every denial but one that stops the turn
- * (cancel), and else starting a turn; a turn that ends before Codex takes them into it has them start the next one
- * (sendNow). They show as the user's message, as one sent from the box does (tellInstead). Codex
+ * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
+ * respondPermission() can deny one of this conversation's own requests with a message telling Codex what to do instead
+ * (its third argument). Codex's answer to a request has no field for it, so tellInstead sends it as a user message
+ * right after the denial. The page shows it once, like a message typed in the box. Codex
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
  * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
@@ -250,7 +248,7 @@ const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 
 const LEGACY_DENIED = Object.freeze({ denied: Object.freeze({ rejection: 'The user denied this request.' }) });
 const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: LEGACY_DENIED };
 const METHOD_NOT_FOUND = -32601;
-/* The longest sentence a denial carries, as the page's box takes it (chat/media/chat.js DENY_MAX). */
+/* Longest deny message, in characters; the page's box has the same limit (chat/media/chat.js DENY_MAX). */
 const MAX_INSTEAD = 4000;
 
 const DIFF_FILE_MAX = 2 * 1024 * 1024;
@@ -2374,9 +2372,9 @@ function createConversation(opts) {
   }
 
   /* `decision` is a PermissionDecision, or the id of one of the request's `choices`, which settles as the common
-     decision closest to it and names the choice. `opts`, with a denial, is what the user tells Codex to do instead: a
-     string, or { message }; none goes for a request of a sub-agent's, or one that names no tool (an MCP server's link
-     to open). */
+     decision closest to it and names the choice. With a denial, `opts` is the message telling Codex what to do
+     instead. It is dropped for a sub-agent's request and for one that names no tool, such as an MCP server asking
+     the user to open a link. */
   function respondPermission(requestId, decision, opts) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'permission') return false;
@@ -2406,18 +2404,15 @@ function createConversation(opts) {
     return true;
   }
 
-  /* The words a denial carries (respondPermission): a string, or the `message` of an object, trimmed, at most
-     MAX_INSTEAD characters; '' for none. */
   function insteadOf(opts) {
     const said = opts && typeof opts === 'object' ? opts.message : opts;
     return typeof said === 'string' ? said.trim().slice(0, MAX_INSTEAD) : '';
   }
-  /* Sends the words a denial carries as the user's message, once the denial has gone: Codex is answered through
-     promise callbacks alone (rpc.js answer), all of which have run by the next turn of the event loop, so the
-     answer is written first. While the turn runs they are steered into it, whatever followUpQueueMode says; Codex
-     refusing that, as it does once the turn is over, has them start a turn (sendNow). After a denial that stops the
-     turn (`stops`, Codex's cancel) they wait for its end and start the next turn, rather than be steered into a turn
-     Codex is ending, which it would refuse. */
+  /* The denial goes out through promise callbacks only (rpc.js answer), and those have all run before setImmediate
+     fires, so Codex reads the denial first. While the
+     turn runs the message is steered into it, whatever followUpQueueMode says; if Codex refuses the steer because the
+     turn has just ended, the message starts a new turn. After a denial that stops the turn (`stops`,
+     Codex's cancel) a steer would be refused, so the message waits for the turn to end and starts the next one. */
   function tellInstead(text, stops) {
     setImmediate(() => {
       if (disposed) return;

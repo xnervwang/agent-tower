@@ -4,27 +4,28 @@
 
 'use strict';
 /*
- * The stand-in app-server's answers for the words a denial carries (test/parts/96x-codex-deny-words.js and the window
- * step cx-deny-words), loaded through FAKE_CODEX_EXTRA. Its turns go on after a denial as Codex's do (codex 0.179):
- * a command's or a file change's declined, a request for permissions granted nothing, and an MCP tool's approval
- * declined or cancelled each tell the model and the turn goes on; a command or a file change cancelled ends the turn
- * at once, interrupted, and a turn/steer for it is then refused as Codex refuses one with no turn running.
+ * Stand-in app-server turns for testing the message sent with a denial (test/parts/96zzzg-codex-deny-words.js and the
+ * window step cx-deny-words), loaded through FAKE_CODEX_EXTRA. After a denial its turns behave as Codex's do (codex
+ * 0.179). When a command or file change is declined, a permissions request is granted nothing, or an MCP tool's
+ * approval is declined or cancelled, the model is told and the turn goes on. When a command or file change is
+ * cancelled, the turn ends at once as interrupted, and a later turn/steer gets the error Codex gives when no turn is
+ * running.
  *
  *   turn/start "deny <kind>"         asks the approval of <kind>: command (item/commandExecution/requestApproval), file
  *                                    (item/fileChange/requestApproval), permissions (item/permissions/requestApproval)
  *                                    or mcp (Codex's elicitation to approve an MCP tool's call). Allowed, the call runs
- *                                    and the turn ends. Denied so that the turn goes on, it waits for the model until a
- *                                    turn/steer comes or HOLD_MS has passed, and then replies.
+ *                                    and the turn ends. If the denial lets the turn go on, the turn waits for the model
+ *                                    until a turn/steer comes or HOLD_MS has passed, and then replies.
  *   turn/start "deny <kind> quick"   the same, except that the turn ends as the denial comes, as when the model's reply
  *                                    comes before the words do
- *   turn/start "deny <kind> late"    the same, except that the turn ends as a turn/steer comes, before the steer is
- *                                    refused: the order Codex answers in when the turn ends just before the steer
+ *   turn/start "deny <kind> late"    the same, except that when a turn/steer comes the turn ends first and the steer
+ *                                    is refused
  *   turn/steer                       into a turn above that waits: { turnId }, the steered words as a userMessage item,
  *                                    the reply "Instead: <words>" and the turn's end
- *   turn/interrupt                   of a turn above that waits: it ends, interrupted
- *   turn/start of other words, in a thread one of those turns ran in: the words as a userMessage item, the reply
- *                                    "Got: <words>" and the turn's end
- * With FAKE_CODEX_WIRE set, each line the stand-in reads is written to that file as it comes, in the order it comes:
+ *   turn/interrupt                   of a turn above that waits: ends it as interrupted
+ *   turn/start with other text, in a thread where one of those turns ran: the text as a userMessage item, the reply
+ *                                    "Got: <text>" and the turn's end
+ * With FAKE_CODEX_WIRE set, the stand-in appends each line it reads to that file as soon as it reads it:
  * { method } for a request or notification, { answer: <id> } for the answer to one of its own requests, with its
  * `result`. (FAKE_CODEX_LOG has the requests only, and logs them as they are handled, which for a line read in the same
  * chunk as an answer is before the answer's turn goes on.)
@@ -55,13 +56,12 @@ if (wire) {
   });
 }
 
-/* The turns that wait for the model after a denial, by turn id: { threadId, late, done, end } where done(words) ends
-   the turn with the words and end(status) without them. */
+/* Turns waiting for the model after a denial. done(words) ends the turn with a reply quoting the words; end(status)
+   ends it without them. */
 const waiting = new Map();
 /* The threads one of these turns ran in. */
 const ours = new Set();
 
-/* Whether `kind`'s answer `r` denies it, and whether the denial ends the turn. */
 function denial(kind, r) {
   if (kind === 'command' || kind === 'file') {
     const d = r && r.decision;
@@ -107,7 +107,6 @@ async function run(threadId, turnId, kind, how, fake) {
   if (!d.denied) { reply(`The ${kind} went ahead.`); end('completed'); return; }
   if (d.stops) { end('interrupted'); return; }
   if (how === 'quick') { reply(`The ${kind} was denied.`); end('completed'); return; }
-  /* The model is asked again with the denial; the words steered in meanwhile are what it reads with it. */
   await new Promise((resolve) => {
     const stop = (status, said) => { clearTimeout(timer); waiting.delete(turnId); if (said) reply(said); end(status); resolve(); };
     const timer = setTimeout(() => stop('completed', `The ${kind} was denied.`), HOLD_MS);
