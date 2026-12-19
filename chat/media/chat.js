@@ -3569,11 +3569,11 @@
     return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
   }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
-  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
-  /* An OpenCode page's Export session, opened as a Claude Code page's, its text the conversation as OpenCode's own
-     export writes it, made from the page's rows when it opens (session-export.js). */
-  const SX = AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
-    words: () => DECISION_WORDS }) : null;
+  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head })
+    /* An OpenCode page's, opened as a Claude Code page's, its text the conversation as OpenCode's own export writes it,
+       made from the page's rows when it opens (session-export.js); the code that takes either knows it as EX. */
+    : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
+      words: () => DECISION_WORDS }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -17794,18 +17794,9 @@
       it.run();
       return;
     }
-    /* An OpenCode page's Export session opens its dialog at once too, as a Claude Code page's below
-       (session-export.js); the box is left as it was before the slash. */
-    if (menu.kind === 'slash' && SX && SX.opensAtOnce(it)) {
-      putBox(unslashed(), menu.token.start);
-      closeMenu();
-      saveDraft();
-      paintSend();
-      it.run();
-      return;
-    }
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
-       (claude-export.js); the box is left as it was before the slash. */
+       (claude-export.js), and so does an OpenCode page's (session-export.js); the box is left as it was before the
+       slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
       putBox(unslashed(), menu.token.start);
       closeMenu();
@@ -19191,7 +19182,6 @@
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
-    if (SX && SX.handles(m.type)) { SX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
