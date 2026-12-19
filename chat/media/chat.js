@@ -12488,6 +12488,20 @@
   /* A Claude Code or OpenCode conversation's pill, subagent rows and subagent details as the Claude Code panel's new
      look draws them (claude-map-look.js). */
   const ML = AGENT !== 'Codex' ? window.ClaudeMapLook || null : null;
+  /* How a Claude Code page names a subagent's call in its details, as the panel names the call's row (claude-call-head.js),
+     with what that needs of the page: the names its rows give tools, the conversation's folder and the heads of the
+     calls of MCP tools, notebooks and reads. */
+  const CH = AGENT === 'Claude Code' && TN && window.ClaudeCallHead ? window.ClaudeCallHead : null;
+  const callHeadOf = CH ? {
+    name: (tool, step) => TN.stepName(tool, null, step),
+    relative: (p) => inFolder(p),
+    cwd: (p) => inFolder(`${String(p).replace(/[\\/]+$/, '')}/`) === '',
+    parts: (p) => P.pathParts(p),
+    mcpHead: (n, input) => O.mcpHead(n, input),
+    notebookHead: (input) => (NBR ? NBR.head(input) : null),
+    readWords: (item) => (RL ? RL.headWords(item) : ''),
+    known: (tool) => TN.TOOLS.includes(tool) || TN.toolName(tool) !== tool || TN.OWN_ROWS.has(tool) || Object.prototype.hasOwnProperty.call(TN.CALLED, tool),
+  } : null;
   /* The keys of the background tasks whose Stop failed, which their details say until the entry is gone or Stop is
      clicked again; the keys of those whose Output is shut; and whether the output shown was scrolled to its end. */
   const stopFailed = new Set();
@@ -12896,6 +12910,25 @@
           const end = ML.callEnd(t, !e.ended);
           li.dataset.end = end;
           const words = el('span', 'map-tool-words');
+          /* On a Claude Code page a call is named as the panel's details name it (CH.head): a file's name as a link
+             that opens it, what follows the name, and its folder in grey; or the call's words. */
+          const h = CH ? CH.head(t, callHeadOf) : null;
+          if (h) {
+            words.append(el('span', 'map-tool-name', h.name));
+            if (h.file) {
+              const link = el('a', 'map-tool-sum map-tool-file', h.label);
+              link.href = '#';
+              link.dataset.path = h.file;
+              link.title = h.file;
+              words.append(' ', link);
+              if (h.after) words.append(el('span', 'map-tool-after', h.after));
+              if (h.dir) words.append(' ', el('span', 'map-tool-dir', h.dir));
+            } else if (h.words) words.append(' ', el('span', 'map-tool-sum', h.words));
+            li.append(el('span', 'map-tool-dot'), words);
+            if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
+            list.append(li);
+            continue;
+          }
           words.append(el('span', 'map-tool-name', ML.callName(t.name)));
           /* A Read shows its file's name as a link that opens it, as the panel's does. */
           if (t.name === 'Read' && t.path) {

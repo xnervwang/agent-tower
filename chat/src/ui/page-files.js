@@ -679,6 +679,9 @@ const SCRIPTS = Object.freeze([
      before the libraries, which keep highlight.js next to kit.js. */
   ['media', 'claude-map-states.js'],
   ['media', 'claude-map-look.js'],
+  /* How a Claude Code page names a subagent's call in the agent map's details, which chat.js reads as
+     window.ClaudeCallHead. */
+  ['media', 'claude-call-head.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
