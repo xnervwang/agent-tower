@@ -30,6 +30,8 @@
  * deps:
  *   vscode, log(line)
  *   engines()            the engines that sign in ({ id, label, channels(), program() }, src/engines/index.js)
+ *   engine()             optional: the Claude Code engine's own object (backend.engine('claude')), whose accountInfo()
+ *                        and refreshUsage() give the dialog's figures; those of engines() have neither
  *   openUsage(sessionId) brings the conversation's chat page to the front and opens the dialog there; false when it
  *                        could not
  *   front()              optional: the Claude Code conversation of the chat tab in front, for the command run with
@@ -149,10 +151,12 @@ function runOnce(command, args, { env, cwd, timeout }) {
   });
 }
 
-function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front = () => '', accountChanged = () => {}, showLogs = () => {}, run = runOnce,
+function createClaudeAccount({ vscode, log = () => {}, engines, engine = null, openUsage, front = () => '', accountChanged = () => {}, showLogs = () => {}, run = runOnce,
   env = process.env, home = os.homedir(), managed }) {
   const where = { env, home, ...(managed === undefined ? {} : { managed }) };
   const claude = () => (engines() || []).find((x) => x && x.id === 'claude') || null;
+  /* The engine whose figures the dialog shows: its own object when given, else the one engines() lists. */
+  const figuresEngine = () => { let e = null; try { e = typeof engine === 'function' ? engine() : null; } catch (_) { e = null; } return e || claude(); };
   const channelNames = (e) => { try { return (e.channels() || []).map((c) => c.name); } catch (_) { return []; } };
 
   /* The channel to log out of: the one named, the only one, or the one picked. null when the user picked none. */
@@ -231,7 +235,7 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
      Promise of that, with the figures of its answer. */
   function detailsView(arg, now = Date.now()) {
     const sessionId = arg && typeof arg.sessionId === 'string' ? arg.sessionId : typeof arg === 'string' ? arg : '';
-    const e = claude();
+    const e = figuresEngine();
     if (!sessionId || !e || typeof e.accountInfo !== 'function') return null;
     const kept = () => {
       try { return e.accountInfo(sessionId); } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }

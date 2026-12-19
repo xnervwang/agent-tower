@@ -3729,7 +3729,7 @@ function start(context, log, gate, channel, core) {
     return false;
   }
   /* The View details and Log out links of Claude Code's part of Account & usage (src/host/claude-account.js). */
-  const claudeAccount = require('./src/host/claude-account').createClaudeAccount({ vscode, log, engines: () => backend.engines(),
+  const claudeAccount = require('./src/host/claude-account').createClaudeAccount({ vscode, log, engines: () => backend.engines(), engine: () => backend.engine('claude'),
     openUsage: (id) => openClaudeUsage(id), showLogs: () => vscode.commands.executeCommand(`${brand.prefix}.showLogs`),
     front: () => { const e = frontId ? manager.get(frontId) : null; return e && e.conversation && e.conversation.engine === 'claude' ? frontId : ''; },
     accountChanged: () => claudeAccountChanged() });

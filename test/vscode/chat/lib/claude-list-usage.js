@@ -27,6 +27,11 @@ const SIDEBAR = '#workbench\\.parts\\.sidebar';
 function accountState() {
   const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
+  /* A colour as the page paints it, [r, g, b]: a computed oklch() stays oklch() in getComputedStyle. */
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const sec = document.querySelector('.sl-section[data-key="account"]');
   if (!sec) return null;
   const blocks = [...sec.querySelectorAll('.sl-acct')];
@@ -35,7 +40,7 @@ function accountState() {
   const bar = (u) => {
     const fill = u.querySelector('.sl-fill'), pct = u.querySelector('.sl-kv-v');
     return { label: flat((u.querySelector('.sl-kv-k') || {}).textContent), pct: flat(pct && pct.textContent), level: u.dataset.level || '', shown: shown(u),
-      fill: fill ? getComputedStyle(fill).backgroundColor : '', ink: pct ? getComputedStyle(pct).color : '', weight: pct ? Number(getComputedStyle(pct).fontWeight) : 0,
+      fill: fill ? rgb(getComputedStyle(fill).backgroundColor) : [], ink: pct ? rgb(getComputedStyle(pct).color) : [], weight: pct ? Number(getComputedStyle(pct).fontWeight) : 0,
       width: fill ? fill.style.width : '', reset: flat((u.querySelector('.sl-reset') || {}).textContent), orange: !!fill && fill.classList.contains('sl-high') };
   };
   return {
@@ -66,7 +71,6 @@ async function run(t) {
   };
   const state = () => h.sl.evaluate(accountState).catch(() => null);
   const seen = (pred, ms = 15000) => until(async () => { const s = await state(); return s && pred(s) ? s : null; }, ms, 200);
-  const rgb = (v) => (String(v).match(/[\d.]+/g) || []).slice(0, 3).map(Number);
   try {
     check(!!await turn('calm'), 'the calm turn ends', await c.state().catch(() => null));
     if (!check(!!await h.show(), 'the session list shows')) return;
@@ -92,7 +96,7 @@ async function run(t) {
     check(!!s && high.shown && high.pct === '86%' && s.claude.bars.slice(1).every((b) => !b.shown) && s.claude.head && s.claude.links.includes('View details')
       && s.claude.rows === 0 && s.others.every((o) => !o.shown),
     'past the warning share, the folded section shows the 5-hour bar alone, under the Claude Code head with View details, and no other block', s);
-    check(!!high && high.weight >= 600 && !high.orange && (!s.dark || rgb(high.fill).join() === '229,165,75'),
+    check(!!high && high.weight >= 600 && !high.orange && (!s.dark || high.fill.join() === '229,165,75'),
       'the bar is in a Claude Code page\'s warning colour, its share in bold', high);
     await h.away();
     await shot('claude-list-usage-02-near', { features: ['claude-list-usage'], part: SIDEBAR,
@@ -102,8 +106,8 @@ async function run(t) {
     await turn('full');
     s = await seen((x) => !x.open && !!x.claude && (x.claude.bars[0] || {}).level === 'full');
     const full = s && s.claude.bars[0];
-    const red = full ? rgb(full.fill) : [];
-    check(!!full && full.shown && full.pct === '100%' && full.width === '100%' && red[0] > red[1] && red[0] > red[2] && full.fill !== (high || {}).fill,
+    const red = full ? full.fill : [];
+    check(!!full && full.shown && full.pct === '100%' && full.width === '100%' && red[0] > red[1] + 60 && red[0] > red[2] + 60 && red.join() !== ((high || {}).fill || []).join(),
       'at its limit the bar is full, in a Claude Code page\'s error colour', full);
     await h.away();
     await shot('claude-list-usage-03-full', { features: ['claude-list-usage'], part: SIDEBAR,

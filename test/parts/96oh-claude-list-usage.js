@@ -13,6 +13,8 @@
  *   account   the engine's accountInfo() gives them for the channel shown, from any of its conversations, with or
  *             without one in front, none for a cloud provider, none after a sign-in or sign-out
  *   list      the session list keeps a bar's level only for the levels the page draws, and a bar without one as before
+ *   details   View details there opens the Account and usage dialog over the list, with the figures of the Claude Code
+ *             engine itself
  *   page      the page colours a graded bar by its level, not at 80%, and shows the bars near their limit while the
  *             section is folded, alone
  * The windows are shaped like those of Claude Code 2.1.352's rate_limit_event and get_usage, with made-up times.
@@ -183,6 +185,23 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq(of('claude-code').map((b) => [b.label, 'level' in b ? b.level : null]), [['5-hour limit', 'high'], ['Weekly limit', 'normal'], ['Fable limit', 'full'], ['Odd', null]],
       'list: a bar keeps the level its source grades it at, for the levels the page draws');
     eq(of('codex'), [{ label: '5h', percent: 90, resetsAt: NOW + 3600e3, tooltip: '' }], 'list: a bar with no level is kept as before (Codex\'s)');
+  }
+
+  /* ── details ── */
+  {
+    const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+    const CA = require(path.join(root, 'chat', 'src', 'host', 'claude-account.js'));
+    const { vscode } = fake.create();
+    const listed = [{ id: 'claude', label: 'Claude Code', loginArgs: [], channels: () => [], program: () => Promise.resolve('') }];
+    const details = { signIn: { method: 'claudeAi' }, account: { email: 'meter@example.invalid', subscriptionType: 'pro' }, limits: [{ label: 'Session (5hr)', percent: 86, resetsAt: NOW + 7200e3 }], at: NOW };
+    const own = { accountInfo: () => ({ details }), refreshUsage: async () => ({ details }) };
+    const ca = CA.createClaudeAccount({ vscode, engines: () => listed, engine: () => own, openUsage: async () => true });
+    const r = await Promise.resolve(ca.detailsView({ sessionId: ID }));
+    eq([!!r && !!r.view, r && r.view && r.view.usage && r.view.usage.kind], [true, 'limits'],
+      'details: View details in the list gets the dialog\'s figures from the Claude Code engine itself, which the engines it lists for signing in do not carry');
+    const wiring = fs.readFileSync(path.join(root, 'chat', 'index.js'), 'utf8');
+    if (/createClaudeAccount\(\{ vscode, log, engines: \(\) => backend\.engines\(\), engine: \(\) => backend\.engine\('claude'\),/.test(wiring)) ok('details: the extension gives it the Claude Code engine itself');
+    else bad('details: chat/index.js gives createClaudeAccount() engine: () => backend.engine(\'claude\')');
   }
 
   /* ── page ── */
