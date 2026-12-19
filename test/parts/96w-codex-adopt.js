@@ -13,7 +13,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough, Writable } = require('stream');
 
-module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
+module.exports = async ({ eq, ok, bad, note, wait, root, tmp }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createRpc, NO_ANSWER } = require(path.join(dir, 'rpc.js'));
   const { adoptAppServer } = require(path.join(dir, 'app-server.js'));
@@ -535,6 +535,44 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       await r.conversations.find((c) => c.conv.id === x.id).conv.abort();
     } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
   });
+  /* ── a real codex app-server, AGENT_TOWER_REAL_CODEX naming its program ── */
+  const realCodex = process.env.AGENT_TOWER_REAL_CODEX || '';
+  if (!realCodex) note('the real codex app-server is checked where AGENT_TOWER_REAL_CODEX names its program');
+  else {
+    await section('a real codex app-server left to the next host and taken on there', async () => {
+      const runners = createFakeRunners();
+      const codexHome = tmp('codex-adopt-real-home');
+      const work = tmp('codex-adopt-real-work');
+      const channels = () => [{ name: 'Real', program: realCodex, args: [], env: { CODEX_HOME: codexHome } }];
+      const a = createEngine({ home: tmp('codex-adopt-real-h'), dataDir: tmp('codex-adopt-real-d'), channels, env: process.env, spawn: runners.spawn, serverIdleMs: 0, initTimeoutMs: 60000 });
+      let b = null;
+      try {
+        const x = await a.createSession(work, {});
+        const prog = runners.programs[0];
+        /* Nothing runs a turn without a model: the conversation is taken as having something going. */
+        x._runsHere = () => true;
+        await a.suspend();
+        eq([prog.state && prog.state.suspended, prog.ends, prog.exited], [true, 0, null], 'the real app-server is left running for the next host, its input open');
+        b = createEngine({ home: tmp('codex-adopt-real-h2'), dataDir: tmp('codex-adopt-real-d2'), channels, env: process.env, spawn: runners.spawn, serverIdleMs: 0 });
+        const r = await b.adopt([runners.takeOver(prog)]);
+        r.start();
+        const x2 = r.conversations[0] && r.conversations[0].conv;
+        eq([r.conversations.length, x2 && x2.id], [1, x.id], 'the next host takes its conversation on');
+        let again = null;
+        try { await x2._server.request('initialize', { clientInfo: { name: 'agent_tower', title: null, version: '0' }, capabilities: { experimentalApi: true } }); } catch (e) { again = e; }
+        eq([again && again.code, again && again.message], [-32600, 'Already initialized'], 'Codex refuses a second initialize on the connection it has, which is why a host taking it on sends none');
+        x2._server.rpc.reply(987654321, { decision: 'accept' });
+        x2._server.rpc.reply('not-asked', null);
+        const read = await x2._server.request('thread/read', { threadId: x.id, includeTurns: false });
+        eq([read && read.thread && read.thread.id, prog.exited, x2._server.pid], [x.id, null, prog.proc.pid],
+          'an answer to a request Codex is not waiting for is passed over: the app-server goes on and answers the next request, the same process');
+      } finally {
+        await a.dispose().catch(() => {});
+        if (b) await b.dispose().catch(() => {});
+        runners.stopAll();
+      }
+    });
+  }
   await section('a checkpoint the engine cannot take on', async () => {
     const runners = createFakeRunners();
     const engine = engineIn(runners);

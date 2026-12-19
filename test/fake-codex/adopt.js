@@ -13,7 +13,9 @@
  *                   answers it, the notification fake/answered { id, result } follows.
  *   fake/pid        { pid }, this process's id.
  *   turn/start      of a message "ask approval": a turn that asks to run a command (item/commandExecution/requestApproval,
- *                   an id of this module's) and ends once answered, its reply "approved: <decision>"; of "stream <n> <ms>":
+ *                   an id of this module's) and ends once answered, its reply "approved: <decision>"; of "ask question": one
+ *                   that asks "Red or blue?" (item/tool/requestUserInput) and ends once answered, its reply "You chose
+ *                   <answer>."; of "stream <n> <ms>":
  *                   a turn whose reply comes as n pieces "0," "1," ... one every ms milliseconds, then ends. Other
  *                   messages go to the next module.
  *
@@ -55,7 +57,7 @@ const textOf = (input) => ((input || []).find((c) => c && c.type === 'text') || 
 function startTurn(params, fake) {
   const text = textOf(params.input);
   const stream = /^stream (\d+) (\d+)$/.exec(text);
-  if (text !== 'ask approval' && !stream) return false;
+  if (text !== 'ask approval' && text !== 'ask question' && !stream) return false;
   const threadId = String(params.threadId || '');
   const turnId = `turn-a${process.pid}-${++turns}`;
   const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
@@ -81,6 +83,17 @@ function startTurn(params, fake) {
         setTimeout(next, every);
       };
       next();
+      return;
+    }
+    if (text === 'ask question') {
+      const id = nextAsk++;
+      open.set(id, (msg) => {
+        const r = msg && msg.params && msg.params.result;
+        const got = r && r.answers && r.answers.color ? r.answers.color.answers.join(',') : 'none';
+        end(`You chose ${got}.`);
+      });
+      fake.send({ id, method: 'item/tool/requestUserInput', params: { threadId, turnId, itemId: `q-${turnId}`, isBlocking: true, autoResolutionMs: null,
+        questions: [{ id: 'color', header: 'Colour', question: 'Red or blue?', isOther: false, isSecret: false, options: [{ label: 'red', description: '' }, { label: 'blue', description: '' }] }] } });
       return;
     }
     const cmd = { type: 'commandExecution', id: `c-${turnId}`, command: 'echo hi', cwd: '/w', status: 'inProgress', commandActions: [], aggregatedOutput: null, exitCode: null, durationMs: null, processId: null, source: 'agent' };
