@@ -284,7 +284,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await c.send(`${TAG} limit 50`);
       const limits = since(n).filter((e) => e.type === 'rateLimit').map((e) => e.info.utilization);
       const info = engine.accountInfo(c.id);
-      eq([limits, info && info.details && info.details.limits.map((l) => [l.label, l.percent])], [[0.82, 0.91], [['Session (5hr)', 91]]],
+      eq([limits, info && info.details && info.details.limits.map((l) => [l.label, l.percent])], [[0.82, 0.91], [['5-hour limit', 91]]],
         'conversation: each usage event comes, and Account & usage shows the window of the latest');
     } finally {
       try { c.stop('the check ended'); } catch (_) { /* gone */ }

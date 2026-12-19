@@ -13,7 +13,8 @@
  *            warning colour with its share in bold, under the Claude Code head and its View details, and no other
  *            block
  *   full     the window at its limit: the bar in the error colour; View details, folded, opens the Account and usage
- *            dialog over the list, and the section's head opens the whole section
+ *            dialog over the list, its bars named as the panel's new look names them, the one at its limit in the error
+ *            colour, each with when it resets and how long until then; and the section's head opens the whole section
  *   calm     under the warning share again, the folded section shows nothing
  * The section is left folded and the windows calm, as they were found.
  */
@@ -52,6 +53,10 @@ function accountState() {
       bars: [...claude.querySelectorAll(':scope > .sl-bar')].map(bar) } : null,
     others: blocks.filter((b) => b !== claude).map((b) => ({ name: name(b), shown: shown(b) })),
     dialog: (() => { const d = document.querySelector('.sl-usage-box'); return shown(d) ? flat(d.innerText) : ''; })(),
+    dialogBars: [...document.querySelectorAll('.sl-usage-box .sl-usage-bar')].filter(shown).map((b) => {
+      const fill = b.querySelector('.sl-usage-fill'), pct = b.querySelector('.sl-usage-value');
+      return { text: flat(b.innerText), level: b.dataset.level || '', fill: fill ? rgb(getComputedStyle(fill).backgroundColor) : [], weight: pct ? Number(getComputedStyle(pct).fontWeight) : 0 };
+    }),
   };
 }
 
@@ -115,8 +120,15 @@ async function run(t) {
     await h.sl.locator('.sl-acct').filter({ has: h.sl.locator('.sl-acct-name', { hasText: /Claude/ }) }).locator('.sl-acct-head .sl-link', { hasText: 'View details' }).first().click();
     s = await seen((x) => !!x.dialog, 15000);
     check(!!s && /Account and usage/.test(s.dialog) && /100%/.test(s.dialog), 'View details, with the section folded, opens the Account and usage dialog over the list, with the window at its limit', s && s.dialog);
+    const [d5, dWeek] = s ? s.dialogBars : [];
+    check(!!d5 && !!dWeek && /^5-hour limit 100% Resets at \d{1,2}:\d{2} [AP]M in 2h \d{1,2}m$/.test(d5.text) && /^Weekly limit 12% Resets [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}(, \d{4})? at \d{1,2}:\d{2} [AP]M in (3d|2d 23h)$/.test(dWeek.text)
+      && !/Session \(5hr\)|Weekly \(7 day\)/.test(s.dialog),
+    'the dialog names its bars as the panel\'s new look does, each with when it resets, the day for the weekly one, and how long until then', s && s.dialogBars);
+    const dRed = d5 ? d5.fill : [];
+    check(!!d5 && d5.level === 'full' && d5.weight >= 600 && dRed[0] > dRed[1] + 60 && dRed[0] > dRed[2] + 60 && !!dWeek && !dWeek.level && dWeek.weight < 600,
+      'the bar at its limit is in the error colour with its share in bold, the weekly one in the ordinary colour', s && s.dialogBars);
     await shot('claude-list-usage-04-details', { features: ['claude-list-usage'], part: SIDEBAR,
-      expect: 'The Conversations side bar with the Account and usage dialog open over the list: its title and close button, the account lines, and a bar of the 5-hour window at 100%.' });
+      expect: 'The Conversations side bar with the Account and usage dialog open over the list: its title and close button, the account lines, a "5-hour limit" bar at 100% with the percent in bold red and a red fill, and a "Weekly limit" bar at 12% in the ordinary colour; under each "Resets at <time>" (the weekly one with its day), a dot and "in 2h 10m", "in 2d 23h" or so. Not: "Session (5hr)", "Weekly (7 day)".' });
     await page.keyboard.press('Escape');
     s = await seen((x) => !x.dialog, 5000);
     check(!!s, 'Escape closes the dialog', await state());

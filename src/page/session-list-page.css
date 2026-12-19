@@ -163,25 +163,28 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-reset { margin-left: 22px; text-align: right; font-size: .8em; opacity: .7; font-variant-numeric: tabular-nums; }
 /* A bar its source grades itself (`level`), as Claude Code grades its usage meter: from the program's warning share in
    the warning colour of a Claude Code page, at the limit in its error colour, the share in bold and in that colour's
-   ink, as the panel's new look draws them (chat/media/command-odd.css, claude-look.css, claude-error-ink.css). */
+   ink, as the panel's new look draws them (chat/media/command-odd.css, claude-look.css, claude-error-ink.css). A bar
+   of the Account and usage dialog drawn over the list is graded the same way. */
 .sl-bar[data-level] .sl-kv-v { font-weight: 600; color: var(--sl-meter-ink); }
 .sl-bar[data-level] .sl-fill { background: var(--sl-meter-bar); }
-.sl-bar[data-level] {
+.sl-usage-bar[data-level] .sl-usage-value { font-weight: 600; color: var(--sl-meter-ink); }
+.sl-usage-bar[data-level] .sl-usage-fill { background: var(--sl-meter-bar); }
+.sl-usage-bar[data-level], .sl-bar[data-level] {
   --sl-meter-error: oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1)));
 }
-body.vscode-dark .sl-bar[data-level] {
+body.vscode-dark .sl-usage-bar[data-level], body.vscode-dark .sl-bar[data-level] {
   --sl-meter-error: oklch(from var(--vscode-errorForeground) l max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
 }
-body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-bar[data-level] {
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-usage-bar[data-level], body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-bar[data-level] {
   --sl-meter-error: oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
 }
-.sl-bar[data-level="high"] { --sl-meter-bar: #e5a54b; --sl-meter-ink: #e5a54b; }
-body.vscode-light .sl-bar[data-level="high"], body.vscode-high-contrast-light .sl-bar[data-level="high"] { --sl-meter-bar: oklch(from #e5a54b .56 .13 h); --sl-meter-ink: #a87a00; }
-body.vscode-high-contrast-light .sl-bar[data-level="high"] { --sl-meter-ink: #8a6408; }
-body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-bar[data-level="high"] { --sl-meter-ink: #e1c08d; }
-.sl-bar[data-level="full"] { --sl-meter-bar: oklch(from var(--sl-meter-error) clamp(.7, l, .78) max(c, .14) h / 1); --sl-meter-ink: oklch(from var(--sl-meter-error) clamp(.76, l, .82) max(c, .12) h / 1); }
-body.vscode-dark .sl-bar[data-level="full"] { --sl-meter-bar: oklch(from var(--sl-meter-error) clamp(.65, l, .68) max(c, .19) h / 1); --sl-meter-ink: oklch(from var(--sl-meter-error) clamp(.74, l, .78) min(c, .16) h / 1); }
-body.vscode-light .sl-bar[data-level="full"], body.vscode-high-contrast-light .sl-bar[data-level="full"] { --sl-meter-bar: oklab(from var(--sl-meter-error) min(l, .55) a b / 1); --sl-meter-ink: oklab(from var(--sl-meter-error) min(l, .47) a b / 1); }
+.sl-usage-bar[data-level="high"], .sl-bar[data-level="high"] { --sl-meter-bar: #e5a54b; --sl-meter-ink: #e5a54b; }
+body.vscode-light .sl-usage-bar[data-level="high"], body.vscode-high-contrast-light .sl-usage-bar[data-level="high"], body.vscode-light .sl-bar[data-level="high"], body.vscode-high-contrast-light .sl-bar[data-level="high"] { --sl-meter-bar: oklch(from #e5a54b .56 .13 h); --sl-meter-ink: #a87a00; }
+body.vscode-high-contrast-light .sl-usage-bar[data-level="high"], body.vscode-high-contrast-light .sl-bar[data-level="high"] { --sl-meter-ink: #8a6408; }
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-usage-bar[data-level="high"], body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-bar[data-level="high"] { --sl-meter-ink: #e1c08d; }
+.sl-usage-bar[data-level="full"], .sl-bar[data-level="full"] { --sl-meter-bar: oklch(from var(--sl-meter-error) clamp(.7, l, .78) max(c, .14) h / 1); --sl-meter-ink: oklch(from var(--sl-meter-error) clamp(.76, l, .82) max(c, .12) h / 1); }
+body.vscode-dark .sl-usage-bar[data-level="full"], body.vscode-dark .sl-bar[data-level="full"] { --sl-meter-bar: oklch(from var(--sl-meter-error) clamp(.65, l, .68) max(c, .19) h / 1); --sl-meter-ink: oklch(from var(--sl-meter-error) clamp(.74, l, .78) min(c, .16) h / 1); }
+body.vscode-light .sl-usage-bar[data-level="full"], body.vscode-high-contrast-light .sl-usage-bar[data-level="full"], body.vscode-light .sl-bar[data-level="full"], body.vscode-high-contrast-light .sl-bar[data-level="full"] { --sl-meter-bar: oklab(from var(--sl-meter-error) min(l, .55) a b / 1); --sl-meter-ink: oklab(from var(--sl-meter-error) min(l, .47) a b / 1); }
 /* Folded, Account & usage still shows the bars near or at their limit, under the section's head, as Claude Code's
    session list opens its usage meter by itself for one and shows only those bars while it is folded: the head of the
    agent they are of, with its links, and those bars, the rest of the section staying folded. */
@@ -275,3 +278,8 @@ body.vscode-light .sl-bar[data-level="full"], body.vscode-high-contrast-light .s
 .sl-usage-note { color: var(--vscode-descriptionForeground); font-size: 0.92em; margin: 0; }
 .sl-usage-track { height: 4px; border-radius: 2px; background: var(--vscode-widget-border, rgba(128, 128, 128, 0.3)); overflow: hidden; }
 .sl-usage-fill { height: 100%; background: var(--vscode-progressBar-background, var(--vscode-focusBorder)); }
+/* When a bar resets and, after a dot a screen reader skips, how long until then, on one line while they fit, as the
+   chat page's dialog writes it (chat/media/claude-look.css). */
+.sl-usage-reset { display: flex; flex-wrap: wrap; column-gap: 1em; overflow-x: clip; }
+.sl-usage-left { position: relative; font-variant-numeric: tabular-nums; }
+.sl-usage-left::before { content: "\00B7" / ""; position: absolute; right: 100%; width: 1em; text-align: center; }

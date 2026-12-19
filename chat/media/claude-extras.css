@@ -545,9 +545,6 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit
   border-radius: 3px;
   background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
 }
-.cl-usage-bar.full .cl-usage-fill {
-  background: var(--vscode-editorWarning-foreground, var(--vscode-progressBar-background));
-}
 .cl-usage-reset {
   font-size: var(--small);
   color: var(--muted);

@@ -1312,6 +1312,51 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-models-title {
   color: var(--at-ink-read);
   font-weight: 600;
 }
+/* A plan's bar as the panel's new look writes it: when it resets and, after a dot a screen reader skips, how long until
+   then, on one line while they fit and the second part on a line of its own when not. A bar near its limit (its
+   data-level, src/engines/claude/account.js limitsOf) is in the warning colour with its share in bold in the warning
+   ink: the bar a deeper amber and the ink the caution's in a light theme, and the ink the caution's in a dark high
+   contrast one. A bar at its limit is in the error colour, its share in bold in the error ink. */
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-reset {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1em;
+  overflow-x: clip;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-left {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-left::before {
+  content: "\00B7" / "";
+  position: absolute;
+  right: 100%;
+  width: 1em;
+  text-align: center;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level] .cl-usage-pct {
+  color: var(--cc-meter-ink);
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level] .cl-usage-fill {
+  background: var(--cc-meter-bar);
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="high"] {
+  --cc-meter-bar: var(--cc-warning-accent);
+  --cc-meter-ink: var(--cc-warning-accent);
+}
+body.vscode-light:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="high"],
+body.vscode-high-contrast-light:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="high"] {
+  --cc-meter-bar: oklch(from var(--cc-warning-accent) .56 .13 h);
+  --cc-meter-ink: var(--cc-warning-mark);
+}
+body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="high"] {
+  --cc-meter-ink: var(--cc-warning-mark);
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="full"] {
+  --cc-meter-bar: var(--cc-error-mark);
+  --cc-meter-ink: var(--cc-error-text);
+}
 /* Status's facts 6px apart, as the panel's. */
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
   row-gap: 6px;

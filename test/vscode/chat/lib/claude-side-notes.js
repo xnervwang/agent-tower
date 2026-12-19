@@ -12,8 +12,9 @@
  *               command ends; one that ends with an error leaves "Sign-in command failed: <error>" until the model
  *               streams again
  *   usage       a usage window near its limit (rate_limit_event): a warning banner on top of the message box with View
- *               usage, which opens Account and usage; the dialog follows the next event's window while it is open, and
- *               the banner goes once the window is allowed again
+ *               usage, which opens Account and usage, its 5-hour bar named as the panel's new look names it, past the
+ *               program's warning share in the warning colour, with when it resets and how long until then; the dialog
+ *               follows the next event's window while it is open, and the banner goes once the window is allowed again
  *   fallback    the model refuses and the program answers on a fallback model (model_refusal_fallback): the answer it
  *               took back leaves the log, its words stay as a warning line, and a band over the message box says
  *               "Switched to Sonnet 5.5" with Why?; the next message takes the band away
@@ -35,6 +36,16 @@ function sideState() {
   const band = q('.cl-refusal-band');
   const usage = q('.cl-usage-box');
   const log = document.getElementById('log');
+  /* A colour as the page paints it, [r, g, b]: a computed oklch() stays oklch() in getComputedStyle. */
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const usageBar = (b) => {
+    const pct = b.querySelector('.cl-usage-pct'), fill = b.querySelector('.cl-usage-fill');
+    return { text: flat(b.innerText), level: b.dataset.level || '', weight: pct ? Number(getComputedStyle(pct).fontWeight) : 0, fill: fill ? rgb(getComputedStyle(fill).backgroundColor) : [],
+      left: flat((b.querySelector('.cl-usage-left') || {}).textContent) };
+  };
   return {
     status: document.body.dataset.status || '',
     auth: shown(auth) ? { text: flat(auth.innerText), failed: auth.classList.contains('cl-auth-failed'), spinner: shown(auth.querySelector('.cl-auth-spin')),
@@ -42,6 +53,8 @@ function sideState() {
     banner: shown(banner) ? { text: flat(banner.innerText), inForm: !!banner.closest('#composer'), buttons: [...banner.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || flat(b.textContent)) } : null,
     band: shown(band) ? { text: flat(band.innerText), why: (band.querySelector('.cl-refusal-why') || {}).textContent || '', expanded: (band.querySelector('.cl-refusal-why') || { getAttribute: () => '' }).getAttribute('aria-expanded') } : null,
     usage: shown(usage) ? flat(usage.innerText) : null,
+    usageBars: shown(usage) ? [...usage.querySelectorAll('.cl-usage-bar')].map(usageBar) : [],
+    dark: document.body.classList.contains('vscode-dark'),
     log: log ? flat(log.innerText) : '',
     warningLines: [...document.querySelectorAll('#log .line-warning')].filter(shown).map((n) => flat(n.innerText)),
   };
@@ -121,11 +134,15 @@ async function run(t) {
       expect: 'A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: a warning sign, "You\'ve used 82% of your 5-hour limit · resets at <time> · View usage" in bold, "View usage" underlined, and × at its right. Not: the words cut or running over ×.' });
     await c.f.evaluate(pressIn, { sel: '.cl-limit-banner', words: 'View usage' });
     s = await seen((x) => !!x.usage && x.usage.includes('82%'));
-    check(!!s && s.usage.includes('Session (5hr)'), 'View usage opens Account and usage, whose 5-hour bar shows the window the event gave', s && s.usage);
+    const five = s && s.usageBars[0];
+    check(!!five && /^5-hour limit 82% Resets (at \d{1,2}:\d{2} [AP]M in (3h|2h \d{1,2}m)|soon)$/.test(five.text) && !/Session \(5hr\)|Weekly \(7 day\)/.test(s.usage),
+      'View usage opens Account and usage, whose 5-hour bar, under the name of the panel\'s new look, shows the window the event gave, when it resets and how long until then', s && s.usageBars);
+    check(!!five && five.level === 'high' && five.weight >= 600 && (!s.dark || five.fill.join() === '229,165,75'),
+      'past the program\'s warning share, the bar is in a Claude Code page\'s warning colour, its share in bold', five);
     s = await seen((x) => !!x.usage && x.usage.includes('91%'), 20000);
     check(!!s, 'while Account and usage is open, its bar follows the next event\'s window', s && s.usage);
     await shot('claude-side-notes-04-usage-follows', { features: ['claude-side-notes'], part: common.EDITOR,
-      expect: 'The Account and usage dialog over a Claude Code chat tab, its "Session (5hr)" bar at 91% with when it resets under it.' });
+      expect: 'The Account and usage dialog over a Claude Code chat tab, its "5-hour limit" bar at 91%, the percent in bold amber and the fill amber, and under it "Resets at <time>", a dot and "in 2h 59m" or so on one line. Not: "Session (5hr)", a blue fill.' });
     await c.f.evaluate(escape).catch(() => {});
     s = await seen((x) => !x.usage && !!x.banner && x.banner.text.includes('91%'), 20000);
     check(!!s, 'the banner says the newer share too', s && s.banner);
