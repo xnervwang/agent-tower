@@ -192,7 +192,7 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the interpreter, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
 You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff.
 
@@ -232,23 +232,29 @@ If a window already shows the conversation, the reply to a resume request names 
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. A supervisor gets at most one notice a minute, with the changes since its last notice. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
 
+When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. A single quiet turn, a notice the supervisor answered in words, or any message in between is shown as before and starts a new group.
+
+If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so a supervisor isn't told the same thing twice when one takes over from the other.
+
 When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 
 Only the lead gets notices about questions for you in the conversation's plan. Agent Tower notifies the lead of each plan question it hasn't reported to that lead yet and sends another notice when a question it reported leaves the plan. A question sent to one supervisor isn't sent to another while the first supervisor leads the conversation. A notice sent to an observer for another reason also lists what Agent Tower has already reported to the lead: plan questions for you, and waits for your approval or answer.
 
 ### When a turn ends
 
-When a supervisor starts a turn by sending a message, it gets a notice when that turn ends. If you type in the conversation after that message, the turn no longer counts as the supervisor's. If a supervisor's own work plan waits on the conversation, it hears when any turn there ends, whether it leads or only observes the conversation.
+When a supervisor sends a conversation a message, it gets one notice when the first turn after that message ends. Later turns, such as one the conversation starts when its background work ends, don't bring another notice; the supervisor's next message does. If you type in the conversation after that message, the turn no longer counts as the supervisor's, and no notice is sent. A supervisor's own work plan that waits on or names the conversation brings no notices.
 
-A notice that a turn ended gives the conversation's brief status or the first lines of its reply. When you start a turn by typing directly in the conversation, the lead hears about it only if its own plan waits on the conversation or if the conversation has asked you a question, now or earlier. That notice quotes the first line you typed, up to 200 characters.
+A notice that a turn ended gives the conversation's brief status, when the conversation wrote it during that turn, or the first lines of what it wrote in that turn.
 
-Background work can keep running after a turn. When that work ends, a notice goes to the supervisor whose message started the turn and to any supervisor whose plan waits on the conversation, unless a new turn has started.
+When a conversation has done what its lead asked, it sends the lead one message between conversations saying what it did and what came of it. That message hands the work back. The conversation sends its lead no other progress messages; questions for you go in its plan.
+
+Background work can keep running after a turn. When that work ends and the conversation doesn't start a turn of its own within 5 minutes, its lead gets a notice that the conversation hasn't seen how the work ended. If a `claude --bg` session or `claude -p` worker started by the conversation ended without finishing, the same notice names it. When the conversation starts a turn within those 5 minutes, as it usually does to look at the result, no notice is sent.
 
 ### When a conversation stops
 
 The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
 
-A turn started by background work or a subagent can close top-level plan rows. For turns neither you nor a supervisor started, the lead hears about each closed top-level row once. The lead also hears when a `claude --bg` session or `claude -p` worker started by the conversation ends without finishing.
+When a conversation closes a top-level row of its plan, as done or dropped, the lead hears about it once, whoever started the turn. Rows inside a row aren't reported.
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 

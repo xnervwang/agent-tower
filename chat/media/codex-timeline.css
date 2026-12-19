@@ -1222,7 +1222,7 @@ body.cx-tl .question:focus {
   color: var(--muted);
   font-size: 0.85em;
 }
-.cx-impl-yes.picked::before {
+body[data-agent="Codex"] .cx-impl-yes.picked::before {
   border-color: var(--cx-accent-fill, var(--vscode-button-background));
   color: var(--cx-on-accent, var(--vscode-button-foreground));
   background: var(--cx-accent-fill, var(--vscode-button-background));

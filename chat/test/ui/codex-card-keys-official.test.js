@@ -48,11 +48,13 @@ function scrollCard(scrolls) {
     return n;
   };
   const card = node('div', 'question cc-ask', { classList: { contains: (c) => c === 'q-one' } });
-  const form = node('form', 'q-form', { parent: card, scrollHeight: scrolls ? 300 : 120, clientHeight: 120 });
+  /* The answers' box shows 120px; each answer's row is 40px tall, 100px below the one before it. */
+  const form = node('form', 'q-form', { parent: card, scrollHeight: scrolls ? 300 : 120, clientHeight: 120, scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 120 }) });
   const field = node('fieldset', 'q-field', { parent: form });
   const seen = [];
-  const inputs = [0, 1, 2].map(() => {
-    const row = node('label', 'q-option', { parent: field, scrollIntoView: (o) => seen.push([row, o]) });
+  const inputs = [0, 1, 2].map((n) => {
+    const row = node('label', 'q-option', { parent: field, getBoundingClientRect: () => ({ top: n * 100 - form.scrollTop, bottom: n * 100 + 40 - form.scrollTop }),
+      scrollIntoView: (o) => seen.push([row, o]) });
     const i = node('input', '', { parent: row, type: 'radio' });
     i.click = () => { for (const x of inputs) x.checked = false; i.checked = true; };
     return i;
@@ -71,23 +73,27 @@ function scrollCard(scrolls) {
     const e = { key: k, target, defaultPrevented: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() { e.defaultPrevented = true; } };
     cxCardKey(entry, e);
   };
-  return { doc, inputs, seen, press, rows: inputs.map((i) => i.parent) };
+  return { doc, inputs, seen, press, form, rows: inputs.map((i) => i.parent) };
 }
 
 test('Up and Down bring the answer they pick into sight when the card scrolls, as Codex\'s card on a page too short for it; not when it does not', () => {
   const c = scrollCard(true);
   c.press('ArrowDown');
-  assert.deepEqual(c.seen, [[c.rows[1], { block: 'nearest' }]], 'the second answer\'s row, as near as it can be');
+  assert.equal(c.form.scrollTop, 20, 'the answers\' box scrolls by the 20px that bring the second answer\'s row in, and no further');
   c.press('ArrowDown');
-  assert.equal(c.seen.at(-1)[0], c.rows[2]);
+  assert.equal(c.form.scrollTop, 120, 'and then the third\'s');
+  c.press('ArrowUp');
+  c.press('ArrowUp');
+  assert.equal(c.form.scrollTop, 0, 'Up back to the first answer scrolls back to its row');
+  assert.deepEqual(c.seen, [], 'only the answers\' box scrolls, with no scrollIntoView, which would move the page too');
   const still = scrollCard(false);
   still.press('ArrowDown');
-  assert.deepEqual(still.seen, [], 'a card that fits scrolls nothing, not even the log under it');
+  assert.deepEqual([still.form.scrollTop, still.seen], [0, []], 'a card that fits scrolls nothing, not even the log under it');
   /* With the focus on an answer, the focus goes along and shows it. */
   const along = scrollCard(true);
   along.inputs[0].focus();
   along.press('ArrowDown');
-  assert.deepEqual([along.doc.activeElement, along.seen.length], [along.inputs[1], 0]);
+  assert.deepEqual([along.doc.activeElement, along.form.scrollTop], [along.inputs[1], 0]);
 });
 
 test('chat.js gives a Codex question\'s card no key while something is open over the page: its arrows, its Enter, its numbers', () => {
@@ -464,12 +470,19 @@ test("the model's questions take no key on their card while something is open ov
   a.state.covered = false;
   const seen = [];
   const options = findIn(a.card(), /\bcx-ask-options\b/);
+  /* The options' box shows 100px; each option's row is 40px tall, 60px below the one before it. */
   options.scrollHeight = 300;
   options.clientHeight = 100;
-  for (const r of a.rows()) r.scrollIntoView = (o) => seen.push([r, o]);
+  options.scrollTop = 0;
+  options.getBoundingClientRect = () => ({ top: 0, bottom: 100 });
+  a.rows().forEach((r, n) => {
+    r.getBoundingClientRect = () => ({ top: n * 60 - options.scrollTop, bottom: n * 60 + 40 - options.scrollTop });
+    r.scrollIntoView = (o) => seen.push([r, o]);
+  });
   a.press('ArrowUp');
-  assert.deepEqual(seen, [[a.rows()[2], { block: 'nearest' }]]);
+  assert.equal(options.scrollTop, 60, 'Up from the first option picks the last, and the options\' box scrolls by the 60px that bring its row in');
+  assert.deepEqual(seen, [], 'only the options\' box scrolls, with no scrollIntoView, which would move the page too');
   options.scrollHeight = 100;
   a.press('ArrowUp');
-  assert.equal(seen.length, 1, 'a card that fits scrolls nothing');
+  assert.equal(options.scrollTop, 60, 'a card that fits scrolls nothing');
 });

@@ -55,7 +55,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const open = await engine.session(OPEN, { cwd: proj });
     await engine.listSessions({ folders: [proj] });
     await engine._unopenedReplies();
-    eq(read(TERMINAL), { format: FORMAT, at: (T0 + 15) * 1000, lastUserAt: T0 * 1000, said: [{ text: 'Fix the parser', at: T0 * 1000 }], reply: 'The build passes.' },
+    eq(read(TERMINAL), { format: FORMAT, at: (T0 + 15) * 1000, lastUserAt: T0 * 1000, said: [{ text: 'Fix the parser', at: T0 * 1000 }], reply: 'The build passes.',
+      turn: 'The build passes.', turnAt: (T0 + 10) * 1000 },
       'a conversation run in the terminal gets its latest reply, a wake-up\'s message kept out of what the user said and starting the reply anew');
     eq([read(EXEC) && read(EXEC).reply, read(SUB), read(RUNNING), read(OPEN)], ['Three errors.', null, null, null],
       'a `codex exec` run gets one; a sub-agent, a conversation with no turn ended yet and one open here get none');

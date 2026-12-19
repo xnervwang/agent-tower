@@ -28,7 +28,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const OLD_VERSION = '1.1.0';
@@ -260,6 +260,7 @@ async function run(t) {
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, 'host-mix-last.png') }).catch(() => {});
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, 'host-mix-host.log')); } catch (_) { /* none */ }
     for (const c of opened) await c.close().catch(() => {});
+    await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);

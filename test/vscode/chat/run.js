@@ -454,7 +454,7 @@ async function main() {
   /* CODEX_HOME is the run's own: a codex on PATH, and Codex's work plan plugin the window may install, then see only
      this run's folder. */
   const env = cleanEnv(p.home, {
-    AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
+    AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS: '0', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
     /* While this file is there the window holds each conversation's opening (lib/opening-splash.js); no step leaves it. */
     AGENT_TOWER_CHAT_TEST_HOLD_OPEN: path.join(root, 'hold-open'),
     ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),
@@ -6306,6 +6306,9 @@ async function main() {
        short draft, a long one, and the host posting the page lists and plans meanwhile; each must stay under a ceiling
        (lib/typing-lag.js). */
     if (!real && step('typing-lag')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* How much CPU the conversation host and the extension host take on average over a few minutes while a Codex, a
+       Claude Code and an OpenCode page are open and nothing happens; each must stay under a ceiling (lib/idle-cpu.js). */
+    if (!real && step('idle-cpu')) await require('./lib/idle-cpu').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT, reload: w.reload, home: p.home });
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
        <out>/compare (lib/cx-compare.js): cx-compare those as written, cx-compare-work-items the work items. */
     if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare');

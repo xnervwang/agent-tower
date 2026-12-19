@@ -25,7 +25,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses, processesWith } = require('./agent-host');
+const { hostProcesses, processesWith, stopHostFirstOnWindows } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -237,6 +237,7 @@ async function run(t) {
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
     try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     try { fs.copyFileSync(codexLog, path.join(t.out, `${name}-codex.jsonl`)); } catch (_) { /* none */ }
+    await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});
     try { fs.cpSync(path.join(user, 'logs'), path.join(t.out, `${name}-window-logs`), { recursive: true }); } catch (_) { /* none */ }
     await askHost('stop', { d }).catch(() => null);

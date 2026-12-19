@@ -9545,6 +9545,78 @@ body[data-off~="timestamps"] .day-line {
 .tool.tl.quiet {
   display: none;
 }
+/* The notices and thinking of a run of Agent Tower's notices answered quietly, while the run is folded to its line
+   (chat.js paintRun). */
+#log .run-folded {
+  display: none !important;
+}
+/* That line (chat.js paintRunHead): Agent Tower's mark at its left as on a notice, and "N updates" with a chevron in the
+   notice's grey bubble, a button that opens the run in place and folds it again. */
+#log .notice-run {
+  position: relative;
+  margin: 18px 0 14px;
+  padding: 0 0 0 30px;
+  min-height: 22px;
+  --peer-bg: rgba(128, 128, 128, .12);
+}
+body.vscode-light #log .notice-run {
+  --peer-bg: rgba(0, 0, 0, .05);
+}
+body.vscode-high-contrast #log .notice-run, body.vscode-high-contrast-light #log .notice-run {
+  --peer-bg: transparent;
+}
+#log .notice-run .tn-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+#log .notice-run .tn-mark svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#log .notice-run-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 22px;
+  margin: 0;
+  padding: 2px 10px;
+  font: inherit;
+  color: var(--vscode-descriptionForeground);
+  text-align: left;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+  cursor: pointer;
+}
+#log .notice-run-line:hover {
+  color: var(--vscode-foreground);
+}
+#log .notice-run-line:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+body.vscode-high-contrast #log .notice-run-line, body.vscode-high-contrast-light #log .notice-run-line {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log .notice-run-chev {
+  display: inline-flex;
+}
+#log .notice-run-chev .codicon {
+  font-size: 12px;
+}
+#log .notice-run.open {
+  margin-bottom: 4px;
+}
 
 /* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
 body[data-off~="turnFigures"] .figures,

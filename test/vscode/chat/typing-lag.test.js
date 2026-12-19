@@ -80,15 +80,21 @@ test('a page goes over a ceiling when a short draft is slow, or a long draft or 
   assert.match(L.overLimits({ short: caseOf(5), long: busy, push: caseOf(5) }).join('\n'), /in the long case the page's input listeners take/);
 });
 
-test('a page goes over a ceiling when the box growing by a line makes the key several times slower than a short draft\'s', () => {
-  const caseOf = (ms) => L.summarize({ keys: keys(24, () => ms, 0.02) });
+test('a page goes over its ceiling when a key that makes the box a line higher or lower is slow, each page held to its own', () => {
+  const caseOf = (ms, input = 0.02) => L.summarize({ keys: keys(120, () => ms, input) });
   const lim = L.LIMITS;
-  const three = { short: caseOf(5), long: caseOf(5), push: caseOf(5) };
-  assert.deepStrictEqual(L.overLimits({ ...three, grow: caseOf(5 + lim.growPlus - 1) }), [], 'a grow key within the ceiling');
-  assert.match(L.overLimits({ ...three, grow: caseOf(5 + lim.growPlus + 1) }).join('\n'), /the grow case's median/, 'a grow key over it');
-  assert.match(L.overLimits({ ...three, grow: caseOf(130) }).join('\n'), /lays the log out again/, 'what the pages took before the fix');
-  assert.deepStrictEqual(L.overLimits({ ...three, grow: L.summarize(null) }), ['the grow case has no figures']);
-  assert.deepStrictEqual(L.overLimits(three), [], 'a page without the grow case');
+  const base = { short: caseOf(5), long: caseOf(5), push: caseOf(5) };
+  assert.deepStrictEqual(L.overLimits(base, lim, 'Codex'), [], 'without the grow case the page is held to the other ceilings alone');
+  for (const agent of ['Codex', 'Claude Code', 'OpenCode']) {
+    const most = lim.growMedian[agent];
+    assert.ok(most > 0, `${agent} has a ceiling of its own`);
+    assert.deepStrictEqual(L.overLimits({ ...base, grow: caseOf(most) }, lim, agent), [], `${agent} at its ceiling passes`);
+    assert.match(L.overLimits({ ...base, grow: caseOf(most + 10) }, lim, agent).join('\n'), /the grow case's median/, `${agent} over its ceiling fails`);
+  }
+  assert.ok(lim.growMedian.Codex < lim.growMedian.OpenCode, 'a page whose rows hold less has the lower ceiling');
+  assert.match(L.overLimits({ ...base, grow: caseOf(lim.growMedian.Codex + 10) }, lim, 'Codex').join('\n'), /grow/);
+  assert.deepStrictEqual(L.overLimits({ ...base, grow: caseOf(lim.growMedian.Codex + 10) }, lim, 'OpenCode'), [], 'what is too slow for Codex is within OpenCode\'s');
+  assert.deepStrictEqual(L.overLimits({ ...base, grow: L.summarize(null) }, lim, 'Codex'), ['the grow case has no figures']);
 });
 
 test('the words typed are letters and spaces only, so that no menu of the box opens; the long draft is thousands of characters', () => {

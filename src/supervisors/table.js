@@ -880,8 +880,7 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
         + `at ${clockOf(c.at)}. They can message each other again `
         + (c.until > c.now ? `from ${clockOf(c.until)}, ${messages.waitWords(c.until - c.now)}.` : 'now.')
       : c.what === 'question' ? `- ${name} (${c.id}) has a question for the user in its plan.`
-      : c.what === 'ended' ? `- ${name} (${c.id}): its ${c.why}.`
-        : c.what === 'answered' ? `- ${name} (${c.id}) no longer asks the user ${c.questions.length === 1 ? 'this question' : 'these questions'}, `
+      : c.what === 'answered' ? `- ${name} (${c.id}) no longer asks the user ${c.questions.length === 1 ? 'this question' : 'these questions'}, `
               + `which you were told of: ${c.questions.map((q) => `"${q}"`).join(', ')}. The user may have answered in the conversation, or the `
               + `conversation took ${c.questions.length === 1 ? 'it' : 'them'} back; do not pass ${c.questions.length === 1 ? 'it' : 'them'} on again.`
               : c.what === 'stalled' ? `- ${name} (${c.id}) has been stopped for ${Math.max(1, Math.round((c.now - c.since) / 60000))} minutes, `
@@ -897,12 +896,10 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
                     + `and row ${c.row.num} of its plan, "${String(c.row.title || '').slice(0, ROW_TITLE)}", waits on ${WAITS_ON[c.row.waitingOn] || WAITS_ON.other}`
                     + `${c.row.note ? `: "${c.row.note}"` : ''}. It runs no background command, claude --bg or claude -p job, helper, scheduled prompt `
                     + 'or alarm that would wake it.')
-                : c.what === 'typed' ? `- ${name} (${c.id}) finished a turn the user started by typing in it directly, not through you: "${c.said}".`
-                  + turnLines(c)
                   : c.what === 'closed' ? `- ${name} (${c.id}) closed ${c.rows.length === 1 ? 'a top-level row' : `${c.rows.length} top-level rows`} `
-                    + 'of its plan while woken by something other than you or the user, such as its background work or a subagent: '
-                    + `${c.rows.map((r) => `${r.num} "${String(r.title || '').slice(0, ROW_TITLE)}" (${r.state})`).join('; ')}.`
+                    + `of its plan: ${c.rows.map((r) => `${r.num} "${String(r.title || '').slice(0, ROW_TITLE)}" (${r.state})`).join('; ')}.`
                     : c.what === 'unwoken' ? `- ${name} (${c.id}): its background work has ended and no turn has run since, so it has not seen how that work ended.`
+                      + (c.whys && c.whys.length ? ` Of that work, its ${c.whys.join('; its ')}.` : '')
                       : `- ${name} (${c.id}) finished its turn.` + turnLines(c);
     if (!d || said.has(c.id)) return head;
     said.add(c.id);
