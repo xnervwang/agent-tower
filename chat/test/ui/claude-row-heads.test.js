@@ -242,7 +242,7 @@ test('a running subagent\'s details show Now and its running call, or else Last 
   assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')), null, 'before any call, nothing: the panel says its latest step from the program\'s progress, and there is none yet');
   assert.equal(at({ ...sub, progress: { step: 'Reading src/a.js', tool: 'Read', toolUses: 1 } }, child([{ kind: 'text', text: 'Looking.' }])).text, 'Reading src/a.js',
     'with a step from the progress, that step alone, with no label');
-  assert.equal(at(sub, child([], '')), null, 'and nothing before it says anything');
+  assert.equal(at(sub, child([], '')), null, 'and nothing before the subagent says anything');
   assert.equal(at(sub, null), null);
 
   const asking = { kind: 'permission', request: { tool: 'Bash' }, decision: null, subagent: { childId: 'c1' } };

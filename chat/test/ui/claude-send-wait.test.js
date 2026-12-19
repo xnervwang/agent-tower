@@ -116,6 +116,6 @@ for (const engine of ['claude', 'codex', 'opencode']) test(`a conversation that 
     await settle(1200);
     assert.deepEqual([got, saves], [[['never reached', true, 'function']], 1], 'the save runs through the conversation, once');
     const back = posted(panel, 'unsent').pop();
-    assert.ok(back && back.texts.includes('never reached'), 'its words come back to the box');
+    assert.ok(back && back.texts.includes('never reached'), 'the message goes back to the box');
   } finally { chat.dispose(); }
 });

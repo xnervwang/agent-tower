@@ -67,7 +67,7 @@ async function run(t) {
   /* The row of each call, run on the live page and again on the page drawn from the transcript. */
   const checks = async (tag) => {
     const r = await when((x) => x.status === 'idle' && x.log.includes(ROWS.done) && x.rows.length >= 11, 60000);
-    if (!check(!!r, `${tag}: the turn of eleven calls ends with each drawn`, r || await now())) return false;
+    if (!check(!!r, `${tag}: the turn of eleven calls ends with all of them drawn`, r || await now())) return false;
     const row = (k, tool) => rowOf(r, ROWS[k].description || ROWS[k].file_path, tool);
     const stop = row('stop');
     check(!!stop && stop.end === 'Stopped' && stop.endClasses.includes('declined'), `${tag}: a call whose permission request was cut off by the stop says Stopped in a declined call's pill, not Declined`, stop);

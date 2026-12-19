@@ -100,7 +100,7 @@ test('a model the list does not have is not on the card; a Default that resolves
   assert.equal(unlisted.button, 'Opus 4.8', 'the button names it by its family and version');
   const standIn = [{ id: 'claude/default', name: 'Default', vendor: 'Anthropic', description: 'The model the program picks', resolvedModel: 'claude-stand-in-1' }];
   const got = names({ list: standIn, id: 'claude/claude-stand-in-1' });
-  assert.equal(got.card, 'Default', 'the stand-in program of the window tests, as the panel names it');
+  assert.equal(got.card, 'Default', 'the stand-in program of the window tests, which the panel names "Default" too');
   assert.equal(got.card, got.button);
   const unresolved = names({ list: [{ ...BEDROCK[0], resolvedModel: undefined }], id: 'claude/default' });
   assert.equal(unresolved.card, 'Default', 'a Default whose resolved model the program did not give');
