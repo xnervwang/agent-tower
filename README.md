@@ -20,56 +20,55 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 ### Activity bar
 
-- [Agent Tower - Conversations](docs/conversations.md): The box-over-two-boxes icon opens **Agent Tower - Conversations** and counts this workspace's conversations waiting for you. The view lists this workspace's Claude Code, Codex and OpenCode conversations, with **New in tab** and **New in sidebar** in the **New** bar at the top.
-- [Work plan](docs/work-plan.md#open-the-work-plan-view): The **Agent Tower** icon opens **Work plan** for the conversation you last brought forward in a tab or in the **Agent Tower Chat** sidebar (see Secondary side bar). The icon's badge counts the tasks in that plan still to do or under discussion; to hide the view, turn off `agentTower.workPlanView` (on by default).
-- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): Only VS Code versions before 1.106 and Cursor have an activity bar icon for the **Agent Tower Chat** view described under Secondary side bar.
+- [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
+- [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
 
 ### Secondary side bar
 
-- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Agent Tower Chat** shows one conversation at a time from any of the three agents and works like a chat tab. It is in the secondary side bar in VS Code 1.106 and later, except Cursor.
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the three agents and works like a chat tab.
 
 ### Bottom panel
 
-- [Conversations](docs/conversations-panel.md#the-conversations-view): The **Conversations** tab shows **Conversations** and **Answer** side by side, and its badge matches the status bar count when conversations need you. Turn off `agentTower.conversationsView` to hide both views. **Conversations** lists this workspace's running conversations and stopped conversations with unfinished plan rows, showing each conversation's plan questions, the rows it is working on and an **Agent Tower: Go to the Conversation** arrow.
-- [Answer](docs/conversations-panel.md#answer-a-question): Answer a question from a conversation's plan or read the conversation's brief on where it stands.
-- [Supervisor](docs/supervisor.md): The **Supervisor** tab appears only in a trusted workspace. Its single view, **Supervisor**, lets you assign conversations to a supervisor and see who manages each one.
-
-### View title bars and rows
-
-- [Agent Tower - Conversations](docs/conversations.md): The title bar has **Search Conversations**, **Choose the Agents Shown**, **New Session** (the + button that starts a conversation) and **New Group**. Open the **...** menu for **Reopen Closed Conversation** and **Find Conversation by Title or ID...**.
-- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations** opens **Conversations** in the bottom panel; the other title bar buttons are **Agent Tower: Refresh** and **Agent Tower: Open the Work Plan File**, which is also in each row's right-click menu. The pen button, **Agent Tower: Write About This Row in Its Conversation**, inserts `About row <N> (<title>): ` into the conversation's message box without sending it and appears on each row in a trusted workspace once the conversation in front has started.
-- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History** (**Hide Session History** while its list of conversations is open) and **New Session** (+) appear in the title bar except on Codex's sign-in page. **Close the Sidebar's Conversation** appears when the view holds a conversation and is at least 400 pixels wide.
+- [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
+- [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
+- [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
 
 ### Status bar
 
-- [Conversation count](docs/notifications.md#the-status-bar-count): The count reads "N conversations need you" across all projects on this machine, or "Conversations M" for this workspace's running conversations when none need you. Hover to list the conversations that need you or click to focus **Conversations**; with `agentTower.conversationsView` off, the count appears only when a conversation needs you, and clicking opens a list of them.
-- [Token mode](docs/token-costs.md#choose-a-token-mode): The dashboard icon shows the current token mode: `Interface`, `Essential`, `All` or `Custom`. The tooltip lists what the mode adds to the agent's context; clicking the entry opens the list of modes.
-- [Agent Tower](docs/chat.md#commands): In a trusted workspace, the speech-bubble entry labelled **Agent Tower** runs **Open**. When `agentTower.chat.preferredLocation` is `sidebar`, **Open** shows the chat sidebar; otherwise it brings the last-used chat tab to the front or starts a conversation in a tab if no chat tab is open.
+- [Conversation count](docs/notifications.md#the-status-bar-count): counts the conversations that need you across all projects on this machine; click to focus **Conversations**.
+- [Token mode](docs/token-costs.md#choose-a-token-mode): shows the current token mode; click to choose another.
+- [Agent Tower](docs/chat.md#commands): brings the last-used chat tab or the chat sidebar to the front.
+
+### View title bars and rows
+
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, **Agent Tower: Write About This Row in Its Conversation**
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
 
 ### Editor area
 
-- [Chat tabs](docs/chat.md): Each conversation opens in an editor tab with Agent Tower's three-block icon in the agent's colour: orange for Claude Code, green for Codex and blue for OpenCode. A dot at the icon's top right is green while the conversation runs and red while it waits for you.
-- [Agent Tower button](docs/chat.md#commands): The **Agent Tower** button (three panels joined by lines) appears in every editor's title bar in a trusted workspace and runs **Open**, like the status bar entry. Set `agentTower.chat.tabBarButton` (default `tab`) to `sidebar` to run **Open the Chat Sidebar** or to `off` to remove the button.
-- [Codex button](docs/codex.md#start-a-codex-conversation): Once Agent Tower finds the Codex program, its logo button can appear beside **Agent Tower**: with `agentTower.chat.tabBarButton` set to `tab`, the button runs **New Codex Conversation in a Tab** and appears only when the **New** bar does not already show Codex's logo. With `sidebar`, the button runs **Agent Tower: Open Codex Sidebar**; `off` hides it.
-- [Chat tab menus](docs/chat.md#commands): On a chat tab, the editor title bar's **...** menu has **Rename Conversation**, **Fork Conversation** and **Archive Conversation**; the tab's right-click menu has those three commands and **Mark as Unread**. Rename and fork appear only when the conversation's agent supports them.
-- [Permission request diffs](docs/chat.md#answering-in-the-diff): A Claude Code request's diff has **Accept Proposed Changes** and **Reject Proposed Changes** in the title bar, **Accept this change** and **Reject this change** on each change's bar, and **Accept Change at Cursor** and **Reject Change at Cursor** in the editor's right-click menu. When Codex or OpenCode asks to edit a file, the diff's title bar offers **Allow Once**, **Allow in This Project** and **Deny**.
-- [Show Latest Changes](docs/claude.md#changed-files): Click the +N −M count on a Claude Code conversation's page or run **Review Session Changes** to open the multi-file diff `Changes: <title>`. **Show Latest Changes** in its title bar reopens the changes as they are now.
-- [Resolve Merge Conflicts](docs/chat.md#commands): Outside diff and merge editors, a conflicted file's title bar has this command; the **Merge Changes** group in **Source Control** has it as a button and in its right-click menu. It puts "Resolve the merge conflicts in" and the conflicted files into the last-used chat tab's message box without sending them.
+- [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
+- [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
+- [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
+- [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**
+- [Show Latest Changes](docs/claude.md#changed-files)
+- [Resolve Merge Conflicts](docs/chat.md#commands)
 
 ### Right-click menus and the editor
 
-- [Add to Conversation](docs/chat.md#commands): Right-click in the editor or on a file in **Explorer** or **Source Control** to find this command. It inserts a file reference into the last-used chat tab's message box and includes the selected lines only when you use it from the editor.
-- [Add to Codex Chat](docs/codex.md#commands): When the last-used chat page is a Codex conversation, **Add to Codex Chat** replaces **Add to Conversation** in the editor's right-click menu and puts a card containing the selected lines or the line at the cursor into that page's message box. To add the whole file as a card, choose **Add File to Codex Chat** from a file tab's right-click menu.
-- [Fix with Agent Tower](docs/chat.md#commands): Choose this command from the quick fixes for an error or warning, or from a failed test message, to put the problem into the last-used chat tab's message box without sending it. Turn off `agentTower.chat.showFixActions` (on by default) to hide the command.
-- [Implement with Codex](docs/codex.md#start-a-codex-conversation): Once Agent Tower finds the Codex program, **Implement with Codex** appears above each TODO comment and starts a Codex conversation in the sidebar to implement the TODO and remove the comment. The link is visible by default unless you turn off `agentTower.chat.codex.commentCodeLens`.
-- [Agent Tower: Add Cell to Chat](docs/chat.md#commands): Use this command in a notebook cell's title bar to put a notebook reference into the last-used chat tab's message box and the cell's source and output into a card above the message box.
-- [Chat page menu](docs/chat.md#selections-links-images-and-the-page-menu): Right-click selected reply text to choose **Quote Reply Text**. Web links and file links both offer **Copy Link** on right-click; web links also offer **Open in Integrated Browser** and file links offer **Reveal in Explorer View**. The page's right-click menu also has **Add to Group...** (**Add Session Tab to Group** on Claude Code and OpenCode pages) to put the conversation in a group in the **Agent Tower - Conversations** list.
+- [Add to Conversation](docs/chat.md#commands)
+- [Add to Codex Chat](docs/codex.md#commands) and **Add File to Codex Chat**
+- [Fix with Agent Tower](docs/chat.md#commands)
+- [Implement with Codex](docs/codex.md#start-a-codex-conversation)
+- [Agent Tower: Add Cell to Chat](docs/chat.md#commands)
+- [Chat page menu](docs/chat.md#selections-links-images-and-the-page-menu): **Quote Reply Text**, **Copy Link**, **Open in Integrated Browser**, **Reveal in Explorer View**, **Add to Group...**
 
 ### Elsewhere
 
-- [Get started with Agent Tower](docs/getting-started.md#start-your-first-conversation): VS Code's **Welcome** page lists this walkthrough under **Walkthroughs**; **Agent Tower: Open Walkthrough** also opens it.
-- [Agent Tower output channel](docs/getting-started.md#check-that-it-works): **Agent Tower: Show Status** writes which `claude` and `codex` programs it found to the **Agent Tower** channel in the **Output** panel.
-- [Agent Tower Chat output channel](docs/chat.md#commands): **Show Logs** opens the **Agent Tower Chat** channel in the **Output** panel, where you can read what Agent Tower's background process and the agents' programs logged.
+- [Get started with Agent Tower](docs/getting-started.md#start-your-first-conversation) walkthrough on VS Code's **Welcome** page
+- [Agent Tower output channel](docs/getting-started.md#check-that-it-works) in the **Output** panel
+- [Agent Tower Chat output channel](docs/chat.md#commands) in the **Output** panel
 
 ## Handbook
 
