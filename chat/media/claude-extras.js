@@ -144,7 +144,7 @@
   function blockedReason(text, tool = '') {
     const t = String(text || '');
     if (!t.startsWith(BLOCKED_HEAD)) return null;
-    /* The program's advice after the reason, also where it ends the result. */
+    /* The program's advice after the reason, trimmed so that it is also found where it ends the result. */
     const end = t.indexOf(BLOCKED_TAIL.trimEnd(), BLOCKED_HEAD.length);
     const reason = (end >= 0 ? t.slice(BLOCKED_HEAD.length, end) : t.slice(BLOCKED_HEAD.length)).trim().replace(/([.!?…])\.$/, '$1');
     return reason ? reasonWords(reason, tool) : 'No reason provided';
@@ -1675,7 +1675,7 @@
   /* The messages /rewind lists, the last of which Edit prompt and retry takes ({ id, text, at, wakeup, origin, sender,
      sending, hidden }, chat.js), picked as the Claude Code panel picks them: messages typed into the conversation that
      have words, including those a supervisor or Agent Tower passed on, whose records the panel takes for typed ones;
-     not a scheduled prompt, what another conversation or a subagent sent (its report and what a task's end gave back
+     not a scheduled prompt, what another conversation or a subagent sent (its report and a task's end notice
      among them), a message not sent yet or one taken back. */
   const NOT_TYPED = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
   function typedMessages(list) {

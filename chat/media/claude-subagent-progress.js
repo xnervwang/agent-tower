@@ -23,9 +23,10 @@
  *                   a step of a verb and a path ("Reading src/a.js") has `verb` "Reading " and `path` "src/a.js", which
  *                   the row draws in a bdi; else `verb` is the whole text and `path` ''. Null for none.
  *   rowEnd(progress, description, TN)
- *                   what the right of its call's row says while it works (the panel's activity of the background
- *                   agent line): its summary, else recent(), unless that is the subagent's own `description`; its first
- *                   line, trimmed, cut at ROW_MOST characters. { verb, words, tip }: a step of a verb and one more word
+ *                   the text at the right of its call's row while it works (the panel's activity of the background
+ *                   agent line): its summary or recent(), left out when it equals the subagent's own `description`;
+ *                   its first line, trimmed, cut at ROW_MOST characters. { verb, words, tip }: a step of a verb and one
+ *                   more word
  *                   has `verb` set to the verb with its space and `words` to the word without its folders
  *                   ("Reading " "a.js"); else `verb` '' and `words` the whole; `tip` the whole. `words` is '' when
  *                   there is nothing to show, as in the panel.

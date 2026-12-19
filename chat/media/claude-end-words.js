@@ -10,7 +10,7 @@
  * - A call declined where the program did not say why it did not run (`unrecorded`: src/engines/claude/mapper.js
  *   resultOutcome, as in a transcript an older program wrote), or whose result is, with nothing said of why, another of
  *   the program's sentences for a call that did not end on its own (its stop line among them): the panel reads its
- *   result as an error it has no word for (declinedWord). An Edit's, a Write's and a NotebookEdit's row says Not
+ *   result as an error it has no word for (declinedWord). An Edit, Write or NotebookEdit row says Not
  *   applied, or Stopped where the result is the stop line or the program's correction that the change was stopped while
  *   it ran (STOP_LEADS), in the pill of a declined call, before the arrow that folds its change; an MCP call's says
  *   Failed; a question's and a plan's rows keep their own words; any other call's row says nothing,
@@ -25,9 +25,9 @@
  *   by the code instead (exitWord): Timed out · exit 124 where it ran under timeout, Killed · exit 137, Crashed · exit
  *   139, Terminated · exit 143 or 144; one whose result opens on code 137 and the program's line for a stop says Stopped.
  * - A Bash command that did not fail (doneWord) says Failed, or Tests failed, where the program's account says it
- *   failed all the same (the engine's `runFailure`), and a silent one what the program makes of its exit code (No
- *   matches found, Condition is false, Files differ: the engine's `exitWords`, `exitMeaning`) in place of No output,
- *   unless its command runs more than one (QuietWords).
+ *   failed anyway (the engine's `runFailure`). A silent one shows the program's reading of its exit code (No matches
+ *   found, Condition is false, Files differ: the engine's `exitWords`, `exitMeaning`) instead of No output, unless
+ *   its command runs more than one (QuietWords).
  *
  * The page loads it as window.ClaudeEndWords before chat.js; the tests require it.
  */
@@ -47,9 +47,9 @@
   const STOPPED = 'Stopped';
   /* How the program starts the result of a command that ended with a code other than nought. */
   const LEAD_CODE = /^Exit code (-?\d{1,6})(?=\n|$)/;
-  /* The words the engine gives for a call that did not end of its own (mapper.js rowEndOf `endWord`). */
+  /* The words the engine gives a call that was refused, cancelled or never ran (mapper.js rowEndOf `endWord`). */
   const HELD_WORDS = new Set(['Not run', 'Blocked', 'Withheld', STOPPED]);
-  /* Those drawn in the pill of a declined call; Blocked is drawn as a call auto mode refused. */
+  /* The ones shown in a declined call's pill; Blocked looks like a call auto mode refused. */
   const HELD_DECLINED = new Set(['Not run', 'Withheld', STOPPED]);
   /* The start of the result of a command killed by the user's stop. */
   const STOPPED_LEAD = 'Exit code 137\n[Request interrupted by user for tool use]\n';
@@ -69,8 +69,6 @@
   const TO_GREP = /\|\s*(?=(?:[ef]?grep|rg)\s)/;
   const TURNED = /[\s"']-[A-Za-z\d]*[vL]|--inv|--files-without/;
 
-  /* How the program's sentence begins when the user's stop ended a change before or while it ran; the change's row
-     then says Stopped. */
   const STOP_LEADS = Object.freeze(['[Request interrupted by user for tool use]',
     'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written.']);
 
@@ -85,8 +83,6 @@
     return OWN_ROWS.has(name) ? label : '';
   }
 
-  /* The word the engine gives the row of call `item`, which failed with no answer from the user (no `outcome`), and
-     whether it is drawn like a declined call: { word, declined }; null for none. */
   function heldWord(item) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.state !== 'error' || it.outcome || OWN_ROWS.has(String(it.name || '')) || !HELD_WORDS.has(it.endWord)) return null;
@@ -102,8 +98,6 @@
     return !!text.trim() && !!parts.length && parts.reduce((t, p) => t.replace(p, ''), text).trim() === '';
   }
 
-  /* The nonzero exit code on the first line of command `name`'s result `text`, as the program writes it there; null
-     for none, and for a call that is not a command. */
   function leadCode(name, text) {
     if (!SHELL_ROWS.has(name)) return null;
     const m = LEAD_CODE.exec(String(text || ''));
@@ -137,9 +131,6 @@
     return { word: CODE_WORDS.get(code), failed: true };
   }
 
-  /* What a silent Bash command `item` says in place of No output, given its command line `command`: the program's
-     words for its exit code (`exitWords`, by `exitMeaning` where it gives one), unless the command runs more than one,
-     or, for No matches found, its last grep inverts its matches; '' for none. */
   function quietWords(item, command) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.name !== 'Bash' || it.state !== 'done' || it.inputChanged === true || typeof it.exitWords !== 'string') return '';

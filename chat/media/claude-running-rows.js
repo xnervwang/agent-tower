@@ -105,7 +105,7 @@
      whether it handed back and waits on work of its own, `said` the word the row itself shows for how the call ended
      (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
-     claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
+     claude-subagent-progress.js rowEnd), is its current activity from the program's progress, and with its
      words '' the row says nothing there, as the panel's does; without it, its latest call
      (activity()), or Working. `held`, the call having no result yet (a subagent in the foreground), leaves the row
      empty at its right while the subagent runs, as in the panel. */
@@ -216,8 +216,8 @@
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
-    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css); so
-       does its empty place where the call ended with none (`ended`), the icon still at the row's right. */
+    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css);
+       where the call ended without one (`ended`), an empty place ends it instead, so the icon stays at the right. */
     entry.el.classList.toggle(SAID, on && (!!said || ended));
     if (!on) {
       entry.el.classList.remove(RUNS);

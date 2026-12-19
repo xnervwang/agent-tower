@@ -39,7 +39,7 @@
  *                   main conversation as among a subagent's calls: commandWords', '' for none; undefined for a call
  *                   with a description, or for any other call.
  *   unknownCall(name, input, d)
- *                   the row of a call of a tool Claude Code does not have (d.known): { words, fields }, its subject
+ *                   the row of a call to a tool Claude Code lacks (d.known): { words, fields }, its subject
  *                   (subjectOf: the first of SUBJECT_KEYS whose value is one short line) after the name, and its
  *                   other fields, which the row's box lists; null for a tool it has and for an MCP tool.
  *   activityOf(entries, { toolUses, dropped })
@@ -60,7 +60,7 @@
   /* The longest command the panel puts in words. */
   const COMMAND_MAX = 2000;
   /* A plain argument: a short relative or absolute path of word characters, dots, slashes and hyphens, not an option,
-     not under the system's own folders, with no hidden part; and nothing that looks like a secret. */
+     not under a system folder and with no hidden part. SECRET rules out anything that looks like a secret. */
   const PLAIN = /^(?!-|\/\/)(?!.*(?:^|\/)(?:proc|sys|dev|etc|private)(?:\/|$))(?!.*(?:^|\/)\.(?!\.?(?:\/|$)))[\w./-]{1,64}$/i;
   const SECRET = /[A-Za-z0-9]{20,}|sk-|ghp_|gho_|xox|AKIA|eyJ|memory|secret|credential|token|passw|api.?key|id_rsa|id_dsa|id_ed25519|id_ecdsa|(?:^|[^a-z])id_mldsa|_netrc|private.?key|signing.?key|passphrase|cookie|^\/(?:private\/)?etc(?:\/|$)|~\d|\.(?:pem|key|p12|pfx|jks|ppk|env|keychain)(?:[._-]|$)/i;
   /* A cd or a recursive search into one of these folders gets no words: home, a parent, the root, system folders. */
@@ -77,7 +77,6 @@
   const QUIET = /^(?:echo(?: [\w./:=-]+)*|pwd)$/;
 
   const plain = (a) => a !== undefined && PLAIN.test(a) && !SECRET.test(a);
-  /* The only argument of `args` that `skip` does not match, when it is plain; else undefined. */
   function onlyArg(args, skip) {
     const left = args.filter((a) => !skip.test(a));
     return left.length === 1 && plain(left[0]) ? left[0] : undefined;
@@ -214,16 +213,12 @@
   }
   const commandWords = (command, shell) => (shell === 'powershell' ? powershellWords(command) : bashWords(command));
 
-  /* The words after the name of a Bash or PowerShell call's row that has no description, as the panel writes them
-     (commandWords), '' where it writes none; undefined for a call with a description or without a command. */
   function shellHead(name, input) {
     if ((name !== 'Bash' && name !== 'PowerShell') || !input || typeof input !== 'object' || typeof input.command !== 'string') return undefined;
     if (typeof input.description === 'string' && input.description.trim()) return undefined;
     return commandWords(input.command, name === 'PowerShell' ? 'powershell' : 'bash') || '';
   }
 
-  /* For a tool the panel has no row of its own for, the input fields it looks in, in order, for the words after the
-     tool's name, and the longest value it takes: the first field that is one line, not blank and no longer than that. */
   const SUBJECT_KEYS = Object.freeze(['subject', 'summary', 'reason', 'description', 'name', 'operation', 'action', 'prompt', 'message']);
   const SUBJECT_MOST = 80;
   function subjectOf(input) {
@@ -231,9 +226,6 @@
     const key = SUBJECT_KEYS.find((k) => typeof input[k] === 'string' && input[k].trim() !== '' && !input[k].includes('\n') && input[k].length <= SUBJECT_MOST);
     return key ? { key, words: input[key] } : null;
   }
-  /* The head words and box fields the panel's new look gives a call of a tool Claude Code does not have: { words,
-     fields }, `words` its subject (subjectOf) or '', `fields` the rest of its input, which the row's box lists (null
-     when nothing is left). Null for a tool Claude Code has (d.known) and for an MCP tool. */
   function unknownCall(name, input, d = {}) {
     const tool = String(name || '');
     if (!tool || /^mcp__/.test(tool) || (typeof d.known === 'function' ? d.known(tool) : true)) return null;

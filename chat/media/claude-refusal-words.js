@@ -45,7 +45,6 @@
     unread_command: 'This command couldn\u2019t be fully checked for deletes.',
   });
   const LONG_WAIT = 'This long wait was refused. Claude can wait in the background instead.';
-  /* The program's words for a file the settings deny, each with the sentence shown for it. */
   const PATH_RULES = new Map([
     ['File is in a directory that is denied by your permission settings.', 'Matches this path.'],
     ['File is covered by a Read deny rule in your permission settings and cannot be edited.', 'A Read rule matches this path.'],
@@ -54,16 +53,14 @@
   /* How a hook's refusal begins: its event, the tool, then the hook's script in brackets if the program names it. */
   const HOOK_LEAD = /^(PreToolUse):[\w-]{1,200} hook error: (?=\S)/;
   const HOOK_SCRIPT = /^(PreToolUse:\S+ hook error: )\[(?:[^[\]]|\[[^[\]]*\])*\]: \s*(?=\S)(?![\s\S]*\]: )/;
-  /* The longest script name the line under the sentence holds; a longer one goes into the box after a line break. */
+  /* A script name short enough for the line under the sentence; a longer one goes into the box after a line break. */
   const SCRIPT_SHORT = /^.{0,70}$/;
-  /* The start of a plugin hook's refusal: the plugins that refused the call, then their message. */
   const PLUGIN_LEAD = /^Permission to use \w{1,20} denied by plugins? ((?:cc-plugin-[a-z-]{1,40}, ){0,9}cc-plugin-[a-z-]{1,40}): /;
   const PRIVACY_PLUGIN = 'cc-plugin-privacy';
   const PRIVACY_SAID = 'This call was refused: it, or a script it names, holds or reads the account\'s email address or the person\'s git one beside what looks like a client\'s identity, or puts the address in a URL. Use a generic client name. If a site needs a real contact, ask the person which to use. To send this address, the person sets it themselves in an environment variable the script reads, or runs the command themselves with `!`.';
   const PRIVACY = 'This call seems to include or read your email address, so it didn\u2019t run. You can run it yourself.';
   /* The sentence the program adds to an auto mode refusal when a permission rule for `tool` would let the call run. */
   const allowRule = (tool) => `To allow this type of action in the future, the user can add a permission rule for ${tool} to their settings.`;
-  /* The program's words fold under the sentence only up to this many characters and lines. */
   const FOLD_CHARS = 800;
   const FOLD_LINES = 12;
   const SHELLS = new Set(['Bash', 'PowerShell']);
@@ -131,7 +128,7 @@
   }
 
   /*
-   * Draws refusal `r` (refusalOf), or the line `foot` alone (autoFoot), in the OUT box of tool row `entry` (chat.js:
+   * Draws a refusal `r` from refusalOf, or just a `foot` line from autoFoot, in the OUT box of row `entry` (chat.js:
    * outBox, outPre), whose text is `r.text`: its label in bold; where it folds the program's words, an arrow after it
    * that shows or hides them below (`refill` redraws the row); then the line under it. A row that has neither any more
    * gets its box back as it was.
@@ -180,7 +177,6 @@
       pre.removeAttribute('aria-expanded');
       pre.removeAttribute('aria-label');
     }
-    /* The line and the program's words go right after the sentence, in the same out-wrap element (chat.js). */
     if (!entry.rwSaid) {
       entry.rwSaid = doc.createElement('pre');
       entry.rwSaid.className = 'rw-said';

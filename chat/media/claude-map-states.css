@@ -16,8 +16,8 @@ body:not([data-agent="Codex"]) .msg [data-command-name] {
 
 /* What runs in the map is marked in the tab marks' green, and the conversation's own row ringed in it once its turn
    has ended and only work it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of
-   its size, the ring 3px wide, both as the Claude Code panel draws them. The ring is a shadow, not a border: a border's
-   width is cut to whole pixels before the dot is scaled, which would leave it 1px. */
+   its size, the ring 3px wide, both as the Claude Code panel draws them. The ring is a shadow because a border's width
+   is rounded to whole pixels before the dot is scaled, which would leave it 1px. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog,
 body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {

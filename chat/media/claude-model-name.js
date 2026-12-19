@@ -44,13 +44,13 @@
  *                          `model`, as in the panel, before menuWords() splits them: a row whose model
  *                          is a Bedrock profile's ARN gets the name the button would give it with no other row and no
  *                          reply counted (its family, "Opus", for a family's own row whose name is the ARN, else the
- *                          profile's id), its line has the profile's id for the ARN, or the id after it in brackets
+ *                          profile's id), its line has the profile's id in place of the ARN, or the id in brackets
  *                          when a row so named by its family has no ARN in its line, and `address` is its model in
  *                          full; any other row keeps its name and line with '' for `address`, and so does a profile's
  *                          row that none of this changes
  *   menuWords(value, name, description, { shared, promo })
  *                          the row's name and line as the panel's menu splits a line "<head> · <details>": { name, head,
- *                          parts }. A head that is the name, with at most a version after it, goes into the name
+ *                          parts }. A head that is the name, perhaps with a version after it, replaces the name
  *                          ("Sonnet 5.5"), leaving the details; Default's line, when another row has the same line
  *                          (`shared`), is its head alone; any other head becomes `head`, drawn in --cc-menu-ink
  *                          before the rest, its " select opus for opus …" said once ("select opus …"). A line with no
@@ -60,7 +60,7 @@
  *   unlisted(list, id)     whether the conversation runs model `id` (a page list's id) that no row of `list` names, by
  *                          its value or the model it resolves to (the same model under another id too), once the list
  *                          is the program's (its Default resolves to a model): the panel's model menu then checks no
- *                          row. Not for an id with a family's name in it that names no model of that family
+ *                          row. Not for an id that has a family's name but names none of that family's models
  *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
  *                          pick left out: a pick, of the row in use too, leaves the reply before it out of the name
  *                          until the next one, as the panel's pick does
@@ -280,8 +280,6 @@
     const reply = served && typeof served.model === 'string' ? served.model.trim().replace(/^claude\//, '') : '';
     const now = String(current || '').replace(/^claude\//, '');
     const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
-    /* A reply counts only while the conversation is still on the model it was on at that reply, as for the button
-       (servedName). */
     const counted = reply && now && bare(served.on) === bare(now) ? reply : '';
     const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
     const value = model ? valueOf(model) : now;
@@ -310,8 +308,8 @@
     const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
     return reply && current && bare(served.on) === bare(current) ? reply : '';
   }
-  /* Whether row `row` (rowOf) is of a known family yet named otherwise ("Research profile"), a name the panel keeps
-     whatever model replied. */
+  /* Whether row `row` (rowOf) belongs to a known family but has a name of its own ("Research profile"), which the
+     panel keeps whatever model replied. */
   function ownName(row) {
     const family = familyIn(row.resolvedModel) || familyIn(row.value);
     return row.value !== 'default' && !!family && !namesFamily(row.displayName.replace(LONG_WORDS, ''), family);
@@ -358,7 +356,7 @@
 
   /* A price per million tokens in a row's line; a struck-out list price goes before it. */
   const PRICE = /\$[\d.]+\/\$[\d.]+ per Mtok/;
-  /* Line `text` as parts, with the list price `promo` struck out before its price: strings and { struck }. */
+  /* Splits line `text` into strings and a { struck } part, the list price `promo`, placed before the price. */
   function priced(text, promo) {
     const t = String(text);
     const m = promo ? PRICE.exec(t) : null;

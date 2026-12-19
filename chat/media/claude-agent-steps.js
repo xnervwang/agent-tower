@@ -34,7 +34,7 @@
  *                              log's line runs from the call's dot to the last step's (lineInto()), measured once the
  *                              box is laid out and again as its size changes.
  *   bodyOf(step, d)            what a call step's row has besides its head: { end, box }.
- *   readWords(result, input)   what a Read's row says at its right.
+ *   readWords(result, input)   the text at the right of a Read's row.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
  * chat.js.
@@ -71,7 +71,7 @@
   const SHELLS = Object.freeze({ Bash: '$', PowerShell: '>' });
   /* A search that found nothing, as the program reports it; the panel tests for the same text. */
   const NO_MATCHES = /^No (matches|files) found(\n\nFound 0 total occurrences across 0 files\.( with pagination = offset: \d{1,16})?)?$/;
-  /* The program's note in a Read's result for a file with nothing in it. */
+  /* The program's note in a Read's result when the file is empty. */
   const EMPTY_FILE = /^<system-reminder>Warning: the file exists but (the contents are empty|is shorter than the provided offset \(\d+\)\. The file has 0 lines)\.<\/system-reminder>$/;
   const NUMBERED = /^\s*(\d+)[\t:\u2192]/;
   const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -94,7 +94,7 @@
   /*
    * The body of call step `e`'s row, { end, box }, as the Claude Code panel's new look draws the same call among a
    * subagent's messages: open, like a row of the main conversation. `end` is the text at the row's right ('' for
-   * nothing); `box`, null for none, what the box under the row holds: `command` ({ sign, text }) a shell's command
+   * nothing); `box` what the box under the row holds, null for none: `command` ({ sign, text }) a shell's command
    * after its sign, `fields` ([name, value] pairs) the input other than the subject, for a tool Claude Code does not
    * have (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
    *   Bash, PowerShell   the box: the command, and the output once there is one;
@@ -155,9 +155,6 @@
     return node;
   }
 
-  /* Fills the row's head element `head` from `h`, what d.head returns for the call (claude-call-head.js head()): the
-     tool's name, then either the file's name as a link that opens it, with the text after the name and the folder, or
-     the call's words (after a dot for an MCP tool: claude-agent-steps.css step-mcp). */
   function headInto(head, h, make) {
     head.append(make('span', h.mcp && h.words ? 'step-name step-mcp' : 'step-name', h.name));
     if (h.file) {

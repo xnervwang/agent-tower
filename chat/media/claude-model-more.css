@@ -39,9 +39,9 @@ body[data-agent="Claude Code"] #modelMenu .menu-item.model-more[data-more-models
   }
 }
 
-/* A model the account cannot use: the pointer an arrow over it; its name, the head of its line and its lock (or the
-   check, while it is the model in use) in the menu's quiet ink and the usual weight, its name in the page's quiet ink
-   in a high contrast theme. Lit, it stays on the menu's fill, and its inks and its line turn a step lighter (a step
+/* A model the account cannot use: the default cursor over it; its name, the head of its line and its lock (or the
+   check, while it is the model in use) in the menu's quiet ink at normal weight, with the name in the page's quiet
+   ink in a high contrast theme. Lit, it stays on the menu's fill, and its inks and its line turn a step lighter (a step
    darker in a light theme), as the panel lights such a row. */
 body[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked {
   cursor: default;
