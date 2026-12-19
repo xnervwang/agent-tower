@@ -1,0 +1,641 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * How long a key typed into a chat page's message box takes to show, for test/vscode/chat/run.js. For each key the
+ * page itself notes (startLag()): when the key went down, when its `input` event came, when the page's listeners were
+ * done with it, the next animation frame, and the end of that frame's work (a message posted from the frame's callback,
+ * which runs once the frame's style, layout and paint are done). From those come, per case, the median, the 95th
+ * percentile and the longest of: input to the next frame (`frame`), and key down to the end of that frame (`drawn`),
+ * with its parts: the key's own listeners, the input listeners, the wait for the frame and the frame's work. Chrome's
+ * own event timing (keys of 16 ms or more, from the key's hardware time to the frame it was presented in) and its
+ * long animation frames (50 ms or more, with the scripts that ran in them) are kept beside them, and so is how long
+ * the page took over each message from the host.
+ *
+ * The cases, each typing TYPED (120 keys, DELAY ms apart):
+ *   short   into an empty box
+ *   long    after LONG (50 lines, about 4500 characters) is put in the box, at its end
+ *   push    into an empty box while the host posts the page a list of LISTED conversations every LIST_EVERY ms, one
+ *           of them changed each time, and a plan summary with its rows in other states every PLAN_EVERY ms, through
+ *           the page's own channel (api.test.postTo, chat-panel.js post()), as Agent Tower's core does while other
+ *           conversations run
+ * Each case is typed a second time with Chrome's sampling profiler on the page (CDP Profiler, every 100 us), whose
+ * samples give the functions that took the page's time, by their own time and with what they called; the timings come
+ * from the first pass alone.
+ *
+ * Step typing-lag: Agent Tower's Codex page (the stand-in app-server, after a first turn), Claude Code page (the
+ * stand-in claude program) and OpenCode page (the fake backend), each a new conversation in a tab given the view of a
+ * long conversation, LOG_ROWS rows of lib/big-history-events.js, through the host's channel as the host gives one
+ * ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and that
+ * the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn, its
+ * 95th percentile, and how much slower a long draft and the host's posts may make the median than a short draft's.
+ * After the cases each page notes what making room under its log costs three ways (relayoutCosts()), as the box
+ * growing by a line does.
+ *
+ * Step typing-lag-official: Claude Code's own panel and Agent Tower's Claude Code page, on the stand-in claude
+ * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of its
+ * states OFFICIAL_STATES (history: a conversation of a few turns; long: the corpus's long one), the short and long
+ * cases on both and the push case on Agent Tower's page (the panel has no host posts of that kind to stand in for). It
+ * judges nothing but that the keys went in; the numbers are for the comparison.
+ *
+ * Everything goes to <out>/typing-lag/<step>.json, and each page's profiles to <out>/typing-lag/<page>-<case>.cpuprofile.gz
+ * (open in Chrome DevTools' Performance panel after gunzip).
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const SB = require('./steady-begun');
+const kit = require('./t7-bg-kit');
+const { CHAT } = require('./window');
+const { history } = require('./big-history-events');
+const vm = require('../../../../chat/src/ui/view-model');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const STEADY = path.join(__dirname, 'cx-composer-steady.js');
+const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+const EDITOR = '#workbench\\.parts\\.editor';
+const CHANNEL = 'Typing lag stand-in';
+/* The prefix that makes the Codex stand-in play a message's turn one line at a time (cx-composer-steady.js handle()). */
+const WORD = 'Hold steady';
+
+/* The words typed in each case: letters and spaces only, so that no menu of the box opens. */
+const TYPED = (() => {
+  const words = 'the quick brown fox jumps over the lazy dog and then runs back home ';
+  let s = '';
+  while (s.length < 120) s += words;
+  return s.slice(0, 120).replace(/\s+$/, 'x');
+})();
+const DELAY = 30;
+const LONG = `${Array.from({ length: 50 }, (_, i) => `Line ${i + 1}: the build log shows the step that failed, then the retry and what it printed.`).join('\n')}\n`;
+const LISTED = 600;
+const LIST_EVERY = 250;
+const PLAN_EVERY = 500;
+const CASES = ['short', 'long', 'push'];
+/* The rows of the long conversation step typing-lag gives each page (lib/big-history-events.js), about as many as a
+   Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
+const LOG_ROWS = 600;
+const OFFICIAL_STATES = ['history', 'long'];
+
+/*
+ * The ceilings of step typing-lag, in milliseconds of key down to the end of the frame that draws it. Far above what
+ * any page measured (test/vscode/chat/typing-lag.test.js names the measurements they were set from), so that a slow
+ * or busy test machine does not trip them, and low enough that a page doing a long draft's or a list's work on each key
+ * again does.
+ */
+const LIMITS = Object.freeze({
+  shortMedian: 50,
+  shortP95: 150,
+  /* A long draft's median may be this many times a short draft's, or this much more, whichever is larger. */
+  longTimes: 3,
+  longPlus: 25,
+  /* The same for the push case. */
+  pushTimes: 3,
+  pushPlus: 30,
+});
+
+/* ---------- in the page ---------- */
+
+/* In a page: starts noting each key typed, each event Chrome's event timing reports, each long animation frame and
+   each message from the host, into window.__typingLag. */
+function startLag() {
+  if (window.__typingLag && typeof window.__typingLag.stop === 'function') window.__typingLag.stop();
+  const rec = { keys: [], events: [], frames: [], messages: [], msg: null };
+  window.__typingLag = rec;
+  const now = () => performance.now();
+  let down = null;
+  const onDown = (e) => { if (e.isTrusted) down = { key: e.key, ts: e.timeStamp, kd: now() }; };
+  const onInput = (e) => {
+    if (!e.isTrusted) return;
+    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, done: null };
+    down = null;
+    rec.keys.push(k);
+    requestAnimationFrame(() => {
+      k.raf = now();
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => { k.done = now(); ch.port1.close(); };
+      ch.port2.postMessage(0);
+    });
+  };
+  const onInputEnd = (e) => {
+    if (!e.isTrusted) return;
+    const k = rec.keys[rec.keys.length - 1];
+    if (k && k.end === null) k.end = now();
+  };
+  const onMessage = (e) => { rec.msg = { type: e.data && typeof e.data.type === 'string' ? e.data.type : '', t0: now() }; };
+  const onMessageEnd = () => {
+    const m = rec.msg;
+    rec.msg = null;
+    if (m && rec.messages.length < 5000) rec.messages.push({ type: m.type, t0: m.t0, ms: now() - m.t0 });
+  };
+  addEventListener('keydown', onDown, true);
+  addEventListener('input', onInput, true);
+  addEventListener('input', onInputEnd, false);
+  addEventListener('message', onMessage, true);
+  addEventListener('message', onMessageEnd, false);
+  const watching = [];
+  try {
+    const o = new PerformanceObserver((list) => {
+      for (const x of list.getEntries()) if (rec.events.length < 5000) rec.events.push({ name: x.name, start: x.startTime, duration: x.duration, processingStart: x.processingStart, processingEnd: x.processingEnd });
+    });
+    o.observe({ type: 'event', durationThreshold: 16 });
+    watching.push(o);
+  } catch (_) { /* no event timing */ }
+  try {
+    const o = new PerformanceObserver((list) => {
+      for (const x of list.getEntries()) {
+        if (rec.frames.length >= 500) break;
+        rec.frames.push({ start: x.startTime, duration: x.duration, blocking: x.blockingDuration, renderStart: x.renderStart, styleAndLayoutStart: x.styleAndLayoutStart,
+          scripts: (x.scripts || []).slice(0, 8).map((s) => ({ invoker: s.invoker, fn: s.sourceFunctionName, url: String(s.sourceURL || '').split('/').pop(), duration: s.duration, layout: s.forcedStyleAndLayoutDuration })) });
+      }
+    });
+    o.observe({ type: 'long-animation-frame' });
+    watching.push(o);
+  } catch (_) { /* no long animation frames */ }
+  rec.stop = () => {
+    removeEventListener('keydown', onDown, true);
+    removeEventListener('input', onInput, true);
+    removeEventListener('input', onInputEnd, false);
+    removeEventListener('message', onMessage, true);
+    removeEventListener('message', onMessageEnd, false);
+    for (const o of watching) o.disconnect();
+  };
+  return true;
+}
+
+/* In a page: what startLag() noted, and stops it. */
+function stopLag() {
+  const rec = window.__typingLag;
+  if (!rec) return null;
+  rec.stop();
+  window.__typingLag = null;
+  return { keys: rec.keys, events: rec.events, frames: rec.frames, messages: rec.messages };
+}
+
+/* In a page: marks its message box data-typing-box: Agent Tower's #input, or else the lowest field one can type in. */
+function markBox() {
+  for (const e of document.querySelectorAll('[data-typing-box]')) e.removeAttribute('data-typing-box');
+  let box = document.querySelector('body[data-agent] #input');
+  if (!box) {
+    const all = [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+    all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+    box = all[0] || null;
+  }
+  if (box) box.setAttribute('data-typing-box', '');
+  return box ? { tag: box.tagName.toLowerCase(), editable: box.isContentEditable === true } : null;
+}
+
+/* In a page: the text of the box markBox() marked, and whether it has the keyboard. */
+function boxState() {
+  const b = document.querySelector('[data-typing-box]');
+  if (!b) return null;
+  const text = b.isContentEditable ? b.innerText : b.value;
+  return { text: String(text || '').replace(/\u00a0/g, ' '), focused: document.activeElement === b && document.hasFocus() };
+}
+
+/*
+ * In a page: what it costs to lay the page out again after each of three changes that make room under a long log's last
+ * row, as the message box growing by a line does (chat.js floatH()): the log's own padding-bottom 1px more; the height
+ * of a box after its last row (a ::after of the log) through a custom property that is not inherited; and the same
+ * through one that is. Each is made and taken back `n` times, the layout forced after each; { padding, after, inherited }
+ * in milliseconds, the median of each. Nothing of it is left on the page.
+ */
+function relayoutCosts(n) {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const style = document.createElement('style');
+  style.textContent = '@property --typing-lag-room { syntax: "<length>"; inherits: false; initial-value: 0px; }'
+    + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; height: var(--typing-lag-room); }'
+    + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }';
+  document.head.appendChild(style);
+  const median = (v) => { const s = v.slice().sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 100) / 100; };
+  const time = (change) => {
+    const out = [];
+    void log.scrollHeight;
+    for (let i = 0; i < n; i++) {
+      const t0 = performance.now();
+      change(i % 2 === 0);
+      void log.scrollHeight;
+      void document.body.getBoundingClientRect();
+      out.push(performance.now() - t0);
+    }
+    return median(out);
+  };
+  const pad = log.style.paddingBottom;
+  const base = parseFloat(getComputedStyle(log).paddingBottom) || 0;
+  const padding = time((up) => { log.style.paddingBottom = `${base + (up ? 1 : 0)}px`; });
+  log.style.paddingBottom = pad;
+  log.classList.add('typing-lag-after');
+  const after = time((up) => { log.style.setProperty('--typing-lag-room', `${up ? 21 : 20}px`); });
+  log.classList.remove('typing-lag-after');
+  log.style.removeProperty('--typing-lag-room');
+  log.classList.add('typing-lag-inherited');
+  const inherited = time((up) => { log.style.setProperty('--typing-lag-open', `${up ? 21 : 20}px`); });
+  log.classList.remove('typing-lag-inherited');
+  log.style.removeProperty('--typing-lag-open');
+  style.remove();
+  void log.scrollHeight;
+  return { padding, after, inherited, rows: log.children.length, elements: log.getElementsByTagName('*').length };
+}
+
+/* ---------- reading the numbers ---------- */
+
+/* The median, 95th percentile, longest and count of `values` (numbers), rounded to a tenth. */
+function stats(values) {
+  const v = values.filter((x) => typeof x === 'number' && Number.isFinite(x)).sort((a, b) => a - b);
+  const at = (q) => (v.length ? v[Math.min(v.length - 1, Math.max(0, Math.ceil(q * v.length) - 1))] : null);
+  const r = (x) => (x === null ? null : Math.round(x * 10) / 10);
+  return { n: v.length, median: r(at(0.5)), p95: r(at(0.95)), max: r(v.length ? v[v.length - 1] : null) };
+}
+
+/* A case's figures from what startLag() noted (`rec`), with the words the box holds after it (`text`). */
+function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
+  const keys = (rec && rec.keys) || [];
+  const of = (f) => stats(keys.map((k) => { try { return f(k); } catch (_) { return null; } }).map((x) => (Number.isFinite(x) ? x : null)));
+  const num = (x) => (typeof x === 'number' ? x : NaN);
+  const events = ((rec && rec.events) || []).filter((e) => e.name === 'keydown');
+  const byType = new Map();
+  for (const m of (rec && rec.messages) || []) {
+    const e = byType.get(m.type) || { type: m.type, count: 0, ms: [] };
+    e.count++;
+    e.ms.push(m.ms);
+    byType.set(m.type, e);
+  }
+  const messages = [...byType.values()].map((e) => ({ type: e.type, count: e.count, total: Math.round(e.ms.reduce((a, b) => a + b, 0) * 10) / 10, ...stats(e.ms) }))
+    .sort((a, b) => b.total - a.total);
+  const frames = ((rec && rec.frames) || []).slice().sort((a, b) => b.duration - a.duration);
+  return {
+    keys: keys.length,
+    landed: String(text || '').replace(/\s+$/, '').endsWith(typed.replace(/\s+$/, '')),
+    perSecond: typedMs > 0 ? Math.round((keys.length / typedMs) * 10000) / 10 : null,
+    frame: of((k) => num(k.raf) - num(k.in)),
+    drawn: of((k) => num(k.done) - num(k.kd)),
+    parts: {
+      keydown: of((k) => num(k.in) - num(k.kd)),
+      input: of((k) => num(k.end) - num(k.in)),
+      wait: of((k) => num(k.raf) - num(k.end)),
+      paint: of((k) => num(k.done) - num(k.raf)),
+    },
+    chrome: { keys16: events.length, ...stats(events.map((e) => e.duration)) },
+    longFrames: { count: frames.length, top: frames.slice(0, 3) },
+    messages,
+  };
+}
+
+/* The functions a CPU profile (CDP Profiler.Profile) spent its samples in: busy and idle milliseconds, and the
+   `n` functions with the most time of their own (`self`) and with what they called (`total`), each as "name file:line". */
+function topOf(profile, n = 25) {
+  if (!profile || !Array.isArray(profile.nodes)) return null;
+  const nodes = new Map(profile.nodes.map((x) => [x.id, x]));
+  const parent = new Map();
+  for (const x of profile.nodes) for (const c of x.children || []) parent.set(c, x.id);
+  const name = (x) => {
+    const c = x.callFrame || {};
+    if (!c.url) return c.functionName || '(native)';
+    const file = String(c.url).split('?')[0].split('/').pop();
+    return `${c.functionName || '(anonymous)'} ${file}:${(c.lineNumber || 0) + 1}`;
+  };
+  const self = new Map(), total = new Map();
+  let busy = 0, idle = 0;
+  const samples = profile.samples || [], deltas = profile.timeDeltas || [];
+  for (let i = 0; i < samples.length; i++) {
+    const ms = (i + 1 < deltas.length ? deltas[i + 1] : 0) / 1000;
+    const x = nodes.get(samples[i]);
+    if (!x) continue;
+    const own = name(x);
+    if (own === '(idle)') { idle += ms; continue; }
+    busy += ms;
+    self.set(own, (self.get(own) || 0) + ms);
+    const seen = new Set();
+    for (let y = x; y; y = nodes.get(parent.get(y.id))) {
+      const k = name(y);
+      if (k === '(root)' || seen.has(k)) continue;
+      seen.add(k);
+      total.set(k, (total.get(k) || 0) + ms);
+    }
+  }
+  const list = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([fn, ms]) => ({ fn, ms: Math.round(ms * 10) / 10 }));
+  return { busy: Math.round(busy * 10) / 10, idle: Math.round(idle * 10) / 10, self: list(self), total: list(total) };
+}
+
+/* What of LIMITS a page's three cases (`r`: { short, long, push }, each summarize()'s) break: a list of sentences, empty
+   when none. */
+function overLimits(r, limits = LIMITS) {
+  const out = [];
+  const s = r.short && r.short.drawn;
+  if (!s || s.median === null) return ['the short draft has no figures'];
+  if (s.median > limits.shortMedian) out.push(`a short draft's median key down to drawn is ${s.median} ms, over ${limits.shortMedian}`);
+  if (s.p95 > limits.shortP95) out.push(`a short draft's 95th percentile is ${s.p95} ms, over ${limits.shortP95}`);
+  for (const [name, times, plus] of [['long', limits.longTimes, limits.longPlus], ['push', limits.pushTimes, limits.pushPlus]]) {
+    const c = r[name] && r[name].drawn;
+    if (!c || c.median === null) { out.push(`the ${name} case has no figures`); continue; }
+    const most = Math.max(s.median * times, s.median + plus);
+    if (c.median > most) out.push(`the ${name} case's median is ${c.median} ms, over ${Math.round(most * 10) / 10} (${times} times the short draft's ${s.median} ms, or ${plus} ms more)`);
+  }
+  return out;
+}
+
+/* One line of a case's figures for the run's log. */
+function line(who, name, c) {
+  const d = c.drawn, f = c.frame, p = c.parts;
+  return `${who} ${name}: ${c.keys} keys, drawn median ${d.median} p95 ${d.p95} max ${d.max} ms; input to frame median ${f.median} p95 ${f.p95}; `
+    + `parts (median) keydown ${p.keydown.median}, input ${p.input.median}, wait ${p.wait.median}, frame work ${p.paint.median}; `
+    + `Chrome keys over 16 ms ${c.chrome.keys16}${c.chrome.max !== null ? ` (max ${c.chrome.max})` : ''}; long frames ${c.longFrames.count}`;
+}
+
+/* ---------- in the window ---------- */
+
+/* A CDP session on the renderer of page frame `f`, for its profiler: { start(), stop() -> profile, close() }, or null. */
+async function profilerOf(page, f) {
+  let top = f;
+  while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+  let s = null;
+  for (const fr of [f, top]) {
+    try { s = await page.context().newCDPSession(fr); break; } catch (_) { /* part of its parent's session */ }
+  }
+  if (!s) return null;
+  try {
+    await s.send('Profiler.enable');
+    await s.send('Profiler.setSamplingInterval', { interval: 100 });
+  } catch (_) { await s.detach().catch(() => {}); return null; }
+  return {
+    start: () => s.send('Profiler.start'),
+    stop: async () => (await s.send('Profiler.stop')).profile,
+    close: async () => { await s.send('Profiler.disable').catch(() => {}); await s.detach().catch(() => {}); },
+  };
+}
+
+/* The keys that select all of a box's text and remove it. */
+const ALL = process.platform === 'darwin' ? 'Meta+a' : 'Control+a';
+
+/* Empties the box of page `f` and gives it the keyboard; resolves to whether it is empty and has it. */
+async function clearBox(t, f) {
+  const { page, sleep, until } = t;
+  await f.click('[data-typing-box]', { timeout: 10000 }).catch(() => {});
+  await sleep(200);
+  await page.keyboard.press(ALL);
+  await page.keyboard.press('Backspace');
+  return !!(await until(async () => { const b = await f.evaluate(boxState).catch(() => null); return b && !b.text.trim() && b.focused ? true : null; }, 5000, 100));
+}
+
+/* Host posts for the push case: the extension host posts page `id` a list of LISTED conversations every LIST_EVERY ms and
+   a plan summary every PLAN_EVERY ms until stopPush(). */
+function startPush(t, id) {
+  return t.call(`${CHAT}
+    const old = globalThis.__typingLagPush;
+    if (old) { clearInterval(old.list); clearInterval(old.plan); }
+    const now = Date.now();
+    const colors = ['red', 'blue', 'green', 'yellow', 'purple'];
+    const list = Array.from({ length: arg.listed }, (_, i) => ({ sourceId: i % 3 ? 'claude-code' : 'openai-codex', label: i % 3 ? 'Claude Code' : 'Codex',
+      sessionId: (0x7a000000 + i).toString(16) + '-5d1c-4e0a-9b7f-' + String(100000000000 + i * 7919), title: 'Conversation ' + i + ' about the build and its tests', cwd: '/work/project-' + (i % 7), lastActiveAt: now - i * 60000, color: colors[i % 5] }));
+    const states = ['doing', 'waiting', 'discussing', 'todo'];
+    const p = { sent: { conversations: 0, planBar: 0 }, rev: 1, tick: 0 };
+    p.list = setInterval(() => {
+      p.rev++;
+      const i = p.rev % list.length;
+      const e = { ...list[i], lastActiveAt: Date.now(), title: p.rev % 4 ? list[i].title : 'Conversation ' + i + ' about the build and its tests (' + p.rev + ')' };
+      list.splice(i, 1);
+      list.unshift(e);
+      if (api.test.postTo(arg.id, { type: 'conversations', rev: p.rev, list, self: { sourceId: 'agent-tower', sessionId: arg.id } })) p.sent.conversations++;
+    }, arg.listEvery);
+    p.plan = setInterval(() => {
+      p.tick++;
+      const open = Array.from({ length: 12 }, (_, j) => ({ number: String(j + 1), title: 'Row ' + (j + 1) + ' of the plan', state: states[(j + p.tick) % 4], depth: 1 }));
+      const counts = { done: 2 };
+      for (const r of open) counts[r.state] = (counts[r.state] || 0) + 1;
+      const summary = { total: 14, done: 2, questions: 0, counts, asking: {}, current: { number: '1', title: open[0].title }, asks: [], open,
+        supervisors: { lead: { sourceId: 'claude-code', sessionId: 'typing-lag-lead', title: 'Steward', open: true } } };
+      if (api.test.postTo(arg.id, { type: 'planBar', summary })) p.sent.planBar++;
+    }, arg.planEvery);
+    globalThis.__typingLagPush = p;
+    return true;`, { id, listed: LISTED, listEvery: LIST_EVERY, planEvery: PLAN_EVERY });
+}
+function stopPush(t) {
+  return t.call('const p = globalThis.__typingLagPush; if (!p) return null; clearInterval(p.list); clearInterval(p.plan); globalThis.__typingLagPush = null; return p.sent;').catch(() => null);
+}
+
+/* Types case `name` into the box of page `f` (marked by markBox()) once, and resolves to summarize()'s figures; with
+   `prof`, a profiler of the page that runs while it types, the profile too (`profile`). `id`: the page's conversation,
+   for the host's posts of the push case. */
+async function typeCase(t, f, name, { id = '', prof = null } = {}) {
+  const { page, sleep } = t;
+  const ready = await clearBox(t, f);
+  if (name === 'long') {
+    await page.keyboard.insertText(LONG);
+    await sleep(800);
+  }
+  let pushed = null;
+  if (name === 'push') {
+    if (!id || !(await startPush(t, id).catch(() => false))) return { why: 'the host did not start posting', ready };
+    await sleep(1500);
+  }
+  await f.evaluate(startLag);
+  if (prof) await prof.start();
+  const t0 = Date.now();
+  await page.keyboard.type(TYPED, { delay: DELAY });
+  const typedMs = Date.now() - t0;
+  await sleep(600);
+  const profile = prof ? await prof.stop().catch(() => null) : null;
+  const rec = await f.evaluate(stopLag).catch(() => null);
+  if (name === 'push') pushed = await stopPush(t);
+  const box = await f.evaluate(boxState).catch(() => null);
+  const figures = summarize(rec, { text: box ? box.text : '', typedMs });
+  return { ...figures, ready, ...(pushed ? { pushed } : {}), ...(profile ? { profile } : {}) };
+}
+
+/* Each of `cases` on page `f` of `who`, timed and then profiled: { <case>: figures, with `top`, the profile's
+   topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
+async function cases(t, f, who, list, { id = '', dir }) {
+  const out = {};
+  const box = await f.evaluate(markBox).catch(() => null);
+  if (!t.check(!!box, `${who}: the page has a message box to type into`)) return out;
+  for (const name of list) {
+    const r = await typeCase(t, f, name, { id });
+    if (r.why) { t.check(false, `${who}, ${name}: ${r.why}`); continue; }
+    const prof = await profilerOf(t.page, f);
+    const p = prof ? await typeCase(t, f, name, { id, prof }) : null;
+    if (prof) await prof.close();
+    if (p && p.profile) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${who.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}-${name}.cpuprofile.gz`), zlib.gzipSync(JSON.stringify(p.profile)));
+      r.top = topOf(p.profile);
+      r.profiledKeys = p.keys;
+    }
+    out[name] = r;
+    console.log(`  note  typing-lag: ${line(who, name, r)}`);
+    if (r.top) console.log(`  note  typing-lag: ${who} ${name}: profile ${r.top.busy} ms busy over ${r.profiledKeys} keys; most own time: ${r.top.self.slice(0, 6).map((x) => `${x.fn} ${x.ms}`).join('; ')}`);
+  }
+  await clearBox(t, f);
+  /* What making room under the log costs on this page (relayoutCosts()). */
+  const lay = await f.evaluate(relayoutCosts, 10).catch(() => null);
+  if (lay) {
+    out.relayout = lay;
+    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms`);
+  }
+  return out;
+}
+
+/* Closes the chat tab in front. */
+const closeChat = (call) => call(`const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (tab && tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "agentTower.chat.chat") await vscode.window.tabGroups.close(tab);
+  return true;`).catch(() => false);
+
+/* A new page of `agent`'s, in a tab: { f, id, close() }, or null after a failed check that says why. */
+async function open(t, agent) {
+  const { page, call, check, until, sleep, frameWith } = t;
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const idOf = (f) => f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+  if (agent === 'Claude Code') {
+    const c = await kit.conversation(t, 'typing-lag');
+    return c ? { f: c.f, id: c.id, close: () => c.close() } : null;
+  }
+  const sel = `body[data-agent="${agent}"] #input`;
+  const find = () => until(async () => {
+    const f = await frameWith(page, sel, 30000);
+    return f && (await f.evaluate(() => !!document.body.dataset.status).catch(() => false)) ? f : null;
+  }, 30000);
+  if (agent === 'OpenCode') {
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newConversation"); return true;').catch(() => {});
+    await sleep(1000);
+    const f = await find();
+    if (!check(!!f, 'typing-lag: a new OpenCode page opens')) return null;
+    return { f, id: await idOf(f), close: () => closeChat(call) };
+  }
+  const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;').catch(() => undefined);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typing-lag-'));
+  const ctl = path.join(dir, 'turn.txt');
+  fs.writeFileSync(ctl, '');
+  await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: STEADY, FAKE_CODEX_STEADY: ctl } }]);
+  await sleep(500);
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
+  const close = async () => {
+    await closeChat(call);
+    await setting('agentTower.chat.codex.channels', was === undefined ? null : was).catch(() => {});
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  let f = await find();
+  if (!check(!!f, 'typing-lag: a Codex page opens through the stand-in channel')) { await close(); return null; }
+  /* The first message of a new conversation starts its thread and loads the page again; its turn ends at once, the
+     line that ends it written once the stand-in has started the turn (lib/steady-begun.js). */
+  const before = SB.begun(ctl);
+  await f.fill('#input', `${WORD}, first`);
+  await f.press('#input', 'Enter');
+  await until(async () => { const x = await find(); return x && (await x.evaluate(() => document.body.dataset.status !== 'idle').catch(() => false)) ? x : null; }, 30000);
+  await SB.startedAfter(until, ctl, before);
+  fs.appendFileSync(ctl, 'end\n');
+  f = await until(async () => { const x = await find(); return x && (await x.evaluate(() => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes('Hold steady, first')).catch(() => false)) ? x : null; }, 30000);
+  if (!check(!!f, 'typing-lag: a first Codex turn runs and ends')) { await close(); return null; }
+  return { f, id: await idOf(f), close };
+}
+
+/* Gives page `o` of `agent` a long conversation's rows, LOG_ROWS of them (lib/big-history-events.js), as the host gives a
+   page the view of a long one ('reset'), and waits until they are in its log: whether they came. */
+async function longLog(t, o, agent) {
+  const engine = { Codex: 'codex', 'Claude Code': 'claude', OpenCode: 'opencode' }[agent];
+  const events = history(engine, { rows: LOG_ROWS });
+  const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
+  const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
+  const rows = await t.until(async () => { const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0); return n >= view.items.length * 0.9 ? n : null; }, 30000, 300);
+  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws a long conversation of ${view.items.length} rows the host gives it`, { sent, rows });
+  await t.sleep(1500);
+  return sent === true && !!rows;
+}
+
+/* Writes `data` to <out>/typing-lag/<name>.json. */
+function keep(out, name, data) {
+  const dir = path.join(out, 'typing-lag');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(data, null, 2));
+}
+
+/* Drops each case's raw profile, kept in its file, from what goes to the JSON. */
+const lean = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' ? (({ profile, ...rest }) => rest)(v) : v]));
+
+/* Step typing-lag. t: { page, call, check, shot, until, sleep, frameWith, folder, root, out } */
+async function runOwn(t) {
+  const { call, check, shot, sleep, out } = t;
+  const dir = path.join(out, 'typing-lag');
+  await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  const all = { typed: TYPED.length, delay: DELAY, long: LONG.length, listed: LISTED, listEvery: LIST_EVERY, planEvery: PLAN_EVERY, limits: LIMITS, platform: `${process.platform} ${process.arch}`, cpus: os.cpus().length, pages: {} };
+  for (const agent of ['Codex', 'Claude Code', 'OpenCode']) {
+    const o = await open(t, agent);
+    if (!o) continue;
+    try {
+      if (!(await longLog(t, o, agent))) continue;
+      const r = await cases(t, o.f, agent, CASES, { id: o.id, dir });
+      all.pages[agent] = lean(r);
+      const landed = CASES.filter((c) => r[c] && r[c].keys >= TYPED.length && r[c].landed);
+      check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box and the box holds the words`,
+        CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
+      const over = overLimits(r);
+      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; a long draft and the host's posts at most ${LIMITS.longTimes} times slower)`, over);
+      await o.f.evaluate((w) => { const b = document.getElementById('input'); if (b) { b.value = w; b.dispatchEvent(new Event('input')); } }, TYPED).catch(() => {});
+      await sleep(400);
+      if (agent === 'Codex') await shot('typing-lag-01-codex', { features: ['typing-lag'], part: EDITOR,
+        expect: 'A Codex chat tab with the first message "Hold steady, first" and its reply; over the message box the plan bar with its bubbles and the supervisor label "Steward"; the box holds "the quick brown fox jumps over the lazy dog and then runs back home the quick brown fox ..." on one or two lines.' });
+      else if (agent === 'Claude Code') await shot('typing-lag-02-claude', { features: ['typing-lag'], part: EDITOR,
+        expect: 'A new Claude Code chat tab; over the message box the plan bar with its bubbles and the supervisor label "Steward"; the box holds "the quick brown fox jumps over the lazy dog and then runs back home the quick brown fox ..." on one or two lines.' });
+      else await shot('typing-lag-03-opencode', { features: ['typing-lag'], part: EDITOR,
+        expect: 'A new OpenCode chat tab; over the message box the plan bar with its bubbles and the supervisor label "Steward"; the box holds "the quick brown fox jumps over the lazy dog and then runs back home the quick brown fox ..." on one or two lines.' });
+      await o.f.evaluate(() => { const b = document.getElementById('input'); if (b) { b.value = ''; b.dispatchEvent(new Event('input')); } }).catch(() => {});
+    } finally {
+      await stopPush(t);
+      await o.close();
+      await sleep(500);
+    }
+  }
+  keep(out, 'typing-lag', all);
+}
+
+/* Step typing-lag-official, on lib/cc-compare.js's preparation. t: { page, call, check, shot, out, prepared } */
+async function runOfficial(t) {
+  const cc = require('./cc-compare');
+  const I = cc.internals;
+  const { call, check, out, prepared: prep } = t;
+  const { until, sleep } = require('./window');
+  if (!prep) { console.log('  note  typing-lag-official is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs Claude Code\'s extension'); return; }
+  const tt = { ...t, until, sleep };
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const installed = await call('const e = vscode.extensions.getExtension("anthropic.claude-code"); return e ? e.packageJSON.version : "";').catch(() => '');
+  if (!check(!!installed, 'typing-lag-official: Claude Code\'s own extension is installed beside Agent Tower', installed)) return;
+  const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined);
+  await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+    env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower, CLAUDE_STAND_IN_PROFILE: 'claude-midturn' } }]);
+  const dir = path.join(out, 'typing-lag');
+  const all = { official: installed, typed: TYPED.length, delay: DELAY, long: LONG.length, platform: `${process.platform} ${process.arch}`, cpus: os.cpus().length, states: {} };
+  const place = I.PLACES.mid;
+  try {
+    for (const state of OFFICIAL_STATES) {
+      all.states[state] = {};
+      for (const side of ['official', 'tower']) {
+        await I.layout(tt, place);
+        const o = await I.open(tt, prep, side, place, state);
+        if (!check(!!o.frame && !o.why, `typing-lag-official: ${side === 'official' ? 'Claude Code\'s panel' : 'Agent Tower\'s page'} opens the ${state} conversation`, o.why || '')) continue;
+        const width = await I.fit(tt, place, o.frame);
+        const who = `${side === 'official' ? 'Claude Code panel' : 'Agent Tower Claude'} ${state}`;
+        const id = side === 'tower' ? await o.frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : '';
+        const r = await cases(tt, o.frame, who, side === 'tower' ? CASES : ['short', 'long'], { id, dir });
+        all.states[state][side] = { width, ...lean(r) };
+        const names = Object.keys(r);
+        check(names.length && names.every((c) => r[c].keys >= TYPED.length && r[c].landed), `typing-lag-official, ${who}: in each case every key typed reaches the box and the box holds the words`,
+          names.map((c) => ({ case: c, keys: r[c].keys, landed: r[c].landed })));
+        await stopPush(tt);
+      }
+    }
+  } finally {
+    await stopPush(tt);
+    await setting('agentTower.chat.claude.channels', was === undefined ? null : was).catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  }
+  keep(out, 'typing-lag-official', all);
+  await t.shot('typing-lag-official-last', { features: ['typing-lag'], part: EDITOR,
+    expect: 'The editor area after the last page closed: no editor open, the window otherwise as the step found it.' });
+}
+
+/* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */
+const run = (t) => (t && t.official ? runOfficial(t) : runOwn(t));
+
+module.exports = { run, stats, summarize, topOf, overLimits, LIMITS, TYPED, LONG, CASES };
