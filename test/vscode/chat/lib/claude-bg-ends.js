@@ -119,7 +119,7 @@ async function run(t) {
     const e = (await f.evaluate(readRows)).end;
     if (check(!!e, 'bg-ends reopened: the command\'s end is a line of its own', e)) {
       check(e.text === `Command“${names[0]}”Finished` && e.padLeft === '20px' && e.padTop === '3px' && e.padBottom === '10px' && e.align === 'left' && near(e.size, e.small),
-        'bg-ends reopened: the line "Command “…” Finished" is 20px in from the column\'s left, 3px under the row above and 10px over the next, in 12/13 of the chat\'s size', e);
+        'bg-ends reopened: the line "Command “…” Finished" is indented 20px, with 3px of padding above and 10px below, in 12/13 of the chat\'s font size', e);
       check(e.dash.display === 'block' && near(e.dash.w, 7) && e.dash.style === 'solid' && SP.isEdge(e.dash.width, 1, PX) && e.dash.color === e.quiet && e.dash.left === '3px' && e.dash.top === '11.25px',
         'bg-ends reopened: a 7px dash, 1px thick in the quiet ink, sits in front of it where a row\'s dot would be', e.dash);
       check(e.time === 'none' && e.kind.weight === '500' && e.kind.color === e.quiet && e.name === e.primary && e.endFloat === 'right' && near(e.endRight, e.right),
