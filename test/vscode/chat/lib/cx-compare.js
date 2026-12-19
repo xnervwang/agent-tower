@@ -51,6 +51,7 @@ const shotPlace = require('./shot-place');
 const pixels = require('../../lib/pixels');
 const { until } = require('./window');
 const { ownTabsClosed } = require('./own-tabs');
+const officialPackage = require('./official-package');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
@@ -60,7 +61,8 @@ const STEP = 'cx-compare';
    turn run on the model stand-in. */
 const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
-   id@version, or a .vsix). */
+   id@version, or a .vsix), and without it the package of this version beside the repository is taken
+   (lib/official-package.js pick()). */
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
 const EDITOR = '#workbench\\.parts\\.editor';
 const MODEL = 'gpt-5.5';
@@ -68,7 +70,7 @@ const PROVIDER = 'compare';
 /* How long a page may take to draw a conversation. */
 const OPEN_MS = 90000;
 
-const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim() || OFFICIAL;
+const official = () => officialPackage.pick(OFFICIAL, 'AGENT_TOWER_CHAT_CODEX_OFFICIAL');
 /* Whether this run takes either step. */
 const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
 

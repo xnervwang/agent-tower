@@ -8,7 +8,8 @@
  * message, for test/vscode/chat/run.js (step side-plus-official), so that Agent Tower's chat sidebar (lib/side-plus.js)
  * can be held against them. Each runs in a VS Code of its own with only that extension, its view in the secondary side
  * bar about 320px wide:
- *   Claude Code   anthropic.claude-code at CLAUDE (AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another), on the stand-in claude
+ *   Claude Code   anthropic.claude-code at CLAUDE (AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another; without it the package
+ *                 of this version beside the repository is taken, lib/official-package.js), on the stand-in claude
  *                 program through its process wrapper (lib/cc-compare.js writeWrapper()); the + in its view's title bar,
  *                 Claude Code: New Session from the Command Palette, its new conversation key (with
  *                 claudeCode.enableNewConversationShortcut on), the + once the permission mode was moved on with
@@ -34,7 +35,7 @@ const cc = require('./cc-compare');
 const { CONFIG } = require('./cx-scope-official');
 
 const CLAUDE = 'anthropic.claude-code@2.1.352';
-const claudeOfficial = () => (process.env.AGENT_TOWER_CHAT_CLAUDE_OFFICIAL || '').trim() || CLAUDE;
+const claudeOfficial = () => require('./official-package').pick(CLAUDE, 'AGENT_TOWER_CHAT_CLAUDE_OFFICIAL');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const TRUST = path.join(__dirname, '..', '..', '..', '..', 'src', 'engines', 'claude', 'trust.js');
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
