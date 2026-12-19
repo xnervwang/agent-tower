@@ -121,8 +121,8 @@ const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${
    until it is clicked. */
 const uriOfName = (sessionId, name) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${name || NO_TITLE}` });
 const rawNameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
-/* The title a resource carries, without the envelope it may end in or the hourglass it may begin with (chat/index.js
-   restoredName). */
+/* The title a resource carries, without the envelope at its end or the hourglass at its start, if it has them
+   (chat/index.js restoredName). */
 const nameOfUri = (uri) => withoutMarks(rawNameOfUri(uri));
 
 const isChatTab = (tab) => !!tab && tab.input instanceof vscode.TabInputCustom && String(tab.input.viewType).endsWith(VIEW_TYPE);

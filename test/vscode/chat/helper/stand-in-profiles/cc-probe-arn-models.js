@@ -4,13 +4,12 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for the probe of Bedrock profiles in the model menu
-   (test/vscode/chat/lib/cc-probe.js arnmodels), on top of cc-probe.js: the program lists MODELS, the list the real
+   (test/vscode/chat/lib/cc-probe.js arnmodels), on top of cc-probe.js. The program lists MODELS: the list the real
    program gives on Bedrock with its Opus and Sonnet set to application inference profiles (the Sonnet one with the 1M
-   mark) and a custom option of a third, with a made-up account and made-up profiles: a Default that resolves to the
-   Opus profile and has its ARN in its line, the Sonnet and Opus rows named by their ARNs, the custom option's row
-   named by its ARN with the ARN in its line, and one row of a model of its own. Each takes the three usual efforts with
-   Medium applied; set_model moves the program to the row picked (Default for one it does not list), whose model it
-   then applies: model() names it for each turn's init and each answer, and get_settings says it is applied. */
+   mark) and a third profile as a custom option, with a made-up account and made-up profiles. Each takes the three
+   usual efforts with Medium applied. set_model moves the program to the row picked (Default for one it does not list)
+   and applies that row's model: model() names it for each turn's init and each answer, and get_settings says it is
+   applied. */
 const base = require('./cc-probe');
 
 const LEVELS = Object.freeze(['low', 'medium', 'high']);

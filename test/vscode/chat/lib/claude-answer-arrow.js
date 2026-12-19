@@ -78,11 +78,11 @@ function cutOut(all, box, px = PX) {
   for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
   return { width: w, height: h, data, dx: box.x - x0 * px, dy: box.y - y0 * px };
 }
-/* Strip `strip` (a locator) cut out of a picture of the whole window `page` by its box, read just before and just after
-   the picture and taken only when the two agree, up to `tries` times: { img (null when they never agreed), boxes (each
-   try's two) }. A picture of the strip alone (its locator's screenshot()) is taken from where the strip was a moment
-   before, which on Windows was 2 pixels from where the picture showed it, and in a zoomed-out window from its place
-   in page pixels read as screen pixels, which is somewhere else. */
+/* Cuts strip `strip` (a locator) out of a picture of the whole window `page`, by the strip's box read just before and
+   just after the picture. The cut is kept only when the two boxes agree, with up to `tries` tries; it returns { img
+   (null when they never agreed), boxes (each try's two) }. A picture of the strip alone (its locator's screenshot()) is
+   taken from where the strip was a moment before, which on Windows was 2 pixels from where the picture showed it, and
+   in a zoomed-out window from its place in page pixels read as screen pixels, which is somewhere else. */
 async function stripPicture(page, strip, tries = 5) {
   await strip.scrollIntoViewIfNeeded().catch(() => {});
   const boxes = [];
@@ -185,7 +185,7 @@ async function run(t) {
 
       const strip = f.locator(ANSWERS).nth(1).locator(':scope > .perm-more');
       const pic = await stripPicture(page, strip);
-      if (!check(!!pic.img, `${at}: the strip's box reads the same just before and just after the picture of the window it is cut from`, pic.boxes)) continue;
+      if (!check(!!pic.img, `${at}: the strip's box stayed put while the window's picture was taken`, pic.boxes)) continue;
       const img = pic.img;
       /* A cut-out holds the screen pixels the strip touches, a part of one at either end: its scale is the window's. */
       const scale = 1 / PX;

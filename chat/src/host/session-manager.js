@@ -52,8 +52,8 @@ const num = (v) => {
 /* Whether a subagent's task runs in the background. */
 const placeOf = (ev, kept) => (typeof ev.backgrounded === 'boolean' ? ev.backgrounded : kept && typeof kept.backgrounded === 'boolean' ? kept.backgrounded : undefined);
 const placed = (b) => (typeof b === 'boolean' ? { backgrounded: b } : {});
-/* A running subagent's `progress` as an event carries it (src/engines/claude/subagent-data.js): { step, tool, summary,
-   toolUses } with the ones it has, or null for none. */
+/* The `progress` of a running subagent's event (src/engines/claude/subagent-data.js): { step, tool, summary,
+   toolUses } with the fields it has, or null for none. */
 function progressOf(p) {
   if (!p || typeof p !== 'object') return null;
   const out = {};
@@ -456,7 +456,7 @@ function createSessionManager(deps) {
           /* Whether it handed back its report and waits on a command of its own (Claude Code's `parked`). */
           const parked = ev.parked === true;
           const backgrounded = placeOf(ev, was || prior);
-          /* What its progress messages said (Claude Code's `progress`), kept from an earlier event without one. */
+          /* An event without `progress` keeps the one an earlier event gave. */
           const progress = progressOf(ev.progress) || (was ? was.progress || null : null);
           if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
             && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked && was.backgrounded === backgrounded
