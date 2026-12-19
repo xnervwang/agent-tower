@@ -147,15 +147,30 @@ function hookLook() {
   };
 }
 
+/* A click on the page `chat` where its log has nothing of its own, as the user's click to put the focus in the page:
+   down the log's left edge, below the message pinned over the log's top (#pinned, which is not in the log and takes a
+   click there). Gives '' once clicked, else why not. */
+async function clickLog(chat, ms) {
+  const at = await chat.evaluate(() => {
+    const log = document.getElementById('log');
+    if (!log) return null;
+    const r = log.getBoundingClientRect();
+    for (let y = 8; y < r.height - 2; y += 8) for (const x of [2, 4, 6]) if (document.elementFromPoint(r.x + x, r.y + y) === log) return { x, y };
+    return null;
+  }).catch(() => null);
+  if (!at) return 'no point of the log with nothing on it';
+  return chat.click('#log', { position: at, timeout: ms }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0]);
+}
+
 /* Presses `key` with the page `chat` itself holding the focus and none of its text fields holding it, as the number keys
    that answer a request want it (chat.js keysAnswer): true once pressed, false when the page does not get the focus
    within `ms`. VS Code gives a tab's page the focus in two steps, the frame around the page first and the page a moment
    later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
-   around the page. So the page is clicked on the blank top left of its log, as the user would to put the focus there:
-   the request card that waits takes the message box's place (codex-chrome.js), so the box is not there to click. What
-   the click focused gives the focus up again. */
+   around the page. So the page is clicked where its log has nothing (clickLog), as the user would to put the focus
+   there: the request card that waits takes the message box's place (codex-chrome.js), so the box is not there to
+   click. What the click focused gives the focus up again. */
 async function pressInPage({ page, until }, chat, key, ms = 5000) {
-  await chat.click('#log', { position: { x: 4, y: 24 }, timeout: ms }).catch(() => {});
+  await clickLog(chat, ms);
   await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
   const ready = await until(() => chat.evaluate(() => {
     const at = document.activeElement;
@@ -174,10 +189,11 @@ async function pressInPage({ page, until }, chat, key, ms = 5000) {
  * A page that took the keyboard by itself just before such a click, as the Hook stats box does when a script opens it,
  * can be found holding it only after the tab the click opened has made its own group the active one, and VS Code then
  * makes the conversation's group active again. So the empty file `file` opens beside the conversation and takes the
- * keyboard, until the page holds none, and with that nothing VS Code has yet to find in it; a click on the blank top
- * left of the page's log gives the keyboard to the page, and the conversation's tab `uri` coming forward as the active
- * group's is VS Code having found it there. The file's tab closes then, leaving the keyboard where it is. Gives
- * { found, beside, held }: found once VS Code has found it, beside once the file had the keyboard.
+ * keyboard, until the page holds none, and with that nothing VS Code has yet to find in it; a click where the page's
+ * log has nothing (clickLog) gives the keyboard to the page, and the conversation's tab `uri` coming forward as the
+ * active group's is VS Code having found it there. The file's tab closes then, leaving the keyboard where it is. Gives
+ * { found, beside, held, click }: found once VS Code has found it, beside once the file had the keyboard, click why the
+ * click on the log did not happen ('' once it did).
  */
 async function keyboardFound({ call, until }, chat, uri, file) {
   fs.writeFileSync(file, '');
@@ -197,10 +213,10 @@ async function keyboardFound({ call, until }, chat, uri, file) {
         return true;`, arg).catch(() => {});
       beside = !!(await until(async () => ((await held()) === false && (await front()) === 'file' ? true : null), 5000));
     }
-    if (!beside) return { found: false, beside, held: await held() };
-    await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
-    const found = await until(async () => ((await held()) === true && (await front()) === 'chat' ? true : null), 5000);
-    return { found: !!found, beside, held: await held() };
+    if (!beside) return { found: false, beside, held: await held(), click: '' };
+    const click = await clickLog(chat, 5000);
+    const found = !click && await until(async () => ((await held()) === true && (await front()) === 'chat' ? true : null), 5000);
+    return { found: !!found, beside, held: await held(), click };
   } finally {
     await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg.file);
       if (t.length) await vscode.window.tabGroups.close(t, true); return t.length;`, arg).catch(() => {});

@@ -14,7 +14,8 @@
  * plan's tab the step opens beside the conversation can be there a moment before it is in front, so the step reads the
  * tabs until it is; before it clicks the plan's title, keyboardFound puts the keyboard in the page with VS Code having
  * found it there, which VS Code does only some time after the page has it, and a finding that comes after the plan's tab
- * opened would make the conversation's group active again.
+ * opened would make the conversation's group active again. Both click the log where nothing is on it: the message
+ * pinned over the log's top is not in the log and takes a click there.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,10 +37,15 @@ function standIns({ focused = false, active = 'BODY', clickable = true, box = tr
   const clicks = [];
   const node = (tagName) => ({ tagName, blur() { if (state.active === tagName) state.active = 'BODY'; } });
   const nodes = { BODY: node('BODY'), TEXTAREA: node('TEXTAREA'), DIV: node('DIV') };
-  const document = { hasFocus: () => state.focused, get activeElement() { return nodes[state.active]; } };
+  /* The log, whose left edge has nothing on it below the top, where the pinned message is (not in the log). */
+  const log = { getBoundingClientRect: () => ({ x: 0, y: 0, width: 400, height: 300 }) };
+  const pinned = { tagName: 'DIV' };
+  const document = { hasFocus: () => state.focused, get activeElement() { return nodes[state.active]; },
+    getElementById: (id) => (id === 'log' ? log : null), elementFromPoint: (x, y) => (y < 40 ? pinned : log) };
   const chat = {
-    click: async (sel) => {
+    click: async (sel, opts = {}) => {
       if (!clickable || (sel === '#input' && !box)) throw new Error(`nothing to click at ${sel}`);
+      if (sel === '#log' && (!opts.position || opts.position.y < 40)) throw new Error('<div id="pinned"> intercepts pointer events');
       clicks.push(sel);
       state.focused = true;
       state.active = sel === '#input' ? 'TEXTAREA' : sel === '#log' ? 'DIV' : 'BODY';
@@ -105,9 +111,13 @@ test('the plan\'s tab is checked once it is in front, as it comes there a moment
 function groupsStandIns({ lag = 2, late = 0 } = {}) {
   const st = { front: 'chat', focused: false, found: -1, late: -1 };
   const log = [];
-  const document = { hasFocus: () => st.focused };
+  const logNode = { getBoundingClientRect: () => ({ x: 0, y: 0, width: 400, height: 300 }) };
+  const document = { hasFocus: () => st.focused, getElementById: (id) => (id === 'log' ? logNode : null), elementFromPoint: (x, y) => (y < 40 ? {} : logNode) };
   const chat = {
-    click: async (sel) => { log.push(`click ${sel}`); st.focused = true; st.found = lag; },
+    click: async (sel, opts = {}) => {
+      if (sel === '#log' && (!opts.position || opts.position.y < 40)) throw new Error('<div id="pinned"> intercepts pointer events');
+      log.push(`click ${sel}`); st.focused = true; st.found = lag;
+    },
     evaluate: async (fn, arg) => nodeVm.runInNewContext(`(${fn.toString()})(arg)`, { document, arg }),
   };
   const call = async (body) => {
@@ -141,6 +151,7 @@ test('keyboardFound clicks the page once the file beside it has the keyboard, an
   const r = await STEP.keyboardFound(g.t, g.chat, 'agenttowerchat-session:/x', file);
   assert.equal(r.found, true);
   assert.equal(r.held, true);
+  assert.equal(r.click, '');
   assert.deepEqual(g.log, ['open file', 'click #log', 'close file, keyboard kept']);
   assert.equal(fs.readFileSync(file, 'utf8'), '');
 });
