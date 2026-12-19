@@ -63,6 +63,9 @@ const LOOK_THEMES = [
 /* The width of the Claude Code panel's page its empty page was measured at, and how far off this one's may land. */
 const LOOK_WIDTH = 393;
 const LOOK_SLACK = 4;
+/* The pages that keep no room for the rail beside the log: the media query claude-row-look.css lays a Claude Code or
+   OpenCode page out by (chat/media/rail-peek.js RAIL_NARROW), which the page at LOOK_WIDTH matches. */
+const { RAIL_NARROW } = require(path.join(CHAT_ROOT, 'media', 'rail-peek.js'));
 const AGENTS = ['claude', 'codex', 'opencode'];
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 const TITLES = { claude: 'Claude Code chat', codex: 'Codex chat', opencode: 'OpenCode chat' };
@@ -150,17 +153,18 @@ function readLook() {
 /* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the right edge of the
    log's column and the scrollbar's width, the edges of your message's row and of the reply's, where the header's
    title starts its words (inside the title button's padding on a page with the panel's header, inside the header's
-   padding where the title is not shown), and the message box's two edges. `vw` is the page's width as clientWidth rounds it and `width` as it is
+   padding where the title is not shown), the message box's two edges, and whether the page matches the media query
+   `narrow`. `vw` is the page's width as clientWidth rounds it and `width` as it is
    laid out: in a window zoomed out, as on a macOS runner, a page is a whole number of device pixels wide, which is a
    fraction of a CSS pixel more or less than clientWidth says; `dpr` the size of a device pixel in CSS pixels' terms. */
-function readSides() {
+function readSides(narrow) {
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r1(b.left), right: r1(b.right) }; };
   const log = document.getElementById('log'), head = document.getElementById('pageHead');
   const logRight = log ? r1(log.getBoundingClientRect().left + log.clientWidth - (parseFloat(getComputedStyle(log).paddingRight) || 0)) : 0;
   return { body: document.body.className, vw: document.documentElement.clientWidth, width: document.documentElement.getBoundingClientRect().width,
     dpr: window.devicePixelRatio || 1, logPad: log ? getComputedStyle(log).paddingLeft : '',
-    logRight, sb: log ? log.offsetWidth - log.clientWidth : 0,
+    logRight, sb: log ? log.offsetWidth - log.clientWidth : 0, narrow: !!narrow && matchMedia(narrow).matches,
     user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
     headWords: headWords(head), composer: box(document.getElementById('composer')) };
   function headWords(h) {
@@ -952,10 +956,10 @@ async function run(t) {
         for (const which of ['dark', 'light', 'hc']) {
           await theme(which);
           const sides = await until(async () => {
-            const v = await g.evaluate(readSides).catch(() => null);
+            const v = await g.evaluate(readSides, RAIL_NARROW).catch(() => null);
             return v && v.body.split(' ').includes(BODY[which]) && v.user && v.composer ? v : null;
           }, 15000);
-          const v = sides || await g.evaluate(readSides).catch(() => null);
+          const v = sides || await g.evaluate(readSides, RAIL_NARROW).catch(() => null);
           /* Each edge is laid out to a whole device pixel, so it may be as much as half of one from where it is meant
              to be: half a CSS pixel, and more in a window zoomed out. A padding is laid out in 64ths of a device pixel
              and reads back that close to what it is set to (15.9975px for 16px at level -2). */
@@ -968,10 +972,13 @@ async function run(t) {
           check(!!v && !!v.user && !!v.composer && pad(v.logPad) && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headWords === null || at(v.headWords, side))
             && at(v.composer.left, side) && at(vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
-          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px beside the
-             scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps the 44px its rail takes beside the
-             scrollbar (codex-chrome.css --cx-rail-room) and the scrollbar at its right. */
-          const right = agent === 'codex' ? 44 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
+          /* The rows end at the panel's margin from the right, the scrollbar counted in it, on a Claude Code or
+             OpenCode page as narrow as this one, which keeps no room for the rail (RAIL_NARROW): the rail stands over
+             the rows' right end while it is in use, as the panel's column has its 16px margin there. On a wider one
+             they end no nearer the rail than its 35px beside the scrollbar. A Codex page's log keeps the 44px its rail
+             takes beside the scrollbar (codex-chrome.css --cx-rail-room) and the scrollbar at its right. */
+          const roomless = agent !== 'codex' && !!v && v.narrow;
+          const right = agent === 'codex' ? 44 + (v ? v.sb : 0) : roomless ? side : Math.max(side, 35 + (v ? v.sb : 0));
           if (agent !== 'codex') {
             /* Your message's words in the strong ink, as its time is, as the Claude Code panel's new look writes a
                message; in a dark or a light theme that is not the theme's foreground. */
@@ -981,12 +988,12 @@ async function run(t) {
               `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page: your message's words in the strong ink, as its time${which === 'hc' ? '' : ', brighter or darker than the theme\'s foreground'}`, ink);
           }
           check(!!v && !!v.user && at(v.logRight, vw - right) && at(v.user.right, vw - right) && (!v.reply || at(v.reply.right, vw - right)),
-            `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
+            `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : roomless ? 'level with the message box, the scrollbar counted in that margin, as the Claude Code panel\'s column there; a page this narrow keeps no room for the rail' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
           await page.mouse.move(5, 5);
           await clear();
           await markGroup();
           const opts = { on: page, part: '[data-test-look]', features: ['page sides'],
-            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; to the right of the rows is the room the page keeps for the rail's buttons at its right edge and for the scrollbar. Nothing in the log is cut at the left.` };
+            expect: `${agent === 'opencode' ? 'An' : 'A'} ${NAMES[agent]} conversation's chat tab in a ${which === 'hc' ? 'high contrast' : which} theme, a little under 400 pixels wide, with the message "${ASKS[agent]}" and the agent's answer under it. Your message and the answer start about 16 pixels from the page's left side, as the title in the header over them does, and the message box at the bottom keeps the same 16 pixels from both sides of the page; ${roomless ? 'your message\'s box ends, and the answer\'s lines wrap, about 16 pixels from the page\'s right side, level with the message box\'s right edge, the scrollbar inside that margin, and no buttons of the rail stand over them while the pointer is away. Not: a strip of about 45 pixels left empty at the right of the rows.' : 'to the right of the rows is the room the page keeps for the rail\'s buttons at its right edge and for the scrollbar.'} Nothing in the log is cut at the left.` };
           if (agent === 'claude' && which === 'dark') await shot('agent-logos-22-sides-claude-dark', opts);
           else if (agent === 'claude' && which === 'light') await shot('agent-logos-23-sides-claude-light', opts);
           else if (agent === 'claude') await shot('agent-logos-24-sides-claude-hc', opts);
