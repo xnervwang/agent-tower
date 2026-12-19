@@ -479,16 +479,20 @@ body[data-opening~="title"] > :not(#atSplash) {
   flex: none;
   min-width: 0;
 }
-/* A row of the log out of sight is neither laid out nor painted (content-visibility: auto), and is as high as it was
-   when it was last drawn, 40px before that: so a key typed in the message box, and the bottom bar growing by a line,
-   lay out and paint the rows in sight alone, however long the conversation is. A skipped row clips what it holds to its
-   own box, so left out are your messages, whose buttons stand over the message's top edge (.user-actions), and what
-   sticks to an edge of the log or stands over its end (an open request or question and the figure on its card, the
-   status row, the queued messages, the notice of the next message); with a screen reader on, as in Claude Code's
-   panel, no row is skipped. */
-body:not(.vscode-using-screen-reader) #log > :not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)) {
-  content-visibility: auto;
+/* A row of the log out of sight is neither laid out nor painted (content-visibility: auto), so that a key typed in the
+   message box, and the bottom bar growing by a line, lay out and paint the rows in sight alone, however long the
+   conversation is. A row is skipped only once it has been drawn (chat.js marks it data-drawn a frame after it comes),
+   and keeps the height it was last drawn at (contain-intrinsic-block-size: auto, which records that height on every
+   row): a row put at the log's end, out of sight until the log follows its end, is drawn at its own height and never
+   at the 40px of a row not yet drawn. A skipped row clips what it holds to its own box, so left out are your messages,
+   whose buttons stand over the message's top edge (.user-actions), and what sticks to an edge of the log or stands
+   over its end (an open request or question and the figure on its card, the status row, the queued messages, the
+   notice of the next message); with a screen reader on, as in Claude Code's panel, no row is skipped. */
+#log > * {
   contain-intrinsic-block-size: auto 40px;
+}
+body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)) {
+  content-visibility: auto;
 }
 /* VS Code sets the standard scrollbar-color on the page, which would turn the thin, arrowless bar below off. The log
    is a container for the narrow layout further down. */

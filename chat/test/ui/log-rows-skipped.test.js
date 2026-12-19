@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * The rows of the log out of sight are skipped (media/chat.css, content-visibility: auto on #log's children), so that
+ * The rows of the log out of sight are skipped (media/chat.css, content-visibility: auto on #log's children once
+ * chat.js has marked them drawn, each keeping the height it was last drawn at), so that
  * a key typed in the message box lays out and paints the rows in sight alone however long the conversation is: without
  * it, on a conversation of ten thousand rows each key that makes the bottom bar a line higher or lower lays every row
  * out again. Left out are what sticks to an edge of the log or stands over its end, which a skipped row could not keep
@@ -38,15 +39,24 @@ function rules(css) {
   return out;
 }
 
-const SKIP = 'body:not(.vscode-using-screen-reader) #log > :not(';
+const SKIP = 'body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(';
 
-test('the log\'s rows out of sight are skipped, keeping the height they were last drawn at', () => {
-  const found = rules(CHAT_CSS).filter((r) => r.selector.startsWith(SKIP));
+test('the log\'s rows out of sight are skipped once drawn, keeping the height they were last drawn at', () => {
+  const all = rules(CHAT_CSS);
+  const found = all.filter((r) => r.selector.startsWith(SKIP));
   assert.equal(found.length, 1, 'one rule skips the log\'s rows');
-  const r = found[0];
-  assert.equal(r.decls.get('content-visibility'), 'auto');
-  assert.match(r.decls.get('contain-intrinsic-block-size') || '', /^auto \d+px$/, 'a skipped row keeps its last height');
-  assert.ok(!r.decls.has('contain-intrinsic-size'), 'only the block size is held: a row\'s width stays the log\'s');
+  assert.equal(found[0].decls.get('content-visibility'), 'auto');
+  /* The height is recorded on every row, drawn or not, so that a row marked drawn has one when it is first skipped. */
+  const sized = all.filter((r) => r.selector === '#log > *' && r.decls.has('contain-intrinsic-block-size'));
+  assert.equal(sized.length, 1, 'every row of the log records its height');
+  assert.match(sized[0].decls.get('contain-intrinsic-block-size'), /^auto \d+px$/);
+  assert.ok(!all.some((r) => /#log/.test(r.selector) && r.decls.has('contain-intrinsic-size')), 'only the block size is held: a row\'s width stays the log\'s');
+});
+
+test('chat.js marks each row of the log drawn a frame after it comes', () => {
+  assert.match(CHAT_JS, /new MutationObserver\(\(list\) => \{ for \(const m of list\) take\(m\.addedNodes\); \}\)\.observe\(log, \{ childList: true \}\)/);
+  assert.match(CHAT_JS, /setAttribute\('data-drawn', ''\)/);
+  assert.match(CHAT_JS, /requestAnimationFrame\(\(\) => \{ marking = requestAnimationFrame\(mark\); \}\)/, 'two frames: one draws the row and records its height');
 });
 
 test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {
