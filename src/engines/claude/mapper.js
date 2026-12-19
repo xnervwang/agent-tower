@@ -2209,7 +2209,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* What stopping item `id` stops: background.js stoppable(), for stop.js. */
     stoppable: (id) => work.stoppable(id),
     /* The program of conversation `sessionId` in folder `cwd` has started and answered initialize. It took up the
-       durable prompts of the project's file then, and those of its session that the transcript has, and holds its
+       durable prompts of the project's file then, and those of its session it took up again, and holds its
        scheduler lock, though it says so in its init message
        only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()).
@@ -2223,8 +2223,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (!first && seeded && Array.isArray(listed)) { work.listed(listed); knowPrompts(listed); }
     },
     /* The program has exited: what ran in its process ended with it, and its wake-up; the prompts it scheduled with
-       CronCreate stay, those of its session only not delivered until the next program, which reads them back from the
-       transcript as it starts (background.js ended(), resumed()). */
+       CronCreate stay, those of its session only not delivered until the next program, which takes them up again as it
+       starts (background.js ended(); programStarted()). */
     processEnded() {
       const out = [];
       /* A sign-in command still running ended with the program, as Claude Code's host takes the panel's box away. */
