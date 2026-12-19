@@ -1397,8 +1397,9 @@ function dimShare(fg, bg, least) {
 
   /* Account and usage of a Claude Code conversation, drawn in place over the list as Claude Code's Sessions view opens
      it: `view` is the chat page's (chat/media/claude-extras.js usageView), the account's lines, then the plan's usage
-     bars, or the session's figures and its models, or why there are none. Escape, the cross or a click outside closes
-     it. */
+     bars, or the session's figures and its models, or why there are none. A bar near or at its limit carries its level
+     (data-level), and under a bar that resets, how long until then follows when, as on the chat page. Escape, the cross
+     or a click outside closes it. */
   let usageBox = null;
   const closeUsage = () => { if (usageBox) { usageBox.remove(); usageBox = null; } };
   function openUsageDialog(view) {
@@ -1430,6 +1431,7 @@ function dimShare(fg, bg, least) {
     if (u.kind === 'limits') {
       for (const b of Array.isArray(u.bars) ? u.bars : []) {
         const bar = el('div', 'sl-usage-bar');
+        if (b.level === 'high' || b.level === 'full') bar.dataset.level = b.level;
         const top = el('div', 'sl-usage-row');
         top.append(el('span', 'sl-usage-label', String(b.label)), el('span', 'sl-usage-value', `${Math.floor(Number(b.percent) || 0)}%`));
         const track = el('div', 'sl-usage-track');
@@ -1439,7 +1441,12 @@ function dimShare(fg, bg, least) {
         fill.style.width = `${Math.max(0, Math.min(100, Number(b.percent) || 0))}%`;
         track.append(fill);
         bar.append(top, track);
-        if (b.reset) bar.append(el('span', 'sl-usage-note', `Resets ${b.reset}`));
+        if (b.reset) {
+          const reset = el('span', 'sl-usage-note sl-usage-reset');
+          reset.append(document.createTextNode(`Resets ${b.reset}`));
+          if (b.left) reset.append(el('span', 'sl-usage-left', ` in ${b.left}`));
+          bar.append(reset);
+        }
         content.append(bar);
       }
     } else if (u.kind === 'session') {

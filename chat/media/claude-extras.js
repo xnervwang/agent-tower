@@ -1615,14 +1615,31 @@
     const day = new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
     return `${day} at ${time}`;
   }
+  /* How long until a usage window resets, as the panel's new look writes it after when: the two largest of days, hours
+     and minutes counted between the minutes of `now` and of `at`, those at 0 left out ("2h 10m", "3d", "1d 4h"); '' with
+     less than a minute left or no reset time. */
+  function timeLeft(at, now) {
+    const t = Number(at);
+    if (!(t - now >= 60000 && t <= 8.64e15)) return '';
+    const n = Math.floor(t / 60000) - Math.floor(now / 60000);
+    const parts = [[Math.floor(n / 1440), 'd'], [Math.floor(n / 60) % 24, 'h'], [n % 60, 'm']];
+    const first = parts.findIndex(([v]) => v > 0);
+    return parts.slice(first, first + 2).filter(([v]) => v > 0).map(([v, u]) => `${v}${u}`).join(' ');
+  }
+  /* The levels a bar of the plan's limits is drawn at (src/engines/claude/account.js limitsOf): near the warning share,
+     and at the limit. */
+  const USAGE_LEVELS = Object.freeze(['high', 'full']);
   const USAGE_NONE = 'Plan limits aren’t available for this sign-in method.';
   const USAGE_NOT_YET = 'Claude Code reports this session’s usage after its first turn.';
   const MANAGE_USAGE = 'https://claude.ai/settings/usage';
   /*
    * What the Account and usage dialog shows of the engine's `details` (src/engines/claude/account.js detailsOf), as the
    * panel lays it out: { account: [[label, value]], usage, manage }. `usage` is { kind: 'limits', bars: [{ label,
-   * percent, reset }] } with a plan's limits, { kind: 'session', rows, models: [{ label, cost, tokens }] } for a sign-in
-   * that pays by use, or { kind: 'none' | 'notYet', text }. `manage` says to link Manage usage on claude.ai.
+   * percent, reset, left, level }] } with a plan's limits, { kind: 'session', rows, models: [{ label, cost, tokens }] }
+   * for a sign-in that pays by use, or { kind: 'none' | 'notYet', text }. `manage` says to link Manage usage on
+   * claude.ai. A bar's `reset` says when it resets (resetText, with the day for any window but the 5-hour one) and `left`
+   * how long until then (timeLeft), as the panel's new look writes them; `level` is 'high' or 'full' for a bar the engine
+   * grades so, '' otherwise.
    */
   function usageView(d, now) {
     const sign = d && d.signIn && typeof d.signIn === 'object' ? d.signIn : {};
@@ -1646,7 +1663,11 @@
     const f = d && d.figures && typeof d.figures === 'object' ? d.figures : null;
     let usage;
     if (limits.length) {
-      usage = { kind: 'limits', bars: limits.map((l) => ({ label: l.label, percent: Math.max(0, Math.min(100, Number(l.percent))), reset: resetText(l.resetsAt, l.label !== 'Session (5hr)', now) })) };
+      usage = { kind: 'limits', bars: limits.map((l) => {
+        const reset = resetText(l.resetsAt, l.window !== 'five_hour', now);
+        return { label: l.label, percent: Math.max(0, Math.min(100, Number(l.percent))), reset, left: reset ? timeLeft(l.resetsAt, now) : '',
+          level: USAGE_LEVELS.includes(l.level) ? l.level : '' };
+      }) };
     } else if (f && !claudeAi) {
       const total = Number(f.costUsd) || 0;
       const n = (v) => (Number(v) || 0).toLocaleString('en-US');
@@ -2390,7 +2411,9 @@
 
     /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
        and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
-       Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. */
+       Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
+       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long until
+       then follows when (cl-usage-left). */
     function drawUsage(d) {
       const v = usageView(d, at());
       const acct = section('Account');
@@ -2401,7 +2424,8 @@
       for (const s of [acct, use]) s.querySelector('.cl-section-title').classList.add('cl-spoken');
       if (v.usage.kind === 'limits') {
         for (const b of v.usage.bars) {
-          const bar = el('div', `cl-usage-bar${b.percent >= 100 ? ' full' : ''}`);
+          const bar = el('div', 'cl-usage-bar');
+          if (b.level) bar.dataset.level = b.level;
           const head = el('div', 'cl-usage-head');
           head.append(el('span', 'cl-usage-label', b.label), el('span', 'cl-usage-pct', `${Math.floor(b.percent)}%`));
           const track = el('div', 'cl-usage-track');
@@ -2412,7 +2436,12 @@
           track.setAttribute('aria-valuenow', String(Math.floor(b.percent)));
           track.append(fill);
           bar.append(head, track);
-          if (b.reset) bar.append(el('span', 'cl-usage-reset', `Resets ${b.reset}`));
+          if (b.reset) {
+            const reset = el('span', 'cl-usage-reset');
+            reset.append(document.createTextNode(`Resets ${b.reset}`));
+            if (b.left) reset.append(el('span', 'cl-usage-left', ` in ${b.left}`));
+            bar.append(reset);
+          }
           use.append(bar);
         }
       } else if (v.usage.kind === 'session') {
@@ -5273,5 +5302,5 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
 }));

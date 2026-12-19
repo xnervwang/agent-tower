@@ -148,7 +148,7 @@ async function accountPart({ eq, tmp, root }) {
       'claude-haiku-4-5': { inputTokens: 40, outputTokens: 4, costUSD: 0.1 } } },
     subscription_type: 'max', rate_limits_available: true,
     rate_limits: { five_hour: { utilization: 42, resets_at: '2026-12-15T05:00:00Z' }, seven_day: { utilization: 130, resets_at: null }, seven_day_sonnet: { utilization: 3 },
-      model_scoped: [{ display_name: 'Weekly Opus', utilization: 12, resets_at: '2026-12-20T00:00:00Z' }] },
+      model_scoped: [{ display_name: 'Opus', utilization: 12, resets_at: '2026-12-20T00:00:00Z' }] },
     behaviors: null,
   });
   a = make();
@@ -166,9 +166,10 @@ async function accountPart({ eq, tmp, root }) {
     { email: 'someone@example.com', organization: 'Example Org', subscriptionType: 'max' }, 'max'], 'account: the dialog\'s account part, from the program\'s answer to initialize');
   eq([dt.figures, dt.models.map((m) => [m.model, m.inputTokens, m.outputTokens, m.costUsd])], [{ costUsd: null, apiMs: 61000, wallMs: 125000, added: 4, removed: 1 },
     [['claude-opus-5-5', 1300, 320, null], ['claude-haiku-4-5', 40, 4, null]]], 'account: the session figures and each model\'s tokens, one model under two names counted once, no cost with claude.ai');
-  eq(dt.limits, [{ label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-12-15T05:00:00Z') }, { label: 'Weekly (7 day)', percent: 100, resetsAt: 0 },
-    { label: 'Weekly Sonnet', percent: 3, resetsAt: 0 }, { label: 'Weekly Opus', percent: 12, resetsAt: Date.parse('2026-12-20T00:00:00Z') }],
-  'account: the plan\'s usage windows, as the dialog lists them');
+  eq(dt.limits, [{ label: '5-hour limit', window: 'five_hour', percent: 42, resetsAt: Date.parse('2026-12-15T05:00:00Z'), level: 'normal' },
+    { label: 'Weekly limit', window: 'seven_day', percent: 100, resetsAt: 0, level: 'full' }, { label: 'Weekly Sonnet limit', window: 'seven_day_sonnet', percent: 3, resetsAt: 0, level: 'normal' },
+    { label: 'Opus limit', window: 'model_scoped', percent: 12, resetsAt: Date.parse('2026-12-20T00:00:00Z'), level: 'normal' }],
+  'account: the plan\'s usage windows, as the dialog lists them in the panel\'s new look');
   eq(dt.at > 0, true, 'account: when that answer came');
 
   a = make({ env: { ANTHROPIC_API_KEY: 'made-up' } });

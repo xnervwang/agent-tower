@@ -17,6 +17,11 @@
  *             engine itself
  *   page      the page colours a graded bar by its level, not at 80%, and shows the bars near their limit while the
  *             section is folded, alone
+ *   dialog    the Account and usage dialog lists the plan's windows as Claude Code 2.1.352's new look names them, from
+ *             the same table as the meter (account.js LIMIT_NAMES, limitsOf()), graded by the program's warning share,
+ *             which a rate_limit_event's windows carry along (program-notes.js withWindows()); the page says when each
+ *             resets, with the day for all but the 5-hour window, and how long until then (claude-extras.js usageView(),
+ *             timeLeft()); drawn over the list, a bar carries its level and the time left too
  * The windows are shaped like those of Claude Code 2.1.352's rate_limit_event and get_usage, with made-up times.
  */
 const fs = require('fs');
@@ -193,7 +198,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const CA = require(path.join(root, 'chat', 'src', 'host', 'claude-account.js'));
     const { vscode } = fake.create();
     const listed = [{ id: 'claude', label: 'Claude Code', loginArgs: [], channels: () => [], program: () => Promise.resolve('') }];
-    const details = { signIn: { method: 'claudeAi' }, account: { email: 'meter@example.invalid', subscriptionType: 'pro' }, limits: [{ label: 'Session (5hr)', percent: 86, resetsAt: NOW + 7200e3 }], at: NOW };
+    const details = { signIn: { method: 'claudeAi' }, account: { email: 'meter@example.invalid', subscriptionType: 'pro' },
+      limits: [{ label: '5-hour limit', window: 'five_hour', percent: 86, resetsAt: NOW + 7200e3, level: 'high' }], at: NOW };
     const own = { accountInfo: () => ({ details }), refreshUsage: async () => ({ details }) };
     const ca = CA.createClaudeAccount({ vscode, engines: () => listed, engine: () => own, openUsage: async () => true });
     const r = await Promise.resolve(ca.detailsView({ sessionId: ID }));
@@ -224,5 +230,70 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([/--sl-meter-bar: #e5a54b;/.test(rule('.sl-bar[data-level="high"]')), /--sl-meter-bar: oklch\(from var\(--sl-meter-error\)/.test(rule('.sl-bar[data-level="full"]')),
       /background: var\(--sl-meter-bar\);/.test(rule('.sl-bar[data-level] .sl-fill')), /font-weight: 600;/.test(rule('.sl-bar[data-level] .sl-kv-v'))],
     [true, true, true, true], 'page: a bar near its limit is in a Claude Code page\'s warning colour, one at its limit in its error colour, the share in bold');
+  }
+
+  /* ── dialog ── */
+  {
+    const X = require(path.join(root, 'chat', 'media', 'claude-extras.js'));
+    const iso = (hours) => new Date(NOW + hours * 3600e3).toISOString();
+    const rl = { five_hour: { utilization: 86.5, resets_at: iso(2) }, seven_day: { utilization: 100, resets_at: iso(72) }, seven_day_sonnet: { utilization: 3, resets_at: null },
+      model_scoped: [{ display_name: 'Opus', utilization: 12, resets_at: iso(50) }],
+      limits: [{ kind: 'team_weekly', percent: 40, resets_at: iso(30), scope: { surface: { display_name: ' Claude\u200b Code ' } } },
+        { kind: 'org_monthly', percent: 5, resets_at: null, scope: { surface: { display_name: 'Other' } } }],
+      meter: { warning: 80 } };
+    const listed = typeof A.limitsOf === 'function' ? A.limitsOf(rl, 'max') : [];
+    eq(listed, [
+      { label: '5-hour limit', window: 'five_hour', percent: 86.5, resetsAt: NOW + 2 * 3600e3, level: 'high' },
+      { label: 'Weekly limit', window: 'seven_day', percent: 100, resetsAt: NOW + 72 * 3600e3, level: 'full' },
+      { label: 'Weekly Sonnet limit', window: 'seven_day_sonnet', percent: 3, resetsAt: 0, level: 'normal' },
+      { label: 'Opus limit', window: 'model_scoped', percent: 12, resetsAt: NOW + 50 * 3600e3, level: 'normal' },
+      { label: 'Claude Code', window: 'limits', percent: 40, resetsAt: NOW + 30 * 3600e3, level: 'normal' },
+    ], 'dialog: the windows by the names of the panel\'s new look, a model\'s as "<model> limit", then a team\'s own limit by its surface\'s name, each with its key and graded against the program\'s warning share');
+    eq(A.limitsOf({ five_hour: { utilization: 99.5, resets_at: iso(1) }, seven_day: { utilization: 100, resets_at: iso(9) } }, 'pro').map((l) => l.level), ['normal', 'full'],
+      'dialog: with no warning share from the program, only a window at its limit is graded so');
+    eq(['pro', undefined, null, 'team', 'max'].map((p) => A.limitsOf({ seven_day_sonnet: { utilization: 3, resets_at: null } }, p).length), [0, 0, 1, 1, 1],
+      'dialog: the weekly Sonnet window is listed for a Max or Team plan and for an answer that names no plan, as the panel lists it');
+    const names = typeof A.meterBars === 'function' ? A.meterBars({ five_hour: { utilization: 0.1, resetsAt: sec(2) }, seven_day: { utilization: 0.1, resetsAt: sec(9) } }, NOW).map((b) => b.label) : [];
+    eq([listed.slice(0, 2).map((l) => l.label), A.LIMIT_NAMES && A.LIMIT_NAMES.seven_day_overage_included], [names, 'Fable limit'], 'dialog: the dialog and the meter name the windows from one table');
+    const acct = fs.readFileSync(path.join(root, 'src', 'engines', 'claude', 'account.js'), 'utf8');
+    const extras = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-extras.js'), 'utf8');
+    eq([acct.split("'5-hour limit'").length - 1, acct.split("'Weekly limit'").length - 1, /Session \(5hr\)|Weekly \(7 day\)/.test(acct + extras)], [1, 1, false],
+      'dialog: account.js names each window once, and neither it nor the page keeps the older look\'s names');
+
+    const merged = notes.withWindows({ five_hour: { utilization: 10, resets_at: iso(2) } }, notes.windowsOf({ five_hour: { utilization: 0.86, resetsAt: sec(2) }, meter: { warning: 80 } }));
+    eq([merged && merged.meter, notes.withWindows(merged, notes.windowsOf({ meter: { warning: 80 } })) === merged], [{ warning: 80 }, true],
+      'dialog: an event\'s warning share goes along with its windows, and the same share again changes nothing');
+    const a = A.createAccount({ channels: () => [{ name: 'Work', program: '', args: [], env: {} }], env: {}, home: tmp('dialog-home'), managed: '', transcriptOf: () => '', now: () => NOW });
+    const c = fakeConv({ channel: 'Work' });
+    c.info = claudeAi();
+    a.track(c);
+    c.emit({ type: 'options', options: [] });
+    c.emit({ type: 'rateLimit', info: { status: 'allowed_warning' }, windows: notes.windowsOf({ five_hour: { utilization: 0.86, resetsAt: sec(2) }, meter: { warning: 80 } }), at: NOW });
+    const shown = a.accountInfo(ID);
+    eq(shown && shown.details && shown.details.limits, [{ label: '5-hour limit', window: 'five_hour', percent: 86, resetsAt: sec(2) * 1000, level: 'high' }],
+      'dialog: a rate_limit_event\'s window shows in the dialog under its name, past the program\'s warning share');
+
+    if (typeof X.timeLeft !== 'function') bad('dialog: claude-extras.js gives timeLeft()');
+    else {
+      const m = 60000;
+      eq([130 * m, 45 * m, 3 * 1440 * m, (1440 + 60) * m, (1440 + 5) * m, 59 * 1000, -m].map((d) => X.timeLeft(NOW + 30000 + d, NOW + 30000)).concat([X.timeLeft(0, NOW)]),
+        ['2h 10m', '45m', '3d', '1d 1h', '1d', '', '', ''], 'dialog: how long until a window resets, in the two largest of days, hours and minutes, those at 0 left out');
+    }
+    const bars = X.usageView({ signIn: { method: 'claudeAi' }, account: {}, limits: listed }, NOW).usage.bars || [];
+    eq(bars.map((b) => [b.label, /^at /.test(b.reset) ? 'time' : / at /.test(b.reset) ? 'day' : b.reset, b.left, b.level]), [
+      ['5-hour limit', 'time', '2h', 'high'], ['Weekly limit', 'day', '3d', 'full'], ['Weekly Sonnet limit', '', '', ''], ['Opus limit', 'day', '2d 2h', ''], ['Claude Code', 'day', '1d 6h', ''],
+    ], 'dialog: the page says when each window resets, the day for all but the 5-hour one by its key, and how long until then, and keeps a bar\'s level near or at its limit');
+
+    const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
+    const open = (/function openUsageDialog\(view\) \{[\s\S]*?\n  \}\n/.exec(page) || [''])[0];
+    eq([/if \(b\.level === 'high' \|\| b\.level === 'full'\) bar\.dataset\.level = b\.level;/.test(open),
+      /reset\.append\(document\.createTextNode\(`Resets \$\{b\.reset\}`\)\);\s*if \(b\.left\) reset\.append\(el\('span', 'sl-usage-left', ` in \$\{b\.left\}`\)\);/.test(open)],
+    [true, true], 'dialog: drawn over the list, a bar carries its level, and the time left follows when it resets');
+    const rule = (sel) => { const i = css.indexOf(`${sel} {`); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
+    eq([/font-weight: 600; color: var\(--sl-meter-ink\);/.test(rule('.sl-usage-bar[data-level] .sl-usage-value')), /background: var\(--sl-meter-bar\);/.test(rule('.sl-usage-bar[data-level] .sl-usage-fill')),
+      css.includes('.sl-usage-bar[data-level="high"], .sl-bar[data-level="high"] {'), css.includes('.sl-usage-bar[data-level="full"], .sl-bar[data-level="full"] {'),
+      /display: flex; flex-wrap: wrap; column-gap: 1em;/.test(rule('.sl-usage-reset')), /content: "\\00B7" \/ ""; position: absolute; right: 100%;/.test(rule('.sl-usage-left::before'))],
+    [true, true, true, true, true, true], 'dialog: drawn over the list, a graded bar takes the meter\'s colours, and a dot a screen reader skips stands before the time left');
   }
 };

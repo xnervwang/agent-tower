@@ -478,19 +478,53 @@ function modelUsage(usage) {
   return [...by.values()].sort((a, b) => b.costUsd - a.costUsd).slice(0, 20);
 }
 
-/* The plan's usage windows in get_usage's `rate_limits`, as Claude Code's Account and usage dialog lists them:
-   [{ label, percent, resetsAt }], resetsAt in epoch ms (0 when not given). The weekly Sonnet window is listed for the
-   plans the dialog lists it for. */
+/* The names Claude Code's panel gives the plan's usage windows in its new look, in its Account and usage dialog and in
+   the usage meter of its session list alike. */
+const LIMIT_NAMES = Object.freeze({ five_hour: '5-hour limit', seven_day: 'Weekly limit', seven_day_sonnet: 'Weekly Sonnet limit',
+  seven_day_overage_included: 'Fable limit' });
+/* The share at which the panel grades a window as near its limit: the program's `meter.warning`, 100 without one. */
+const warningOf = (meter) => (meter && typeof meter === 'object' && typeof meter.warning === 'number' && Number.isFinite(meter.warning) ? meter.warning : 100);
+/* How the panel grades a window's share (0 to 100) against the warning share `warnAt`: 'full' at 100%, 'high' from
+   `warnAt`, 'normal' below. */
+const levelOf = (share, warnAt) => (share >= warnAt ? (share === 100 ? 'full' : 'high') : 'normal');
+/* The kinds of a team's own limit in get_usage's `rate_limits.limits` that the dialog lists. */
+const TEAM_LIMITS = new Set(['team_daily', 'team_weekly']);
+
+/* A team's own limits in get_usage's `rate_limits.limits`, as the dialog lists them after the plan's windows:
+   [key, label, window], each named by its surface's display name, without control and format characters. */
+function teamLimits(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const t of list) {
+    const surface = t && typeof t === 'object' && t.scope && typeof t.scope === 'object' && t.scope.surface && typeof t.scope.surface === 'object' ? t.scope.surface : null;
+    const name = surface && typeof surface.display_name === 'string' ? surface.display_name.trim() : '';
+    if (!TEAM_LIMITS.has(t && t.kind) || !name || name.length > 128 || typeof t.percent !== 'number' || !Number.isFinite(t.percent)) continue;
+    out.push(['limits', name.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, ''), { utilization: t.percent, resets_at: typeof t.resets_at === 'string' ? t.resets_at : null }]);
+  }
+  return out;
+}
+
+/*
+ * The plan's usage windows in get_usage's `rate_limits`, as Claude Code's Account and usage dialog lists them in its new
+ * look: [{ label, window, percent, resetsAt, level }]. `window` is the window's key ('five_hour', 'seven_day',
+ * 'seven_day_sonnet', 'model_scoped' for a model's own window, 'limits' for a team's), `resetsAt` in epoch ms (0 when
+ * not given), and `level` the share graded against the program's warning share (levelOf). The weekly Sonnet window is
+ * listed for the plans the dialog lists it for, and a model's own window is named "<model> limit".
+ */
 function limitsOf(limits, subscription) {
   if (!limits || typeof limits !== 'object') return [];
-  const sonnet = subscription === 'max' || subscription === 'team' || subscription === null || subscription === undefined;
-  const windows = [['Session (5hr)', limits.five_hour], ['Weekly (7 day)', limits.seven_day], ...(sonnet ? [['Weekly Sonnet', limits.seven_day_sonnet]] : []),
-    ...(Array.isArray(limits.model_scoped) ? limits.model_scoped.map((s) => [text(s && s.display_name, 60), s]) : [])];
+  const sonnet = subscription === 'max' || subscription === 'team' || subscription === null;
+  const windows = [['five_hour', LIMIT_NAMES.five_hour, limits.five_hour], ['seven_day', LIMIT_NAMES.seven_day, limits.seven_day],
+    ...(sonnet ? [['seven_day_sonnet', LIMIT_NAMES.seven_day_sonnet, limits.seven_day_sonnet]] : []),
+    ...(Array.isArray(limits.model_scoped) ? limits.model_scoped.map((s) => { const name = text(s && s.display_name, 60); return ['model_scoped', name && `${name} limit`, s]; }) : []),
+    ...teamLimits(limits.limits)];
+  const warnAt = warningOf(limits.meter);
   const out = [];
-  for (const [label, w] of windows) {
+  for (const [window, label, w] of windows) {
     if (!label || !w || typeof w !== 'object' || typeof w.utilization !== 'number' || !Number.isFinite(w.utilization)) continue;
     const at = Date.parse(typeof w.resets_at === 'string' ? w.resets_at : '');
-    out.push({ label, percent: Math.max(0, Math.min(100, w.utilization)), resetsAt: Number.isFinite(at) ? at : 0 });
+    const percent = Math.max(0, Math.min(100, w.utilization));
+    out.push({ label, window, percent, resetsAt: Number.isFinite(at) ? at : 0, level: levelOf(percent, warnAt) });
   }
   return out.slice(0, 8);
 }
@@ -498,8 +532,8 @@ function limitsOf(limits, subscription) {
 /* The ways of signing in through a cloud provider, whose program has no plan's usage windows to tell: Claude Code's
    panel shows no usage meter for them. */
 const CLOUD = Object.freeze(['bedrock', 'vertex', 'foundry']);
-/* The windows the usage meter of Claude Code's session list shows, in its order, by the names its new look gives them. */
-const METER = Object.freeze([['five_hour', '5-hour limit'], ['seven_day', 'Weekly limit'], ['seven_day_overage_included', 'Fable limit']]);
+/* The windows the usage meter of Claude Code's session list shows, in its order, with their names. */
+const METER = Object.freeze(['five_hour', 'seven_day', 'seven_day_overage_included'].map((k) => Object.freeze([k, LIMIT_NAMES[k]])));
 
 /*
  * The bars of the usage meter at the foot of Claude Code's session list, from the windows `held` (program-notes.js
@@ -511,8 +545,7 @@ const METER = Object.freeze([['five_hour', '5-hour limit'], ['seven_day', 'Weekl
  */
 function meterBars(held, now = Date.now()) {
   if (!held || typeof held !== 'object') return [];
-  const m = held.meter;
-  const warnAt = m && typeof m.warning === 'number' && Number.isFinite(m.warning) ? m.warning : 100;
+  const warnAt = warningOf(held.meter);
   const out = [];
   for (const [key, label] of METER) {
     const w = held[key];
@@ -520,8 +553,7 @@ function meterBars(held, now = Date.now()) {
     const timed = typeof w.resetsAt === 'number' && Number.isFinite(w.resetsAt);
     const past = timed && w.resetsAt * 1000 <= now;
     const share = past ? 0 : Math.min(100, Math.max(0, Math.round(w.utilization * 1e4) / 100));
-    out.push({ label, percent: Math.floor(share), resetsAt: timed && !past ? w.resetsAt * 1000 : 0,
-      level: share >= warnAt ? (share === 100 ? 'full' : 'high') : 'normal' });
+    out.push({ label, percent: Math.floor(share), resetsAt: timed && !past ? w.resetsAt * 1000 : 0, level: levelOf(share, warnAt) });
   }
   return out;
 }
@@ -854,5 +886,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, modelUsage, limitsOf, meterBars, METER, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
+  detailsOf, modelUsage, limitsOf, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };

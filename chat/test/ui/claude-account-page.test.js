@@ -146,12 +146,14 @@ test('Usage by model names a model as the panel does, and adds up the ids of one
 
 test('a claude.ai sign-in shows its plan and its usage bars, with Manage usage on claude.ai', () => {
   const v = X.usageView({ ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: 'max' }, account: { email: 'a@example.com', organization: 'Org', subscriptionType: '' },
-    figures: { ...BEDROCK.figures, costUsd: null }, subscription: 'max', limits: [{ label: 'Session (5hr)', percent: 42.7, resetsAt: NOW + 3600000 }, { label: 'Weekly (7 day)', percent: 100, resetsAt: NOW + 3 * 86400000 }] }, NOW);
+    figures: { ...BEDROCK.figures, costUsd: null }, subscription: 'max', limits: [{ label: '5-hour limit', window: 'five_hour', percent: 42.7, resetsAt: NOW + 3600000, level: 'normal' },
+      { label: 'Weekly limit', window: 'seven_day', percent: 100, resetsAt: NOW + 3 * 86400000, level: 'full' }] }, NOW);
   assert.deepEqual(v.account, [['Email', 'a@example.com'], ['Plan', 'Claude Max']], 'no Organization for a Max plan');
   assert.equal(v.usage.kind, 'limits');
-  assert.deepEqual(v.usage.bars.map((b) => [b.label, b.percent]), [['Session (5hr)', 42.7], ['Weekly (7 day)', 100]]);
-  assert.match(v.usage.bars[0].reset, /^at /);
+  assert.deepEqual(v.usage.bars.map((b) => [b.label, b.percent, b.level]), [['5-hour limit', 42.7, ''], ['Weekly limit', 100, 'full']]);
+  assert.match(v.usage.bars[0].reset, /^at /, 'the 5-hour window, by its key, says no day');
   assert.match(v.usage.bars[1].reset, / at /);
+  assert.deepEqual(v.usage.bars.map((b) => b.left), ['1h', '3d'], 'and how long until each resets, as the panel\'s new look writes it');
   assert.equal(v.manage, true);
   const none = X.usageView({ ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: '' }, figures: null, limits: [] }, NOW);
   assert.deepEqual(none.usage, { kind: 'none', text: 'Plan limits aren’t available for this sign-in method.' });
@@ -185,11 +187,14 @@ test('a claude.ai sign-in\'s bars show the percent used and when they reset, and
   const p = page();
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'usage' });
   p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', data: { ...BEDROCK, signIn: { method: 'claudeAi', label: 'claude.ai', plan: '' },
-    subscription: 'pro', limits: [{ label: 'Session (5hr)', percent: 42.7, resetsAt: NOW + 3600000 }] } });
+    subscription: 'pro', limits: [{ label: '5-hour limit', window: 'five_hour', percent: 42.7, resetsAt: NOW + 3600000 + 30 * 60000, level: 'normal' },
+      { label: 'Weekly limit', window: 'seven_day', percent: 86, resetsAt: 0, level: 'high' }] } });
   const cover = byClass(p.doc.body, 'cl-cover');
-  assert.deepEqual([texts(cover, 'cl-usage-label'), texts(cover, 'cl-usage-pct')], [['Session (5hr)'], ['42%']]);
+  assert.deepEqual([texts(cover, 'cl-usage-label'), texts(cover, 'cl-usage-pct')], [['5-hour limit', 'Weekly limit'], ['42%', '86%']]);
   assert.equal(byClass(cover, 'cl-usage-fill').style.width, '42.7%');
-  assert.match(byClass(cover, 'cl-usage-reset').textContent, /^Resets at /);
+  assert.match(byClass(cover, 'cl-usage-reset').textContent, /^Resets at \d{1,2}:\d{2} [AP]M in 1h 30m$/, 'when it resets, then how long until then');
+  assert.deepEqual(texts(cover, 'cl-usage-left'), [' in 1h 30m'], 'the time left in a part of its own, which the page sets after a dot; none for a bar with no reset time');
+  assert.deepEqual(cover.querySelectorAll('.cl-usage-bar').map((b) => b.dataset.level || ''), ['', 'high'], 'a bar the engine grades near its limit carries its level');
   const manage = cover.querySelectorAll('.cl-link').find((a) => a.textContent === 'Manage usage on claude.ai');
   manage.fire('click');
   assert.deepEqual(p.links, ['https://claude.ai/settings/usage']);
@@ -214,6 +219,18 @@ test('the Account and usage dialog is laid out as the panel\'s new look', () => 
   assert.match(rule(`${P}.cl-usage-box .cl-rows.cl-usage-session`), /grid-template-columns: max-content minmax\(0, 1fr\);/);
   assert.match(rule(`${P}.cl-usage-box .cl-usage-session > .cl-value`), /text-align: end;/);
   assert.match(rule(`${P}.cl-usage-box .cl-usage-models-title`), /font-weight: 600;/);
+  const reset = rule(`${P}.cl-usage-box .cl-usage-reset`);
+  for (const d of ['display: flex;', 'flex-wrap: wrap;', 'column-gap: 1em;']) assert.ok(reset.includes(d), `a bar's reset line: ${d}`);
+  const dot = rule(`${P}.cl-usage-box .cl-usage-left::before`);
+  for (const d of ['content: "\\00B7" / "";', 'position: absolute;', 'right: 100%;', 'width: 1em;']) assert.ok(dot.includes(d), `the dot before the time left: ${d}`);
+  assert.match(rule(`${P}.cl-usage-box .cl-usage-bar[data-level] .cl-usage-pct`), /color: var\(--cc-meter-ink\);\s*font-weight: 600;/);
+  assert.match(rule(`${P}.cl-usage-box .cl-usage-bar[data-level] .cl-usage-fill`), /background: var\(--cc-meter-bar\);/);
+  assert.match(rule(`${P}.cl-usage-box .cl-usage-bar[data-level="high"]`), /--cc-meter-bar: var\(--cc-warning-accent\);\s*--cc-meter-ink: var\(--cc-warning-accent\);/,
+    'near its limit, the warning colour');
+  assert.match(rule(`${P}.cl-usage-box .cl-usage-bar[data-level="full"]`), /--cc-meter-bar: var\(--cc-error-mark\);\s*--cc-meter-ink: var\(--cc-error-text\);/,
+    'at its limit, the error colours');
+  const extras = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'claude-extras.css'), 'utf8');
+  assert.ok(!/\.cl-usage-bar\.full/.test(extras), 'no bar is drawn in the warning colour just for being at 100%');
 });
 
 /* ---------- Report a problem ---------- */

@@ -190,7 +190,8 @@ const onFable = (model) => /fable/i.test(String(model || ''));
  * get_usage's `rate_limits` ({ five_hour: { utilization, resets_at }, ... }, utilization in percent, resets_at an ISO
  * time) with the windows `windows` (windowsOf()) put in, as Claude Code's panel merges each event's into those it
  * holds: a window the event says is gone leaves, one it leaves out stays, and one it gives without a reset time does
- * not replace one that has one. The same object when nothing changes.
+ * not replace one that has one. The event's warning share replaces the `meter` they have, as the panel's Account and
+ * usage dialog grades the windows it holds by it. The same object when nothing changes.
  */
 function withWindows(limits, windows) {
   if (!obj(windows)) return limits;
@@ -202,6 +203,10 @@ function withWindows(limits, windows) {
     if (w === null) { if (k in out) { delete out[k]; changed = true; } continue; }
     if (!finite(w.resetsAt) && obj(out[k]) && typeof out[k].resets_at === 'string' && out[k].resets_at) continue;
     out[k] = { ...(obj(out[k]) ? out[k] : {}), utilization: Math.round(w.utilization * 1e4) / 100, ...(finite(w.resetsAt) ? { resets_at: new Date(w.resetsAt * 1000).toISOString() } : {}) };
+    changed = true;
+  }
+  if (obj(windows.meter) && finite(windows.meter.warning) && !(obj(out.meter) && out.meter.warning === windows.meter.warning)) {
+    out.meter = { ...(obj(out.meter) ? out.meter : {}), warning: windows.meter.warning };
     changed = true;
   }
   return changed ? out : limits;
