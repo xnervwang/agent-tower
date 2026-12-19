@@ -26,7 +26,8 @@
  *   the other       dialogs of the page, as Codex's dialogs take the keys: a reply's Auto-review stats, Chat memories
  *   dialogs         and the refusal of an Undo keep the focus among their controls, Tab and Shift+Tab going round them,
  *                   and Esc closes each with the focus outside it; Share feedback, which is not modal, goes round
- *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there
+ *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there;
+ *                   the Auto-review stats button's hover goes once the log is drawn again without that button
  */
 const fs = require('fs');
 const os = require('os');
@@ -180,6 +181,26 @@ async function otherDialogs(t, chat, post, at, now) {
       const shut = await gone(TURN);
       const back = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-review-btn'); });
       check(!!shut && back, 'Esc closes it with the focus outside it and gives the focus back to the button', { shut, back });
+      /* The button's hover, up for the focus given back to it (or, failing that, for the pointer resting on it), goes
+         once the log is drawn again and the button with it: no hover box is left on the page that no control there
+         describes itself by (codex-chrome.js watchTip). */
+      const tipUp = () => chat.evaluate(() => {
+        const b = document.querySelector('#log .cx-review-btn');
+        const id = b && b.getAttribute('aria-describedby');
+        const box = id && document.getElementById(id);
+        return box && box.getClientRects().length ? true : null;
+      });
+      let shown = await until(tipUp, 1500) ? 'focus' : '';
+      if (!shown) { await chat.hover('#log .cx-review-btn', { timeout: 3000 }).catch(() => {}); shown = await until(tipUp, 3000) ? 'hover' : ''; }
+      await chat.evaluate(() => { const b = document.querySelector('#log .cx-review-btn'); if (b) b.dataset.cxDrawnBefore = '1'; });
+      await post(cx.viewOf(turn, now));
+      const orphans = () => chat.evaluate(() => {
+        const described = new Set([...document.querySelectorAll('[aria-describedby]')].map((e) => e.getAttribute('aria-describedby')));
+        return { replaced: !document.querySelector('[data-cx-drawn-before]'), left: [...document.querySelectorAll('.cx-tip')].filter((x) => x.getClientRects().length && !described.has(x.id)).map((x) => x.textContent) };
+      });
+      const after = await until(async () => { const r = await orphans(); return r.replaced && !r.left.length ? r : null; }, 3000) || await orphans();
+      check(!!shown && after.replaced && !after.left.length, 'its hover goes once the log is drawn again without that button, as a hover goes with its control', { shown, ...after });
+      await cx.pointerAway(chat);
     }
   }
 

@@ -2027,18 +2027,34 @@
     document.addEventListener('keydown', (e) => {
       if (pop && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); closePop(true); }
     }, true);
-    window.addEventListener('resize', () => closePop(false));
+    /* A resize that hides a hover box's control, as the narrow page's rules do, takes the box away too (watchTip). */
+    window.addEventListener('resize', () => { closePop(false); if (tipFor && !tipTargetShown(tipFor)) hideTip(); });
 
     /* ---- the hover boxes drawn in place of a native tooltip ---- */
     let tipBox = null;
     let tipTimer = 0;
     let tipFor = null;
     let tipSeq = 0;
+    let tipWatch = null;
     function hideTip() {
       clearTimeout(tipTimer);
+      if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
       if (tipBox) { tipBox.remove(); tipBox = null; }
       if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.cxTipId) tipFor.removeAttribute('aria-describedby');
       tipFor = null;
+    }
+    /* Whether `target` is on the page and drawn: not taken out, and not hidden itself or under a hidden part. */
+    function tipTargetShown(target) {
+      if (!target || !target.isConnected) return false;
+      return typeof target.getClientRects !== 'function' || target.getClientRects().length > 0;
+    }
+    /* A hover box goes with its control: while it shows, a change to the page that takes the control out or hides it,
+       as a reply's Auto-review stats button is taken out when the log is drawn again, takes the box away too. A control
+       taken out has no mouseleave or blur of its own to do it. */
+    function watchTip() {
+      if (tipWatch || typeof MutationObserver !== 'function' || !document.body) return;
+      tipWatch = new MutationObserver(() => { if (tipFor && !tipTargetShown(tipFor)) hideTip(); });
+      tipWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
     }
     /* Puts a hover box over `target`, its middle over the target's and `gap` pixels above it, inside the window. */
     function placeCentred(box, target, gap) {
@@ -2097,8 +2113,8 @@
        it (placeAround), `beside` at a menu row's side (placeBeside), else it goes over the control at its left. */
     function showTip(target, lines, opts = {}) {
       hideTip();
-      /* A control drawn again meanwhile, as the effort box is after a pick, has no tip. */
-      if (!target.isConnected) return;
+      /* A control drawn again meanwhile, as the effort box is after a pick, or hidden meanwhile has no tip. */
+      if (!tipTargetShown(target)) return;
       const words = typeof lines === 'function' ? lines() : lines;
       if (!words || (Array.isArray(words) && !words.length)) return;
       tipBox = el('div', `cx-tip${opts.plus ? '' : ' cx-tip-codex'}${opts.centre ? ' cx-tip-centre' : ''}`);
@@ -2118,6 +2134,7 @@
       else place(tipBox, target, { right: false, above: true });
       if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
       tipFor = target;
+      watchTip();
     }
     function tip(target, lines, opts = {}) {
       target.removeAttribute('title');
