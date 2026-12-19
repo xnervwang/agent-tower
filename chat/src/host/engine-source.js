@@ -1392,4 +1392,4 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, AGENTS, REFUSED };
+module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, temporaryPlaces, AGENTS, REFUSED };

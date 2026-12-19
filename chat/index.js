@@ -1237,7 +1237,7 @@ function start(context, log, gate, channel, core) {
       },
       runPageCommand: (name, text) => {
         if (name === 'new') {
-          if (!newFromPage) newFromPage = newConversationId({ engine: conv.engine || 'opencode', waits: true }).finally(() => { newFromPage = null; });
+          if (!newFromPage) newFromPage = newConversationId({ engine: conv.engine || 'opencode', waits: true, user: true }).finally(() => { newFromPage = null; });
           return newFromPage;
         }
         /* The history list above the message box, which the history button also opens and closes; without the
@@ -2393,8 +2393,21 @@ function start(context, log, gate, channel, core) {
     noteNewEngine();
   }));
 
+  /* Whether a conversation the user starts now in `engine`'s agent from one of this window's New Conversation entries is
+     temporary: the session list's hourglass is on and that agent starts temporary conversations here, which turns the
+     hourglass off (the core's newAgent.takeTemporary). */
+  const takeTemporary = (engine) => {
+    if (!newAgentOf || typeof newAgentOf.takeTemporary !== 'function') return false;
+    try {
+      const t = temporaries.of(engine);
+      return t.supported() === true && newAgentOf.takeTemporary(t.sourceId) === true;
+    } catch (_) { return false; }
+  };
+  /* `user`: one the user starts from a New Conversation entry of this window (a command, Ctrl+N, a page's /new), not one
+     the window starts on its own or for the session list: temporary while the session list's hourglass is on, as one
+     from its New bar is (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '' } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -2402,6 +2415,13 @@ function start(context, log, gate, channel, core) {
     /* A command that names its agent starts that one. */
     if (!asked) await lookAuto();
     const engine = asked || newEngine();
+    /* Started temporary by the hourglass, it is registered here, as the session list's create does not start it. Where
+       its agent starts none in the sidebar, it opens in a tab. */
+    const armed = user === true && !temp && !standby && where !== 'none' && takeTemporary(engine);
+    if (armed) {
+      temp = true;
+      if (!engineAgents.temporaryPlaces({ engine }).includes(where === 'sidebar' ? 'sidebar' : 'tab')) where = 'tab';
+    }
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     if (pickedModel && pickedEffort && ofModel === engine) opts.effort = pickedEffort;
@@ -2454,6 +2474,7 @@ function start(context, log, gate, channel, core) {
        waited (startFromStandby). */
     if (typeof givenTitle === 'string' && plainTitle(givenTitle).trim()) titles.set(s.id, plainTitle(givenTitle));
     if (temp) temporaries.of(engine).starting(s.id);
+    if (armed) temporaries.of(engine).register(s.id);
     if (where === 'none') return s.id;
     /* Started for the first message of a Codex conversation that waited in a tab (startFromStandby): it takes over that
        tab's page, as in the sidebar, rather than a tab of its own. */
@@ -2462,7 +2483,7 @@ function start(context, log, gate, channel, core) {
     /* `viewColumn`, the group its caller picked, as that of the tab of the one it is started in place of. */
     return (await openSession(s.id, where, viewColumn ? { viewColumn } : {})) || temp ? s.id : '';
   }
-  const newConversation = () => newConversationId({ waits: true }).then((id) => !!id);
+  const newConversation = () => newConversationId({ waits: true, user: true }).then((id) => !!id);
 
   async function folderConversations() {
     /* As the session list tells a conversation's folder (src/folders.js): real paths, without case on Windows, where
@@ -3042,9 +3063,14 @@ function start(context, log, gate, channel, core) {
     return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
   };
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
-     is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
+     is clicked, as the Claude Code panel's does, and one of a temporary conversation the hourglass before it, as its
+     page draws it; its page, once built, names it from then on. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
-  const restoredName = (id, t) => { const n = ap.tabName(t); return n && unseenHere(id) ? marks.withEnvelope(n, true, envelope.envelope(vscode)) : n; };
+  const restoredName = (id, t) => {
+    const n = ap.tabName(t);
+    const dressed = n && temporaries.is(id) ? marks.withTemporary(n) : n;
+    return dressed && unseenHere(id) ? marks.withEnvelope(dressed, true, envelope.envelope(vscode)) : dressed;
+  };
   const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
     resolved: (u) => editor.resolved(u), titleOf: (id) => restoredTitleOf(id), tabName: (t, id) => restoredName(id, t),
     uriOf: (id, t) => ap.uriOfName(id, restoredName(id, t)), viewType: ap.VIEW_TYPE, log });
@@ -3075,6 +3101,9 @@ function start(context, log, gate, channel, core) {
   };
   subs.push({ dispose: () => clearTimeout(namesSoon) });
   titlesLearned = nameRestoredSoon;
+  /* A tab restored behind others gets the hourglass, or loses it, as its conversation becomes temporary or stops being
+     temporary, which Agent Tower may say only once this window has started. */
+  subs.push(temporaries.onDidChange(() => nameRestoredSoon()));
   const nameRestored = () => { namesStarted = true; return restoredNames.run().catch((e) => log(`naming the restored chat tabs failed: ${(e && e.message) || e}`)); };
   /* Settles once the dropped tabs were opened again, or were not to be, and the restored ones named, for the window
      tests (startTabs below). */
@@ -3204,14 +3233,14 @@ function start(context, log, gate, channel, core) {
       if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
       return newConversation();
     }),
-    vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode' }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode', user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true }).then((id) => !!id)),
     /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's. */
     vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => vscode.commands.executeCommand(`${brand.prefix}.newConversationInSidebar`)),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true }).then((id) => !!id)),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true, user: true }).then((id) => !!id)),
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true, user: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
        conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
        sidebar starts the agent New Conversation would. Ctrl+Shift+Esc (`setsPreferredLocation`) is the Claude Code
@@ -3220,7 +3249,7 @@ function start(context, log, gate, channel, core) {
       const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
       const tab = activeTab();
       const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
-      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true }).then((made) => !!made);
+      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true, user: true }).then((made) => !!made);
       return where === 'tab' && arg && arg.setsPreferredLocation === true ? ok.then(inNewTab) : ok;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),

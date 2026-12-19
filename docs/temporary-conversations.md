@@ -6,7 +6,7 @@ While a temporary conversation is open, its chat tab's title starts with an hour
 
 ## Start a temporary conversation
 
-Turn on the hourglass button to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation from the bar. That conversation is temporary, and the hourglass turns off. **New Session** in the sidebar's title bar works the same way.
+Turn on the hourglass button to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation. That conversation is temporary, and the hourglass turns off. You can start it from the bar, with **New Session** in the sidebar's title bar, or in any other way this window starts a new conversation: `Ctrl+N` (`Cmd+N` on macOS) on a chat page, **New Conversation** or an agent's own new conversation command in the Command Palette, or **New Session** in the chat sidebar's title bar. A Claude Code conversation started this way opens in a tab, even if you started it from the chat sidebar. The hourglass stays on while you hide and show the **Conversations** sidebar.
 
 The hourglass is filled with your theme's button colour while it's on. Point at it to see `Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed` or `Temporary conversation: on. The next one you start is temporary. Click to turn off`.
 

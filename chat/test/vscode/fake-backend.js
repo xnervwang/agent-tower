@@ -483,10 +483,11 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: !/^Sent:/.test(said) }, ...streamText(/^Sent:/.test(said) ? 'Sent.' : 'It was not sent.', 12)]),
     ];
   }],
-  /* The plugin's set_title tool with asked true: the call, as the window hears of it, then the window's answer. */
-  [/^Use the set_title tool with asked true to rename this conversation to (.+)\.$/, (m, t) => {
+  /* The plugin's set_title tool, with asked true or without it: the call, as the window hears of it, then the window's
+     answer. */
+  [/^Use the set_title tool(?: with asked (true))? to rename this conversation to (.+)\.$/, (m, t) => {
     const call = t.id('title');
-    const input = { title: m[1], asked: true };
+    const input = m[1] ? { title: m[2], asked: true } : { title: m[2] };
     return [
       { type: 'toolCall', id: call, name: 'set_title', input },
       () => retitleTool(t.session, input).then((said) => [

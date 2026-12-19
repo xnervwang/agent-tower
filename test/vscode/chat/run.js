@@ -4363,6 +4363,45 @@ async function main() {
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }
+    if (!real && step('temp-mark')) {
+      /* A window of its own for lib/temp-mark.js, as for temp-close: its conversations in the conversation host, a home,
+         a chat home and a Codex home of its own, Claude Code on the stand-in claude program (writing its transcript, so
+         that a rename is kept) and Codex on the stand-in app-server (which lists the threads sent a message and plays a
+         rename from the shell), OpenCode on the fake backend with no demo turns. The window quits and opens again in
+         the step, on the same profile. */
+      const q = { exts: path.join(root, 'exts-tempmark'), user: path.join(root, 'user-tempmark'), folder: p.folder, control: path.join(root, 'ctl-tempmark') };
+      const homeT = path.join(root, 'home-tempmark');
+      const homes = cleanEnv(homeT, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-tempmark'), CODEX_HOME: path.join(root, 'codex-home-tempmark'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'tempmark-stand-in.jsonl');
+      const codexLog = path.join(root, 'tempmark-codex.jsonl');
+      const extras = [path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js'), path.join(ROOT, 'test', 'fake-codex', 'tempmark.js')].join(path.delimiter);
+      let installed = false, last = null;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the temp-mark window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
+            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-tempmark-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/temp-mark').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-tempmark'), { recursive: true }); } catch (e) { console.log(`  note  the temp-mark window's logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
+    }
     /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
        marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });

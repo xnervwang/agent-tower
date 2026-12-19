@@ -898,6 +898,28 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const tempRetry = createTempRetry({ now });
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
   const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary'); };
+  /* The New bar's hourglass, kept here for the window rather than in its page, which is made again each time the view
+     is shown: while it is on, the next conversation the user starts in this window is temporary, from the bar or from
+     any other New Conversation entry of the window (takeTemporaryNext), and then it turns off. `seq` is the number of
+     the page's latest click taken, so that the page draws a model's hourglass only once that model has its latest
+     click (src/page/session-list-page.js). */
+  let tempNext = { on: false, seq: 0 };
+  function armTemp(on, seq = tempNext.seq) {
+    const next = { on: on === true, seq: Math.max(tempNext.seq, Number.isInteger(seq) && seq > 0 ? seq : 0) };
+    if (next.on === tempNext.on && next.seq === tempNext.seq) return;
+    tempNext = next;
+    modelValue = null;
+    fire();
+  }
+  /* For a conversation the user starts outside the New bar: true when the hourglass is on and source `sourceId` starts
+     temporary conversations, which turns the hourglass off; false, the hourglass left as it is, otherwise. */
+  function takeTemporaryNext(sourceId) {
+    if (!tempNext.on || closed || (host.trusted && !host.trusted())) return false;
+    const e = entryOf(String(sourceId || ''));
+    if (!e || !capsOf(e.source).temporary.length) return false;
+    armTemp(false);
+    return true;
+  }
   /* The temporary records kept in the other projects' records on this machine (session-store.js tempsIn), as of the
      last look: storeKey -> { temp, project }. */
   let tempsElsewhere = new Map();
@@ -1335,6 +1357,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const caps = capsOf(e.source);
     const can = temporary ? caps.temporary : caps.create;
     if (temporary && !can.length) { warn(`${sources.labelOf(e.source)} cannot start temporary conversations.`); return 'nowhere'; }
+    /* This is the next conversation the hourglass made temporary. */
+    if (temporary) armTemp(false);
     const at = can.includes(where) ? where : can[0];
     if (!at) return 'nowhere';
     if (host.globalMemento) Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: at })).catch(() => {});
@@ -1820,6 +1844,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       /* The temporary conversations counting down to their deletion, each a line above the sections with Keep, Delete Now
          and Open (src/temp-words.js countdownLine). */
       temps: countdowns().map((c) => ({ key: c.key, text: c.text })),
+      /* The New bar's hourglass (armTemp). */
+      tempNext: { on: tempNext.on, seq: tempNext.seq },
       front: look.front, restricted: !!(host.trusted && !host.trusted()), menu: menuItems(),
       colors: COLORS.map((name) => ({ name, color: THEME_COLOR[name] })), empty: visible.length === 0,
       /* Nothing to show yet while a source that lists its conversations has not answered once, as the Claude Code
@@ -2100,7 +2126,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,
     onDidChangeDeletionDue(fn) { dueListeners.add(fn); return { dispose: () => dueListeners.delete(fn) }; },
-    isTemporary, temporaryIds, addTemporary, keepTemp, deleteTempNow, deleteDueTemps, closedTemporary, tempAction,
+    isTemporary, temporaryIds, addTemporary, keepTemp, deleteTempNow, deleteDueTemps, closedTemporary, tempAction, armTemp, takeTemporaryNext,
+    temporaryNext: () => tempNext.on,
     onDidChangeTemporary(fn) { tempListeners.add(fn); return { dispose: () => tempListeners.delete(fn) }; },
     folderChanged() {
       const next = projectOf(folders(), workspaceFile());
