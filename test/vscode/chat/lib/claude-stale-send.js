@@ -24,7 +24,8 @@
  *        turn and keeps it open, a message waits, and the line says why and what to do; the row and the line are
  *        still there after the tab is closed and opened again and after the window reloads, and once that process
  *        lets the conversation go its turn shows and the message is answered, once;
- *   CS7  while saving the edited files hangs (a save participant that never ends), a message still reaches the program.
+ *   CS7  while saving the edited files hangs (an edited file whose file system never finishes writing it,
+ *        lib/send-keep.js HANG), a message still reaches the program.
  *
  * The settings go back as they were and the window reloads with the host off. Ids and words are made up.
  */
@@ -34,6 +35,7 @@ const path = require('path');
 const cp = require('child_process');
 const crypto = require('crypto');
 const { LOOP } = require('../helper/stand-in-turns/claude-stale-loop');
+const { HANG } = require('./send-keep');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -74,6 +76,7 @@ async function run(t) {
   const kids = [];
   let id = '';
   let f = null;
+  let hung = false;
   const state = () => (f ? f.evaluate(readPage).catch(() => null) : Promise.resolve(null));
   const find = async (ms = 30000) => { f = id ? await frameWith(page, '#input', ms, id) : null; return f; };
   const say = async (words) => { await f.fill('#input', words); await f.press('#input', 'Enter'); };
@@ -200,22 +203,17 @@ async function run(t) {
       'claude-stale-send: once that process lets the conversation go its turn shows, and the message is answered after it, sent once', { page: await state(), received: told });
 
     // CS7.
-    const readme = path.join(folder, 'README.md');
-    if (!fs.existsSync(readme)) fs.writeFileSync(readme, '# Demo project\n');
-    await call(`const d = await vscode.workspace.openTextDocument(arg); const ed = await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true });
-      await ed.edit((b) => b.insert(new vscode.Position(0, 0), "stale-send edit\\n"));
-      globalThis.__staleSave = vscode.workspace.onWillSaveTextDocument((e) => e.waitUntil(new Promise((r) => setTimeout(r, 120000))));
-      return d.isDirty;`, readme);
+    hung = true;
+    check(await call(HANG, 'forever').catch(() => null) === true, 'claude-stale-send: a file is edited whose save hangs');
     await openTab(id);
     await find();
     const at = Date.now();
     await say('Say the single word stalefour');
     const got = await until(() => (lines().some((l) => typeof l.received === 'string' && l.received.includes('stalefour')) ? true : null), 25000, 250);
     check(!!got, 'claude-stale-send: while saving the edited files hangs, the message still reaches the program', { ms: Date.now() - at, page: await state() });
-    await call(`if (globalThis.__staleSave) globalThis.__staleSave.dispose(); globalThis.__staleSave = null;
-      const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); if (d && d.isDirty) { await vscode.window.showTextDocument(d); await vscode.commands.executeCommand("workbench.action.files.revert"); }
-      await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;`, readme).catch(() => {});
   } finally {
+    /* The saves that wait finish, before the window reloads: a reload waits for them. */
+    if (hung) await call(HANG, 'release').catch(() => {});
     for (const c of kids) { try { c.kill(); } catch (_) { /* gone */ } }
     for (const n of (() => { try { return fs.readdirSync(sessionsDir); } catch (_) { return []; } })()) {
       try { const r = JSON.parse(fs.readFileSync(path.join(sessionsDir, n), 'utf8')); if (r && r.sessionId === id && kids.some((c) => c.pid === r.pid)) fs.unlinkSync(path.join(sessionsDir, n)); } catch (_) { /* not ours */ }

@@ -16,13 +16,17 @@
  *        message sent meanwhile shows Queued;
  *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
  *   SK4  once the turn ends the message is answered, once;
- *   SK5  while saving the edited files hangs (a save participant that never ends), a message is still answered;
- *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and its tab closed at once and
- *        opened again: the window sends it again under the same id, and it is answered once;
- *   SK7  the same with the window reloaded in place of the tab.
+ *   SK5  while saving the edited files hangs (an edited file whose file system never finishes writing it, HANG), a
+ *        message is still answered, once;
+ *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and its tab closed at once: the
+ *        window keeps it, and once its tab opens again it is answered, once;
+ *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
+ *        saves under way, so this one ends): the reloaded window sends what the window kept, and the message is
+ *        answered, once.
+ * A message is answered once when the page has it once, with a reply after it: what the reply says depends on what
+ * went with the message, such as the file the user's editor has open.
  *
- * The window, its host and the save participant are gone at the end, and the edited file is put back. Words are made
- * up.
+ * The window, its host and the file system are gone at the end, the edited file put back. Words are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,12 +49,15 @@ const MESSAGE = { codex: (w) => w, opencode: (w) => `Reply with only the word ${
 /* How long the turn of `first` may still run once it was released, or waited out. */
 const FIRST_ENDS_MS = { codex: 30000, opencode: 110000 };
 
-/* In the page: its status, its queued rows, and how many of its messages and replies hold `w`. */
+/* In the page: its status, its queued rows, how many of its messages hold `w`, and how many replies come after the
+   last of them. */
 function readPage(w) {
-  const rows = (sel) => [...document.querySelectorAll(sel)].map((r) => r.innerText.replace(/\s+/g, ' ').trim());
-  const users = rows('#log .msg.user').filter((t) => t.includes(w)).length;
-  const replies = rows('#log .msg.reply').filter((t) => t.includes(w)).length;
-  return { status: document.body.dataset.status || '', queued: rows('#queued .queued-msg'), users, replies };
+  const text = (r) => r.innerText.replace(/\s+/g, ' ').trim();
+  const rows = [...document.querySelectorAll('#log .msg')].filter((r) => !r.classList.contains('queued-msg'));
+  const mine = rows.filter((r) => r.classList.contains('user') && text(r).includes(w));
+  const at = mine.length ? rows.indexOf(mine[mine.length - 1]) : -1;
+  const replies = at < 0 ? 0 : rows.slice(at + 1).filter((r) => r.classList.contains('reply')).length;
+  return { status: document.body.dataset.status || '', queued: [...document.querySelectorAll('#queued .queued-msg')].map(text), users: mine.length, replies };
 }
 
 /* The lines of the window's chat logs, every log folder of its user data: the window logs a message it sends again
@@ -69,7 +76,33 @@ function chatLogLines(user) {
   walk(path.join(user, 'logs'), 0);
   return out;
 }
-const KEPT = /^.*sending [0-9a-f]+ to \S+ \(kept by an earlier tab or window\)/;
+/* The window sends the messages a closed tab or window kept (chat/index.js resendUnsent()). */
+const RESENT = /sending \d+ message\(s\) kept for /;
+/* In a window's extension host: an edited file whose save hangs, as on a file system that stops answering. The file
+   system `keephang:` holds it. With 'forever' its writes do not finish until released, with a number of ms they take
+   that long, and 'release' finishes the writes that wait, puts the file back and closes its tab. Each call but
+   'release' edits it. */
+const HANG = `const g = globalThis.__keepHang || (globalThis.__keepHang = { ms: 0, waiting: [], sub: null });
+  if (!g.sub) {
+    const changed = new vscode.EventEmitter();
+    g.sub = vscode.workspace.registerFileSystemProvider('keephang', { onDidChangeFile: changed.event, watch: () => ({ dispose() {} }),
+      stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }), readDirectory: () => [], createDirectory: () => {},
+      readFile: () => new Uint8Array(), delete: () => {}, rename: () => {},
+      writeFile: () => new Promise((resolve) => { if (!g.ms) { resolve(); return; } g.waiting.push(resolve); if (g.ms > 0) setTimeout(resolve, g.ms); }) }, { isCaseSensitive: true });
+  }
+  const d = await vscode.workspace.openTextDocument(vscode.Uri.parse('keephang:/notes.txt'));
+  if (arg === 'release') {
+    g.ms = 0;
+    for (const r of g.waiting.splice(0)) r();
+    if (d.isDirty) { await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true }); await vscode.commands.executeCommand('workbench.action.files.revert'); }
+    const tabs = vscode.window.tabGroups.all.flatMap((x) => x.tabs).filter((x) => x.input && x.input.uri && x.input.uri.scheme === 'keephang');
+    if (tabs.length) await vscode.window.tabGroups.close(tabs);
+    return d.isDirty;
+  }
+  g.ms = arg === 'forever' ? -1 : Number(arg) || -1;
+  const ed = await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true });
+  await ed.edit((b) => b.insert(new vscode.Position(0, 0), 'keep check edit\\n'));
+  return d.isDirty;`;
 
 /* t: { check, shot, until, sleep, frameWith, second, root, home, folder, out }; `engine` 'codex' or 'opencode'. */
 async function run(t, engine) {
@@ -95,9 +128,6 @@ async function run(t, engine) {
       env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: RELEASE_FILE, FAKE_CONV_STATE: state, FAKE_CODEX_RELEASE: release } }] }
     : { 'agentTower.chat.runInBackground': true };
   const w = await t.second(settings, name);
-  const readme = path.join(t.folder, 'README.md');
-  const hadReadme = fs.existsSync(readme) ? fs.readFileSync(readme) : null;
-  if (!hadReadme) fs.writeFileSync(readme, '# Demo project\n');
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
@@ -124,18 +154,13 @@ async function run(t, engine) {
   };
   /* Once the page of `id` is idle with `words` in one message and one reply, what it shows; null until then. */
   const answeredOnce = (id, words, ms) => until(async () => { const s = await look(id, words); return s && s.status === 'idle' && s.replies >= 1 ? s : null; }, ms, 300)
-    .then(async (s) => { if (!s) return { ok: false, page: await look(id, words) }; await sleep(2000); const again = await look(id, words); return { ok: !!again && again.users === 1 && again.replies === 1, page: again }; });
+    .then(async (s) => { if (!s) return { ok: false, page: await look(id, words) }; await sleep(2000); const again = await look(id, words); return { ok: !!again && again.users === 1 && again.replies >= 1, page: again }; });
   /* The end of the page's log, for a check that fails. */
   const logTail = async (id) => { const f = await page(id, 3000).catch(() => null); return f ? f.evaluate(() => { const l = document.getElementById('log'); return l ? l.innerText.slice(-600) : ''; }).catch(() => '') : ''; };
   const queuedNow = async (id) => { const s = await look(id, W.queued); return s && s.queued.some((q) => q.includes(W.queued)) ? s : null; };
-  /* The README edited and its save made to hang: a save participant that never ends. */
-  const hangSave = () => w.call(`const d = await vscode.workspace.openTextDocument(arg); const ed = await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true });
-    await ed.edit((b) => b.insert(new vscode.Position(0, 0), "keep check edit\\n"));
-    if (!globalThis.__keepSave) globalThis.__keepSave = vscode.workspace.onWillSaveTextDocument((e) => e.waitUntil(new Promise((r) => setTimeout(r, 120000))));
-    return d.isDirty;`, readme).catch(() => false);
-  const stopHang = () => w.call(`if (globalThis.__keepSave) globalThis.__keepSave.dispose(); globalThis.__keepSave = null;
-    const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); if (d && d.isDirty) { await vscode.window.showTextDocument(d); await vscode.commands.executeCommand("workbench.action.files.revert"); }
-    return true;`, readme).catch(() => false);
+  /* An edited file whose save hangs (HANG): 'forever', a number of ms, or 'release'. */
+  const hangSave = (how) => w.call(HANG, how).catch(() => null);
+  const resent = () => chatLogLines(user).filter((l) => RESENT.test(l)).length;
   let id = '';
   let start = '';
   try {
@@ -177,15 +202,15 @@ async function run(t, engine) {
     check(q.ok, `${label}: once the turn ends the queued message is answered, once`, q.page);
 
     // SK5.
-    check(await hangSave() === true, `${label}: the README is edited and its save hangs`);
+    check(await hangSave('forever') === true, `${label}: a file is edited whose save hangs`);
     const at5 = Date.now();
     await say(id, MESSAGE[engine](W.saved));
-    const s5 = await answeredOnce(id, W.saved, 40000);
+    const s5 = await answeredOnce(id, W.saved, 45000);
     check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered, once`, { ms: Date.now() - at5, page: s5.page });
 
     // SK6. Sent with the save hanging, its tab closed at once and opened again.
-    const kept6 = chatLogLines(user).filter((l) => KEPT.test(l)).length;
-    await hangSave();
+    const kept6 = resent();
+    await hangSave('forever');
     await say(id, MESSAGE[engine](W.closed));
     await sleep(1000);
     await closeTabs([start, id]);
@@ -193,24 +218,26 @@ async function run(t, engine) {
     await openConv(id);
     await page(id);
     const s6 = await answeredOnce(id, W.closed, 40000);
-    const again6 = chatLogLines(user).filter((l) => KEPT.test(l)).length - kept6;
-    check(s6.ok && again6 >= 1, `${label}: a message whose tab closed before the host had it is sent again as its tab opens, and answered once`,
+    const again6 = resent() - kept6;
+    check(s6.ok && again6 >= 1, `${label}: a message whose tab closed before the host had it is kept by the window, and answered once`,
       { page: s6.page, sentAgain: again6, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
 
     // SK7. The same, the window reloaded.
-    const kept7 = chatLogLines(user).filter((l) => KEPT.test(l)).length;
-    await hangSave();
+    /* The saves that wait finish first, and this one takes a few seconds: a reload waits for the saves under way. */
+    const kept7 = resent();
+    await hangSave('release');
+    await hangSave(5000);
     await say(id, MESSAGE[engine](W.reloaded));
-    await sleep(1000);
+    await sleep(500);
     await reloaded();
     await front();
     await page(id, 60000);
     const s7 = await answeredOnce(id, W.reloaded, 60000);
-    const again7 = chatLogLines(user).filter((l) => KEPT.test(l)).length - kept7;
-    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads, before the host had it, is sent again after the reload, and answered once`,
+    const again7 = resent() - kept7;
+    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads, before the host had it, is sent by the reloaded window, and answered once`,
       { page: s7.page, sentAgain: again7, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
   } finally {
-    await stopHang();
+    await hangSave('release');
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${label}-last.png`) }).catch(() => {});
     if (engine === 'codex') { try { fs.copyFileSync(codexLog, path.join(t.out, `${label}-codex.jsonl`)); } catch (_) { /* none */ } }
     try { fs.writeFileSync(path.join(t.out, `${label}-chat.log`), `${chatLogLines(user).join('\n')}\n`); } catch (_) { /* none */ }
@@ -219,8 +246,7 @@ async function run(t, engine) {
     await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-    try { if (hadReadme) fs.writeFileSync(readme, hadReadme); else fs.rmSync(readme, { force: true }); } catch (_) { /* as it is */ }
   }
 }
 
-module.exports = { run, readPage };
+module.exports = { run, readPage, HANG };
