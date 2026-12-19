@@ -6223,7 +6223,7 @@ async function main() {
        Agent Tower's pages with (lib/menu-undo-official.js). */
     if (!real && step('menu-undo-official')) await require('./lib/menu-undo-official').run(ccT);
     /* Where the focus goes as the Command Palette closes over Claude Code's own panel and over Agent Tower's Claude Code
-       and Codex pages, and the palette's Undo with the focus in each extension's side bar, noted (lib/menu-undo-probe.js). */
+       and Codex pages, and the palette's Undo with the focus in Claude Code's side bar view, noted (lib/menu-undo-probe.js). */
     if (!real && step('menu-undo-probe')) await require('./lib/menu-undo-probe').run(ccT);
 
     /*

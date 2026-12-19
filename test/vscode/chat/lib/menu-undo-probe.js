@@ -10,10 +10,10 @@
  * (TRIES times each, in turn), then the palette opened and closed with Escape and words typed after it. A note after
  * each gives what the box held and a time line of the focus in three places: the window (W), the webview's frame that
  * holds the page (H) and the page (P), with the moments the step pressed its keys, and the editing commands the page ran
- * and the focus() it asked for, each with whether its frame and the frame that holds it had the focus then. Then each extension's side bar: Claude
- * Code's panel in front with the focus in its side bar view's box, and an Agent Tower chat tab in front with the focus
- * in the box of Agent Tower's side bar new conversation page, each given words and the palette's Undo. The probes judge
- * nothing. Taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's extension.
+ * and the focus() it asked for, each with whether its frame and the frame that holds it had the focus then. Then
+ * Claude Code's panel in front with the focus in its side bar view's box, given words and the palette's Undo. The
+ * probes judge nothing. Taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
+ * extension.
  */
 const path = require('path');
 const cc = require('./cc-compare');
@@ -196,19 +196,6 @@ async function run(t) {
     const cl = await I.shown(t, 'tower', await I.regionOf(t, I.PLACES.mid), '', 60000);
     if (check(!!cl, "menu-undo-probe: Agent Tower's Claude Code page opens in an editor tab")) await rounds('Agent Tower Claude Code page', cl);
 
-    /* Agent Tower's side bar new conversation page with the Claude Code tab in front. */
-    if (cl) {
-      await exec('agentTower.chat.openSidebar');
-      const home = await until(async () => {
-        for (const fr of page.frames()) { try { if (await fr.evaluate(() => !!document.getElementById('homeInput') && document.getElementById('homeInput').getClientRects().length > 0)) return fr; } catch (_) { /* not ready */ } }
-        return null;
-      }, 30000, 300);
-      const tab = await call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x ? x.label : "";').catch(() => '');
-      if (home && (await home.evaluate(markBox).catch(() => false))) {
-        await typed(home);
-        await probe(`Agent Tower side bar new conversation page (in front: ${tab})`, home, 'palette Undo', () => palette('Undo'));
-      } else console.log(`  note  menu-undo-probe: Agent Tower's side bar new conversation page did not show (in front: ${tab})`);
-    }
     await exec('workbench.action.closeAllEditors');
 
     /* Agent Tower's Codex page. */
