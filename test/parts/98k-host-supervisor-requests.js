@@ -26,6 +26,8 @@ const path = require('path');
 const SUP = '5a000000-0000-4000-8000-0000000000a1';
 const M = '5a000000-0000-4000-8000-0000000000b2';
 const IDLE = '5a000000-0000-4000-8000-0000000000c3';
+/* One the host does not have open: not running, in no tab. */
+const NR = '5a000000-0000-4000-8000-0000000000d4';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const { createHostSupervisors } = require(path.join(root, 'src', 'agent-host', 'host-supervisors.js'));
@@ -41,7 +43,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [] };
   /* Host records by host key: attached is how many windows have a chat page of it open. */
   const recs = new Map([[`claude:${SUP}`, { attached: 1 }], [`claude:${M}`, { attached: 0 }], [`claude:${IDLE}`, { attached: 1 }]]);
-  const rows = new Map([SUP, M, IDLE].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
+  const rows = new Map([SUP, M, IDLE, NR].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
     cwd: project, activity: 'stopped', running: true, lastUserAt: 0, lastActiveAt: 0, plan: '', open: true, shown: true, supervises: true }]));
   const api = {
     onEvent(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
@@ -66,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, log: () => {} });
   await sup.start();
   const svc = sup.service();
-  table.setManaged(SUP, [M, IDLE], { [M]: 'b2', [IDLE]: 'c3' }, { dir, title: 'Lead', now: Date.now() });
+  table.setManaged(SUP, [M, IDLE, NR], { [M]: 'b2', [IDLE]: 'c3', [NR]: 'd4' }, { dir, title: 'Lead', now: Date.now() });
   await svc.pass();
 
   /* A window's entry beside the table, as src/supervisors/window.js writes it; another live process stands for the window. */
@@ -104,6 +106,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['submitted', 'front', [['openHere', M, 'show']], [1]],
       'with --show the window opens it in front, and the message goes once its chat page attached, so that the page can keep it while its folder is not trusted');
     log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
+    const rn = await resume(NR, 'Clean up your scratch folder.');
+    eq([rn && rn.outcome, rn && rn.opened, rn && rn.shown, log.opened, log.actions.length, log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
+      ['submitted', true, 'none', [NR], 0, [[`claude:${NR}`, 'Clean up your scratch folder.']]],
+      'one that is not running and in no tab is started in the host and given the message there, with no window asked to open it');
+    log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0; log.opened.length = 0;
     const r2 = await resume(IDLE, 'Again.');
     eq([r2 && r2.outcome, r2 && r2.reason, log.delivered.length, log.actions.length],
       ['refused', 'it is already open in the VS Code window "budget - project"; a plain send reaches it there while this supervisor leads it', 0, 0],
