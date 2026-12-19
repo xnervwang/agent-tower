@@ -6,24 +6,30 @@
 /*
  * The Sketch editor's canvas: it takes the pointer for the editor (media/sketch-editor.js) and draws the drawing, and
  * it makes the picture that is attached. Two canvases are stacked: the lower holds the drawing, drawn again whenever it
- * changes, and the upper the line being drawn and the eraser's ring, drawn at most once a frame while the pointer is
- * down. The drawing's units are the canvas's CSS pixels as they were when the editor opened; if the editor's box changes
- * size later, the canvas is scaled to fit it and the units stay. While the eraser is down its path is shown cut out of
- * the drawing below; the lines are cut once it is lifted.
+ * changes, and the upper the line or shape being drawn, the eraser's ring and the dashed box round words being typed,
+ * drawn at most once a frame. The drawing's units are the canvas's CSS pixels as they were when the editor opened; if
+ * the editor's box changes size later, the canvas is scaled to fit it and the units stay. While the eraser is down its
+ * path is shown cut out of the drawing below, words left as they are; the lines and shapes are cut once it is lifted.
+ *
+ * Shapes are drawn as Codex's Sketch draws them, their outlines in round-ended, round-cornered lines, an arrow with a
+ * solid head, and a shape of no size as a dot. Words are drawn in the page's own font, laid out by media/sketch-text.js
+ * at 24 pixels and made as large as their size, each line where the field they were typed in shows it; while words are
+ * typed that field is over the canvas at their box (sketch-text.js overlay) and the words under it are not drawn.
  *
  * Each pointer move takes every point the browser gathered since the last one (getCoalescedEvents), as Codex's
- * editor does, so a fast line keeps its shape.
+ * editor does, so a fast line keeps its shape; Shift held as it moves keeps a shape square or a line at 45 degrees.
  *
- *   create({ editor, surface, size, background, doc })   the canvas in element `surface`, `size` { width, height }
- *   exportDrawing(doc, { background, padding, … })         { kind: 'success', blob, width, height, bounds } or
- *                                                           { kind: 'empty' | 'unavailable' }
+ *   create({ editor, surface, size, background, doc, text })   the canvas in element `surface`, `size` { width, height };
+ *                                                               `text` lays words out (sketch-text.js layouter)
+ *   exportDrawing(doc, { background, padding, text, … })         { kind: 'success', blob, width, height, bounds } or
+ *                                                               { kind: 'empty' | 'unavailable' }
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./sketch-doc.js') : root.ChatSketchDoc);
+  const api = factory(node ? require('./sketch-doc.js') : root.ChatSketchDoc, node ? require('./sketch-text.js') : root.ChatSketchText);
   if (node) module.exports = api;
   else root.ChatSketchView = api;
-}(typeof self !== 'undefined' ? self : this, (D) => {
+}(typeof self !== 'undefined' ? self : this, (D, T) => {
   /* ---------- drawing an object ---------- */
 
   /* A segment of a line from `a` to `b` as the trapezoid between their widths, and a point as its disc (Codex's way of
@@ -79,14 +85,72 @@
     }
     ctx.fill('evenodd');
   }
-  function drawObject(ctx, o) {
+  const dot = (ctx, p, w) => { ctx.beginPath(); ctx.arc(p.x, p.y, w / 2, 0, 2 * Math.PI); ctx.fill(); };
+  function segment(ctx, a, b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  /* A shape's outline, in its colour and width with round ends and corners; one of no size a dot. */
+  function drawShape(ctx, o) {
+    const w = o.style.width;
+    if (!(w > 0)) return;
+    ctx.strokeStyle = o.style.color;
+    ctx.fillStyle = o.style.color;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (o.kind === 'line' || o.kind === 'arrow') {
+      if (o.from.x === o.to.x && o.from.y === o.to.y) { dot(ctx, o.from, w); return; }
+      if (o.kind === 'line') { segment(ctx, o.from, o.to); return; }
+      const h = D.arrowHead(o);
+      segment(ctx, o.from, h.base);
+      ctx.beginPath();
+      ctx.moveTo(o.to.x, o.to.y);
+      ctx.lineTo(h.left.x, h.left.y);
+      ctx.lineTo(h.right.x, h.right.y);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    const b = D.norm(o.bounds);
+    if (b.width === 0 && b.height === 0) { dot(ctx, b, w); return; }
+    if (o.kind === 'rectangle') { ctx.strokeRect(b.x, b.y, b.width, b.height); return; }
+    ctx.beginPath();
+    if (o.kind === 'ellipse') ctx.ellipse(b.x + b.width / 2, b.y + b.height / 2, b.width / 2, b.height / 2, 0, 0, 2 * Math.PI);
+    else (D.shapePoints(o.kind, b) || []).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.stroke();
+  }
+  /* Words in their box: laid out at T.BASE and drawn as large as their size, each line's words sitting in it as the
+     page sets a line's words in its height, nothing outside the box. */
+  function drawText(ctx, o, L) {
+    if (!o.text) return;
+    const b = D.norm(o.bounds), k = o.style.size / T.BASE;
+    if (!(k > 0)) return;
+    const lines = L.lines(o.text, b.width, o.style.size);
+    ctx.beginPath();
+    ctx.rect(b.x, b.y, b.width, b.height);
+    ctx.clip();
+    ctx.transform(k, 0, 0, k, b.x + T.PADDING, b.y + T.PADDING);
+    ctx.font = L.font(T.BASE);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.direction = 'ltr';
+    ctx.fillStyle = o.style.color;
+    const lh = T.lineHeight(T.BASE), m = L.metrics();
+    const first = (lh - m.ascent - m.descent) / 2 + m.ascent;
+    lines.forEach((line, i) => ctx.fillText(line, 0, first + i * lh));
+  }
+  let roughLayout = null;
+  const layoutOf = (opts) => (opts && opts.text) || (roughLayout = roughLayout || T.rough());
+  function drawObject(ctx, o, opts) {
     ctx.save();
     try {
       if (o.kind === 'stroke') drawLine(ctx, o.points, o.style);
       else if (o.kind === 'ink') drawInk(ctx, o);
+      else if (D.isShape(o.kind)) drawShape(ctx, o);
+      else if (o.kind === 'text') drawText(ctx, o, layoutOf(opts));
     } finally { ctx.restore(); }
   }
-  const drawAll = (ctx, doc) => { for (const o of doc.objects) drawObject(ctx, o); };
+  /* Every object of `doc` but the one `skip` names (words being typed again). */
+  const drawAll = (ctx, doc, opts) => { for (const o of doc.objects) if (!opts || o.id !== opts.skip) drawObject(ctx, o, opts); };
   /* The eraser's path cut out of what is drawn under it. */
   function cutOut(ctx, points, width) {
     ctx.save();
@@ -128,7 +192,7 @@
    * at `scale` (1), made smaller where it would be longer than `maxSide` (2048) on a side or have more than `maxPixels`
    * (4,000,000). `bounds` is what it shows, in the drawing's units.
    */
-  async function exportDrawing(doc, { background = '#ffffff', padding = 36, scale = 1, maxSide = 2048, maxPixels = 4e6, page = typeof document !== 'undefined' ? document : null } = {}) {
+  async function exportDrawing(doc, { background = '#ffffff', padding = 36, scale = 1, maxSide = 2048, maxPixels = 4e6, page = typeof document !== 'undefined' ? document : null, text = null } = {}) {
     const box = D.documentBounds(doc);
     if (!box) return { kind: 'empty' };
     if (!page) return { kind: 'unavailable' };
@@ -141,7 +205,7 @@
     const c1 = first.getContext('2d');
     if (!c1) return { kind: 'unavailable' };
     c1.setTransform(s, 0, 0, s, (padding - box.x) * s, (padding - box.y) * s);
-    drawAll(c1, doc);
+    drawAll(c1, doc, { text });
     const inked = inkedBox(c1.getImageData(0, 0, W, H).data, W, H);
     if (!inked) return { kind: 'empty' };
     const m = Math.ceil(padding * s);
@@ -163,7 +227,8 @@
 
   /* ---------- the canvas on the page ---------- */
 
-  function create({ editor, surface, size, background, doc: page = document, win = window, label = 'Sketch canvas' }) {
+  function create({ editor, surface, size, background, doc: page = document, win = window, label = 'Sketch canvas', text = null }) {
+    const L = text || editor.layout || T.rough();
     const dpr = Math.max(1, Number(win.devicePixelRatio) || 1);
     const base = page.createElement('canvas');
     const over = page.createElement('canvas');
@@ -180,7 +245,10 @@
       c.height = Math.max(1, Math.round(size.height * dpr));
     }
     surface.style.background = background;
-    surface.append(base, over);
+    /* Where the field words are typed in goes, over the canvas. */
+    const words = page.createElement('div');
+    words.className = 'sketch-text-layer';
+    surface.append(base, over, words);
     const bctx = base.getContext('2d');
     const octx = over.getContext('2d');
     let scale = 1;
@@ -191,17 +259,21 @@
       scale = Math.min(fw / size.width, fh / size.height);
       Object.assign(surface.style, { width: `${size.width * scale}px`, height: `${size.height * scale}px`,
         left: `${(fw - size.width * scale) / 2}px`, top: `${(fh - size.height * scale) / 2}px` });
+      const t = editor.getSnapshot().textEdit;
+      if (field && t) field.update(t, scale);
     }
 
     let hover = null;
     let frame = 0;
     let erasedBase = null;
+    /* The words being typed again are left off the canvas: the field shows them. */
+    const skipOf = (s) => (s.textEdit && !s.readOnly ? s.textEdit.objectId : null);
     function paintBase() {
       const s = editor.getSnapshot();
       bctx.setTransform(1, 0, 0, 1, 0, 0);
       bctx.clearRect(0, 0, base.width, base.height);
       bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawAll(bctx, s.document);
+      drawAll(bctx, s.document, { text: L, skip: skipOf(s) });
     }
     function paintOver() {
       frame = 0;
@@ -211,14 +283,27 @@
       octx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const g = s.gesture;
       if (g && g.tool === 'pen') drawLine(octx, g.points, g.style);
+      if (g && g.shape) drawObject(octx, g.shape, { text: L });
       if (g && g.tool === 'eraser') {
-        /* The drawing as it was when the eraser went down, with the path cut out of it. */
+        /* The drawing as it was when the eraser went down, with the path cut out of it and the words, which it does not
+           erase, over it again. */
         if (!erasedBase) { erasedBase = page.createElement('canvas'); erasedBase.width = base.width; erasedBase.height = base.height; erasedBase.getContext('2d').drawImage(base, 0, 0); }
         bctx.setTransform(1, 0, 0, 1, 0, 0);
         bctx.clearRect(0, 0, base.width, base.height);
         bctx.drawImage(erasedBase, 0, 0);
         bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         cutOut(bctx, g.points, g.style.width);
+        for (const o of s.document.objects) if (o.kind === 'text') drawObject(bctx, o, { text: L });
+      }
+      /* The box of the words being typed, dashed, as Codex's Sketch marks it. */
+      if (s.textEdit && !s.readOnly) {
+        const b = D.norm(s.textEdit.bounds), lw = 1.5 / scale;
+        octx.save();
+        octx.strokeStyle = '#2563eb';
+        octx.lineWidth = lw;
+        octx.setLineDash([6 * lw, 4 * lw]);
+        octx.strokeRect(b.x, b.y, b.width, b.height);
+        octx.restore();
       }
       const ring = s.activeTool === 'eraser' && !s.readOnly && hover ? hover : null;
       if (ring) {
@@ -230,37 +315,71 @@
       }
     }
     const soon = () => { if (!frame) frame = win.requestAnimationFrame(paintOver); };
+    /* ---- the field words are typed in ---- */
+    let field = null;
+    let fieldKey = null;
+    function syncText(s) {
+      const t = s.readOnly ? null : s.textEdit;
+      if (!t) {
+        if (!field) return;
+        /* The words put on the canvas some other way than by leaving the field: the focus it had goes to the canvas. */
+        const had = page.activeElement === field.field;
+        field.destroy();
+        field = null;
+        fieldKey = null;
+        if (had) base.focus({ preventScroll: true });
+        return;
+      }
+      if (field && fieldKey === t.key) { field.update(t, scale); return; }
+      if (field) field.destroy();
+      field = T.overlay({ page, win, host: words, family: L.family, label,
+        onText: (v, o) => editor.setText(v, o),
+        onDone: ({ focusCanvas }) => { editor.commitText(); if (focusCanvas) base.focus({ preventScroll: true }); } });
+      fieldKey = t.key;
+      field.update(t, scale);
+      field.focus();
+    }
+    const cursorOf = (s) => (s.readOnly ? 'default' : s.activeTool === 'eraser' ? 'none' : s.activeTool === 'text' ? 'text' : 'crosshair');
+
     let lastDoc = null;
+    let lastSkip = null;
     let wasErasing = false;
     const off = editor.subscribe(() => {
       const s = editor.getSnapshot();
       const erasingNow = !!(s.gesture && s.gesture.tool === 'eraser') || s.erasing;
-      if (s.document !== lastDoc || (wasErasing && !erasingNow)) {
+      if (s.document !== lastDoc || skipOf(s) !== lastSkip || (wasErasing && !erasingNow)) {
         lastDoc = s.document;
+        lastSkip = skipOf(s);
         if (!erasingNow || !s.erasing) { erasedBase = null; paintBase(); }
       }
       wasErasing = erasingNow;
-      base.style.cursor = s.readOnly ? 'default' : s.activeTool === 'eraser' ? 'none' : 'crosshair';
+      base.style.cursor = cursorOf(s);
+      syncText(s);
       soon();
     });
     lastDoc = editor.getSnapshot().document;
     paintBase();
-    base.style.cursor = 'crosshair';
+    base.style.cursor = cursorOf(editor.getSnapshot());
 
     /* A pointer event's place in the drawing's units, with what the pressure model reads. */
     function at(e) {
       const r = base.getBoundingClientRect();
       const k = r.width > 0 ? size.width / r.width : 1;
       return { pointerId: e.pointerId, x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, client: { x: e.clientX, y: e.clientY },
-        time: Number.isFinite(e.timeStamp) ? e.timeStamp : null, pointerType: e.pointerType || 'mouse', pressure: e.pressure };
+        time: Number.isFinite(e.timeStamp) ? e.timeStamp : null, pointerType: e.pointerType || 'mouse', pressure: e.pressure, shiftKey: e.shiftKey === true };
     }
     const listeners = [];
     const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); listeners.push(() => t.removeEventListener(ev, fn, o)); };
     on(base, 'pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
+      /* A press while words are typed puts them on the canvas, and only that, as one in Codex's Sketch ends typing. */
+      const s = editor.getSnapshot();
+      if (s.textEdit && !s.readOnly) { e.preventDefault(); editor.commitText(); base.focus({ preventScroll: true }); return; }
       base.focus({ preventScroll: true });
-      if (!editor.down(at(e), box, scale)) return;
+      const got = editor.down(at(e), box, scale);
+      if (!got) return;
       e.preventDefault();
+      if (got === 'text') return;
       try { base.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
     });
     on(base, 'pointermove', (e) => {
@@ -286,13 +405,14 @@
     function destroy() {
       for (const offIt of listeners) offIt();
       off();
+      if (field) { field.destroy(); field = null; }
       if (frame) win.cancelAnimationFrame(frame);
       erasedBase = null;
       /* The pixels the canvases hold are let go at once, not when the page next collects. */
       for (const c of [base, over]) { c.width = 0; c.height = 0; }
     }
-    return { canvas: base, fit, screenRect, destroy, get scale() { return scale; } };
+    return { canvas: base, fit, screenRect, destroy, textField: () => (field ? field.field : null), get scale() { return scale; } };
   }
 
-  return { drawObject, drawAll, pictureScale, inkedBox, exportDrawing, create };
+  return { drawObject, drawAll, drawShape, pictureScale, inkedBox, exportDrawing, create };
 }));

@@ -130,6 +130,51 @@
 .sketch-surface.read-only .sketch-base {
   cursor: default;
 }
+/* Words being typed (media/sketch-text.js overlay): a field over the canvas at their box, laid out at 24px and made as
+   large as their size, so that its lines break where the drawing's do. */
+.sketch-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sketch-text-edit {
+  position: absolute;
+  transform-origin: top left;
+  pointer-events: auto;
+}
+.sketch-text-field {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  resize: none;
+  overflow: hidden;
+  transform-origin: top left;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
+  text-align: left;
+  direction: ltr;
+  letter-spacing: 0;
+  word-spacing: 0;
+  font-weight: 400;
+  font-style: normal;
+  font-kerning: normal;
+  font-synthesis: none;
+  font-variant-ligatures: normal;
+  text-rendering: optimizeLegibility;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 /* The row over the canvas: × at the left, the tools in the middle, Undo and Redo at the right. */
 .sketch-top {
@@ -203,6 +248,31 @@
 }
 .sketch-tool[aria-pressed="true"],
 .sketch-tool[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--sketch-pressed);
+}
+
+/* The shapes' menu under Shapes: the eight shapes, four by two. */
+.sketch-shapes-menu {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--sketch-line);
+  border-radius: 16px;
+  background: var(--sketch-raised);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.12), 0 4px 6px -4px rgba(0, 0, 0, 0.12);
+}
+.sketch-shapes-menu[hidden] {
+  display: none;
+}
+.sketch-shapes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 32px);
+  grid-template-rows: repeat(2, 32px);
+  gap: 2px;
+}
+.sketch-shape[aria-pressed="true"],
+.sketch-shape[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--sketch-pressed);
 }
 

@@ -95,12 +95,14 @@ test('steps of one group that follow each other undo at once; another group or a
   assert.equal(kinds(e).length, 5);
 });
 
-test('the slider\'s range is the pen\'s 2–48 or the eraser\'s 4–96, taking in a width outside it', () => {
+test('the slider\'s range is the pen\'s and the shapes\' 2–48, the text\'s 8–128 or the eraser\'s 4–96, taking in a width outside it', () => {
   assert.deepEqual(Ed.widthRange('pen', 12), { min: 2, max: 48 });
+  assert.deepEqual(Ed.widthRange('arrow', 12), { min: 2, max: 48 });
+  assert.deepEqual(Ed.widthRange('text', 24), { min: 8, max: 128 });
   assert.deepEqual(Ed.widthRange('eraser', 32), { min: 4, max: 96 });
   assert.deepEqual(Ed.widthRange('pen', 60), { min: 2, max: 60 });
   const s = editor().getSnapshot();
-  assert.deepEqual([s.activeTool, s.drawingWidthPx, s.eraserSizePx], ['pen', 12, 32]);
+  assert.deepEqual([s.activeTool, s.drawingWidthPx, s.eraserSizePx, s.textSizePx], ['pen', 12, 32, 24]);
 });
 
 test('the eraser through a line\'s middle leaves two lines, each its own object, and undo brings the line back', () => {
