@@ -7,7 +7,7 @@
  * The stand-in app-server's answers for the window step of a temporary Codex conversation closed while a turn runs
  * (test/vscode/chat/lib/temp-close.js), loaded through FAKE_CODEX_EXTRA:
  *   "tempclose slow <ms>"   a turn that says it starts, runs <ms> milliseconds (12000 when not given) and ends with a
- *                           reply; turn/interrupt ends it at once, interrupted
+ *                           reply; turn/interrupt ends it at once with the status interrupted
  */
 const running = new Map();
 

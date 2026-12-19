@@ -805,6 +805,13 @@
  *                    interrupt, 'unsent' when it never reached the program (the conversation was let go first, writing
  *                    it failed, or the program did not start); an unsent one may have had no userMessage at all. The
  *                    page gives the words of a discarded or unsent one of the user's back to the message box.
+ *   sendWait         (Claude Code) why the held messages cannot be written to the program yet, given at each change
+ *                    and, at the end of a whole history, as it stands then: `reason` 'stale' while the program, which
+ *                    no longer knows the whole transcript, has to stop first (`waitsFor` 'turn' or 'answer' while a
+ *                    turn of its own or a prompt for the user keeps it running, '' while it stops; `canSwitch` while
+ *                    switchNow() can stop it at once), 'elsewhere' while another process has the conversation open
+ *                    (`where` names it, as "Claude Code's panel"), and '' once no message waits. The page draws it as a
+ *                    line over the held rows.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
@@ -878,24 +885,23 @@
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
- *                    it rather than by what the program told the model. A declined one also has `unrecorded: true`
- *                    when the program's entry for the result does not say why the call did not run (an older
- *                    transcript), for which the Claude Code panel does not write Declined at the row's end; so does a
- *                    call whose result, with nothing said of why, is another of the program's sentences for a call
- *                    that did not end on its own (its stop line among them). A call the program says was interrupted,
- *                    cancelled or left unanswered is 'interrupted' whatever its words. A refused call that may have run
- *                    (no answer of the user's on the page refused it, and nothing says whether it ran) is 'interrupted'
- *                    with `cut: true`, the row saying Interrupted, `beforeRun: true` too where the program says its
- *                    request still waited; one cancelled with another call of its reply is 'interrupted'.
- *   toolEnd          Claude Code: a call whose toolResult came before, which a result of another call of the same reply
- *                    ends otherwise now: its `outcome`, `cut` and `beforeRun` in place of the ones its toolResult gave.
- *                    A Claude Code call of the conversation itself carries what its row says at its end beyond that
- *                    (src/engines/claude/mapper.js rowEndOf): `endWord` 'Not run', 'Blocked', 'Withheld' or 'Stopped' for
- *                    an error no answer of the user's ended; `turnedDown: true` where the settings or auto mode turned
- *                    it down; `longSleep`, `checkFailure`, `removalRisk` and `ruleTool` for the sentence that says why;
- *                    `rewritten: true` where a plugin rewrote a failed call's result; and for a Bash call that is not an
- *                    error, `runFailure` (the program's word for one that failed all the same, 'tests' for its tests)
- *                    and `exitWords` with `exitMeaning` (what the program makes of its exit code).
+ *                    it rather than by what the program told the model. A declined one also has `unrecorded: true` when
+ *                    the program's entry for the result does not say why the call did not run (an older transcript),
+ *                    for which the Claude Code panel does not write Declined at the row's end; so does a call whose
+ *                    result, giving no reason, is another of the program's sentences for a call that did not end on its
+ *                    own (its stop line among them). A call the program says was interrupted, cancelled or left
+ *                    unanswered is 'interrupted' whatever its words. A refused call that may have run (no answer of the
+ *                    user's on the page refused it, and nothing says whether it ran) is 'interrupted' with `cut: true`,
+ *                    and its row says Interrupted; it also has `beforeRun: true` where the program says its request
+ *                    still waited. One cancelled with another call of its reply is 'interrupted'. A Claude Code call of
+ *                    the conversation itself carries what its row says at its end beyond the user's answer
+ *                    (src/engines/claude/mapper.js rowEndOf): `endWord` 'Not run', 'Blocked', 'Withheld' or 'Stopped'
+ *                    for an error that the user's answer did not end; `turnedDown: true` where the settings or auto
+ *                    mode turned it down; `longSleep`, `checkFailure`, `removalRisk` and `ruleTool` for the sentence
+ *                    that says why; `rewritten: true` where a plugin rewrote a failed call's result; and for a Bash
+ *                    call that is not an error, `runFailure` (the program's word for a call that failed even so,
+ *                    'tests' when its tests failed) and `exitWords` with `exitMeaning` (what the program makes of its
+ *                    exit code).
  *                    Claude Code's `failed: true` is set on a result whose `isError` is false but whose words, as the
  *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no
  *                    `Links:` line); a page draws it as a failed call. A WebSearch's `display.query` is the query the
@@ -919,6 +925,9 @@
  *                    runs of a command that ended with 0; a declined one's `content` ends with the line "The command was
  *                    declined.", by which a page names it Declined. Its toolCall's `input.commandActions` are what Codex
  *                    read the command as, a row each on a Codex page when there are several.
+ *   toolEnd          Claude Code: a call whose toolResult came earlier and that a result of another call of the same
+ *                    reply now ends differently: its new `outcome`, `cut` and `beforeRun`, in place of the ones its
+ *                    toolResult gave.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
  *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
  *                    the conversation waits with no turn running (Conversation.turnRunning false). Codex's live turnEnd
@@ -982,8 +991,10 @@
  *                    (src/engines/claude/call-end.js agentStopped()).
  *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said so, `replayed` (replayed only) on a
- *                    nested `event` read back from its own transcript,
+ *                    task runs in the background once the program has said so, `progress` (live only), what the
+ *                    program's progress messages said of it ({ step, tool, summary, toolUses },
+ *                    src/engines/claude/subagent-data.js), `replayed` (replayed only) on a nested `event` read back
+ *                    from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -1097,6 +1108,7 @@
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
+ *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
@@ -1131,7 +1143,8 @@
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number, at?: number } |
  *   { type: 'context', window: number, autoCompactAt: number, model?: string, modelId: string } |
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
- *     tokens?: number, transcript?: string, model?: string, backgrounded?: boolean, startedAt?: number, at?: number } |
+ *     tokens?: number, transcript?: string, model?: string, backgrounded?: boolean, startedAt?: number, at?: number,
+ *     progress?: { step?: string, tool?: string, summary?: string, toolUses?: number } } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended', finished?: boolean } |
  *   { type: 'runningInTurn', count: number, at: number } |

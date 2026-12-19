@@ -186,11 +186,11 @@
    * The sections of Claude Code's command menu in its panel's new look, in their order, and the page's commands that
    * are actions of that panel, which the menu lists by their names without a slash: by the page command's name, the
    * action's id, its name (`label`), the description it is searched by, the words beside it in the menu (`note`), its
-   * section and its place there; `filterOnly` for one listed only once words are typed. On a Claude Code page the words
-   * typed are matched as the panel matches them, against its rows as it registers them, each in the section it
-   * registers it in (`raw`, where that is not the section it lists it in), by the name it registers it by (`rawLabel`)
-   * and its id (`searchId`, where that is not the id the page knows it by). A `slashRow` is listed as a slash command
-   * too, once words are typed: in `section` by `id` (/login beside Switch account), else under Slash Commands.
+   * section and its place there; `filterOnly` for one listed only once words are typed. On a Claude Code page typed
+   * words are matched the way the panel matches them: against each row as the panel registers it, in the section it is
+   * registered in (`raw`, when that differs from the section it is listed in), by its registered name (`rawLabel`) and
+   * its id (`searchId`, when that differs from the id the page uses). A `slashRow` is also listed as a slash command
+   * once words are typed: in `section` by `id` (/login beside Switch account), else under Slash Commands.
    */
   const CLAUDE = 'Claude Code';
   const OPENCODE = 'OpenCode';
@@ -380,7 +380,7 @@
     }));
   }
 
-  /* The ids of the rows of each section Claude Code's panel registers its rows in, in the order it keeps them there:
+  /* For each section Claude Code's panel registers rows in, the ids of those rows in the panel's order:
      Context's first three before the rest, Bookmarks after Rewind, Settings' account rows first and Model's in a fixed
      order; the rest as the panel registers them. Slash Commands it keeps by name. */
   const CLAUDE_RAW_ORDER = Object.freeze({
@@ -395,12 +395,12 @@
 
   /*
    * A Claude Code page's command menu for `words` typed (claudePanel's `bySection`, the rows of each section of the new
-   * look, and the agent's commands `theirs`), as its panel lists it with words (slash-match.js claudeMenuRegrouped):
-   * each row searched in the section the panel registers it in, an action by the name and the id it is registered by,
-   * with no other names, and listed in its section of the new look by its name there, with the name it is registered by
-   * as another (Plugins, Manage plugins). An action's `slashRow` is a slash command's row too, by the command's name:
-   * in its `section` by its `id` (/login in Account, where it has no words beside it), else under Slash Commands with
-   * its `description` (/plugin), and with `unlessTheirs` only while the agent has no command of that name.
+   * look, and the agent's commands `theirs`), listed as the panel lists it once words are typed (slash-match.js
+   * claudeMenuRegrouped). Each row is searched in the section it is registered in, an action by its registered name and
+   * id only, then listed in its section of the new look under its name there, with the registered name as a second
+   * name (Plugins, Manage plugins). A `slashRow` row sits in its `section` with no words beside it (/login in Account),
+   * or under Slash Commands with its `description` (/plugin); one with `unlessTheirs` only while the agent has no
+   * command of that name.
    */
   function claudeWords(bySection, theirs, query, words) {
     const programs = new Set(named(theirs).map((c) => c.name.toLowerCase()));
@@ -500,6 +500,54 @@
     if (!e || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return false;
     if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
     return String(e.key || '').toLowerCase() === 'a';
+  }
+
+  /* Whether keydown `e` is the Undo that removes a Pasted text card just added, as Claude Code's panel reads it: Ctrl+Z
+     or Cmd+Z, not both and with no other modifier, on any system. */
+  function undoPasteKey(e) {
+    if (!e || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey || !!e.ctrlKey === !!e.metaKey) return false;
+    return e.keyCode === 90;
+  }
+
+  /* What keydown `e` does to the box's own history, with VS Code's bindings: 'undo' for Cmd+Z on a Mac (`mac`) and
+     Ctrl+Z elsewhere; 'redo' for the same with Shift, and for Ctrl+Y off a Mac. A Codex page (`codex`) also takes Cmd+Y
+     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. */
+  function historyKey(e, mac, codex = false) {
+    if (!e || e.isComposing || e.keyCode === 229 || e.altKey) return '';
+    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return '';
+    const k = e.keyCode === 90 ? 'z' : e.keyCode === 89 ? 'y' : String(e.key || '').toLowerCase();
+    if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
+    if (k === 'y' && !e.shiftKey && (!mac || codex)) return 'redo';
+    return '';
+  }
+
+  /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the
+     paste. A card stays while the box still holds those words and the card is still attached; none stays once
+     something else was attached after them (`last`, the id of the newest attachment; `held`, the ids of the Pasted
+     text cards still attached). Returns a new Map. */
+  function pasteMarks(marks, { text = '', last = null, held = [] } = {}) {
+    const out = new Map();
+    if (!(marks instanceof Map) || !marks.has(last)) return out;
+    const have = new Set(held);
+    for (const [id, words] of marks) if (words === text && have.has(id)) out.set(id, words);
+    return out;
+  }
+
+  /* The single edit that turns the box's text `from` into `to`: { start, end, insert }, the part of `from` that is
+     replaced and its replacement, leaving out the text the two share at the start and at the end and never splitting a
+     surrogate pair; null when the two are the same. */
+  function boxEdit(from, to) {
+    const a = String(from == null ? '' : from);
+    const b = String(to == null ? '' : to);
+    if (a === b) return null;
+    const max = Math.min(a.length, b.length);
+    let s = 0;
+    while (s < max && a.charCodeAt(s) === b.charCodeAt(s)) s++;
+    if (s > 0 && s < a.length && /[\uD800-\uDBFF]/.test(a.charAt(s - 1))) s--;
+    let e = 0;
+    while (e < max - s && a.charCodeAt(a.length - 1 - e) === b.charCodeAt(b.length - 1 - e)) e++;
+    if (e > 0 && /[\uDC00-\uDFFF]/.test(a.charAt(a.length - e))) e--;
+    return { start: s, end: a.length - e, insert: b.slice(s, b.length - e) };
   }
 
   /* Whether the context ring stays hidden: a share of the window `pct` (null while not known) at or below
@@ -616,10 +664,12 @@
   }
 
   /* The action for a key in the message box: 'accept' the list's item, 'send', or null for the default (such as a new line).
-     With `ctrlEnter`, Enter makes a new line and Ctrl or Cmd with Enter sends. */
-  function enterAction({ key, shiftKey = false, ctrlKey = false, metaKey = false, composing = false, menu = false, ctrlEnter = false } = {}) {
+     With `ctrlEnter`, Enter makes a new line and Ctrl or Cmd with Enter sends. With `modsPick` (the lists of Claude
+     Code's panel work this way), Ctrl or Cmd with Enter takes the open list's item as Enter does; without it, the key
+     sends. */
+  function enterAction({ key, shiftKey = false, ctrlKey = false, metaKey = false, composing = false, menu = false, ctrlEnter = false, modsPick = false } = {}) {
     if (composing) return null;
-    if (menu && ((key === 'Enter' && !shiftKey && !ctrlKey && !metaKey) || key === 'Tab')) return 'accept';
+    if (menu && ((key === 'Enter' && !shiftKey && (modsPick || (!ctrlKey && !metaKey))) || key === 'Tab')) return 'accept';
     if (key !== 'Enter') return null;
     if (ctrlEnter) return ctrlKey || metaKey ? 'send' : null;
     return shiftKey ? null : 'send';
@@ -759,7 +809,8 @@
 
   /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort" while the
      pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full name of
-     a model the pill names by a Bedrock profile's id, else the pill's while it has a line of its own (`ownRow`). */
+     a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`), the
+     pill's own name. */
   function modelPillTip(name, ownRow, { address = '', effort = true } = {}) {
     const words = effort ? 'Switch model or effort' : 'Switch model';
     const named = address || (ownRow ? name : '');
@@ -832,7 +883,8 @@
   }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
      says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     anyFile, files }: `files` says the agent reads files named with an @, `anyFile` that it takes files of any type).
+     anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files of
+     any type).
      The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, and `more` holds the page's own
      sentences for images over its limits, each said once. */
   function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
@@ -1537,9 +1589,9 @@
    * The model picker's rows: [{ label, families: [{ key, name, variants: [{ id, name, geo, label }] }] }]. The
    * variants of one model across geographies share a row, named without its geography.
    */
-  /* `ordered`: the groups and the models in each keep the order the agent lists them in, as Claude Code's model menu
-     lists them; otherwise both go by name. `apart`: each model a row of its own by its own name, one of another
-     geography too, as Claude Code's model menu lists them. */
+  /* `ordered`: the groups and the models in each keep the order the agent lists them in; otherwise both go by name.
+     `apart`: each model is a row of its own under its own name, including one for another geography. Claude Code's
+     model menu lists its models both ways. */
   function modelFamilies(models, groupOf, { ordered = false, apart = false } = {}) {
     const groups = new Map();
     for (const m of Array.isArray(models) ? models : []) {
@@ -1608,5 +1660,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

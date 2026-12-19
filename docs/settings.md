@@ -28,6 +28,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.attachOpenFile` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachSelection` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.ctrlJInsertsNewline` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | User or Workspace | [Codex](codex.md#settings) |
 | `agentTower.chat.contextUsageThreshold` | `0` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.escapeStops` | `true` | User | [Chat pages](chat.md#settings) |

@@ -4,8 +4,7 @@
 
 'use strict';
 /*
- * On a Claude Code page, calls headed as Claude Code's panel heads their rows (media/claude-call-head.js), where the
- * page named them otherwise before:
+ * On a Claude Code page, the rows of these calls are headed as in Claude Code's panel (media/claude-call-head.js):
  *
  *   - a Bash or PowerShell command with no description in the main conversation: the panel's words for what it does,
  *     or the tool's name alone, never the command (chat.js rowPlainHead);
@@ -13,9 +12,10 @@
  *     short line, or its name alone, and the rest of its input listed in its box;
  *   - a subagent's steps under its Agent call's row: the same head the agent map's details give each call
  *     (claude-agent-steps.js with `head`);
- *   - the line of a running subagent's details: "Now" and the head of its call that has no result yet, else "Last" and
- *     the head of its last call, but not of one that ran a command it gave no description of; before any call its
- *     words; while a request of its own waits, that it waits for the user's permission (chat.js subActivity).
+ *   - the line of a running subagent's details: "Now" and the head of its call that has no result yet; else "Last" and
+ *     the head of its last call, unless that call ran a command with no description; else the latest step the
+ *     program's progress gives, or nothing; and while a request of its own waits, a line saying it waits for the user's
+ *     permission (chat.js subActivity).
  *
  * And the words the user gives with a refusal, which the page reads back from the call's result in either of the
  * program's forms: one space after the colon, as Agent Tower sent them before, or two, as the panel sends them.
@@ -33,6 +33,7 @@ const NB = require('../../media/claude-notebook-row.js');
 const RL = require('../../media/claude-read-lines.js');
 const AS = require('../../media/claude-agent-steps.js');
 const EW = require('../../media/claude-ended-words.js');
+const SP = require('../../media/claude-subagent-progress.js');
 const P = require('../../media/chat.js');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
@@ -53,7 +54,7 @@ const D = {
   known: (tool) => TN.TOOLS.includes(tool) || TN.toolName(tool) !== tool || TN.OWN_ROWS.has(tool) || Object.prototype.hasOwnProperty.call(TN.CALLED, tool),
 };
 
-/* The part of chat.js from the line that starts with `from` to the one that starts with `to`. */
+/* chat.js from the first `from` up to the `to` after it. */
 function cut(from, to) {
   const a = PAGE.indexOf(from);
   const b = a >= 0 ? PAGE.indexOf(to, a) : -1;
@@ -135,7 +136,7 @@ test('a command with no description has the panel\'s words for what it does afte
     assert.equal(h.unknown, false);
   }
   assert.equal(plainHead(call('Bash', { command: 'ls src', description: 'List the sources' })), null, 'a command with a description keeps it');
-  assert.equal(plainHead(call('Bash', '{"command":"ls -la sr", "description":"List the sour')), null, 'and so does one cut short that names one');
+  assert.equal(plainHead(call('Bash', '{"command":"ls -la sr", "description":"List the sour')), null, 'and so does a command cut short whose input already has a description');
   assert.equal(plainHeadOf(false)(call('Bash', { command: 'ls -la src' })), null, 'on another agent\'s page the row keeps its own words');
   assert.match(PAGE, /const plain = !asking \? rowPlainHead\(item\) : null;\n(?:.*\n){0,2}\s*const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
     'the row writes those words after its name');
@@ -146,9 +147,9 @@ test('a tool Claude Code does not have is named with its subject, or alone, and 
   assert.deepEqual(plainHead(call('LS', { path: `${CWD}/src` })), { words: '', fields: { path: `${CWD}/src` }, unknown: true }, 'LS: the name alone, its path listed below');
   assert.deepEqual(plainHead(call('FetchRows', { description: 'Fetch the rows', table: 'items', limit: 3 })),
     { words: 'Fetch the rows', fields: { table: 'items', limit: 3 }, unknown: true }, 'the description is the subject');
-  assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool Claude Code has is not one');
+  assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool Claude Code has keeps its own row');
   assert.deepEqual(plainHead(call('Notify', { subject: 'Build done', summary: 'All green' })), { words: 'Build done', fields: { summary: 'All green' }, unknown: true },
-    'one named as the panel names a tool it has is (its row is "[Notify]", TN.rowName)');
+    'a tool called by the panel\'s name for one of its own (Notify, for PushNotification) is still one it does not have (its row is "[Notify]", TN.rowName)');
   assert.deepEqual(plainHead(call('Ping', { message: 'hello' })), { words: 'hello', fields: null, unknown: true }, 'nothing left for its box');
   assert.equal(plainHead(call('Ping', { reason: 'a\nb', name: 'second' })).words, 'second', 'a field of more than one line is passed over');
   assert.equal(plainHead(call('Ping', { subject: 'x'.repeat(81) })).words, '', 'and so is one longer than the panel shows');
@@ -188,15 +189,15 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
   const box = row.lastElementChild;
   const heads = box.children.map((r) => r.children[0]);
   assert.deepEqual(heads.map((h) => h.textContent), ['Readc.js (lines 10-14)src/lib/deep', 'Edita.jssrc', 'BashList src', 'Bash', 'Importer MCPimport details', 'LS',
-    'Grep"TODO" (in\u00a0src)', 'Web fetchhttps://example.com/docs'], 'each step is headed as the panel heads the call\'s row, with no raw words');
+    'Grep"TODO" (in\u00a0src)', 'Web fetchhttps://example.com/docs'], 'each step has the head the panel gives the call\'s row, with no raw words');
   const file = heads[0].children[1];
   assert.ok(file.classes.has('file-link') && file.classes.has('step-file'), 'a file\'s name is a link the log opens');
   assert.equal(file.dataset.path, `${CWD}/src/lib/deep/c.js`, 'to the whole path');
   assert.deepEqual(heads[0].children.map((c) => c.className), ['step-name', 'step-words step-file file-link', 'step-after', 'step-dir']);
-  assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel puts in no words is its name alone');
+  assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel has no words for is headed by its name alone');
   assert.deepEqual(heads[4].children.map((c) => c.className), ['step-name step-mcp', 'step-words'], 'an MCP call\'s server and words have the panel\'s dot between them');
   assert.match(STEPS_CSS, /\.agent-steps \.step-name\.step-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'drawn after the server\'s name, read as a colon');
-  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null \}\);/, 'the page gives the steps the heads the details use');
+  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/, 'the page gives the steps the same heads as the details');
   assert.match(STEPS_CSS, /\.agent-steps \.step-file \{[^}]*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\)/, 'the file\'s name in the colour of links');
   assert.match(STEPS_CSS, /\.agent-steps :is\(\.step-after, \.step-dir\) \{[^}]*color: var\(--cc-quiet, var\(--muted\)\)/, 'what follows it and its folder in the quiet ink');
   const plainDoc = fakeDoc();
@@ -209,7 +210,7 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
 function activityOf(claude, asks = []) {
   const doc = fakeDoc();
   const nodes = new Map(asks.map((it, i) => [`n${i}`, { item: it }]));
-  const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, nodes, el: elOf(doc) };
+  const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, SPROG: claude ? SP : null, TN, nodes, el: elOf(doc) };
   vmod.runInNewContext(`${cut('  /* Writes call head `h` (CALLHEAD.head) into `words`', "  /* The kinds of subagent the Claude Code panel's details leave unnamed.")}\nthis.subActivity = subActivity;`, ctx);
   return (e, child) => {
     const line = ctx.subActivity(e, child);
@@ -217,20 +218,20 @@ function activityOf(claude, asks = []) {
   };
 }
 
-test('a running subagent\'s details say Now and its running call, else Last and its last call, as the panel\'s say it', () => {
+test('a running subagent\'s details show Now and its running call, or else Last and its last call, as the panel\'s do', () => {
   const at = activityOf(true);
   const sub = { id: 'c1', ended: false };
   const tool = (name, head, state = 'done') => ({ kind: 'tool', id: name, name, summary: 'raw', state, result: '', head });
   const read = tool('Read', { file_path: `${CWD}/src/a.js` });
   const child = (entries, last = 'raw last') => ({ childId: 'c1', entries, last });
   assert.deepEqual(at(sub, child([read, tool('Bash', { command: 'npm test', description: 'Run the tests' }, 'running')])).text, 'NowBash Run the tests', 'Now: the call with no result yet');
-  assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have none');
+  assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have no result yet');
   const last = at(sub, child([{ kind: 'text', text: 'Reading.' }, read]));
-  assert.equal(last.text, 'LastRead a.js', 'Last: its last call, once none runs, a file without its folder, which the panel\'s rows draw apart from the head');
+  assert.equal(last.text, 'LastRead a.js', 'Last: its last call once none runs, a file named without its folder, which the panel\'s rows draw apart from the head');
   assert.equal(at(sub, child([tool('Read', { file_path: `${CWD}/src/lib/c.js`, offset: 10, limit: 5 })])).text, 'LastRead c.js (lines 10-14)', 'and with the lines read');
   assert.ok(last.cls.includes('map-sub-call'));
   const link = last.line.querySelector('.map-tool-file');
-  assert.ok(link && link.dataset.path === `${CWD}/src/a.js`, 'its file a link to the file, as in its list of calls');
+  assert.ok(link && link.dataset.path === `${CWD}/src/a.js`, 'its file linked, as in its list of calls');
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src' })])), null, 'no Last for a command it gave no description of');
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src', description: '' })])), null);
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src' }, 'running')])).text, 'NowBash List src', 'but Now for one that runs');
@@ -238,8 +239,10 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.equal(mcp.text, 'NowImporter MCP import details');
   assert.ok(mcp.line.querySelector('.map-tool-mcp'), 'an MCP call with the panel\'s dot after its server\'s name');
   assert.match(MAP_CSS, /:is\(\.map-calls, \.map-sub-call\) \.map-tool-name\.map-tool-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'in the line and in the list of calls');
-  assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')).text, 'Looking around first.', 'before any call, its words, with no label');
-  assert.equal(at(sub, child([], '')), null, 'and nothing before it says anything');
+  assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')), null, 'before any call, nothing: the panel says its latest step from the program\'s progress, and there is none yet');
+  assert.equal(at({ ...sub, progress: { step: 'Reading src/a.js', tool: 'Read', toolUses: 1 } }, child([{ kind: 'text', text: 'Looking.' }])).text, 'Reading src/a.js',
+    'with a step from the progress, that step alone, with no label');
+  assert.equal(at(sub, child([], '')), null, 'and nothing before the subagent says anything');
   assert.equal(at(sub, null), null);
 
   const asking = { kind: 'permission', request: { tool: 'Bash' }, decision: null, subagent: { childId: 'c1' } };
@@ -257,7 +260,7 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.match(MAP_CSS, /\.map-sub-call \.map-tool-after \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/, 'the lines after the name in the quiet ink');
 });
 
-test('chat.js declares each of its functions once, so that none of those cut out above is another\'s in the page', () => {
+test('chat.js declares each of its functions once', () => {
   /* A second declaration of a name in the same scope takes the first one's place everywhere, unseen by a check that runs
      the first one alone: the page then draws every call row with the other function. */
   const names = [...PAGE.matchAll(/^ {2}function ([\w$]+)\(/gm)].map((m) => m[1]);
@@ -266,7 +269,7 @@ test('chat.js declares each of its functions once, so that none of those cut out
   for (const n of ['rowPlainHead', 'callHeadInto', 'subActivity']) assert.equal(names.filter((x) => x === n).length, 1, n);
 });
 
-test('the words given with a refusal are read back in either form the result holds them in: one space after the colon or two', () => {
+test('the reason given with a refusal is read back whether the result has one space or two after the colon', () => {
   const REFUSED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
   const LEAD = `${REFUSED} The user provided the following reason for the rejection:`;
   for (const said of [`${LEAD} use tabs`, `${LEAD}  use tabs`]) {

@@ -17,7 +17,7 @@
  *                         fail by how far they moved; a log that could not scroll or was not at its end is not judged
  *   the log at its end    the step checks that the log is at its end as the message is sent: in a log with room left
  *                         under its last row, a card that grows before the turn's end and the end itself move the
- *                         last row both ways; in a log at its end only the end moves it
+ *                         last row both ways; in a log at its end only the turn's end moves it
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -172,7 +172,7 @@ test('in a zoomed-out window the last row of a log at its end may be off by one 
   assert.deepEqual(flat.map(([ok]) => ok), [false], 'where a screen pixel is a page pixel, 1.31px is a move');
 });
 
-test('a turn must start with its log at its end, since a log with room left under its last row does not hold that row in place', () => {
+test('a turn must start with its log at its end', () => {
   const room = codexTurn(false);
   assert.deepEqual(PS.sentAtEnd(room.got), { read: true, at: 0, lsc: 0, lsh: 800, lch: 800, atEnd: false });
   const said = [];

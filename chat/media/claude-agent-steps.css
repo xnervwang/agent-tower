@@ -99,8 +99,8 @@ body[data-agent="Claude Code"] #log .agent-steps .step-words {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* A call on a file names the file as a link in the colour of links, then what follows the name and the folder in the
-   quiet ink, as the panel's row heads it (claude-call-head.js). */
+/* In the head of a call on a file, the file's name is a link in the link colour, and the text after it and the folder
+   are in the quiet ink, as in the panel's row (claude-call-head.js). */
 body[data-agent="Claude Code"] #log .agent-steps .step-file {
   flex: 0 1 auto;
   color: var(--cm-link, var(--vscode-textLink-foreground));
@@ -117,8 +117,8 @@ body[data-agent="Claude Code"] #log .agent-steps :is(.step-after, .step-dir) {
   text-overflow: ellipsis;
   color: var(--cc-quiet, var(--muted));
 }
-/* An MCP call's server and its tool's words have a dot between them, as the panel's new look writes them; a screen
-   reader reads it as a colon. */
+/* A dot separates an MCP call's server from its tool's words, as in the panel's new look; a screen reader reads it as
+   a colon. */
 body[data-agent="Claude Code"] #log .agent-steps .step-name.step-mcp::after {
   content: '\00a0\00b7' / ':';
 }
@@ -150,4 +150,61 @@ body[data-agent="Claude Code"] #log .agent-steps .step-out {
   font-family: var(--mono);
   font-size: var(--small);
   line-height: 1.5;
+}
+/* A call's row drawn in full, as the panel's new look draws a subagent's calls (claude-agent-steps.js bodyOf). What the
+   head says at its right is in the quiet ink. The open box under the head has the code font on the code block's
+   background and holds a command after its sign with its output below, or a tool's fields (names in the quiet ink)
+   with its result below a thin line. */
+body[data-agent="Claude Code"] #log .agent-steps > .step-whole > .step-head {
+  cursor: default;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-said {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  white-space: nowrap;
+  color: var(--cc-quiet, var(--muted));
+  font-size: var(--small);
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box {
+  margin: 6px 0 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box > :is(.step-cmd, .step-fields, .step-out) {
+  margin: 0;
+  padding: 6px 10px;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box > .step-cmd:not(:last-child) {
+  padding-bottom: 0;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box > .step-out:not(:first-child):not(.step-out-shell) {
+  border-top: 1px solid var(--line);
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-sign {
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-field {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-field-name {
+  flex: none;
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-field-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

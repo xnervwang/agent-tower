@@ -470,7 +470,7 @@ function createSessionSource(deps) {
     if (processes > 1) row.processes = processes;
     const hover = backgroundLines(here && here.background);
     if (hover.length) row.hover = hover;
-    /* How many background commands and sub-agents it runs, which deleting it stops (engine-source.js toSession). */
+    /* Its backgroundCount, as engine-source.js toSession sets it. */
     const work = backgroundCount(here);
     if (work) row.backgroundCount = work;
     if (deps.canFork && deps.canFork(r.id) && !r.parentId) row.actions = ['fork'];
@@ -525,7 +525,8 @@ function createSessionSource(deps) {
     const kept = [];
     for (const [id, k] of [...lastHere]) {
       if (listed.has(id) || now() - k.at > KEEP_CLOSED_MS) { lastHere.delete(id); continue; }
-      /* One of another project is listed while its page is in this window, with that project's name. */
+      /* A conversation from another project stays listed while its page is in this window, under that project's
+         name. */
       const outside = !k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform));
       if (outside && !(k.s.cwd && deps.manager.has(id))) continue;
       kept.push(Object.assign(recordOfHere(id, k.s), outside ? { project: path.basename(k.s.cwd) || k.s.cwd } : {}));

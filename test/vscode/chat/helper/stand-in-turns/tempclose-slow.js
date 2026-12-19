@@ -3,14 +3,15 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:tempclose-slow] <ms>`, for the window step of a
-   temporary conversation closed while a turn runs (lib/temp-close.js): the model says it starts, the turn runs for
-   <ms> milliseconds (12000 when not given), and it ends with DONE; an interrupt request (stand-in-profiles/tempclose.js)
-   ends it at once as a stopped turn, as the program ends one. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:tempclose-slow] <ms>`, for the window
+   step of a temporary conversation closed while a turn runs (lib/temp-close.js): the model says the turn starts, the
+   turn runs for <ms> milliseconds (12000 when not given), and it ends with DONE; an interrupt request, handled by
+   stand-in-profiles/tempclose.js, ends it at once as a stopped turn, the way the real program ends an interrupted
+   turn. */
 const DONE = 'Slow turn done.';
 const INTERRUPT = '[Request interrupted by user]';
 
-/* The function that ends the running turn early; set while the turn runs. */
+/* Set while a turn runs: the function that ends it early. */
 let wake = null;
 function interrupted() {
   const w = wake;

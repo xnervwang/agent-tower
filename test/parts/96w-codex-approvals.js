@@ -10,7 +10,7 @@
  * suggestion of Approve for me after the third approval by hand in Codex's default mode and none in its Read only or
  * granular mode, a new suggestion after three more approvals once one is answered or withdrawn and none after Keep
  * manual approvals, a review's row in the words of Codex's panel, a denied action approved for a retry, and the answer
- * to a request nobody has to answer once its time is up.
+ * to a request that no longer needs an answer once its time is up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -143,7 +143,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.dispose();
     }));
 
-    await section('the suggestion of Approve for me comes again once one is answered or withdrawn', () => inMode('auto', async (eng) => {
+    await section('Approve for me is suggested again once the last suggestion is answered or withdrawn', () => inMode('auto', async (eng) => {
       const conv = await eng.createSession('/w');
       await conv._picksRead();
       const evs = watch(conv);
@@ -169,7 +169,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(await three('at first'), 1, 'three approvals by hand in Codex\'s default mode suggest Approve for me');
       eq(withdrawn(), [], 'a suggestion nobody has answered is not taken back yet');
       conv.dismissNudge();
-      eq(withdrawn(), [nudges()[0].id], 'once answered, its row comes again with its id, marked withdrawn, so that the page takes its card away and a page loaded again shows none');
+      eq(withdrawn(), [nudges()[0].id], 'once answered, its row is sent again marked withdrawn, so the page removes the card');
       conv.dismissNudge();
       eq(withdrawn().length, 1, 'with no suggestion standing, nothing is taken back');
       eq(await three('once answered'), 1, 'once the suggestion is answered the count restarts, and three more approvals suggest Approve for me, as Codex\'s panel does');
@@ -178,9 +178,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const pid = conv._server.pid;
       process.kill(pid);
       await until(() => conv._server.exited);
-      eq(await three('in a new app-server'), 1, 'in a new app-server the count starts again: three approvals by hand suggest Approve for me');
+      eq(await three('in a new app-server'), 1, 'in a new app-server three approvals by hand suggest it again');
       eq(conv._server.pid !== pid, true, 'those approvals were given in the new app-server');
-      eq(withdrawn(), nudges().slice(0, 2).map((e) => e.id), 'the suggestion that stood is withdrawn when the conversation goes on in a new app-server, as Codex\'s panel withdraws it when its connection changes');
+      eq(withdrawn(), nudges().slice(0, 2).map((e) => e.id), 'the standing suggestion is withdrawn when the conversation continues in a new app-server, as Codex\'s panel withdraws it when its connection changes');
       conv.dismissNudge(true);
       eq(withdrawn(), nudges().map((e) => e.id), 'Keep manual approvals also withdraws the suggestion that stands');
       eq([await three('after Keep manual approvals'), await three('after Keep manual approvals, again')], [0, 0],

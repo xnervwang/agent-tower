@@ -28,7 +28,7 @@
  * the same block first, until it has drawn the conversation. Once the opening has taken SLOW_OPEN_MS, a line under it
  * says what the opening waits for (deps.openingStage), and the log says so too. VS Code shows a custom editor's page
  * only once its resolveCustomEditor has resolved, so VS Code is given resolveShown(), which resolves as soon as the tab
- * has the block, the conversation opening on; settled(id) tells when that opening is over.
+ * has the block, while the conversation goes on opening; settled(id) tells when that opening is over.
  */
 const crypto = require('crypto');
 const vscode = require('vscode');
@@ -46,10 +46,10 @@ const BUSY_PAGE = 'This conversation is open in another VS Code window, which ma
   + 'Choose "Take over here" in the notification to continue it.';
 const TAKING_BACK_PAGE = 'Reopening this conversation from before the window reloaded…';
 const OPENING = 'Opening this conversation here…';
-/* How long a tab waits for its conversation to open before the block it shows meanwhile says what the opening waits
-   for, and how often the log then tells how long it has waited and what for (slowOpen()); and how often meanwhile the
-   block is drawn again for what it says that changed (what the opening waits for, the conversation's agent or title,
-   once the window learns them). */
+/* SLOW_OPEN_MS: how long a tab waits for its conversation to open before its block says what the opening waits for.
+   SLOW_LOG_MS: how often the log then says how long it has waited and for what (slowOpen()). SPLASH_TICK_MS: how often
+   meanwhile the block is redrawn for a change in what it says (what the opening waits for, or the conversation's agent
+   or title once the window learns them). */
 const SLOW_OPEN_MS = 3000;
 const SLOW_LOG_MS = 30000;
 const SPLASH_TICK_MS = 1000;
@@ -72,8 +72,8 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
 /* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a stub page put in the
-   tab, or null when it does not say within STATE_MS. The stub page shows the block the tab shows while it opens, for
-   `look` (src/ui/opening-splash.js markup()). */
+   tab, or null when it does not say within STATE_MS. The stub page carries the opening block for `look`
+   (src/ui/opening-splash.js markup()), so that the tab keeps showing it meanwhile. */
 const STATE_MS = 1000;
 function savedStateOf(panel, look = null) {
   return new Promise((resolve) => {
@@ -280,9 +280,8 @@ class ChatEditorProvider {
 
   openCustomDocument(uri) { return { uri, dispose() {} }; }
 
-  /* resolveCustomEditor() for VS Code, which shows the tab's page only once this resolves: it resolves once the tab has
-     its first page (the opening block), the conversation opening on in the background. The opening has begun by then,
-     for settled(). */
+  /* What VS Code is given as resolveCustomEditor() (the file's head says why). The opening has begun by the time it
+     resolves, so settled() waits for it. */
   resolveShown(document, panel) {
     let going;
     try { going = this.resolveCustomEditor(document, panel); } catch (e) { going = Promise.reject(e); }
@@ -290,8 +289,8 @@ class ChatEditorProvider {
     return undefined;
   }
 
-  /* Resolves once each opening of `id` that a tab of this window has begun is over, opened or not; settledFor() for the
-     conversation of a tab's document. */
+  /* Resolves when every opening of `id` begun by a tab of this window is over, whether it opened or failed;
+     settledFor() does the same for the conversation of a tab's document. */
   settled(id) {
     const all = this.pending.get(id);
     return all && all.size ? Promise.allSettled([...all]).then(() => undefined) : Promise.resolve();
@@ -314,7 +313,7 @@ class ChatEditorProvider {
       this.settle(id, tab);
     });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
-    /* The tab shows the opening block from now until its chat page is made; not where a page is there to be taken over
+    /* The tab shows the opening block from now until its chat page is made, except where there is a page to take over
        as it is (the sidebar's, src/ui/chat-panel.js adoptsPage). */
     if (!panel.adoptsPage) this.splash(id, tab);
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
@@ -356,11 +355,11 @@ class ChatEditorProvider {
     }
   }
 
-  /* While `id` opens in `tab`: after SLOW_OPEN_MS the tab shows the opening block with a line saying what the opening
-     waits for (deps.openingStage), in place of what it shows, unless it shows a page already (a history page, a page
-     to be taken over), and the log names the conversation and what the opening waits for, again every SLOW_LOG_MS.
-     Every SPLASH_TICK_MS meanwhile a tab that shows the block gets it again where what it says changed. done() ends it,
-     and logs how long it took once it was slow. */
+  /* While `id` opens in `tab`. After SLOW_OPEN_MS the tab's page is replaced by the opening block with a line saying
+     what the opening waits for (deps.openingStage), unless the tab already has a real page (a history page, a page to
+     be taken over), and the log names the conversation and that stage, again every SLOW_LOG_MS. Every SPLASH_TICK_MS
+     meanwhile, a tab showing the block is redrawn if what the block says has changed. done() ends it and, once the
+     opening was slow, logs how long it took. */
   slowOpen(id, tab) {
     const started = Date.now();
     let slow = false;

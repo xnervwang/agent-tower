@@ -304,6 +304,8 @@
 
   /* ---------- the page ---------- */
 
+  /* deps: { api, box, icons, kit(), put?(text, caret) }; put, where given, puts words the menus pick in the box so that
+     Undo takes them back, false where it could not. */
   function create(deps) {
     const { api, box } = deps;
     if (typeof document !== 'object' || !document) return null;
@@ -899,14 +901,20 @@
       else if (it.id === 'goal') { H.plan = false; H.goal = true; paint(); box.focus(); }
       else if (it.id === 'plan') { H.plan = !H.plan; paint(); box.focus(); }
     }
+    /* Whether put() is putting words in, whose input the menus are not to read (onInput). */
+    let putting = false;
     function put(r) {
       if (!r) return;
+      putting = true;
+      let done = false;
+      try { done = typeof deps.put === 'function' && deps.put(r.text, r.caret) === true; } finally { putting = false; }
+      if (done) return;
       box.value = r.text;
       box.focus();
       box.setSelectionRange(r.caret, r.caret);
     }
     function onInput() {
-      if (!H.codex) return;
+      if (!H.codex || putting) return;
       const slash = slashToken(box.value, box.selectionStart);
       /* MCP's list open: the words after the "/" filter it, as Codex's submenu; without the "/" it closes. */
       if (mcpOpen) { if (slash) { openMcp(mcpOpen.m, slash.query); return; } closePop(false); }

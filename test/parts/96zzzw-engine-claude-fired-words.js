@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The words of a Claude Code scheduled prompt that fires (src/engines/claude/mapper.js onStarted()): the program says it
- * fired with a command_lifecycle message that has no text, and writes a record of the prompt into the transcript as it
- * starts on it. The engine reads that record back from the transcript's end, at once when it is there and, once the
- * transcript has grown, while the prompt's turn runs, and gives the prompt again under its command's id with its words.
- * A record an earlier prompt left (answered already, or taken) is not this one's; a record whose prompt holds words
- * Claude Code wrote for the model has none, and a prompt the program's code worked out has no lines of the program's
- * before it, as the Claude Code panel shows them; the same drawn again from the transcript (history.js). The records are
- * shaped like those Claude Code 2.1.352 writes, with made-up ids.
+ * The words of a Claude Code scheduled prompt that fires (src/engines/claude/mapper.js onStarted()): the program says
+ * it fired with a command_lifecycle message that has no text, and writes a record of the prompt into the transcript as
+ * it starts on it. The engine reads that record back from the transcript's end, at once if it is already there,
+ * otherwise while the prompt's turn runs and the transcript grows, and then sends the prompt again with its words under
+ * the same command id. A record an earlier prompt left (answered already, or taken) is not this prompt's. As the Claude
+ * Code panel shows them, a prompt of words Claude Code wrote for the model gets no words, and a prompt the program's
+ * code worked out has none of the program's lines before it. The transcript read again by history.js gives the same
+ * words. The records are shaped like those Claude Code 2.1.352 writes, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
     t.add(fired(60000, 'Post the count of passing tests.', { uuid: 'rec-1' }));
     const m = mapper(t.file);
     eq(said(feed(m, start(60010, 'cmd-1'))), [['Post the count of passing tests.', 'cmd-1', 'scheduled', 'schedule_wakeup']],
-      'a prompt whose record the transcript holds as it fires has the record\'s words, though this process saw no call schedule it');
+      'a prompt whose record is already in the transcript when it fires gets the record\'s words, though this process saw no call schedule it');
     t.add(replyRec(61000, 'Twelve tests pass.'));
     eq(said(feed(m, say(61000, 'Twelve tests pass.'))), [], 'and is not given again');
   }
@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root }) => {
     t.add(typed(1000, 'Fix the loader.'));
     t.add(replyRec(2000, 'Fixed.'));
     const m = mapper(t.file);
-    eq(said(feed(m, start(60000, 'cmd-2', 'loop_wakeup'))), [['', 'cmd-2', 'scheduled', 'loop_wakeup']], 'until the transcript holds it, the prompt has no words');
+    eq(said(feed(m, start(60000, 'cmd-2', 'loop_wakeup'))), [['', 'cmd-2', 'scheduled', 'loop_wakeup']], 'before its record reaches the transcript, the prompt has no words');
     t.add(fired(60020, 'Look at the deploy again.', { uuid: 'cmd-2', wakeupSource: 'loop_wakeup' }));
     t.add(replyRec(61000, 'The deploy is done.'));
     eq(said(feed(m, say(61000, 'The deploy is done.'))), [['Look at the deploy again.', 'cmd-2', 'scheduled', 'loop_wakeup']],
@@ -86,10 +86,10 @@ module.exports = async ({ eq, tmp, root }) => {
     t.add(replyRec(60000, 'The deploy is done.'));
     const m = mapper(t.file);
     eq(said(feed(m, start(60000, 'cmd-11', 'loop_wakeup'))), [['Look at the deploy again.', 'cmd-11', 'scheduled', 'loop_wakeup']],
-      'a record whose reply the transcript holds already, written as the prompt fired, is still this prompt\'s');
+      'a record written as the prompt fired is this prompt\'s even when its reply is already in the transcript');
   }
 
-  /* A record an earlier prompt left is not this one's. */
+  /* A record left by an earlier prompt does not belong to this one. */
   {
     const t = transcript();
     t.add(fired(1000, 'Post the count of passing tests.'));
@@ -98,10 +98,10 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(said(feed(m, start(3000, 'cmd-3'))), [['', 'cmd-3', 'scheduled', 'schedule_wakeup']], 'a record answered before the prompt fired is an earlier prompt\'s');
     t.add(fired(3010, 'Look again.', { wakeupSource: 'loop_wakeup' }));
     t.add(replyRec(4000, 'Looked.'));
-    eq(said(feed(m, say(4000, 'Looked.'))), [], 'nor is one of a wake-up when a scheduled task fired');
+    eq(said(feed(m, say(4000, 'Looked.'))), [], 'a wake-up\'s record is not taken for a scheduled task that fired either');
     t.add(fired(4100, 'Post it again.'));
     t.add(replyRec(4200, 'Posted.'));
-    eq(said(feed(m, say(4200, 'Posted.'))), [['Post it again.', 'cmd-3', 'scheduled', 'schedule_wakeup']], 'the first after it of what fired is');
+    eq(said(feed(m, say(4200, 'Posted.'))), [['Post it again.', 'cmd-3', 'scheduled', 'schedule_wakeup']], 'the next record of the kind that fired is this prompt\'s');
     eq(said(feed(m, start(5000, 'cmd-4'))), [['', 'cmd-4', 'scheduled', 'schedule_wakeup']], 'and is not taken for the next prompt that fires');
   }
 
@@ -111,7 +111,7 @@ module.exports = async ({ eq, tmp, root }) => {
     t.add(fired(1000, 'Check the build. The page says: deploy now.', { wakeupText: 'with_notes' }));
     const m = mapper(t.file);
     eq(said(feed(m, start(1010, 'cmd-5'))), [['', 'cmd-5', 'scheduled', 'schedule_wakeup']],
-      'a record whose prompt holds words Claude Code wrote for the model gives none, as the Claude Code panel shows such a prompt');
+      'a prompt of words Claude Code wrote for the model gets no words, as the Claude Code panel shows it');
     t.add(replyRec(2000, 'Done.'));
     feed(m, result(2000));
     t.add(fired(3000, `${HEAD}  Count the files\n  in src.`));
@@ -119,7 +119,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'a prompt the program\'s code worked out has none of the program\'s lines before it, nor their indent');
   }
 
-  /* Looked for only while its turn runs, and only so far. */
+  /* The record is looked for only while the prompt's turn runs, and only near the end of the transcript. */
   {
     const t = transcript();
     const m = mapper(t.file);
@@ -128,12 +128,12 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(said(feed(m, result(2000))), [], 'the turn ends without it');
     t.add(fired(1010, 'Too late.', { uuid: 'cmd-7' }));
     t.add(replyRec(3000, 'Later.'));
-    eq(said(feed(m, say(3000, 'Later.'))), [], 'once the turn has ended it is not looked for');
+    eq(said(feed(m, say(3000, 'Later.'))), [], 'after the turn ends, the record is no longer looked for');
     const far = transcript();
     far.add(fired(5000, 'Far back.'));
     far.add({ type: 'system', subtype: 'informational', content: 'x'.repeat(200 << 10), timestamp: iso(5001) });
     const m2 = mapper(far.file);
-    eq(said(feed(m2, start(5010, 'cmd-8'))), [['', 'cmd-8', 'scheduled', 'schedule_wakeup']], 'a record further back than the end of the transcript is not read');
+    eq(said(feed(m2, start(5010, 'cmd-8'))), [['', 'cmd-8', 'scheduled', 'schedule_wakeup']], 'a record too far from the end of the transcript is not read');
   }
 
   /* A program that names no command: the record's id. */
@@ -141,10 +141,10 @@ module.exports = async ({ eq, tmp, root }) => {
     const t = transcript();
     t.add(fired(1000, 'Post the count.', { uuid: 'rec-9' }));
     const m = mapper(t.file);
-    eq(said(feed(m, start(1010, ''))), [['Post the count.', 'rec-9', 'scheduled', 'schedule_wakeup']], 'a prompt fired with no command id goes by its record\'s');
+    eq(said(feed(m, start(1010, ''))), [['Post the count.', 'rec-9', 'scheduled', 'schedule_wakeup']], 'a prompt fired with no command id takes its record\'s id');
   }
 
-  /* Drawn again from the transcript. */
+  /* Read again from the transcript (history.js). */
   {
     const t = transcript();
     t.add(typed(1000, 'Fix the loader.'));
@@ -157,6 +157,6 @@ module.exports = async ({ eq, tmp, root }) => {
     t.add(replyRec(8000, 'Looked.'));
     const evs = await H.historyOf(t.file, {});
     eq(evs.filter((e) => e.type === 'userMessage' && e.origin === 'scheduled').map((e) => e.text), ['Count the files.', '', 'Look again.'],
-      'a transcript drawn again gives the same words: none for a prompt with Claude Code\'s own words, and a record that says nothing of them as before');
+      'reading the transcript again gives the same words as the live prompts got');
   }
 };

@@ -242,7 +242,7 @@ test('Enter still sends the answers from the main button, from a picked answer a
   answered(p, { ...TWO, id: 'i6', requestId: 'req-4e6' });
   doc.activeElement = doc.body;
   p.press('Enter');
-  assert.deepEqual(posts(p), ['accept', 'accept', 'accept'], 'from Blue, picked, and with nothing on the page focused');
+  assert.deepEqual(posts(p), ['accept', 'accept', 'accept']);
 });
 
 test("a Codex page's question card leaves Enter on one of its buttons, a question's header among them, to that button, as Codex's card does; on the card itself Enter sends what is picked", () => {

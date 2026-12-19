@@ -113,7 +113,7 @@ function narrowLog() {
     const tb = time && shown(time) ? [...time.getClientRects()].pop() : null;
     const lb = label ? [...label.getClientRects()][0] : null;
     const timeGap = tb && lb && Math.abs((tb.top + tb.height / 2) - (lb.top + lb.height / 2)) < 6 ? Math.round((lb.left - tb.right) * 10) / 10 : null;
-    /* Where the row's parts start: the left edge of its content box, and the left end of each line of parts. */
+    /* Where the row's parts start: the left edge of the row's content box, and where each line of parts begins. */
     const sc = getComputedStyle(sm);
     const edge = sm.getBoundingClientRect().left + parseFloat(sc.borderLeftWidth) + parseFloat(sc.paddingLeft);
     const starts = new Map();

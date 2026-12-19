@@ -44,8 +44,9 @@ const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark', 41], [346, 'D
 /* The rows the panel (Claude Code 2.1.347's new look) draws the lines of each row on, by the columns its new file's
    text is wide: the call, the arrows, the command (cut where the box is narrow), and the Edit's unchanged line, removed
    line and added line, whose text is a column narrower. Each row as its characters are, the indent that takes no room
-   and the words after a cut left out. 41 and 34 columns are a page 393 and 346 pixels wide, 44 and 37 the panel's at
-   those widths, whose call rows are wider; 68 a page 700 pixels wide, at the editor's 14px. */
+   and the words after a cut left out. 44 and 37 columns are the panel's at a page 393 and 346 pixels wide, and a Claude
+   Code page's there, which keeps no room for the rail beside its rows that narrow (chat/media/rail-peek.js RAIL_NARROW),
+   so the step moves the page narrower to 41 and 34; 68 a page 700 pixels wide, at the editor's 14px. */
 const PANEL_ROWS = Object.freeze({
   34: [
     ["const page = await fetch('https://", 'example.com/api/v2/items/list?', "page=1&size=20', options);"],
@@ -261,6 +262,34 @@ async function run(t) {
       return (rows[2].lines[0].cutWords.length > 0) === cut ? { rows, longest: DF.longestOf(rows[0].box, words), words } : null;
     }, 20000, 200));
 
+    /* The narrowest and widest the rows' box has been since its lines were last surely drawn for its width, which they
+       are drawn for one within: a box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does
+       (claude-long-words-columns.js drawnFor). */
+    let low = 0, high = 0;
+    const boxIs = (b) => { [low, high] = COL.drawnFor([low, high], b, DF.FOLLOW_STEP); };
+    const boxNow = async () => { const r = await c.f.evaluate(readWords, ROWS[0]).catch(() => null); return r ? r.box : 0; };
+    /* Once the page has been moved a few pixels, or sized from a width within FOLLOW_STEP of this one, the box's lines
+       may still be drawn for another width, wider or narrower: the page `at` pixels wide is widened until the box is
+       more than FOLLOW_STEP wider than any width it has had since they were surely drawn, read off the box itself, as a
+       box does not widen with the page where a page past 400px takes back the rail's room beside its rows
+       (chat/media/rail-peek.js RAIL_NARROW), and moved back, so that they are drawn for about its width; each page
+       and box it is moved to put in `went`. The page's width after. */
+    const surely = async (at, went) => {
+      let box = await boxNow();
+      boxIs(box);
+      if (box > 0 && low === high && high === box) return at;
+      let far = at;
+      for (let i = 0; i < 4 && box > 0 && !(low === high && high === box); i++) {
+        far = await sizeTo(far + high + DF.FOLLOW_STEP + 8 - box);
+        box = await boxNow();
+        boxIs(box);
+        went.push({ page: far, box });
+      }
+      const back = await sizeTo(at);
+      boxIs(await boxNow());
+      await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+      return back;
+    };
     for (const [px, name, tag, want] of WIDTHS) {
       await theme(name);
       /* The wide box draws its lines at the editor's size only where that is over 12/13 of the chat's; where the
@@ -277,12 +306,14 @@ async function run(t) {
       const got = await sizeTo(px);
       check(Math.abs(got - px) <= 2, `${tag}: the chat's page is about ${px} pixels wide`, got);
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+      const went = [];
+      let page = await surely(got, went);
       let seen = await settled(tag);
-      if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, seen)) continue;
+      if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, { seen, went, low, high })) continue;
+      boxIs(seen.rows[0].box);
       /* The columns a page of this width gives a line depend on the machine's monospace font: the page is moved a
          little at a time until the new file's line holds those the panel's rows were measured at and the Edit's added
          line one fewer, as the panel's (claude-long-words-columns.js nextWidth). */
-      let page = got;
       const tried = [];
       const toColumns = async () => {
         for (let i = 0; i < 12 && seen; i++) {
@@ -296,21 +327,22 @@ async function run(t) {
           page = await sizeTo(next);
           await c.f.evaluate(bringIn, "fetch('https://example.com/api");
           seen = await settled(tag);
+          if (seen) boxIs(seen.rows[0].box);
         }
       };
       await toColumns();
-      /* A box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does, so once the page has been
-         moved those few pixels its lines are still cut for the width they were first drawn at: the page is moved past
-         that and back, so that they are drawn for about the width they are compared at, read again, and moved on to
-         those columns once more where coming back left it a pixel off (a move too small to cut them again). */
-      if (seen && page !== got) {
-        await sizeTo(page + DF.FOLLOW_STEP + 8);
-        page = await sizeTo(page);
-        await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+      /* Those moves of a few pixels leave the lines drawn for the width before them (surely): drawn for this one, read
+         again, and moved on to those columns once more where coming back left it a pixel off (a move too small to draw
+         them again). */
+      if (seen && !(low === high && high === seen.rows[0].box)) {
+        page = await surely(page, went);
         seen = await settled(tag);
+        if (seen) boxIs(seen.rows[0].box);
         await toColumns();
       }
-      if (!check(!!seen, `${tag} at ${px}px: the rows are drawn again for the width of their box`, tried)) continue;
+      /* Drawn for a box within a few pixels of this one: for its width, or the one before the last nudge. */
+      if (!check(!!seen && high - low <= 4 && seen.rows[0].box >= low && seen.rows[0].box <= high, `${tag} at ${px}px: the rows are drawn again for the width of their box`,
+        { tried, went, box: seen && seen.rows[0].box, low, high })) continue;
       const { rows, longest, words } = seen;
       if (px === 700) {
         check(rows[0].box >= DF.WIDE && rows[0].editorFont * 13 > rows[0].font * 12 && words === rows[0].lines[0].size,

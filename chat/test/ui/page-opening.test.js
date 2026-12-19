@@ -192,16 +192,16 @@ test('a Codex page that opens on messages holds the whole page back, Codex\'s ma
   assert.equal('opening' in r.body.dataset, false, 'if the rows never come, the page is held only a few seconds');
 });
 
-test('a Claude Code or OpenCode page in the sidebar that opens on messages holds the whole page back until they are drawn', () => {
+test('in the sidebar, a Claude Code or OpenCode page that opens on messages holds the whole page back until the messages are drawn', () => {
   for (const engine of ['claude', 'opencode']) {
     const held = htmlOf(engine, { opensOnMessages: true }, { sidebar: true });
     assert.deepEqual(opening(held), ['tools', 'title'], `${engine} in the sidebar`);
     assert.doesNotMatch(held, /id="cxOpening"/, `${engine}: no Codex mark`);
     assert.match(held, /<header id="pageHead" class="cc-head" data-side-bar>/, `${engine}: the sidebar's header, drawn only once there is a title`);
-    assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} in a tab, whose header is drawn untitled too, holds back only the row of buttons`);
+    assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} in a tab holds back only the row of buttons, as its header is drawn untitled too`);
     assert.deepEqual(opening(htmlOf(engine, {}, { sidebar: true })).includes('title'), false, `${engine}: a new conversation in the sidebar is not held`);
   }
-  assert.match(CSS, /body\[data-opening~="title"\] > :not\(#atSplash\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus, all but the block that says which conversation is opening');
+  assert.match(CSS, /body\[data-opening~="title"\] > :not\(#atSplash\) \{\s*opacity: 0;\s*\}/, 'all but the opening block is hidden with opacity');
   const side = fs.readFileSync(path.join(ROOT, 'media', 'claude-side-head.css'), 'utf8');
   assert.match(side, /#pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\]/, 'the header it waits for is the one drawn only with a title');
   const p = openingBlock('tools title');
@@ -211,7 +211,7 @@ test('a Claude Code or OpenCode page in the sidebar that opens on messages holds
   q.timers[0].f();
   assert.equal('opening' in q.body.dataset, false, 'if the rows never come, the page is held only a few seconds');
   const codex = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-  assert.doesNotMatch(codex, /data-opening~="title"/, 'a Codex page is held with its own part');
+  assert.doesNotMatch(codex, /data-opening~="title"/, 'a Codex page is held by its own part, rows');
 });
 
 test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {

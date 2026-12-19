@@ -135,7 +135,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
      typedAt where its text changes. */
   assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}/);
   assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; \}\);/);
-  assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
+  assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
 });
@@ -449,6 +449,6 @@ test('while an approval has the message box out of the page, its row keeps its l
   /* composer-fit.js, the narrow box's row. */
   assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
   assert.match(FIT, /function fitRow\(\) \{\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
-  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed \|\| width !== fittedAt\) now\(\);/,
-    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, or for a width it was not laid out at');
+  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\);\n\s*else if \(width !== fittedAt\) \{ if \(seen\.some\(\(e\) => e\.target === root\)\) now\(\); else later\(\); \}/,
+    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, and for a width it was not laid out at only with the page\'s root (composer-fit-frame.test.js)');
 });
