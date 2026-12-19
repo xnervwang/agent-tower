@@ -259,6 +259,26 @@ async function underTop(t, f, sel) {
   }, sel);
   if (moved) { t.log(`underTop: moved the log ${moved} px down under ${sel}`); await t.sleep(500); }
 }
+/* Box `box` with its top edge moved down under a picture of the log that it would cut, while that leaves the edge above
+   the top of `sel`. */
+async function offPicture(t, f, box, sel) {
+  const o = await t.box(f, 'body');
+  if (!o) return box;
+  const to = await f.evaluate(([y, s]) => {
+    const m = document.querySelector(s);
+    const top = m ? m.getBoundingClientRect().top : Infinity;
+    let at = null;
+    for (const i of document.querySelectorAll('#log img')) {
+      const b = i.getBoundingClientRect();
+      if (b.top < y && b.bottom > y && b.bottom + 6 < top) at = Math.max(at || 0, b.bottom + 6);
+    }
+    return at;
+  }, [box.y - o.y, sel]);
+  if (to === null) return box;
+  const y = o.y + to;
+  t.log(`offPicture: moved the top edge ${Math.round(y - box.y)} px down off a picture`);
+  return { ...box, y, height: box.y + box.height - y };
+}
 const post = (f, m) => f.evaluate((x) => window.postMessage({ ...x, now: Date.now() }, '*'), m);
 const closeTabs = (t) => t.call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom || x.input instanceof vscode.TabInputWebview); if (tabs.length) await vscode.window.tabGroups.close(tabs); return tabs.length;').catch(() => 0);
 const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
@@ -526,7 +546,8 @@ const shots = [
       await f.hover('#ring', { timeout: 8000 });
       await t.sleep(1200);
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 40); },
+    /* 24 px over the box: the edge falls between two rows of the chart behind it. */
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 24); },
     restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
   },
   {
@@ -598,6 +619,9 @@ const shots = [
       await addTurn(t, f, working, 'shot-plan');
       await t.sleep(2500);
       await t.unpin(f, true, LOOSE);
+      /* The pointer off Work locally, whose hover would cover the plan bar. */
+      await t.away();
+      await t.sleep(1200);
     },
     area: (t) => pageBox(t),
     async restore(t) {
@@ -734,13 +758,14 @@ const shots = [
     name: 'codex-skills',
     async arrange(t) {
       const f = await page(t);
+      await toEnd(t, f);
       await f.fill('#input', '');
       await f.click('#input');
       await f.type('#input', '$');
       await t.sleep(1500);
       await underTop(t, f, '#menu');
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#menu'], 40); },
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return offPicture(t, f, await from(t, f, ['#menu'], 40), '#menu'); },
     restore: async (t) => { const f = await t.chat(t.demo.codex[0]); await emptyBox(t, f, 'codex-skills'); if (f) await toEnd(t, f); },
   },
   {

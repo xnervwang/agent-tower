@@ -147,8 +147,9 @@ const shots = [
       const f = await t.open('claude');
       const btn = f && f.locator('#focusBtn').first();
       if (btn && await btn.count()) { await btn.click(); await t.sleep(1200); } else t.log('claude-focus-view: no Focus button');
-      /* The folded log is shorter: nothing half under the pinned copy of the message. */
-      if (f) await t.unpin(f, true, { past: 40, into: 30 });
+      /* The folded log is shorter: nothing half under the pinned copy of the message, the log ending up to 80 px past
+         its end for it. */
+      if (f) await t.unpin(f, true, { past: 80, into: 30 });
     },
     area: (t) => t.editor(),
     async restore(t) {
