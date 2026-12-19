@@ -219,14 +219,20 @@ async function here(t, S, label, c, command, title) {
     for (const fr of t.page.frames()) { if (await fr.evaluate((x) => document.body && document.body.dataset.conversation === x && !!document.getElementById('input'), other).catch(() => false)) return fr; }
     return null;
   }, 20000) : null;
-  const row = emptyPage ? await until(() => emptyPage.evaluate((re) => {
+  /* The list redraws its rows as their ages change, so the row is found and clicked in one go. */
+  const pick = (f) => f.evaluate((re) => {
     const r = [...document.querySelectorAll('.recent-row')].find((b) => new RegExp(re).test(b.textContent));
     if (!r) return null;
-    r.dataset.flkPick = '1';
+    r.click();
     return true;
-  }, title.source).catch(() => null), 8000) : null;
+  }, title.source).catch(() => null);
+  const row = emptyPage ? await until(() => emptyPage.evaluate((re) => ([...document.querySelectorAll('.recent-row')].some((b) => new RegExp(re).test(b.textContent)) ? true : null), title.source).catch(() => null), 8000) : null;
   if (row) {
-    const m = await S.moment('here', async () => (await c.again(15000)) || emptyPage, async () => { await emptyPage.click('[data-flk-pick]', { timeout: 5000 }); await sleep(1500); await c.again(); }, { after: 2500 });
+    const m = await S.moment('here', async () => (await c.again(15000)) || emptyPage, async () => {
+      if (!(await pick(emptyPage))) throw new Error('the Recent sessions row went before it was clicked');
+      await sleep(1500);
+      await c.again();
+    }, { after: 2500 });
     verdict(check, label, 'here', m);
   } else {
     console.log(`  note  ${label}, here: an empty conversation's tab shows no Recent sessions row for the conversation, so the tab is not switched in place (${emptyPage ? 'page found' : 'page not found'})`);
@@ -488,14 +494,14 @@ async function runSide(t) {
       next = await until(async () => { const s = await sidebarNow(); return s && s.current && s.current !== first ? s.current : null; }, 20000, 200) || '';
       if (next) await again(next);
     }, { after: 2000 }));
-    const picked = next ? await until(() => f.evaluate(() => {
-      const r = [...document.querySelectorAll('.recent-row')].find((b) => /Flicker side/.test(b.textContent));
-      if (!r) return null;
-      r.dataset.flkPick = '1';
-      return true;
-    }).catch(() => null), 8000) : null;
+    const picked = next ? await until(() => f.evaluate(() => ([...document.querySelectorAll('.recent-row')].some((b) => /Flicker side/.test(b.textContent)) ? true : null)).catch(() => null), 8000) : null;
     if (picked) {
-      v('back', await S.moment('back', async () => (await sidePage(first)) || f, async () => { await f.click('[data-flk-pick]', { timeout: 5000 }); await sleep(1500); await again(first); }, { after: 2500 }));
+      v('back', await S.moment('back', async () => (await sidePage(first)) || f, async () => {
+        const hit = await f.evaluate(() => { const r = [...document.querySelectorAll('.recent-row')].find((b) => /Flicker side/.test(b.textContent)); if (r) r.click(); return !!r; }).catch(() => false);
+        if (!hit) throw new Error('the Recent sessions row went before it was clicked');
+        await sleep(1500);
+        await again(first);
+      }, { after: 2500 }));
     } else console.log(`  note  ${label}, back: the new conversation's page in the side bar shows no Recent sessions row for the first one`);
     id = first;
   } finally {
