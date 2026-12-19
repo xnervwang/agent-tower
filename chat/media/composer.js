@@ -249,11 +249,13 @@
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
-     /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions
-     are the rules Allow always saved, which it removes (src/host/opencode-store.js). */
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
+     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
+     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     rules Allow in this project saved, which it removes (src/host/opencode-store.js). */
   const AGENT_WORDS = Object.freeze({
     [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      export: Object.freeze({ description: 'Copy the session as Markdown or save it to a file', note: 'Copy or save as Markdown' }),
       mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
       permissions: Object.freeze({ description: 'View and remove saved permission rules' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),

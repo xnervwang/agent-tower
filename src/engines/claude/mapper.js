@@ -1984,20 +1984,28 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push({ type: 'permissionMode', mode: m });
   };
 
+  /* The prompts scheduled that a prompt the program fires can be, as `cron` entries of `prompts`. */
+  const knowPrompts = (list) => {
+    for (const j of Array.isArray(list) ? list : []) {
+      if (j && typeof j.prompt === 'string' && j.prompt && !prompts.some((p) => p.kind === 'cron' && p.prompt === j.prompt)) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+    }
+    if (prompts.length > 50) prompts.splice(0, prompts.length - 50);
+  };
   /* A program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
-     project's file, and those of its session it takes up again from the transcript (sessionJobsIn()), once for each
-     program (processEnded()); `at`, the record a program started at (--resume-session-at) goes on from. */
-  const seed = (cwd, sessionId, at = '') => {
+     project's file, and those of its session it took up, once for each program (processEnded()): `listed`, the list its
+     answer to initialize gave (background.js listedJobs()), else read from the transcript (sessionJobsIn()) from `at`,
+     the record a program started at (--resume-session-at) goes on from. */
+  const seed = (cwd, sessionId, at = '', listed = null) => {
     if (seeded || !cwd || !sessionId || typeof durable !== 'function') return;
     seeded = true;
     let list = [];
     try { list = durable(cwd, sessionId) || []; work.scheduled(list); } catch (_) { /* none read */ }
-    let resumed = null;
-    try { const file = String(transcript(sessionId) || ''); resumed = file ? sessionJobsIn(file, { at }) : null; work.resumed(resumed); } catch (_) { /* none read */ }
-    for (const j of [...(Array.isArray(list) ? list : []), ...(resumed || [])]) {
-      if (j && typeof j.prompt === 'string' && j.prompt && !prompts.some((p) => p.kind === 'cron' && p.prompt === j.prompt)) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+    let resumed = Array.isArray(listed) ? listed : null;
+    if (resumed) work.listed(resumed);
+    else {
+      try { const file = String(transcript(sessionId) || ''); resumed = file ? sessionJobsIn(file, { at }) : null; work.resumed(resumed); } catch (_) { /* none read */ }
     }
-    if (prompts.length > 50) prompts.splice(0, prompts.length - 50);
+    knowPrompts([...(Array.isArray(list) ? list : []), ...(resumed || [])]);
   };
 
   const onSystem = (msg, out, at) => {
@@ -2201,15 +2209,22 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* What stopping item `id` stops: background.js stoppable(), for stop.js. */
     stoppable: (id) => work.stoppable(id),
     /* The program of conversation `sessionId` in folder `cwd` has started and answered initialize. It took up the
-       durable prompts of the project's file then, and those of its session that the transcript has, and holds its
+       durable prompts of the project's file then, and those of its session it took up again, and holds its
        scheduler lock, though it says so in its init message
        only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()).
-       `at` is the record it was started at (--resume-session-at), '' for none. */
-    programStarted(sessionId, cwd, { at = '' } = {}) { seed(String(cwd || ''), String(sessionId || ''), String(at || '')); },
+       `at` is the record it was started at (--resume-session-at), '' for none; `listed` the prompts of its session its
+       answer to initialize lists (background.js listedJobs()), null when it lists none in a form known here, the
+       transcript being read then. A list is taken though the init message of a turn that began before the answer was
+       read has had the transcript read already. */
+    programStarted(sessionId, cwd, { at = '', listed = null } = {}) {
+      const first = !seeded;
+      seed(String(cwd || ''), String(sessionId || ''), String(at || ''), listed);
+      if (!first && seeded && Array.isArray(listed)) { work.listed(listed); knowPrompts(listed); }
+    },
     /* The program has exited: what ran in its process ended with it, and its wake-up; the prompts it scheduled with
-       CronCreate stay, those of its session only not delivered until the next program, which reads them back from the
-       transcript as it starts (background.js ended(), resumed()). */
+       CronCreate stay, those of its session only not delivered until the next program, which takes them up again as it
+       starts (background.js ended(); programStarted()). */
     processEnded() {
       const out = [];
       /* A sign-in command still running ended with the program, as Claude Code's host takes the panel's box away. */

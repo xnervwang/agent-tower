@@ -3568,6 +3568,10 @@
   }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
   const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
+  /* An OpenCode page's Export session, opened as a Claude Code page's, its text the conversation as OpenCode's own
+     export writes it, made from the page's rows when it opens (session-export.js). */
+  const SX = AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
+    words: () => DECISION_WORDS }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -15791,6 +15795,66 @@
     return box;
   }
 
+  /* An OpenCode page's Recent models, as a Codex page has them (media/recent-models.js): up to three combinations of
+     model and effort picked on OpenCode pages, the latest first, over the list of models and out of its scroll, so that
+     a long list never hides them. The host keeps them as the user picks (src/host/recent-models.js createRecentPicks)
+     and tells them when the page asks, once it has loaded and each time the menu opens, and once a pick is kept
+     ('recentModels' { entries }). The rows are worked out as the menu is drawn, from the models listed and the efforts
+     of the model in use, so that a model no longer listed, and an effort the model in use does not take, are left out;
+     the entries stay. A filter typed in the box hides them. */
+  const RM = AGENT === 'OpenCode' && window.RecentModels ? window.RecentModels : null;
+  let recentKept = [];
+  const modelRecent = el('div', 'model-recent');
+  modelRecent.hidden = true;
+  if (RM) {
+    modelMenu.insertBefore(modelRecent, modelList);
+    api.postMessage({ type: 'recentModels' });
+  }
+  function renderRecent(query) {
+    if (!RM) return;
+    const current = menuCurrent();
+    const e = effortNow();
+    const efforts = e ? e.values.map((v) => v.value) : lastOptions.length ? [] : null;
+    const rows = query ? [] : RM.recentRows({ kind: 'opencode', recent: recentKept, models: models.list, current: { model: current, effort: e ? e.value : '' }, efforts });
+    /* An effort by OpenCode's name for it where the model in use lists it, else as OpenCode names one: its value with a
+       capital. */
+    const named = (r) => {
+      const at = r.model === current && e ? e.values.find((v) => v.value === r.effort) : null;
+      return at ? at.name || at.value : r.effort.charAt(0).toUpperCase() + r.effort.slice(1);
+    };
+    modelRecent.hidden = !rows.length;
+    modelRecent.replaceChildren(...(rows.length ? [el('div', 'model-group-label', 'Recent models'), ...rows.map((r) => modelRow('model-recent-row', r.name,
+      [r.effort ? named(r) : '', r.provider].filter(Boolean).join(' · '), { recentModel: r.model, recentEffort: r.effort }, false))] : []));
+  }
+  /* The entries the host told, drawn at once while the menu is open, the row lit before staying lit. */
+  function takeRecent(entries) {
+    const next = (Array.isArray(entries) ? entries : []).filter((x) => x && typeof x.model === 'string' && x.model).slice(0, RM.MAX_RECENT)
+      .map((x) => ({ model: x.model, effort: typeof x.effort === 'string' ? x.effort : '' }));
+    if (JSON.stringify(next) === JSON.stringify(recentKept)) return;
+    recentKept = next;
+    if (modelMenu.hidden) return;
+    const keyOf = (r) => (r ? JSON.stringify([r.dataset.modelId || '', r.dataset.recentModel || '', r.dataset.recentEffort || '', r.dataset.action || '',
+      r.dataset.family || '', r.dataset.option || '', r.classList.contains('model-effort-label')]) : '');
+    const lit = keyOf(modelRows()[modelIndex]);
+    renderModelMenu();
+    const i = modelRows().findIndex((r) => keyOf(r) === lit);
+    if (i >= 0) { modelIndex = i; markModel(); }
+  }
+  /* A row of Recent models picked: the effort alone for the model in use, as the slider picks it, else the model with
+     the effort to run it at once it is set (chat-panel.js setModel `effort`). An effort of '' is OpenCode's default. */
+  function pickRecent(model, effort) {
+    if (!model) return;
+    const value = effort || 'default';
+    if (model === menuCurrent()) {
+      const e = effortNow();
+      if (e && e.value !== value && e.values.some((v) => v.value === value)) pickEffort(value);
+      return;
+    }
+    models.selection = model;
+    modelPicked = model;
+    api.postMessage({ type: 'setModel', id: model, effort: value });
+  }
+
   function renderModelMenu() {
     /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
     const current = menuCurrent();
@@ -15803,6 +15867,7 @@
     if (AGENT === 'OpenCode') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     modelActions.replaceChildren(...actions);
     modelActions.hidden = !actions.length;
+    renderRecent(query);
     /* A Codex page's list is Codex's (codex-chrome.js listRows): Default, the recommended set, over its models by Codex's
        names, the experimental ones under Experiments, and Codex's words and Retry where it could not list them; no row
        for a model Codex does not list, as Codex's list has none. */
@@ -15913,7 +15978,7 @@
 
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-more, .model-variant';
+  const ROWS = MF ? '.model-action, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-recent-row, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
@@ -15960,6 +16025,7 @@
     modelFilter.value = '';
     const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
+    if (RM) api.postMessage({ type: 'recentModels' });
     if (MM) foldAgain();
     modelMenu.hidden = false;
     placeModels();
@@ -16005,6 +16071,7 @@
       return;
     }
     if (row.classList.contains('model-switch')) { flipSwitch(row); return; }
+    if (row.classList.contains('model-recent-row')) { closeModels(true); pickRecent(row.dataset.recentModel || '', row.dataset.recentEffort || ''); return; }
     if (row.dataset.family) { toggleFamily(row.dataset.family); return; }
     closeModels(true);
     /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
@@ -17784,6 +17851,16 @@
       it.run();
       return;
     }
+    /* An OpenCode page's Export session opens its dialog at once too, as a Claude Code page's below
+       (session-export.js); the box is left as it was before the slash. */
+    if (menu.kind === 'slash' && SX && SX.opensAtOnce(it)) {
+      putBox(unslashed(), menu.token.start);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      it.run();
+      return;
+    }
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
        (claude-export.js); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
@@ -19171,7 +19248,9 @@
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
+    if (SX && SX.handles(m.type)) { SX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
+    if (RM && m.type === 'recentModels') { takeRecent(m.entries); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */

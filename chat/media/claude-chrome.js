@@ -128,6 +128,9 @@
     let banner = null;
     let dialog = null;
     let seq = 0;
+    /* Loading… while the dialog's state is on its way, after the turning ring a Claude Code page's dialogs write such
+       words after (data-working, media/claude-look.css), as the panel's new look writes it. */
+    const loading = () => { const p = el('p', 'cl-dialog-message', WORDS.loading); p.setAttribute('data-working', ''); return p; };
 
     const button = (cls, text, onClick) => {
       const b = el('button', cls, text);
@@ -203,7 +206,7 @@
       x.append(Signs.sign('close'));
       head.append(el('h2', 'cl-dialog-title', WORDS.title), x);
       const content = el('div', 'cl-dialog-content');
-      content.append(el('p', 'cl-dialog-message', WORDS.loading));
+      content.append(loading());
       box.append(head, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
@@ -224,7 +227,7 @@
       const out = [];
       if (dialog.error) { const e = el('div', 'cl-dialog-message warn', dialog.error); e.setAttribute('role', 'alert'); out.push(e); }
       if (!v) {
-        if (!dialog.error) out.push(el('p', 'cl-dialog-message', WORDS.loading));
+        if (!dialog.error) out.push(loading());
         dialog.content.replaceChildren(...out);
         return;
       }

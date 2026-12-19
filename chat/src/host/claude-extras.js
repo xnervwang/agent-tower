@@ -595,8 +595,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
          each time it opens, so that the time the conversation has run is as of now. Until then the dialog is given what
          the engine keeps already (state 'loading'), whose account it shows at once, as Claude Code's dialog draws its
          Account section from the sign-in it holds while get_usage is awaited. While it stays open, the usage windows
-         the program says changed are given to it again (followUsage). */
-      usageSeq = seq;
+         the program says changed are given to it again (followUsage): the dialog's, numbered from 1, and not Learn
+         Claude Code's gate, which asks under a number of its own below that (media/learn.js GATE_SEQ) and wants only
+         whether the checklist shows. */
+      if (seq > 0) usageSeq = seq;
       const e = eng();
       const kept = () => { try { return e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { return null; } };
       const detailsOf = (i) => (i && typeof i === 'object' && typeof i.then !== 'function' ? plainOf(i.details, RESULT_MAX) : undefined);

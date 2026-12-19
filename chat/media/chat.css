@@ -6397,6 +6397,16 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   margin-bottom: 2px;
   border-bottom: 1px solid var(--rule);
 }
+/* An OpenCode page's Recent models, between the two actions and the list, set apart from the list as the actions are,
+   its rows laid out as the list's. */
+.model-recent {
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--rule);
+}
+.menu-item.model-recent-row .menu-desc {
+  text-align: right;
+}
 /* The list scrolls on its own, so the filter and the two actions above it and the efforts under it stay in view; 4px
    over its first row and 5px under its last, as the panel pads its list. */
 #modelMenu > * {

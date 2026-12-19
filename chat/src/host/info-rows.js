@@ -5,11 +5,10 @@
 'use strict';
 /*
  * The rows of a conversation's information box (the ℹ under the message box), in the order the box shows them: Session,
- * Process, Project (the folder the conversation started in), Transcripts (where the agent keeps it), On disk and Token
- * mode. An OpenCode conversation's box adds Version after Process, the OpenCode running it. A row with nothing to say
+ * Process, Project (the folder the conversation started in), Transcripts (where the agent keeps it) and On disk. An OpenCode conversation's box adds Version after Process, the OpenCode running it. A row with nothing to say
  * is left out, such as an On disk size that is not known.
  *
- *   engineRows({ id, cwd, own, mode })        a Claude Code or Codex conversation's; `own` is its engine's info():
+ *   engineRows({ id, cwd, own })              a Claude Code or Codex conversation's; `own` is its engine's info():
  *                                             Process ("pid N", a bare number or "not running"), Transcripts or
  *                                             Codex's Rollout, On disk, and Details when info() failed. Its other
  *                                             rows (the program, its version, the model, the context and the
@@ -18,7 +17,7 @@
  *                                             (Codex's Work plan) is not a row of the box either: its value is the
  *                                             rows' `plan` ('' when the engine gives none), which is not one of
  *                                             the rows, for the box over the context ring (chat-panel.js meterInfo)
- *   openCodeRows({ id, cwd, pid, version, db, mode })
+ *   openCodeRows({ id, cwd, pid, version, db })
  *                                             an OpenCode conversation's: `pid` the acp process of this window, 0 when
  *                                             none runs, `version` what that OpenCode's --version printed, '' when none
  *                                             runs or it printed none, and `db` OpenCode's session database, which
@@ -39,7 +38,7 @@ function processText(said) {
 
 const row = (label, value) => (value ? [{ label, value }] : []);
 
-function engineRows({ id, cwd, own, mode }) {
+function engineRows({ id, cwd, own }) {
   const size = valueOf(own, 'On disk');
   const rows = [
     { label: 'Session', value: String(id) },
@@ -48,21 +47,19 @@ function engineRows({ id, cwd, own, mode }) {
     ...row('Transcripts', valueOf(own, 'Transcripts') || valueOf(own, 'Rollout')),
     ...row('On disk', size === 'nothing yet' ? '' : size),
     ...row('Details', valueOf(own, 'Details')),
-    ...row('Token mode', mode),
   ];
   /* Not enumerable, so that a copy of the rows or a comparison with a list of them has the box's rows alone. */
   Object.defineProperty(rows, 'plan', { value: valueOf(own, 'Work plan') });
   return rows;
 }
 
-function openCodeRows({ id, cwd, pid, version, db, mode }) {
+function openCodeRows({ id, cwd, pid, version, db }) {
   return [
     { label: 'Session', value: String(id) },
     { label: 'Process', value: pid ? String(pid) : 'none running' },
     ...row('Version', pid ? version : ''),
     ...row('Project', cwd),
     ...row('Transcripts', db),
-    ...row('Token mode', mode),
   ];
 }
 

@@ -10,6 +10,8 @@ Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab.
 
 Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts. To use another model, run **Choose Model for New Conversations**, which sets `agentTower.chat.model`. If you pick a model for an agent the **New** bar doesn't show, the command switches the bar to that agent for **New Conversation**.
 
+On an OpenCode chat page, use the model button under the message box to open the list, where you'll find **Recent models** below **Connect a provider…** and **Reload the model list** and above the models. The group shows up to three model and effort combinations you picked across OpenCode conversations, most recent first, and disappears when you type in the filter box. Each row shows the model name, the effort if it differs from the default, and the provider; the same model from two providers has separate rows. Pick a row to use its model and effort in this conversation; if you're already using that model, only the effort changes. If a model disappears from the page's model list, for example after you disconnect a provider, its row stays hidden until the model is listed again.
+
 ## Install OpenCode
 
 To install OpenCode 2, run `npm install -g @opencode/cli`, or get it from GitHub with **Download OpenCode 2.4.1**. You can also chat with OpenCode 1. Install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.

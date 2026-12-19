@@ -113,6 +113,9 @@
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
+ * With agentTower.chat.commentCodeLens set to claude or opencode, a file's TODO comment shows that agent's Implement with
+ * link, which starts that agent's conversation in the chat sidebar with Codex's request for the comment, and with off
+ * none (lib/todo-lens.js).
  * --corpus <folder>, or AGENT_TOWER_TEST_CORPUS, gives a conversation corpus (test/vscode/lib/corpus.js): its copy is the
  * window's home folder, with Claude Code's, Codex's and Agent Tower's folders in it, and the window opens the first
  * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
@@ -1287,9 +1290,9 @@ async function main() {
         const infoProcess = ((infoRows || []).find((r) => r[0] === 'Process') || [])[1] || '';
         const infoVersion = ((infoRows || []).find((r) => r[0] === 'Version') || [])[1] || '';
         const ranVersion = ((await ext('return api.test.backendInfo();')) || {}).version || {};
-        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess)
+        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess)
           && !!infoVersion && infoVersion === ranVersion.text,
-          "the info button opens a box with the session id, the agent's process, the version of the OpenCode running, the folder, where the agent keeps the conversation and the token mode", { infoRows, ranVersion });
+          "the info button opens a box with the session id, the agent's process, the version of the OpenCode running, the folder, and where the agent keeps the conversation", { infoRows, ranVersion });
         /* Copy all at the box's bottom right, under its last row, copies every row as "<label>: <value>", one a line, as
            OpenCode Agent Plus copies them, and says Copied for a moment. */
         const allPlace = await chat.evaluate(() => {
@@ -1308,7 +1311,7 @@ async function main() {
         check(!!allPlace && allPlace.words === 'Copy all' && allPlace.last && allPlace.below && allPlace.inside && allPlace.right <= 12 && copiedAll === allWant && allSays === 'Copied',
           'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one per line, and says Copied', { allPlace, copiedAll, allWant, allSays });
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, and Transcripts (a path), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);
@@ -3156,12 +3159,12 @@ async function main() {
             /* On Windows the folder's drive letter can come back upper or lower case. */
             const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
             const ranVersion = ((await ext('return api.test.backendInfo();')) || {}).version || {};
-            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
               && !!infoOf.Version && infoOf.Version === ranVersion.text
-              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db) && infoOf['Token mode'] === 'All features',
-            "the info box shows the session, OpenCode's acp process, the version of that OpenCode, the folder, the session database and the token mode, in that order", { infoOf, ranVersion });
+              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db),
+            "the info box shows the session, OpenCode's acp process, the version of that OpenCode, the folder and the session database, in that order", { infoOf, ranVersion });
             await shot('21-info', { features: ['session info'],
-              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Version (${ranVersion.text || 'the version of OpenCode'}), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
+              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Version (${ranVersion.text || 'the version of OpenCode'}), Project and Transcripts (a path ending ${path.basename(runs.db)}), each a grey label and its value; no Copy all button.`,
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
@@ -4207,6 +4210,7 @@ async function main() {
     if (!real && step('t4-context-switch')) await require('./lib/t4-context-switch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('b44-earlysend')) await require('./lib/b44-earlysend').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('todo-lens')) await require('./lib/todo-lens').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('opencode-layout')) await require('./lib/opencode-layout').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, front, folder: p.folder, out: OUT });
@@ -5470,6 +5474,10 @@ async function main() {
        released off it, a click on its box for other words) and from the keyboard on its first answer: the request is
        denied and its command not run, on the fake backend (lib/opencode-request-escape-focus.js). */
     if (!real && step('opencode-request-escape-focus')) await require('./lib/opencode-request-escape-focus').run({ page, call, check, shot, until });
+    /* An OpenCode page's Export session, opened as a Claude Code page's: its dialog, Copy to clipboard with the whole
+       conversation as OpenCode's own export writes it, Save to file and /export <name>, on the fake backend
+       (lib/opencode-export.js). */
+    if (!real && step('opencode-export')) await require('./lib/opencode-export').run({ page, call, check, shot, until, sleep, folder: p.folder });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc

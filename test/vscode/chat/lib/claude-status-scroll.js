@@ -20,8 +20,13 @@
  *                  it; at its top from the raised surface to clear, shown once it is scrolled and not before; in high
  *                  contrast none at the foot and a hairline at the top once it is scrolled
  *
+ * Before that, while the program's answer to get_status is held (CLAUDE_STAND_IN_HOLD), the dialog says Loading
+ * status… after the turning ring the panel's new look draws before a dialog's loading words: open at its top, turning,
+ * in Claude's orange in a dark theme and the deeper clay in a light one.
+ *
  * The theme and the channel setting are put back as they were.
  */
+const fs = require('fs');
 const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
@@ -37,6 +42,7 @@ const THEMES = Object.freeze([
   ['light', 'Default Light Modern', 'vscode-light', { P: EXPECT.light.P, raised: EXPECT.light.raised, hairline: 'color-mix(in srgb, $P 11%, transparent)' }],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast', { P: 'var(--vscode-foreground)', raised: 'var(--vscode-editor-background)', hairline: 'var(--vscode-contrastBorder)' }],
 ]);
+const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
@@ -79,6 +85,25 @@ function readStatus(sel) {
 }
 const SEL = { box: BOX, content: CONTENT };
 
+/* In the page: the Status dialog's words while it waits, and the ring before them, or null while it does not wait. */
+function readLoading(box) {
+  const b = document.querySelector(box);
+  const m = b ? b.querySelector('.cl-dialog-message') : null;
+  if (!m || !m.getClientRects().length) return null;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data]; };
+  const r = getComputedStyle(m, '::before');
+  const words = document.createRange();
+  words.selectNodeContents(m);
+  const w = words.getBoundingClientRect();
+  return { text: m.textContent, working: m.dataset.working === '', dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
+    ring: { content: r.content, width: parseFloat(r.width), height: parseFloat(r.height), ink: rgba(r.borderRightColor).slice(0, 3).join(), top: rgba(r.borderTopColor)[3],
+      animation: r.animationName, state: r.animationPlayState },
+    words: { top: w.top, bottom: w.bottom } };
+}
+
 /* In the page: scrolls what is in the dialog so that the middle of a name is `at` px under its top (or over its foot,
    when `at` is negative), and waits two frames for the fades to follow. */
 async function putName({ sel, at }) {
@@ -114,9 +139,12 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const log = path.join(root, 'claude-status-scroll.jsonl');
+  /* The program's get_status answers wait until this file is there: the dialog is seen as it shows them waiting. */
+  const letGo = path.join(root, 'claude-status-scroll-get-status');
   let id = '';
   try {
-    await k.standIn('Stand-in status', 'claude-status-scroll', log);
+    await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in status', program: process.execPath, args: [STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: 'claude-status-scroll', CLAUDE_STAND_IN_HOLD: `get_status=${letGo}` } }]);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     const c = await k.open();
@@ -125,6 +153,15 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     await f.fill('#input', '/status');
     await f.press('#input', 'Enter');
+    /* Until the program answers: Loading status… after the panel's ring. */
+    const wait = await until(() => f.evaluate(readLoading, BOX), 15000, 200);
+    const ink = wait && (wait.dark ? '217,119,87' : wait.light ? '198,97,63' : '');
+    check(!!wait && wait.text === 'Loading status\u2026' && wait.working && wait.ring.content === '""' && wait.ring.width >= 8 && wait.ring.width === wait.ring.height
+      && wait.ring.top === 0 && wait.ring.animation === 'cl-working-turn' && wait.ring.state === 'running' && (!ink || wait.ring.ink === ink),
+    'until the program answers, the Status dialog says Loading status… after the panel\'s turning ring, open at its top, in Claude\'s orange (the deeper clay in a light theme)', wait);
+    await shot('claude-status-scroll-00-loading', { features: ['claude-status-scroll'], part: EDITOR,
+      expect: 'The page dimmed under a dialog titled "Status" near the top of the tab, with a close button at the right of the title, and under the title one line: a small orange ring open at its top, then "Loading status…" in grey, the ring level with the words. No facts, no section titles yet.' });
+    fs.writeFileSync(letGo, '');
     const first = await until(() => f.evaluate(readStatus, SEL), 15000, 300);
     const rows = PROFILE.STATUS.sections.reduce((n, s) => n + s.rows.length, 0);
     if (!check(!!first && (await f.evaluate((s) => document.querySelectorAll(`${s} dd`).length, CONTENT)) === rows, `/status opens the Status dialog with the program's ${rows} facts`, first)) return;
