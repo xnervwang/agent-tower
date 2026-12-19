@@ -1046,9 +1046,14 @@ function start(context, log, gate, channel, core) {
     folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) });
   subs.push(ideContext);
   /* Claude Code's trust in a conversation's folder, offered when a command stopped for want of it. The conversation is
-     told once it is trusted, after its turn when one runs. */
-  const claudeTrust = require('./src/host/claude-trust').createClaudeTrust({
+     told once it is trusted, after its turn when one runs. The trust is read and written in the Claude Code config of
+     the environment the conversation's program runs in: the window's with its channel's variables on top, over those
+     set in Claude Code's own extension, as the engine starts it (engineContext). */
+  const claudeTrustChannels = overOfficialEnv(vscode, createChannels({ vscode, section: brand.prefix, engine: { id: 'claude', label: 'Claude Code' } }));
+  const { createClaudeTrust, conversationEnv } = require('./src/host/claude-trust');
+  const claudeTrust = createClaudeTrust({
     vscode, log, send: (id, text) => deliverHere(id, text),
+    env: (conv) => conversationEnv(conv, claudeTrustChannels.channels, process.env),
     idle: (id) => { const s = manager.snapshot(id); return !s || s.activity !== 'working'; },
     onIdle: (id, fn) => {
       const d = manager.onDidChange((e) => { if (e && e.sessionId === id && manager.snapshot(id) && manager.snapshot(id).activity !== 'working') { d.dispose(); fn(); } });
