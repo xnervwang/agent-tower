@@ -24,7 +24,8 @@
  *              name, Manage plugins
  *   /sign      Account has Sign out, Switch account, /login and /logout, nothing beside them
  *   /btw       its description in the panel's wording; Switch model has Default at its right, the model menu's name
- *              for it
+ *              for it, and the model button says Default too, as the panel's button names a Default row whose model is
+ *              of no known family (the stand-in's is not)
  *   refused    once a turn says the organization refuses feedback, Report a problem is not listed, /feedback and /bug
  *              are, and /feedback with Enter says feedback is turned off
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
@@ -178,8 +179,8 @@ async function run(t) {
     const btwRow = ((btw.sections || []).find((x) => x.title === 'Slash commands') || { rows: [] }).rows.find((r) => r.name === '/btw');
     check(!!btwRow && btwRow.note === 'Ask a quick side question without interrupting Claude', "/btw's description has the panel's wording", btwRow);
     const modelRow = ((all.sections || []).find((x) => x.title === 'Model') || { rows: [] }).rows.find((r) => r.name === 'Switch model');
-    check(!!modelRow && modelRow.trail === 'Default' && all.pill.name !== 'Default',
-      "Switch model shows Default at its right, while the model button names the model the program runs", { row: modelRow, pill: all.pill });
+    check(!!modelRow && modelRow.trail === 'Default' && all.pill.name === 'Default',
+      "Switch model shows Default at its right, and so does the model button, as the panel's does for a Default row whose model is of no known family", { row: modelRow, pill: all.pill });
     await f.fill('#input', '');
 
     /* After a turn that says the organization refuses feedback. */
