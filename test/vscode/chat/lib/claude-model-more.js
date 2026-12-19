@@ -74,12 +74,12 @@ async function run(t) {
     const shut = await opened();
     if (!check(!!shut, 'the model button opens the menu', await menu())) return;
     check(names(shut).join(' / ') === 'Default (recommended) / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 / Opus Plan Mode / Fable 5.2 / More models',
-      'the models on offer in the program\'s order, the alias\'s row after them, the locked one, and the rows marked overflow folded into More models, last', names(shut));
+      'the models on offer in the program\'s order, then the alias\'s row, the locked model and last More models, with the overflow rows folded into it', names(shut));
     const more = shut.rows.find((r) => r.more);
     check(!!more && more.state === 'shut' && more.label === 'More models, collapsed', 'More models is shut, and a screen reader hears it as collapsed', more);
     const fable = shut.rows.find((r) => r.name === 'Fable 5.2');
-    check(!!fable && fable.locked && fable.disabled && fable.lock && !fable.check && !fable.checked, 'a model the account cannot use is marked disabled, with a lock where the check goes', fable);
-    check(!!fable && fable.ink === fable.quiet, 'its name in the menu\'s quiet ink, as its line', fable);
+    check(!!fable && fable.locked && fable.disabled && fable.lock && !fable.check && !fable.checked, 'a model the account cannot use is marked disabled, with a lock and no check', fable);
+    check(!!fable && fable.ink === fable.quiet, 'its name is in the same quiet ink as its line', fable);
     const opus = shut.rows.find((r) => r.name === 'Opus 5.5');
     check(!!opus && !opus.locked && !opus.disabled && !opus.lock && opus.ink !== opus.quiet, 'a model on offer: no lock, its name in the menu\'s ink', opus);
     await shot('model-more-01-shut', { features: ['claude-model-more'], part: EDITOR,
@@ -91,7 +91,7 @@ async function run(t) {
     const open = await until(async () => { const m = await menu(); const r = m.rows.find((x) => x.more); return r && r.state === 'open' ? m : null; }, 10000, 200);
     if (check(!!open, 'a click on More models opens it and keeps the menu open', await menu())) {
       check(names(open).join(' / ') === 'Default (recommended) / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 / Opus Plan Mode / Fable 5.2 / More models / Opus 4.1 / Sonnet 4.6 / Haiku 4.5 / Opus 4',
-        'the folded rows after it in the program\'s order, the locked one marked overflow with them', names(open));
+        'the folded rows after it in the program\'s order, including the locked model marked overflow', names(open));
       const r = open.rows.find((x) => x.more);
       check(r.lit && r.label === 'More models, expanded', 'More models stays lit, and its label says expanded', r);
       const opus4 = open.rows.find((x) => x.name === 'Opus 4');
@@ -109,7 +109,7 @@ async function run(t) {
     const clicked = await menu();
     check(clicked.open && clicked.current === before, 'a click on a locked model leaves the menu open and the model as it was', { before, clicked: { open: clicked.open, current: clicked.current } });
     const litRow = clicked.rows.find((x) => x.lit);
-    check(!!litRow && litRow.name === 'Fable 5.2', 'the row under the pointer is lit, as any row is', litRow);
+    check(!!litRow && litRow.name === 'Fable 5.2', 'the row under the pointer is lit', litRow);
     await page.keyboard.press('Enter');
     await sleep(800);
     const entered = await menu();

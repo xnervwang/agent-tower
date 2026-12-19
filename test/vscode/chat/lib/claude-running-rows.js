@@ -173,8 +173,7 @@ async function run(t) {
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
         `${tag}: the command's box says "Started in the background", the task's id in the hover of those words, not the program's sentence`, { line: b.line, tip: b.tip, said: b.said });
-      // RR4. The subagent's call on one line: its title and, at the right, only its icon, with no times under it. The
-      // panel's row shows nothing more there until the call has a result.
+      // RR4. The subagent's call on one line.
       small = b.small;
       check(a.row && a.title === RUN.agent.description && (a.end === null || a.end.text === '')
         && !!a.link && near(a.link.right, a.headEnd + 4) && near(a.link.w, 24) && a.link.label === `Open transcript: ${RUN.agent.description}`,

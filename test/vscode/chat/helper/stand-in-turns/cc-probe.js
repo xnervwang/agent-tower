@@ -99,7 +99,6 @@ function interrupted() {
   if (w) w();
 }
 
-/* Sends one message of the model a few words at a time. */
 async function slowAnswer(ctx, text) {
   const msgId = ctx.id('msg');
   const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
