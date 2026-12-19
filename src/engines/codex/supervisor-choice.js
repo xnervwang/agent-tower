@@ -55,7 +55,7 @@ function create(api) {
     delete all[conv.id];
     write(all);
     try {
-      /* A supervisor's choice is this conversation's alone: the conversations started after it do not take it. */
+      /* A supervisor's choice applies to this conversation alone and is not saved for later conversations. */
       if (k.model) await conv.setModel(`codex/${String(k.model).replace(/^codex\//, '')}`, { forNew: false });
       if (k.effort) await conv.setOption('effort', String(k.effort));
       log(`conversation ${conv.id} now uses ${k.model || 'its model'}${k.effort ? ` ${k.effort}` : ''}, as a supervisor chose while no window showed it`);

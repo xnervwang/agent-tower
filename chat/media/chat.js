@@ -4164,7 +4164,7 @@
   /* On a Codex page a thinking row is open while the model thinks, so that its summary is in sight as it streams, as
      Codex's page writes it under your message, and folds again once the model is done, as a finished thought's row is
      drawn. Once the user opens or folds it themselves (a click, Ctrl+O), it stays as they left it. `cxLive` is the state
-     this set it to, null once the user changed it. */
+     liveThought set it to, null once the user changed it. */
   function liveThought(entry, running) {
     const d = entry.el;
     if (!d || d.tagName !== 'DETAILS') return;
@@ -9610,7 +9610,7 @@
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
         const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req, item.subagent) : null;
         if (cxAsk) Object.assign(lines, cxAsk);
-        /* A subagent's request names it in its question, as Codex's does, rather than in a tag after it. */
+        /* A subagent's request names the subagent in its question, as Codex's does, rather than in a tag after it. */
         if (cxAsk && cxAsk.actor) from.hidden = true;
         /* A Claude Code request the panel asks about in words of its own is headed by them ("Allow fetching this URL?",
            "Run outside sandbox?"), and what it is about shows in boxes of its own in place of its summary and input. */
@@ -14277,12 +14277,13 @@
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
-    /* On a Codex page a compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's
-       own page shows that row alone: no working line under it saying the same. */
+    /* A compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's own page
+       shows that row alone: no working line under it saying the same. */
     const compactRow = AGENT === 'Codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
     statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
-    /* Hidden, it keeps its marks until it shows again: the end of this function sets them then. */
+    /* While the compaction row stands in for it, the hidden line keeps its class and words; they are set below once it
+       shows again. */
     if (compactRow) return;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
@@ -17626,7 +17627,7 @@
     const mid = $('middle');
     const midTop = mid ? `${mid.offsetTop}px` : '';
     if (log.style.paddingBottom !== h) { log.style.paddingBottom = h; log.style.scrollPaddingBottom = h; }
-    /* A Codex page's scrollbar ends over the bar, as Codex's ends over its message box (codex-chrome.js trackFoot). */
+    /* A Codex page's scrollbar ends over the bottom bar. */
     if (CH) CH.trackFoot(bottom.offsetHeight);
     for (const e of floatParts) {
       putVar(e, '--float-h', h);

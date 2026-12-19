@@ -4,24 +4,23 @@
 
 'use strict';
 /*
- * What a message the window sends a Codex conversation waits for before Codex has it, which starts a turn: the first
- * moment the work plan hooks would run (codex-work-plan.js beforeTurn). A Codex conversation opens and starts without
- * waiting for anything of the work plan, and nothing asks about its hooks then. Before the message, the window's first
- * pass may still be under way, which after an update installs the new plugin and lists its hooks
+ * What a message the window sends to a Codex conversation waits for before it starts a turn, the
+ * first moment the work plan hooks would run (codex-work-plan.js beforeTurn). A Codex conversation opens and starts
+ * without waiting for anything of the work plan, and nothing asks about its hooks then. Before the message, the
+ * window's first pass may still be under way, which after an update installs the new plugin and lists its hooks
  * (codex-work-plan.js checking()): the message waits for it, so that its turn runs the plugin installed, and then the
- * window's Codex pages ask to trust the hooks waiting for it over their message boxes (codex-trust-ask.js) while the
- * message goes on, Codex running a turn without the hooks it does not trust. What a trust changes is which hooks a
- * turn runs, and a trust given once a conversation is open reaches it from its next turn, after Codex has read
+ * window's Codex pages ask to trust the hooks waiting for trust over their message boxes (codex-trust-ask.js) while the
+ * message goes on, Codex running a turn without the hooks it does not trust. A trust changes which hooks a
+ * turn runs, and a trust given once a conversation is open takes effect from its next turn, after Codex has read
  * config.toml again (codex-config-reload.js): the next message waits for that reading, for at most RELOAD_MS.
  *
  * Only send() and sendNotice() wait. The window calls them by itself, as Implement with Codex sends its first message
  * right after the conversation starts, and a message from the page's own box goes through send() too. The other calls
  * that start a turn (editing a message, Retry, a review) come from clicks on the page, after its first message.
  *
- * While such a message waits for the pass, the page shows a Codex conversation's message only once Codex has it,
- * after its first, so the message would be in nothing on its page: the page says it waits for the plugin to be set up,
- * over its message box (chat/media/codex-composer.js), for as long as the pass runs, and not while only the reading of
- * config.toml is waited for.
+ * While such a message waits for the pass, the page shows a Codex conversation's message only once Codex has it, after
+ * its first. The page says the message waits for the plugin setup, over its message box (chat/media/codex-composer.js),
+ * for as long as the pass runs, and not while only the reading of config.toml is pending.
  *
  *   gateTurns(conv, before, wait)
  *                              wraps conv.send and conv.sendNotice, where present, so that each awaits before() first,
@@ -31,21 +30,21 @@
  *                              { run, settled }: run() starts reload() and keeps its promise; settled() resolves once
  *                              the latest one has settled, or after ms
  *   createTrustWait()          what the pages say while messages wait:
- *     from(plan)               takes whether a pass is still to list the hooks from plan.checking() and
+ *     from(plan)               takes whether a pass has yet to list the hooks from plan.checking() and
  *                              plan.onDidChangeChecking (codex-work-plan.js); returns a disposable
  *     hold(conv)               a message to conv waits from now; returns the function that ends that wait
  *     state(conv)              what the page of conv is told: { checking }, true while a message to conv waits and a
- *                              pass is still to list the hooks
+ *                              pass has yet to list the hooks
  *     page(conv, { post, webview })
  *                              posts WAIT_MESSAGE { checking } to a page of conv each time state(conv) changes, at once
  *                              when it says anything, and again once the page says it has loaded ('codexReady' from
- *                              webview); returns the function that stops. The end of checking() is told a turn of the
+ *                              webview); returns the function that stops. The end of checking() is posted a turn of the
  *                              event loop later, so that a pass that ends by asking to trust the hooks has the page
  *                              go from its line straight to that ask
  */
 const GATED = Object.freeze(['send', 'sendNotice']);
 const RELOAD_MS = 10 * 1000;
-/* What a Codex page hears while its message waits for the window's first pass: { checking }, false once it need not
+/* Sent to a Codex page while its message waits for the window's first pass: { checking }, false once it need not
    say anything. */
 const WAIT_MESSAGE = 'codexTrustWait';
 /* The page's word that it has loaded (chat/media/codex-composer.js). */

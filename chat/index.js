@@ -794,7 +794,7 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
-  /* Its hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
+  /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
      (src/host/codex-trust-ask.js). */
   /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
      plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
@@ -1112,8 +1112,8 @@ function start(context, log, gate, channel, core) {
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onModel: () => chat.showModel(conv.getModel()),
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
-    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a tab, before its
-       first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
+    /* This conversation's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a
+       tab, before the first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m), waiting: () => typeof conv.standsBy === 'function' && conv.standsBy() === true });
     /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
@@ -1348,7 +1348,7 @@ function start(context, log, gate, channel, core) {
        its page. */
     noteRename();
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
-       window's first pass to list the work plan hooks (src/host/codex-turn-gate.js), and asks over its message box to
+       window's first work plan pass (src/host/codex-turn-gate.js), and asks over its message box to
        trust the hooks once a turn is about to run them (src/host/codex-trust-ask.js). */
     if (cxComposer) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));

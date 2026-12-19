@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The model and effort a new Codex conversation starts with, as Codex's composer picks them for a new chat
+ * The model and effort a new Codex conversation starts with, as Codex's composer picks them
  * (openai.chatgpt 26.1215):
  *
  *   the model     the one asked for; else config.toml's; else the default of Codex's list. With a ChatGPT sign-in on

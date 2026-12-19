@@ -65,7 +65,7 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
-/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn): its title bar then has no Session History
+/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn), its title bar has no Session History
    and no New Session (package.json), as Codex's own view has none before a sign-in. */
 const SIGN_IN = 'agentTower.chat.sidebarSignIn';
 /* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: the title bar then drops its
