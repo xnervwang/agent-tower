@@ -83,7 +83,7 @@ test('each of General\'s rows writes its setting, a value it does not take is le
   assert.deepEqual(Object.keys(GENERAL), ['reviewDelivery', 'followUp', 'contextMeter']);
 });
 
-test('Codex pages have their own Show context usage setting: until it has a value they follow the shared setting, and with neither set they are off, as on Codex\'s own page', async () => {
+test('Codex pages have their own Show context usage setting: while it is unset they follow the shared setting, and with neither set the ring is off, as on Codex\'s own page', async () => {
   const fresh = make();
   await fresh.s.onMessage({ type: 'ready' });
   assert.equal(fresh.section('general').data.contextMeter, false, 'neither set: off, as Codex\'s own Show context usage is in a new setup');

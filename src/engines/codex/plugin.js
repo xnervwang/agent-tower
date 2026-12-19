@@ -40,10 +40,10 @@
  * a release. The staged copy carries a digest of the plugin's files and what it was fitted to, Codex copies it into its
  * cache with the rest, and installState() compares that with the digest of the files here and the Python found now.
  *
- * The build of Agent Tower that staged the marketplace is noted beside it (STAGED_BY), and an install by an older build
- * leaves a newer build's copy as it is, as the Claude Code side does, so that windows of two builds do not take turns
- * replacing it. Builds from before this note replace any copy that is not theirs; the window's side
- * (chat/src/host/codex-work-plan.js) holds back from one of those rather than taking turns with it.
+ * The build of Agent Tower that staged the marketplace is recorded next to it (STAGED_BY). As on the Claude Code side,
+ * an install by an older build leaves a newer build's copy in place, so that windows running two builds do not keep
+ * replacing each other's copy. Builds older than this record replace any copy that is not theirs; the window's side
+ * (chat/src/host/codex-work-plan.js) backs off from such a build instead of replacing its copy in turn.
  *
  * Machines sharing the home folder share Codex's copy too, while each has its own Python, or none. So on Linux and
  * macOS the copy names no machine's Python: every hook and the MCP server start hooks/run-python.sh with the script,
@@ -82,8 +82,8 @@ const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 /* In the plugin's own folder, which is what Codex copies into its cache. */
 const DIGEST_FILE = '.agent-tower-digest';
 /* In the staged marketplace's folder: the build that staged it, { version, installed }, as the Claude Code side writes
-   it (chat/src/claude-workplan/index.js STAGED_BY). Not in the plugin's own folder, which Codex copies into its cache
-   and hashes for the trust in its hooks. */
+   it (chat/src/claude-workplan/index.js STAGED_BY). It stays out of the plugin's own folder, since Codex hashes that
+   folder to trust the hooks. */
 const STAGED_BY = '.staged-by.json';
 /* Where the plugin's hooks keep Python's bytecode in the plan directory; the same name as CACHE_DIR in hook_runner.py. */
 const PYCACHE = 'pycache';
@@ -333,8 +333,8 @@ function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, pla
 /* This build of Agent Tower (build-order.js buildOrder). */
 let ownOrder = null;
 const ownBuild = () => ownOrder || (ownOrder = buildOrder(path.join(__dirname, '..', '..', '..')));
-/* The build the marketplace staged in `stage` says staged it (STAGED_BY), or null: nothing is staged there, or a build
-   from before builds noted themselves staged it. */
+/* The build recorded in STAGED_BY for the marketplace in `stage`, or null when nothing is staged there or the copy
+   was staged by a build older than that record. */
 function stagedBy(stage) {
   let v = null;
   try { v = JSON.parse(fs.readFileSync(path.join(stage, STAGED_BY), 'utf8')); } catch (_) { return null; }
@@ -509,7 +509,7 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
  * The copy staged is noted as `build`'s (this build by default). When a newer build than `build` staged the copy in
- * place, nothing is staged or installed, Codex is only told to load the plugin or not when `load` is true or false, and
+ * place, nothing is staged or installed, Codex's load setting is changed only when `load` is a boolean, and
  * the answer is { newer, version, stage, python, loaded, home }, `newer` that build.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
@@ -736,8 +736,8 @@ async function withAppServer({ program, args = ['app-server'], env = process.env
 /*
  * What the plugin is in `home` now, without changing anything: whether Codex holds this copy (installState, against
  * `python` found on `platform` when given, with this machine named `machine`), whether it loads it, whether the token
- * mode unloaded it, the other copies of the plugin Codex loads beside it (otherCopies), and the build the marketplace
- * staged in `stage` says staged it (stagedBy, null when none says so).
+ * mode unloaded it, the other copies of the plugin Codex loads beside it (otherCopies), and the build recorded as
+ * having staged the marketplace in `stage` (stagedBy; null when none is recorded).
  */
 async function status(opts = {}) {
   return (await statusWithConfig(opts)).status;
@@ -767,7 +767,7 @@ async function statusWithConfig({ server, home, source = SOURCE, python, platfor
  * `channel` (the default one when not given) and the CODEX_HOME it runs with. `python` left out is found with
  * findPython; `source` and `stage` left out are this extension's plugin and the Agent Tower folder. ctx.agentTowerHome, for
  * tests, stands for <home>/.agent-tower; ctx.storageDir is where an earlier build may have downloaded a Python;
- * ctx.platform, for tests, stands for this system. o.build, for tests, stands for this build (install).
+ * ctx.platform, for tests, stands for this system. In tests, o.build replaces this build in install().
  *
  * pluginStatus with `python` on Linux and macOS also keeps this machine's Python file while Codex's copy is current
  * (keepRecord): it is marked as rewritten, or written when it is missing or names another Python, and `installed.record`

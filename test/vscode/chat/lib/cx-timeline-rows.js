@@ -83,8 +83,8 @@ const THINK_PAUSE_MS = 4000;
 const LIVE = 'Search the web, then change two files.';
 const LIVE_THINK_MS = 3500;
 const LIVE_SEARCH = 'RFC 4180 CSV format';
-/* The conversation cx-tl-live opens again. The stand-in answers the request for its history SLOW_READ_MS late, as Codex
-   takes a while to read a conversation's history, so its page has its first frames before its rows come. */
+/* The conversation that cx-tl-live opens again. The stand-in answers the request for its history SLOW_READ_MS late,
+   as Codex can be slow to read a conversation's history, so the page draws its first frames before the rows arrive. */
 const SLOW_ID = '01a2c0de-0000-7000-8000-0000000000e7';
 const SLOW_READ_MS = 1500;
 const LIVE_DIFF = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,3 +1,3 @@', ' # demo-project', ' ',
@@ -200,8 +200,8 @@ async function codexPage(t, env, name) {
 /* The numbers of the requests pageSettled() makes, apart from those the page makes itself (codex-chrome.js recentSeq). */
 let settleSeq = 970000;
 /*
- * Waits, up to `ms`, until a Codex page just opened stops changing on its own, and returns what it reached:
- * { script, answered, listed, row }, each true once reached.
+ * Waits up to `ms` for a newly opened Codex page to stop changing by itself, and returns which of
+ * { script, answered, listed, row } it got to, each true if reached.
  *   script    the page's scripts have run (window.ChatPage is chat.js's), so its 'ready' has gone to the extension
  *   answered  the extension has answered a request for Recent models made after that ('cxChromeRecent' with a seq of
  *             its own): it answers 'ready' with the conversation's own view (a reset) when it hears it, and each way
@@ -346,17 +346,17 @@ async function plan(t) {
     'the plan\'s tab, "Import refunds", opens beside the conversation as it asks, the conversation staying in front, with no untitled document', beside);
   const focus = await chat.evaluate(() => ({ has: document.hasFocus(), el: document.activeElement ? document.activeElement.id : '' }));
   check(focus.has, 'and the focus stays in the conversation', focus);
-  /* Yes is the answer picked, as Codex's card starts on its one answer: its row lit, not a filled button, and its
-     number's box filled in the page's green (codex-timeline.css .cx-impl-yes.picked). */
+  /* Yes starts out picked, as Codex's card starts on its only answer: its row is lit rather than drawn as a filled
+     button, and the box with its number is filled with the page's green (codex-timeline.css .cx-impl-yes.picked). */
   const yesMark = await chat.evaluate(styleOf, ['.cx-impl-yes', '::before', ['background-color']]);
   const yesRow = await chat.evaluate(styleOf, ['.cx-impl-yes', null, ['background-color']]);
   const green = await chat.evaluate(paintOf, 'var(--cx-accent-fill)');
   const lit = await chat.evaluate(paintOf, 'var(--vscode-list-hoverBackground)');
   const pickedYes = await chat.evaluate(() => { const y = document.querySelector('.cx-impl-yes'); return !!y && y.classList.contains('picked') && y.getAttribute('aria-pressed') === 'true'; });
   check(pickedYes && !!yesMark && yesMark['background-color'] === green && !!yesRow && yesRow['background-color'] === lit,
-    'Yes, implement this plan is the answer picked: its row lit as a list\'s row, its number\'s box filled in the page\'s green', { pickedYes, yesMark, yesRow, green, lit });
-  /* At the end of the row picked, Up and Down, as Codex's card marks its answer picked: its 12px arrow drawing after
-     the row's words, twice, both faint as Yes is the card's first answer and its last (codex-timeline.css
+    'Yes, implement this plan is picked: its row has the list hover background and its number box is filled with the page\'s green', { pickedYes, yesMark, yesRow, green, lit });
+  /* Codex's card marks the picked answer with Up and Down arrows at the end of its row: Codex's 12px arrow, drawn
+     twice after the row's text, both faint because Yes is both the card's first and its last answer (codex-timeline.css
      .cx-impl-arrows). */
   const arrows = await chat.evaluate(() => {
     const y = document.querySelector('.cx-impl-yes');
@@ -373,15 +373,15 @@ async function plan(t) {
       fromEnd: Math.round(y.getBoundingClientRect().right - a.getBoundingClientRect().right), each };
   });
   check(!!arrows && arrows.shown && arrows.afterWords && arrows.fromEnd <= 12 && arrows.each.length === 2 && arrows.each.every((x) => x.opacity === '0.5' && x.size === '12x12' && x.d === 'M5.64375 1.809375c0.2156' && x.w > 0),
-    'at the end of the row picked, after its words, Up and Down: Codex\'s own 12px arrow, twice and faint, as Codex\'s card marks its answer picked', arrows);
-  /* While Implement this plan? waits it takes the message box's place, as on Codex's own page: the box and its row
-     are out of the page (codex-chrome.css #bottom[data-cx-approval]). */
+    'Up and Down arrows at the end of the picked row, after its text: Codex\'s own 12px arrow, twice and faint', arrows);
+  /* While the "Implement this plan?" card waits, it replaces the message box, as on Codex's own page: the box and the
+     row under it are not rendered (codex-chrome.css #bottom[data-cx-approval]). */
   const boxOut = await until(() => chat.evaluate(() => { const c = document.getElementById('composer'); const bar = document.getElementById('bottom');
     return !!c && c.getClientRects().length === 0 && !!bar && bar.hasAttribute('data-cx-approval') ? true : null; }), 5000);
-  check(!!boxOut, 'while Implement this plan? waits, the message box and its row are out of the page, the card in their place');
-  /* The message box's bottom row stays in the box at half the editor's width, the send button with it, as it comes
-     back once the question is answered: read with the bar's mark taken off for the reading and put back before the
-     next frame is drawn. */
+  check(!!boxOut, 'while the "Implement this plan?" card waits, the message box and the row under it are not rendered and the card is in their place');
+  /* At half the editor's width, the row under the message box, send button included, stays inside the box, as it will
+     be once the question is answered. To measure it, the bar's mark is removed and put back before the next frame is
+     drawn. */
   const fit = await chat.evaluate(() => {
     const box = document.getElementById('composer');
     if (!box) return null;
@@ -400,7 +400,7 @@ async function plan(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; at the foot of the page a card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; then "2" in a small outlined square and "No, and tell Codex what to do differently". The card is in the message box\'s place: under it only the Work locally strip, a bar of its own, and no message box or row of buttons. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", with "Import refunds" as a blue link; its dot on the timeline at the left is blue and ringed, not green. At the foot of the page is a card "Implement this plan?" with the row "1 Yes, implement this plan" picked like an answer on Codex\'s card: the row is a little lighter than the card, its "1" is in a small green-filled square, and two small faint arrows, up and down, sit at the row\'s right end. Then comes "2" in a small outlined square and "No, and tell Codex what to do differently". The card is in the message box\'s place: under it only the Work locally strip, a bar of its own, and no message box or row of buttons. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
   await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);
@@ -1790,16 +1790,16 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: `At the foot of the page, right above Work locally, where the message box is hidden while it waits, is the request "${PERMISSIONS.title}", with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
+    expect: `The request "${PERMISSIONS.title}" is at the foot of the page, in place of the hidden message box and right above Work locally, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
   /* Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js), as Codex's
      panel puts it: nowhere while the request waits, its approval taking the message box's place; in the box after. */
   await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;');
   await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
   const waitsBack = await awayAndBack(t, chat);
   check(waitsBack.left && waitsBack.back && waitsBack.at === 'body', 'from an answer of the request, while it waits: nothing on the page has the focus once the page has it back, as on Codex\'s panel', waitsBack);
-  /* As on Codex's own page, the request takes the message box's place while it waits; the request does not take the
-     focus, and nothing on the page has it once the page is focused again. A click on the log's empty room leaves the
-     focus on the log, as on Codex's panel. */
+  /* As on Codex's own page, the request replaces the message box while it waits. It does not take the focus, and
+     once the page is focused again no element on it has the focus. A click on empty space in the log leaves the focus
+     on the log, as on Codex's panel. */
   const boxOut = await chat.evaluate(() => document.getElementById('input').getClientRects().length === 0);
   await chat.evaluate(() => document.getElementById('input').focus());
   const boxWaits = await awayAndBack(t, chat);
@@ -2152,7 +2152,7 @@ async function live(t) {
     }
     return null;
   }, 30000, 20);
-  if (!check(!!watching, 'a Codex conversation opened again by its id opens in a tab')) { await dropStandIn(call); return; }
+  if (!check(!!watching, 'reopening a Codex conversation by its id opens it in a tab')) { await dropStandIn(call); return; }
   await sleep(5500);
   const frames = await watching.evaluate(() => window.__cxFrames || []).catch(() => []);
   const half = frames.filter((f) => f.body && f.middle && f.rows === 0);
@@ -2278,9 +2278,9 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-/* Step `run`, wrapped so that the window gets its own Codex channel back however the step ends, an early return after
-   a failed check included; outside ownTabsClosed, so that the tabs the step opened on the stand-in are closed first, as
-   the step itself closes them before it gives the channel back. */
+/* Step `run`, wrapped so that the window gets its own Codex channel back however the step ends, including an early
+   return after a failed check. The wrapper sits outside ownTabsClosed, so the tabs the step opened on the stand-in are
+   closed before the channel goes back, in the same order the step itself uses. */
 const standInDropped = (run) => async (t) => {
   try {
     return await run(t);

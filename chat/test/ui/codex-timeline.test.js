@@ -507,7 +507,7 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
 });
 
-test('a turn with nothing else in the log has no figures either, as Codex\'s page draws nothing for it: for example one whose prompt a hook blocked', () => {
+test('a turn with nothing else in the log, such as one whose prompt a hook blocked, has no figures either, as on Codex\'s page', () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const items = [{ kind: 'user', id: 'u1', turn: 't1', text: 'Where is it?' }, { kind: 'text', id: 'x1', turn: 't1', text: 'Here.' },
     { kind: 'figures', id: 'f1', turn: 't1', reason: 'endTurn', text: '9s' }, { kind: 'figures', id: 'f2', turn: 't2', reason: 'endTurn', text: '9s' }];
@@ -901,7 +901,7 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   void posted;
 });
 
-test("in the everyday detail mode, as on Codex's page, a row that does not open is not a button, and back in the default mode it is one again", () => {
+test("in the everyday detail mode a row that does not open is not a button, as on Codex's page; in the default mode it is a button", () => {
   const evs = [{ type: 'userMessage', text: 'Do it.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3),
     { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: notes.txt\n+first\n*** End Patch', path: 'notes.txt' }, at: 4 }, done('p1', 4),
     { type: 'turnEnd', reason: 'done', at: 5 }];
@@ -945,7 +945,7 @@ test("in the everyday detail mode, as on Codex's page, a row that does not open 
     "a button again, open as before, with chat.js's tip until the row is next drawn");
 });
 
-test("a click on a command or in its output opens nothing, as on Codex's own page, while Open in editor under a long output still opens it", () => {
+test("a click on a command or in its output opens nothing, like on Codex's page, but Open in editor under a long output still opens it", () => {
   assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && P\.isShell\(entry\.item\.name\)\)\n/,
     "on a Codex page the command and its output never count as cut, at any length or page width");
   assert.match(PAGE, /entry\.outOpen\.addEventListener\('click', \(e\) => \{\n\s+e\.stopPropagation\(\);\n\s+if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/,

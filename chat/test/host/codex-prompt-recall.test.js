@@ -30,7 +30,7 @@ const WAKE = '[Wake-up set in this conversation: every hour]\nlook again';
 const SUPERVISED = `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`;
 const OLD = 'agentTower.chat.codexPromptHistory';
 
-test('Codex keeps a list of its own for every folder, the latest last: a message sent again moves to the latest place, at most MAX.codex', async () => {
+test('Codex keeps one list of its own across all folders, newest last and at most MAX.codex long; a message sent again moves to the end', async () => {
   const memo = memoOf();
   const r = R.createPromptRecall({ memo, file: '', timers: timersOf() });
   r.record('codex', 'Fix the parser', '/a');
@@ -39,12 +39,12 @@ test('Codex keeps a list of its own for every folder, the latest last: a message
   r.record('codex', '   ', '/a');
   r.record('claude', 'a Claude Code one', '/a');
   r.record('opencode', 'an OpenCode one', '/a');
-  assert.deepEqual(await r.list('codex', '/a'), ['Add a test', 'Fix the parser'], 'every folder; the same words again move to the latest place; a blank one is not kept');
+  assert.deepEqual(await r.list('codex', '/a'), ['Add a test', 'Fix the parser'], 'messages from all folders; a repeat moves to the end; a blank message is not kept');
   assert.deepEqual(await r.list('claude', '/a'), ['a Claude Code one'], 'not the Codex messages');
   assert.deepEqual(await r.list('opencode', '/a'), ['an OpenCode one'], 'not the Codex messages');
   await r.flush();
   assert.equal(R.KEYS.codex, 'agentTower.chat.codexPromptRecall');
-  assert.equal(new Set([R.KEYS.claude, R.KEYS.opencode, R.KEYS.codex, OLD]).size, 4, 'a key of its own, not the one the extension kept before');
+  assert.equal(new Set([R.KEYS.claude, R.KEYS.opencode, R.KEYS.codex, OLD]).size, 4, 'a new key, not the old one');
   assert.deepEqual(memo.m.get(R.KEYS.codex), ['Add a test', 'Fix the parser']);
   assert.equal(R.MAX.codex, 100);
   let many = [];
@@ -53,7 +53,7 @@ test('Codex keeps a list of its own for every folder, the latest last: a message
   assert.equal(R.withEntry('codex', [], 'x'.repeat(25000))[0].length, 20000, 'a long message is cut at 20000 characters, as before');
 });
 
-test("only what the user typed in a Codex conversation is kept: not a wake-up's message, one a supervisor or another conversation sent, or one the extension added", async () => {
+test("only messages the user typed in a Codex conversation are kept; messages from a wake-up, a supervisor, another conversation or the extension itself are not", async () => {
   const memo = memoOf();
   const r = R.createPromptRecall({ memo, file: '', timers: timersOf() });
   for (const ev of [
@@ -67,13 +67,13 @@ test("only what the user typed in a Codex conversation is kept: not a wake-up's 
   assert.deepEqual(await r.list('codex', '/a'), ['typed by hand']);
 });
 
-test('twenty Codex messages sent in a row are written to the global state once, after FLUSH_MS, and this window has them before', async () => {
+test('twenty Codex messages sent in a row reach the global state in one write after FLUSH_MS, and this window can list them before that', async () => {
   const memo = memoOf();
   const timers = timersOf();
   const r = R.createPromptRecall({ memo, file: '', timers });
   for (let n = 1; n <= 20; n++) r.recordEvent('codex', { type: 'userMessage', text: `message ${n}`, at: n }, '/a');
   assert.equal(memo.updates, 0, 'nothing is written as the messages come');
-  assert.equal((await r.list('codex', '/a')).length, 20, 'this window has them before they are written');
+  assert.equal((await r.list('codex', '/a')).length, 20, 'listed in this window before the write');
   assert.deepEqual([timers.set.length, timers.set[0] && timers.set[0].ms], [1, R.FLUSH_MS], 'one timer for them all');
   timers.run();
   await tick();
@@ -81,10 +81,10 @@ test('twenty Codex messages sent in a row are written to the global state once, 
   assert.equal(memo.m.get(R.KEYS.codex).length, 20);
 });
 
-test('the Codex messages the extension kept before are taken into the new list the first time it is read, without the wake-ups\' and supervisors\', and the old key is removed', async () => {
+test('the first read moves the Codex messages stored under the old key into the new list, leaving out wake-ups and supervisors, and removes the old key', async () => {
   const memo = memoOf({ [OLD]: ['old one', WAKE, 'old two', SUPERVISED, 'again', 7], [R.KEYS.codex]: ['again', 'newer'] });
   const r = R.createPromptRecall({ memo, file: '', timers: timersOf() });
-  assert.deepEqual(await r.list('codex', '/a'), ['old one', 'old two', 'again', 'newer'], 'the old ones first; one also in the new list once, at its later place');
+  assert.deepEqual(await r.list('codex', '/a'), ['old one', 'old two', 'again', 'newer'], 'old messages first; a message in both lists appears once, at its place in the new list');
   await tick();
   assert.equal(memo.m.has(OLD), false, 'the old key is removed');
   assert.deepEqual(memo.m.get(R.KEYS.codex), ['old one', 'old two', 'again', 'newer']);
@@ -95,7 +95,7 @@ test('the Codex messages the extension kept before are taken into the new list t
   assert.equal(memo.updates, 2, 'nothing more to take in or write');
   assert.deepEqual(await r.list('claude', '/a'), [], 'not taken into the Claude Code list');
   assert.deepEqual(await r.list('opencode', '/a'), [], 'nor into the OpenCode one');
-  /* A window still running the extension from before keeps writing the old key; that is taken in as well. */
+  /* A window still running the older extension keeps writing the old key; those messages are moved over too. */
   memo.m.set(OLD, ['from a window not reloaded yet']);
   assert.ok((await r.list('codex', '/a')).includes('from a window not reloaded yet'));
   await tick();
@@ -140,7 +140,7 @@ test('the window records each Codex conversation\'s messages in the same list an
   const chrome = src('src', 'host', 'codex-chrome.js');
   assert.match(chrome, /if \(typed\(ev\)\) Promise\.resolve\(\)\.then\(sendPrompts\);/, 'each typed message sends the page the list again');
   assert.match(chrome, /sendTurnExtras\(\);\n\s*sendPrompts\(\);/, 'the page gets the list when it loads');
-  assert.doesNotMatch(chrome + index, /codex-prompt-history|createPromptHistory|codexPrompts/, 'the list the extension kept before is gone');
+  assert.doesNotMatch(chrome + index, /codex-prompt-history|createPromptHistory|codexPrompts/, 'the old list is gone');
   assert.equal(fs.existsSync(path.join(__dirname, '..', '..', 'src', 'host', 'codex-prompt-history.js')), false);
   /* The page: Up in a conversation with no message of its own goes through the list, then its own (as before). */
   const page = src('media', 'chat.js');

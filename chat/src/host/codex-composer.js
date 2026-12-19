@@ -51,9 +51,9 @@
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
- * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. The prompt to reconnect an MCP
- * server whose sign-in expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup
- * src/host/codex-winsandbox.js's.
+ * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. src/host/codex-mcp-reauth.js
+ * handles the prompt to reconnect an MCP server whose sign-in expired, and src/host/codex-winsandbox.js the banner of
+ * Codex's Windows sandbox setup.
  */
 const fs = require('fs');
 const path = require('path');
