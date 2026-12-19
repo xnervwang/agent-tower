@@ -852,30 +852,66 @@ function create(host, opts = {}) {
   const withQuestions = (sourceId, list) => list.map((c) => (c.running && c.lastUserAt > 0
     ? conversations.withPlan(c, planOf(sourceId, c.sessionId).plan) : c));
   /* The list given to a dependent extension that links to conversations (src/host.js): each source's machine-wide list
-     and this window's, each conversation once, with the title colour the user gave it in any project's session list,
-     and `supervises: true` when its source lists 'supervise' in the features read on that pass. Listeners hear of a
-     change only when a conversation comes, goes, or changes its title, folder, colour or `supervises`. */
+     and this window's, then the conversations the other live windows report in their attention files (reportedAway),
+     each conversation once, with the title colour the user gave it in any project's session list, and `supervises: true`
+     when its source lists 'supervise' in the features read on that pass. One taken from another window's report has no
+     `supervises`: whether its agent can supervise is that window's to say (its work plan plugin, src/host/engine-source.js),
+     not what this window's source says. Listeners hear of a change only when a conversation comes, goes, or changes its
+     title, folder, colour or `supervises`. */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
+  /* The lists the last pass gave, and the key of the other windows' reports as that list took them in, so that a change
+     in those reports alone is published at the next attention read (republishEveryone). */
+  let everyoneLists = null, everyoneAway = '';
+  const ownReport = `${windowId}.json`;
+  /* What the other live windows report of the conversations they run or show, whatever project those are in, as this
+     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists
+     only this window's. Each one of a source registered here, under that source's id here. */
+  const reportedAway = () => {
+    let all = [];
+    try { all = needs.all(); } catch (_) { all = []; }
+    const out = [];
+    for (const it of all) {
+      if (![...it.from].some((n) => n !== ownReport)) continue;
+      const entry = registry.entry(it.sourceId);
+      if (!entry) continue;
+      out.push({ entry, c: { sessionId: it.sessionId, title: it.title, steward: it.steward, cwd: it.cwd, lastActiveAt: it.lastActiveAt } });
+    }
+    return out;
+  };
+  const awayKey = (away) => JSON.stringify(away.map(({ entry, c }) => [entry.id, c.sessionId, c.title, c.cwd, c.steward]));
   const publishEveryone = (gathered) => {
+    const away = reportedAway();
+    everyoneLists = gathered;
+    everyoneAway = awayKey(away);
     const out = [], seen = new Set();
     let colors = new Map();
     try { colors = sessionStore.colorsIn(shared(sessionStore.STORE_DIR)); } catch (_) { /* listed without colours */ }
+    const put = (entry, c, label, supervises) => {
+      const key = entry.id + '\n' + c.sessionId;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const color = colors.get(sessionStore.storeKey(entry.id, c.sessionId));
+      out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
+        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
+    };
     for (const { entry, list, all } of gathered) {
       const label = sources.labelOf(entry.source);
       const supervises = sources.supports(entry.source, 'supervise');
-      for (const c of all.concat(list)) {
-        const key = entry.id + '\n' + c.sessionId;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const color = colors.get(sessionStore.storeKey(entry.id, c.sessionId));
-        out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
-          lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
-      }
+      for (const c of all.concat(list)) put(entry, c, label, supervises);
+    }
+    for (const { entry, c } of away) {
+      if (registry.has(entry)) put(entry, c, sources.labelOf(entry.source), false);
     }
     const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true]));
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
+  };
+  /* After an attention read: the list again from the last pass's lists, when what the other windows report has changed
+     since it was made. */
+  const republishEveryone = () => {
+    if (closing || !everyoneLists || !everyone.wanted() || awayKey(reportedAway()) === everyoneAway) return;
+    publishEveryone(everyoneLists.filter((g) => registry.has(g.entry)));
   };
   /* After each list pass: what every source lists. A source's listAllConversations() is asked only while the
      notifications or a dependent extension listening for every conversation want the whole machine; otherwise this
@@ -910,6 +946,7 @@ function create(host, opts = {}) {
   };
   const attentionTick = setInterval(() => {
     try { needs.refresh(); } catch (e) { say('attention: ' + ((e && e.message) || e)); }
+    try { republishEveryone(); } catch (e) { say('conversations: ' + ((e && e.message) || e)); }
     opener.take().catch((e) => say('open: ' + ((e && e.message) || e)));
   }, Number.isFinite(opts.attentionMs) ? opts.attentionMs : 1000);
   keep({ dispose: () => clearInterval(attentionTick) });
