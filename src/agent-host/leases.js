@@ -6,9 +6,11 @@
 /*
  * One conversation is open in one host at a time. Before a host opens one it creates
  * run/<host>/leases/<engine>-<hash of the id>.json exclusively (O_EXCL), holding { engine, id, instanceId, pid, at }.
- * Only one host runs per machine user (host.js holds the single-instance lock), so a lease of another instance is left
- * over from one that stopped without removing it: it is moved aside and removed (files.js removeAside), and taken
- * again. A lease that cannot be read for a moment is one another process is still writing.
+ * One host holds the single-instance lock (host.js); beside it may run only an earlier host that hands its
+ * conversations over to it one by one (handoff.js), whose leases stand until it lets each conversation go: `live(holder)`
+ * says whether a lease's holder is such a host, still running. A lease of any other instance is left over from one
+ * that stopped without removing it: it is moved aside and removed (files.js removeAside), and taken again. A lease
+ * that cannot be read for a moment is one another process is still writing.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,8 +19,8 @@ const { readJson, removeAside } = require('./files');
 
 const ENGINE = /^[a-z][a-z0-9-]{0,31}$/;
 
-/* self: { instanceId, pid }. */
-function createLeases({ dir, self, now = Date.now }) {
+/* self: { instanceId, pid }; live(holder), optional, whether the host of another instance's lease still runs. */
+function createLeases({ dir, self, now = Date.now, live = () => false }) {
   const mine = new Map();
   const fileOf = (engine, id) => {
     if (!ENGINE.test(String(engine)) || !id) throw new Error(`not a conversation: ${String(engine).slice(0, 40)} ${String(id).slice(0, 80)}`);
@@ -42,6 +44,7 @@ function createLeases({ dir, self, now = Date.now }) {
         }
         const h = readJson(file);
         if (ours(h)) { mine.set(file, String(id)); return { ok: true }; }
+        if (h) { let up = false; try { up = live(h) === true; } catch (_) { up = false; } if (up) return { ok: false, holder: h }; }
         if (!h) {
           let age = Infinity;
           try { age = now() - fs.statSync(file).mtimeMs; } catch (_) { continue; }
