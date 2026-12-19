@@ -81,7 +81,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
 }
 
 for (const agent of ['Claude Code', 'OpenCode']) {
-  test(`on ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} page, the last thought of a turn keeps its words when the next turn starts before it has any row`, () => {
+  test(`on ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} page, the last thought of a turn keeps its "Thought for" label when the next turn starts before it has any row`, () => {
     const p = page(agent);
     p.post([{ id: 'r0', kind: 'reasoning', turn: 't0', at: T, text: 'Last thought' }], { status: 'working', turnStartedAt: T - 100 }, T);
     assert.equal(p.label('r0'), 'Thinking…');

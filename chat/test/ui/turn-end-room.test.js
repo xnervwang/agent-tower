@@ -12,7 +12,7 @@
  * where the plain line has them against the rows over it, 10px higher than under any other row, so that a note or a
  * compaction coming and going moves the line's words and those rows together. The line ends where the log's rows end,
  * never reaching into the bar under them. On a Codex page the turn's figures that replace the line take up the same
- * room.
+ * room as the line.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -113,7 +113,7 @@ test("the retry or compaction line under your message keeps its own room", () =>
   assert.ok(![PLAIN, RETRY, COMPACT].some((s) => s.includes('.msg.user')));
 });
 
-test("on a Codex page the turn's figures that replace the line take up the same room", () => {
+test("on a Codex page the turn's figures that replace the line take up the same room as the line", () => {
   assert.deepEqual(css.of(CHAT, CODEX_LINE), { 'min-height': '20px' });
   assert.ok(css.compare(css.specificity(CODEX_LINE), css.specificity(LINE)) > 0);
   const l = lineWith(css.of(CHAT, CODEX_LINE));

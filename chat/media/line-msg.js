@@ -13,13 +13,17 @@
  * group chat's members or a background session) keep their box. The page loads it as window.LineMsg before chat.js;
  * the tests require it.
  *
- * lineOf(item, zh) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that keeps
- * its box; `zh` for a page whose badges are in Chinese. paint(entry, item, { doc, zh, time }) puts that line in front
+ * lineOf(item, zh, mark) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that
+ * keeps its box; `zh` for a page whose badges are in Chinese. With `mark` (a Claude Code page), a scheduled prompt the
+ * program fired without giving its words has a line with `mark` true and what fired it as its label ("Scheduled task
+ * started"), as the Claude Code panel heads the box of such a prompt with those words alone: there is nothing to open.
+ * paint(entry, item, { doc, zh, time, mark }) puts that line in front
  * of the row of user item `item` (`entry.el`, which holds the message's box after it), or takes it off: the row is
  * marked `line-msg` while it has one, `line-open` while the message shows under it; the line is a button that Enter and
  * Space press too, which says whether it is open. Open, the line says who sent it alone: its first words are the
- * message's own, shown whole under it, as the Claude Code panel's row drops its preview while it is open. Returns
- * whether the row has the line.
+ * message's own, shown whole under it, as the Claude Code panel's row drops its preview while it is open. A mark's line
+ * is no button and opens nothing, its row marked `line-mark` and its chevron hidden. Returns whether the row has the
+ * line.
  */
 (function (root, factory) {
   const api = factory();
@@ -31,11 +35,13 @@
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   const WAKE_TIP = Object.freeze({ en: 'Sent by the wake-up this conversation set, not by you', zh: '这条消息由这个对话设下的定时唤醒发出，不是你发的' });
 
-  function lineOf(item, zh = false) {
+  function lineOf(item, zh = false, mark = false) {
     if (!item || item.kind !== 'user') return null;
     if (item.wakeup === true) {
-      return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : WAKE.en, preview: oneLine(item.text),
-        tip: [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ') };
+      const preview = oneLine(item.text);
+      const tip = [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ');
+      if (mark && !preview) return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : oneLine(item.fired) || WAKE.en, preview: '', tip, mark: true };
+      return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : WAKE.en, preview, tip };
     }
     const s = item.sender && typeof item.sender === 'object' ? item.sender : null;
     if (!s || item.supervisor || !FROM_PROGRAM.has(item.origin)) return null;
@@ -56,19 +62,18 @@
   };
   const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 
-  function paint(entry, item, { doc, zh = false, time = '' } = {}) {
-    const line = lineOf(item, zh);
+  function paint(entry, item, { doc, zh = false, time = '', mark = false } = {}) {
+    const line = lineOf(item, zh, mark);
     const row = entry.el;
     if (!line) {
       if (entry.lineHead) { entry.lineHead.remove(); entry.lineHead = null; }
-      row.classList.remove('line-msg', 'line-open');
+      entry.lineMark = false;
+      row.classList.remove('line-msg', 'line-open', 'line-mark');
       delete row.dataset.line;
       return false;
     }
     if (!entry.lineHead) {
       const h = make(doc, 'div', 'line-head');
-      h.setAttribute('role', 'button');
-      h.tabIndex = 0;
       h.icon = make(doc, 'i', 'codicon line-icon');
       h.icon.setAttribute('aria-hidden', 'true');
       h.time = make(doc, 'span', 'time line-time');
@@ -78,16 +83,26 @@
       h.colon = doc.createTextNode('');
       h.preview = make(doc, 'span', 'line-preview');
       h.words.append(h.label, h.colon, h.preview);
-      const chev = make(doc, 'i', 'codicon codicon-chevron-right line-chev');
-      chev.setAttribute('aria-hidden', 'true');
-      h.append(h.icon, h.time, h.words, chev);
-      const toggle = () => { entry.lineOpen = !entry.lineOpen; paintOpen(entry); };
+      h.chev = make(doc, 'i', 'codicon codicon-chevron-right line-chev');
+      h.chev.setAttribute('aria-hidden', 'true');
+      h.append(h.icon, h.time, h.words, h.chev);
+      const toggle = () => { if (entry.lineMark) return; entry.lineOpen = !entry.lineOpen; paintOpen(entry); };
       h.addEventListener('click', toggle);
-      h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      h.addEventListener('keydown', (e) => { if (!entry.lineMark && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } });
       entry.lineHead = h;
     }
     const h = entry.lineHead;
     if (row.firstChild !== h) row.prepend(h);
+    entry.lineMark = line.mark === true;
+    if (entry.lineMark) {
+      entry.lineOpen = false;
+      h.removeAttribute('role');
+      h.tabIndex = -1;
+    } else {
+      h.setAttribute('role', 'button');
+      h.tabIndex = 0;
+    }
+    h.chev.hidden = entry.lineMark;
     h.icon.className = `codicon codicon-${line.icon} line-icon`;
     put(h.time, time);
     h.time.hidden = !time;
@@ -96,6 +111,7 @@
     h.lang = line.kind === 'wake' && zh ? 'zh-CN' : 'en';
     if (h.title !== line.tip) h.title = line.tip;
     row.classList.add('line-msg');
+    row.classList.toggle('line-mark', entry.lineMark);
     row.dataset.line = line.kind;
     paintOpen(entry);
     return true;
@@ -105,7 +121,8 @@
     entry.el.classList.toggle('line-open', open);
     const h = entry.lineHead;
     if (!h) return;
-    h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (entry.lineMark) h.removeAttribute('aria-expanded');
+    else h.setAttribute('aria-expanded', open ? 'true' : 'false');
     const colon = h.preview.textContent && !open ? ': ' : '';
     if (h.colon.textContent !== colon) h.colon.textContent = colon;
     h.preview.hidden = open;

@@ -1564,6 +1564,21 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
+/* The fields of a call's input a subagent's step keeps to name the call by: the short words, numbers and flags at its
+   top (HEAD_FIELDS of them at most, each word HEAD_WORDS long at most), or null for an input with none. */
+const HEAD_FIELDS = 24;
+const HEAD_WORDS = 2000;
+function headFields(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const out = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(input)) {
+    if (n >= HEAD_FIELDS) break;
+    if ((typeof v === 'string' && v.length <= HEAD_WORDS) || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) { out[k] = v; n++; }
+  }
+  return n ? out : null;
+}
+
 /* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
    subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
    not appended to the text of a replayed step. */
@@ -1576,9 +1591,13 @@ function childStep(c, e, replayed = false, engine = '') {
     if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
     else entries.push({ kind, text: clip(e.delta, CHILD_TEXT), ...mark });
   } else if (e.type === 'toolCall') {
-    /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
+    /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. A Claude Code
+       call keeps the short fields of its input too (headFields), which a Claude Code page names it by there, as the
+       panel names it (media/claude-call-head.js). */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input, engine), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
+    const head = engine === 'claude' ? headFields(e.input) : null;
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input, engine), state: 'running', result: '', ...(file ? { path: file } : {}),
+      ...(head ? { head } : {}), ...mark });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
@@ -3467,7 +3486,7 @@ function head(s) {
      turnStart), and the message belongs to that turn (loose): its page is busy from the moment the message comes back,
      as a Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
      update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
-     given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
+     given as a message (Sent as goal) is not such a message: Codex starts the goal's turn by itself or not at all. */
   const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
     ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending && !it.goal) || null : null;
   const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;

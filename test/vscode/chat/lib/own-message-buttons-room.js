@@ -219,7 +219,7 @@ async function run(t) {
             || await chat.evaluate(readButtons, LONG_START).catch(() => null);
           console.log(`  note  ${at}: page ${r && r.width}px, box ${r && JSON.stringify(r.box)}, buttons ${r && JSON.stringify(r.buttons.map((b) => ({ cls: b.cls, rect: b.rect, words: b.words, lines: b.lines, over: b.over })))}`);
           // OB1.
-          if (!check(!!r && want1(r), `${at}: with the pointer on it, your latest message shows ${p.engine === 'codex' ? 'Copy message and Edit message' : 'Fork or rewind'}`, r)) continue;
+          if (!check(!!r && want1(r), `${at}: your latest message, with the pointer on it, shows ${p.engine === 'codex' ? 'Copy message and Edit message' : 'Fork or rewind'}`, r)) continue;
           check(r.words > 0 && r.buttons.every((b) => b.over === 0), `${at}: no button lies over the message's words`, { buttons: r.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r.box });
           // OB2.
           check(r.buttons.every((b) => b.lines <= 1 && b.rect.height <= 26), `${at}: each button's words are on one line, and no button is taller than 26px`, r.buttons.map((b) => ({ cls: b.cls, words: b.words, lines: b.lines, height: b.rect.height })));

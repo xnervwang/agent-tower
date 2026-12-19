@@ -17,8 +17,8 @@
  *
  * A call's part gets the title the panel's new look gives it (partTitle): "<tool> input", "<tool> output" or
  * "<tool> prompt", the tool by the name the panel gives it on a Claude Code page ("Web fetch", "Update todos",
- * "post_message (Slack)") and by its own name on another page. The panel's old look, which Agent Tower does not draw,
- * titles it "<tool> tool output" and labels every tab with a few letters after the title.
+ * "post_message (Slack)") and by its own name on another agent's page. The panel's old look, which Agent Tower does
+ * not draw, titles it "<tool> tool output" and labels every tab with a few letters after the title.
  */
 const { isChatTab } = require('./diff-group');
 

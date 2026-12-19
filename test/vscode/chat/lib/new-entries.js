@@ -13,10 +13,10 @@
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
  *   NE2  the list's + run while the list is hidden, which the host starts itself
  *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), Ctrl+Shift+Esc's
- *        command with no chat tab, Open in Primary Editor, and with no chat tab the editor title bar's and status bar's
- *        Open, Add to Conversation of a file and Insert @-Mention: these three go to the chat page in front, which with
- *        Claude Code or Codex on the bar is the empty Agent Tower Chat view's page for a new conversation of that agent,
- *        and otherwise start a conversation in a tab
+ *        command with no chat tab, Open in Primary Editor, and with no chat tab the editor title bar's Open and the
+ *        status bar's (clicks), Add to Conversation of a file and Insert @-Mention: these four start a conversation in a
+ *        tab, also while the empty Agent Tower Chat view holds a page for a new conversation (with Claude Code or Codex
+ *        on the bar), which stays as it was
  *   NE4  the empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats
  *
  * and a command that names its agent still starts that one. Last, the list's + run right after a reload, with the list
@@ -25,6 +25,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { sideLeftAsFound } = require('./editor-room');
 
 const VIEW = 'agentTower.chat.chat';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
@@ -45,8 +46,7 @@ async function run(t) {
       try {
         const r = await f.evaluate(() => (document.body && (document.body.dataset.agent || document.body.dataset.conversation || document.getElementById('homeInput'))
           ? { agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '', place: document.documentElement.dataset.place || '',
-            home: !!document.getElementById('homeInput'), shown: document.visibilityState,
-            box: `${(document.getElementById('input') || {}).value || ''} ${(document.getElementById('composer') || {}).innerText || ''}` } : null));
+            home: !!document.getElementById('homeInput') } : null));
         if (r) out.push(r);
       } catch (_) { /* detached */ }
     }
@@ -155,45 +155,37 @@ async function run(t) {
   };
   /* The side bar the Agent Tower Chat view is in, once it has been shown. */
   let plusPart = AUX;
-  /* Uses `act`, an entry that goes to the chat page in front and with none starts a conversation in a tab. With Claude
-     Code or Codex on the bar the empty Agent Tower Chat view holds a page for a new conversation of that agent, once it
-     has made it, and that page is the one in front: it is shown, and with `needs` its message box takes those words. */
-  const toFront = async (name, ctx, act, { agent, needs = '' }) => {
+  /* Uses `act`, one of the entries that with no chat tab open start a conversation in a tab: also while the empty Agent
+     Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or Codex on
+     the bar once it has made it. That page stays: the same conversation, still waiting for its first message. */
+  const noStandby = async (name, ctx, act, { agent }) => {
     const standby = agent === 'opencode' ? '' : await until(async () => (await sidebarNow()).standby || null, 15000, 300);
     if (!standby) return tryEntry(name, ctx, act, { agent, where: 'tab' });
     await dismiss();
-    /* The view's side bar closed first, so that the page coming to the front shows as that side bar opening. */
-    const aux = plusPart === AUX;
-    await call(aux ? 'await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;'
-      : 'await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
-    await sleep(500);
+    await clearToasts();
     const beforeTabs = new Set((await tabIds()).map((x) => x.id));
-    let err = '';
-    try { await act(); } catch (e) { err = String((e && e.message) || e).slice(0, 200); }
-    const seen = await until(async () => {
-      const x = (await frames()).find((y) => y.place === 'sidebar' && y.conversation === standby);
-      const open = aux ? await page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, AUX).catch(() => false)
-        : !!x && x.shown === 'visible';
-      return x && open && (!needs || x.box.includes(needs)) ? x : null;
-    }, 15000, 300);
-    const fresh = (await tabIds()).filter((x) => !beforeTabs.has(x.id));
-    check(!!seen && agentOfName(seen.agent) === agent && !fresh.length,
-      `new entries, ${ctx.bar}: ${name} goes to the empty Agent Tower Chat view's page for a new ${NAMES[agent]} conversation, the chat page in front${needs ? ', which takes the file' : ''}`,
-      { entry: name, ...ctx, err, standby, fresh, frames: (await frames()).filter((y) => y.place === 'sidebar') });
-    if (needs && seen) {
-      await until(async () => {
-        for (const f of page.frames()) {
-          try {
-            if (await f.evaluate((id) => document.body.dataset.conversation === id && !!document.getElementById('input'), standby)) {
-              await f.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
-              return true;
-            }
-          } catch (_) { /* not it */ }
-        }
-        return null;
-      }, 5000);
+    let how = '', err = '';
+    try { how = (await act()) || ''; } catch (e) { err = String((e && e.message) || e).slice(0, 200); }
+    const fresh = await until(async () => (await tabIds()).find((x) => !beforeTabs.has(x.id)) || null, 20000, 300);
+    const f = fresh ? await until(async () => (await frames()).find((y) => y.conversation === fresh.id && y.place !== 'sidebar') || null, 15000, 300) : null;
+    const seen = f ? agentOfName(f.agent) : fresh ? agentOfName(fresh.label) : '';
+    const side = await sidebarNow();
+    const kept = (await frames()).some((y) => y.place === 'sidebar' && y.conversation === standby);
+    check(!!fresh && seen === agent && side.standby === standby && kept,
+      `new entries, ${ctx.bar}: ${name} starts ${NAMES[agent]} in a tab, and the empty Agent Tower Chat view keeps its page for a new conversation`,
+      { entry: name, ...ctx, how, err, standby, opened: fresh, agent: seen, sidebarAfter: side, kept, dialogs: await dismiss() });
+    if (fresh) await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', fresh.id).catch(() => {});
+    await sleep(400);
+    return null;
+  };
+  /* A click on `selector` in the window, or `fallback` when it is not on the screen. */
+  const clickOr = async (selector, fallback) => {
+    const el = page.locator(selector).first();
+    if (await el.count().catch(() => 0)) {
+      try { await el.click({ timeout: 8000 }); return 'click'; } catch (_) { /* below */ }
     }
-    for (const id of fresh) await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id.id).catch(() => {});
+    await fallback();
+    return 'command';
   };
   /* The empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats. */
   const emptyView = async (ctx, agent) => {
@@ -266,15 +258,24 @@ async function run(t) {
     await closeAll();
     await tryEntry('Open in Primary Editor', ctx, exec('agentTower.chat.newConversationInPrimaryEditor'), { agent, where: 'tab' });
     await closeAll();
-    await toFront('Open (editor title bar, status bar) with no chat tab', ctx, exec('agentTower.chat.openLastConversation'), { agent });
+    /* The editor title bar's Open, over a file's editor, which hands it the file's resource. */
+    await noStandby("the editor title bar's Open with no chat tab", ctx, async () => {
+      await call('await vscode.window.showTextDocument(vscode.Uri.file(arg)); return true;', file);
+      await sleep(500);
+      return clickOr('.editor-actions .action-label[aria-label="Agent Tower: Open"]',
+        () => call('void vscode.commands.executeCommand("agentTower.chat.openLastConversation", vscode.Uri.file(arg)); return true;', file));
+    }, { agent });
     await closeAll();
-    await toFront('Add to Conversation with no chat tab', ctx, () => call('void vscode.commands.executeCommand("agentTower.chat.addToConversation", vscode.Uri.file(arg)); return true;', file),
-      { agent, needs: 'notes.md' });
+    await noStandby("the status bar's Open with no chat tab", ctx, () => clickOr('[id="xnervwang.agent-tower.agentTower.chat.open"] a, [id="xnervwang.agent-tower.agentTower.chat.open"]',
+      exec('agentTower.chat.openLastConversation')), { agent });
     await closeAll();
-    await toFront('Insert @-Mention with no chat tab', ctx, async () => {
+    await noStandby('Add to Conversation with no chat tab', ctx, () => call('void vscode.commands.executeCommand("agentTower.chat.addToConversation", vscode.Uri.file(arg)); return true;', file),
+      { agent });
+    await closeAll();
+    await noStandby('Insert @-Mention with no chat tab', ctx, async () => {
       await call('await vscode.window.showTextDocument(vscode.Uri.file(arg)); return true;', file);
       await call('void vscode.commands.executeCommand("agentTower.chat.insertAtMention"); return true;');
-    }, { agent, needs: 'notes.md' });
+    }, { agent });
     await closeAll();
     // NE4. The empty Agent Tower Chat view.
     await emptyView(ctx, agent);
@@ -304,4 +305,7 @@ function prepare(dir) {
   return { folder: dir, file };
 }
 
-module.exports = { run, prepare };
+/* The secondary side bar left shown or closed as the step found it (lib/editor-room.js), which reads the window's page
+   and call at the top of `t`. */
+const left = sideLeftAsFound(run);
+module.exports = { run: (t) => left({ ...t, page: t.window.page, call: t.window.call }), prepare };

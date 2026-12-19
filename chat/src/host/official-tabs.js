@@ -38,7 +38,7 @@ const OLD_SEEN = 'officialTabs.oldExtensionsSeen';
 const MARK = 'officialTabs.keptBy';
 /* Workspace state: the conversations whose tabs a move has closed but which it has not opened here yet, [{ session,
    viewColumn, engine, label }]. When a reload cuts a move short while it waits for Claude Code's processes to end, as
-   the reload the notice asks for after uninstalling an extension can, the next start opens them (resume()). */
+   the reload VS Code's notice asks for after uninstalling an extension can, the next start opens them (resume()). */
 const PENDING = 'officialTabs.pending';
 const BUILD_MARK = 2;
 const noticeTime = require('../shared/notice-time');

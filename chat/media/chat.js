@@ -3714,7 +3714,7 @@
   /* Show less under a command's whole output where no other fold of the page draws one, as the Claude Code panel's new
      look has it, and what clicking it does (claude-out-less.js): on every page, so that an output shown whole can be
      folded again. On a Codex page it is also the only Show less of a long output, which that page folds to its first
-     lines over a count. */
+     lines over a count of the lines it leaves out. */
   const OF = window.ClaudeOutLess ? window.ClaudeOutLess : null;
   /* Any other call's file name, a link of its own that Tab reaches (claude-name-link.js). */
   const NL = AGENT !== 'Codex' && window.ClaudeNameLink ? window.ClaudeNameLink : null;
@@ -4661,8 +4661,8 @@
   /* A row's time, or `shown` in its place, then its delay after the turn's message. On a Claude Code or OpenCode page a
      row whose time is the span from its start to its end (`shown`, as 08:41:47→08:42:48 for a call or an answered
      request) has no delay after it (class `spans`): a figure after a span reads as its length, and the Claude Code
-     panel's new look labels a length in words, as in Thought for 12s. A Codex page hides it on an answered request's
-     row (codex-timeline.css .cx-ranged). */
+     panel's new look labels a length in words, as in Thought for 12s. A Codex page hides the delay on an answered
+     request's row (codex-timeline.css .cx-ranged). */
   function stampIn(target, item, shown) {
     put(target, shown || stamp(item.at));
     const spans = !!shown && AGENT !== 'Codex';
@@ -5484,7 +5484,7 @@
     const field = ask.form.querySelector('.q-field');
     return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
   }
-  /* Enter on a Codex question with nothing picked: Codex's card starts with the first answer of each single-choice
+  /* Enter on a Codex question with nothing picked: Codex's own card starts with the first answer of each single-choice
      question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first; false when there
      is none to pick. */
   function cxPickFirst(ask, at) {
@@ -6155,9 +6155,9 @@
      match past its fold (claude-find.js reveal), and the words it went to stay in sight: the log moves by as much as
      opening the message moved them, as far as the message's top stays in sight below the log's scroll padding (the
      pinned message's room); when the words the fold showed are then not all in sight, in the opened box (which scrolls
-     when it is taller than its room) or above the bottom bar, the box and then the log move by the rest, back to where
-     they were. The browser sends the scroll as a scroll event of the fold before it draws the next frame, so a
-     scrolled fold is never drawn. */
+     when it is taller than its room) or above the bottom bar, the box and then the log move by the rest, putting
+     the words back where they were. The browser sends the scroll as a scroll event of the fold before it draws the
+     next frame, so a scrolled fold is never drawn. */
   function openScrolledFold(clip) {
     const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
     const by = clip.scrollTop;
@@ -7497,12 +7497,14 @@
   }
   /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole
-     message shows, never folded under Show more. */
+     message shows, never folded under Show more. On a Claude Code page a scheduled prompt the program fired without
+     giving its words is a line that says what fired it and opens nothing (`mark`), as the Claude Code panel heads such
+     a prompt's box with those words alone. */
   const LM = window.LineMsg || null;
   function paintLineMsg(entry, item) {
     if (!LM) return;
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
-    if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '' })) entry.unfolded = true;
+    if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '', mark: AGENT === 'Claude Code' })) entry.unfolded = true;
   }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
      those words on a line of their own above the prompt (chat.css .msg.user.fired). */
@@ -10734,7 +10736,7 @@
   }
 
   /* A click on an image of a reply shows it over the page, as large as the panel allows; it keeps the data: URL the
-     image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons closes it, and the focus
+     image has, so the page's CSP is unchanged. Esc or a click anywhere but on its buttons closes it, and the focus
      goes back to where it was. On a Claude Code or OpenCode page the view is the Claude Code panel's preview: a box
      over the page, headed by the image's name (P.pictureName, viewerName) with Open in editor, which opens the image in
      an editor tab of its own beside the conversation where it is a data: URL the panel opens (P.opensAsPicture), and
@@ -11249,11 +11251,14 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute.
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. A Claude Code page lists
+       only the messages you typed (`own`): none a supervisor passed on, another conversation, a subagent or a
+       background session sent, and no scheduled prompt.
        A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
-      AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
-    const users = rows.filter((r) => r.kind === 'user').length;
+      AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : AGENT === 'Claude Code' ? { own: true } : undefined);
+    /* The rail's buttons step through every message in the log, those the list leaves out too. */
+    const users = entries.filter((e) => e.item && e.item.kind === 'user' && e.item.hidden !== true).length;
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
@@ -11451,7 +11456,7 @@
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
-  /* The pin's closed height for the last message it showed. An opened pin keeps it for P.pinHasRoom(), since opening
+  /* The pin's closed height for the last message it showed. An opened pin keeps it for P.pinHasRoom(), so that opening
      the pin does not take its message away. */
   let pinClosed = { id: '', h: 0 };
   const PIN_TURN_ROOM = 24;
@@ -11541,8 +11546,8 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
-    /* Where the log has no room for it the message is not pinned, unless the pointer or the keyboard's focus is on the
-       pin: then the pin stays, as the Claude Code panel's does, and the log keeps no room clear of it at the top. */
+    /* Where the log has no room for it the message is not pinned, and the log keeps no room clear of it at the top,
+       unless the pointer or the keyboard's focus is on the pin: then the pin stays, as the Claude Code panel's does. */
     const open = pinEl.classList.contains('open');
     const closed = open && pinClosed.id === e.item.id ? pinClosed.h : pinEl.getBoundingClientRect().height;
     if (!open) pinClosed = { id: e.item.id, h: closed };
@@ -12551,6 +12556,20 @@
   /* A Claude Code or OpenCode conversation's pill, subagent rows and subagent details as the Claude Code panel's new
      look draws them (claude-map-look.js). */
   const ML = AGENT !== 'Codex' ? window.ClaudeMapLook || null : null;
+  /* How a Claude Code page names a subagent's call in its details, as the panel names the call's row (claude-call-head.js),
+     with what that needs of the page: the names its rows give tools, the conversation's folder and the heads of the
+     calls of MCP tools, notebooks and reads. */
+  const CALLHEAD = AGENT === 'Claude Code' && TN && window.ClaudeCallHead ? window.ClaudeCallHead : null;
+  const callHeadOf = CALLHEAD ? {
+    name: (tool, step) => TN.stepName(tool, null, step),
+    relative: (p) => inFolder(p),
+    cwd: (p) => inFolder(`${String(p).replace(/[\\/]+$/, '')}/`) === '',
+    parts: (p) => P.pathParts(p),
+    mcpHead: (n, input) => O.mcpHead(n, input),
+    notebookHead: (input) => (NBR ? NBR.head(input) : null),
+    readWords: (item) => (RL ? RL.headWords(item) : ''),
+    known: (tool) => TN.TOOLS.includes(tool) || TN.toolName(tool) !== tool || TN.OWN_ROWS.has(tool) || Object.prototype.hasOwnProperty.call(TN.CALLED, tool),
+  } : null;
   /* The keys of the background tasks whose Stop failed, which their details say until the entry is gone or Stop is
      clicked again; the keys of those whose Output is shut; and whether the output shown was scrolled to its end. */
   const stopFailed = new Set();
@@ -12959,6 +12978,25 @@
           const end = ML.callEnd(t, !e.ended);
           li.dataset.end = end;
           const words = el('span', 'map-tool-words');
+          /* On a Claude Code page a call is named as the panel's details name it (CALLHEAD.head): a file's name as a link
+             that opens it, what follows the name, and its folder in grey; or the call's words. */
+          const h = CALLHEAD ? CALLHEAD.head(t, callHeadOf) : null;
+          if (h) {
+            words.append(el('span', 'map-tool-name', h.name));
+            if (h.file) {
+              const link = el('a', 'map-tool-sum map-tool-file', h.label);
+              link.href = '#';
+              link.dataset.path = h.file;
+              link.title = h.file;
+              words.append(' ', link);
+              if (h.after) words.append(el('span', 'map-tool-after', h.after));
+              if (h.dir) words.append(' ', el('span', 'map-tool-dir', h.dir));
+            } else if (h.words) words.append(' ', el('span', 'map-tool-sum', h.words));
+            li.append(el('span', 'map-tool-dot'), words);
+            if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
+            list.append(li);
+            continue;
+          }
           words.append(el('span', 'map-tool-name', ML.callName(t.name)));
           /* A Read shows its file's name as a link that opens it, as the panel's does. */
           if (t.name === 'Read' && t.path) {
@@ -15600,8 +15638,8 @@
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     /* A Codex page's box shows the placeholder Codex's composer shows (codex-chrome.js placeholderOf), while a turn works
        too: plan mode's in plan mode; a follow-up's once the conversation has begun (as a page that opens on messages has
-       before they are drawn), with how to tag a background agent while they show; else a new conversation's, which in
-       the sidebar is Codex's home page's. */
+       before they are drawn), with how to tag a background agent while those agents show; else a new conversation's,
+       which in the sidebar is Codex's home page's. */
     if (CH) {
       input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 || welcomeHeld,
         home: document.documentElement.dataset.place === 'sidebar' });
@@ -17252,8 +17290,18 @@
   const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
     && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
   const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
+  /* On a Codex page the keyboard on the button at the end of the row under the box (Send, Queue or Steer), where a click
+     on it puts it, goes to the message box as the button sends, as Codex's own page keeps it in its box: the button
+     hides once its message has gone (paintSend), which would leave the focus on nothing. Pressed from the keyboard it
+     does the same. Words selected in the log stay selected, as the stop button leaves them, and the keyboard elsewhere
+     stays where it is. It moves before the message goes, so that a dialog the message brings (send-blocked.js) takes it
+     from the box and gives it back there. */
+  function keepBoxFocus(e) {
+    if (AGENT === 'Codex' && e.submitter === sendBtn && document.activeElement === sendBtn && canFocus(input) && !selectedInLog()) input.focus();
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    keepBoxFocus(e);
     submit();
   });
   /*

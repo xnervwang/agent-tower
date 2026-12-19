@@ -30,7 +30,18 @@ test('the editor title bar\'s button is Open, out of the Command Palette, and Ne
 });
 
 test('Open brings the chat tab used last back, else a restored tab, else starts a conversation', () => {
-  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.openLastConversation`, async \(arg\) => \{\n(?:.*\n){1,7}?\s*const chat = frontChat\(\);\n\s*if \(chat\) \{ chat\.panel\.reveal\(chat\.panel\.viewColumn, false\); return true; \}\n\s*const tab = vscode\.window\.tabGroups\.all\.flatMap\(\(g\) => g\.tabs\)\.find\(\(t\) => ap\.isChatTab\(t\)\);\n\s*if \(tab\) \{ await vscode\.commands\.executeCommand\('vscode\.openWith', tab\.input\.uri, ap\.VIEW_TYPE, \{ preview: false, viewColumn: tab\.group\.viewColumn \}\); return true; \}\n\s*return newConversation\(\);/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.openLastConversation`, async \(arg\) => \{\n(?:.*\n){1,7}?\s*const chat = usedChat\(\);\n\s*if \(chat\) \{ chat\.panel\.reveal\(chat\.panel\.viewColumn, false\); return true; \}\n\s*const tab = vscode\.window\.tabGroups\.all\.flatMap\(\(g\) => g\.tabs\)\.find\(\(t\) => ap\.isChatTab\(t\)\);\n\s*if \(tab\) \{ await vscode\.commands\.executeCommand\('vscode\.openWith', tab\.input\.uri, ap\.VIEW_TYPE, \{ preview: false, viewColumn: tab\.group\.viewColumn \}\); return true; \}\n\s*return newConversation\(\);/);
+});
+
+test('with no chat tab open, the chat page Open and the commands that add to a conversation go to is not the empty sidebar\'s page for a new conversation', () => {
+  const at = INDEX.indexOf('const usedChat = () => {');
+  const body = INDEX.slice(at, INDEX.indexOf('\n  };', at));
+  assert.ok(at > 0, 'usedChat is there');
+  assert.match(body, /const c = frontChat\(\);\n\s*if \(!c \|\| !c\.conversation \|\| !sidebar\.isSidebar\(c\.panel\)\) return c;/, 'a page that is not the sidebar\'s is the one used');
+  assert.match(body, /standby = sidebar\.standbyOne\(\);/);
+  assert.match(body, /if \(!standby \|\| c\.conversation\.id !== standby\) return c;\n\s*return vscode\.window\.tabGroups\.all\.flatMap\(\(g\) => g\.tabs\)\.some\(\(t\) => ap\.isChatTab\(t\)\) \? c : null;/,
+    'the sidebar\'s page for a new conversation counts only while a chat tab is open; with none, a conversation starts in a tab');
+  assert.match(INDEX, /async function toFrontChat\(fn, pick = usedChat\) \{\n\s*let chat = pick\(\);/, 'the commands that add a file or a reference use it');
 });
 
 test('the status bar has Agent Tower at its right, which runs Open, shown once the workspace is trusted', () => {

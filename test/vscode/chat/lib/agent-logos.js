@@ -805,8 +805,8 @@ async function run(t) {
         if (th === LOOK_THEMES[0]) {
           /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
              OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             off, on the first two its glyph at 0.6 opacity and the button itself, with its focus ring, at full opacity
-             like the About button beside it. */
+             off, on those two pages its glyph at 0.6 opacity and the button itself, with its focus ring, at full
+             opacity like the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
           if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s context ring shows no usage', foot);
           else {

@@ -1046,9 +1046,14 @@ function start(context, log, gate, channel, core) {
     folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) });
   subs.push(ideContext);
   /* Claude Code's trust in a conversation's folder, offered when a command stopped for want of it. The conversation is
-     told once it is trusted, after its turn when one runs. */
-  const claudeTrust = require('./src/host/claude-trust').createClaudeTrust({
+     told once it is trusted, after its turn when one runs. The trust is read and written in the Claude Code config of
+     the environment the conversation's program runs in: the window's with its channel's variables on top, over those
+     set in Claude Code's own extension, as the engine starts it (engineContext). */
+  const claudeTrustChannels = overOfficialEnv(vscode, createChannels({ vscode, section: brand.prefix, engine: { id: 'claude', label: 'Claude Code' } }));
+  const { createClaudeTrust, conversationEnv } = require('./src/host/claude-trust');
+  const claudeTrust = createClaudeTrust({
     vscode, log, send: (id, text) => deliverHere(id, text),
+    env: (conv) => conversationEnv(conv, claudeTrustChannels.channels, process.env),
     idle: (id) => { const s = manager.snapshot(id); return !s || s.activity !== 'working'; },
     onIdle: (id, fn) => {
       const d = manager.onDidChange((e) => { if (e && e.sessionId === id && manager.snapshot(id) && manager.snapshot(id).activity !== 'working') { d.dispose(); fn(); } });
@@ -1497,9 +1502,21 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  /* The chat page Open (the editor title bar's button and the status bar's item) and the commands that add a file or a
+     reference to a conversation go to: frontChat(), except that with no chat tab open the page the empty Agent Tower Chat
+     view holds for a new conversation nothing was sent from does not count, so that they start a conversation in a tab,
+     of the agent the New bar shows. That page is in front whenever the view is on the screen. */
+  const usedChat = () => {
+    const c = frontChat();
+    if (!c || !c.conversation || !sidebar.isSidebar(c.panel)) return c;
+    let standby = '';
+    try { standby = sidebar.standbyOne(); } catch (_) { standby = ''; }
+    if (!standby || c.conversation.id !== standby) return c;
+    return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => ap.isChatTab(t)) ? c : null;
+  };
   let addsToCodex = null;
   function noteAddTarget() {
-    const c = frontChat();
+    const c = usedChat();
     const on = !!(c && c.conversation && c.conversation.engine === 'codex');
     if (on === addsToCodex) return;
     addsToCodex = on;
@@ -1530,10 +1547,10 @@ function start(context, log, gate, channel, core) {
     subs.push(openItem);
     if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(paintOpenItem));
   }
-  /* Runs `fn` on the chat tab in front after bringing it forward and focusing it, or on a new conversation's tab when no
-     chat tab is open. */
-  async function toFrontChat(fn) {
-    let chat = frontChat();
+  /* Runs `fn` on the chat page `pick` gives, usedChat by default, after bringing it forward and focusing it, or on a new
+     conversation's tab when it gives none. */
+  async function toFrontChat(fn, pick = usedChat) {
+    let chat = pick();
     if (!chat) {
       const id = await newConversationId({ waits: true });
       if (!id) return false;
@@ -2243,7 +2260,7 @@ function start(context, log, gate, channel, core) {
    * the old one closes, and only while it is in front and the conversation idle. The draft in its box goes along; the
    * conversation stays open throughout. The new tab has a new page, which keeps neither the old one's scroll position
    * nor the blocks opened in it. From 1.106 VS Code shows the title a panel gives on its tab, so a tab with a page is
-   * never opened again under its title there: done for a tab shown after a reload, it builds the page a second time and
+   * never opened again under its title there: doing that for a tab shown after a reload builds the page a second time and
    * shows two tabs of the conversation side by side for a moment, where the Claude Code panel builds its page once. VS
    * Code does not give a restored custom editor the title its page last gave it, so a tab it restores is put under a
    * resource that carries its title before its page is made: the one it resolves as the window opens by
@@ -2251,10 +2268,10 @@ function start(context, log, gate, channel, core) {
    * it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
-  /* The same for the ask for a token mode that a page's first message puts up (src/host/token-ask.js), which would sit
+  /* The same for the ask for a token mode that the window's first message puts up (src/host/token-ask.js), which would sit
      over the message box in every picture after the first message of a window (api.test.tokenAsk). */
   let tokenAskOn = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
-  /* A message from the sidebar's home page that is not empty puts the ask up, as a chat page's message does. */
+  /* A non-empty message from the sidebar's home page puts the ask up, as a chat page's message does. */
   const raiseTokenAsk = (text) => {
     if (typeof text !== 'string' || !text.trim() || !tokenAskOn || !core || !core.tokenAsk) return;
     try { core.tokenAsk.raise(); } catch (_) { /* the core says what failed */ }
@@ -2602,7 +2619,7 @@ function start(context, log, gate, channel, core) {
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
     /* A Claude Code conversation no message was sent in has no transcript and no record in Agent Tower's list. A Codex
-       tab that names its conversation has one: Codex's page starts the thread with the first message. */
+       tab that names its conversation has a record: Codex's page starts the thread with the first message. */
     const hasRecord = (engine, id) => engine !== 'claude' || !!backend.engineOf(id) || !!claudeSessions.transcriptOf(id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
       chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState,
@@ -3181,7 +3198,7 @@ function start(context, log, gate, channel, core) {
         if (idle) { idle.panel.reveal(idle.panel.viewColumn, false); return true; }
         return newConversation();
       }
-      const chat = frontChat();
+      const chat = usedChat();
       if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
       const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
       if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
@@ -3432,7 +3449,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.focusInput`, (from) => {
       const ed = from === 'editor' ? vscode.window.activeTextEditor : null;
       const ref = ed && ed.document && ed.document.uri.scheme === 'file' && ed.selection && !ed.selection.isEmpty ? refOf(ed.document.uri.fsPath, ed) : null;
-      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); });
+      /* The page in front, also the empty sidebar's page for a new conversation, which may hold words typed in it. */
+      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); }, frontChat);
     }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
@@ -3570,7 +3588,7 @@ function start(context, log, gate, channel, core) {
         .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
       /* A warning, as Claude Code's; a Claude Code conversation in front (or none yet, which opens one) is named. */
       if (open.length) {
-        const front = frontChat();
+        const front = usedChat();
         const engine = front && front.conversation ? front.conversation.engine : '';
         warn(`Finish or close the open merge editor first. Choose Don't Save to keep the conflict markers that ${!engine || engine === 'claude' ? 'Claude' : 'the agent'} needs.`);
         return false;

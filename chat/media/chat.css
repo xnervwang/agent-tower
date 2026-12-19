@@ -9082,6 +9082,11 @@ body.cx-tl #log details.aside.cx-hook > .aside-text > .aside-fold {
   cursor: pointer;
   border-radius: 4px;
 }
+/* A scheduled prompt the program fired without giving its words (line-msg.js `mark`): a line that says what fired it
+   and opens nothing. */
+#log .msg.user.line-msg.line-mark > .line-head {
+  cursor: default;
+}
 #log .msg.user.line-msg > .line-head:focus-visible {
   outline: 1px solid var(--at-focus-outline, var(--vscode-focusBorder));
   outline-offset: 1px;
@@ -9836,8 +9841,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after {
 /* Your pinned message's time at the start of its first line, the words wrapping under it; chat.js puts it in the
    words' data-time. The time is a box of its own, as your message's time is in the log (.msg.user .meta), so that
    where it and the first word do not fit on one line the first word moves whole to the next line. Without the box that
-   word would be cut after a letter or two. With no time there is no box, which would leave the first line empty above
-   a word too long for it. */
+   word would be cut after a letter or two. With no time there is no box: an empty one would leave the first line
+   empty above a word too long for it. */
 body #pinned:not(.peer) > .time {
   display: none;
 }

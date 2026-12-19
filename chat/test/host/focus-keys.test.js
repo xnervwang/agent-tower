@@ -68,5 +68,6 @@ test('Cmd+Shift+Esc opens a new conversation tab from anywhere, the terminal too
 });
 
 test("from an editor with lines selected, Cmd+Esc puts them in the message box as an @ reference before it focuses the box", () => {
-  assert.match(INDEX, /vscode\.commands\.registerCommand\(`\$\{brand\.prefix\}\.focusInput`, \(from\) => \{\n\s*const ed = from === 'editor' \? vscode\.window\.activeTextEditor : null;\n\s*const ref = ed && ed\.document && ed\.document\.uri\.scheme === 'file' && ed\.selection && !ed\.selection\.isEmpty \? refOf\(ed\.document\.uri\.fsPath, ed\) : null;\n\s*return toFrontChat\(\(c\) => \{ if \(ref\) c\.compose\(\{ refs: \[ref\] \}\); c\.focusInput\(\); \}\);/);
+  assert.match(INDEX, /vscode\.commands\.registerCommand\(`\$\{brand\.prefix\}\.focusInput`, \(from\) => \{\n\s*const ed = from === 'editor' \? vscode\.window\.activeTextEditor : null;\n\s*const ref = ed && ed\.document && ed\.document\.uri\.scheme === 'file' && ed\.selection && !ed\.selection\.isEmpty \? refOf\(ed\.document\.uri\.fsPath, ed\) : null;\n(?:\s*\/\*.*\*\/\n)?\s*return toFrontChat\(\(c\) => \{ if \(ref\) c\.compose\(\{ refs: \[ref\] \}\); c\.focusInput\(\); \}, frontChat\);/,
+    'to the page in front, also the empty sidebar\'s page for a new conversation, which may hold words typed in it');
 });

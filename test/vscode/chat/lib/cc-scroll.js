@@ -7,13 +7,13 @@
  * Where a Claude Code conversation's log is scrolled to, on Claude Code's own panel and on Agent Tower's Claude Code
  * page, for the comparisons of lib/cc-compare.js and lib/cc-probe.js. The log is moved by its own scroll position
  * alone: scrollIntoView() would scroll every box the words sit in as well, such as a folded message's box on Agent
- * Tower's page, which then shows the middle of the message with its first line cut off, a state the user's own
+ * Tower's page; the box then shows the middle of the message with its first line cut off, a state the user's own
  * scrolling never leaves.
  *
  *   toText(t, frame, words, { start })  scrolls the log until its own text holds `words` (wheeled up and then down,
  *                                       for a page that draws only some of its rows), then puts that text in the
  *                                       middle of the log by the log's scroll position, again until it is in view
- *                                       (a page that draws older rows as the log nears its top pushes it down); with
+ *                                       (a page that draws older rows as the log nears its top pushes the text down); with
  *                                       `start`, puts the log at its start once the text is drawn. Resolves to whether
  *                                       the text was found.
  *   toRest(frame, at)                   scrolls the log to its end ('end') or its start ('start'), again until it

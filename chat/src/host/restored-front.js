@@ -16,7 +16,7 @@
  * resolve, a tab in front of its group or one shown before it was renamed: rather than make its page there, a tab of
  * the same conversation whose resource carries the title opens in the same group and place, with the restored tab's
  * pinned, preview and sticky state, in front of its group and with the focus left where it was, and the old tab closes;
- * only the new one ever gets a page. What the restored tab's saved state held for its conversation, read from it first
+ * only the new one gets a chat page. What the restored tab's saved state held for its conversation, read from it first
  * by a stub page, not the chat page, goes to the new tab's page. Both tabs are in the group from the moment the new one
  * opens until the old one closes, the old one under the name its resource carries and the new one under the title; how
  * long is logged. From then on the tab's resource carries the title, and the next reload shows it from the first frame.

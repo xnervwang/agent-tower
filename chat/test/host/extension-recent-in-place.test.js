@@ -111,7 +111,7 @@ async function earlier(t, word) {
 }
 const hasMessage = (panel, word) => panel.webview.posted.some((m) => m && m.type === 'reset' && (m.items || []).some((i) => i.kind === 'user' && String(i.text || '').includes(word)));
 
-test('from VS Code 1.106 a conversation picked in a new conversation\'s Recent sessions opens in that tab', async () => {
+test('from VS Code 1.106 a conversation picked in a new conversation\'s Recent sessions opens in the new conversation\'s tab', async () => {
   const t = await setUp();
   vscode.version = '1.150.0';
   const old = await earlier(t, 'alpha');

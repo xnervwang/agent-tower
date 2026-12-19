@@ -79,7 +79,7 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   eq(got, [want], 'the other conversation takes it as its next message, after the line that names the sender');
   eq(line.isMessage(got[0] || ''), true, 'which reads as a message from another conversation');
   eq([convB.lastUserAt > 0, userAtB()], [true, 0],
-    "the host's list does not count another conversation's message as the user writing in it");
+    "the host's list does not count another conversation's message as the user writing in the conversation that received it");
   /* state.json says whose turn each last was, so that a window does not tell the user of a reply to that message. */
   const rowOf = (id) => { try { const dir = fs.readdirSync(d.instances).map((n) => path.join(d.instances, n, 'state.json')).find((f) => fs.existsSync(f)); return JSON.parse(fs.readFileSync(dir, 'utf8')).conversations[`opencode:${id}`] || null; } catch (_) { return null; } };
   const rowB = await until(() => { const r = rowOf(B); return r && r.lastTurnByUser === false ? r : null; });

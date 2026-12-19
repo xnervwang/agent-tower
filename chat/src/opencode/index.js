@@ -153,7 +153,7 @@ function fileBlocks(files, embedded) {
       const inline = `[${f.path}${from ? `:${from}` : ''}]\n${f.text}`;
       if (embedded) prompt.push({ type: 'resource', resource: { uri: from ? `${uri}#L${from}${to > from ? `-L${to}` : ''}` : uri, mimeType: f.mimeType || 'text/plain', text: f.text } });
       else prompt.push({ type: 'text', text: inline });
-      /* The text sent for the selection, which its card's Show the text that was sent opens. */
+      /* The text sent for the selection, which its card's eye button (Show the text that was sent) opens. */
       shown.push({ kind: 'selection', name: label, path: f.path, text: embedded ? f.text : inline });
     } else {
       const mime = f.mimeType || MIME[path.extname(f.path).slice(1).toLowerCase()];

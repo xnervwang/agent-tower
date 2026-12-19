@@ -8,7 +8,8 @@
  * the button named Send, Queue or Steer while a turn runs, Resume after a turn that was interrupted or failed in a way
  * Codex retries, and Persistent mode's Sleeping with the time slept and the effort the turn started with. And which of
  * the stop and send buttons the row under the box shows (media/chat.js paintSend): while a turn runs, the stop button
- * with the box empty and the send button alone, no stop button beside it, once words or files are in the box.
+ * with the box empty and the send button alone, no stop button beside it, once words or files are in the box. And that
+ * a click on the send button (Send, Queue or Steer) leaves the keyboard in the message box (keepBoxFocus).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -264,4 +265,28 @@ test('while a Codex turn runs, words or files in the box put the send button in 
     make(agent, () => true, { value: 'words' }, () => false, stop, send, { queue: false }, {}, () => {})();
     assert.deepEqual([!stop.hidden, !send.hidden], [both, true], agent);
   }
+});
+
+test('on a Codex page a click on Send, Queue or Steer leaves the keyboard in the message box, as on Codex\'s own page', () => {
+  const make = new Function('AGENT', 'sendBtn', 'input', 'canFocus', 'selectedInLog', 'document', `${pageFn('keepBoxFocus')}\nreturn keepBoxFocus;`);
+  const sendBtn = { id: 'send' };
+  const log = { id: 'log' };
+  /* How many times the box was given the focus, the message sent by `submitter` with the keyboard on `on` (the button,
+     as a click on it puts it there). */
+  const run = (agent, submitter, o = {}) => {
+    const input = { focused: 0, focus() { this.focused++; } };
+    make(agent, sendBtn, input, (x) => x === input && o.shown !== false, () => o.selected === true, { activeElement: 'on' in o ? o.on : sendBtn })({ submitter });
+    return input.focused;
+  };
+  assert.equal(run('Codex', sendBtn), 1, 'sent with the button: the keyboard goes to the box, where the button that hides would leave it on nothing');
+  assert.equal(run('Codex', null), 0, 'sent with no button (Enter in the box sends without the form)');
+  assert.equal(run('Codex', { id: 'other' }), 0, 'sent by another button');
+  assert.equal(run('Codex', sendBtn, { on: log }), 0, 'the keyboard on the log, the button clicked by a script: it stays on the log');
+  assert.equal(run('Codex', sendBtn, { selected: true }), 0, 'words selected in the log stay selected');
+  assert.equal(run('Codex', sendBtn, { shown: false }), 0, 'the box not shown');
+  for (const agent of ['Claude Code', 'OpenCode']) assert.equal(run(agent, sendBtn), 0, `${agent}: as it was`);
+  /* Before the message goes, so that a dialog it brings takes the focus from the box. */
+  const at = PAGE.indexOf("\n  form.addEventListener('submit', (e) => {");
+  assert.ok(at > 0, 'the page sends from its form');
+  assert.match(PAGE.slice(at, PAGE.indexOf('\n  });', at)), /e\.preventDefault\(\);\n\s+keepBoxFocus\(e\);\n\s+submit\(\);$/);
 });

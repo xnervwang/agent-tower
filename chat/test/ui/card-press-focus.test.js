@@ -80,7 +80,7 @@ test('a press on the card leaves the focus where it was, except on its controls,
   assert.equal(P.pressKeepsFocus(p.title, p.card), true, 'its title');
   assert.equal(P.pressKeepsFocus(p.card, p.card), true, 'the card itself, including the space around its parts');
   assert.equal(P.pressKeepsFocus(p.allow, p.card), false, 'an answer takes the press');
-  assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'so does a press inside an answer');
+  assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'a press inside an answer is taken by the answer too');
   assert.equal(P.pressKeepsFocus(p.key, p.card), false, 'the label row of the box for other words passes the focus to the box');
   assert.equal(P.pressKeepsFocus(p.box, p.card), false, 'the box for other words');
   assert.equal(P.pressKeepsFocus(p.command, p.card), false, 'a command box the user can change');
@@ -177,7 +177,7 @@ test('both kinds of request card are wired, and keep their tabindex of -1 for th
   assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);\n\s*entry\.el\.tabIndex = -1;\n\s*keepFocusOnPress\(entry\);/, 'an approval\'s');
 });
 
-test('with the focus in the message box, Esc stops the running turn and Enter in an empty box answers the request; with the focus on an answer, Esc declines it', () => {
+test('with the focus in the message box, Esc stops the running turn and Enter in an empty box answers the request; with the focus on an answer, Esc declines the request', () => {
   /* The page's Esc with a request waiting while the turn runs: stop it, unless escapeStops is off. */
   assert.equal(C.escapeAction({ status: 'waiting', stops: true, request: true }), 'abort', 'from the box: the turn stops');
   assert.equal(C.escapeAction({ status: 'waiting', stops: false, request: true }), 'deny', 'escapeStops off: the request is declined');

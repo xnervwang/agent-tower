@@ -6,7 +6,7 @@
 /*
  * The rows a turn adds to a Claude Code page and to an OpenCode page, for test/vscode/chat/run.js:
  *   LR1  Claude Code, on the stand-in claude program (helper/stand-in-turns/live-rows.js): a command whose result came
- *        later has a time line of its start and its end, "HH:MM:SS→HH:MM:SS", with no seconds after it, and so has the
+ *        later has a time line of its start and its end, "HH:MM:SS→HH:MM:SS", with no "Ns" after it, and so has the
  *        row of the question the step declines; any figures they have follow after a "·". Then the
  *        program begins a turn of its own whose thinking comes with the turn's start, in one update: its row says
  *        "Thinking…" on every read while the model thinks, folded as the Claude Code panel's new look keeps a thought
@@ -14,8 +14,8 @@
  *   LR2  OpenCode, on the run's fake backend (lib/opencode-turns.js): a turn whose thinking comes with its start
  *        (`withStart`, chat/test/ui/fake-conversation.js) says "Thinking…" while the model thinks and "Thought for Ns"
  *        once a call comes after it; that call's time line and that of the question the step dismisses are spans
- *        with no seconds after them.
- * The channel setting is put back and the tabs are closed.
+ *        with no "Ns" after them.
+ * The Claude Code channel setting changed for the stand-in is put back, and the tabs are closed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,8 +26,8 @@ const { ROWS } = require('../helper/stand-in-turns/live-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:live-rows] Check the totals.';
-/* A span of time as the page writes it: the start time (with its date in front when it is another day), an arrow and
-   the end time. */
+/* A span of time as the page writes it: the start time (with its date in front when that is not today), an arrow
+   and the end time. */
 const SPAN = /^(?:\d\d\/\d\d )?\d\d:\d\d:\d\d→\d\d:\d\d:\d\d$/;
 const THOUGHT = /^Thought for \d+s$/;
 const THINKING = 'Thinking…';

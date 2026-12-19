@@ -233,7 +233,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(logged(custom, ANSWERED));
     eq([custom.control.state.configWrites, custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings')],
       [[['agentTower.tokenMode', 'custom']], [['workbench.action.openSettings', choice.settingsQuery([CLAUDE().id])]]],
-      'Custom in the notice opens the Settings editor on the feature settings of the extensions the notice covers');
+      'Custom in the list the notice opens opens the Settings editor on the feature settings of the extensions the notice covers');
     custom.close();
     const b = noticeHost({});
     await until(logged(b, ANSWERED));

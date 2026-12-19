@@ -8,8 +8,8 @@
  * each, for test/vscode/chat/run.js on the fake backend, whose "Run the command ..." turn asks to run a shell command
  * and says "The command was not run." when it is denied. The card has the box for other words as its fourth answer,
  * as a Claude Code card has, and its Deny shows the Esc key; its three answers are OpenCode Agent Plus's Allow once,
- * Allow in this project and Deny. OpenCode's answer cannot carry words, so Deny with words denies the request and
- * sends the words as the next message, which waits for the turn the denial ends.
+ * Allow in this project and Deny. The answer sent to OpenCode cannot carry words, so Deny with words denies the
+ * request and sends the words as the next message, which waits for the turn the denial ends.
  *   OE1  Esc with the focus on the card's first answer: the request is denied, the turn going on to say the command was
  *        not run, rather than the turn stopped;
  *   OE2  Esc with the focus in the message box: the turn is stopped, the request not denied;

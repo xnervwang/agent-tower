@@ -161,6 +161,12 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-sum {
   color: var(--cc-primary);
   font-weight: 500;
 }
+/* On a Claude Code page, a call's folder after its file's name, and what follows the name (a Read's lines), in the quiet
+   ink and the weight of the call's name, as the panel's new look writes them in a subagent's details. */
+body[data-agent="Claude Code"] .map-calls :is(.map-tool-dir, .map-tool-after) {
+  color: var(--cc-dialog-quiet, var(--cc-quiet));
+  font-weight: 400;
+}
 body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-dot {
   background: var(--cc-warning-mark);
   box-shadow: none;
