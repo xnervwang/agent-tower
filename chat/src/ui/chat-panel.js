@@ -1558,6 +1558,13 @@ ${files.scripts}
       this.takeCommands(ev.commands);
       return;
     }
+    /* A Claude Code conversation's turns shown here are no longer all on the branch its program goes on with: the view
+       is drawn again from the whole history the event gives (src/engines/contract.js historyReplaced), as Claude Code's
+       panel reads the transcript again. In the conversation host that is its reset, which never reaches a page. */
+    if (ev && ev.type === 'historyReplaced') {
+      if (!this.replaying && this.conversation && this.conversation.engine === 'claude' && Array.isArray(ev.events)) this.replaceHistory(ev.events);
+      return;
+    }
     const now = this.now();
     /* The head of a Claude Code conversation's queue before this event (followQueue); none during a replay. */
     const headBefore = !this.replaying && this.state.engine === 'claude' ? this.queueHead() : null;

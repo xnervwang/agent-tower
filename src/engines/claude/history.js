@@ -656,10 +656,10 @@ async function lastLeafOf(fh, size) {
  * message's, as a rewind leaves it, and the records from the earlier message to it are dropped. A branch left loses
  * every record that follows one of its own, also those written after the other branch began, as a process that ran at
  * the same time writes them, and the records between its message and the place it follows. `parents` gives the parent
- * of each record read that is not in `records`, by uuid.
+ * of each record read that is not in `records`, by uuid; `dropped`, a Set, gets the uuids of the records left out.
  */
 const WALK_MAX = 256;
-function activeBranch(records, { leaf = '', parents = null } = {}) {
+function activeBranch(records, { leaf = '', parents = null, dropped = null } = {}) {
   const byId = new Map();
   for (const x of records) if (x.r && typeof x.r.uuid === 'string' && x.r.uuid) byId.set(x.r.uuid, x.r);
   const known = (u) => byId.has(u) || (!!parents && parents.has(u));
@@ -746,6 +746,7 @@ function activeBranch(records, { leaf = '', parents = null } = {}) {
     }
     out.push(x);
   }
+  if (dropped) for (const u of left) dropped.add(u);
   return left.size ? out.filter((x) => !(x.r && typeof x.r.uuid === 'string' && left.has(x.r.uuid))) : out;
 }
 
@@ -789,8 +790,10 @@ function upToRecord(records, upTo, through = '') {
  *             rather than guessed; `model` names the model of its last call, whose window may be known elsewhere.
  *   peerOf    the session id of a `claude --bg` session by the pid and start time of its process, for the messages it
  *             sent once its record is gone (mapper.js peerSession())
+ *   dropped   a Set that gets the uuids of the records read that are on a branch the program does not go on with
+ *             (activeBranch), whose turns the replay leaves out
  */
-async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null, peerOf = null } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null, peerOf = null, dropped = null } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -877,7 +880,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     }
     /* A page of older turns is read from before the end, which names it in a record of its own. */
     if (leaf === null) leaf = end === size ? '' : await lastLeafOf(fh, size);
-    const records = upToRecord(withoutRetracted(activeBranch(back.reverse(), { leaf, parents: unparsed })), upTo, through);
+    const records = upToRecord(withoutRetracted(activeBranch(back.reverse(), { leaf, parents: unparsed, dropped })), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
   } catch (_) {

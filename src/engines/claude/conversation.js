@@ -3100,6 +3100,9 @@ function createConversation(opts) {
    * writes for its background work while no turn runs is not another process's: the notice of a task that ended, which
    * it may keep without a turn, a subagent's report, another conversation's message, a scheduled prompt that fired. Nor
    * is a message this conversation sent, which the program can write into the transcript after the turn's result.
+   * When the replay no longer has a turn shown here, as when the other process wrote last on a branch of its own
+   * (history.js activeBranch), its turns are given and then the whole replay, in a historyReplaced event, as Claude
+   * Code's panel reads the whole transcript again when it catches up.
    */
   let catching = null;
   conv.catchUp = () => {
@@ -3129,19 +3132,22 @@ function createConversation(opts) {
       if (elsewhere(id)) return 0;
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
-      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepNewest });
+      const dropped = new Set();
+      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepNewest, dropped });
       const pick = await replayPick(file);
       if (current) return 0;
       known = Math.max(known, size);
       const list = Array.isArray(events) ? events : [];
+      /* The turns shown here whose message is on a branch the program no longer goes on with. */
+      const gone = [...shownTurns].filter((t) => dropped.has(String(t).replace(/^turn-/, '')));
       /* The replay names a turn after the record that begins it (history.js): the first turn begun by a record written
          after `known`, or by a message another process sent while a turn ran here (sentElsewhere), is where the other
          process's turns begin. */
       const from = list.findIndex((ev) => ev && ev.type === 'turnStart' && !shownTurns.has(String(ev.turnId))
         && (added.has(String(ev.turnId).replace(/^turn-/, '')) || sentElsewhere.has(String(ev.turnId).replace(/^turn-/, ''))));
-      if (from < 0) return 0;
+      if (from < 0 && !gone.length) return 0;
       let turns = 0;
-      const given = ownReplay(list.slice(from), false, pick);
+      const given = from < 0 ? [] : ownReplay(list.slice(from), false, pick);
       replaying = true;
       try {
         for (const ev of given) {
@@ -3154,6 +3160,14 @@ function createConversation(opts) {
       } finally { replaying = false; }
       /* Its turns are the newest now: whether the last of them shows its context with no window. */
       if (!current) ownReplay(given, true, pick);
+      if (gone.length) {
+        /* The turns before the ones given are marked as the replay of the whole conversation. */
+        ownReplay(from < 0 ? list : list.slice(0, from), from < 0 && !current, pick);
+        for (const t of gone) shownTurns.delete(t);
+        for (const ev of list) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
+        say(`${id}: the replay no longer has ${gone.length} turn(s) shown here, which are on a branch Claude Code does not go on with; the conversation is drawn again from its transcript`);
+        emit({ type: 'historyReplaced', events: [...list, ...heldTail(list)], at: now() });
+      }
       /* A turn the other process did not finish, killed in the middle, ends here as stopped. */
       if (current && current.sent && !inbox.size) emit({ type: 'turnEnd', turnId: current.turnId, reason: 'aborted', at: now() });
       return turns;

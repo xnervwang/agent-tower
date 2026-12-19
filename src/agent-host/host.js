@@ -129,7 +129,8 @@
  *   windowResult { id, result }           a window's answer to the windowAction `id`
  *   module { name, args }                 what a host module answers for `name` (module-api.js handle())
  *
- * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
+ * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch } (after a
+ * reload, and to every window when a Claude Code conversation's history is drawn again, its historyReplaced event),
  * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
@@ -735,8 +736,26 @@ function createHost(deps) {
     for (const [old] of ended.slice(0, Math.max(0, ended.length - MAX_ENDED_WORK))) rec.work.delete(old);
   }
 
+  /* `rec`'s events start again from `events`, its whole history read anew, under an epoch of their own; the windows
+     attached to it but `except` read it again whole (`reset`). */
+  function startAgain(rec, events, except = null) {
+    rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
+    rec.epoch = `${instanceId}.${++gen}`;
+    rec.journal.close();
+    rec.journal = journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base: Array.isArray(events) ? events : [] });
+    for (const o of rec.clients) if (o !== except) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
+  }
+
   function onEvent(rec, ev) {
     if (!ev || typeof ev !== 'object' || records.get(rec.key) !== rec) return;
+    /* A Claude Code conversation's history drawn again in place of what it showed (src/engines/contract.js
+       historyReplaced): its events start again from it, as after a reload. */
+    if (ev.type === 'historyReplaced' && rec.engine === 'claude' && Array.isArray(ev.events)) {
+      startAgain(rec, ev.events);
+      log(`${rec.key}: its history is drawn again from its transcript; ${rec.clients.size} window(s) read it again`);
+      noteState(rec);
+      return;
+    }
     /* Serialized once, for the ring's count and the journal's line. */
     const json = jsonOf(ev);
     const seq = rec.ring.push(ev, json ? json.length : undefined);
@@ -1373,11 +1392,7 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       if (typeof rec.conv.reload !== 'function') throw new HostError('unsupported', "This agent doesn't support reloading a conversation.");
       const events = await rec.conv.reload();
-      rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
-      rec.epoch = `${instanceId}.${++gen}`;
-      rec.journal.close();
-      rec.journal = journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base: Array.isArray(events) ? events : [] });
-      for (const o of rec.clients) if (o !== c) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
+      startAgain(rec, events, c);
       return { epoch: rec.epoch, seq: rec.ring.seq, events: rec.ring.all() };
     },
     async history(p) {

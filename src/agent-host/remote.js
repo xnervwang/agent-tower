@@ -14,7 +14,8 @@
  * come numbered; history() attaches with 0 and gets every event so far, and the events after it come as the
  * conversation's own. When the connection drops the window connects again every two seconds, starting the host again
  * if it is gone, and asks for the events after the last one it had. When the host can no longer give those (its ring
- * moved on, it reloaded the conversation, or it is a new host), the conversation is read again whole and
+ * moved on, it reloaded the conversation or drew its history again, or it is a new host), the conversation is read again
+ * whole and
  * onDidReset({ id, events }) hands the events to the pages, which draw it again from them.
  *
  * What a window reads without waiting comes along with the host's answers: a conversation's fields (its snap, host.js),
