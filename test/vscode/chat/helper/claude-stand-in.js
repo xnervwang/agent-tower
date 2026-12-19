@@ -26,7 +26,9 @@
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
  * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record,
- * as a program that resumes the session goes on from it.
+ * as a program that resumes the session goes on from it, a message read is kept under the uuid it was written with,
+ * as the program keeps it, and the other records' uuids start with a part of this process's own, so that those of
+ * several processes in the one transcript never repeat.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -220,7 +222,11 @@ function main() {
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
-  if (transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1') {
+  const chained = !!transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1';
+  /* The first part of the uuids of the records it writes: chained, several processes write the one transcript, and
+     each gives its records a part of its own, as the program's uuids never repeat. */
+  const recordHead = chained ? require('crypto').randomBytes(4).toString('hex') : '00000000';
+  if (chained) {
     try {
       const last = fs.readFileSync(transcript, 'utf8').split('\n').filter((l) => l.startsWith('{"parentUuid"')).pop();
       if (last) parentUuid = JSON.parse(last).uuid || null;
@@ -229,7 +235,7 @@ function main() {
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
-    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `${recordHead}-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
@@ -383,7 +389,7 @@ function main() {
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();
       out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), timestamp: recordedAt, isReplay: true });
-      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt });
+      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt, ...(chained && m.uuid ? { uuid: m.uuid } : {}) });
       const reply = named(textOf(m)) ? null : shortReply(textOf(m));
       if (reply === null) await play(m); else await short(reply);
       said(m, 'completed');
