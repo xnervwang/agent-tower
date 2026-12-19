@@ -19,8 +19,8 @@
  *   goals on the screen  the first listing reads the goal (thread/goal/get) of the Codex rows inside the list's view
  *                        only, each once; scrolled a screen down, the rows that came into view are read, and those read
  *                        before are not; a goal set by another codex on a conversation whose row is out of view is not
- *                        read until the row is scrolled into view, and its badge then comes without the row moving or
- *                        the list changing its order
+ *                        read until the row is scrolled into view, and again only once Codex lists the conversation
+ *                        with a new time; its badge then comes without the row moving or the list changing its order
  *   other folders        the machine's newest conversations from other folders, which Codex returns along with the
  *                        window's, are not read any further: every request about one conversation is about a row the
  *                        window lists, and none of them is listed
@@ -65,16 +65,18 @@ function codexIn(exts) {
   return '';
 }
 
-/* The ids of the Codex rows inside the list's scrolled view, as its page tells the host (session-list-page.js inView). */
+/* The rows inside the list's scrolled view, as its page tells the host (session-list-page.js inView): the ids of the
+   Codex ones, and how many there are of every agent. */
 const inViewOf = (sl) => sl.evaluate(() => {
   const root = document.querySelector('.sl-root');
-  if (!root) return [];
+  if (!root) return { codex: [], all: 0 };
   const box = root.getBoundingClientRect();
-  return [...document.querySelectorAll('.sl-row')].filter((r) => {
+  const keys = [...document.querySelectorAll('.sl-row')].filter((r) => {
     if (r.closest('.sl-hidden, .sl-section:not(.sl-open)')) return false;
     const b = r.getBoundingClientRect();
     return b.height > 0 && b.bottom > box.top && b.top < box.bottom;
-  }).map((r) => { try { return JSON.parse(r.dataset.key || '[]'); } catch (_) { return []; } }).filter((k) => k[0] === 'codex').map((k) => k[1]);
+  }).map((r) => { try { return JSON.parse(r.dataset.key || '[]'); } catch (_) { return []; } });
+  return { codex: keys.filter((k) => k[0] === 'codex').map((k) => k[1]), all: keys.length };
 });
 
 /* Conversation `id`'s row outside Recently closed: its top in the list's content, its height, the text of its badges, and
@@ -168,18 +170,24 @@ async function run(t) {
 
     /* ── goals on the screen ── */
     /* Each Codex row inside the view has had its goal asked for, which the page tells once the view holds still. */
-    const allRead = async () => { const v = await inViewOf(list.sl).catch(() => []); const r = new Set(goalReads()); return v.length && v.every((x) => r.has(x)) ? v : null; };
+    let rowsInView = 0;
+    const allRead = async () => {
+      const v = await inViewOf(list.sl).catch(() => ({ codex: [], all: 0 }));
+      const r = new Set(goalReads());
+      rowsInView = v.all;
+      return v.codex.length && v.codex.every((x) => r.has(x)) ? v.codex : null;
+    };
     const firstView = await until(allRead, 30000) || [];
     const first = goalReads();
     const listedCodex = (listed || []).filter((r) => r.source === 'codex' && r.section !== 'closed').length;
-    seen.goals = { listedCodex, first: { inView: firstView.length, reads: first.length, distinct: new Set(first).size } };
+    seen.goals = { listedCodex, first: { rowsInView, inView: firstView.length, reads: first.length, distinct: new Set(first).size } };
     check(firstView.length > 0 && first.length === new Set(first).size && first.length <= 2 * firstView.length && first.length < listedCodex / 2,
       'corpus-cx-list: the first listing reads the goals of the Codex rows inside the list\'s view, once each, and of no other listed row', seen.goals.first);
     await list.sl.evaluate(() => { const r = document.querySelector('.sl-root'); r.scrollTop += r.clientHeight; });
     const scrolledView = await until(async () => { const v = await allRead(); return v && v.some((x) => !firstView.includes(x)) ? v : null; }, 30000) || [];
     const afterScroll = goalReads();
     const added = afterScroll.slice(first.length);
-    seen.goals.scrolled = { inView: scrolledView.length, reads: afterScroll.length, distinct: new Set(afterScroll).size, added: added.length,
+    seen.goals.scrolled = { rowsInView, inView: scrolledView.length, reads: afterScroll.length, distinct: new Set(afterScroll).size, added: added.length,
       addedInView: added.filter((x) => scrolledView.includes(x)).length };
     check(scrolledView.length > 0 && afterScroll.length === new Set(afterScroll).size && added.length > 0 && added.length <= 2 * scrolledView.length,
       'corpus-cx-list: scrolled a screen down, the rows that came into view have their goals read, once each, and the rows read before are not read again', seen.goals.scrolled);
@@ -297,10 +305,20 @@ async function run(t) {
           'corpus-cx-list: a goal another codex sets on a conversation whose row is out of view is not read, though the list is read again, and the row has no badge', seen.goals.badge);
         const before = await rowPlace(list.sl, far, true).catch(() => null);
         const after = await until(async () => { const g = await rowPlace(list.sl, far).catch(() => null); return g && /goal paused/.test(g.badges) ? g : null; }, 30000);
+        /* Its goal is read again only once its conversation changed: Codex listed it with another time since the read
+           before (goals.js isDue). */
+        const farReads = requests().filter((r) => r.dir === 'in' && r.method === 'thread/goal/get' && r.threadId === far).map((r) => r.at);
+        const listedTimes = requests().filter((r) => r.dir === 'out' && Array.isArray(r.threads) && Array.isArray(r.times) && r.threads.includes(far))
+          .map((r) => ({ at: r.at, time: r.times[r.threads.indexOf(far)] }));
+        const changedBefore = farReads.slice(1).map((at, k) => {
+          const was = (listedTimes.filter((x) => x.at < farReads[k]).pop() || {}).time;
+          return listedTimes.some((x) => x.at > farReads[k] && x.at < at && x.time !== was);
+        });
         seen.goals.badge.inView = { before: before && { top: before.top, height: before.height, badges: before.badges }, after: after && { top: after.top, height: after.height, badges: after.badges },
-          sameOrder: !!before && !!after && JSON.stringify(before.order) === JSON.stringify(after.order), reads: goalReads().filter((x) => x === far).length };
-        check(!!before && !before.badges && !!after && seen.goals.badge.inView.reads === 1,
-          'corpus-cx-list: scrolled into view, that row has no badge at first, and gets "goal paused" once its goal is read, with one read', seen.goals.badge.inView);
+          sameOrder: !!before && !!after && JSON.stringify(before.order) === JSON.stringify(after.order), reads: farReads.length, changedBefore,
+          times: [...new Set(listedTimes.map((x) => x.time))] };
+        check(!!before && !before.badges && !!after && farReads.length >= 1 && changedBefore.every(Boolean),
+          'corpus-cx-list: scrolled into view, that row has no badge at first, and gets "goal paused" once its goal is read; it is read again only after Codex lists its conversation with a new time', seen.goals.badge.inView);
         check(!!before && !!after && before.top === after.top && before.height === after.height && seen.goals.badge.inView.sameOrder,
           'corpus-cx-list: the badge comes without the row moving or growing, and the list keeps its order', seen.goals.badge.inView);
       } else {
