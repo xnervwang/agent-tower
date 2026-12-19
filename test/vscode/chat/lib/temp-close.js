@@ -83,7 +83,7 @@ const INSTALL = `const e = vscode.extensions.getExtension(${JSON.stringify(CORE_
       N[k] = function (...a) { try { g.__tcl.notices.push({ at: Date.now(), text: String(k === "infoAt" ? a[2] : a[1]).slice(0, 300) }); } catch (_) {} return f.apply(this, a); };
     }
   }
-  return { shared: F.sharedHome(), main: root ? root.filename : "", wrapped: [n.file, s.file],
+  return { shared: F.sharedHome(), extensionPath: e.extensionPath, main: root ? root.filename : "", wrapped: [n.file, s.file],
     copies: Object.keys(require.cache).filter((k) => /[\\\\/]src[\\\\/]notice-time\\.js$/i.test(k)) };`;
 
 /* t: { check, shot, until, sleep, open, standInLog } */
@@ -94,7 +94,7 @@ async function run(t) {
     w = await t.open();
     const { page, call, ext } = w;
     const inst = await call(INSTALL).catch((e) => ({ error: String(e && e.message) }));
-    console.log(`  note  temp-close: wrapped ${JSON.stringify(inst && inst.wrapped)}, main ${JSON.stringify(inst && inst.main)}, notice-time.js in the module cache ${JSON.stringify(inst && inst.copies)}`);
+    console.log(`  note  temp-close: extensionPath ${JSON.stringify(inst && inst.extensionPath)}, main ${JSON.stringify(inst && inst.main)}, wrapped ${JSON.stringify(inst && inst.wrapped)}, notice-time.js in the module cache ${JSON.stringify(inst && inst.copies)}`);
     await call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}); const f = (vscode.workspace.workspaceFolders || [])[0];
       require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(f.uri.fsPath); return true;`).catch(() => false);
     check(!!(inst && inst.shared) && (await ext('return api.test.usesHost();').catch(() => null)) === true, 'the window runs its conversations in the conversation host', inst);
