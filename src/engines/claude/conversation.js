@@ -257,6 +257,7 @@ const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./
 const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
+const { SUBAGENT_REFUSED } = require('./call-end');
 const { questionForm, NOT_ANSWERED } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
@@ -2429,7 +2430,8 @@ function createConversation(opts) {
    * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
    * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
-   * for what the user says next; `opts.byEscape` says the user declined it with Esc. A denial carries USER_REJECT, as
+   * for what the user says next, but for a subagent's request, which the subagent reads as refused and goes on from
+   * (wordless()); `opts.byEscape` says the user declined it with Esc. A denial carries USER_REJECT, as
    * one the user gives on Claude Code's own card does. allowSession applies what the request's allowSession names (mapper.js grantOf()),
    * kept where `opts.destination` says when it is one of the request's `places` (localSettings, userSettings,
    * projectSettings, session), as Claude Code's prompt keeps it where the user moved it with the arrow keys.
@@ -2453,11 +2455,22 @@ function createConversation(opts) {
     const instead = typeof message === 'string' ? message.trim() : '';
     if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false, ...USER_REJECT });
     declinedHere(ask);
-    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true, ...escaped(opts), ...USER_REJECT });
+    return settle(requestId, 'deny', { ...wordless(ask, DENIED), ...escaped(opts), ...USER_REJECT });
   };
-  /* A denial without words, which stops the turn, is the user's own refusal of the request's call, as Claude Code's
-     panel records its own No (mapper.js declinedHere()). */
+  /* A denial without words is the user's own refusal of the request's call, as Claude Code's panel records its own No
+     (mapper.js declinedHere()), a subagent's too. */
   const declinedHere = (ask) => { if (ask && ask.req && ask.req.tool_use_id) mapper.declinedHere(String(ask.req.tool_use_id)); };
+  /* Whether a request is a subagent's: the program names the subagent that asks (agent_id), as Claude Code's panel
+     tells one apart. */
+  const fromSubagent = (ask) => !!ask && !!ask.req && typeof ask.req.agent_id === 'string' && ask.req.agent_id !== '';
+  /*
+   * A denial without words, as Claude Code's panel gives it: `words` for the main conversation, whose turn stops there
+   * to wait for what the user says next; for a subagent the program's words for a subagent's refused call (a plan it
+   * presents keeps `words`), and nothing stops, so the subagent goes on and may try another way.
+   */
+  const wordless = (ask, words) => (fromSubagent(ask)
+    ? { behavior: 'deny', message: ask.isPlan ? words : SUBAGENT_REFUSED, interrupt: false }
+    : { behavior: 'deny', message: words, interrupt: true });
   /* BY_ESCAPE for a denial the user gave with Esc (`opts.byEscape`), which carries no words. */
   const escaped = (opts) => (opts && typeof opts === 'object' && opts.byEscape === true ? BY_ESCAPE : {});
 
@@ -2465,7 +2478,8 @@ function createConversation(opts) {
    * Answers an ExitPlanMode request with one of its choices (planRequest()), or with a common decision from a page that
    * draws none: allowSession as the first choice, allowOnce as acceptManual. An accepting choice switches the program to
    * its mode first, as Claude Code's own card does; auto mode, when the program refuses it, falls back to accepting
-   * edits. A denial keeps the model planning: with the user's words it reads them and goes on, without, the turn stops;
+   * edits. A denial keeps the model planning: with the user's words it reads them and goes on, without, the turn stops
+   * (a subagent's goes on: wordless());
    * with only comments on the plan it goes on planning with them, as after Claude Code's card. A conversation switched
    * out of plan mode while the plan waited (the mode menu, Shift+Tab) goes back to it first, as after Claude Code's card,
    * whose screen reader then says "Back in plan mode": its permissionSettled event says `backToPlan`.
@@ -2476,10 +2490,10 @@ function createConversation(opts) {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
       const denial = { ...(PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
-        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }), ...escaped(opts), ...USER_REJECT };
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : wordless(ask, PLAN_KEEP)), ...escaped(opts), ...USER_REJECT };
       const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
       if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
-      if (denial.interrupt === true) declinedHere(ask);
+      if (!instead) declinedHere(ask);
       return settle(requestId, 'deny', back ? switchMode('plan').then(() => denial) : denial, 'deny');
     }
     const choice = decision === 'allowSession' ? planRequest(ask.req).choices[0].id : decision === 'allowOnce' ? 'acceptManual' : decision;
@@ -2496,12 +2510,13 @@ function createConversation(opts) {
     if (!ask || !ask.isQuestion) return false;
     /* Cancel and decline on a question's card answer the program as Claude Code's panel does when its card is closed
        with Esc or the close button: a denial in the words of a call the user turned down without a reason, an
-       interrupt, and a decision classed as the user's rejection. The program decides how the turn ends: a turn it stops
-       ends with its stopped mark ("[Request interrupted by user for tool use]"), and one it goes on with ends as usual,
-       with no Interrupted row added here. */
+       interrupt, and a decision classed as the user's rejection; a subagent's question is denied as the panel denies a
+       subagent's request without words (wordless()). The program decides how the turn ends: a turn it stops ends with
+       its stopped mark ("[Request interrupted by user for tool use]"), and one it goes on with ends as usual, with no
+       Interrupted row added here. */
     if (!answer || answer.action !== 'accept') {
       declinedHere(ask);
-      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { ...wordless(ask, DENIED), ...USER_REJECT });
     }
     const input = ask.req.input || {};
     const answers = {};
