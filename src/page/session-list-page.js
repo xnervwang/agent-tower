@@ -522,8 +522,13 @@ function dimShare(fg, bg, least) {
     notes.replaceChildren(...lines);
   }
 
+  /* A bar near or at its limit by its source's own grading (`level`), as Claude Code grades its usage meter. */
+  const nearLimit = (b) => b.level === 'high' || b.level === 'full';
   function drawAccounts(list) {
     account.classList.toggle('sl-hidden', !list.length);
+    /* Folded, the section still shows the bars near or at their limit, as Claude Code's session list opens its usage
+       meter by itself for one (session-list-page.css). */
+    account.classList.toggle('sl-near', list.some((a) => (a.info.bars || []).some(nearLimit)));
     const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length]);
     if (account._sig === sig) return;
     account._sig = sig;
@@ -548,7 +553,9 @@ function dimShare(fg, bg, least) {
         const u = el('div', 'sl-bar');
         const h = el('div', 'sl-kv');
         h.append(el('span', 'sl-kv-k', b.label), el('span', 'sl-kv-v', `${Math.round(b.percent)}%`));
-        const track = el('div', 'sl-track'), fill = el('div', b.percent >= 80 ? 'sl-fill sl-high' : 'sl-fill');
+        /* A bar its source grades takes the colours of that grading in place of the orange from 80%. */
+        const track = el('div', 'sl-track'), fill = el('div', !b.level && b.percent >= 80 ? 'sl-fill sl-high' : 'sl-fill');
+        if (nearLimit(b)) u.dataset.level = b.level;
         fill.style.width = `${b.percent}%`;
         track.appendChild(fill);
         u.append(h, track);
@@ -556,6 +563,7 @@ function dimShare(fg, bg, least) {
         if (b.tooltip) u.title = b.tooltip;
         block.append(u);
       }
+      if (info.bars.some(nearLimit)) block.classList.add('sl-acct-near');
       /* The conversation's own figures come last, under a heading of their own, so that the account's lines above are not
          read as the conversation's. */
       if (info.conversation) {

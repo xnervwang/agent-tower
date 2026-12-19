@@ -37,6 +37,12 @@
  * The cost is left out with a claude.ai account, as the program leaves it out for a subscription. With a claude.ai
  * account there is no Sign-in row either.
  *
+ * The bars are the usage meter Claude Code's session list shows at its foot (meterBars()): the plan's 5-hour, weekly and
+ * Fable windows, as the programs of the channel shown last said them, in a rate_limit_event's windows or a get_usage
+ * answer's, held for the channel whichever of its conversations said them (heldWindows()) until a window signs the
+ * program in or out. A bar is graded against the program's warning share; one near or at its limit shows even while
+ * the section is folded, as the panel opens its meter then. There are none with a cloud provider's sign-in.
+ *
  * The links: View details while a conversation is in front, for the Account and usage dialog of Claude Code's panel,
  * whose figures are in `details` (detailsOf); Sign in when no sign-in is found; Log out with a claude.ai account or the
  * key a Console account sign-in keeps, saying what the program would still sign in with once it has logged out
@@ -52,7 +58,7 @@ const { pick } = require('../channels');
 const sessions = require('./sessions');
 const { managedSources, signInTier } = require('./managed');
 const { wrapperSettingOf } = require('./launch');
-const { withWindows } = require('./program-notes');
+const { withWindows, heldWindows, windowsOfUsage } = require('./program-notes');
 
 const LABELS = Object.freeze({
   bedrock: 'Amazon Bedrock', vertex: 'Google Vertex AI', foundry: 'Microsoft Foundry', apiKey: 'API key', authToken: 'Auth token',
@@ -489,6 +495,37 @@ function limitsOf(limits, subscription) {
   return out.slice(0, 8);
 }
 
+/* The ways of signing in through a cloud provider, whose program has no plan's usage windows to tell: Claude Code's
+   panel shows no usage meter for them. */
+const CLOUD = Object.freeze(['bedrock', 'vertex', 'foundry']);
+/* The windows the usage meter of Claude Code's session list shows, in its order, by the names its new look gives them. */
+const METER = Object.freeze([['five_hour', '5-hour limit'], ['seven_day', 'Weekly limit'], ['seven_day_overage_included', 'Fable limit']]);
+
+/*
+ * The bars of the usage meter at the foot of Claude Code's session list, from the windows `held` (program-notes.js
+ * heldWindows()): [{ label, percent, resetsAt, level }], `percent` the share used to the whole percent below it, as the
+ * meter shows it, and 0 for a window already reset, `resetsAt` in epoch ms (0 when not known or past), and `level` how
+ * the meter grades the share, taken to two decimal places: 'full' at 100%, 'high' from the program's `meter.warning`
+ * (100 when it gives none), 'normal' below. The list shows a bar at 'high' or 'full' even while Account & usage is folded,
+ * as the panel opens its meter for one.
+ */
+function meterBars(held, now = Date.now()) {
+  if (!held || typeof held !== 'object') return [];
+  const m = held.meter;
+  const warnAt = m && typeof m.warning === 'number' && Number.isFinite(m.warning) ? m.warning : 100;
+  const out = [];
+  for (const [key, label] of METER) {
+    const w = held[key];
+    if (!w || typeof w !== 'object' || typeof w.utilization !== 'number' || !Number.isFinite(w.utilization)) continue;
+    const timed = typeof w.resetsAt === 'number' && Number.isFinite(w.resetsAt);
+    const past = timed && w.resetsAt * 1000 <= now;
+    const share = past ? 0 : Math.min(100, Math.max(0, Math.round(w.utilization * 1e4) / 100));
+    out.push({ label, percent: Math.floor(share), resetsAt: timed && !past ? w.resetsAt * 1000 : 0,
+      level: share >= warnAt ? (share === 100 ? 'full' : 'high') : 'normal' });
+  }
+  return out;
+}
+
 /*
  * What the Account and usage dialog shows for a conversation, from its process's answers: `signIn` { method, label,
  * plan }, `account` the email, organization and subscription type its answer to initialize gives, `figures` the cost,
@@ -550,6 +587,9 @@ function createAccount(deps = {}) {
   const listeners = new Set();
   const entries = new Map();
   const transcripts = new Map();
+  /* Each channel's usage windows (heldWindows()), from what any of its conversations' programs said last: one set for
+     the account the channel signs in to, as Claude Code's extension holds one for all its sessions. */
+  const held = new Map();
 
   const fire = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the listener's own */ } } };
   const sourcesSub = sources && typeof sources.onChange === 'function' ? safe(() => sources.onChange(fire), null) : null;
@@ -567,6 +607,15 @@ function createAccount(deps = {}) {
   /* The process's answer to initialize while it still says how the program signs in: not the one a sign-in or sign-out
      made out of date. */
   const current = (e) => (e && e.info && e.info !== e.stale ? e.info : null);
+  /* Puts the windows a program of conversation `conv` gave into its channel's; whether they changed. */
+  const hold = (conv, windows) => {
+    const name = pick(channelsOf(), channelOf(conv)).name;
+    const before = held.get(name) || null;
+    const next = heldWindows(before, windows);
+    if (next === before) return false;
+    if (next) held.set(name, next); else held.delete(name);
+    return true;
+  };
 
   /* Asks the program for its figures; an answer that comes after a later ask, or after the conversation was let go, is
      dropped. Resolves once the answer is kept, or dropped, never rejecting. */
@@ -580,11 +629,13 @@ function createAccount(deps = {}) {
       if (session && typeof deps.onReport === 'function') safe(() => deps.onReport(e.conv, session), null);
       if (n !== e.asked || entries.get(e.conv.id) !== e) return;
       if (session) e.report = { session, subscription_type: r.subscription_type, rate_limits_available: r.rate_limits_available, rate_limits: r.rate_limits, at: now() };
+      /* The plan's windows the answer gives go to the usage meter, as Claude Code's extension passes them on. */
+      const moved = !!r && typeof r === 'object' && hold(e.conv, windowsOfUsage(r.rate_limits, now()));
       const f = figuresOfUsage(session);
-      if (!f) return;
+      if (!f) { if (moved) fire(); return; }
       const before = JSON.stringify(e.live ? { ...e.live, at: 0 } : null);
       e.live = { ...f, at: now() };
-      if (JSON.stringify({ ...e.live, at: 0 }) !== before) fire();
+      if (JSON.stringify({ ...e.live, at: 0 }) !== before || moved) fire();
     }, () => { /* the next turn asks again */ });
   };
 
@@ -617,7 +668,8 @@ function createAccount(deps = {}) {
          as Claude Code's panel follows each event's windows between its get_usage readings. */
       const base = e.report || { session: null, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined, at: now() };
       const limits = withWindows(base.rate_limits, ev.windows);
-      if (limits === base.rate_limits && base.rate_limits_available === true) return;
+      const moved = hold(e.conv, ev.windows);
+      if (limits === base.rate_limits && base.rate_limits_available === true) { if (moved) fire(); return; }
       e.report = { ...base, rate_limits_available: true, rate_limits: limits, at: now() };
       fire();
     }
@@ -722,7 +774,9 @@ function createAccount(deps = {}) {
       const top = login.method === 'claudeAi' ? [] : [row(login)];
       const links = linksOf(login, shown);
       const forced = forcedOf(login.of);
-      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars: [], links, ...forced };
+      /* The usage meter of the channel shown, whichever of its conversations is in front, or none is. */
+      const bars = CLOUD.includes(login.method) ? [] : meterBars(held.get(login.of.channel), now());
+      if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars, links, ...forced };
       const more = { ...(shown.launchAt ? { launchChangedAt: shown.launchAt } : {}), ...forced };
       const said = current(shown) && shown.infoChannel === login.of.channel ? current(shown) : null;
       const onboarding = onboardingOf(login, said, (name) => variable(name, { channel: login.of.channel, cwd: login.of.cwd }));
@@ -730,8 +784,8 @@ function createAccount(deps = {}) {
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
-      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars: [], links, details, ...more };
-      return { rows: top, bars: [], links, details, conversation: { title: String(shown.conv.title || ''), rows: all }, ...more };
+      if (!all.length) return { rows: top.concat([{ label: 'This conversation', value: 'No figures yet', tooltip: NOT_YET }]), bars, links, details, ...more };
+      return { rows: top, bars, links, details, conversation: { title: String(shown.conv.title || ''), rows: all }, ...more };
     } catch (_) {
       return null;
     }
@@ -770,8 +824,10 @@ function createAccount(deps = {}) {
       fire();
     },
     /* A window signed the program in or out: the conversations' answers to initialize no longer say how it signs in,
-       nor do the plan and limits of their last get_usage answers, until their processes answer again. */
+       nor do the plan and limits of their last get_usage answers, nor the usage meter's windows, until their processes
+       answer again. */
     accountChanged() {
+      held.clear();
       for (const e of entries.values()) {
         if (e.info) e.stale = e.info;
         if (e.report) e.report = { ...e.report, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined };
@@ -789,6 +845,7 @@ function createAccount(deps = {}) {
       for (const e of entries.values()) { try { e.unsub(); } catch (_) { /* gone */ } }
       entries.clear();
       transcripts.clear();
+      held.clear();
       listeners.clear();
     },
   };
@@ -797,5 +854,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, modelUsage, limitsOf, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
+  detailsOf, modelUsage, limitsOf, meterBars, METER, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };

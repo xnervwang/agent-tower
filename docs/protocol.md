@@ -782,7 +782,7 @@ A collapsible section at the top of the list, with one part per source that give
 | Field of `accountInfo()` | Meaning |
 | --- | --- |
 | `rows` | `[{ label, value, tooltip }]`, at most 12: a label and its value on one line, such as the sign-in method or today's tokens |
-| `bars` | `[{ label, percent, resetsAt, tooltip }]`, at most 4: a bar filled to `percent` (0 to 100), with when it resets in epoch milliseconds when known, such as a rate limit |
+| `bars` | `[{ label, percent, resetsAt, tooltip, level }]`, at most 4: a bar filled to `percent` (0 to 100), with when it resets in epoch milliseconds when known, such as a rate limit. The optional `level` is the source's own grading of the bar, `'normal'`, `'high'` near its limit or `'full'` at it: the core then colours the bar by that level instead of turning it orange at 80%, and keeps a `'high'` or `'full'` bar in view while the section is folded |
 | `links` | `[{ label, command, arguments }]`, at most 3: links that run a command of the source's |
 | `conversation` | Optional `{ title, rows }`: the figures of the conversation of this source in front, rows as above |
 

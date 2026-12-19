@@ -283,7 +283,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage and turns orange at 80%.
+Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage and turns orange at 80%, except Claude Code's bars, which turn amber at the warning level Claude Code reports and red at the limit, and stay in view under the folded section header once they turn.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 

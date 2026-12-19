@@ -432,6 +432,7 @@ const NEEDS = {
   'claude-api-error-once': [],
   'claude-side-notes': [],
   'claude-limit-words': [],
+  'claude-list-usage': [],
   'error-links': [],
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],

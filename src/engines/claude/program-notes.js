@@ -14,7 +14,9 @@
  *   rate_limit_event   the plan's usage windows changed: the window the program warns of (rateLimitOf()), which the
  *                      panel words over the message box as one nears or reaches its limit, with the offers it makes
  *                      then (more usage credits, asking the admin, adminAskRequest()), and the windows themselves
- *                      (`unifiedWindows`, not in the Agent SDK's types), which the panel's usage view follows.
+ *                      (`unifiedWindows`, not in the Agent SDK's types), which the panel's usage view follows and the
+ *                      editor holds for its session list's usage meter (heldWindows()), with those of get_usage
+ *                      (windowsOfUsage()).
  *   system notification   a notice of the program's notification queue, of which the panel acts on three keys
  *                      (noticeOf()): a model pick the program undid, fast mode refused for want of usage credits, and a
  *                      change of the hybrid connection; it leaves the others alone.
@@ -205,6 +207,59 @@ function withWindows(limits, windows) {
   return changed ? out : limits;
 }
 
+/*
+ * The usage windows held for the whole editor, as Claude Code's extension holds them for its session list's usage
+ * meter: `held` (null for none) with the windows `windows` (windowsOf() or windowsOfUsage()) put in. A window they say
+ * is gone leaves, one they leave out stays, and one given without a reset time does not replace one that has one; their
+ * `meter` replaces the one held. null once no window is left; the same object when nothing changes.
+ */
+function heldWindows(held, windows) {
+  if (!obj(windows)) return held;
+  const out = obj(held) ? { ...held } : {};
+  let changed = false;
+  for (const k of WINDOWS) {
+    if (!(k in windows)) continue;
+    const w = windows[k];
+    if (w === null) { if (k in out) { delete out[k]; changed = true; } continue; }
+    if (!obj(w) || !finite(w.utilization) || (!finite(w.resetsAt) && obj(out[k]) && finite(out[k].resetsAt))) continue;
+    out[k] = { utilization: w.utilization, ...(finite(w.resetsAt) ? { resetsAt: w.resetsAt } : {}) };
+    changed = true;
+  }
+  if (obj(windows.meter) && finite(windows.meter.warning) && !(obj(out.meter) && out.meter.warning === windows.meter.warning)) {
+    out.meter = { warning: windows.meter.warning };
+    changed = true;
+  }
+  if (!changed) return held;
+  return Object.keys(out).some((k) => k !== 'meter') ? out : null;
+}
+
+/* One window of get_usage's `rate_limits` ({ utilization, resets_at }, utilization in percent, resets_at an ISO time or
+   null) as a rate_limit_event gives it ({ utilization, resetsAt? }); undefined for none, or for one already reset. */
+function usageWindowOf(w, now) {
+  if (!obj(w) || !finite(w.utilization)) return undefined;
+  if (w.resets_at === null) return { utilization: w.utilization / 100 };
+  const at = Date.parse(typeof w.resets_at === 'string' ? w.resets_at : '');
+  if (!Number.isFinite(at) || at <= now) return undefined;
+  return { utilization: w.utilization / 100, resetsAt: Math.round(at / 1000) };
+}
+
+/* The usage windows of get_usage's `rate_limits` in the shape of windowsOf(), as Claude Code's extension passes each
+   get_usage answer's on to its usage meter: the 5-hour and weekly windows, and a model's own window (the Fable limit)
+   when the plan has exactly one; null when it gives none. */
+function windowsOfUsage(limits, now = Date.now()) {
+  if (!obj(limits)) return null;
+  const week = usageWindowOf(limits.seven_day, now);
+  const five = limits.five_hour === null && week ? null : usageWindowOf(limits.five_hour, now);
+  let model;
+  if (Array.isArray(limits.model_scoped)) {
+    if (!limits.model_scoped.length) model = null;
+    else if (limits.model_scoped.length === 1) model = usageWindowOf(limits.model_scoped[0], now);
+  }
+  if (five === undefined && !week && model === undefined) return null;
+  return { ...(five !== undefined ? { five_hour: five } : {}), ...(week ? { seven_day: week } : {}), ...(model !== undefined ? { seven_day_overage_included: model } : {}),
+    ...(obj(limits.meter) && finite(limits.meter.warning) ? { meter: { warning: limits.meter.warning } } : {}) };
+}
+
 /* The keys of the program's notifications that Claude Code's panel acts on. */
 const NOTICE_KEYS = Object.freeze({ pickUndone: 'model-pick-undone', fastOff: 'fast-mode-overage-rejected', hybrid: 'hybrid-connection-changed' });
 const KEYS = new Set(Object.values(NOTICE_KEYS));
@@ -306,5 +361,5 @@ function refusalWords(r, models = []) {
   return { headline: `Switched to ${fallback}`, why: `${lead} ${tail}` };
 }
 
-module.exports = { NO_AUTH, SIGN_IN_FAILED, TROUBLESHOOTING, authStatusOf, sameAuth, createStartClock, rateLimitOf, windowsOf, withWindows, WINDOWS, LIMIT_TYPES,
+module.exports = { NO_AUTH, SIGN_IN_FAILED, TROUBLESHOOTING, authStatusOf, sameAuth, createStartClock, rateLimitOf, windowsOf, withWindows, heldWindows, windowsOfUsage, WINDOWS, LIMIT_TYPES,
   creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
