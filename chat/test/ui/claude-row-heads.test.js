@@ -161,6 +161,8 @@ test('a tool Claude Code does not have is named with its subject, or alone, and 
     'the agent map\'s details name a subagent\'s call of such a tool the same way');
   assert.equal(H.head({ kind: 'tool', name: 'LS', summary: `${CWD}/src`, head: { path: `${CWD}/src` } }, D).words, '');
   assert.match(PAGE, /if \(plain && plain\.unknown && !plain\.fields\) entry\.inBox\.hidden = true;/, 'its box is hidden with no field left');
+  assert.match(PAGE, /if \(plain && plain\.unknown && item\.state !== 'running' && !entry\.shownOnce && prompt == null\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
+    'the row opens once the call ended, its fields and result under it, as the panel draws it');
   assert.match(PAGE, /if \(HD && plain && plain\.unknown && plain\.fields && prompt == null\) \{\n.*\n\s*HD\.fields\(entry\.inPre, JSON\.stringify\(plain\.fields\), document,/,
     'and lists the fields left, as an MCP call\'s are listed');
 });

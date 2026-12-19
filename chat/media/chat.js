@@ -9336,6 +9336,9 @@
         /* An MCP call on a Claude Code page shows its result under its row once the call has ended, as the Claude Code
            panel's new look shows one; closed by the user, it stays closed. */
         if (mcp && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
+        /* So does a call of a tool Claude Code does not have, its input's fields and its result under its row, as the
+           panel's new look draws it (rowPlainHead); closed by the user, it stays closed. */
+        if (plain && plain.unknown && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
         /* So does the row of a call that moved the session into a worktree or out of it, as the panel shows such a call's
            box (TN.worktreeRow). */
         if (own && own.worktree && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
