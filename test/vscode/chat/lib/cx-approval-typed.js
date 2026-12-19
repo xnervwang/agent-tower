@@ -512,13 +512,12 @@ function compareSides(check, o, w) {
       const seen = (res) => ({ cut: res.typingCut, mark: res.typingMark, landed: res.typingLanded, up: res.typingUp, text: res.typingText });
       const how = 'Esc pressed twice in one go while the turn waits for the model, the words typed in the box and no approval yet,';
       check(fate(y) === fate(x), `${STEP}: ${r.key}: ${how} ${fate(x)}, as on Codex's own page`, { official: seen(x), tower: seen(y) });
+      /* The caret is only read here: on Codex's own page it was where it had been after a stop in one run and two
+         characters on in another. */
       const p = x.typingAfter, q = y.typingAfter;
       if (p && q) {
         check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
         if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are ${words(p)} in the box then, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
-        if (p.boxShown && p.caret && p.inBox) {
-          check(!!q.caret && q.caret.start === p.caret.start && q.caret.end === p.caret.end, `${STEP}: ${r.key}: and the caret is where Codex's own page has it (${p.caret.start})`, { official: p.caret, tower: q.caret });
-        }
       }
     }
     const shows = r.typingEsc && o[r.key].typingCut ? 0 : r.keys.length;
