@@ -8,7 +8,8 @@
  * made (src/host/chat-editor.js): the agent's logo, its name with the conversation's title, and Opening…. Once the
  * opening has taken SLOW_OPEN_MS, a line under the block says what it waits for, and the block is drawn again as that
  * changes, or as the window learns the conversation's agent or title. A page that will be taken over as it is never
- * gets the block; a restored tab's stub page that reads its saved state shows the block too; Retry shows it again.
+ * gets the block; a restored tab that gives way to a tab under its title shows none, its stub page that reads its saved
+ * state blank, unless it is kept where it is; Retry shows it again.
  * VS Code's resolve (resolveShown) ends once the block is in place, and settled() once the conversation has opened.
  */
 const test = require('node:test');
@@ -144,19 +145,26 @@ test("the block in the sidebar takes the side bar's background; one that failed 
   await again;
 });
 
-test("a restored tab's stub page shows the block too", async () => {
-  let readState = null;
-  const s = setup({ deps: { renameRestored: (uri, keep, read) => { readState = read; return true; } } });
+test("a restored tab that gives way to a tab under its title shows no block, so that the block shows once, in the tab that gets the page", async () => {
+  let readState = null, keepIt = null;
+  const s = setup({ deps: { renameRestored: (uri, keep, read) => { readState = read; keepIt = keep; return true; } } });
   const panel = control.panel();
+  const sets = [];
+  let html = '';
+  Object.defineProperty(panel.webview, 'html', { get: () => html, set: (v) => { html = v; sets.push(v); } });
   await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.deepStrictEqual(sets, [], 'nothing is put in the tab before the stub reads its state');
   const reading = readState();
-  const html = panel.webview.html;
   assert.match(html, /restoredState/, 'the stub reads the saved state');
-  assert.match(html, /id="atSplash"/);
-  assert.deepStrictEqual(words(html), ['Claude Code · Fix the parser', 'Opening…']);
+  assert.doesNotMatch(html, /atSplash/, 'and draws no block');
+  assert.match(html, /background: var\(--vscode-editor-background\)/, "on the editor's background");
   assert.match(html, /style-src 'nonce-([^']+)'; script-src 'nonce-\1';/, 'its style and its script use the same nonce');
   panel.fromPage({ type: 'restoredState', state: { draft: 'x' } });
   assert.deepStrictEqual(await reading, { draft: 'x' });
+  /* Where the tab under the title does not open, the restored tab opens the conversation where it is, with the block. */
+  keepIt();
+  assert.match(html, /id="atSplash"/, 'a tab kept where it was shows the block while it opens');
+  assert.deepStrictEqual(words(html), ['Claude Code · Fix the parser', 'Opening…']);
   s.release();
   await flush();
 });
