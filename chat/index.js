@@ -64,7 +64,7 @@ const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
-const { placeChat, lockChatGroup: lockGroupOf, primaryColumn } = require('./src/host/chat-group');
+const { placeChat, lockChatGroup: lockGroupOf, primaryColumn, chatColumn } = require('./src/host/chat-group');
 const { createPageKeys } = require('./src/host/page-keys');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
@@ -2169,10 +2169,20 @@ function start(context, log, gate, channel, core) {
   /* Brings the conversation's tab or the sidebar showing it in this window to the front, or opens it in a new tab or,
      with `where` 'sidebar', in the sidebar. A tab or sidebar there that shows only why the conversation did not open
      tries to open it again. Returns false when another window has it open and does not let go. A new tab goes where
-     placeChat() puts it, `fromList` for a conversation picked in a list. */
-  async function openSession(id, where = 'tab', { fromList = false, viewColumn = 0 } = {}) {
+     placeChat() puts it, `fromList` for a conversation picked in a list.
+     `background`, a tab a supervisor opens (Agent Tower's openHere and session actions with `background`): it opens
+     behind the tab in front of a group of chat tabs, or of the first group, nothing locked and the focus left where it
+     is, and the conversation opens here with no page (openUnshown), so that it takes messages until the user clicks
+     its tab. One shown already stays as it is. Not in the sidebar, which shows one conversation at a time.
+     `unshown`, one a supervisor opens with no tab: the conversation opens here with no page and no tab, its agent going
+     on in the conversation host or in this window until the user opens it. Neither asks to take over a conversation
+     another window has: it does not open then. */
+  async function openSession(id, where = 'tab', { fromList = false, viewColumn = 0, background = false, unshown = false } = {}) {
     const panel = manager.panelOf(id);
+    if (panel && (background || unshown)) return true;
     if (panel) { bringForward(panel); return true; }
+    if (unshown) return openNowhere(id);
+    if (background && where !== 'sidebar' && where !== 'window') return openBehind(id);
     if (locks.holder(id) && !(await takeOver(id))) return false;
     if (where === 'sidebar') {
       const shown = await sidebar.open(id);
@@ -2208,6 +2218,26 @@ function start(context, log, gate, channel, core) {
     if (place && place.lock) await lockChatGroup(id);
     editor.reopen(id);
     return true;
+  }
+  /* What a source passes on of where a supervisor's conversation opens ({ background } or { unshown }, Agent Tower's). */
+  const placeHow = (how) => (how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : {});
+  /* openSession()'s `background`: a chat tab of `id` behind the one in front of its group, and the conversation open
+     with no page. A tab of it already there, as one VS Code restored, stays where it is. */
+  async function openBehind(id) {
+    if (!chatTabs(id).length) {
+      const column = chatColumn(vscode, ap.isChatTab);
+      const group = (vscode.window.tabGroups.all || []).find((g) => g.viewColumn === column) || vscode.window.tabGroups.activeTabGroup;
+      await vscode.commands.executeCommand('_workbench.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
+        [group && group.viewColumn > 0 ? group.viewColumn - 1 : -1, { inactive: true, preserveFocus: true, pinned: true, index: group ? (group.tabs || []).length : 0 }]);
+    }
+    return openNowhere(id);
+  }
+  /* openSession()'s `unshown`, and the conversation of openBehind(): open here with no page (openUnshown). */
+  async function openNowhere(id) {
+    if (manager.has(id)) return true;
+    const r = await openUnshown(id);
+    if (!r.ok) log(`${id} did not open with no page: ${r.error || 'another window has it'}`);
+    return !!r.ok;
   }
   /* Conversation `to`, picked in the Recent sessions on `from`'s page in a tab. Where that page has nothing in it yet,
      `to` takes the tab over with a page of its own (handTabOver), as the Claude Code panel opens a recent session where
@@ -2418,7 +2448,7 @@ function start(context, log, gate, channel, core) {
      the window starts on its own or for the session list; only such a conversation can be made temporary here
      (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -2508,12 +2538,15 @@ function start(context, log, gate, channel, core) {
     if (temp) temporaries.of(engine).starting(s.id);
     if (armed) temporaries.of(engine).register(s.id);
     if (where === 'none') return s.id;
+    /* `unshown`, one a supervisor starts with no tab: open here with no page (openSession). */
+    if (unshown) return (await openSession(s.id, where, { unshown: true })) ? s.id : '';
     /* Started for the first message of a Codex conversation that waited in a tab (startFromStandby): it takes over that
        tab's page, as in the sidebar, rather than a tab of its own. */
     const heir = where === 'tab' && replaces ? tabHeirs.get(String(replaces)) : null;
     if (heir && (await handTabOver(String(replaces), s.id, heir)) !== null) return s.id;
     /* `viewColumn`, the group its caller picked, as that of the tab of the one it is started in place of. */
-    return (await openSession(s.id, where, viewColumn ? { viewColumn } : {})) || temp ? s.id : '';
+    /* `background`, one a supervisor opens: its tab opens behind the one in front (openSession). */
+    return (await openSession(s.id, where, Object.assign(viewColumn ? { viewColumn } : {}, background ? { background: true } : {}))) || temp ? s.id : '';
   }
   const newConversation = () => newConversationId({ waits: true, user: true }).then((id) => !!id);
 
@@ -3937,7 +3970,7 @@ function start(context, log, gate, channel, core) {
     hosted: async () => hostStates('opencode'),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
-    open: (id, where) => openSession(id, where, { fromList: true }),
+    open: (id, where, how) => openSession(id, where, { fromList: true, ...placeHow(how) }),
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
@@ -4040,7 +4073,7 @@ function start(context, log, gate, channel, core) {
       if (p) { bringForward(p); return true; }
       return chatTabs(id).length > 0 ? (await openSession(id)) === true : false;
     },
-    openHere: (id) => openSession(id),
+    openHere: (id, how) => openSession(id, 'tab', placeHow(how)),
     shownIn,
     prefill: (id, text, deadline) => prefill(id, text, deadline),
     trusted: () => vscode.workspace.isTrusted,
@@ -4215,7 +4248,8 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where, { fromList: true }),
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList,
+        open: (id, where, how) => openSession(id, where, { fromList: true, ...placeHow(how) }),
         firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
         programFound: (engine, found) => {
@@ -4229,7 +4263,7 @@ function start(context, log, gate, channel, core) {
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
         closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
-        create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),

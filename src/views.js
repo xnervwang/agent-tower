@@ -440,7 +440,8 @@ function create(host, opts = {}) {
     showMs: Number.isFinite(opts.showWaitMs) ? opts.showWaitMs : windowOpen.SHOW_MS,
     laterMs: Number.isFinite(opts.showLaterMs) ? opts.showLaterMs : windowOpen.LATER_MS,
     canPrepare: (sourceId, sessionId) => opensForAnswer(sourceId, sessionId) && !leavesAnswer(sourceId, sessionId),
-    prepare: (sourceId, sessionId, row) => readyHere(sourceId, sessionId, row), readyMs: answerReadyMs,
+    prepare: (sourceId, sessionId, row, how) => readyHere(sourceId, sessionId, row, how), readyMs: answerReadyMs,
+    focused: () => !!(vscode.window.state && vscode.window.state.focused === true), tell: (r) => tellHere(r),
     canClose: (sourceId, sessionId) => trusted() && !closing && showsHere(sourceId, sessionId),
     close: (sourceId, sessionId, confirmed) => closeHere(sourceId, sessionId, confirmed),
     closeMs: Number.isFinite(opts.closeWaitMs) ? opts.closeWaitMs : windowOpen.CLOSE_MS,
@@ -471,15 +472,19 @@ function create(host, opts = {}) {
     return sessionWindows.seenLater(sources.planDirOf(source), listed.listingWindows(sourceId, sessionId));
   };
   /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this window
-     showed it before the call. */
-  const openHereFor = async (sourceId, sessionId, row, ready, what = 'answer') => {
+     showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf): 'none'
+     opens it with no tab; 'tab' behind the tab in front, the user told (afterOpen); 'show' in front, this window brought
+     to the front. */
+  const openHereFor = async (sourceId, sessionId, row, ready, what = 'answer', how = null) => {
     const no = (reason, opened = false, shown = false) => ({ ready: false, reason, opened, shown });
     if (closing || !trusted() || !registry.get(sourceId)) return no('the window that was going to open it no longer can');
     const shown = showsHere(sourceId, sessionId);
     if (shown) { if (!canTake(sourceId, sessionId)) await revealHere(sourceId, sessionId, row); }
     else if (listed && listed.opensHere(sourceId, sessionId)) {
-      const r = await listed.openFor(sourceId, sessionId);
+      const place = how ? how.open : '';
+      const r = await listed.openFor(sourceId, sessionId, place === 'none' ? { unshown: true } : place === 'tab' ? { background: true } : undefined);
       if (r.outcome !== 'done' && r.outcome !== 'here') return no(`it could not be opened: ${r.reason || r.outcome}`);
+      if ((place === 'tab' || place === 'show') && r.outcome === 'done') afterOpen({ sourceId, sessionId, title: row && row.title, by: how.by, show: place === 'show' });
     } else return no('the window that was going to open it no longer can');
     if (!ready) return { ready: canTake(sourceId, sessionId), reason: '', opened: true, shown };
     const end = Date.now() + answerReadyMs;
@@ -502,9 +507,39 @@ function create(host, opts = {}) {
     say(`show ${sourceId}/${sessionId} for another window: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
     return r.outcome === 'done' || r.outcome === 'here';
   };
-  const readyHere = (sourceId, sessionId, row) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
+  const readyHere = (sourceId, sessionId, row, how) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
     ? Promise.resolve({ ready: true, reason: '', opened: true, shown: showsHere(sourceId, sessionId) })
-    : openHereFor(sourceId, sessionId, row, true));
+    : openHereFor(sourceId, sessionId, row, true, 'answer', how || null));
+
+  /* ── A tab opened for a supervisor ── */
+  /* What follows a conversation's tab opening here for a supervisor. With `show`, the user asked to look at it: this
+     window comes to the front. Otherwise its tab opened behind the one in front of its group, the focus left where it
+     was, and the user is told in the window they are in: the one with the system's focus (tellElsewhere), or this one
+     when no window has it. */
+  const SHOW_OPENED = 'Show';
+  const titleHere = (sourceId, sessionId) => { try { const r = listed && listed.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; } catch (_) { return ''; } };
+  const afterOpen = ({ sourceId, sessionId, title = '', by = '', show = false }) => {
+    if (show) {
+      try { windowOpen.bringToFront(vscode, say, process.platform, context.globalStorageUri, opts.frontRun); } catch (e) { say('open: bringing this window to the front: ' + ((e && e.message) || e)); }
+      return;
+    }
+    const told = { sourceId, sessionId, title: String(title || titleHere(sourceId, sessionId) || ''), by: String(by || ''), where: '', pid: process.pid };
+    if (vscode.window.state && vscode.window.state.focused === true) { tellHere(told); return; }
+    opener.tellElsewhere(Object.assign({}, told, { where: vscode.workspace.name || '' }))
+      .then((r) => { if (!r || !r.taken) tellHere(told); }, () => tellHere(told));
+  };
+  /* The notification: its Show button brings the conversation to the front, here or in the window of process `pid`
+     that opened it, which then comes to the front (src/window-open.js showElsewhere). */
+  const tellHere = ({ sourceId, sessionId, title, by, where, pid }) => {
+    say(`open: told that a supervisor opened ${sourceId}/${sessionId} in the background${where ? ` in "${where}"` : ''}`);
+    const elsewhere = Number.isInteger(pid) && pid > 0 && pid !== process.pid;
+    Promise.resolve(noticeTime.info(vscode, routeText.openedBehind(title, by, elsewhere ? where : ''), SHOW_OPENED)).then(async (pick) => {
+      if (pick !== SHOW_OPENED) return;
+      if (!elsewhere) { await revealHere(sourceId, sessionId, { title: title || '', cwd: '' }); return; }
+      const got = await opener.showElsewhere({ sourceId, sessionId, title: title || '', cwd: '', to: pid });
+      if (!got.taken || !got.shown) noticeTime.info(vscode, routeText.notShownThere(title || sessionId, where));
+    }).catch((e) => say('open: ' + ((e && e.message) || e)));
+  };
 
   /* ── Closing and reopening a conversation for another extension (docs/protocol.md) ── */
   /* What a close would cut short; '' when nothing, as for a conversation that goes on with no page of it here
@@ -569,10 +604,12 @@ function create(host, opts = {}) {
       if (showsHere(sourceId, sessionId)) return end('alreadyOpen', SHOWN);
       const str = (k) => { const v = sources.get(target, k); return typeof v === 'string' ? v : ''; };
       const row = { title: str('title'), cwd: str('cwd') };
+      /* A supervisor's resume says where it goes (`open`, src/supervisors/window.js): with no tab unless it asked for one. */
+      const how = ['none', 'tab', 'show'].includes(str('open')) ? { open: str('open'), by: str('by').slice(0, 200) } : null;
       let r;
-      if (opensForAnswer(sourceId, sessionId)) r = await openHereFor(sourceId, sessionId, row, !!words, 'message');
+      if (opensForAnswer(sourceId, sessionId)) r = await openHereFor(sourceId, sessionId, row, !!words, 'message', how);
       else {
-        r = await opener.prepareElsewhere(Object.assign({ sourceId, sessionId }, row));
+        r = await opener.prepareElsewhere(Object.assign({ sourceId, sessionId }, row, how || {}));
         if (!r.taken) return end('notOpened', nobodyOpens({ sourceId, sessionId }, 'ask again'));
       }
       if (r.shown) return end('alreadyOpen', SHOWN);
@@ -1885,7 +1922,7 @@ function create(host, opts = {}) {
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
         titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
-        endedWorkOf }));
+        opened: (o) => afterOpen(o), endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   claimTab(true);

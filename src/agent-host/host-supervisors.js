@@ -18,12 +18,13 @@
  *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
  *                      on in the host, its turn and background work too, until the host lets go of it as of any
  *                      conversation no window shows (host.js review)
- *   resume             the host opens it, unless it has it open already with no window showing it; a window whose first
- *                      folder is its folder shows it, and then it is handed the message, so that its chat page holds
- *                      the message while Claude Code does not trust the folder. Refused only while a window shows it,
- *                      naming that window
- *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way
- *                      before its first message, only while a window has `folder` as its first folder
+ *   resume             the host opens it, unless it has it open already with no window showing it, and hands it the
+ *                      message, with no tab. With --tab or --show a window whose first folder is its folder opens its
+ *                      tab (behind the one in front, or in front), and with --show it is handed the message once the
+ *                      chat page attached, so that the page holds it while Claude Code does not trust the folder.
+ *                      Refused only while a window shows it, naming that window
+ *   open               a new conversation of the supervisor's agent in `folder`, started in the host and given its first
+ *                      message the same way, only while a window has `folder` as its first folder
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -81,13 +82,16 @@ function createHostSupervisors(api, deps) {
   const ours = (k) => { const p = parse(k); return !!p && engines.includes(api.engineOfSource(p.sourceId)); };
   const rowOf = (k) => (svc ? svc.sessions().find((c) => c.key === k) : null) || null;
 
-  /* Shows a conversation in a window whose first folder is `folder`; none is needed. */
-  const show = (sourceId, sessionId, folder) => api.windowAction('openHere', { sourceId, sessionId, folder }, {}).catch(() => null);
-  /* Shows it and, once a window has opened it, waits up to ATTACH_MS for that chat page to attach, so that what is then
-     delivered goes through the page: a page whose folder Claude Code does not trust yet keeps it in its message box. */
-  const showFirst = async (sourceId, sessionId, folder, hk) => {
-    const r = await show(sourceId, sessionId, folder);
-    if (!r || (r.outcome !== 'opened' && r.outcome !== 'shown')) return r;
+  /* Opens a conversation's tab in a window whose first folder is `folder`; none is needed. With `how.open` 'tab' the tab
+     opens behind the one in front there and that window tells the user, in the window they are in (src/views.js
+     afterOpen); with 'show' it opens in front and that window comes to the front. */
+  const show = (sourceId, sessionId, folder, how = {}) => api.windowAction('openHere', { sourceId, sessionId, folder, open: how.open === 'show' ? 'show' : 'tab', by: String(how.by || '') }, {}).catch(() => null);
+  /* Opens its tab and, once a window shows it in front, waits up to ATTACH_MS for that chat page to attach, so that what
+     is then delivered goes through the page: a page whose folder Claude Code does not trust yet keeps it in its message
+     box. A tab opened behind has no page until the user clicks it: what is delivered goes to the host's conversation. */
+  const showFirst = async (sourceId, sessionId, folder, hk, how = {}) => {
+    const r = await show(sourceId, sessionId, folder, how);
+    if (!r || (r.outcome !== 'opened' && r.outcome !== 'shown') || (r.outcome === 'opened' && how.open !== 'show')) return r;
     const until = now() + (deps.attachMs > 0 ? deps.attachMs : ATTACH_MS);
     while (!shownNow(hk) && now() < until) await new Promise((res) => setTimeout(res, ATTACH_STEP_MS));
     return r;
@@ -131,7 +135,7 @@ function createHostSupervisors(api, deps) {
 
   /* A conversation the host has open whose tab the user closed is opened again in a window, as one the host does not
      have open is. */
-  async function resume(k, text) {
+  async function resume(k, text, how = {}) {
     const hk = hostKey(k), p = parse(k);
     if (shownNow(hk)) {
       const name = shownIn(k);
@@ -142,7 +146,8 @@ function createHostSupervisors(api, deps) {
       try { key = (await api.open(p.sessionId)).key; } catch (e) { return { outcome: 'notOpened', reason: String((e && e.message) || e).slice(0, 200), opened: false }; }
     }
     const row = rowOf(k);
-    await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '', key);
+    /* With no tab unless asked for one (src/supervisors/relay.js openOf): the host runs it and is handed the message. */
+    if (how.open === 'tab' || how.open === 'show') await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '', key, how);
     const body = String(text || '');
     if (body) {
       const d = await api.deliver(key, body);
@@ -160,7 +165,7 @@ function createHostSupervisors(api, deps) {
     return api.deliver(hostKey(k), text);
   }
 
-  async function open(asker, folder, text, { temp = false } = {}) {
+  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) {
     const p = parse(asker);
     const engine = p ? api.engineOfSource(p.sourceId) : '';
     if (!engine || !engines.includes(engine)) return no(`${keys.labelOf(asker) || 'its agent'} does not run in the conversation host`);
@@ -174,7 +179,7 @@ function createHostSupervisors(api, deps) {
     let made;
     try { made = await api.create(folder, { engine }); } catch (e) { return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`); }
     const sourceId = api.sourceIdOf(made.engine || engine);
-    await showFirst(sourceId, made.id, folder, made.key);
+    if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, folder, made.key, { open: place, by });
     const d = await api.deliver(made.key, String(text || ''));
     const out = { outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) };
     if (temp) {

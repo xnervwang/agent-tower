@@ -220,11 +220,20 @@ You can still use the **Supervisor** panel while the background process handles 
 
 ### What needs an open window
 
-To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. That window shows the new conversation and marks it temporary only if the supervisor asked for that. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
+To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. The new conversation belongs to that window: it opens there with no tab unless the supervisor asks for one (see [Tabs a supervisor opens](#tabs-a-supervisor-opens)), and it is temporary only if the supervisor asked for that. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
 
 Closing a tab, putting a suggested answer on a plan row and archiving a conversation also need an open VS Code window; without one, the background process skips the request and tells the supervisor why.
 
-A supervisor can send a message to a conversation after you close its tab, while its agent goes on in the background process. The message goes to the conversation there as your message, and no tab opens for it: you closed the tab because you didn't want to watch it. When you open the conversation, the message is drawn as one the supervisor passed on: your message's box with a purple bar, and `Sent by <supervisor>` under it. A request to resume a conversation opens its tab in a window with the conversation's folder as its first folder.
+A supervisor can send a message to a conversation after you close its tab, while its agent goes on in the background process. The message goes to the conversation there as your message, and no tab opens for it: you closed the tab because you didn't want to watch it. When you open the conversation, the message is drawn as one the supervisor passed on: your message's box with a purple bar, and `Sent by <supervisor>` under it. A request to resume a conversation, or to start one, opens no tab either.
+
+### Tabs a supervisor opens
+
+A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or with no page in the VS Code window whose first folder is its folder, takes the message as yours, and the supervisor peeks it and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
+
+The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
+
+- `--tab` opens the tab in the background, in a window with the conversation's folder as its first folder: behind the tab in front of its editor group, with your keyboard focus, the window in front and the tab you're looking at left as they are. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
+- `--show` opens the tab in front and brings its window to the front. A supervisor uses it only when you said you want to go and look at that conversation.
 
 If a window already shows the conversation, the reply to a resume request names that window and refuses the request because a plain message reaches the conversation there. While the conversation waits for your approval or answer, messages from the supervisor aren't delivered, and the supervisor is told why.
 

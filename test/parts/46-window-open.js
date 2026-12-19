@@ -5,7 +5,9 @@
 'use strict';
 /*
  * Opening a conversation from a window that does not show it (src/window-open.js): this window first, then the window
- * that shows it takes the request, brings it to the front and itself; a request nobody takes is withdrawn.
+ * that shows it takes the request, brings it to the front and itself; a request nobody takes is withdrawn. A tell
+ * request (a tab a supervisor opened behind) is taken only by a window with the system's focus, and withdrawn after
+ * tellMs when none has it; an answer request carries a supervisor's `open` and `by` to the window that opens it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -37,6 +39,35 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(await a.o.open({ sourceId: 'codex', sessionId: 'nobody' }), 'nowhere', 'one no window shows is nowhere');
   eq([await b.o.take(), fs.readdirSync(dir).filter((n) => n.endsWith('.json'))], [0, []],
     'and its request is withdrawn, so no window takes it afterwards');
+
+  /* ── Telling the user in the window they are in ── */
+  {
+    const tdir = path.join(tmp('shared-tell'), 'open');
+    const told = { c: [], d: [] };
+    let focusC = false, focusD = false;
+    const one = (name, focused, list) => wo.createWindowOpen({ dir: tdir, windowId: `${name}-00000000`, waitMs: 400, every: 20, tellMs: 300, pid: name === 'w' ? 101 : 202,
+      here: () => false, reveal: async () => false, focused, tell: (r) => list.push(r) });
+    const w = one('w', () => false, []), c = one('c', () => focusC, told.c), d = one('d', () => focusD, told.d);
+    const target = { sourceId: 'opencode', sessionId: 'ses_bg', title: 'Logs', by: 'Lead', where: 'project-w' };
+    focusD = true;
+    const asked = w.tellElsewhere(target);
+    await new Promise((r) => setTimeout(r, 40));
+    eq([await c.take(), await d.take()], [0, 1], 'a tell request is taken by the window with the focus, not by one without it');
+    eq([await asked, told.c.length, told.d.map((r) => [r.sessionId, r.title, r.by, r.where, r.pid])], [{ taken: true }, 0, [['ses_bg', 'Logs', 'Lead', 'project-w', 101]]],
+      'which tells the user which conversation the supervisor opened, in which window, and which window to ask to show it');
+    focusD = false;
+    const none = await w.tellElsewhere(target);
+    eq([none, await c.take(), await d.take(), fs.readdirSync(tdir).filter((n) => n.endsWith('.json'))], [{ taken: false }, 0, 0, []],
+      'with no window focused it is withdrawn after tellMs, for the window that opened the tab to tell the user itself');
+    /* An answer request of a supervisor's resume carries where to open it. */
+    const prepared = [];
+    const e = wo.createWindowOpen({ dir: tdir, windowId: 'e-00000000', waitMs: 400, every: 20, readyMs: 400, here: () => false, reveal: async () => false,
+      canPrepare: () => true, prepare: async (s, id, row, how) => { prepared.push([id, how]); return { ready: true, opened: true }; } });
+    const ready = w.prepareElsewhere({ sourceId: 'opencode', sessionId: 'ses_rs', title: 'R', cwd: '/r', open: 'tab', by: 'Lead' });
+    await new Promise((r) => setTimeout(r, 40));
+    await e.take();
+    eq([(await ready).ready, prepared], [true, [['ses_rs', { open: 'tab', by: 'Lead' }]]], 'an answer request for a supervisor\'s resume hands its `open` and `by` to the window that opens it');
+  }
 
   /* Where the command line sits relative to appRoot in each kind of install, as found in the desktop builds of VS Code
      1.147 and in the remote server. */

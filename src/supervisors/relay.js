@@ -97,10 +97,16 @@ const MAX_SENT_TEXT = 300;
 
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : '');
 /* The fields of the call each kind only steward-relay.py makes carries, worked out from the request. */
+const tabbed = (req) => Object.assign(req.tab === true ? { tab: true } : {}, req.show === true ? { show: true } : {});
+/* Where a conversation a supervisor opens or resumes is shown: 'none', no tab, its agent going on in the conversation
+   host or with no page in a window; 'tab' (--tab), a tab behind the one in front, the user told where; 'show' (--show),
+   a tab in front and its window brought to the front. */
+const openOf = (req) => (req.show === true ? 'show' : req.tab === true ? 'tab' : 'none');
 const SCRIPT_FIELDS = {
   close: (req, to) => ({ to, confirmed: req.confirmed === true }),
-  open: (req) => ({ folder: String(req.to || ''), temp: req.temp === true }),
-  resume: (req, to) => ({ to }),
+  /* `tab` and `show` only when the command had --tab or --show, so that a command without them reads as before. */
+  open: (req) => Object.assign({ folder: String(req.to || ''), temp: req.temp === true }, tabbed(req)),
+  resume: (req, to) => Object.assign({ to }, tabbed(req)),
   handoff: () => ({}),
   draft: (req, to) => ({ to, row: String(req.row || '') }),
   archive: (req) => ({ ids: Array.isArray(req.ids) ? req.ids.join(' ') : '' }),
@@ -210,8 +216,8 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        the user typed there in the 30 minutes before it, as its transcript shows
  *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
- *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
- *   open(asker, folder, text, { temp }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
+ *   open(asker, folder, text, { temp, open, by }), setModel(key, { model, effort, by }), draft(key, row, text, from),
  *   archive(asker, keys)  -> Promise of the core's results
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
  *   tickOpened(asker, key) -> true, { unticked, title }, a reason or false: ticks a conversation the supervisor opened
@@ -516,6 +522,10 @@ function create(deps) {
     const row = action === 'draft' ? String(req.row || '') : '';
     if (action === 'draft' && !ROW.test(row)) return { outcome: 'refused', reason: 'the row is not a row number such as 3 or 2.1' };
     if (req.temp === true && action !== 'open') return { outcome: 'refused', reason: 'only a new conversation opened with --open can be temporary' };
+    if ((req.show === true || req.tab === true) && action !== 'open' && action !== 'resume') return { outcome: 'refused', reason: 'only --open and --resume take --tab and --show' };
+    /* What a supervisor opens or resumes gets no tab unless it asks for one (openOf): a tab is there for the user to
+       look at the conversation, which goes on without one. */
+    const open = openOf(req);
     const confirmed = action === 'close' && req.confirmed === true;
 
     const got = await confirm(req, action, to, asker);
@@ -577,13 +587,13 @@ function create(deps) {
         r = got.outcome === 'closed' ? { outcome: 'submitted', reason: '' } : got.outcome === 'notShown' ? { outcome: 'notReceived', reason: got.reason || '' }
           : got.outcome === 'busy' ? { outcome: 'refused', reason: `busy: ${got.reason || 'it is at work'}; ask the user, and run --close --confirmed if they still want it closed` } : got;
       } else if (action === 'resume') {
-        const got = await deps.resume(to, signed) || {};
+        const got = await deps.resume(to, signed, { open, by: title }) || {};
         r = got.outcome === 'opened' ? { outcome: 'submitted', reason: '', opened: true }
           : got.outcome === 'notOpened' ? { outcome: 'notReceived', reason: got.reason || '' }
             : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: got.reason || 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
               : Object.assign({}, got, { opened: got.opened === true });
       }
-      else if (action === 'open') r = await deps.open(asker, to, signed, { temp: req.temp === true });
+      else if (action === 'open') r = await deps.open(asker, to, signed, { temp: req.temp === true, open, by: title });
       else if (transferring) {
         r = deps.transfer ? await deps.transfer(asker, to, ids, { auto, reason: text })
           : { outcome: 'refused', reason: 'this place cannot move conversations to another supervisor' };
@@ -622,6 +632,8 @@ function create(deps) {
     const opened = action === 'open' ? (r.outcome === 'submitted' ? r.sessionKey || '' : '') : action === 'resume' && r.opened === true ? to : '';
     if (action === 'open' && typeof r.sessionId === 'string' && r.sessionId) out.sessionId = r.sessionId;
     if (r.opened === true) out.opened = true;
+    /* How its tab was opened, for the script's answer. */
+    if (opened) out.shown = open === 'show' ? 'front' : open === 'tab' ? 'background' : 'none';
     if (opened && deps.tickOpened) {
       let m = false;
       try { m = deps.tickOpened(asker, opened); } catch (_) { m = false; }
