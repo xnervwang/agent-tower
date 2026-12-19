@@ -9,8 +9,8 @@
  * and the key then taken by the page's own Enter for the card, as the document's keydown runs it: on a question's
  * header Enter does what a click on the header does, going to that question with the focus on its picked answer, or
  * nothing on the header of the question shown; on the fold button it folds the card, on the cancel button it cancels
- * the question; it sends the answers only from the main button, a picked answer or nowhere in particular. A Codex
- * page's card keeps its own Enter.
+ * the question; it sends the answers only from the main button, a picked answer or with nothing on the page focused.
+ * A Codex page's card keeps its own Enter.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -112,7 +112,7 @@ function page(agent) {
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
     setTimeout: later, clearTimeout: cancel, document: doc, openPermission: () => null,
-    /* The page's log, which Enter treats as nowhere in particular (log-focus.test.js); never focused here. */
+    /* The page's log, which Enter treats as nothing on the page focused (log-focus.test.js); never focused here. */
     log: mk('div', 'log'),
   };
   const names = Object.keys(deps);
@@ -229,7 +229,7 @@ test('Enter on the fold button folds the card and opens it again; on the cancel 
   assert.deepEqual(posts(p), ['cancel'], 'the question cancelled, not answered');
 });
 
-test('Enter still sends the answers from the main button, from a picked answer and with the focus nowhere in particular', () => {
+test('Enter still sends the answers from the main button, from a picked answer and with nothing on the page focused', () => {
   const p = page('Claude Code');
   const card = answered(p, TWO);
   card.submit.focus();
@@ -242,7 +242,7 @@ test('Enter still sends the answers from the main button, from a picked answer a
   answered(p, { ...TWO, id: 'i6', requestId: 'req-4e6' });
   doc.activeElement = doc.body;
   p.press('Enter');
-  assert.deepEqual(posts(p), ['accept', 'accept', 'accept'], 'from Blue, picked, and from nowhere in particular');
+  assert.deepEqual(posts(p), ['accept', 'accept', 'accept'], 'from Blue, picked, and with nothing on the page focused');
 });
 
 test("a Codex page's question card keeps its own Enter, which sends what is picked from a header too", () => {
