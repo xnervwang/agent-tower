@@ -38,9 +38,32 @@ const TEMP_TOAST = 'Temporary conversation';
 const NOTICE_MS = 1000;
 const TOAST_MS = 2000;
 
+/* The modules wrapped are the copies Agent Tower itself loaded: those its main module's requires reached, found in
+   Node's module cache by their file compared without case. A module required here at a path made from extensionPath
+   is another copy when that path is written otherwise than the one the extension's own requires resolved to (on
+   Windows the drive letter can come in either case, and Node keys its cache by the path as written), and a wrapper on
+   it sees none of the extension's calls. Only when no such copy is found is the module required at that path. */
 const INSTALL = `const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}); const p = require("path");
-  const N = require(p.join(e.extensionPath, "src", "notice-time.js")); const F = require(p.join(e.extensionPath, "src", "files.js"));
-  const S = require(p.join(e.extensionPath, "src", "sources.js"));
+  const low = (f) => String(f || "").toLowerCase();
+  /* A file of the extension as its path from extensionPath, and as that path with its links resolved, which is how
+     Node names a module it loaded. */
+  const names = (rel) => { const j = p.join(e.extensionPath, ...rel); let r = j; try { r = require("fs").realpathSync(j); } catch (_) {} return [low(j), low(r)]; };
+  const mainRel = String(e.packageJSON.main || "extension.js").replace(/\\.js$/, "") + ".js";
+  const root = Object.values(require.cache).find((m) => m && names([mainRel]).includes(low(m.filename)));
+  const own = (rel) => {
+    const want = names(rel), seen = new Set(), todo = root ? [root] : [];
+    while (todo.length) {
+      const m = todo.shift();
+      if (!m || seen.has(m)) continue;
+      seen.add(m);
+      if (want.includes(low(m.filename))) return { m: m.exports, file: m.filename };
+      todo.push(...(m.children || []));
+    }
+    const file = p.join(e.extensionPath, ...rel);
+    return { m: require(file), file: "required " + file };
+  };
+  const n = own(["src", "notice-time.js"]), s = own(["src", "sources.js"]);
+  const N = n.m, S = s.m, F = require(p.join(e.extensionPath, "src", "files.js"));
   const g = globalThis;
   if (!g.__tcl) {
     g.__tcl = { notices: [], rows: {}, watch: new Set() };
@@ -60,7 +83,8 @@ const INSTALL = `const e = vscode.extensions.getExtension(${JSON.stringify(CORE_
       N[k] = function (...a) { try { g.__tcl.notices.push({ at: Date.now(), text: String(k === "infoAt" ? a[2] : a[1]).slice(0, 300) }); } catch (_) {} return f.apply(this, a); };
     }
   }
-  return { shared: F.sharedHome() };`;
+  return { shared: F.sharedHome(), main: root ? root.filename : "", wrapped: [n.file, s.file],
+    copies: Object.keys(require.cache).filter((k) => /[\\\\/]src[\\\\/]notice-time\\.js$/i.test(k)) };`;
 
 /* t: { check, shot, until, sleep, open, standInLog } */
 async function run(t) {
@@ -70,9 +94,12 @@ async function run(t) {
     w = await t.open();
     const { page, call, ext } = w;
     const inst = await call(INSTALL).catch((e) => ({ error: String(e && e.message) }));
+    console.log(`  note  temp-close: wrapped ${JSON.stringify(inst && inst.wrapped)}, main ${JSON.stringify(inst && inst.main)}, notice-time.js in the module cache ${JSON.stringify(inst && inst.copies)}`);
     await call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}); const f = (vscode.workspace.workspaceFolders || [])[0];
       require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(f.uri.fsPath); return true;`).catch(() => false);
     check(!!(inst && inst.shared) && (await ext('return api.test.usesHost();').catch(() => null)) === true, 'the window runs its conversations in the conversation host', inst);
+    check(!!(inst && Array.isArray(inst.wrapped)) && inst.wrapped.length === 2 && inst.wrapped.every((f) => typeof f === 'string' && f && !f.startsWith('required ')),
+      'the step wraps the copies of notice-time.js and sources.js that Agent Tower loaded', inst);
     await page.bringToFront().catch(() => {});
     const storeDir = inst && inst.shared ? path.join(inst.shared, 'session-list') : '';
     const h = sessionList.create({ page, call, until, sleep });
