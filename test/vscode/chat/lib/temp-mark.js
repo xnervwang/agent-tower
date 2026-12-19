@@ -246,7 +246,7 @@ async function run(t) {
       check(backs.length >= 3 && backs.every((b) => marked(b.label) && b.temporary) && backs.some((b) => b.id === frontNow) && behind.length >= 2,
         'after VS Code quits and opens again, every temporary conversation\'s tab that is back is titled with the hourglass and still temporary: the one in front and the ones behind it with no page',
         { backs, front: frontNow, of: ids.length });
-      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every temporary conversation, its tab back or not');
+      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every temporary conversation kept for the restart, its tab back or not');
       await h.away();
       await shot('tm3-restored-tabs', { features: ['temporary conversation'], part: '#workbench\\.parts\\.editor',
         expect: 'The editor area\'s tab bar after VS Code opened the folder again: "claude self title" in front and, behind it, other chat tabs among "codex self title", "opencode self title", "claude renamed outside" and "codex renamed outside", every title starting with an hourglass and a space (each perhaps cut short with an ellipsis). No chat tab without the hourglass. The ones behind the tab in front have not been clicked since.' });

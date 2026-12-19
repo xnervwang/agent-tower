@@ -51,7 +51,7 @@ const WATCH_MS = 20000;
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
    holds the hand-over each time that changes, each request to hand over, and what each Claude Code conversation has
    going as the host hands over. The code is otherwise the release's own. Used only with AGENT_TOWER_HANDOVER_TRACE=1,
-   and needs python3 (it rewrites the release's .vsix). */
+   and needs python3, which writes the traced copy of the release's .vsix. */
 const TRACE_PY = String.raw`
 import sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
@@ -124,7 +124,7 @@ async function round(t, n, mix) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step or round on this home, nor a window's claim of the host for its build
+  /* No host of an earlier step or round on this home, nor a build an earlier window claimed the host for
      (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);

@@ -57,7 +57,8 @@ async function run(t) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step on this home, nor a window's claim of the host for its build (run/<host>/build.json). */
+  /* No host of an earlier step on this home, nor a build an earlier window claimed the host for
+     (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
