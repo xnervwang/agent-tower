@@ -148,6 +148,8 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 
 **Rewind code to here** is offered only if Claude Code has a checkpoint for the message and at least one file differs from it.
 
+Scheduled prompts don't have the **Fork or rewind** button.
+
 Each reply also has **Fork from here**, which starts a copy of the conversation with everything up to that reply. To fork the active chat tab's conversation, choose **Fork Conversation** in the Command Palette.
 
 ### Side questions and suggestions

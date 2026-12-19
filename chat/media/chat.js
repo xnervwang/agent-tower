@@ -10192,9 +10192,12 @@
      nothing to go back to before the first, and, in the new look, a conversation that holds no work (C.holdsWork: its
      turn, or what the background pill counts), as a rewind in place would leave that behind. While a turn runs the
      menu keeps the forks and Rewind code to here, as the Claude Code panel's does, and what takes the conversation
-     back waits for the turn to end. Placed and closed as the Copy menu is. */
+     back waits for the turn to end. Placed and closed as the Copy menu is. A scheduled prompt on a Claude Code page
+     offers nothing, so it has no button, as the Claude Code panel draws no Fork or rewind on a fired prompt's box and
+     its /rewind list leaves such prompts out (claude-extras.js typedMessages). */
   let msgMenu = null;
   function msgMenuRows(entry) {
+    if (AGENT === 'Claude Code' && entry.item && entry.item.wakeup === true) return [];
     const modes = caps.rewindModes || [];
     const idle = !!head && head.status === 'idle';
     const rewinds = [];
