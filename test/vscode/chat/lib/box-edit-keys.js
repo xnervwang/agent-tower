@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The message box's editing keys, for test/vscode/chat/run.js on the fake backend, on a Claude Code page on the stand-in
- * claude program, a Codex page on the stand-in app-server and an OpenCode page (chat/media/chat.js, the box's keys,
+ * The message box's editing keys, for test/vscode/chat/run.js on the fake backend: on a Claude Code page (the stand-in
+ * claude program), a Codex page (the stand-in app-server) and an OpenCode page (chat/media/chat.js, the box's keys,
  * putBox, undoPaste). Each key is pressed with the shortcut that system uses (keysOf), and the box is read back:
  *   Select All          every word of the box selected
  *   caret and deletion  a word back and forward, the line's start and end, the box's start and end, a word deleted
@@ -18,13 +18,13 @@
  *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
  *                       caret after it, and Undo again taking back words typed
  *   a long paste, undone  on the Claude Code page, a paste longer than a message can hold goes in as a Pasted text card
- *                       in place of the selection; Undo takes the card off, the box's words left, and Undo again brings
- *                       the selection back (the OpenCode page's paste is the same code, and the fake model's limit of
- *                       a message is below the length a paste needs to become a card)
+ *                       in place of the selection; Undo takes the card off and leaves the box's words, and Undo again
+ *                       brings the selection back (the OpenCode page's paste is the same code, and the fake model's
+ *                       limit of a message is below the length a paste needs to become a card)
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
  * leaves them to the window, where Playwright's own Meta keys would have it select, undo or paste by itself and hide
- * a box that left the key to no one. The channel settings are put back as they were.
+ * a box that leaves the key unhandled. The channel settings are put back as they were.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
@@ -63,15 +63,15 @@ const KEYS = keysOf(process.platform);
 const WORD_ON = process.platform === 'win32' ? 6 : 5;
 
 const TEXT = 'alpha beta\ngamma delta';
-/* A paste longer than a message can hold, which goes in as a Pasted text card, as on the Claude Code panel. */
+/* Long enough to go in as a Pasted text card. */
 const LONG = Array.from({ length: 1200 }, (_, i) => `line ${i} of a long paste`).join('\n');
 
 /* CDP's bits for the modifiers of a key combination such as "Meta+Shift+z". */
 function modifiersOf(parts) {
   return (parts.includes('Alt') ? 1 : 0) | (parts.includes('Control') ? 2 : 0) | (parts.includes('Meta') ? 4 : 0) | (parts.includes('Shift') ? 8 : 0);
 }
-/* Presses `combo` ("Meta+z", a letter last) the way macOS's window passes it to a webview: the key and its modifiers
-   with no editing command attached, so the browser does nothing with it and the page and VS Code handle it. */
+/* Presses `combo` ("Meta+z", a letter last) the way macOS's window passes it to a webview: the key and its modifiers,
+   with no editing command attached. */
 async function pressRaw(cdp, combo) {
   const parts = combo.split('+');
   const letter = parts.pop();
@@ -94,8 +94,8 @@ async function pressRaw(cdp, combo) {
   }
 }
 
-/* In the page: the box's words and selection, whether it has the focus, the open list's kind and how many of its rows
-   there are, and the Pasted text cards over it. */
+/* In the page: reads the box's words and selection, whether it has the focus, which list is open and how many rows it
+   has, and the Pasted text cards over it. */
 function boxNow() {
   const i = document.getElementById('input');
   const m = document.getElementById('menu');
@@ -153,7 +153,7 @@ async function run(t) {
     await set(TEXT, 0);
     await expect('a word forward puts the caret past the word', KEYS.wordOn, at(WORD_ON));
     await set(TEXT, 10);
-    await expect('deleting a word back takes the word before the caret', KEYS.deleteWord, holds(TEXT.replace('beta', ''), 6));
+    await expect('deleting a word back removes the word before the caret', KEYS.deleteWord, holds(TEXT.replace('beta', ''), 6));
     await set(TEXT, 8);
     await expect('the line\'s start', KEYS.lineStart, at(0));
     await set(TEXT, 8);

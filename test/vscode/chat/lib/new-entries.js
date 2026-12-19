@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Step new-entries: every way of starting a conversation that names no agent starts the agent the session list's New
- * bar shows, in that way's own place. Until an agent is picked on the bar, the bar shows the agent the settings choose.
- * Here agentTower.chat.engine is auto and agentTower.chat.model holds an OpenCode model, which chooses no agent, so the
- * bar shows Claude Code, the first agent found. Setting agentTower.chat.engine to Codex then puts Codex on the bar, and
- * every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on the bar, each way is used once:
+ * Step new-entries: each way of starting a conversation without naming an agent starts the agent shown on the session
+ * list's New bar, in that way's own place. Until an agent is picked on the bar, the bar shows the agent the settings
+ * choose. Here agentTower.chat.engine is auto and agentTower.chat.model holds an OpenCode model, which chooses no
+ * agent, so the bar shows Claude Code, the first agent found. Setting agentTower.chat.engine to Codex then puts Codex
+ * on the bar, and every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on the bar, each
+ * way is used once:
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
  *   NE2  the list's + run while the list is hidden, which the host starts itself
@@ -19,9 +20,9 @@
  *        on the bar), which stays as it was
  *   NE4  the empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats
  *
- * and a command that names its agent still starts that one. Last, the list's + run right after a reload, with the list
- * in front and hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code and Codex as
- * their channels (lib/agent-logos.js settings) and the fake OpenCode backend.
+ * and a command that names its agent still starts that agent. Last, the list's + run right after a reload, with the
+ * list in front and with it hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code
+ * and Codex as their channels (lib/agent-logos.js settings) and the fake OpenCode backend.
  */
 const fs = require('fs');
 const path = require('path');
@@ -235,7 +236,7 @@ async function run(t) {
 
   for (const agent of ['claude', 'codex', 'opencode']) {
     const ctx = { bar: `${NAMES[agent]} picked` };
-    check(!!(await chooseAgent(agent)), `new entries: ${NAMES[agent]} picked in the New bar's menu is on the bar`, await bar());
+    check(!!(await chooseAgent(agent)), `new entries: picking ${NAMES[agent]} in the New bar's menu puts it on the bar`, await bar());
     // NE1. The bar's halves, and the list's + after each.
     await closeAll();
     for (const where of ['sidebar', 'tab']) {
@@ -285,7 +286,8 @@ async function run(t) {
   await tryEntry('New Claude Code Conversation', { bar: 'OpenCode picked' }, exec('agentTower.chat.newClaudeConversation'), { agent: 'claude', where: 'tab' });
   await closeAll();
 
-  // NE5. The list's + right after a reload, with the list in front and hidden: the bar's agent, OpenCode.
+  // NE5. The list's + right after a reload, with the list in front and with it hidden, starts the bar's agent,
+  // OpenCode.
   for (const mode of ['list in front', 'list hidden']) {
     await call(mode === 'list in front' ? 'await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;'
       : 'await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
@@ -306,7 +308,7 @@ function prepare(dir) {
   return { folder: dir, file };
 }
 
-/* The secondary side bar left shown or closed as the step found it (lib/editor-room.js), which reads the window's page
-   and call at the top of `t`. */
+/* The secondary side bar left as the step found it (lib/editor-room.js), which reads the window's page and call at the
+   top of `t`. */
 const left = sideLeftAsFound(run);
 module.exports = { run: (t) => left({ ...t, page: t.window.page, call: t.window.call }), prepare };

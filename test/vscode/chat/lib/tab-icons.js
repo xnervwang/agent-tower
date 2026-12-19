@@ -10,7 +10,7 @@
  * official ones. In both, the tabs carry the agents' official logos packed with Agent Tower (chat/src/host/logo.js), the
  * very same icon files in the one window as in the other. In each, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
- * stopped. The row then shows a green dot, a red dot and no mark, in a light and a dark theme: every agent's tabs carry
+ * stopped. In a light and a dark theme, the row then shows a green dot, a red dot and no mark: every agent's tabs carry
  * the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
  * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
  * marked unread, which puts an envelope after its title and keeps the stopped icon.
@@ -222,8 +222,8 @@ async function run(t) {
         const inFront = await until(async () => (((await tabs()) || []).find((x) => x.id === ids.claude && x.active) || null), 10000, 200);
         check(!!inFront, `${name}: Claude Code's tab, the first of the row, comes to the front`, await tabs());
         const labelOf = async () => (((await tabs()) || []).find((x) => x.id === ids.claude) || {}).label || '';
-        /* Claude Code's tab in `state`, in theme `which`: its icon the file Agent Tower draws for that state, and with
-           `unread` an envelope after its title; then `pic` takes the row. */
+        /* Checks Claude Code's tab in `state` and theme `which`: its icon must be the file Agent Tower draws for that
+           state, with an envelope after its title when `unread`; then `pic` takes the row. */
         const claudeIs = async (state, which, pic, { unread = false, why } = {}) => {
           await theme(which);
           const want = iconName('claude', state, which);

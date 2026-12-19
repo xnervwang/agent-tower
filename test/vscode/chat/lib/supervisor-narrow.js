@@ -12,8 +12,8 @@
  * message yet. The page's body is set to that width, as in a panel that wide, so that its narrow rules apply.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") is drawn whole, neither
- * cut off nor squeezed to nothing, and every "a supervisor" is too, or gives way only as far as 4em beside a title on
- * one line; no part of a row is past the page's right edge, and each row's time is beside its title; and the
+ * cut off nor squeezed to nothing, and so is every "a supervisor" label, which gives way only as far as 4em beside a
+ * title on one line; no part of a row is past the page's right edge, and each row's time is beside its title; and the
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
  * is only an id. Then at every width from SWEEP's first to its last: no supervisor's crown is on a line by itself, no
  * title is broken between two letters of a word, where the panel is wider than 420px no supervisor's title wraps while
@@ -141,8 +141,8 @@ function sweep({ html, from, to, step }) {
       for (const b of t.breaks) if (!WORD_ENDS.has(b[0])) bad.push({ width, title, what: `broken within a word at ${b}` });
       const by = li.querySelector('.by');
       const em = parseFloat(getComputedStyle(li).fontSize) || 13;
-      /* A ticked row's state is cut only once its title is down to 4em: cut by a fraction of a pixel, it already shows
-         the ellipsis, which the element's whole-pixel widths do not tell, so its words are measured as drawn. */
+      /* A ticked row's state is cut only once its title is down to 4em. Cut by a fraction of a pixel, it already shows
+         the ellipsis, which the element's whole-pixel widths do not reveal, so the step measures its words as drawn. */
       const doing = li.querySelector('.doing');
       if (doing && width > 420 && doing.textContent) {
         const cs = getComputedStyle(doing);

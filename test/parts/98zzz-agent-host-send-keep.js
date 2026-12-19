@@ -48,7 +48,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   const end = { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 1 };
 
-  // A host that says it has the message: no longer the window's to keep, and the turn's end comes back.
+  // A host that confirms it has the message: the window stops keeping it, and the turn's end comes back.
   {
     let finish = null;
     const w = await windowWith('received', { onSend: (p, tell) => { tell('received', { key: p.key, op: p.op }); return new Promise((r) => { finish = r; }); } });
@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => w.sends.length && finish);
     eq([w.conv.keepsSends, w.conv.unsent()], [true, []], 'received: once the host confirms it has the message, the window keeps nothing');
     finish({ end });
-    eq(await r, end, 'received: the send ends with the turn\'s end');
+    eq(await r, end, 'received: the send finishes when the turn ends');
     await w.window.dispose();
   }
 
@@ -65,7 +65,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const w = await windowWith('silent', { onSend: () => new Promise(() => {}) });
     const r = w.conv.send('Lost on the way.').then(() => null, (e) => e);
     await until(() => w.sends.length);
-    eq(w.conv.unsent().map((m) => [m.text, m.op === w.sends[0].op]), [['Lost on the way.', true]], 'silent: while on its way the message is the window\'s to keep, with its id');
+    eq(w.conv.unsent().map((m) => [m.text, m.op === w.sends[0].op]), [['Lost on the way.', true]], 'silent: while the message is on its way, the window keeps it, with its id');
     const err = await r;
     eq([w.sends.length, w.sends[0].op === w.sends[1].op, err && err.code, /did not reach the conversation/.test(err && err.message), w.conv.unsent()],
       [2, true, 'unsent', true, []], 'silent: past the limit the message is sent once more under the same id, then comes back as not sent and is no longer kept');

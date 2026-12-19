@@ -10,12 +10,14 @@
  * conversation passed on (a line of the program's), a hand-off the supervisor got itself and a message from another
  * conversation. In Dark Modern, Light Modern and Dark High Contrast:
  * - folded, the notice's line and the passed-on hand-off's line each say what the message is about;
- * - a click on either line opens it in place to one block with the message as it came: no line left that holds what
- *   the folded line said, the block's text starting with the message's first line at the block's top, one box in the
- *   block, Agent Tower's mark beside the notice's block as when it was folded, and the chevron that folds it at the
- *   block's top right corner, on the text's first line; a click on that chevron folds it back to its line;
- * - the hand-off the supervisor got is the words its conversation wrote in one bubble, with no line folded over them;
- * - the other conversation's message opened says who sent it, without its first words again over the whole message.
+ * - a click on either line opens it in place to one block with the message as it came: no line left that holds what the
+ *   folded line said, the message's first line at the top of the block's text, one box in the block, Agent Tower's mark
+ *   beside the notice's block as when it was folded, and the chevron that folds it at the block's top right corner, on
+ *   the text's first line; a click on that chevron folds it back to its line;
+ * - the hand-off the supervisor got shows the words its conversation wrote, in one bubble, with no folded line over
+ *   them;
+ * - the other conversation's message, opened, says who sent it, without repeating its first words above the whole
+ *   message.
  * The theme and the tabs are put back as they were.
  */
 const path = require('path');

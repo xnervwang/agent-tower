@@ -111,8 +111,9 @@ async function run(t) {
     ];
     AGENTS[2].label = (await ext('return api.test.source.label;').catch(() => '')) || 'OpenCode';
     AGENTS[2].src = (await ext('return api.test.source.id;').catch(() => '')) || 'opencode';
-    /* The temporary conversation of each agent kept for its own rename and the restart, and the one a supervisor
-       renames: a conversation that renamed itself accepts no other rename for a day (chat/src/host/title-record.js). */
+    /* For each agent, the temporary conversation the step keeps for its own rename and for the restart, and the one a
+       supervisor renames: a conversation that renamed itself accepts no other rename for a day
+       (chat/src/host/title-record.js). */
     const kept = {};
     const outside = {};
 
@@ -136,7 +137,7 @@ async function run(t) {
       const g = await glass();
       console.log(`  note  temp-mark: ${A.label}: the hourglass after the first temporary tab closed: ${JSON.stringify(g)}`);
       check(!!g && g.pressed === 'false' && !g.on && /Temporary conversation: off/.test(g.label),
-        `${A.label}: once the first temporary tab has closed, the hourglass is drawn off and says it is off`, g);
+        `${A.label}: once the first temporary tab has closed, the hourglass is drawn off and its label reads "Temporary conversation: off"`, g);
       await h.away();
       const look = { features: ['temporary conversation'], part: '#workbench\\.parts\\.sidebar',
         expect: 'The Conversations list in the side bar. At its top the New bar shows the agent logo with a caret, then New in tab and New in sidebar; the hourglass button at the right end of that row is not pressed: an outlined hourglass on the bar\'s background, not filled with the button colour.' };
@@ -217,7 +218,7 @@ async function run(t) {
     // restored
     const ids = AGENTS.flatMap((A) => [kept[A.key], outside[A.key]].filter(Boolean).map((id) => [A, id]));
     if (ids.length) {
-      /* The first one in front, the others behind it with no page once the window opens again. */
+      /* Once the window opens again, the first tab is in front and the others are behind it with no page. */
       await front(ids[0][1]);
       await sleep(1500);
       await w.close();

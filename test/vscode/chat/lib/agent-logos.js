@@ -64,7 +64,7 @@ const LOOK_THEMES = [
 const LOOK_WIDTH = 393;
 const LOOK_SLACK = 4;
 /* The media query under which claude-row-look.css keeps no room for the rail beside a Claude Code or OpenCode page's
-   log (400px wide or narrower, chat/media/rail-peek.js RAIL_NARROW); a page LOOK_WIDTH wide matches it. */
+   log (400px wide or narrower, chat/media/rail-peek.js RAIL_NARROW); a page LOOK_WIDTH pixels wide matches it. */
 const { RAIL_NARROW } = require(path.join(CHAT_ROOT, 'media', 'rail-peek.js'));
 const AGENTS = ['claude', 'codex', 'opencode'];
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
@@ -805,8 +805,8 @@ async function run(t) {
         if (th === LOOK_THEMES[0]) {
           /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
              OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             off, on those two pages its glyph at 0.6 opacity and the button itself, with its focus ring, at full
-             opacity like the About button beside it. */
+             when off, has its glyph at 0.6 opacity on those two pages and the button itself, with its focus ring, at
+             full opacity like the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
           if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s context ring shows no usage', foot);
           else {

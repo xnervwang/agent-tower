@@ -66,7 +66,7 @@ test('a profile is read into busy and idle time, and the functions with the most
   assert.strictEqual(L.topOf(null), null);
 });
 
-test('a page breaks a ceiling when a short draft is slow, or a long draft or the host\'s posts make it several times slower', () => {
+test('a page goes over a ceiling when a short draft is slow, or a long draft or the host\'s posts make it several times slower', () => {
   const caseOf = (ms, input = 0.02) => L.summarize({ keys: keys(120, () => ms, input) });
   const lim = L.LIMITS;
   assert.deepStrictEqual(L.overLimits({ short: caseOf(12), long: caseOf(20), push: caseOf(30) }), []);

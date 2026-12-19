@@ -25,7 +25,7 @@ const { NOT_MOVED } = require(path.join(__dirname, '..', '..', '..', '..', 'chat
 
 const ASK = '[turn:t7-bg-focus] Read the README and run the tests.';
 const LINT_ASK = '[turn:t7-bg-lint] Lint the sources.';
-/* What Focus view says over Run in background when Claude Code did not move the call. */
+/* What Focus view shows where Run in background was, when Claude Code could not move the call. */
 const NOT_FOUND = NOT_MOVED.notFound;
 
 /* The page's Focus view rows, last turn last, and where the keyboard's focus is. */

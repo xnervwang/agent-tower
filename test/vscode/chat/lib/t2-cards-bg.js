@@ -9,10 +9,10 @@
  * (stand-in-profiles/t2-cards-bg.js) answers the first background_tasks request with an error and the next as for a
  * call no longer in the foreground. A command running in the foreground that the program could move has Run in
  * background as words at the right end of its card's head, and a subagent beside it has the button framed at the right
- * of a line of its own under its card's head, as the Claude Code panel's new look draws each. The first click on the
- * command's says under its command "Couldn’t move this to the background. Try again." and keeps the button; the second
- * says "Couldn’t move this to the background. It may have just finished or already be running in the background." and
- * the button goes. Once the command ends, the words go with it.
+ * of a line of its own under its card's head, as the Claude Code panel's new look draws each. After the first click on
+ * the command's button, the card says under its command "Couldn’t move this to the background. Try again." and keeps
+ * the button; the second says "Couldn’t move this to the background. It may have just finished or already be running in
+ * the background." and the button goes. Once the command ends, the words go with it.
  */
 const C = require('./t2-cards');
 
@@ -77,7 +77,7 @@ async function run(t) {
     const gone = await until(async () => { const c = await f.evaluate(readCall); return c && c.note === NOT_FOUND ? c : null; }, 15000, 300);
     check(!!gone && gone.noteShown && gone.afterCommand && !gone.sign && !gone.button, `a second click says "${NOT_FOUND}" under the command, with no sign, and the button goes`, gone || await f.evaluate(readCall));
     await shot('cards-bg-02-not-found', { features: ['claude-card-background'],
-      expect: `The same Bash card with no "Run in background" on its head now, and under its command the line "${NOT_FOUND}" in full, with no sign before it.` });
+      expect: `The same Bash card, now with no "Run in background" on its head; under its command, the line "${NOT_FOUND}" in full, with no sign before it.` });
 
     // TG3. The command ends, and the words go.
     C.putFiles(folder, { [release]: '' });

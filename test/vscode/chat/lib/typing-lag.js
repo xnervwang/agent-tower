@@ -13,8 +13,8 @@
  * frame's work, split into its style and layout (forced at the start of the frame's callback, where the frame would do
  * them next) and the rest (paint and the frame's other callbacks). Chrome's own event timing (keys of 16 ms or more,
  * from the key's hardware time to the frame it was presented in) and its long animation frames (50 ms or more, with the
- * scripts that ran in them) are kept beside them, and how many messages the host posted the page meanwhile; what those
- * cost the page is in the profile, since the page takes them up after their event.
+ * scripts that ran in them) are recorded alongside, as is how many messages the host posted to the page meanwhile; what
+ * those cost the page is in the profile, since the page takes them up after their event.
  *
  * The cases, each typing TYPED (120 keys, DELAY ms apart):
  *   short   into an empty box
@@ -33,8 +33,8 @@
  * one ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and
  * that the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn,
  * its 95th percentile, and how much slower a long draft and the host's posts may make the median than a short draft's.
- * After the cases each page notes what making room under its log costs three ways (relayoutCosts()), as the box growing
- * by a line does.
+ * After the cases each page measures three ways of making room under its log (relayoutCosts()), as the box growing by
+ * a line does.
  *
  * Step typing-lag-official: Claude Code's own panel and Agent Tower's Claude Code page, on the stand-in claude
  * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of its
@@ -77,8 +77,8 @@ const LISTED = 600;
 const LIST_EVERY = 250;
 const PLAN_EVERY = 500;
 const CASES = ['short', 'long', 'push'];
-/* The rows of the long conversation step typing-lag gives each page (lib/big-history-events.js), about as many as a
-   Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
+/* How many rows (lib/big-history-events.js) the long conversation has that step typing-lag gives each page: about as
+   many as a Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
 const LOG_ROWS = 600;
 const OFFICIAL_STATES = ['history', 'long'];
 
@@ -92,8 +92,8 @@ const OFFICIAL_STATES = ['history', 'long'];
 const LIMITS = Object.freeze({
   shortMedian: 40,
   shortP95: 100,
-  /* The page's own listeners of a key's input event, the median: what a key costs the page's scripts, whatever the
-     machine's frames take. */
+  /* The median time the page's own listeners spend on a key's input event: what a key costs the page's scripts,
+     whatever the machine's frames take. */
   inputMedian: 2,
   /* A long draft's median may be this many times a short draft's, or this much more, whichever is larger. */
   longTimes: 3,
@@ -208,8 +208,8 @@ function boxState() {
  * In a page: what it costs to lay the page out again after each of three changes that make room under a long log's last
  * row, as the message box growing by a line does (chat.js floatH()): the log's own padding-bottom 1px more; the height
  * of a box after its last row (a ::after of the log) through a custom property that is not inherited; and the same
- * through one that is. Each is made and taken back `n` times, the layout forced after each; { padding, after, inherited }
- * in milliseconds, the median of each. Nothing of it is left on the page.
+ * through one that is. Each is applied and removed `n` times, with the layout forced after each; { padding, after,
+ * inherited } in milliseconds, the median of each. Nothing of it is left on the page.
  */
 function relayoutCosts(n) {
   const log = document.getElementById('log');
@@ -293,8 +293,8 @@ function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
   };
 }
 
-/* The functions a CPU profile (CDP Profiler.Profile) spent its samples in: busy and idle milliseconds, and the
-   `n` functions with the most time of their own (`self`) and with what they called (`total`), each as "name file:line". */
+/* The functions a CPU profile (CDP Profiler.Profile) spent its samples in: busy and idle milliseconds, and the `n`
+   functions with the most self time (`self`) and their time including callees (`total`), each as "name file:line". */
 function topOf(profile, n = 25) {
   if (!profile || !Array.isArray(profile.nodes)) return null;
   const nodes = new Map(profile.nodes.map((x) => [x.id, x]));
@@ -459,8 +459,8 @@ async function typeCase(t, f, name, { id = '', prof = null } = {}) {
   return { ...figures, ready, ...(pushed ? { pushed } : {}), ...(profile ? { profile } : {}) };
 }
 
-/* Each of `cases` on page `f` of `who`, timed and then profiled: { <case>: figures, with `top`, the profile's
-   topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
+/* Times and then profiles each of `cases` on page `f` of `who`; resolves to { <case>: figures, with `top`, the
+   profile's topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
 async function cases(t, f, who, list, { id = '', dir }) {
   const out = {};
   const box = await f.evaluate(markBox).catch(() => null);
@@ -540,7 +540,7 @@ async function open(t, agent) {
   await SB.startedAfter(until, ctl, before);
   fs.appendFileSync(ctl, 'end\n');
   f = await until(async () => { const x = await find(); return x && (await x.evaluate(() => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes('Hold steady, first')).catch(() => false)) ? x : null; }, 30000);
-  if (!check(!!f, 'typing-lag: a first Codex turn runs and ends')) { await close(); return null; }
+  if (!check(!!f, 'typing-lag: the first Codex turn runs to its end')) { await close(); return null; }
   return { f, id: await idOf(f), close };
 }
 
@@ -551,7 +551,8 @@ async function longLog(t, o, agent) {
   const events = history(engine, { rows: LOG_ROWS });
   const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
   const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
-  /* The log's rows, which put a turn's calls together, once more than a hundred and the same three reads running. */
+  /* Waits until the log, which groups a turn's calls together, has more than a hundred rows and three reads in a row
+     give the same count. */
   let last = -1, same = 0;
   const rows = await t.until(async () => {
     const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0);
@@ -658,7 +659,7 @@ async function runOfficial(t) {
   }
   keep(out, 'typing-lag-official', all);
   await t.shot('typing-lag-official-last', { features: ['typing-lag'], part: EDITOR,
-    expect: 'The editor area after the last page closed: no editor open, the window otherwise as the step found it.' });
+    expect: 'The editor area after the last page closed: no editor open, and the rest of the window as the step found it.' });
 }
 
 /* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */

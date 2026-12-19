@@ -4264,9 +4264,9 @@ async function main() {
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     /* Messages sent while another process added to a Claude Code conversation's transcript, its program having a prompt
-       of its session scheduled: a new program answers them, Switch now ends the old one's turn, a message waits while the
-       conversation is open in Claude Code's panel and is still there after its tab opens again and after a reload, and
-       a hanging save does not hold a message back (lib/claude-stale-send.js). */
+       of its session scheduled: a new program answers them, Switch now ends the old program's turn, a message waits
+       while the conversation is open in Claude Code's panel and is still there after its tab opens again and after a
+       reload, and a hanging save does not hold a message back (lib/claude-stale-send.js). */
     if (!real && step('claude-stale-send')) await require('./lib/claude-stale-send').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
       /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
@@ -4337,8 +4337,8 @@ async function main() {
         termLog: path.join(root, 'autostop-reload-terminal.jsonl'), out: OUT });
     }
     if (!real && step('temp-close')) {
-      /* A window of its own for lib/temp-close.js: its conversations in the conversation host, a home, a chat home and
-         a Codex home of its own, Claude Code on the stand-in claude program and Codex on the stand-in app-server,
+      /* lib/temp-close.js gets a window of its own, with its conversations in the conversation host and its own home,
+         chat home and Codex home; Claude Code runs on the stand-in claude program, Codex on the stand-in app-server and
          OpenCode on the fake backend with no demo turns. */
       const q = { exts: path.join(root, 'exts-tempclose'), user: path.join(root, 'user-tempclose'), folder: p.folder, control: path.join(root, 'ctl-tempclose') };
       const homeT = path.join(root, 'home-tempclose');
@@ -4374,11 +4374,11 @@ async function main() {
       }
     }
     if (!real && step('temp-mark')) {
-      /* A window of its own for lib/temp-mark.js, as for temp-close: its conversations in the conversation host, a home,
-         a chat home and a Codex home of its own, Claude Code on the stand-in claude program (writing its transcript, so
-         that a rename is kept) and Codex on the stand-in app-server (which lists the threads sent a message and plays a
-         rename from the shell), OpenCode on the fake backend with no demo turns. The window quits and opens again in
-         the step, on the same profile. */
+      /* lib/temp-mark.js gets a window of its own, as temp-close does, with its conversations in the conversation host
+         and its own home, chat home and Codex home; Claude Code runs on the stand-in claude program (writing its
+         transcript, so that a rename is kept), Codex on the stand-in app-server (which lists the threads sent a message
+         and plays a rename from the shell) and OpenCode on the fake backend with no demo turns. The window quits and
+         opens again in the step, on the same profile. */
       const q = { exts: path.join(root, 'exts-tempmark'), user: path.join(root, 'user-tempmark'), folder: p.folder, control: path.join(root, 'ctl-tempmark') };
       const homeT = path.join(root, 'home-tempmark');
       const homes = cleanEnv(homeT, {});
@@ -4721,8 +4721,8 @@ async function main() {
     /* The effort slider while the program has not said the level it applies, and a model whose entry leaves
        supportsEffort out, on the stand-in claude program (lib/claude-effort-auto.js). */
     if (!real && step('claude-effort-auto')) await require('./lib/claude-effort-auto').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The model menu of a list with an alias, rows marked overflow and models the account cannot use: the order, More
-       models and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
+    /* The model menu for a list with an alias, rows marked overflow and models the account cannot use: their order, the
+       More models row and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
     if (!real && step('claude-model-more')) await require('./lib/claude-model-more').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The model menu once the program's list no longer has the model the conversation chose: the menu keeps that
        model's row, checked, until another model is chosen, on the stand-in claude program (lib/claude-model-own-row.js). */
@@ -5190,8 +5190,8 @@ async function main() {
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while
        three blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark
-       at its row's right end show under the pointer and are reached at their centres, and Bookmark puts the block in the
-       Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
+       at its row's right end appear under the pointer and take a click at their centres, and Bookmark puts the block in
+       the Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
     if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
@@ -5985,8 +5985,8 @@ async function main() {
        (lib/claude-wake-line.js). */
     if (!real && step('claude-wake-line')) await require('./lib/claude-wake-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* The list of your messages on a Claude Code page, which holds only the messages typed while the conversation runs
-       and once it is drawn again from its transcript, and the line of a scheduled prompt fired without its words, on
-       the stand-in claude program (lib/claude-own-outline.js). */
+       and once it is drawn again from its transcript, and the line drawn for a scheduled prompt the program fired
+       without its words, on the stand-in claude program (lib/claude-own-outline.js). */
     if (!real && step('claude-own-outline')) await require('./lib/claude-own-outline').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* A Claude Code page's scheduled prompts: boxes headed by what fired them, their words read back from the
        transcript while the conversation runs, a long one folded under Show more, one with no words drawn as a single

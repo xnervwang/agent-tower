@@ -13,8 +13,8 @@
  * runs, waits in Codex's queue. The package under test is then installed over it with --force, in the same folders,
  * and the window is only reloaded: that build is newer, and the older host waits for the Codex turn, which it cannot
  * leave to the next host. The step releases the turn. Codex starts the queued message as a turn of its own a moment
- * after the turn before it has completed, the very moment the host could first hand over; that turn too is held, and
- * the step releases it a few seconds later. The queued message has to be answered once, on its page and in Codex's
+ * after the turn before it has completed, which is the first moment the host could hand over; that turn too is held,
+ * and the step releases it a few seconds later. The queued message has to be answered once, on its page and in Codex's
  * record, and the host has to run the newer build.
  *
  * It takes the picture hq1-after-handover of the Codex page once the host runs the newer build.
@@ -124,7 +124,7 @@ async function run(t) {
     mark('a message is queued behind the turn');
     const first = hostProcesses(base);
     const oldBuild = buildOfProc(first[0]);
-    check(first.length === 1 && !!oldBuild, `${label}: one host runs, from the copy of the window's own build`, first);
+    check(first.length === 1 && !!oldBuild, `${label}: exactly one host runs, from the copy of the window's own build`, first);
 
     // Q2. Install the package under test over it and only reload the window: the host now has a newer build to hand
     // over to once the turn ends.
@@ -139,7 +139,7 @@ async function run(t) {
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
     await sleep(3000);
     const still = hostProcesses(base);
-    check(still.length === 1 && buildOfProc(still[0]) === oldBuild, `${label}: while the Codex turn runs, the older host goes on`, still);
+    check(still.length === 1 && buildOfProc(still[0]) === oldBuild, `${label}: while the Codex turn runs, the older host keeps running`, still);
 
     // Q3. The turn released: Codex starts the queued message at once, which the host has to wait for.
     mark('releasing the first turn');

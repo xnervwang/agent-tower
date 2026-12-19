@@ -24,8 +24,8 @@
  *              Delete Now deletes it at once
  *
  * In the window's extension host it wraps two members of Agent Tower's own modules, as they are looked up at each call:
- * notice-time's info and infoAt, to keep the time and words of each notification Agent Tower shows, and sources.get, so
- * that each listSessions the session list makes keeps the activity of the conversations watched; nothing else is
+ * notice-time's info and infoAt, to keep the time and words of each notification Agent Tower shows, and sources.get, to
+ * keep the activity of the watched conversations from each listSessions call the session list makes; nothing else is
  * changed.
  */
 const fs = require('fs');
@@ -34,7 +34,7 @@ const sessionList = require('./session-list');
 
 const CORE_ID = 'xnervwang.agent-tower';
 const TEMP_TOAST = 'Temporary conversation';
-/* What the in-host time of a notification may be after the tab is closed, and its toast's on the page. */
+/* The most a notification may take after the tab is closed: in the host, and for its toast to show on the page. */
 const NOTICE_MS = 1000;
 const TOAST_MS = 2000;
 
@@ -323,7 +323,7 @@ async function run(t) {
           'Claude Code: while it counts down, a line at the top of the Conversations list names it, with the minutes left and Keep, Delete Now and Open', { line, title });
         await h.away();
         await shot('tc1-countdown-line', { features: ['temporary conversation close'], part: '#workbench\\.parts\\.sidebar',
-          expect: `The Conversations list in the side bar. Above its sections, under the New bar, one line reads "${title || '<its title>'}" will be deleted in 10 minutes., followed by three small buttons: Keep, Delete Now and Open. No row of the list is that conversation.` });
+          expect: `The Conversations list in the side bar. Above its sections, under the New bar, one line reads "${title || '<its title>'}" will be deleted in 10 minutes., followed by three small buttons: Keep, Delete Now and Open. The conversation has no row in the list.` });
         await w.reload();
         await call(INSTALL).catch(() => null);
         await page.bringToFront().catch(() => {});

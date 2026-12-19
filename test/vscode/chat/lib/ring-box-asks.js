@@ -6,7 +6,7 @@
 /*
  * The box over the context ring while a request waits, on a Claude Code, a Codex and an OpenCode page, for
  * test/vscode/chat/run.js on the fake backend: the stand-in claude program asks to run a command
- * (helper/stand-in-turns/echo.js), the stand-in app-server asks a question of Codex's own over the message box
+ * (helper/stand-in-turns/echo.js), the stand-in app-server asks one of Codex's own questions over the message box
  * (test/fake-codex-app-server.js), and the OpenCode conversation plays a turn that asks to edit a file
  * (lib/opencode-turns.js). On each page, with the request waiting, the keyboard's focus brought to the ring with Tab
  * from the message box and then the pointer resting on the ring leave every answer of the request in sight: the box is
@@ -152,7 +152,7 @@ async function run(t) {
     check(!gone.focused && !gone.shown, `${name}: and the next Tab takes it away at once`, gone);
   };
 
-  /* One page's part, `body`; one that throws is a failed check of its own, and the next page's part still runs. */
+  /* Runs one page's part, `body`: if it throws, that counts as a failed check, and the next page's part still runs. */
   const part = async (name, body) => {
     try { await body(); } catch (e) { check(false, `${name}: this page's part of the step finished without an error`, String(e && e.stack || e).slice(0, 600)); }
   };
@@ -189,7 +189,7 @@ async function run(t) {
     const first = await frame;
     if (!check(!!first && !first.error, 'Codex: a command\'s approval comes with its card open and takes the message box\'s place', first || await read(f))) return;
     check(first.asks.length > 0 && !first.composer && !first.ring,
-      'Codex: while the approval waits with its card open the message box, its row of buttons and the context ring are out of the page, as on Codex\'s own page', first);
+      'Codex: while the approval waits with its card open the message box, its row of buttons and the context ring leave the page, as on Codex\'s own page', first);
     check(!!first.before && first.before.shown, 'Codex: the box over the ring is still open, the pointer on the ring, in the frame before the approval comes', first.before);
     check(!first.shown, 'Codex: and the box the pointer had open over the ring disappears with the ring, in the same frame the card takes the box\'s place', first);
     await sleep(700);

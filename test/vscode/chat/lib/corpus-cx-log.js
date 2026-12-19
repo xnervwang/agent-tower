@@ -81,7 +81,7 @@ const callBetween = (t) => /MC+M/.test(t.items.map((i) => i.kind).join(''));
 /* Whether a turn calls apply_patch between two of the model's messages. */
 const patchBetween = (t) => /M[CP]*P[CP]*M/.test(t.items.map((i) => i.kind).join(''));
 /* A turn's rows as the page should show them, starting at the user's last message in the turn: a message's words, a
-   command, and the files a file change names. */
+   command, and the names of the files a file change touches. */
 const rowsWanted = (turn, words) => turn.items.map((i) => (i.kind === 'M' ? `M:${words(i.text)}` : i.kind === 'C' ? `C:${i.command}` : `P:${i.files.join(',')}`));
 /* The rows the page shows, in rowsWanted()'s form wherever a row matches the one wanted in its place. */
 const rowsSeen = (got, want) => got.tail.map((r, k) => {

@@ -24,7 +24,7 @@ const CLOSE = `const t = ${CHAT}.filter((x) => arg.includes(x.input.uri.path.spl
 const GROUPS = 'return vscode.window.tabGroups.all.length;';
 const SINGLE = 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.window.tabGroups.all.length;';
 
-/* The ids of the window's chat tabs, none when they cannot be read. */
+/* The ids of the window's chat tabs, or none when they cannot be read. */
 const chatTabs = (call) => call(IDS).then((x) => (Array.isArray(x) ? x : []), () => []);
 
 /* Closes the chat tabs named by `ids`; resolves to the ids of the window's chat tabs left. */

@@ -5,14 +5,14 @@
 'use strict';
 /*
  * Where the keyboard goes on every agent's page, for test/vscode/chat/run.js:
- *   - the stop button clicked while a turn runs stops it and leaves the keyboard in the message box, as a click on the
- *     Claude Code panel's Stop does: on a Claude Code page (the stand-in claude program's stoppable turn,
- *     helper/stand-in-turns/cc-probe.js), an OpenCode page (a turn of the fake backend that waits) and a Codex page (the
- *     stand-in app-server's turn "wait", which runs until it is stopped);
+ *   - clicking the stop button while a turn runs stops the turn and leaves the keyboard in the message box, as a click
+ *     on the Claude Code panel's Stop does: on a Claude Code page (the stand-in claude program's stoppable turn,
+ *     helper/stand-in-turns/cc-probe.js), an OpenCode page (a turn of the fake backend that waits) and a Codex page
+ *     (the stand-in app-server's turn "wait", which runs until it is stopped);
  *   - Cmd+Esc (Ctrl+Esc on Linux, Alt+Y on Windows) on an OpenCode and a Codex conversation, with a chat tab and the
  *     chat sidebar both open and the tab brought to the front after the sidebar showed: pressed in the sidebar's
  *     message box once it is clicked into, the key goes to the file editor, and pressed there it goes back to the
- *     sidebar's message box, the page that took the keyboard last; then likewise from the tab's box back to the tab's.
+ *     sidebar's message box, the page that took the keyboard last; then the same from the tab's box and back to it.
  *     No conversation opens on the way. With Codex the empty sidebar first shows a page of its own for a new
  *     conversation, which New Conversation in Sidebar replaces with its conversation's page: the step finds the
  *     sidebar's page by the id of the conversation it holds and clicks into it.
@@ -89,14 +89,14 @@ async function run(t) {
     await f.click('#stop', { timeout: 8000 }).catch(() => {});
     const idle = await until(async () => { const s = await state(f); return s && !s.stop && s.status === 'idle' ? s : null; }, 30000, 200) || await state(f);
     check(!!idle && !idle.stop && idle.status === 'idle', `${agent}: the stop button stops the turn`, idle);
-    check(!!idle && idle.has && idle.box, `${agent}: after the stop button the message box has the keyboard, as after the Claude Code panel's Stop`, idle);
+    check(!!idle && idle.has && idle.box, `${agent}: after a click on the stop button the message box has the keyboard, as after a click on the Claude Code panel's Stop`, idle);
   };
 
   /* Whether the file editor has the keyboard. */
   const inFile = async () => (await call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.toString() === vscode.Uri.file(arg).toString();', file).catch(() => false))
     && (await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.part.editor .monaco-editor')).catch(() => false)) || null;
-  /* The key pressed in a message box, to the file editor; VS Code takes a moment to note that the page has the focus,
-     so a key pressed before then is pressed again, as gap-host.js does. */
+  /* Presses the key in a message box and waits for the file editor to have the keyboard; VS Code takes a moment to note
+     that the page has the focus, so a key pressed before then is pressed again, as gap-host.js does. */
   const toFile = async () => {
     await viaUi('agentTower.chat.blurInput', () => page.keyboard.press(KEY));
     let went = await until(inFile, 3000);
@@ -107,7 +107,8 @@ async function run(t) {
     }
     return !!went;
   };
-  /* The key pressed in the file editor: which of `pages` ({ name: frame }) then has the keyboard in its box. */
+  /* Presses the key in the file editor and resolves to which of `pages` ({ name: frame }) then has the keyboard in its
+     box. */
   const back = async (pages) => {
     await sleep(400);
     await viaUi('agentTower.chat.focusInput', () => page.keyboard.press(KEY));
@@ -166,7 +167,7 @@ async function run(t) {
     check(!!(await inBox(tab)), `${agent}: the tab's message box has the keyboard once clicked`, await state(tab));
     check(await toFile(), `${agent}: ${KEY} in the tab's box goes to the file editor`);
     const fromTab = await back(pages);
-    check(fromTab === "the tab's page", `${agent}: ${KEY} in the file editor goes back to the tab's message box once it took the keyboard`, fromTab);
+    check(fromTab === "the tab's page", `${agent}: ${KEY} in the file editor returns the keyboard to the tab's message box once that box has had it`, fromTab);
     check((await chatTabs()).length === tabsBefore, `${agent}: no conversation opens on the way`, await chatTabs());
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
     return side;

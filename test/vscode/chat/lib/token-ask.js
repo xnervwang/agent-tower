@@ -130,7 +130,8 @@ async function run(t) {
   const CARD = (r) => !!r && !!r.card && r.card.title === TITLE && r.card.desc === `${DETAIL} Learn More` && r.card.role === 'status' && r.card.icon
     && JSON.stringify([r.card.more, r.card.later, r.card.choose]) === JSON.stringify([{ text: 'Learn More', disabled: false }, { text: 'Not now', disabled: false },
       { text: 'Choose a Mode...', disabled: false }]);
-  /* `cxTab`: the id the Codex tab is named by, its first conversation's; `cxId`, the conversation its page shows. */
+  /* `cxTab`: the id in the Codex tab's resource path, which is its first conversation's; `cxId`: the conversation its
+     page shows. */
   let cl = null, cxId = '', cxTab = '', ocId = '', narrowed = false;
   const ids = () => [cl && cl.id, cxId, ocId].filter(Boolean);
   const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
@@ -201,7 +202,7 @@ async function run(t) {
     check(!!appr, `while the approval waits on the page ${NARROW}px wide, the card is out of the page and still asking, the approval whole with each answer its own to click, and the page's header in view`,
       appr || await yieldOf(fa));
     await shot('tka5-codex-approval-narrow', { features: ['token mode ask'], part: EDITOR,
-      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row shows the title. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", with all its answers fully in view and no scroll bar inside the card. No card "${TITLE}" anywhere on the page. At the bottom, Work locally, and no message box while the approval waits.` });
+      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row shows the title. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", with all its answers fully in view and no scroll bar inside the card. No card "${TITLE}" anywhere on the page. At the bottom, Work locally shows and there is no message box while the approval waits.` });
     await fa.click('#log > .permission:not(.settled) .perm-actions button[data-decision]');
     const back1 = await until(async () => { const y = await yieldOf(fa); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
     check(!!back1 && CARD(await fa.evaluate(readPage)), 'approved, the card is back over the message box as it was, still asking', back1 || await yieldOf(fa));

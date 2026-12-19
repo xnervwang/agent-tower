@@ -198,7 +198,7 @@ async function round(t, n, mix) {
     const busy = await common.open(tOf, name, TRANSCRIPT);
     if (busy) { opened.push(busy); await busy.send(`[turn:host-mix] hold ${hold}`); }
     check(!!busy && !!(await until(() => busy.f.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent) || null), 30000)),
-      `${label}: in the released host a Claude Code conversation runs a command that does not end yet`);
+      `${label}: in the released host a Claude Code conversation runs a command that has not ended`);
     const ask = await common.open(tOf, name, TRANSCRIPT);
     if (ask) { opened.push(ask); await ask.send('[turn:host-mix] ask'); }
     check(!!ask && !!(await until(() => ask.f.$(ALLOW), 30000)), `${label}: another waits for a permission`);
@@ -279,7 +279,7 @@ async function round(t, n, mix) {
       check(s4.running && s4.asking, `${label}: with the OpenCode permission answered, the Claude Code command still runs and its permission still waits, on their pages`, s4);
     }
 
-    // H4. The work over: each turn ends with its reply, and the host runs the new build.
+    // H4. Once the work is over, each turn has ended with its reply and the host runs the new build.
     mark('releasing the command and answering the permissions');
     fs.writeFileSync(hold, 'go');
     const fa2 = await front(ask.id);

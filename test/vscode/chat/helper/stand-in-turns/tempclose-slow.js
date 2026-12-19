@@ -10,7 +10,7 @@
 const DONE = 'Slow turn done.';
 const INTERRUPT = '[Request interrupted by user]';
 
-/* The function that ends the running turn early; set while the turn runs. */
+/* Set while a turn runs: the function that ends it early. */
 let wake = null;
 function interrupted() {
   const w = wake;

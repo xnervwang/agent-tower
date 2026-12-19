@@ -11,16 +11,16 @@
  *
  *   OS1  New Claude Code, Codex and OpenCode Conversation: the tab shows the block over the whole page from the start:
  *        its agent's official logo at 40px, the agent's name and Opening…, on the editor's background in the theme's ink,
- *        and nothing that turns; after a few seconds a line under it says what the opening waits for. Let go, the
- *        conversation's page shows and the block is gone from it; the HTML the page was given has the block first in
- *        its body, so that it shows before any of the page's files have come.
+ *        and no spinner; after a few seconds a line under it says what the opening is waiting for. Once released, the
+ *        conversation's page shows and the block is gone; the HTML the page was given has the block first in its body,
+ *        so that it shows before any of the page's files have loaded.
  *   OS2  A conversation with a title opened from the list: the block names the agent and the title. In a light theme
  *        it takes the light theme's colours and logo.
  *   OS3  A new conversation in the sidebar shows the block on the side bar's background.
  *   OS4  The window reloaded: the restored tab of the Claude Code conversation shows Claude Code's block until its page
- *        is made.
- * The channels and the theme go back as they were, the tabs this step opened close, and the secondary side bar is left
- * as the step found it (lib/editor-room.js).
+ *        is built.
+ * Afterwards the step puts the channels and the theme back, closes the tabs it opened, and leaves the secondary side
+ * bar as it found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -85,7 +85,8 @@ async function run(t) {
     }
     return null;
   }, ms);
-  /* The opening block of conversation `id` once `test(block)` holds, read from its frame as it is now. */
+  /* Waits until the opening block of conversation `id` passes `test(block)`, reading it from the tab's current frame.
+     */
   const splashWhen = (place, id, test, ms) => until(async () => {
     const f = await splashFrame(place, 1000, id);
     const s = f ? await f.evaluate(readSplash).catch(() => null) : null;
@@ -118,13 +119,14 @@ async function run(t) {
       { bg: s.bg, editor: s.editorBg, side: s.sideBg, ink: s.ink, fg: s.fg, quiet: s.quiet, desc: s.desc, light: s.light });
     check(!s.turning && s.logos.every((l) => l.animation === 'at-splash-breathe'), `${label}: nothing turns; the logo only breathes`, s.logos.map((l) => l.animation));
   };
-  /* Lets the held opening of `id` go: its page shows, without the block, and the HTML it was given has the block first. */
+  /* Releases the held opening of `id`: its page shows without the block, and the HTML it was given has the block first.
+     */
   const letGo = async (label, id, agent) => {
     hold(false);
     const f = await chatPage(id);
     if (!check(!!f, `${label}: let go, the conversation's page shows`)) return null;
     const left = await until(() => f.evaluate(() => (document.getElementById('atSplash') ? null : true)).catch(() => null), 15000);
-    check(!!left, `${label}: once the page has drawn the conversation, the block is gone from it`);
+    check(!!left, `${label}: once the page has drawn the conversation, the block is gone`);
     const html = String(await ext('return api.test.pageHtml(arg);', id).catch(() => '') || '');
     check(new RegExp(`<body [^>]*>\\n<div id="atSplash" role="status" aria-live="polite" data-engine="${agent}">`).test(html) && html.includes('Opening…'),
       `${label}: the block comes first in the body of the page's HTML, so it shows before the page's files have loaded`, html.slice(html.indexOf('<body'), html.indexOf('<body') + 300));
@@ -222,7 +224,7 @@ async function run(t) {
         if (x) vscode.commands.executeCommand("vscode.openWith", x.input.uri, "${VIEW}", { viewColumn: x.group.viewColumn, preview: false }).then(() => {}, () => {}); return !!x;`, ids.claude).catch(() => {});
       const s = await splashWhen('tab', ids.claude, () => true, 60000);
       check(!!s && s.engine === 'claude' && s.covers && s.state === 'Opening…' && s.name.startsWith('Claude Code'),
-        `${label}: the restored tab shows Claude Code's opening block until its page is made`, s && { engine: s.engine, name: s.name, state: s.state, covers: s.covers });
+        `${label}: the restored tab shows Claude Code's opening block until its page is built`, s && { engine: s.engine, name: s.name, state: s.state, covers: s.covers });
       await letGo(label, ids.claude, 'claude');
     }
   } finally {

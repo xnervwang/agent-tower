@@ -40,7 +40,7 @@ function look() {
     marked: window.__keptMark === true };
 }
 
-/* Clicks button `sel` of the rail in page frame `f` as the user does. On a narrow page, as the sidebar mostly is, the
+/* Clicks the rail's button `sel` in page frame `f` the way a user does. On a narrow page, as the sidebar mostly is, the
    rail is drawn and takes clicks only while the pointer is over it (media/rail-peek.js, claude-row-look.css), so this
    moves the pointer there first and clicks once the rail is drawn. */
 async function railClick(page, f, sel, until) {

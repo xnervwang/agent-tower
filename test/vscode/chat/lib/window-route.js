@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Steps window-route and window-route-host of test/vscode/chat/run.js: a Claude Code conversation of another project,
- * opened from a window that does not show it, opens in the window of its project (src/views.js openAnywhere), with the
+ * opened from a window that does not show it, opens in that project's window (src/views.js openAnywhere), with the
  * conversation host off (window-route) and on (window-route-host, a user's default).
  *
  *   A   the run's window, on its folder, with conversation Y open in a tab
@@ -136,7 +136,7 @@ async function run(t) {
   const front = async (label, folder) => {
     const said = await until(() => { const l = frontLines(folder); return l.length ? l : null; }, 10000, 500);
     check(!!said && said.every((l) => holds(l, `--user-data-dir ${t.user}`) || holds(l, `--user-data-dir "${t.user}"`)),
-      `${name}: ${label} is brought to the front with VS Code's command line given the run's user data folder`, said || []);
+      `${name}: ${label} is brought to the front by a VS Code command line that is given the run's user data folder`, said || []);
     await sleep(4000);
     const got = strays();
     if (Array.isArray(got) && got.length) {
@@ -145,7 +145,7 @@ async function run(t) {
       try { main = (fs.readFileSync(`/proc/${hosts && hosts.ppid}/environ`, 'utf8').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16); } catch (_) { main = '(unreadable)'; }
       console.log(`  note  ${name}: a process on ${label}'s folder without the run's user data folder: ${JSON.stringify({ got, extensionHost: hosts, mainXdg: main }).slice(0, 2000)}`);
     }
-    check(Array.isArray(got) && !got.length, `${name}: bringing ${label} to the front starts no second VS Code on its folder`, got);
+    check(Array.isArray(got) && !got.length, `${name}: bringing ${label} to the front does not start a second VS Code on its folder`, got);
   };
   try {
     if (t.host) {
@@ -235,8 +235,8 @@ async function run(t) {
     fresh = await until(() => t.browser.contexts().flatMap((c) => c.pages()).find((p) => !had.has(p) && !p.isClosed() && /workbench\.html/.test(p.url())), 60000);
     const opened = fresh ? await until(async () => { const e = await entries(); return (e || []).find((r) => r.folders.some((f) => same(path.resolve(f), path.resolve(folderB))) && r.sessions.includes(x.id)) || null; }, 180000, 2000) : null;
     check(!!fresh && !!opened, `${name}: ${text.OPEN_NEW} opens a window on its folder, which opens the conversation`, { window: !!fresh, entry: opened });
-    /* Read from window A's entry, by its process: the new window, opened from A's extension host, may load A's copy of the
-       test helper and answer A's calls. */
+    /* Read from window A's entry, found by its process: as in the worktree case above, the new window may answer A's
+       calls. */
     const inA = (await entries()).find((r) => r.pid === pidA) || null;
     check(!!inA && !inA.sessions.includes(x.id), `${name}: and window A does not open it too`, inA);
     if (fresh) {
@@ -278,8 +278,8 @@ async function run(t) {
   }
 }
 
-/* A conversation of a worktree of A's folder, .claude/worktrees/wt, which A's session list lists too, opened from A's
-   Find Conversation while a window on that worktree is open: it opens there. */
+/* A conversation of a worktree of A's folder (.claude/worktrees/wt), which also shows in A's session list, opened from
+   A's Find Conversation while a window on that worktree is open: it opens there. */
 async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext }) {
   const { page, call, check, until, sleep, openWindow, folder, root } = t;
   const tree = path.join(folder, '.claude', 'worktrees', 'wt');
@@ -297,7 +297,7 @@ async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pi
     const pidA = await pidOf({ call }), pidW = await pidOf(w);
     const both = (await listedBy(pidW, z.id)) && (await listedBy(pidA, z.id));
     await until(async () => { const e = await entries(); return Array.isArray(e) && !e.some((r) => r.sessions.includes(z.id)) ? true : null; }, 30000, 1000);
-    check(!!both, `${name}: the session lists of A and of the worktree's window both list the worktree's conversation`, both);
+    check(!!both, `${name}: the worktree's conversation shows in the session lists of both A and the worktree's window`, both);
     await call('vscode.commands.executeCommand("agentTower.findConversation"); return true;');
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 15000 }).catch(() => {});
     await page.keyboard.type(z.id.slice(0, 13));

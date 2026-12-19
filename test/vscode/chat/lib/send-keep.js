@@ -12,7 +12,7 @@
  * (test/fake-codex/release-file.js over conv.js), OpenCode on the fake backend.
  *
  *   SK1  the window's conversations run in the host;
- *   SK2  a turn runs that does not end yet (Codex's held until the step releases it, OpenCode's waiting a while), and a
+ *   SK2  a turn starts and keeps running (Codex's held until the step releases it, OpenCode's waiting a while), and a
  *        message sent meanwhile shows Queued;
  *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
  *   SK4  once the turn ends the message is answered exactly once;
@@ -38,8 +38,8 @@ const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The words of each part of the step, as each page's agent answers them: Codex's stand-in answers "Done: <words>", the
    fake backend "Reply with only the word <word>." with the word, and waits as told. `first` is a turn that runs until
-   released (Codex) or for a while (OpenCode). Each `<part>` names what the page shows twice once answered: in the
-   message and in its reply. */
+   released (Codex) or for a while (OpenCode). Each `<part>` names words the page shows twice once the message is
+   answered: in the message and in its reply. */
 const WORDS = {
   codex: { first: 'hold', queued: 'Keep check queued behind the turn', saved: 'Keep check sent while saving hangs', closed: 'Keep check sent as its tab closes',
     reloaded: 'Keep check sent as the window reloads' },
@@ -208,7 +208,7 @@ async function run(t, engine) {
     const at5 = Date.now();
     await say(id, MESSAGE[engine](W.saved));
     const s5 = await answeredOnce(id, W.saved, 45000);
-    check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered, once`, { ms: Date.now() - at5, page: s5.page });
+    check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered exactly once`, { ms: Date.now() - at5, page: s5.page });
 
     // SK6. Sent with the save hanging, its tab closed at once and opened again.
     const kept6 = resent();
@@ -225,7 +225,7 @@ async function run(t, engine) {
       { page: s6.page, sentAgain: again6, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
 
     // SK7. The same, the window reloaded.
-    /* The saves that wait finish first, and this one takes a few seconds: a reload waits for the saves under way. */
+    /* A reload waits for the saves under way to finish, and this save takes a few seconds. */
     const kept7 = resent();
     await hangSave('release');
     await hangSave(5000);

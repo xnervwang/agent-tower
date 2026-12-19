@@ -161,7 +161,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const seenWho = [];
     const stop = G.watch({ events: () => G.readEvents(dir) }, (e) => seenWho.push(e.kind), 10);
     stop();
-    eq(seenWho, ['other', 'connect', 'connect', 'other'], 'watch() hands on the other program\'s too, for the run to note');
+    eq(seenWho, ['other', 'connect', 'connect', 'other'], 'watch() also passes on the other program\'s connections, for the run to note');
     eq(G.attribute({ kind: 'connect', host: 'api.anthropic.com', port: 443 }, null).kind, 'connect', 'where no program is read (not Windows), a connection to an Anthropic host counts as codex\'s like any other');
     const netstat = ['', 'Active Connections', '', '  Proto  Local Address          Foreign Address        State           PID',
       '  TCP    127.0.0.1:52499        0.0.0.0:0              LISTENING       2400', '  TCP    127.0.0.1:52532        127.0.0.1:52499        ESTABLISHED     5120',
