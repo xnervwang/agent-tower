@@ -614,23 +614,36 @@ function noteParent(parents, line) {
   if (id && !parents.has(id)) parents.set(id, parentIn(line));
 }
 const LEAF_MARK = Buffer.from('"type":"last-prompt"');
-const LEAF_BACK_MAX = 4 << 20;
-/* The record the program goes on from when it resumes the conversation in `fh`, of `size` bytes: the leafUuid of the
-   last last-prompt record, which the program writes as each turn starts and ends and as it exits; '' when the last
-   LEAF_BACK_MAX bytes have none. */
+const LEAF_TAIL = 256 << 10;
+/* The record the program goes on from when it resumes the conversation: the leafUuid of the last last-prompt record,
+   which the program writes as a turn starts or ends and as it exits; null for a line that is not such a record. */
+function leafOn(line) {
+  if (line.indexOf(LEAF_MARK) < 0) return null;
+  const r = parse(line.toString('utf8'));
+  return r && r.type === 'last-prompt' ? (typeof r.leafUuid === 'string' ? r.leafUuid : '') : null;
+}
+/* That record for the transcript in `fh`, of `size` bytes, from its last LEAF_TAIL bytes; '' when they have none. A
+   replay read from the transcript's end finds it as it reads (historyOf()). */
 async function lastLeafOf(fh, size) {
-  let leaf = '';
   try {
-    await eachLineBack(fh, size, (line, offset, cut) => {
-      if (size - offset > LEAF_BACK_MAX) return false;
-      if (cut || line.indexOf(LEAF_MARK) < 0) return true;
-      const r = parse(line.toString('utf8'));
-      if (!r || r.type !== 'last-prompt') return true;
-      leaf = typeof r.leafUuid === 'string' ? r.leafUuid : '';
-      return false;
-    });
-  } catch (_) { leaf = ''; }
-  return leaf;
+    const n = Math.min(size, LEAF_TAIL);
+    const buf = Buffer.allocUnsafe(n);
+    let got = 0;
+    while (got < n) {
+      const { bytesRead } = await fh.read(buf, got, n - got, size - n + got);
+      if (!bytesRead) break;
+      got += bytesRead;
+    }
+    const text = buf.subarray(0, got);
+    for (let at = text.lastIndexOf(LEAF_MARK); at >= 0;) {
+      const from = text.lastIndexOf(0x0a, at) + 1;
+      const to = text.indexOf(0x0a, at);
+      const leaf = leafOn(text.subarray(from, to < 0 ? text.length : to));
+      if (leaf !== null) return leaf;
+      at = from > 0 ? text.lastIndexOf(LEAF_MARK, from - 1) : -1;
+    }
+  } catch (_) { /* unread */ }
+  return '';
 }
 
 /*
@@ -792,15 +805,20 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     const mark = upTo || through;
     let marked = !mark;
     const seen = new Set(), parents = new Set();
-    /* The parents of the records read that are not parsed, for the branch kept (activeBranch). */
+    /* The parents of the records read that are not parsed, and the record the program goes on from, as read from the
+       transcript's end, for the branch kept (activeBranch). */
     const unparsed = new Map();
+    let leaf = null;
     await eachLineBack(fh, end, (line, offset, cut, length) => {
       const r = cut ? cutRecord(line, length) : wanted(line) || hookProblems(line) ? parse(line.toString('utf8')) : null;
       if (opening) {
         const id = r && !cut ? r.uuid : uuidIn(line);
         if (typeof id === 'string' && id) { seen.add(id); parents.delete(id); if (id === mark) marked = true; }
       }
-      if (!r && !cut) noteParent(unparsed, line);
+      if (!r && !cut) {
+        noteParent(unparsed, line);
+        if (leaf === null && end === size) leaf = leafOn(line);
+      }
       if (!r) return true;
       if (r.type === 'cost-state') { if (!cost) { cost = r; costAt = offset; } return true; }
       if (r.type === 'custom-title') { if (!custom && typeof r.customTitle === 'string') custom = r.customTitle.trim(); return true; }
@@ -844,7 +862,8 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       const tail = custom ? { custom, ai } : await tailTitles(fh, size);
       named = custom || tail.custom || require('./sessions').userTitleOf(file) || tail.ai || ai;
     }
-    const leaf = await lastLeafOf(fh, size);
+    /* A page of older turns is read from before the end, which names it in a record of its own. */
+    if (leaf === null) leaf = end === size ? '' : await lastLeafOf(fh, size);
     const records = upToRecord(activeBranch(back.reverse(), { leaf, parents: unparsed }), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
@@ -1644,7 +1663,8 @@ async function userMessagesOf(file, { upTo = '', through = '', figures = null } 
   let leaf = '';
   try {
     await eachLine(file, (line) => {
-      if (line.indexOf(LEAF_MARK) >= 0) { const p = parse(line.toString('utf8')); if (p && p.type === 'last-prompt') leaf = typeof p.leafUuid === 'string' ? p.leafUuid : ''; }
+      const named = leafOn(line);
+      if (named !== null) leaf = named;
       if (past) return;
       if (last && line.indexOf(last) >= 0) past = true;
       noteParent(parents, line);
