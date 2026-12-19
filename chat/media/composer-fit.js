@@ -28,6 +28,9 @@
  *              which goes into the menu too
  *   more-swap2..4  where the / button has no room on that line, the next of those buttons, from the last that went up,
  *              goes into the menu too, one at a time, to give it theirs
+ *   slash-fold where the / button has no room on that line, none of those buttons is left to give it theirs and
+ *              nothing else is left to go up, the / button goes into the menu too, once the … button has come
+ *              (data-folded)
  *
  * After each step the row is measured again and the next step is picked from that measurement, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
@@ -46,10 +49,11 @@
  * the buttons that went up going into the menu one at a time, the last first, where it has not.
  * Only once none of those is left do the ring and the watch, or the agent map's pill, go up where the model's line has
  * no room for them, as they do where the mode would lose too much of its words; they then take a line over the model's
- * (chat.css draws the lines from the bottom), and the … button can still go up after them. Else the pill's last word
- * goes where the pill is cut, or where, on a line of its own, it would fit after the model's name without it. The room
- * a part needs is its width, its margins and the gap before it, and the line it goes to is the topmost over the
- * buttons', past its last part. So no part goes up to a line it does not fit on, and no button is left out of the row
+ * (chat.css draws the lines from the bottom), and the … button can still go up after them. Where the mode is still cut
+ * then, the / button goes into the … button's menu, so that neither the mode nor the send button is. Else the pill's
+ * last word goes where the pill is cut, or where, on a line of its own, it would fit after the model's name without it.
+ * The room a part needs is its width, its margins and the gap before it, and the line it goes to is the topmost over
+ * the buttons', past its last part. So no part goes up to a line it does not fit on, and no button is left out of the row
  * without a place in the … menu. On a Claude Code or OpenCode page the subagent filter's pill is on the model's line
  * in the narrow box, last there (chat.css), and is not counted in that line's room: its words change with what it shows,
  * and coming or going it moves nothing else. It stops at the first pick already taken. #tools's data-lowered lists the steps
@@ -94,7 +98,7 @@
   const ICONS = Object.freeze(['icon1', 'icon2', 'icon3', 'icon4']);
   /* The buttons gone up that go into the menu again, the last first: the … button in the first one's place. */
   const SWAPS = Object.freeze(['more-swap', 'more-swap2', 'more-swap3', 'more-swap4']);
-  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', ...SWAPS, 'agents-up', 'agents', 'pills', ...ICONS]);
+  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', ...SWAPS, 'slash-fold', 'agents-up', 'agents', 'pills', ...ICONS]);
 
   /*
    * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
@@ -159,6 +163,10 @@
       pick = !has('fold') ? 'fold' : !has('more-up') && !swaps ? 'more-swap' : SWAPS[swaps];
     }
     if (!pick && over && !has(over)) pick = over;
+    /* Still no room for it there, none of those buttons left to give it theirs, and nothing left to go up: the / button
+       goes into the menu too, the … button being shown already (the fold step), rather than the mode's words or the
+       send button being cut. */
+    if (!pick && short && !has('menu') && (m.slash || 0) > 0 && has('fold')) pick = 'slash-fold';
     if (!pick) pick = m.wordCut && !has('word') ? 'word' : null;
     return pick && !has(pick) ? pick : null;
   }
@@ -257,12 +265,12 @@
   const mark = (e, name, on) => { if (on) { if (!e.hasAttribute(name)) e.setAttribute(name, ''); } else if (e.hasAttribute(name)) e.removeAttribute(name); };
 
   /*
-   * The … button and its menu: this extension's own buttons the row has no room for (the fold step, data-folded) and the
-   * ones it gives up where it is narrow (the history and changes buttons, chat.css's --given-way), by name, in the row's
-   * order; a click on one, or Enter on it, clicks the button. The button shows while the menu has any (#tools
-   * data-more), after this extension's own buttons, or up on the model's line (the more-up and more-swap steps). The
-   * menu opens over it as the subagent filter's opens over its pill, and closes on Esc, a click elsewhere or a resize
-   * (below, with the fitting's resize).
+   * The … button and its menu: this extension's own buttons the row has no room for (the fold step, data-folded), the /
+   * button where even it has none (the slash-fold step), and the ones it gives up where it is narrow (the history and
+   * changes buttons, chat.css's --given-way), by name, in the row's order; a click on one, or Enter on it, clicks the
+   * button. The button shows while the menu has any (#tools data-more), after this extension's own buttons, or up on
+   * the model's line (the more-up and more-swap steps). The menu opens over it as the subagent filter's opens over its
+   * pill, and closes on Esc, a click elsewhere or a resize (below, with the fitting's resize).
    */
   /* The names are short enough for the menu in a box 200px wide, its check after them. */
   const MORE_WORDS = 'More actions';
@@ -359,6 +367,8 @@
     let up = steps.filter((s) => F.ICONS.includes(s)).length - swaps;
     const mine = own();
     for (const e of mine) mark(e, 'data-folded', false);
+    const slash = document.getElementById('slashBtn');
+    if (slash && slash.parentElement === tools) mark(slash, 'data-folded', steps.includes('slash-fold'));
     for (const e of mine) {
       const showing = shown(e);
       const on = up > 0 && showing;
