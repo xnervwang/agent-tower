@@ -6219,6 +6219,9 @@ async function main() {
     /* Cmd+Esc to the editor and back with Claude Code's own panel open beside Agent Tower's pages: each press back goes
        to the chat page it came from (lib/claude-esc-official.js). */
     if (!real && step('claude-esc-official')) await require('./lib/claude-esc-official').run({ ...ccT, user: p.user });
+    /* Undo and Redo from the keys, the Command Palette and the Edit menu in Claude Code's own panel, noted to compare
+       Agent Tower's pages with (lib/menu-undo-official.js). */
+    if (!real && step('menu-undo-official')) await require('./lib/menu-undo-official').run(ccT);
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
