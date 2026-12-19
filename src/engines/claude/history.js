@@ -117,7 +117,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice,
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
   rowEndOf, ranOutcome } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -1280,11 +1280,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
             const report = status === 'done' ? callReport(single ? r.toolUseResult : null, ev.content) || reports.get(agentId) || '' : '';
             if (report) done.summary = report;
+            /* No line of its end, as a live one has none (mapper.js): the transcript tells the model of it in the call's
+               result alone. */
             out.push(done);
             endsOf.set(id, done);
-            /* One that finished, as the record's account of the call says (status 'completed'): the line of its end in
-               the conversation, as a live one has it (agentEndNotice()). */
-            if (status === 'done' && single && r.toolUseResult && typeof r.toolUseResult === 'object' && r.toolUseResult.status === 'completed') out.push(agentEndNotice(id, agentId, c.title, at));
           }
         }
       }

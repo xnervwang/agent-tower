@@ -8,8 +8,9 @@
  * (src/engines/claude/mapper.js, history.js), as Claude Code's panel draws them: a subagent's own background command or
  * monitor ends with no line in the conversation (the program tells the subagent of it, with owned_by_subagent and
  * parent_task_id, or, from a program that does not say so, the call came in the subagent's message); a subagent the
- * turn waited for that finished ends with the line 'Agent "<title>" Finished', live and in a replay of its transcript,
- * and one that failed with none; a background subagent that handed back while a command of its own still runs says
+ * turn waited for ends with no line, finished or failed, live and in a replay of its transcript, as the panel draws the
+ * line of a task's end only for a notice the program gives the model, and of a subagent the turn waited for it tells
+ * the model in the call's result alone; a background subagent that handed back while a command of its own still runs says
  * that it waits on that work, and finishes later with the line. The messages are shaped like those of Claude Code
  * 2.1.347, with made-up ids.
  */
@@ -74,8 +75,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const m = mapper();
     m.startTurn('t1');
     const evs = feedAll(m, waited(owned));
-    eq(lines(evs), [['Agent', 'List expense files', 'Finished']],
-      `a subagent's own background command and monitor end with no line in the conversation (${owned ? 'the program names them the subagent\'s' : 'their calls came in the subagent\'s messages'}), and the subagent the turn waited for ends with its line, once`);
+    eq(lines(evs), [],
+      `a subagent's own background command and monitor end with no line in the conversation (${owned ? 'the program names them the subagent\'s' : 'their calls came in the subagent\'s messages'}), nor does the subagent the turn waited for`);
   }
   {
     const m = mapper();
@@ -147,6 +148,6 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     let s = V.initialState();
     for (const ev of evs) s = V.reduce(s, ev, T0);
     const got = s.items.filter((x) => x.kind === 'notice' && x.origin === 'task-notification' && !x.hidden).map((x) => (x.task ? [x.task.kind, x.task.name, x.task.end] : x.text));
-    eq(got, [['Agent', 'List expense files', 'Finished']], 'a replay ends a subagent the turn waited for with the same line, and draws none for its own command');
+    eq(got, [], 'a replay draws no line for the end of a subagent the turn waited for, nor for its own command');
   }
 };

@@ -925,18 +925,6 @@ function noticeText(msg, task, waiting = false) {
   return lines.join('\n');
 }
 
-/*
- * The line of the end of a subagent the turn waited for, which finished: the notice of its task as noticeText() writes
- * one (`Agent "<title>" finished`), as a userMessage nobody typed, which a chat page draws as the line of a task's end.
- * Claude Code's panel draws that line for each subagent that ends, the subagents it runs being in the background, and
- * the program tells the model of such an end in a notice; of one the turn waited for, it tells the model in the call's
- * result only, so the line comes from here. `taskId` is the subagent's task, or '' when it is not known.
- */
-function agentEndNotice(toolId, taskId, title, at) {
-  const text = noticeText({ task_id: taskId || toolId, tool_use_id: toolId, status: 'completed' }, { type: 'local_agent', title: String(title || '') });
-  return { type: 'userMessage', text, at, synthetic: true, origin: 'task-notification' };
-}
-
 /* A prompt's first line with its spaces as one, as background.js labels a scheduled prompt. */
 const promptLine = (s) => (String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || '').replace(/\s+/g, ' ');
 
@@ -1797,15 +1785,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
           /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
           const report = status === 'done' ? callReport(meta, ev.content) || subagents.get(id).report || '' : '';
           if (report) done.summary = report;
+          /* The conversation gets no line of its end: the program tells the model of the end of a subagent the turn
+             waited for in the call's result alone, and Claude Code's panel draws the line of a task's end only for the
+             notice the program gives the model, as it does for a subagent in the background. */
           out.push(done);
           forget(id, status, done);
-          /* One that finished, as the program's account of the call says (status 'completed'): the line of its end in
-             the conversation (agentEndNotice()), once. */
-          if (status === 'done' && !!meta && meta.status === 'completed') {
-            const task = meta && typeof meta.agentId === 'string' && meta.agentId ? meta.agentId : ([...taskCalls].find(([, call]) => call === id) || [''])[0];
-            if (!task || !told.has(task)) out.push(agentEndNotice(id, task, done.title, at));
-            tell(task);
-          }
         }
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
@@ -2186,7 +2170,7 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
   rowEndOf, unansweredEntry, ranOutcome };
