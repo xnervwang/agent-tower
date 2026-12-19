@@ -87,7 +87,7 @@ async function steps(t, reloaded) {
     await sleep(300);
     const pressed = await read();
     check(!!pressed && pressed.marks.length >= 1 && !pressed.marks[0].open && !pressed.marks[0].boxShown, 'clicking that line or pressing Enter on it does not open an empty message', pressed);
-    // OO2. The list beside the log.
+    // OO2.
     await openList();
     const listed = await when((x) => x.shown && x.rows.length >= 1, 10000);
     check(!!listed && mine(listed).length === 1 && /Note it\./.test(mine(listed)[0].text) && !listed.rows.some((x) => /\(no text\)/.test(x.text)) && listed.users >= 2,

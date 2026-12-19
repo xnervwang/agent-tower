@@ -111,7 +111,7 @@ test('when the settings, a hook or a mode turned a call down, its box says so in
   assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Permission to use Bash with command mkdir -p n has been denied.' }, 'mkdir -p n')), ['Deny rule: Matches this command.', '', true]);
   assert.deepEqual(said(r({ refusedBy: 'rule', name: 'Read', result: 'File is in a directory that is denied by your permission settings.' }, null)), ['Deny rule: Matches this path.', '', true]);
   assert.deepEqual(said(r({ refusedBy: 'rule', name: 'Edit', result: 'File is covered by a Read deny rule in your permission settings and cannot be edited.' }, null)), ['Deny rule: A Read rule matches this path.', '', true]);
-  assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Denied by a rule of the team.' })), ['Deny rule: Denied by a rule of the team.', '', false], 'any other rule refusal keeps its own words');
+  assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Denied by a rule of the team.' })), ['Deny rule: Denied by a rule of the team.', '', false]);
   assert.deepEqual(said(r({ refusedBy: 'hook', result: 'PreToolUse:Bash hook error: Notes are kept in another folder.' })), ['Hook: Notes are kept in another folder.', 'PreToolUse', true]);
   assert.deepEqual(said(r({ refusedBy: 'hook', name: 'Read', result: 'PreToolUse:Read hook error: [/p/check.sh]: Not this file.' }, null)), ['Hook: Not this file.', 'PreToolUse \u00b7 /p/check.sh', true]);
   const longScript = `/p/${'a'.repeat(80)}.sh`;

@@ -138,7 +138,7 @@ test("the tooltip says Switch model without an effort, and names the ARN of a pr
   assert.equal(C.modelPillTip('abcd1234', false, { address: ARN, effort: true }), `Switch model or effort (${ARN})`);
   assert.equal(C.modelPillTip('abcd1234', true, { address: ARN, effort: false }), `Switch model (${ARN})`, 'the ARN before the name');
   assert.match(PAGE, /pillTipMore = \{ address: pill \? pill\.address : '', effort: !!effort \};\n\s*modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\), pillTipMore\);/);
-  assert.match(PAGE, /const tip = C\.modelPillTip\(pillTipName, pillOwnRow\(\), pillTipMore\);/, 'and again when the pointer or the focus reaches it');
+  assert.match(PAGE, /const tip = C\.modelPillTip\(pillTipName, pillOwnRow\(\), pillTipMore\);/, 'and again on hover or focus');
 });
 
 test('an OpenCode page names its model by the list\'s name or its id', () => {

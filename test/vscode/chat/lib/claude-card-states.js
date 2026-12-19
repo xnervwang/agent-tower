@@ -357,7 +357,7 @@ async function run(t) {
     const again = await k.send(f, log, `${TURN} once more`);
     check(again, 'the turn is sent again from the empty box', sentIn(log));
     const foldBtn = () => f.locator('.permission:not(.settled) button.perm-fold').first();
-    /* Opens the waiting request with its fold button; the request first comes in folded over the box. */
+    /* Opens the waiting request with its fold button; it arrives folded over the box. */
     const openIt = async (words) => {
       const y = await once((x) => !!x.card && x.card.words.includes(words) && !!x.card.state, 30000);
       for (let i = 0; i < 3 && y.card && ((await read()).card || {}).state !== 'opened'; i++) {

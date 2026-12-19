@@ -101,7 +101,7 @@ async function run(t) {
     const rec = path.join(sessionsDir, `${c.pid}.json`);
     fs.writeFileSync(rec, JSON.stringify({ pid: c.pid, sessionId: id, cwd, startedAt: Date.now(), kind: 'interactive', entrypoint: 'claude-vscode', procStart: startOf(c.pid),
       pidDomain: pidDomain(), version: '2.1.351', status: 'idle' }));
-    /* Rewrites the record with another status, as Claude Code's process does; the engine watches for this. */
+    /* Rewrites the record with another status, as Claude Code's process does. */
     const status = (st) => fs.writeFileSync(rec, JSON.stringify({ ...JSON.parse(fs.readFileSync(rec, 'utf8')), status: st, statusUpdatedAt: Date.now() }));
     return { status, gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
   };
