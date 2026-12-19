@@ -37,6 +37,7 @@ test('a case comes to each key\'s time from keydown to drawn and its parts, and 
   assert.deepStrictEqual(c.chrome, { keys16: 1, n: 1, median: 24, p95: 24, max: 24 });
   assert.deepStrictEqual(c.messages.map((m) => [m.type, m.count, m.total, m.max]), [['conversations', 2, 8, 5], ['planBar', 1, 1, 1]]);
   assert.strictEqual(L.summarize(rec, { text: L.TYPED.slice(0, 60) }).landed, false);
+  assert.strictEqual(L.summarize(rec, { text: `${L.TYPED}\nTry "add tests"` }).landed, true, 'a suggestion drawn after the words in the same field');
   assert.strictEqual(L.summarize(null).keys, 0);
 });
 

@@ -269,7 +269,9 @@ function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
   const frames = ((rec && rec.frames) || []).slice().sort((a, b) => b.duration - a.duration);
   return {
     keys: keys.length,
-    landed: String(text || '').replace(/\s+$/, '').endsWith(typed.replace(/\s+$/, '')),
+    /* The words typed, in the box; Claude Code's panel may draw a suggestion after them in the same field. */
+    landed: String(text || '').replace(/\s+/g, ' ').includes(typed.replace(/\s+/g, ' ').trim()),
+    tail: String(text || '').slice(-80),
     perSecond: typedMs > 0 ? Math.round((keys.length / typedMs) * 10000) / 10 : null,
     frame: of((k) => num(k.raf) - num(k.in)),
     drawn: of((k) => num(k.done) - num(k.kd)),
@@ -538,8 +540,16 @@ async function longLog(t, o, agent) {
   const events = history(engine, { rows: LOG_ROWS });
   const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
   const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
-  const rows = await t.until(async () => { const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0); return n >= view.items.length * 0.9 ? n : null; }, 30000, 300);
-  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws a long conversation of ${view.items.length} rows the host gives it`, { sent, rows });
+  /* The log's rows, which put a turn's calls together, once more than a hundred and the same three reads running. */
+  let last = -1, same = 0;
+  const rows = await t.until(async () => {
+    const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0);
+    same = n === last ? same + 1 : 0;
+    last = n;
+    return n > 100 && same >= 2 ? n : null;
+  }, 30000, 300);
+  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws a long conversation of ${view.items.length} items the host gives it`, { sent, rows: rows || last });
+  if (rows) console.log(`  note  typing-lag: ${agent}: ${view.items.length} items drawn as ${rows} rows of the log`);
   await t.sleep(1500);
   return sent === true && !!rows;
 }
@@ -619,7 +629,7 @@ async function runOfficial(t) {
         const id = side === 'tower' ? await o.frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : '';
         const r = await cases(tt, o.frame, who, side === 'tower' ? CASES : ['short', 'long'], { id, dir });
         all.states[state][side] = { width, ...lean(r) };
-        const names = Object.keys(r);
+        const names = Object.keys(r).filter((c) => CASES.includes(c));
         check(names.length && names.every((c) => r[c].keys >= TYPED.length && r[c].landed), `typing-lag-official, ${who}: in each case every key typed reaches the box and the box holds the words`,
           names.map((c) => ({ case: c, keys: r[c].keys, landed: r[c].landed })));
         await stopPush(tt);
