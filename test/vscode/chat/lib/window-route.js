@@ -20,7 +20,7 @@
  * Each time B or the new window comes to the front, no second VS Code starts: the command line that brings it forward is
  * given the run's user data folder (src/window-open.js bringToFront).
  * window-route also opens, from A's Find Conversation, a conversation of a worktree of A's folder (.claude/worktrees/wt)
- * whose own window is open: it opens in that window (src/session-list.js opening).
+ * whose own window is open: it opens there (src/session-list.js opening).
  */
 const fs = require('fs');
 const path = require('path');

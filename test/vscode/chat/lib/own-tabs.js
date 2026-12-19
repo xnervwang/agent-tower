@@ -9,9 +9,9 @@
  * and keeps that id when the first message of a new conversation starts a conversation that takes over its page
  * (chat/src/host/chat-editor.js handOver): the tabs a step opened are those whose id was not among the window's chat
  * tabs as it began, whichever conversation each shows by the end. A tab left open is the page a later step may find
- * first, and the conversation in it keeps the id of its stand-in's thread, which a later step's stand-in, counting from
- * the same first id (test/fake-codex-app-server.js uuid()), gives a conversation of its own too. A tab closed by its
- * place among the tabs may be one a step before left, the step's own staying open.
+ * first, and the conversation in it keeps the id of its stand-in's thread; a later step's stand-in, counting from the
+ * same first id (test/fake-codex-app-server.js uuid()), gives that id to a conversation of its own too. A tab closed by
+ * its place among the tabs may be one a step before left, the step's own staying open.
  */
 
 /* The window's chat tabs: those of a conversation's resource (agenttower-source.js SCHEME), not another editor's of

@@ -82,9 +82,9 @@ function ringNow() {
     covered: !!bottom && bottom.hasAttribute('data-cx-approval') };
 }
 
-/* In the page: `read()` (ringNow) in the first frame in which an approval takes the message box's place (the bottom bar
-   marked data-cx-approval), with `before`, what it read in the frame before that; waiting up to `ms`, null if none did
-   by then. The page gets it as one expression with ringNow written into it (coverFrameIn), since a function the page
+/* In the page: waits up to `ms` for the first frame in which an approval takes the message box's place (the bottom bar
+   marked data-cx-approval) and resolves to `read()` (ringNow) in that frame, with `before`, what it read in the frame
+   before; null if no approval came by then. The page gets it as one expression with ringNow written into it (coverFrameIn), since a function the page
    is handed does not take the functions of this file with it. */
 function coverFrame(ms, read) {
   return new Promise((resolve) => {
@@ -156,7 +156,8 @@ async function run(t) {
   const part = async (name, body) => {
     try { await body(); } catch (e) { check(false, `${name}: this page's part of the step finished without an error`, String(e && e.stack || e).slice(0, 600)); }
   };
-  /* Answers what still waits on page `f` from its card, so that a part cut short leaves no request behind. */
+  /* Answers, from its card, any request still waiting on page `f`, so that a part cut short leaves no request
+     behind. */
   const settle = async (f) => {
     if (!f) return;
     await f.click(ANSWER, { timeout: 2000 }).catch(() => {});
@@ -190,7 +191,7 @@ async function run(t) {
     if (!check(!!first && !first.error, 'Codex: a command\'s approval comes with its card open and takes the message box\'s place', first || await read(f))) return;
     check(first.asks.length > 0 && !first.composer && !first.ring,
       'Codex: while the approval waits with its card open the message box, its row of buttons and the context ring leave the page, as on Codex\'s own page', first);
-    check(!!first.before && first.before.shown, 'Codex: the box over the ring is still open, the pointer on the ring, in the frame before the approval comes', first.before);
+    check(!!first.before && first.before.shown, 'Codex: in the frame before the approval comes, the box over the ring is still open with the pointer on the ring', first.before);
     check(!first.shown, 'Codex: and the box the pointer had open over the ring disappears with the ring, in the same frame the card takes the box\'s place', first);
     await sleep(700);
     const later = await read(f);

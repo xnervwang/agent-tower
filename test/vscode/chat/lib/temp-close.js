@@ -122,7 +122,8 @@ async function run(t) {
       await h.item(label).click();
       return !!await until(async () => ((await agentNow()) === label ? true : null), 5000);
     };
-    /* A new conversation of agent `label` from the New bar, temporary unless `plain`, in a tab or the sidebar. */
+    /* Starts a new conversation of agent `label` from the New bar, temporary unless `plain`, in a tab or the
+       sidebar. */
     async function newConv(label, { where = 'tab', plain = false } = {}) {
       await h.show();
       if (!await pickAgent(label)) return { error: `no ${label} in the New bar's menu` };

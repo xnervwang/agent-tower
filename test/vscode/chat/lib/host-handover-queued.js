@@ -162,7 +162,7 @@ async function run(t) {
     const kept = record(cx);
     mark(`its page has the reply ${replies || 0} time(s) and the message's words ${words} time(s); Codex's record has ${kept.turns} turn(s) of it, ${kept.replied} with a reply`);
     check(replies === 1 && words === 2, `${label}: the queued message gets exactly one reply on its page`, { replies, words });
-    check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record has one turn of the queued message, with its reply`, kept);
+    check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record holds one turn for the queued message, with its reply`, kept);
     await front(cx);
     await w.page.mouse.move(2, 450);
     await t.shot('hq1-after-handover', { on: w.page, part: EDITOR, features: ['host handover queued'],

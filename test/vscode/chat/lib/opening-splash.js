@@ -77,8 +77,9 @@ async function run(t) {
   /* Runs `command` without waiting for it: opening a tab waits for its conversation, which is held. */
   const fire = (command, arg) => call('vscode.commands.executeCommand(arg.command, ...(arg.arg === undefined ? [] : [arg.arg])).then(() => {}, () => {}); return true;', { command, arg });
   const hold = (on) => { if (on) fs.writeFileSync(t.hold, 'held'); else fs.rmSync(t.hold, { force: true }); };
-  /* The frame whose page shows the opening block and is not a chat page yet, `place` 'tab' or 'sidebar', of conversation
-     `id` when given. The tab gets a new frame whenever its page is set, so the frame is looked up again on every read. */
+  /* Finds the frame whose page shows the opening block and is not yet a chat page, in `place` ('tab' or 'sidebar') and
+     for conversation `id` when given. The tab gets a new frame whenever its page is set, so the frame is looked up
+     again on every read. */
   const splashFrame = (place, ms = 30000, id = '') => until(async () => {
     for (const f of page.frames()) {
       try { const s = await f.evaluate(readSplash); if (s && !s.chat && s.place === place && (!id || s.conversation === id)) return f; } catch (_) { /* not ready */ }

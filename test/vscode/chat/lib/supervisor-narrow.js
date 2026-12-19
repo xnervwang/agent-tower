@@ -89,8 +89,9 @@ function drawAndRead({ html, width }) {
 }
 
 /* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
-   nothing of this file with it): how a row's title `name` is laid out, its crown left out: { lines, breaks, crownAlone }, `breaks`
-   the two characters around each line break, `crownAlone` whether its crown is on a line of its own. A break is
+   nothing of this file with it): how a row's title `name` is laid out, leaving its crown out, as { lines, breaks,
+   crownAlone }: `breaks` holds the two characters around each line break, and `crownAlone` says whether the crown is on
+   a line of its own. A break is
    within a word when the character before it is not a space, a hyphen or another character the title may wrap after
    (src/supervisors/view.js breakable). */
 function titleLines(name) {
@@ -187,7 +188,7 @@ async function scrollBack() {
     const left = without(() => de.clientHeight - bottom());
     apply(`<div style="height:${3 * de.clientHeight}px"></div>`);
     await settle();
-    /* Read, so that the page is laid out with the bar before the next list comes. */
+    /* Reading the bar's width forces a layout with the bar before the next list comes. */
     const barBefore = bar();
     apply(`${probe}<div style="height:${Math.max(0, left - 2)}px"></div>`);
     await settle();

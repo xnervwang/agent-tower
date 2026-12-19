@@ -227,9 +227,9 @@ async function run(t) {
       h = sessionList.create({ page, call, until, sleep });
       await page.bringToFront().catch(() => {});
       /* VS Code may drop the tabs opened since it last saved the window's state; the record of the window's chat tabs
-         opens Claude Code's and Codex's again, behind, and leaves OpenCode's temporary ones closed (chat/index.js
-         tabRecord skip). The step checks each tab that is back; there are enough of them for the one in front and two
-         behind it with no page. */
+         opens Claude Code's and Codex's again, behind the tab in front, and leaves OpenCode's temporary ones closed
+         (chat/index.js tabRecord skip). The step checks each tab that is back; there are enough of them for the one in
+         front and two behind it with no page. */
       await until(async () => ((await tabIds()).filter((x) => ids.some(([, id]) => id === x)).length >= ids.length ? true : null), 20000);
       const backs = [];
       for (const [A, id] of ids) {

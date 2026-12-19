@@ -134,7 +134,8 @@ async function run(t) {
         expect: 'A Claude Code conversation with nothing sent. The message box holds the word "one" on its first line and an empty second line with the caret on it; nothing was sent, and no menu of the window is open.' });
     }
 
-    /* Ctrl+J: a new line on a Claude Code and an OpenCode page, nothing on a Codex page; VS Code's off a Mac only there. */
+    /* Ctrl+J: a new line on a Claude Code and an OpenCode page and nothing on a Codex page; off a Mac, only the Codex
+       page passes it on to VS Code. */
     await b.set('one');
     const panelWas = await panelShown();
     if (codex) {

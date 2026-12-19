@@ -20,11 +20,11 @@
  *   a long paste, undone  on the Claude Code page, a paste longer than a message can hold goes in as a Pasted text card
  *                       in place of the selection; Undo takes the card off and leaves the box's words, and Undo again
  *                       brings the selection back (the OpenCode page's paste is the same code, and the fake model's
- *                       limit of a message is below the length a paste needs to become a card)
+ *                       message limit is shorter than a paste must be to become a card)
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
  * leaves them to the window, where Playwright's own Meta keys would have it select, undo or paste by itself and hide
- * a box that leaves the key unhandled. The channel settings are put back as they were.
+ * a box that leaves the key unhandled. Afterwards the step puts the channel settings back.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');

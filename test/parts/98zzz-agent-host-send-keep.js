@@ -87,7 +87,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => saved);
     eq(w.conv.unsent(), [{ text: 'Sent as the tab closed.', extra: {}, op: '0123456789abcdef' }], 'closed: while the files are saved the message is kept, under the id it was given');
     w.conv.dispose();
-    eq(w.kept, [[w.rec.id, [{ text: 'Sent as the tab closed.', extra: {}, op: '0123456789abcdef' }]]], 'closed: its tab closing keeps it for the conversation\'s next page');
+    eq(w.kept, [[w.rec.id, [{ text: 'Sent as the tab closed.', extra: {}, op: '0123456789abcdef' }]]], 'closed: when its tab closes, the message is kept for the conversation\'s next page');
     saved();
     eq([await r, w.sends.map((s) => s.op)], [end, ['0123456789abcdef']], 'closed: and it is still sent, once, under that id');
     await w.window.dispose();

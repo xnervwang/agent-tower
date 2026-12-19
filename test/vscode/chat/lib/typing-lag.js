@@ -32,7 +32,7 @@
  * long conversation, LOG_ROWS rows of lib/big-history-events.js, sent through the host's channel the way the host sends
  * one ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and
  * that the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn,
- * its 95th percentile, and how much slower a long draft and the host's posts may make the median than a short draft's.
+ * its 95th percentile, and how far a long draft and the host's posts may slow the median compared with a short draft's.
  * After the cases each page measures three ways of making room under its log (relayoutCosts()), as the box growing by
  * a line does.
  *
@@ -394,8 +394,8 @@ async function clearBox(t, f) {
   return !!(await until(async () => { const b = await f.evaluate(boxState).catch(() => null); return b && !b.text.trim() && b.focused ? true : null; }, 5000, 100));
 }
 
-/* Host posts for the push case: the extension host posts page `id` a list of LISTED conversations every LIST_EVERY ms and
-   a plan summary every PLAN_EVERY ms until stopPush(). */
+/* For the push case, the extension host posts page `id` a list of LISTED conversations every LIST_EVERY ms and a plan
+   summary every PLAN_EVERY ms until stopPush(). */
 function startPush(t, id) {
   return t.call(`${CHAT}
     const old = globalThis.__typingLagPush;

@@ -46,7 +46,7 @@ test('a raw key goes down and up with its modifiers and no editing command', asy
 test('the step presses its keys through keysOf, and on a Mac the raw ones through pressRaw', () => {
   const body = STEP.slice(STEP.indexOf('const KEYS = keysOf(process.platform);'));
   const chords = [...body.matchAll(/'((?:Control|Meta|Alt)\+[^']*)'/g)].map((m) => m[1]);
-  assert.deepEqual(chords.filter((c) => c.startsWith('Meta+') || c.startsWith('Alt+')), [], 'no Cmd or Option key written in place');
+  assert.deepEqual(chords.filter((c) => c.startsWith('Meta+') || c.startsWith('Alt+')), [], 'the step writes out no Cmd or Option key');
   for (const k of ['selectAll', 'undo', 'redo', 'redoY', 'cut', 'copy', 'paste', 'wordBack', 'wordOn', 'deleteWord', 'lineStart', 'lineEnd', 'boxStart', 'boxEnd', 'deleteLine']) {
     assert.ok(body.includes(`KEYS.${k}`), `the step presses KEYS.${k}`);
   }
