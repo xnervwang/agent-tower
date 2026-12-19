@@ -8,9 +8,9 @@
  * (media/chat.js markLines and renderStatus, media/chat.css):
  *   - at rest, with nothing shown after it, markLines marks the last row with data-log-end. That row can be a reply, a
  *     note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its figures, but never a
- *     call's row, a request waiting for its answer or your message; a Codex page marks nothing;
+ *     call's row, a request waiting for its answer or your message; a Codex page marks its rows the same way;
  *   - every row it marks gets the same room under it, so the end of the conversation does not sit on the bar's
- *     fading strip;
+ *     fading strip; on a Codex page only a reply gets room, the working line's (turn-end-room.test.js);
  *   - after a call whose subagent's steps are hidden, and after an answered question's form, a reply's words start as
  *     far below the box as after an open call's box (claude-box-foot.css).
  */
@@ -103,7 +103,7 @@ test('rows that show nothing are skipped when finding the end', () => {
   assert.deepEqual(marks(d), ['r1'], 'a figures row while turn figures are turned off');
 });
 
-test('data-log-end moves to the new last row, and a Codex page marks no row', () => {
+test('data-log-end moves to the new last row, and a Codex page marks its last row too', () => {
   const rows = [user('u1'), reply('r1')];
   const m = marker('OpenCode', rows);
   m.mark();
@@ -116,7 +116,7 @@ test('data-log-end moves to the new last row, and a Codex page marks no row', ()
   assert.ok(!rows[1].hasAttribute('data-log-end'), 'the reply is no longer the end');
   const cx = [user('u1'), reply('r1')];
   marker('Codex', cx).mark();
-  assert.deepEqual(marks(cx), [], 'Codex');
+  assert.deepEqual(marks(cx), ['r1'], 'Codex');
 });
 
 test('renderStatus marks the rows again as the working line shows or hides, not each time it paints', () => {
@@ -141,7 +141,8 @@ test('every row that can end the log gets the same room under it, clear of the b
     assert.ok(compare(specificity(sel), specificity(own)) > 0, own);
   }
   const lines = CSS.split('\n').filter((l) => /data-log-end/.test(l) && /\{\s*$/.test(l));
-  assert.equal(lines.length, 1, 'chat.css has one data-log-end rule');
+  assert.deepEqual(lines, [`${sel} {`, 'body[data-agent="Codex"] #log > .msg.reply[data-log-end]:not(.remark) {'],
+    "chat.css has the pages' data-log-end rule, and a Codex page's for a reply alone");
   assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule looks at the rows after a row');
 });
 

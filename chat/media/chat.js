@@ -4666,10 +4666,14 @@
         const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
+    }
+    {
       /* And the last row of the log at rest (data-log-end), when nothing shows after it, not even the working line or
          the queue: a reply, a note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its
-         figures. The page keeps the same room under each of them over the message box (chat.css), so that the end of
-         the conversation does not sit on the bar's fading strip. A request or a question waiting for its answer keeps
+         figures. A Claude Code or OpenCode page keeps the same room under each of them over the message box (chat.css),
+         so that the end of the conversation does not sit on the bar's fading strip; a Codex page keeps the working
+         line's room under a reply that ends its turn, which carries the turn's figures in the line's place, so that the
+         log scrolled to its end does not move as the line goes. A request or a question waiting for its answer keeps
          its own place over the box, and a call's row is not the end of a turn at rest. The figures of a turn the page
          does not show and the rows of a quiet turn are passed over. renderStatus marks the rows again as the working
          line shows or hides. */
