@@ -182,6 +182,7 @@ const NEEDS = {
   'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
   'temp-close': [],
+  'host-wake': [],
   'temp-mark': [],
   'claude-card-diff': [],
   'narrow-log-lines': [],
