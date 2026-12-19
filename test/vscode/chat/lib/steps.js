@@ -59,6 +59,7 @@ const NEEDS = {
   'diff-answers': [],
   'old-links': [],
   'agent-host': [],
+  'host-mix': [],
   'host-behind': [],
   'host-alive': [],
   'host-supervisor': [],

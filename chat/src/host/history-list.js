@@ -31,6 +31,7 @@
  * list as its row menu's Open in Sidebar or Open in Tab would.
  */
 const sourceIds = require('../../../src/source-ids');
+const { pageUri } = require('../../../src/page-mark');
 
 /* Whether a pick of `row` goes to the chat pages ('chat') or to the session list ('list'). `ownId` is the id of the
    chat pages' own OpenCode source. A row shown in this window goes to the list, which brings it forward wherever it is
@@ -49,7 +50,7 @@ const PENDING_MS = 10000;
    tags that load its styles and its scripts. `extensionUri` is the chat pages' folder. */
 function pageParts(vscode, webview, extensionUri) {
   const media = vscode.Uri.joinPath(extensionUri, 'media'), rows = vscode.Uri.joinPath(extensionUri, '..', 'src', 'page');
-  const uri = (dir, file) => String(webview.asWebviewUri(vscode.Uri.joinPath(dir, file))).replace(/"/g, '%22');
+  const uri = (dir, file) => String(pageUri(webview, vscode.Uri.joinPath(dir, file))).replace(/"/g, '%22');
   return {
     roots: [media, rows], csp: webview.cspSource,
     head: `<link rel="stylesheet" href="${uri(rows, 'session-row.css')}"><link rel="stylesheet" href="${uri(media, 'history-list.css')}">`,

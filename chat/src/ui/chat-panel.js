@@ -185,6 +185,7 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const { pageUri } = require('../../../src/page-mark');
 const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
@@ -1132,9 +1133,9 @@ class ChatPanel {
       'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir, images: U.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
     const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
-    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
+    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${pageUri(webview, U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
     /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
-    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
+    const files = pageFiles.tags({ uri: (k, name) => pageUri(webview, U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
       attrs: { library }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
@@ -1279,7 +1280,7 @@ ${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
+${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${pageUri(webview, U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${pageUri(webview, U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
 ${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
 ${TOWER_MARK ? `<template id="towerMark">${TOWER_MARK}</template>` : ''}
 ${files.scripts}
