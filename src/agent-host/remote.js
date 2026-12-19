@@ -42,6 +42,8 @@ const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
 const stoppedMark = require('./stopped');
 const { createClient, GONE } = require('./client');
+/* The codes of a request that no host took: it could not reach one, its connection dropped, or the host was stopping. */
+const AWAY = new Set([...GONE, 'disconnected', 'notRunning']);
 const { requestOutlivesTurn } = require('./journal');
 const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
@@ -401,6 +403,10 @@ function connectHost(options = {}) {
     const buffered = [];
     /* The requests that wait for an answer from here, by request id: whether each outlives its turn. */
     const open = new Map();
+    /* The answers given here that no host has taken yet, by request id: { method, params, sending }. One that could not
+       reach a host (AWAY) stays, its request still open, and goes again once the conversation attaches to a host that
+       still has that request open; it leaves once a host has taken it, or once the request is no longer open there. */
+    const answers = new Map();
     const p = {
       client: c,
       key: rec.key,
@@ -440,11 +446,43 @@ function connectHost(options = {}) {
        come while it waits (they follow its answer on the line) are kept and taken after it. */
     async function attach(since, redraw) {
       p.attaching += 1;
+      let attached = false;
       try {
-        return await attachOnce(since, redraw);
+        const events = await attachOnce(since, redraw);
+        attached = true;
+        return events;
       } finally {
         p.attaching -= 1;
         if (!p.attaching) for (const q of p.held.splice(0)) p.take(q);
+        if (attached && !p.attaching) answerAgain();
+      }
+    }
+    /* Gives the host answer `method` with `params` to request `requestId`. The request stays open here until a host has
+       taken the answer: one that no host took (AWAY) waits in `answers` for the next attach. */
+    function giveAnswer(requestId, method, params) {
+      answers.set(requestId, { method, params, sending: true });
+      p.ask(method, params).then(() => {
+        answers.delete(requestId);
+        open.delete(requestId);
+      }, (e) => {
+        const away = AWAY.has(e && e.code) && !p.disposed && answers.has(requestId);
+        log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}${away ? '; the answer goes again once a host has the conversation' : ''}`);
+        if (away) { answers.get(requestId).sending = false; return; }
+        answers.delete(requestId);
+        open.delete(requestId);
+      });
+    }
+    /* The kept answers, after the conversation attached: each request the host still has open gets its answer once. */
+    function answerAgain() {
+      for (const [requestId, a] of [...answers]) {
+        if (a.sending) continue;
+        if (!open.has(requestId)) {
+          answers.delete(requestId);
+          log(`answering ${requestId} of ${p.id}: the host no longer has the request open; the kept answer is not sent`);
+          continue;
+        }
+        log(`answering ${requestId} of ${p.id} again, on the host it attached to`);
+        giveAnswer(requestId, a.method, a.params);
       }
     }
     async function attachOnce(since, redraw) {
@@ -678,8 +716,7 @@ function connectHost(options = {}) {
          { message, input } as the page hands it over, `input` being the call's input as an allow changes it (a part of
          an edit accepted). */
       respondPermission(requestId, decision, message) {
-        if (!open.has(requestId)) return false;
-        open.delete(requestId);
+        if (!open.has(requestId) || answers.has(requestId)) return false;
         const said = message && typeof message === 'object' ? message.message : message;
         const words = typeof said === 'string' && said.trim() ? { message: said } : {};
         const given = message && typeof message === 'object' ? message.input : null;
@@ -690,7 +727,7 @@ function connectHost(options = {}) {
         const read = message && typeof message === 'object' && message.readToEnd === true ? { readToEnd: true } : {};
         /* Whether a deny was given with Esc, which Claude Code's card tells the program (src/engines/claude/conversation.js). */
         const esc = message && typeof message === 'object' && message.byEscape === true ? { byEscape: true } : {};
-        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read, ...esc }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        giveAnswer(requestId, 'respondPermission', { requestId, decision, ...words, ...input, ...place, ...read, ...esc });
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
@@ -766,10 +803,9 @@ function connectHost(options = {}) {
           return (await p.ask('sendNow', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
       } : {}),
-      respondQuestion(requestId, answer) {
-        if (!open.has(requestId)) return false;
-        open.delete(requestId);
-        p.ask('respondQuestion', { requestId, answer: plain(answer) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+      respondQuestion(requestId, given) {
+        if (!open.has(requestId) || answers.has(requestId)) return false;
+        giveAnswer(requestId, 'respondQuestion', { requestId, answer: plain(given) });
         return true;
       },
       async reload() {
