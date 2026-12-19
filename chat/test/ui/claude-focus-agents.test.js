@@ -194,6 +194,7 @@ test('the styles: on a Claude Code page, set in from the run\'s row, the words c
   assert.match(rule('body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-words'), /text-overflow: ellipsis;/);
   assert.match(rule('body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers'), /font-variant-numeric: tabular-nums;/);
   assert.match(rule('body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers'), /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
+  assert.match(rule('body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers'), /line-height: 1\.4;/, 'its own line height, so that the row is 24px high as the panel\'s');
   assert.match(rule('body[data-agent="Claude Code"]:not(.focus-view) #log .focus-sub'), /display: none;/, 'not drawn with Focus view off');
   assert.match(rule('body[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before'), /border: 1\.5px solid/, 'a ring for the run\'s dot while a subagent of its runs on');
 });

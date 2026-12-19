@@ -61,6 +61,7 @@ body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers {
   overflow: hidden;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
   white-space: nowrap;
   color: var(--cc-quiet);
 }
