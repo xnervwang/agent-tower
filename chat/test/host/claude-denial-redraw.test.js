@@ -69,7 +69,7 @@ test('the wrapper, the host client and the host hand byEscape on to the conversa
   assert.deepEqual(answered, [['req-w1', 'deny', { byEscape: true }], ['req-w2', 'deny', { message: 'Comments on the plan:\n[Re: "a"] b', byEscape: true }]]);
   assert.match(read('src', 'agent-host', 'remote.js'), /const esc = message && typeof message === 'object' && message\.byEscape === true \? \{ byEscape: true \} : \{\};\n\s+giveAnswer\(requestId, 'respondPermission', \{ requestId, decision, \.\.\.words, \.\.\.input, \.\.\.place, \.\.\.read, \.\.\.esc \}\)/,
     'the client of the conversation host asks with it');
-  assert.match(read('src', 'agent-host', 'remote.js'), /function giveAnswer\(requestId, method, params\) \{[^}]*\n\s+p\.ask\(method, params\)/,
+  assert.match(read('src', 'agent-host', 'remote.js'), /function giveAnswer\(requestId, method, params\) \{\n\s+answers\.set\(requestId, \{ method, params, sending: true \}\);\n\s+p\.ask\(method, params\)/,
     'and gives the host the answer as it is');
   assert.match(read('src', 'agent-host', 'host.js'), /const esc = p\.byEscape === true;\n\s+const more = input \|\| destination \|\| read \|\| esc \? \[\{[^\]]*\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\]/,
     'and the host answers the conversation with it');
