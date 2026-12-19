@@ -13,15 +13,15 @@
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
  * modes; Esc closes the list, the card stays, and picking All features in it writes the mode and takes the card away on
  * every page, after which a message asks nothing. With the mode to be picked again and no mode in the user settings,
- * the Codex page's next message asks again, and Not now on the OpenCode page takes the card away on every page,
- * leaving the mode unset. While a request waits on a page the card steps aside there (chat/media/dock-yield.js): on the
- * Codex page laid out 300 pixels wide, a command's approval in the log and then a question of Codex's own over the box
- * each leave the card out of the page, still asking, the request whole on the page with each of its answers its own to
- * click, and the page's header in view; answered, the card is back. Without a request the rail there ends 4px over the
- * bottom bar's top, which covers it. On the Claude Code page a command's approval does the same. The ask is left off
- * and answered afterwards, and the channels, the layout and the mode go back to their defaults. The three tabs close:
- * the Codex one, which goes on naming the conversation that waited after the one its first message started has taken
- * its page over, by both ids; none is left open for a later step to find.
+ * the Codex page's next message asks again, and Not now on the OpenCode page takes the card away on every page, leaving
+ * the mode unset. While a request waits on a page the card steps aside there (chat/media/dock-yield.js): on the Codex
+ * page laid out 300 pixels wide, a command's approval in the log and then a question of Codex's own over the box each
+ * leave the card out of the page, still asking, the request whole on the page with each of its answers its own to
+ * click, and the page's header in view; answered, the card is back. Without a request the rail there, as the page draws
+ * it, ends 4px over the bottom bar's top, which covers it. On the Claude Code page a command's approval does the same.
+ * The ask is left off and answered afterwards, and the channels, the layout and the mode go back to their defaults. The
+ * three tabs close: the Codex one, which goes on naming the conversation that waited after the one its first message
+ * started has taken its page over, by both ids; none is left open for a later step to find.
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +73,8 @@ function readPage() {
 
 /* What a chat page shows while a request may wait: whether the dock is marked, the card there and whether it takes room
    on the page, the waiting request and each of its answers (the point in the middle of each its own), the page's
-   header, the rail's buttons and the bottom bar's top. */
+   header, the rail's buttons and the bottom bar's top, and what the page placed the rail from: the bottom bar's height
+   written on the rail (chat.js floatH) beside the bar's height now, and the top of an open request (rail-over.js). */
 function readYield() {
   const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) }; };
   const own = (e) => {
@@ -99,7 +100,30 @@ function readYield() {
     head: box(head), headIn: !!head && head.getBoundingClientRect().top >= -0.5 && head.getBoundingClientRect().height > 0,
     rail: shown ? box(rail) : null, barTop: bar ? Math.round(bar.getBoundingClientRect().top * 100) / 100 : null,
     railBottom: shown ? Math.round(rail.getBoundingClientRect().bottom * 100) / 100 : null,
+    placedBy: shown ? { floatH: rail.style.getPropertyValue('--float-h'), barH: bar ? bar.offsetHeight : null,
+      askTop: rail.style.getPropertyValue('--rail-ask-top') } : null,
   };
+}
+
+/* Whether reading `y` (readYield) has the rail shown and ending 4px over the bottom bar's top: on a Codex page the bar
+   stands over the rail, and its fading strip would cover the rail's last button from the bar's top down
+   (codex-chrome.css #rail). */
+const railClear = (y) => !!y && !!y.rail && y.railBottom <= y.barTop - 4 + 0.5;
+
+/* How long the rail is given to take its place for what the page holds, as cx-railcard gives it. */
+const RAIL_MS = 3000;
+
+/* The rail's place as the page draws it, with `read` a reading (readYield) and `until` the run's bounded wait. The page
+   places the rail from the bottom bar's height and the open requests, which it writes on the rail in its next frame
+   (chat.js floatH from a ResizeObserver, rail-over.js from requestAnimationFrame), before that frame is drawn. A
+   reading taken after the card has come back but before that frame can still have the rail where the bar's height while
+   the approval waited put it, a place the page never draws. Returns the first reading and the one with the rail clear
+   of the bar, or the last one after `ms`. */
+async function railSettled(read, until, ms = RAIL_MS) {
+  const first = await read();
+  if (railClear(first)) return { first, settled: first };
+  const settled = await until(async () => { const y = await read(); return railClear(y) ? y : null; }, ms, 100) || await read();
+  return { first, settled };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, folder, root, out } */
@@ -206,10 +230,10 @@ async function run(t) {
     const back1 = await until(async () => { const y = await yieldOf(fa); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
     check(!!back1 && CARD(await fa.evaluate(readPage)), 'approved, the card is back over the message box as it was, still asking', back1 || await yieldOf(fa));
     /* Without a request, the card and the box in the bottom bar: the rail, which the bar stands over, ends 4px over the
-       bar's top, out of its fading strip. */
-    const calm = await yieldOf(fa);
-    check(!!calm && !!calm.rail && calm.railBottom <= calm.barTop - 4 + 0.5,
-      'with the card over the box and no request, the rail shows and ends 4px over the bottom bar\'s top, its last button whole', calm);
+       bar's top, out of its fading strip, as the page draws it (railSettled). */
+    const { first: calmFirst, settled: calm } = await railSettled(() => yieldOf(fa), until);
+    if (calmFirst !== calm) console.log(`  note  token-ask: right after the card came back, before the page placed the rail for it: ${JSON.stringify(calmFirst)}`);
+    check(railClear(calm), 'with the card over the box and no request, the rail shows and ends 4px over the bottom bar\'s top, its last button whole', calm);
     await fa.fill('#input', CX_ASK);
     await fa.press('#input', 'Enter');
     const fq = await frameWith(page, 'body[data-agent="Codex"] #dock > .question:not(.settled) .q-option', 30000);
@@ -310,4 +334,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPage };
+module.exports = { run, readPage, readYield, railClear, railSettled, RAIL_MS };

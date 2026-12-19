@@ -434,9 +434,10 @@ body[data-opening~="recent"] #welcome :is(.welcome-words > p, #recent) {
   visibility: hidden;
 }
 /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages (src/ui/chat-panel.js
-   data-opening "title"): the whole page, until they are drawn, so that its first frame seen has the header the title
-   brings (claude-side-head.css). Kept from sight, not from layout or the focus, as a Codex page's (codex-chrome.css);
-   the block that says which conversation is opening (#atSplash, src/ui/opening-splash.js) stays in sight. */
+   data-opening "title") is hidden until they are drawn, so that the first frame anyone sees already has the header the
+   title brings (claude-side-head.css). It is hidden from sight only, not from layout or the focus, as a Codex page is
+   (codex-chrome.css); the block that says which conversation is opening (#atSplash, src/ui/opening-splash.js) stays
+   visible. */
 body[data-opening~="title"] > :not(#atSplash) {
   opacity: 0;
 }
@@ -7886,10 +7887,10 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
 .focus-end .chev::before {
   content: '\eab7';
 }
-/* Run in background under the line while a call that can move there runs, and under the head of a call's card that is
-   not a command (chat.js paintCardBg), as the Claude Code panel's new look draws it under its folded row and under such
-   a card: a framed button in the control fill at the right, the line's dot left out, and why a move did not happen
-   over it, at the line's left. */
+/* The Run in background button: under Focus view's line while a call that can move to the background runs, and under
+   the head of a call's card that is not a command (chat.js paintCardBg), as the Claude Code panel's new look draws it
+   under its folded row and under such a card. It is a framed button in the control fill at the right, without the
+   line's dot; the reason a move did not happen goes above it, at the line's left. */
 .focus-bg, .tool-bg-line {
   display: flex;
   flex-direction: column;
@@ -7926,7 +7927,7 @@ body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-c
   cursor: default;
 }
 /* Why a move to the background did not happen: grey on Focus view's line, in the error colour on a card's own line,
-   and under a command's card in the text's colour, as the panel's new look writes each. */
+   and in the text's colour under a command's card, matching the panel's new look in each place. */
 .focus-bg-note {
   align-self: stretch;
   margin-top: 2px;
@@ -7943,7 +7944,7 @@ body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-c
   font-size: 12px;
   color: var(--vscode-foreground);
 }
-/* The error sign before a command's words while its button stays, after a move that failed. */
+/* After a failed move, which keeps the button, the reason under a command starts with the error sign. */
 .tool-bg-note.focus-bg-note.under-command.keeps-button::before {
   content: '\ea87';
   margin-right: 6px;
@@ -8941,10 +8942,9 @@ details.reasoning.aside > summary .label {
   font-size: var(--small);
   color: var(--vscode-descriptionForeground);
 }
-/* Its box on a Claude Code page (chat.js paintWakeup), as the Claude Code panel's new look draws a prompt nobody typed:
-   the page's own colour inside a hairline of the text colour at 19% all round, with no bar, the words 12px in; in a
-   high contrast theme the theme's border colour all round. Under #log, so that claude-own-message.css, which comes
-   later and draws your message's box, does not undo it. */
+/* Its box on a Claude Code page (chat.js paintWakeup), as the Claude Code panel's new look draws a prompt nobody typed.
+   The rules sit under #log so that claude-own-message.css, which comes later and draws your message's box, does not
+   undo them. */
 body[data-agent="Claude Code"] #log .msg.user.fired {
   --own-bg: var(--page-bg);
 }
@@ -8972,8 +8972,7 @@ body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-b
 /* Agent Tower's notice (chat.js paintTowerNotice), drawn as another conversation's message is (.msg.user.peer): its
    mark, the extension's icon, at its left, over its line the name Agent Tower and the time in the small grey words of a
    sender's line, and its one line, which conversations and what happened to them, in the same grey bubble, cut at the
-   log's column, with a chevron; opened, that bubble in place holds the whole notice, its line gone, with the chevron
-   that folds it at the bubble's top right corner (.aside-fold). */
+   log's column, with a chevron. Opened, the bubble holds the whole notice in place of its line (.aside-fold). */
 #log details.aside.tower-notice {
   position: relative;
   margin: 18px 0 14px;
@@ -9069,9 +9068,9 @@ body.vscode-high-contrast #log details.aside.tower-notice > .aside-text, body.vs
   border: 1px solid transparent;
   border-radius: 3px 10px 10px 10px;
 }
-/* The chevron that folds an opened notice back to its line (chat.js asideWords): at the top right corner of the
-   notice's block, floated at the end of its text's first line and as tall as that line, so that it takes no line of
-   its own, pointing down as an opened line's chevron does. */
+/* The chevron that folds an opened notice back to its line (chat.js asideWords) sits at the top right corner of the
+   notice's block, floated to the end of its text's first line and as tall as that line, so that it takes no line of
+   its own. It points down, as an opened line's chevron does. */
 #log details.aside > .aside-text > .aside-fold {
   float: right;
   display: flex;
@@ -9116,8 +9115,8 @@ body.cx-tl #log details.aside.cx-hook > .aside-text > .aside-fold {
   cursor: pointer;
   border-radius: 4px;
 }
-/* A scheduled prompt the program fired without giving its words (line-msg.js `mark`): a line that says what fired it
-   and opens nothing. */
+/* A scheduled prompt that the program fired without sending its text (line-msg.js `mark`) is a line saying what fired
+   it; it opens nothing. */
 #log .msg.user.line-msg.line-mark > .line-head {
   cursor: default;
 }
@@ -11669,9 +11668,8 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 #log .sys-line .sys-raw:empty {
   display: none;
 }
-/* A notice on a Codex page: its line on one line, cut by the page's width. On every page, once opened, its whole text
-   is in the line's place, one block with the chevron that folds it at its top right corner (chat.js asideWords); on a
-   Codex page a click on the text folds it too. */
+/* A notice on a Codex page. On every page, once opened, its whole text takes the line's place as one block (chat.js
+   asideWords); on a Codex page a click on the text folds it too. */
 body[data-agent="Codex"] #log .sys-line > summary {
   white-space: nowrap;
   overflow: hidden;

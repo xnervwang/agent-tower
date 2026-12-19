@@ -150,8 +150,8 @@ function csc(env = process.env) {
 
 /*
  * Claude Code's process wrapper in `dir`, through which its panel starts `session` (by default the stand-in, run by
- * this Node) with `env` for a session and the bundled program, its first argument, for anything else, each call a line
- * of `calls`. Claude Code's extension starts the wrapper with no shell: elsewhere a shell script, on Windows
+ * this Node) with `env` for a session and the bundled program, its first argument, for anything else; each call adds a
+ * line to `calls`. Claude Code's extension starts the wrapper with no shell: elsewhere a shell script, on Windows
  * helper/claude-wrapper.cs compiled with `compile` (csc()) into claude-wrapper.exe beside the claude-wrapper.conf it
  * reads, since Node cannot start a .cmd that way. Resolves to { wrapper, error }, error saying why there is no wrapper
  * to start ('' when there is one).
@@ -180,8 +180,8 @@ function writeWrapper({ dir, calls, env, session = [process.execPath, STAND_IN],
   return { wrapper, error: error ? `Claude Code's process wrapper ${wrapper}: ${error}` : '' };
 }
 
-/* Claude Code's process wrapper of preparation `prep` written again, with `env` over the session's environment: the
-   sessions its panel starts from then on get it. */
+/* Writes Claude Code's process wrapper of preparation `prep` again with `env` merged over the session's environment;
+   sessions the panel starts after that get the new values. */
 function rewriteWrapper(prep, env) {
   prep.wrapperEnv = { ...prep.wrapperEnv, ...env };
   return writeWrapper({ dir: prep.dir, calls: prep.calls, env: prep.wrapperEnv, ...(prep.wrapperSession ? { session: prep.wrapperSession } : {}), compile: () => '' });
@@ -377,8 +377,8 @@ const shown = (t, side, region, text, ms = OPEN_MS) => until(async () => {
 
 /* What Claude Code's panel shows in place of a turn when it could not start its program, here the process wrapper. */
 const NOT_STARTED = 'Claude Code could not be started';
-/* shown() for the words of a live turn, waiting no longer once Claude Code's panel says it could not start its
-   program: resolves to { frame, failed }, failed the line the panel showed ('' when it did not). */
+/* shown() for the words of a live turn, which stops waiting once Claude Code's panel says it could not start its
+   program. Resolves to { frame, failed }, where `failed` is the line the panel showed, or '' if it showed none. */
 async function turnShown(t, side, region, text, ms = 30000) {
   let failed = '';
   const frame = await until(async () => {
@@ -689,11 +689,12 @@ async function keepWhy(t, file) {
 }
 
 /*
- * What Claude Code's own program, the official extension's, says of folder `folder`'s trust when started in it as
- * VS Code gives it (the window's folder that it is, else vscode.Uri.file()), where Claude Code's panel starts it:
- * { directory, trusted } from its `workspace-trust --json`, or { error }. The program compares its trust records with
- * that folder as it was started there, the drive letter's case included on Windows (2.1.353), and VS Code gives a
- * lower-case drive letter, so this is how the panel finds the record Agent Tower wrote (src/engines/claude/trust.js).
+ * What Claude Code's own program (the official extension's) reports about the trust of `folder` when started there as
+ * Claude Code's panel starts it, in the folder's path as VS Code gives it (the window's folder that it is, else
+ * vscode.Uri.file()): { directory, trusted } from its `workspace-trust --json`, or { error }. The program compares its
+ * trust records with that folder as it was started there, the drive letter's case included on Windows (2.1.353), and VS
+ * Code gives a lower-case drive letter, so this is how the panel finds the record Agent Tower wrote
+ * (src/engines/claude/trust.js).
  */
 async function panelTrust(t, folder) {
   return t.call(`const cp = require("child_process"), path = require("path");
@@ -725,7 +726,7 @@ async function run(t, step) {
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
   const asPanel = await panelTrust(t, prep.folder);
-  check(trust === true && asPanel.trusted === true, `${step}: the folder Agent Tower marked trusted is trusted to Claude Code's own program started in it as VS Code gives it, as its panel starts it, so the panel does not ask`, { trust, asPanel });
+  check(trust === true && asPanel.trusted === true, `${step}: Claude Code's own program, started in the folder as its panel starts it, finds the folder Agent Tower marked as trusted, so the panel does not ask`, { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     engine: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;').catch(() => undefined),

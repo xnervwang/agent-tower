@@ -99,7 +99,7 @@ const GOAL_WORD = 'Goal';
 /* The information button's name, as on a conversation's page. */
 const INFO = require('../../media/composer.js').INFO_TITLE;
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. The message box's keys are
-   those of a conversation's page (composer.js, enter-keys.js, and codex-cmds.js for what Enter does on Codex's). */
+   those of a conversation's page (composer.js, enter-keys.js, codex-cmds.js). */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
 const embeddedScripts = () => {
@@ -121,7 +121,7 @@ const PICKER_END = '/* ---- Model popup: end ---- */';
 /* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
    theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
    body's data-agent, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
-   (codex-signin.css), and the home page's own send button and main buttons get it too (emptyPage). */
+   (codex-signin.css), as do the home page's own buttons (emptyPage). */
 const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
 const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
 let dialogStyle = null;
@@ -218,7 +218,7 @@ const ICONS = Object.freeze({
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
    Without it the page has no list of conversations, and says how to open one in the view instead. Once every part of
    the page listens, the page says homeReady { page } (`page` names this drawing of it). */
-/* The settings of the home page's message box keys as a conversation's page has them, until the host says others
+/* The home page's message box key settings, which follow a conversation's page, until the host says others
    (homeKeys): Ctrl or Cmd with Enter to send (agentTower.chat.useCtrlEnterToSend), Ctrl+J as a new line
    (agentTower.chat.ctrlJInsertsNewline), and what Enter does while the page is Codex's (codex-cmds.js enterBehavior). */
 const BOX_KEYS = Object.freeze({ ctrlEnter: false, ctrlJ: true, behavior: 'enter' });
@@ -261,10 +261,10 @@ p.hint { color: var(--vscode-descriptionForeground); }
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
 /* On Codex's home page its send button, the main buttons of its Share feedback dialog and of its prompt to reconnect an
-   MCP server, and the edge of its message box while the box has the focus are in a Codex page's green, as on a Codex
-   conversation's page (the section "a Codex page's accent" of chat.css, embedded below): the theme's button colours
-   are pointed at the green on those parts alone. The keyboard's focus rings keep the theme's colour, as on a Codex
-   page; a high contrast theme keeps its own colours. */
+   MCP server, and the edge of the focused message box are in a Codex page's green, as on a Codex conversation's page
+   (the section "a Codex page's accent" of chat.css, embedded below): the theme's button colours are pointed at the
+   green on those parts alone. The keyboard's focus rings keep the theme's colour, as on a Codex page; a high contrast
+   theme keeps its own colours. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts) { --vscode-button-background: var(--cx-accent-fill); --vscode-button-foreground: var(--cx-on-accent); --vscode-button-hoverBackground: var(--cx-accent-hover); }
 body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-color: var(--cx-accent); }
 .home-icon { position: absolute; top: 6px; right: 10px; width: 24px; height: 24px; border: none; border-radius: 4px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
@@ -485,8 +485,8 @@ window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 /* The message box's keys, as a conversation's page has them (media/chat.js): Select All, Undo and Redo done in the box,
    since VS Code gives Undo and Redo to the chat tab in front, when it is one, rather than to this view; Alt+Enter, and
-   Ctrl+J but on Codex's home page, a new line; Enter or Ctrl+Enter (Cmd+Enter on a Mac) sends by the settings, Codex's
-   own on its home page. While one of its lists is open, Codex's part takes the keys. */
+   Ctrl+J except on Codex's home page, a new line; Enter or Ctrl+Enter (Cmd+Enter on a Mac) sends by the settings,
+   Codex's own on its home page. While one of its lists is open, Codex's part takes the keys. */
 let boxKeys = ${JSON.stringify(boxKeysOf(keys))};
 window.addEventListener('message', (ev) => { const m = ev.data; if (m && m.type === 'homeKeys') boxKeys = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, behavior: String(m.behavior || 'enter') }; });
 let chordSecond = false;
@@ -622,7 +622,8 @@ function viewPanel(vscode, view, show) {
  *   keys            optional: the extension's record of which of its pages has the keyboard (page-keys.js), told
  *                   when the home page takes the keyboard and lets it go
  *   boxKeys()       optional: the settings of the home page's message box keys, { ctrlEnter, ctrlJ, behavior }
- *                   (BOX_KEYS), drawn into the page; boxKeysChanged() tells the page shown the new ones
+ *                   (BOX_KEYS), drawn into the page; boxKeysChanged() sends the new settings to the home page while
+ *                   it is shown
  *   log(line)       optional
  */
 function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, log = () => {} }) {
@@ -838,7 +839,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (extra && history) blankHistory = history.attach(view.webview, { always: true });
     tellHome();
   }
-  /* The home page's message box key settings now (boxKeys()), BOX_KEYS where they cannot be read. */
+  /* The current key settings for the home page's message box (boxKeys()), or BOX_KEYS when they cannot be read. */
   const boxKeysNow = () => { try { return boxKeysOf(typeof boxKeys === 'function' ? boxKeys() : null); } catch (_) { return BOX_KEYS; } };
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
@@ -1045,7 +1046,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       Promise.resolve(view.webview.postMessage(msg)).catch(() => {});
       return true;
     },
-    /* Tells the home page shown the message box key settings, once one of them changed. */
     boxKeysChanged() {
       if (!view || holder || !homeShown) return;
       Promise.resolve(view.webview.postMessage({ type: 'homeKeys', ...boxKeysNow() })).catch(() => {});
