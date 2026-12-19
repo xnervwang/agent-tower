@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Opening a conversation through a source (src/views.js): a window takes another window's request to open a
- * conversation when its source's `shows` says the window shows it; when no window has the conversation, the message
- * conversation opens in this window if the source lists `openHere` in its features, and is said to be open nowhere
- * only when it cannot, or when a supervisor's label or badge asks for it (`onlyOpen`).
+ * conversation when its source's `shows` says the window shows it; when no window has a conversation of this window's
+ * folder, it opens in this window if the source lists `openHere` in its features, and is said to be open nowhere only
+ * when it cannot, or when a supervisor's label or badge asks for it (`onlyOpen`). Conversations of other projects are
+ * in 46q-open-route.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -16,8 +17,10 @@ const { boot } = require('../boot');
 module.exports = async ({ eq, tmp, root, wait }) => {
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 300, attentionMs: 20 };
   const S = '01a10000-0000-7000-8000-000000000002';
+  /* This window's folder is the conversations' own, '/w'. */
+  const inW = (b) => { b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file('/w'), name: 'w', index: 0 }]; return b; };
   {
-    const b = boot(root, tmp, { viewOptions });
+    const b = inW(boot(root, tmp, { viewOptions }));
     const revealed = [], here = [];
     let opens = true;
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['openHere'], listConversations: async () => [],
@@ -37,7 +40,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     /* A supervisor's label or badge (onlyOpen) does not open here one that no window shows and the host does not hold:
        that it is open nowhere is said. */
-    const b = boot(root, tmp, { viewOptions });
+    const b = inW(boot(root, tmp, { viewOptions }));
     const revealed = [], here = [];
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['openHere'], listConversations: async () => [],
       reveal: async (id) => { revealed.push(id); return false; }, openHere: async (id, row) => { here.push([id, row.title]); return true; } });

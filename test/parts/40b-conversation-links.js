@@ -23,6 +23,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   [{ sourceId: 'claude-code', sessionId: CL }, { sourceId: 'codex', sessionId: CL }, null, null], 'a whole address under Agent Tower\'s id or Claude Code Plus\'s');
 
   const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false } });
+  /* The conversations are of this window's folder, so that a link opens them here (src/views.js homeOf). */
+  b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file('/w'), name: 'w', index: 0 }];
   try {
     const opened = [];
     b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['shows', 'openHere'],
@@ -38,7 +40,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     /* Claude Code Plus's links name OpenCode's earlier source id; a chat page opens one through agentTower.openConversation. */
     const ocOpened = [];
     b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['shows', 'openHere'],
-      listConversations: async () => [], shows: () => false, openHere: async (id) => { ocOpened.push(id); return true; } });
+      listConversations: async () => [{ sessionId: 'ses_1', title: 'Notes', cwd: '/w', lastActiveAt: 1, running: false, state: 'idle' }],
+      shows: () => false, openHere: async (id) => { ocOpened.push(id); return true; } });
+    for (let i = 0; i < 150 && !b.api.allConversations().some((c) => c.sessionId === 'ses_1'); i++) await wait(20);
     await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode-plus', sessionId: 'ses_1' });
     for (let i = 0; i < 400 && !ocOpened.length; i++) await wait(25);
     eq(ocOpened, ['ses_1'], 'a link naming OpenCode\'s earlier source id opens the conversation of OpenCode\'s source');

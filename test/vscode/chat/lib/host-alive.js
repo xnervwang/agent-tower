@@ -14,8 +14,8 @@
  * just keeps it idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still passes it
  * a message, which a window then shows. With New conversations turned on there for Alive lead, a conversation opened
  * after that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background
- * Conversations has stopped the host, openConversation works as it did before the host ran: it asks the other windows
- * first, then opens the conversation here. The setting goes back off.
+ * Conversations has stopped the host, openConversation opens the conversation here, asking no other window, since no
+ * window entry shows it. The setting goes back off.
  */
 const fs = require('fs');
 const path = require('path');
@@ -197,7 +197,8 @@ async function run(t) {
   writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
   await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
-  // A8. Once the host is stopped, openConversation goes the way it did before: the other windows first, then here.
+  // A8. Once the host is stopped, a link to it opens it here, with no request to the other windows, as no window entry
+  // shows it (src/views.js openAnywhere).
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
   call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
   if (await until(async () => (/background/.test(await dialog()) ? true : null), 15000)) {
@@ -209,9 +210,9 @@ async function run(t) {
   await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', D).catch(() => {});
   const before = openRequests().length;
   call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive docs" });`, D).catch(() => {});
-  const wrote = await until(() => (openRequests().length > before ? true : null), 10000);
   const again = await until(() => shownHere(D), 30000);
-  check(!!wrote && !!again, 'with the host stopped, a link to it asks the other windows first and then opens it here, as before', { wrote, again });
+  const wrote = openRequests().length > before;
+  check(!wrote && !!again, 'with the host stopped, a link to it opens it here, writing no request for the other windows, none of which shows it', { wrote, again });
 
   await done();
 }

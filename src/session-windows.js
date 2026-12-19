@@ -98,7 +98,18 @@ function elsewhere(dirs, { self = process.pid, domain = ownDomain(), now = Date.
   return out;
 }
 
+/* The workspace folders that window `pid` of this machine wrote in its entry, from the first of `planDirs` that has an
+   entry of it; [] when none has. */
+function foldersOf(planDirs, pid, { domain = ownDomain() } = {}) {
+  for (const dir of planDirs || []) {
+    if (!dir) continue;
+    const d = readEntry(dir, pid, domain);
+    if (d && Array.isArray(d.folders)) return d.folders.filter((f) => typeof f === 'string' && f);
+  }
+  return [];
+}
+
 /* 'the VS Code window "proj [SSH: host]"', for the hover and a refusal. */
 const windowLabel = (w) => `the VS Code window ${w.name ? `"${w.name}"` : `(process ${w.pid})`}`;
 
-module.exports = { elsewhere, drawnHere, seenLater, windowLabel, WINDOWS_DIR, STALE_MS, NO_PAGE_MS };
+module.exports = { elsewhere, drawnHere, seenLater, foldersOf, windowLabel, WINDOWS_DIR, STALE_MS, NO_PAGE_MS };

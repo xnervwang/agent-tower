@@ -74,8 +74,9 @@ function stepped(model, dir, { front = model ? model.front : '', skip = null } =
 
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
- * openElsewhere(target), newDefault() } from src/views.js; `planOf` gives { plan }, and `waits`, `openElsewhere` and
- * `newDefault` become the list's `waits`, `open` and `newDefault` (src/session-list.js).
+ * openElsewhere(target), sendHome(target), newDefault() } from src/views.js; `planOf` gives { plan }, and `waits`,
+ * `openElsewhere`, `sendHome` and `newDefault` become the list's `waits`, `open`, `sendHome` and `newDefault`
+ * (src/session-list.js).
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -107,7 +108,7 @@ function startSessionList(host, opts = {}) {
   const list = createSessionList({
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
     storageDir: context.storageUri && context.storageUri.scheme === 'file' ? context.storageUri.fsPath : '',
-    asksOf, waits: host.waits, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
+    asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
     stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault,
   }, opts.list || {});
   /* A conversation in the agent and place the New bar would use, started here rather than by the page: for New Session

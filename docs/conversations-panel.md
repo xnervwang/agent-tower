@@ -42,7 +42,7 @@ While a turn runs, each row the conversation is working on has a blue triangle a
 
 Click the conversation's own row to see [its brief](#see-where-a-conversation-stands) in **Answer** if its agent keeps briefs. Otherwise, clicking the row goes straight to the conversation. For any agent, use the arrow at the end of the row to go to the conversation.
 
-Going to a conversation brings the window showing it to the front. If no window shows it, the conversation opens in this window, just as it does with **Open** on a notification. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
+When you go to a conversation, Agent Tower brings the window showing it to the front or looks for its project's window if no window shows it. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 ### When an agent can't list its conversations
 
