@@ -18,7 +18,7 @@ The [status bar count](notifications.md#the-status-bar-count) covers every proje
 
 ## What the list shows
 
-You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
+You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include. You also see a Claude Code, Codex or OpenCode conversation from another project while its page is open in a tab or in the sidebar in this window. Its row shows the name of the conversation's working folder as a project label after the title, and you see `Project: <name>` when you hover over the row.
 
 The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder.
 
@@ -106,7 +106,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a plan question while a turn or background work still runs. Green: a turn is running. Green ring: only background work is running. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Crown | It supervises other conversations (see [Supervisor panel](supervisor.md)) |
-| Badges | Up to two labels from its agent, then the name of its worktree |
+| Badges | Up to two labels from its agent, then the name of its worktree, then the name of its project for a conversation of another project |
 | `· 3 processes`, in red | More than one process has it open |
 | Window or terminal icon | It is open in another VS Code window, or in a terminal or another program. The terminal icon also marks a conversation that only Agent Tower's background process still has, in a window where `agentTower.chat.runInBackground` is off, and one open in the official Claude Code or Codex panel in this window |
 | Pin, in purple | You pinned it |
@@ -165,6 +165,7 @@ Rest your pointer on a row for 600 ms to see its details.
 | `Supervisors: <title> (lead); observing: <title>` | When other conversations [supervise](supervisor.md#see-who-leads-a-conversation) it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that is not open: no VS Code window shows it, and its agent does not go on in Agent Tower's background process |
 | `Open in this window`, `Open in this window, in the sidebar`, `Open in the VS Code window "<name>"`, `Runs in <place>`, `Running in the background, no tab open` | Where it is open, and where a turn runs |
 | `Worktree: <name>` | When it runs in a worktree |
+| `Project: <name>` | When it belongs to another project and its page is open in this window |
 | `Open in 2 processes at once` | When more than one process has it open. When its agent names the processes, `<agent> runs this conversation in 2 processes at once, and what is sent to it can reach any of them:` instead, then a line for each: `pid <pid>, started <date and time>, in <place>`, the place being the window that shows it when Agent Tower runs it |
 | Its agent's badges and extra lines | When its agent adds them |
 

@@ -283,10 +283,11 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
  *
  * The desktop command line finds the running VS Code by its user data folder, which is not the default one when VS
  * Code was started with --user-data-dir; it would then start another VS Code. That folder holds User/globalStorage,
- * where `storage` (the extension's globalStorageUri) is, so it is passed on. The remote one is not given it.
+ * where `storage` (the extension's globalStorageUri) is, so it is passed on; VS Code can give that as a file: or a
+ * vscode-userdata: address of the same path. The remote one is not given it.
  */
 function userDataDirOf(storage) {
-  if (!storage || storage.scheme !== 'file' || !storage.fsPath) return '';
+  if (!storage || !['file', 'vscode-userdata'].includes(storage.scheme) || !storage.fsPath) return '';
   let dir = storage.fsPath;
   while (path.dirname(dir) !== dir && path.basename(dir) !== 'User') dir = path.dirname(dir);
   return path.basename(dir) === 'User' ? path.dirname(dir) : '';
@@ -312,7 +313,9 @@ function bringToFront(vscode, log = () => {}, platform = process.platform, stora
      space in it, as in the folder Microsoft VS Code is installed in, does not split it. */
   const quoted = (p) => (platform === 'win32' ? `"${p}"` : p);
   const data = cli === remote ? '' : userDataDirOf(storage);
+  if (cli !== remote && !data) log(`open: no user data folder above ${storage ? String(storage) : 'no storage folder'}; the command line is not given one`);
   const args = [...(data ? ['--user-data-dir', quoted(data)] : []), quoted(target.fsPath)];
+  log(`open: bringing this window to the front: ${path.basename(cli)} ${args.join(' ')}`);
   (run || cp.execFile)(quoted(cli), args, { timeout: 15000, shell: platform === 'win32', windowsHide: true },
     (e) => { if (e) log('open: bringing this window to the front: ' + e.message); });
   return true;

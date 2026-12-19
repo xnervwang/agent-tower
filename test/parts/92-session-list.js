@@ -564,6 +564,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the hover names the worktree of a conversation in one, and only of such a conversation');
     list.dispose();
   }
+  /* ── A conversation of another project open in this window, which its source lists with that project's name ── */
+  {
+    const t = setup();
+    t.entries.push({ id: 'codex', source: source('codex', [conv('away', { title: 'Of another project', cwd: '/elsewhere/tools', project: 'tools' }), conv('own', { title: 'Of this one' })]) });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const rows = list.model().sections.flatMap((x) => x.rows);
+    const row = (title) => rows.find((r) => r.title === title);
+    eq([row('Of another project').project, row('Of another project').hover.split('\n').includes('Project: tools'), row('Of this one').project, /Project:/.test(row('Of this one').hover)],
+      ['tools', true, '', false], "a row of another project's conversation carries that project's name, and its hover says it; a row of this project's does not");
+    list.dispose();
+  }
   {
     const t = setup();
     t.entries.push({ id: 'codex', source: source('codex', [conv('b', { title: 'With badges', badges: [{ text: 'goal', tooltip: 'Has a goal: ship it' }, { text: 'draft' }] })]) });

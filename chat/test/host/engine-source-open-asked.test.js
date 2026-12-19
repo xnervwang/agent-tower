@@ -6,10 +6,14 @@
 /*
  * The Claude Code and Codex sources' openHere (src/host/engine-source.js): one the backend has not listed or opened is
  * not opened here unasked, as a link with no window of its project goes to Agent Tower's notice first; when the user
- * picks Open Here there (`asked`), it opens.
+ * picks Open Here there (`asked`), it opens. The Claude Code source's rowOf() tells the title and folder of a
+ * conversation of any project from its transcript, so that the notice can name it and its project.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const fake = require('./fake-vscode');
 
 const { vscode } = fake.create();
@@ -34,3 +38,25 @@ for (const engine of ['claude', 'codex']) {
     assert.deepEqual(opened, [KNOWN, OTHER]);
   });
 }
+
+test('claude: rowOf() gives the title and folder of a conversation of another project from its transcript', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-of-'));
+  const config = path.join(base, 'config');
+  fs.mkdirSync(path.join(base, 'my-project'));
+  const work = fs.realpathSync(path.join(base, 'my-project'));
+  const { projectName } = require('../../../src/engines/claude/sessions');
+  const dir = path.join(config, 'projects', projectName(work));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${OTHER}.jsonl`), JSON.stringify({ type: 'user', cwd: work, sessionId: OTHER, timestamp: '2026-12-01T00:00:00Z', message: { role: 'user', content: 'Fix the parser' } }) + '\n');
+  fs.mkdirSync(path.join(dir, OTHER), { recursive: true });
+  fs.writeFileSync(path.join(dir, OTHER, 'custom-title.json'), JSON.stringify({ customTitle: 'Parser fix' }));
+  const agent = AGENTS.find((a) => a.engine === 'claude');
+  const manager = { has: () => false, get: () => null, snapshot: () => null, list: () => [], panelOf: () => null, onDidChange: () => ({ dispose() {} }) };
+  const make = (a) => createEngineSource(a, { vscode, manager, restored: () => false, env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+    backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '' },
+    open: async () => true, isChatTab: () => false, sessionOfUri: () => '', folders: () => [], log: () => {} }).source;
+  assert.deepEqual(make(agent).rowOf(OTHER), { title: 'Parser fix', cwd: work }, 'its title and the folder its transcript was started in');
+  assert.equal(make(agent).rowOf(KNOWN), null, 'none for a conversation with no transcript');
+  assert.equal(make(AGENTS.find((a) => a.engine === 'codex')).rowOf(OTHER), null, 'the Codex source tells none');
+  fs.rmSync(base, { recursive: true, force: true });
+});

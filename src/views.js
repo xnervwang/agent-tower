@@ -606,26 +606,34 @@ function create(host, opts = {}) {
     for (const f of list || []) { if (folders.folderTest([f])(dir)) best = Math.max(best, folders.realPath(f).length); }
     return best;
   };
-  /* The folder of a conversation, which a link does not give (its address has the session id alone): as this window's
-     session list, the list of every conversation (host.everyone), the attention lists, the source's last list here or
-     its machine-wide list has it; '' when none does. */
-  const cwdOf = async (sourceId, sessionId, given) => {
-    if (given) return given;
-    const has = (c) => !!c && c.sessionId === sessionId && typeof c.cwd === 'string' && !!c.cwd;
-    const r = listed ? listed.row(sourceId, sessionId) : null;
-    if (has(r)) return r.cwd;
+  /* `row` ({ title, cwd }) with what a link does not give (its address has the session id alone) filled in: as this
+     window's session list, the list of every conversation (host.everyone), the attention lists or the source's last list
+     here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd left '' is not known. */
+  const rowFor = async (sourceId, sessionId, row) => {
+    const out = { title: row.title, cwd: row.cwd };
+    const take = (c) => {
+      if (!c) return false;
+      if (!out.title && typeof c.title === 'string') out.title = c.title;
+      if (!out.cwd && typeof c.cwd === 'string') out.cwd = c.cwd;
+      return !!out.cwd;
+    };
+    if (out.cwd && out.title) return out;
+    const same = (c) => !!c && c.sessionId === sessionId;
+    if (take(listed ? listed.row(sourceId, sessionId) : null)) return out;
     let all = [];
     try { all = (host.everyone && typeof host.everyone.list === 'function' && host.everyone.list()) || []; } catch (_) { all = []; }
-    const c = all.find((x) => x.sourceId === sourceId && has(x)) || attentionLists.filter((l) => l.sourceId === sourceId).map((l) => l.conversations.find(has)).find(Boolean)
-      || needs.items().find((x) => x.sourceId === sourceId && has(x));
-    if (c) return c.cwd;
+    if (take(all.find((x) => x.sourceId === sourceId && same(x)))) return out;
+    for (const l of attentionLists) if (l.sourceId === sourceId && take(l.conversations.find(same))) return out;
+    if (take(needs.items().find((x) => x.sourceId === sourceId && same(x)))) return out;
     const entry = registry.entry(sourceId);
-    if (!entry) return '';
-    const last = (entry.list && entry.list.last && Array.isArray(entry.list.last.list) ? entry.list.last.list : []).find(has);
-    if (last) return last.cwd;
+    if (!entry || out.cwd) return out;
+    if (take((entry.list && entry.list.last && Array.isArray(entry.list.last.list) ? entry.list.last.list : []).find(same))) return out;
+    let own = null;
+    try { own = await Promise.resolve(sources.call(entry.source, 'rowOf', [sessionId], null)); } catch (_) { own = null; }
+    if (take(own)) return out;
     const got = await listAll(entry, []);
-    const hit = (got.list || []).find(has);
-    return hit ? hit.cwd : '';
+    take((got.list || []).find(same));
+    return out;
   };
   /*
    * The window a conversation that no window shows belongs in (docs/notifications.md, "Open the conversation from a
@@ -731,7 +739,7 @@ function create(host, opts = {}) {
     const held = !shown && aliveUnshown(sourceId, sessionId);
     let home;
     const homeNow = async () => {
-      if (home === undefined) { row.cwd = await cwdOf(sourceId, sessionId, row.cwd); home = homeOf(sourceId, sessionId, row.cwd); }
+      if (home === undefined) { Object.assign(row, await rowFor(sourceId, sessionId, row)); home = homeOf(sourceId, sessionId, row.cwd); }
       return home;
     };
     let triedHere = false;
@@ -745,8 +753,7 @@ function create(host, opts = {}) {
     } else if (held || (!shown && noneShows(source, sourceId, sessionId))) r = (!held && (await revealHere(sourceId, sessionId, row))) ? 'here' : 'nowhere';
     else r = await opener.open(Object.assign({}, target, row));
     if (r !== 'nowhere') return r;
-    const name = row.title || sessionId;
-    const nowhere = () => { noticeTime.info(vscode, `"${name}" is not open in any VS Code window on this machine.`); return 'nowhere'; };
+    const nowhere = () => { noticeTime.info(vscode, `"${row.title || sessionId}" is not open in any VS Code window on this machine.`); return 'nowhere'; };
     /* In Restricted Mode no session list writes what it lists: it opens here when its source can, as before. */
     if (!trusted() || !listed) {
       if (openHere && !onlyOpen && !triedHere) {
@@ -757,7 +764,7 @@ function create(host, opts = {}) {
     const at = await homeNow();
     if (at && !at.here) {
       if (await showAt(target, row, at)) return 'there';
-      Promise.resolve(noticeTime.info(vscode, routeText.notTaken(name, at.label), routeText.OPEN_HERE))
+      Promise.resolve(noticeTime.info(vscode, routeText.notTaken(row.title || sessionId, at.label), routeText.OPEN_HERE))
         .then((pick) => (pick === routeText.OPEN_HERE ? openHereAsked(target, row, openHere) : undefined))
         .catch((e) => say('open: ' + ((e && e.message) || e)));
       return 'nowhere';

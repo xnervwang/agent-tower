@@ -39,6 +39,7 @@
  *              it where a build exists for this platform), or the error; gone once a reading succeeds.
  */
 
+const path = require('path');
 const { within } = require('../opencode/session-index');
 const { descendants } = require('./temporary');
 const titles = require('./title-record');
@@ -438,6 +439,7 @@ function createSessionSource(deps) {
       kind: unsent && !here ? 'empty' : deps.elsewhere.kindOf(r, known),
     };
     if (unsent && here) row.blank = true;
+    if (r.project) row.project = String(r.project).slice(0, 120);
     const sent = Math.max(here ? here.lastUserAt || 0 : 0, away ? away.lastUserAt || 0 : 0);
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
     if (r.parentId) row.parentId = r.parentId;
@@ -519,8 +521,10 @@ function createSessionSource(deps) {
     const kept = [];
     for (const [id, k] of [...lastHere]) {
       if (listed.has(id) || now() - k.at > KEEP_CLOSED_MS) { lastHere.delete(id); continue; }
-      if (!k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform))) continue;
-      kept.push(recordOfHere(id, k.s));
+      /* One of another project is listed while its page is in this window, with that project's name. */
+      const outside = !k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform));
+      if (outside && !(k.s.cwd && deps.manager.has(id))) continue;
+      kept.push(Object.assign(recordOfHere(id, k.s), outside ? { project: path.basename(k.s.cwd) || k.s.cwd } : {}));
     }
     return records.concat(kept).map((r) => rowOf(r, known, far, trees, branches, locked, hosted));
   }

@@ -93,6 +93,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.b.close();
   }
 
+  /* ── A link gives the session id alone: the source's rowOf() tells its title and folder ── */
+  {
+    const b = boot(root, tmp, { viewOptions });
+    const other = tmp('linked-project');
+    b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['openHere'], listConversations: async () => [],
+      reveal: async () => false, openHere: async () => true, rowOf: (id) => (id === S ? { title: 'Parser fix', cwd: other } : null) });
+    await wait(60);
+    await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'claude-code', sessionId: S });
+    await until(() => b.control.state.said.length);
+    eq(b.control.state.said.map((m) => [m.message, m.buttons]), [[text.noWindow('Parser fix', path.basename(other)), [text.OPEN_HERE, text.OPEN_NEW]]],
+      "a link that gives only the session id gets the conversation's title and project from its source's rowOf()");
+    b.close();
+  }
+
   /* ── Restricted Mode: no session list writes what it lists, so the source opens it here when it can, as before ── */
   {
     const b = boot(root, tmp, { viewOptions, trusted: false });

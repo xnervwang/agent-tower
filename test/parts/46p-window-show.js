@@ -72,8 +72,9 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   };
   const data = path.join(tmp('data'), 'my data');
   const storage = { scheme: 'file', fsPath: path.join(data, 'User', 'globalStorage', 'xnervwang.agent-tower') };
-  eq([wo.userDataDirOf(storage), wo.userDataDirOf({ scheme: 'file', fsPath: path.join(data, 'elsewhere') }), wo.userDataDirOf(null)], [data, '', ''],
-    'the user data folder is the one above User; a storage folder with no User above it gives none');
+  eq([wo.userDataDirOf(storage), wo.userDataDirOf({ scheme: 'vscode-userdata', fsPath: storage.fsPath }), wo.userDataDirOf({ scheme: 'file', fsPath: path.join(data, 'elsewhere') }),
+    wo.userDataDirOf({ scheme: 'vscode-remote', fsPath: storage.fsPath }), wo.userDataDirOf(null)], [data, data, '', '', ''],
+    'the user data folder is the one above User, given as a file: or a vscode-userdata: address; none for a storage folder with no User above it or a remote one');
   const runs = [];
   const run = (file, argv) => { runs.push([file, argv]); return { on() {} }; };
   const desk = layout('desktop', 'resources/app', `bin/${name}`);

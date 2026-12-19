@@ -74,23 +74,75 @@ async function run(t) {
   const listedBy = (pid, id) => until(() => call(`const fs = require("fs"), path = require("path"), os = require("os");
     const home = process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), ".agent-work-plan");
     try { const v = JSON.parse(fs.readFileSync(path.join(home, "session-list", "windows", arg.pid + ".json"), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
-  /* The VS Code main processes running now: a command line that brought a window forward without the run's user data
-     folder would start another one, with the default folder. */
-  const mains = () => {
+  /* The processes whose command line names B's folder but not the run's user data folder: a command line that brought B
+     forward without --user-data-dir starts another VS Code on that folder, with the default user data folder. On Linux
+     each comes with its parent, its whole argv and its XDG_RUNTIME_DIR, by which VS Code finds the running instance. */
+  const strays = () => {
     try {
       if (process.platform === 'win32') {
-        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine -notmatch \'--type=\' -and $_.Name -match \'^Code\' } | ForEach-Object { $_.ProcessId }"', { encoding: 'utf8' })
-          .split(/\s+/).filter(Boolean).length;
+        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"', { encoding: 'utf8', maxBuffer: 1 << 24 })
+          .split(/\r?\n/).filter((l) => l.includes(folderB) && !l.includes(t.user) && !/Get-CimInstance/.test(l)).map((l) => l.slice(0, 300));
       }
-      const exeName = path.basename(exe);
-      return execSync('ps -eo pid,args', { encoding: 'utf8' }).split('\n').filter((l) => l.includes(exeName) && !/--type=/.test(l) && !/ --open-url | ps -eo/.test(l)).length;
-    } catch (_) { return -1; }
+      return execSync('ps -eo pid=,ppid=,args=', { encoding: 'utf8', maxBuffer: 1 << 24 }).split('\n')
+        .filter((l) => l.includes(folderB) && !l.includes(t.user) && !/ps -eo/.test(l)).map((l) => {
+          const [pid, ppid] = l.trim().split(/\s+/);
+          const read = (f) => { try { return fs.readFileSync(`/proc/${pid}/${f}`, 'utf8'); } catch (_) { return ''; } };
+          const xdg = (read('environ').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16);
+          return { pid: Number(pid), ppid: Number(ppid), argv: read('cmdline').split('\0').filter(Boolean).map((a) => a.slice(0, 200)), xdg };
+        });
+    } catch (e) { return null; }
+  };
+  /* The lines Agent Tower's output in the windows of this run wrote for bringing a window to the front with `folder`. */
+  const frontLines = (folder) => {
+    const out = [];
+    const walk = (d, depth) => {
+      let names = [];
+      try { names = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+      for (const n of names) {
+        const p = path.join(d, n.name);
+        if (n.isDirectory() && depth < 6) walk(p, depth + 1);
+        else if (/Agent Tower\.log$/.test(n.name)) {
+          let text = '';
+          try { text = fs.readFileSync(p, 'utf8'); } catch (_) { continue; }
+          for (const l of text.split('\n')) if (l.includes('open: bringing this window to the front: ') && l.includes(folder)) out.push(l.slice(l.indexOf('open: ')));
+        }
+      }
+    };
+    walk(path.join(t.user, 'logs'), 0);
+    return out;
   };
   const pidOf = (w) => w.call('return process.pid;').catch(() => 0);
-  const front = async (label, before) => {
+  /* The row of conversation `id` in window A's session list, with the words of its badges, or null. */
+  const listRow = async (id) => {
+    await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
+    const key = JSON.stringify(['claude-code', id]);
+    return until(async () => {
+      for (const f of page.frames()) {
+        try {
+          const got = await f.evaluate((k) => {
+            if (!document.querySelector('.sl-root')) return undefined;
+            const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((x) => x.dataset.key === k);
+            return r ? { title: (r.querySelector('.sl-title') || {}).textContent || '', badges: [...r.querySelectorAll('.sl-badge')].map((b) => b.textContent) } : null;
+          }, key);
+          if (got) return got;
+        } catch (_) { /* not that frame */ }
+      }
+      return null;
+    }, 30000, 500);
+  };
+  const front = async (label, folder) => {
+    const said = await until(() => { const l = frontLines(folder); return l.length ? l : null; }, 10000, 500);
+    check(!!said && said.every((l) => l.includes(`--user-data-dir ${t.user}`) || l.includes(`--user-data-dir "${t.user}"`)),
+      `${name}: ${label} is brought to the front with VS Code's command line given the run's user data folder`, said || []);
     await sleep(4000);
-    const after = mains();
-    check(before < 0 || after <= before, `${name}: bringing ${label} to the front starts no second VS Code (the command line is given the run's user data folder)`, { before, after });
+    const got = strays();
+    if (Array.isArray(got) && got.length) {
+      const hosts = await call('return { pid: process.pid, ppid: process.ppid, xdg: process.env.XDG_RUNTIME_DIR || "" };').catch(() => null);
+      let main = '';
+      try { main = (fs.readFileSync(`/proc/${hosts && hosts.ppid}/environ`, 'utf8').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16); } catch (_) { main = '(unreadable)'; }
+      console.log(`  note  ${name}: a process on ${label}'s folder without the run's user data folder: ${JSON.stringify({ got, extensionHost: hosts, mainXdg: main }).slice(0, 2000)}`);
+    }
+    check(Array.isArray(got) && !got.length, `${name}: bringing ${label} to the front starts no second VS Code on its folder`, got);
   };
   try {
     if (t.host) {
@@ -105,7 +157,7 @@ async function run(t) {
     b = await openWindow({ name: `${name}-b`, folder: folderB });
     const up = await until(() => ext(b, 'return !!(api && api.test);').catch(() => false), 60000);
     if (!check(!!up, `${name}: window B opens on another folder with Agent Tower in it`, up)) return;
-    const pidB = await pidOf(b);
+    const pidB = await pidOf(b), pidA = await pidOf(a);
     x = await kit.conversation({ page: b.page, call: b.call, check, until, sleep, folder: folderB, root }, `${name}-x`, STAND_IN);
     if (!check(!!x, `${name}: a Claude Code conversation opens in window B`, !!x)) return;
     await x.send('Say the single word READY');
@@ -116,11 +168,10 @@ async function run(t) {
 
     // Shown in B.
     await clearToasts();
-    let before = mains();
     await clickOnY(href);
     const shownB = await until(async () => (await tabsIn(b)).some((e) => e.id === x.id && e.active) || null, 15000);
     check(!!shownB && !(await hasIn(a, x.id)), `${name}: a link to a conversation another window shows brings it to the front there, not here`, { A: await tabsIn(a), B: await tabsIn(b) });
-    await front('window B', before);
+    await front('window B', folderB);
 
     // B open, X in no tab: B's session list lists it.
     if (t.host) {
@@ -131,7 +182,6 @@ async function run(t) {
     const label = await listedBy(pidB, x.id);
     check(!!label && !!(await shownNowhere(x.id)), `${name}: with its tab closed, B's session list lists X and no window shows it`, label);
     await clearToasts();
-    before = mains();
     await clickOnY(href);
     const inB = await until(() => hasIn(b, x.id), 20000);
     const said = await until(async () => ((await statusBar()).includes(fill(textOf.openedIn, '', label)) ? statusBar() : null), 5000, 200);
@@ -143,7 +193,11 @@ async function run(t) {
       if (t.host) await shot('window-route-host-1-opened-in', look); else await shot('window-route-1-opened-in', look);
     }
     check((await toasts()).length === 0, `${name}: and no notification shows in window A`, await toasts());
-    await front('window B', before);
+    await front('window B', folderB);
+
+    /* The worktree case before window B closes: the window the notification's last button opens is opened from A's
+       extension host and may load A's copy of the test helper, after which A's calls are not A's to answer. */
+    if (!t.host) await worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext });
 
     // No window of X's project.
     await closeIn(b, x.id);
@@ -152,7 +206,8 @@ async function run(t) {
     b = null;
     await until(async () => { const e = await entries(); return Array.isArray(e) && e.every((r) => r.pid !== pidB) ? true : null; }, 30000, 1000);
     await clearToasts();
-    const want = fill(textOf.noWindow, title || x.id, path.basename(folderB));
+    /* The words after the title: the link gives no title, and the lists of window A may know none. */
+    const want = fill(textOf.noWindow.slice(textOf.noWindow.indexOf('\u0001') + 1), '', path.basename(folderB));
     const toast = async () => (await toasts()).find((q) => q.text.includes(want)) || null;
     await clickOnY(href);
     const got = await until(toast, 20000);
@@ -165,7 +220,9 @@ async function run(t) {
     }
     await page.locator('.notifications-toasts .notification-toast .monaco-button', { hasText: text.OPEN_HERE }).first().click().catch(() => {});
     check(!!await until(() => hasIn(a, x.id), 20000), `${name}: ${text.OPEN_HERE} opens it in window A`, await tabsIn(a));
+    await sleep(3000);
     await closeIn(a, x.id);
+    check(!!await until(async () => !(await hasIn(a, x.id)) || null, 15000), `${name}: its tab in window A closes again`, await tabsIn(a));
     await shownNowhere(x.id);
     await clearToasts();
     await clickOnY(href);
@@ -174,10 +231,38 @@ async function run(t) {
     await page.locator('.notifications-toasts .notification-toast .monaco-button', { hasText: text.OPEN_NEW }).first().click().catch(() => {});
     fresh = await until(() => t.browser.contexts().flatMap((c) => c.pages()).find((p) => !had.has(p) && !p.isClosed() && /workbench\.html/.test(p.url())), 60000);
     const opened = fresh ? await until(async () => { const e = await entries(); return (e || []).find((r) => r.folders.some((f) => path.resolve(f) === path.resolve(folderB)) && r.sessions.includes(x.id)) || null; }, 180000, 2000) : null;
-    check(!!fresh && !!opened && !(await hasIn(a, x.id)), `${name}: ${text.OPEN_NEW} opens a window on its folder, which opens the conversation`, { window: !!fresh, entry: opened });
-    if (fresh) { await fresh.close({ runBeforeUnload: true }).catch(() => {}); await until(() => fresh.isClosed(), 20000); fresh = null; }
-
-    if (!t.host) await worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext });
+    check(!!fresh && !!opened, `${name}: ${text.OPEN_NEW} opens a window on its folder, which opens the conversation`, { window: !!fresh, entry: opened });
+    /* Read from window A's entry, by its process: the new window, opened from A's extension host, may load A's copy of the
+       test helper and answer A's calls. */
+    const inA = (await entries()).find((r) => r.pid === pidA) || null;
+    check(!!inA && !inA.sessions.includes(x.id), `${name}: and window A does not open it too`, inA);
+    if (fresh) {
+      await fresh.close({ runBeforeUnload: true }).catch(() => {});
+      const gone = opened ? await until(async () => !(await entries()).some((r) => r.pid === opened.pid && Date.now() - r.at < 120000) || null, 30000, 1000) : true;
+      if (!gone) console.log(`  note  ${name}: the window ${text.OPEN_NEW} opened still has its entry after its page closed`);
+      fresh = null;
+    }
+    if (!t.host) {
+      /* Open here from the notification, X's tab is in window A: A's list has its row with the name of its project, and
+         after A reloads its tab comes back there, and the row with it. */
+      await clearToasts();
+      await clickOnY(href);
+      await until(toast, 20000);
+      await page.locator('.notifications-toasts .notification-toast .monaco-button', { hasText: text.OPEN_HERE }).first().click().catch(() => {});
+      const here = await until(() => hasIn(a, x.id), 20000);
+      const row = here ? await listRow(x.id) : null;
+      check(!!row && row.badges.includes(path.basename(folderB)), `${name}: a conversation of another project open in window A has a row in A's list, with the name of its project`, row);
+      if (row) {
+        await shot('window-route-3-other-project-row', { part: '#workbench\\.parts\\.sidebar', features: ['open-in-its-window'],
+          expect: `Agent Tower's session list in the side bar of window A with a row for the conversation of the other project, a label "${path.basename(folderB)}" after its title, whole and readable.` });
+      }
+      await t.reload();
+      await until(() => ext(a, 'return !!(api && api.test);').catch(() => false), 60000);
+      const back = await until(() => hasIn(a, x.id), 30000);
+      const after = back ? await listRow(x.id) : null;
+      check(!!back && !!after && after.badges.includes(path.basename(folderB)), `${name}: after window A reloads, the tab of the other project's conversation is back in A and so is its row with the project's name`,
+        { tabs: await tabsIn(a), row: after });
+    }
   } catch (e) {
     check(false, `${name}: the step ran to its end`, String((e && e.stack) || e).slice(0, 1500));
   } finally {
