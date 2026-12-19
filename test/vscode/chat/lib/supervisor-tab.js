@@ -23,7 +23,9 @@
  *
  * Where both windows say they have the focus (vscode.window.state.focused), as on the Linux test machines, whose X
  * server runs no window manager, which window has it cannot be told: the step notes it and leaves out the checks of
- * the focus, and takes the notification from whichever window shows it. Windows and macOS runs check them.
+ * the focus, and takes the notification from whichever window shows it, and for "to the front" checks instead that B's
+ * Agent Tower ran the command line that brings a window to the front (src/window-open.js bringToFront), as its log says.
+ * Windows and macOS runs check the focus.
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,6 +37,27 @@ const SCHEME = 'agenttowerchat-session:/';
 /* t: { page, call, check, shot, until, sleep, frameWith, openWindow, root, chatHome } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, openWindow, root, chatHome } = t;
+  /* How many times Agent Tower's log of this run's windows says it brought the window on `folder` to the front. */
+  const frontCount = (folder) => {
+    let n = 0;
+    const walk = (d, depth) => {
+      let names = [];
+      try { names = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+      for (const e of names) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory() && depth < 6) walk(p, depth + 1);
+        else if (/Agent Tower\.log$/.test(e.name)) {
+          let text = '';
+          try { text = fs.readFileSync(p, 'utf8'); } catch (_) { continue; }
+          for (const l of text.split('\n')) if (l.includes('open: bringing this window to the front: ') && l.includes(folder)) n++;
+        }
+      }
+    };
+    if (t.user) walk(path.join(t.user, 'logs'), 0);
+    return n;
+  };
+  /* Window B came to the front: by its focus where the system tells it, else by its log. */
+  const cameUp = (tells, before) => until(async () => (tells ? (await focused(b)) === true : frontCount(b.folder) > before) || null, 20000, 250);
   const name = 'supervisor-tab';
   if (typeof openWindow !== 'function') { check(false, `${name}: this run can open a second window`); return; }
   const ext = (w, body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms);
@@ -123,20 +146,25 @@ async function run(t) {
     await (toldBy || a).page.mouse.move(2, 300).catch(() => {});
     await shot('st1-tab-notice', { features: ['supervisor tabs'], on: (toldBy || a).page,
       expect: `${where}, with a notification at its bottom right: "The supervisor "Lead" opened "Tab target" in a background tab${toldBy === b ? '' : ' in the VS Code window "<window B\'s folder>"'}." with a Show button. No error.` });
+    const before1 = frontCount(b.folder);
     if (told) await toldBy.page.locator('.notifications-toasts .notification-toast', { hasText: 'opened "Tab target"' }).locator('.monaco-button', { hasText: /^Show$/ }).first().click().catch(() => {});
-    const shown = told ? await until(async () => ((await front(b)) === X && (await focused(b)) === true) || null, 20000, 250) : null;
-    check(!!shown, `${name}: Show brings Tab target's tab to the front in window B, and window B to the front`, { frontB: await front(b), focusB: await focused(b), focusA: await focused(a) });
+    const shown = told ? await until(async () => ((await front(b)) === X) || null, 20000, 250) : null;
+    /* From B's own notification Show only reveals the tab, as the window is the one the user is in. */
+    const up1 = shown && toldBy !== b ? await cameUp(tells, before1) : shown;
+    check(!!shown && !!up1, `${name}: Show brings Tab target's tab to the front in window B${toldBy === b ? '' : ', and window B to the front'}`, { frontB: await front(b), focusB: await focused(b), focusA: await focused(a), toldBy: toldBy === b ? 'B' : 'A' });
 
     // show: in front in B, and B to the front.
     await closeTab(b, X);
     await until(async () => (!(await tabOf(b, X)) || null), 15000);
     await clearToasts(a);
     await aInFront();
+    const before2 = frontCount(b.folder);
     const r2 = await resume(X, 'Reply with only the word shown.', 'show');
-    const there = await until(async () => ((await front(b)) === X && (await focused(b)) === true) || null, 25000, 250);
+    const there = await until(async () => ((await front(b)) === X) || null, 25000, 250);
+    const up2 = there ? await cameUp(tells, before2) : null;
     const r2told = (await toasts(a)).filter((n) => /background tab/.test(n.text));
-    check(!!r2 && r2.outcome === 'submitted' && !!there && !r2told.length,
-      `${name}: --show opens Tab target's tab in front in window B and brings window B to the front, with no notification`, { r2, frontB: await front(b), focusB: await focused(b), r2told });
+    check(!!r2 && r2.outcome === 'submitted' && !!there && !!up2 && !r2told.length,
+      `${name}: --show opens Tab target's tab in front in window B and brings window B to the front, with no notification`, { r2, frontB: await front(b), focusB: await focused(b), fronted: frontCount(b.folder) - before2, r2told });
     await until(() => (/shown/.test(replyTo(X, 'Reply with only the word shown.') || '') ? true : null), 30000);
 
     // none: no tab anywhere.
