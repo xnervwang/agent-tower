@@ -1,0 +1,193 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Undo and Redo from VS Code's Command Palette and its Edit menu while a chat tab is in front, for
+ * test/vscode/chat/run.js on the fake backend, on a Claude Code page on the stand-in claude program, a Codex page on
+ * the stand-in app-server and an OpenCode page (src/host/menu-undo.js, media/edit-history.js). VS Code gives the undo
+ * and redo commands to a chat tab's own history, which holds nothing, ahead of its page. On each page, words typed in
+ * the message box and then:
+ *   the palette    its Undo takes the words back and its Redo brings them back
+ *   the Edit menu  the same, from the window's own menu bar, on Linux and Windows; a Mac's menu bar is the system's,
+ *                  out of a page's reach, and its Undo runs the command as the next line does, the focus left in place
+ *   the command    undo and redo run as an extension runs them, with the focus left in the box
+ * and on the Claude Code page also:
+ *   no focus       with the box's focus taken off it and nothing else on the page focused, the palette's Undo takes
+ *                  the box's words back, the box taking the focus again, as VS Code does in a webview
+ *   elsewhere      with the focus in the Quick Open box, Undo there takes back what was typed there and leaves the
+ *                  message box as it is
+ * The tab never shows unsaved changes. The channel settings are put back as they were.
+ */
+const path = require('path');
+const claude = require('./t6-asks-claude');
+const opencode = require('./opencode-turns');
+const { keysOf, pressRaw } = require('./box-edit-keys');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const KEYS = keysOf(process.platform);
+/* Where the window has a menu bar of its own to click: not on a Mac, whose menu bar is the system's. */
+const MENU_BAR = process.platform !== 'darwin';
+const WORDS = 'one two';
+
+/* In the page: the box's words, whether it has the page's focus, and where the focus is. */
+function boxNow() {
+  const i = document.getElementById('input');
+  let held = null;
+  try { held = window.parent.document.hasFocus(); } catch (_) { held = null; }
+  const a = document.activeElement;
+  return { value: i ? i.value : null, focused: document.activeElement === i, frame: document.hasFocus(), held,
+    active: a ? `${a.tagName}${a.id ? `#${a.id}` : ''}` : '' };
+}
+/* In the page: `words` in the box, the caret after them, as typed there. */
+function putIn(words) {
+  const i = document.getElementById('input');
+  i.focus();
+  i.value = words;
+  i.dispatchEvent(new Event('input'));
+  i.setSelectionRange(words.length, words.length);
+  return true;
+}
+/* In the window: where its focus is, and whether the active tab shows unsaved changes. */
+function windowNow() {
+  const a = document.activeElement;
+  const tab = document.querySelector('.editor-group-container.active .tab.active');
+  return { active: a ? `${a.tagName}.${String(a.className || '').split(' ').slice(0, 2).join('.')}` : '',
+    dirty: !!tab && tab.classList.contains('dirty'), tab: tab ? tab.getAttribute('aria-label') || '' : '' };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root, out } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, frameWith, out } = t;
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const cdp = KEYS.mac ? await page.context().newCDPSession(page) : null;
+  const press = async (combo) => { if (cdp && KEYS.raw.includes(combo)) await pressRaw(cdp, combo); else await page.keyboard.press(combo); };
+  const read = (f) => f.evaluate(boxNow).catch((e) => ({ error: e.message }));
+  const settle = async (f, want, ms = 4000) => {
+    let last = null;
+    const got = await until(async () => { last = await read(f); return want(last) ? last : null; }, ms, 50);
+    return { r: got || last, held: !!got };
+  };
+
+  /* Runs the Command Palette's command `label` ("Undo", "Redo"), opened with F1 as the keyboard opens it. */
+  const palette = async (label) => {
+    await page.keyboard.press('F1');
+    const open = await until(() => page.evaluate(() => {
+      const w = document.querySelector('.quick-input-widget');
+      return !!w && getComputedStyle(w).display !== 'none' && !!document.activeElement && !!document.activeElement.closest('.quick-input-widget');
+    }), 5000, 50);
+    if (!open) return 'the Command Palette did not open';
+    await page.keyboard.type(label, { delay: 10 });
+    const row = await until(() => page.evaluate((l) => {
+      const rows = [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')];
+      const i = rows.findIndex((r) => ((r.querySelector('.label-name') || {}).textContent || '').trim() === l);
+      return i < 0 ? null : { i, focused: rows[i].classList.contains('focused') };
+    }, label), 5000, 50);
+    if (!row) { await page.keyboard.press('Escape'); return `no row "${label}" in the Command Palette`; }
+    if (row.focused) await page.keyboard.press('Enter');
+    else await page.locator('.quick-input-widget .quick-input-list .monaco-list-row').nth(row.i).click();
+    return '';
+  };
+  /* Runs the Edit menu's `label` ("Undo", "Redo") from the window's menu bar. */
+  const menu = async (label) => {
+    const edit = page.locator('.menubar .menubar-menu-button').filter({ hasText: /^\s*Edit\s*$/ });
+    if (!(await edit.count())) return 'no Edit in the window\'s menu bar';
+    await edit.first().click();
+    const item = page.locator('.monaco-menu .action-menu-item').filter({ has: page.locator('.action-label', { hasText: new RegExp(`^\\s*${label}\\s*$`) }) });
+    try { await item.first().waitFor({ state: 'visible', timeout: 5000 }); } catch (_) { await page.keyboard.press('Escape'); return `no ${label} in the Edit menu`; }
+    await item.first().click();
+    return '';
+  };
+  /* The command `id` run as an extension runs it, the focus where it is. */
+  const command = async (id) => { await call('await vscode.commands.executeCommand(arg); return true;', id); return ''; };
+
+  /* The box of page `f`, on agent `name`'s page. */
+  const history = async (f, name, { more = false } = {}) => {
+    const expect = async (what, how, want) => {
+      const failed = await how();
+      const { r, held } = await settle(f, want);
+      const w = await page.evaluate(windowNow).catch(() => ({}));
+      check(!failed && held && !w.dirty, `${name}: ${what}`, { failed, box: r, window: w });
+      return r;
+    };
+    const typed = async () => {
+      await f.click('#input');
+      await f.evaluate(putIn, '');
+      await sleep(60);
+      await page.keyboard.type(WORDS, { delay: 10 });
+      return (await settle(f, (r) => r.value === WORDS)).held;
+    };
+    if (!check(await typed(), `${name}: the words go in the box`, await read(f))) return;
+    await expect('the Command Palette\'s Undo takes back the words typed in the box', () => palette('Undo'), (r) => r.value === '');
+    await expect('and its Redo brings them back', () => palette('Redo'), (r) => r.value === WORDS);
+    if (name === 'Claude Code') {
+      await shot('mu1-claude-palette-redo', { features: ['Undo and Redo from the menus'], part: '#workbench\\.parts\\.editor',
+        expect: 'A Claude Code conversation with nothing sent. The message box holds the words "one two", brought back by the Command Palette\'s Redo after its Undo took them out; the tab\'s title shows no dot for unsaved changes.' });
+    }
+    if (MENU_BAR) {
+      await expect('the Edit menu\'s Undo takes them back', () => menu('Undo'), (r) => r.value === '');
+      await expect('and its Redo brings them back', () => menu('Redo'), (r) => r.value === WORDS);
+    }
+    await f.click('#input');
+    await expect('undo run as an extension runs it, the focus in the box, takes them back', () => command('undo'), (r) => r.value === '' && r.focused);
+    await expect('and redo brings them back', () => command('redo'), (r) => r.value === WORDS && r.focused);
+    if (!more) return;
+
+    /* Nothing on the page focused: the box, which had the focus last, takes it again, as in VS Code's webviews. */
+    if (!check(await typed(), `${name}: the words go in the box again`, await read(f))) return;
+    await f.evaluate(() => { document.activeElement.blur(); return true; });
+    const off = await read(f);
+    check(off.active === 'BODY' && off.frame, `${name}: the box's focus taken off it, nothing on the page has it`, off);
+    await expect('with nothing on the page focused, the Command Palette\'s Undo takes back the box\'s words, the box taking the focus again',
+      () => palette('Undo'), (r) => r.value === '' && r.focused);
+
+    /* The focus elsewhere in VS Code: Undo is that box's, as VS Code has it. */
+    await f.click('#input');
+    await f.evaluate(putIn, WORDS);
+    await call('await vscode.commands.executeCommand("workbench.action.quickOpen"); return true;');
+    const quick = () => page.evaluate(() => { const a = document.activeElement; return a && a.closest && a.closest('.quick-input-widget') ? a.value : null; });
+    const opened = await until(async () => (await quick()) === '', 5000, 50);
+    if (check(opened, `${name}: Quick Open takes the focus`, await quick())) {
+      await page.keyboard.type('xyz', { delay: 10 });
+      await until(async () => (await quick()) === 'xyz', 3000, 50);
+      await press(KEYS.undo);
+      const back = await until(async () => (await quick()) === '', 4000, 50);
+      check(back, `${name}: with the focus in Quick Open's box, Undo (${KEYS.undo}) takes back what was typed there`, await quick());
+      const box = await read(f);
+      check(box.value === WORDS, `${name}: and leaves the message box as it was`, box);
+      await page.keyboard.press('Escape');
+    }
+    const w = await page.evaluate(windowNow).catch(() => ({}));
+    check(!w.dirty, `${name}: the tab shows no unsaved changes`, w);
+  };
+
+  /* The Claude Code page. */
+  const cl = await claude.open(t, 'menu-undo');
+  if (cl) {
+    try { await history(cl.page, 'Claude Code', { more: true }); } finally { await cl.close(); }
+  }
+
+  /* The Codex page. */
+  const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
+  try {
+    await setting('agentTower.chat.codex.channels', [{ name: 'Menu undo stand-in', program: process.execPath, args: [FAKE_CODEX],
+      env: { CODEX_HOME: path.join(out, 'menu-undo-codex'), FAKE_CODEX_LOG: path.join(out, 'menu-undo-codex.jsonl') } }]);
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    const cx = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
+    if (check(!!cx, 'a Codex conversation opens on the stand-in app-server')) await history(cx, 'Codex');
+  } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    await setting('agentTower.chat.codex.channels', wasChannels).catch(() => {});
+  }
+
+  /* The OpenCode page. */
+  const oc = await opencode.open(t);
+  if (oc) {
+    try { await history(oc.f, 'OpenCode'); } finally { await oc.close(); }
+  }
+  if (cdp) await cdp.detach().catch(() => {});
+}
+
+module.exports = { run, MENU_BAR };

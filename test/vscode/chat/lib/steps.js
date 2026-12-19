@@ -430,6 +430,7 @@ const NEEDS = {
   'ring-box-asks': [],
   'box-select-all': [],
   'box-edit-keys': [],
+  'menu-undo': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
   'claude-usage-dialogs': [],
