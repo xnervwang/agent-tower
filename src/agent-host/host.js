@@ -134,7 +134,8 @@
  * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
- * taken { key, op } to the window whose send this host took, before its answer.
+ * taken { key, op } to the window whose send this host took, before its answer; received { key, op } to the window
+ * whose send reached the host, at once, whatever becomes of it (the hello's capabilities name 'received').
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
@@ -301,7 +302,7 @@ function createHost(deps) {
   const inst = instanceDirs(d, instanceId);
   const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
     installed: Number(deps.installed) || 0 };
-  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield', 'queuedHandover'];
+  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield', 'queuedHandover', 'received'];
   const turnDueMs = deps.turnDueMs > 0 ? deps.turnDueMs : TURN_DUE_MS;
   const withEnv = typeof deps.withEnv === 'function' ? deps.withEnv : (env, fn) => fn();
   const leases = createLeases({ dir: d.leases, self, now });
@@ -1236,6 +1237,8 @@ function createHost(deps) {
     send(p, c) {
       const rec = recordOrThrow(p && p.key);
       const op = typeof p.op === 'string' && p.op ? p.op : '';
+      /* Said before anything else, so that the window knows the message is here and no longer its own to keep. */
+      if (c && op) send(c, { method: 'received', params: { key: rec.key, op } });
       if (op && rec.ops.has(op)) { log(`${rec.key}: message ${op} came again from a window; it has the answer of the first`); return rec.ops.get(op); }
       /* One an earlier host carried over, which this one went on with (goOnCarried()): the end of that turn. */
       if (op && rec.carriedOps.has(op)) { log(`${rec.key}: message ${op} came again from a window; an earlier host carried it over, and this one went on with it`); return rec.carriedOps.get(op); }

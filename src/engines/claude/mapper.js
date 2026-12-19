@@ -2143,13 +2143,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()). */
     programStarted(sessionId, cwd) { seed(String(cwd || ''), String(sessionId || '')); },
-    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
-    processEnded() {
+    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, unless
+       `keepSession` (a program stopped for another to take the conversation up at once, which takes them up again from
+       the transcript, background.js ended()). */
+    processEnded({ keepSession = false } = {}) {
       const out = [];
       unhide(out);
       letGo(out);
       if (compacted) { out.push(compacted); compacted = null; }
-      take(work.ended(), out);
+      take(work.ended({ keepSession }), out);
       for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
       /* The notices it did not take up were never given to the model. */
       notices = [];

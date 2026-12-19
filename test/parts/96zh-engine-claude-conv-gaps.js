@@ -141,10 +141,10 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   {
     const fake = scripted();
-    let other = { entrypoint: 'cli' };
-    const c = conversation(fake, { elsewhere: () => other });
+    /* The program cannot start for the first message. */
+    let failing = true;
+    const c = conversation(fake, { spawn: (...a) => { if (failing) { failing = false; throw new Error('no such program'); } return fake.spawn(...a); } });
     const end = await withTimeout(c.send('One.', { files: [{ path: '/w/cli.py', name: 'cli.py', opened: true }] }), 5000, 'the refused message');
-    other = null;
     await withTimeout(c.send('Two.', { files: [{ path: '/w/cli.py', name: 'cli.py', opened: true }] }), 5000, 'the message after it');
     eq([end.reason, ideOf(fake)], ['error', ['ide_opened_file /w/cli.py']], 'a message that never reached the program leaves the file to the next one');
     c.dispose();

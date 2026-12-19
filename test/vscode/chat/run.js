@@ -4258,6 +4258,11 @@ async function main() {
       codexGuard: { program: (prog, o) => codexNetGuard.guardProgram(prog, netGuard, { env, ...o }), env: () => (WIN ? netGuard.env() : {}) } });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
+    /* Messages sent while another process added to a Claude Code conversation's transcript, its program having a prompt
+       of its session scheduled: a new program answers them, Switch now ends the old one's turn, a message waits while the
+       conversation is open in Claude Code's panel and is still there after its tab opens again and after a reload, and
+       a hanging save does not hold a message back (lib/claude-stale-send.js). */
+    if (!real && step('claude-stale-send')) await require('./lib/claude-stale-send').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
       /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
          chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its

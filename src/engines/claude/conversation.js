@@ -304,6 +304,12 @@ const STOP_WAIT_MS = 10000;
 const LIVE_FORMAT = 1;
 const TAKE_OVER_MS = 60000;
 const EXIT_WAIT_MS = 3000;
+/* How often a message that waits while the conversation is open in another process looks again whether it still is,
+   besides each time the processes that have conversations open change (catchUp()). */
+const ELSEWHERE_LOOK_MS = 3000;
+/* How long Switch now (switchNow()) gives the stale program to end its turn after it was stopped before it is stopped
+   whatever it does. */
+const SWITCH_WAIT_MS = 5000;
 /* How long after the program says it has started work of its own (mapper.js opening) it counts as busy, until that
    turn shows (quietNow()). */
 const OPENING_HOLD_MS = 10 * 60 * 1000;
@@ -716,6 +722,9 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *                    before it is stopped (setShown), else IDLE_STOP_MS
  *   relaunchSettleMs for checks: how long a process that is to go (launchChanged) is kept once its background work has
  *                    ended, else RELAUNCH_SETTLE_MS
+ *   switchWaitMs     for checks: how long switchNow() gives a stale program to end its turn, else SWITCH_WAIT_MS
+ *   elsewhereLookMs  for checks: how often a message that waits for another process to let the conversation go looks
+ *                    again, else ELSEWHERE_LOOK_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
@@ -723,6 +732,8 @@ function createConversation(opts) {
   const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const idleStopMs = opts.idleStopMs > 0 ? opts.idleStopMs : IDLE_STOP_MS;
   const relaunchSettleMs = opts.relaunchSettleMs > 0 ? opts.relaunchSettleMs : RELAUNCH_SETTLE_MS;
+  const switchWait = opts.switchWaitMs > 0 ? opts.switchWaitMs : SWITCH_WAIT_MS;
+  const elsewhereLook = opts.elsewhereLookMs > 0 ? opts.elsewhereLookMs : ELSEWHERE_LOOK_MS;
   const toldProcess = () => { try { if (typeof opts.onProcess === 'function') opts.onProcess(); } catch (_) { /* the engine's own */ } };
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
@@ -1083,6 +1094,10 @@ function createConversation(opts) {
     if (foregroundTasks.size > FOREGROUND_KEPT) foregroundTasks.delete(foregroundTasks.keys().next().value);
   };
 
+  /* The messages that wait to be written (waitToWrite()), and the sendWait event that last said why, as JSON ('' before
+     any). */
+  const waiting = new Set();
+  let waitNote = '';
   const emit = (ev) => {
     if (!ev) return;
     /* A prompt suggestion the program sends where Claude Code's panel would show none is not shown. */
@@ -1147,6 +1162,7 @@ function createConversation(opts) {
     if (ev.type === 'turnEnd' && !muted) { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
     reviewRelaunch();
     reviewIdle();
+    if ((waiting.size || waitNote) && ev.type !== 'sendWait') noteWait();
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
@@ -1208,6 +1224,8 @@ function createConversation(opts) {
     if (e.attachments.length) ev.attachments = e.attachments;
     if (e.notice) ev.synthetic = true;
     if (held) ev.held = true;
+    /* Held before it can be written at all (waitToWrite()). */
+    if (held && e.waits) ev.waiting = true;
     return ev;
   };
   /* The messages given held and not yet taken up nor withdrawn, by uuid in the order written; each keeps the time its
@@ -1462,6 +1480,8 @@ function createConversation(opts) {
   };
 
   const onExit = (code, signal) => {
+    const switched = !!switching && switching === proc;
+    switching = null;
     releaseStale();
     const tail = stderrTail();
     const message = tail || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
@@ -1480,7 +1500,8 @@ function createConversation(opts) {
     const c = current;
     const own = c && c.sent && !c.aborting ? untaken.find((e) => e.turn === c) : null;
     if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message, { code, signal, stderr: tail });
-    for (const ev of mapper.processEnded()) emit(ev);
+    for (const ev of mapper.processEnded({ keepSession: switched })) emit(ev);
+    if (switched) switchedWork(pid);
     /* Told directly: the listeners went with dispose() before the process exited. */
     if (handedOver) {
       handedOver = false;
@@ -1686,7 +1707,8 @@ function createConversation(opts) {
          leaves it idle again, unless the turn that process ran is still being followed (followLeft()). */
       if (waited && !current && !leftTurn && conv.status === 'working') setStatus('idle');
       if (still.length) {
-        throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`), { code: 'elsewhere' });
+        throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`),
+          { code: 'elsewhere', where: 'a Claude Code process an earlier window started' });
       }
     }
     /* The channel it starts on (channel-pin.js startOn): one with a transcript, on a channel whose folder has it. */
@@ -1699,9 +1721,8 @@ function createConversation(opts) {
     ranChannel = ch;
     const other = elsewhere(id);
     if (other) {
-      const where = other.machine ? 'a Claude Code process on another machine that shares this home folder' : other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel'
-        : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
-      throw Object.assign(new Error(`This conversation is open in ${where}; close it there to continue it here.`), { code: 'elsewhere' });
+      const where = whereOf(other);
+      throw Object.assign(new Error(`This conversation is open in ${where}; close it there to continue it here.`), { code: 'elsewhere', where });
     }
     const own = ch.program ? '' : await program();
     const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : { id };
@@ -1863,16 +1884,126 @@ function createConversation(opts) {
   /* Set while the program does not know what another process added to the transcript and still runs work of its own
    (catchUp()): { waiters }, the messages held back until it goes. */
   let stale = null;
-  const releaseStale = () => { const s = stale; stale = null; if (s) for (const resolve of s.waiters.splice(0)) resolve(); };
-  const relaunchNow = () => (relaunch || !!stale) && !muted && quietNow(!!stale);
+  const releaseStale = () => { const s = stale; stale = null; if (s) for (const resolve of s.waiters.splice(0)) resolve(); if (waiting.size || waitNote) noteWait(); };
+  /*
+   * Whether a stale program can go now: no turn runs or starts, it has taken every message written to it, and no prompt,
+   * question, dialog or side question waits for the user. What else it has (its pending list: a recurring prompt, a
+   * wake-up, a monitor, a command or subagent in the background, a `claude --bg` session it follows, a command it left
+   * detached) does not keep it: some of that never ends, and the conversation can neither take the turns another process
+   * added nor be written to until it goes. Its own scheduled prompts are kept in its transcript and the next program
+   * takes them up again; what runs outside its process (detached commands, `claude --bg` sessions) goes on; what ran in
+   * it (background commands, monitors, subagents) ends with it, which the program records in the transcript and the page
+   * is told of (switchedWork()).
+   */
+  const staleQuiet = () => !disposed && !!proc && proc !== ending && !starting && !current && conv.status === 'idle'
+    && !inbox.size && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !sideAsks && !openedNow();
+  const relaunchNow = () => (relaunch || !!stale) && !muted && (stale ? staleQuiet() : quietNow());
   /* Stops the process that was to go: a stale one at once, letting the messages held back for the next
      program go; any other one only if its channel no longer starts the program as it did. */
   const relaunchGo = () => {
-    if (stale) { relaunch = false; quietStop(STALE); releaseStale(); return; }
+    if (stale) { relaunch = false; switching = proc; quietStop(STALE); releaseStale(); return; }
     relaunch = false;
     if (!proc || !ranLaunch) return;
     if (launchKey(mine()) === ranLaunch) { say(`claude (pid ${proc.pid}): kept: its channel starts the program as it did again`); return; }
     quietStop(RELAUNCH);
+  };
+  /* The process stopped as stale (relaunchGo(), switchNow()), until it has exited: its session's prompts stay for the
+     next program, and the work that ended with it is told of (onExit). */
+  let switching = null;
+  /*
+   * Why the messages that wait to be written wait, as the sendWait event gives it to a page: reason 'stale' while a
+   * program that does not know the whole transcript has to go first, with `waitsFor` 'turn' (a turn runs in it),
+   * 'answer' (a prompt or question waits for the user) or '' (it is going), and `canSwitch` while switchNow() can have it
+   * go now; reason 'elsewhere' while the conversation is open in another process, `where` naming it, until it is closed
+   * there; reason '' once none waits. Each change is given once; whole histories end with the one in force (heldTail()).
+   */
+  function waitNow() {
+    const list = [...waiting].filter((e) => !e.withdrawn && !e.shown);
+    if (!list.length || suspended) return { type: 'sendWait', reason: '' };
+    const away = list.find((e) => e.away);
+    if (away) return { type: 'sendWait', reason: 'elsewhere', where: away.away };
+    const busy = current ? 'turn' : pendingAsks.size || otherWaits.size || sideAsks ? 'answer' : '';
+    return { type: 'sendWait', reason: 'stale', waitsFor: busy, canSwitch: !!stale && !!proc && proc !== ending && !!busy };
+  }
+  function noteWait() {
+    const ev = waitNow();
+    const key = JSON.stringify(ev);
+    if (key === waitNote || (!waitNote && !ev.reason)) return;
+    waitNote = ev.reason ? key : '';
+    if (ev.reason) say(`${id}: ${waiting.size} message(s) wait to be written: ${ev.reason === 'elsewhere' ? `the conversation is open in ${ev.where}` : ev.waitsFor ? `the stale program's ${ev.waitsFor === 'turn' ? 'turn' : 'prompt for the user'} has to end first` : 'the stale program is going'}`);
+    emit({ ...ev, at: now() });
+  }
+  /* Where another process has the conversation open, in the words of the page's line. */
+  const whereOf = (other) => (other.machine ? 'a Claude Code process on another machine that shares this home folder' : other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel'
+    : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process');
+  /* Resolves once the conversation should look again whether another process has it open: after ELSEWHERE_LOOK_MS, or
+     as the processes that have conversations open change (catchUp()). */
+  const lookers = new Set();
+  const lookAgain = () => new Promise((resolve) => {
+    const done = () => { clearTimeout(t); lookers.delete(done); resolve(); };
+    const t = setTimeout(done, elsewhereLook);
+    if (t.unref) t.unref();
+    lookers.add(done);
+  });
+  /* Message `e` given held while it waits, once, so that a page that attaches later shows it at the end of its log. */
+  const hold = (e) => {
+    waiting.add(e);
+    if (!e.held) { e.waits = true; emit(shownMessage(e, now(), true)); }
+    noteWait();
+  };
+  /*
+   * Waits while message `e` cannot be written: while a stale program has not gone (staleQuiet()), and, when no program
+   * runs here, while another process has the conversation open, which would refuse the program's start. A program that
+   * runs here goes stale once that process writes to the transcript (catchUp()), even while it keeps the conversation
+   * open, so the two never both write it. Once that process has let it go, the turns it added are given before the
+   * message goes. False when the message was withdrawn, or the conversation left running, meanwhile.
+   */
+  const waitToWrite = async (e) => {
+    let away = false;
+    for (;;) {
+      if (e.withdrawn || suspended || disposed) { waiting.delete(e); noteWait(); return false; }
+      /* Its program's start was refused for another process: it waits a look before it tries again. */
+      if (e.refused) {
+        e.away = e.refused;
+        e.refused = '';
+        hold(e);
+        away = true;
+        await lookAgain();
+        continue;
+      }
+      if (stale && proc && proc !== ending) {
+        hold(e);
+        reviewRelaunch();
+        await new Promise((resolve) => stale.waiters.push(resolve));
+        continue;
+      }
+      /* Another process that has the conversation open matters when the message would start a program here: the start
+         would be refused. A program that runs here and knows the whole transcript takes it as it is. */
+      const starts = !proc || proc === ending || !proto || proto.closed;
+      let other = null;
+      if (starts) { try { other = elsewhere(id); } catch (_) { other = null; } }
+      if (other) {
+        const where = whereOf(other);
+        if (e.away !== where) { e.away = where; noteWait(); }
+        hold(e);
+        away = true;
+        await lookAgain();
+        continue;
+      }
+      if (away) {
+        away = false;
+        e.away = null;
+        noteWait();
+        try { await conv.catchUp(); } catch (_) { /* given with the next look */ }
+        continue;
+      }
+      break;
+    }
+    waiting.delete(e);
+    /* Given held as it waited: given held again as it is written into a turn (deliver()), as any is. */
+    if (e.waits) { e.waits = false; e.reheld = true; }
+    noteWait();
+    return true;
   };
   const reviewRelaunch = () => {
     if (relaunchNow()) {
@@ -1970,8 +2101,7 @@ function createConversation(opts) {
          that turn has ended (followLeft()). */
       while (leftTurn) await leftTurn.done;
       if (e.withdrawn || suspended) return;
-      while (stale && proc && proc !== ending && !e.withdrawn && !suspended) await new Promise((resolve) => stale.waiters.push(resolve));
-      if (e.withdrawn || suspended) return;
+      if (!(await waitToWrite(e))) return;
       /* A program whose input was closed finishes the turn it is in and exits, and one whose output has ended is going:
          the message goes to the next one. One whose output ended is waited for EXIT_WAIT_MS at most. */
       const old = proc;
@@ -1992,7 +2122,7 @@ function createConversation(opts) {
         inbox.set(e.uuid, e);
         /* Given held once, as it is first written: before the write, since what the program says of it can come at once.
            When the program is gone, its exit sends the message again. */
-        if (!e.held) emit(shownMessage(e, now(), true));
+        if (!e.held || e.reheld) { e.reheld = false; emit(shownMessage(e, e.heldAt || now(), true)); }
         if (write(e)) { unwritten.delete(e); askTitle(e); }
         return;
       }
@@ -2018,6 +2148,18 @@ function createConversation(opts) {
       }
       try { await conv.start(); } catch (err) {
         if (suspended) return;
+        /* Another process took the conversation up while it started: the message waits again (waitToWrite()), its turn
+           gone, rather than being refused. */
+        if (err && err.code === 'elsewhere' && current === c && !e.withdrawn && !disposed) {
+          c.waiters = [];
+          mapper.startTurn('');
+          current = null;
+          if (c.announce) { c.announce = null; clearTimeout(timer); setStatus('idle'); } else emit({ type: 'turnEnd', turnId, reason: 'aborted', at: now() });
+          say(`${id}: a message waits again: ${err.message}`);
+          e.refused = String(err.where || 'another Claude Code process');
+          deliver(e);
+          return;
+        }
         if (c.announce) c.announce();
         /* The message never reached the program: withdrawn as unsent; its send() resolves with the turn's end. */
         withdraw(e, 'unsent', false);
@@ -2615,6 +2757,7 @@ function createConversation(opts) {
       out.push(ev);
     }
     if (queuedIds.size) out.push({ type: 'queue', messageIds: [...queuedIds] });
+    if (waitNote) out.push({ ...JSON.parse(waitNote), at: now() });
     return out;
   };
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf); without it the
@@ -2758,6 +2901,7 @@ function createConversation(opts) {
    */
   let catching = null;
   conv.catchUp = () => {
+    for (const look of [...lookers]) look();
     if (catching) return catching;
     catching = (async () => {
       /* What a program an earlier window left writes is given as it comes (followLeft()). */
@@ -2768,17 +2912,19 @@ function createConversation(opts) {
       const running = !!proc && proc !== ending;
       const added = messagesAfter(file, known, { ownWork: running });
       if (!added.size) { known = size; return 0; }
-      if (elsewhere(id)) return 0;
       /* The program is stopped only for what another process wrote after it started: what was there before (the turns
          an earlier window's program finished before this one went on from the transcript), it read as it started. */
       if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) {
-        if (quietNow()) quietStop(STALE);
+        if (staleQuiet()) { switching = proc; quietStop(STALE); }
         else if (!stale) {
           stale = { waiters: [] };
-          say(`claude (pid ${proc.pid}): ${STALE}; it goes once the work it runs has ended, and a message sent meanwhile waits for the next program`);
+          say(`claude (pid ${proc.pid}): ${STALE}; it goes once no turn runs in it and nothing waits for the user, and a message sent meanwhile waits for the next program`);
           reviewRelaunch();
         }
       }
+      /* While that process still has the conversation open, its turns are given once it lets the conversation go; the
+         messages sent meanwhile wait for that (waitToWrite()). */
+      if (elsewhere(id)) return 0;
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
       const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepNewest });
@@ -2956,6 +3102,50 @@ function createConversation(opts) {
      background. */
   conv.hasWork = () => !!proc && proc !== ending && !quietNow();
   conv.stopIfQuiet = (reason) => { if (!quietNow()) return false; quietStop(String(reason || 'asked to stop')); return true; };
+  /*
+   * Switch now on the page's line over the messages that wait for a stale program: the turn it runs is stopped, as
+   * Stop does, and the program goes once that turn has ended, or after SWITCH_WAIT_MS whatever it does then, a prompt
+   * still waiting for the user included. False when no message waits for a stale program.
+   */
+  conv.switchNow = () => {
+    if (!stale || !proc || proc === ending || !waiting.size) return false;
+    const child = proc;
+    say(`claude (pid ${child.pid}): the user asked for a new program now (${STALE})`);
+    if (current) conv.abort();
+    if (staleQuiet()) { relaunchGo(); return true; }
+    const t = setTimeout(() => {
+      if (!stale || proc !== child || proc === ending) return;
+      relaunch = false;
+      switching = child;
+      endInput(`${STALE}; the user asked for a new program now`, true);
+      releaseStale();
+    }, switchWait);
+    if (t.unref) t.unref();
+    return true;
+  };
+  /* Whether a message sent now would wait to be written (waitToWrite()), and why: { reason: 'stale' } while a stale
+     program has not gone, { reason: 'elsewhere', where } while no program runs here and another process has the
+     conversation open, else null. For what the conversation host hands on from elsewhere (module-api.js deliver()),
+     whose senders have other ways to reach such a conversation. */
+  conv.wouldWait = () => {
+    if (stale && proc && proc !== ending) return { reason: 'stale' };
+    if (proc && proc !== ending && proto && !proto.closed) return null;
+    let other = null;
+    try { other = elsewhere(id); } catch (_) { other = null; }
+    return other ? { reason: 'elsewhere', where: whereOf(other) } : null;
+  };
+  /* The program stopped as stale (`pid`) has exited: the background commands, monitors and subagents that ran in it ended
+     with it, which the next program reads from the transcript; the page gets a line that names them. */
+  function switchedWork(pid) {
+    const gone = mapper.stoppedWork();
+    if (!gone.length) return;
+    const kinds = { command: 'command', monitor: 'monitor', subagent: 'subagent' };
+    const named = gone.map((w) => `${w.description || w.command || w.id} (${kinds[w.type] || 'task'})`);
+    say(`claude (pid ${pid}): it went as ${STALE}; what ran in it ended with it: ${named.join(', ')}`);
+    emit({ type: 'other', kind: 'claudeSwitched', id: `claudeSwitched:${pid}`, status: 'done', at: now(),
+      title: `Started a new Claude Code process: another process had added to this conversation. Stopped with the old one: ${named.join(', ')}`,
+      text: named.join('\n') });
+  }
 
   /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
      now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. A conversation in Bypass permissions

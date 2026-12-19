@@ -12313,6 +12313,31 @@
       return row;
     });
   }
+  /* The line over the messages the agent holds while they wait to be written at all (head.sendWait): why, and while
+     the old program's turn or prompt keeps them, Switch now, which has a new program take them at once. */
+  const SEND_WAIT = Object.freeze({
+    turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
+    answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
+    going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
+    elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
+    button: 'Switch now',
+    title: 'Stop this process now and send these messages in a new one',
+  });
+  function sendWaitLine(w) {
+    const line = el('div', 'queue-paused send-wait');
+    line.setAttribute('role', 'status');
+    const words = w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
+      : w.waitsFor === 'turn' ? SEND_WAIT.turn(AGENT) : w.waitsFor === 'answer' ? SEND_WAIT.answer(AGENT) : SEND_WAIT.going(AGENT);
+    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', words));
+    if (w.canSwitch) {
+      const b = el('button', 'secondary queue-resume send-wait-switch', SEND_WAIT.button);
+      b.type = 'button';
+      b.title = SEND_WAIT.title;
+      b.addEventListener('click', () => { b.disabled = true; api.postMessage({ type: 'switchNow' }); });
+      line.append(b);
+    }
+    return line;
+  }
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
@@ -12324,7 +12349,7 @@
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
     /* Queued is said once, under the last of the messages queued together. */
     rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
-    queuedEl.replaceChildren(...rows);
+    queuedEl.replaceChildren(...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows);
     keepQueuedLast();
   }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until

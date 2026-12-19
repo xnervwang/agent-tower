@@ -805,6 +805,12 @@
  *                    interrupt, 'unsent' when it never reached the program (the conversation was let go first, writing
  *                    it failed, or the program did not start); an unsent one may have had no userMessage at all. The
  *                    page gives the words of a discarded or unsent one of the user's back to the message box.
+ *   sendWait         (Claude Code) why the messages given held wait to be written at all, each change once and the one
+ *                    in force at the end of a whole history: `reason` 'stale' while the program, which no longer knows
+ *                    the whole transcript, has to go first (`waitsFor` 'turn' or 'answer' while a turn of its own or a
+ *                    prompt for the user keeps it, '' while it goes; `canSwitch` while switchNow() can have it go now),
+ *                    'elsewhere' while another process has the conversation open (`where` names it, as "Claude Code's
+ *                    panel"), and '' once none waits. The page draws it as a line over the held rows.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
@@ -1097,6 +1103,7 @@
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
+ *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |

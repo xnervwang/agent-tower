@@ -169,6 +169,7 @@ const NEEDS = {
   'cx-ask-live': [],
   'claude-quiet-closed': [],
   'claude-stopped-timers': [],
+  'claude-stale-send': [],
   'host-autostop': [],
   'cx-trustask': [],
   'token-ask': [],

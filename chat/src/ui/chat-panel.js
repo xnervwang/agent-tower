@@ -235,6 +235,10 @@ const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 /* How long a Claude Code request that waited behind others waits, once it is at the head of the conversation's queue,
    before its diff opens by itself, as Claude Code's panel waits (followQueue). */
 const NEXT_DIFF_MS = 250;
+/* How long a message waits for the edited files to be saved before it goes (saveFirst()): a save takes well under a
+   second, a formatter that runs on save a second or two; past this one that does not end (a save participant that
+   hangs) no longer keeps the message back, and the save goes on by itself. */
+const SAVE_MS = 10000;
 /* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
    that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
 const KEEP_AHEAD_MS = 2000;
@@ -965,6 +969,8 @@ class ChatPanel {
     this.replyImagesOn = typeof opts.replyImages === 'function' ? opts.replyImages : null;
     this.links = opts.links && typeof opts.links.current === 'function' ? opts.links : null;
     this.beforeSend = typeof opts.beforeSend === 'function' ? opts.beforeSend : null;
+    /* For checks: how long saveFirst() waits, else SAVE_MS. */
+    this.saveMs = opts.saveMs > 0 ? opts.saveMs : SAVE_MS;
     this.view = opts.view && typeof opts.view.focus === 'function' ? opts.view : null;
     this.marks = opts.marks && typeof opts.marks.get === 'function' && typeof opts.marks.set === 'function' ? opts.marks : null;
     this.connectProvider = typeof opts.connectProvider === 'function' ? opts.connectProvider : null;
@@ -3163,8 +3169,15 @@ ${files.scripts}
           this.giveBack(text, queued);
           return true;
         };
-        Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
-          .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
+        /* A conversation that keeps its sends (the conversation host's) keeps the message, under its operation id, from
+           before the files are saved, so that a tab closed or a window reloaded meanwhile does not lose it; it saves
+           them first. */
+        const op = crypto.randomBytes(8).toString('hex');
+        const words = ide ? { ...extra, ideContext: ide } : extra;
+        const going = () => (this.conversation.keepsSends === true
+          ? this.conversation.send(text, words, { op, before: () => this.saveFirst(op) })
+          : this.saveFirst(op).then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, words) : this.conversation.send(text))));
+        Promise.resolve().then(going)
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
@@ -3172,13 +3185,27 @@ ${files.scripts}
             if ((r === null || (r && r.type === 'turnEnd' && (r.reason === 'error' || r.reason === 'aborted'))) && notTaken()) return;
             if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex' && (this.errorEnds || 0) === errorsBefore) this.showError(new Error(String(r.error.message)));
           })
-          .catch((err) => { notTaken(); this.showError(err); });
+          .catch((err) => {
+            /* One that never reached the conversation host (src/agent-host/remote.js) comes back to the box, whatever
+               the agent. */
+            if (err && err.code === 'unsent' && !this.disposed) { this.dispatch({ type: 'ui.unsent', text }); this.giveBack(text, queued); } else notTaken();
+            this.showError(err);
+          });
         break;
       }
       /* A button of a held message: Remove from queue, Edit (its words go back into the message box) and Send now, as
          Claude Code's own page has them. */
       case 'heldAction':
         this.heldAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+        break;
+      /* Switch now on the line over messages that wait for a program that has to go (head().sendWait): the agent stops
+         it and has a new one take them. */
+      case 'switchNow':
+        if (typeof this.conversation.switchNow !== 'function') break;
+        this.logLine(`${this.conversation.id}: the page asked for a new program now for the messages that wait`);
+        Promise.resolve(this.conversation.switchNow()).then((done) => {
+          if (!done) this.post({ type: 'note', text: `${this.agentName()} has no process to switch from now; the messages go as soon as they can.` });
+        }).catch((err) => this.showError(err));
         break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
@@ -3818,6 +3845,22 @@ ${files.scripts}
     const c = this.conversation;
     if (!this.takesBack() || typeof c.sendNow !== 'function') return false;
     try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendNow); } catch (_) { return false; }
+  }
+
+  /* Saves the edited files before message `op` goes (beforeSend), for SAVE_MS at most, each step a line of the
+     window's log. Never rejects. */
+  saveFirst(op) {
+    if (!this.beforeSend) return Promise.resolve();
+    const at = Date.now();
+    const who = `${this.conversation.id || 'a conversation'}: message ${op}`;
+    this.logLine(`${who}: saving the edited files before it goes`);
+    let timer = null;
+    const saved = Promise.resolve().then(() => this.beforeSend()).then(() => 'saved', (e) => `failed (${(e && e.message) || e})`);
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve(''), this.saveMs); if (timer.unref) timer.unref(); });
+    return Promise.race([saved, late]).then((how) => {
+      clearTimeout(timer);
+      this.logLine(how ? `${who}: the edited files ${how} in ${Date.now() - at} ms` : `${who}: saving had not finished after ${this.saveMs / 1000} s; it goes on, and the save goes on by itself`);
+    });
   }
 
   /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what

@@ -929,8 +929,11 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
 
     /* The process has exited: its tasks and its prompts other than durable ones are gone. What runs outside it, its
        detached commands and workers, goes on. The background commands, monitors and subagents that were still running
-       are kept for stopped(). */
-    ended() {
+       are kept for stopped(). With `keepSession` the prompts its session scheduled stay, not to be delivered until a
+       program runs again: a program that resumes the session takes them up again from its transcript (Claude Code
+       2.1.351 runs a session-only recurring prompt in the program `--resume` starts), and the conversation starts one at
+       once. */
+    ended({ keepSession = false } = {}) {
       const out = [];
       running = false;
       const gone = [];
@@ -943,7 +946,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         end(t, 'stopped', '', out, { force: true, exited: true });
       }
       lost = gone;
-      for (const [k, t] of timers) if (!t.durable) timers.delete(k);
+      if (!keepSession) for (const [k, t] of timers) if (!t.durable) timers.delete(k);
       return out;
     },
 

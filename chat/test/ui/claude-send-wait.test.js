@@ -1,0 +1,121 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for messages that wait to be written at all (src/engines/claude/conversation.js waitToWrite()): the agent's
+ * sendWait event says why, head().sendWait carries it until one with no reason clears it, and the page draws it as a
+ * line over the held rows, with Switch now while the old program's turn keeps them, which the panel takes to the
+ * agent's switchNow(). And the panel's send: it saves the edited files first for a limited time, and a conversation
+ * that keeps its sends (the conversation host's) is given the message's operation id and the save to run once it has
+ * kept the message; one that comes back as never having reached the host returns to the box. Events are made up.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+const lastHead = (panel) => panel.posted.filter((m) => m.head).pop().head;
+
+test('a sendWait event is kept in head().sendWait until one with no reason clears it', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  assert.equal(vm.head(s).sendWait, null);
+  s = vm.reduce(s, { type: 'sendWait', reason: 'stale', waitsFor: 'turn', canSwitch: true, at: 1 });
+  assert.deepEqual(vm.head(s).sendWait, { reason: 'stale', waitsFor: 'turn', canSwitch: true, where: '' });
+  s = vm.reduce(s, { type: 'sendWait', reason: 'elsewhere', where: "Claude Code's panel", at: 2 });
+  assert.deepEqual(vm.head(s).sendWait, { reason: 'elsewhere', waitsFor: '', canSwitch: false, where: "Claude Code's panel" });
+  s = vm.reduce(s, { type: 'sendWait', reason: '', at: 3 });
+  assert.equal(vm.head(s).sendWait, null);
+  s = vm.reduce(s, { type: 'sendWait', reason: 'nonsense', at: 4 });
+  assert.equal(vm.head(s).sendWait, null, 'an unknown reason says nothing');
+});
+
+test('the page draws the line over the held rows, as the queue-paused line, with Switch now only while it can switch', () => {
+  const at = PAGE.indexOf('function sendWaitLine(w)');
+  assert.ok(at > 0);
+  const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(fn, /el\('div', 'queue-paused send-wait'\)/, 'in the style of the line Codex\'s paused queue has');
+  assert.match(fn, /if \(w\.canSwitch\)/, 'Switch now only while the agent can switch');
+  assert.match(fn, /api\.postMessage\(\{ type: 'switchNow' \}\)/);
+  assert.match(PAGE, /h\.sendWait && \(h\.held \|\| \[\]\)\.length \? \[sendWaitLine\(h\.sendWait\)\] : \[\]/, 'over the held rows, while there are any');
+  assert.match(PAGE, /elsewhere: \(where\) => `This conversation is open in \$\{where\}\. These messages go once you close it there\.`/, 'says where it is open and what to do');
+});
+
+function setup(conversation, more = {}) {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {}, ...more });
+  panel.fromPage({ type: 'ready' });
+  return { vscode, panel, chat };
+}
+
+test('the panel shows why messages wait and takes Switch now to the agent', async () => {
+  const c = createFakeConversation({ turns: [] });
+  c.engine = 'claude';
+  const calls = [];
+  c.switchNow = () => { calls.push('switchNow'); return true; };
+  const { panel, chat } = setup(c);
+  try {
+    await settle();
+    c.emit({ type: 'userMessage', messageId: 'w1', text: 'waits', at: 2, held: true, waiting: true });
+    c.emit({ type: 'sendWait', reason: 'stale', waitsFor: 'turn', canSwitch: true, at: 3 });
+    await settle(40);
+    assert.deepEqual([lastHead(panel).held.map((x) => x.messageId), lastHead(panel).sendWait], [['w1'], { reason: 'stale', waitsFor: 'turn', canSwitch: true, where: '' }]);
+    panel.fromPage({ type: 'switchNow' });
+    await settle(20);
+    assert.deepEqual(calls, ['switchNow']);
+    c.switchNow = () => false;
+    panel.fromPage({ type: 'switchNow' });
+    await settle(20);
+    assert.match(posted(panel, 'note').pop().text, /no process to switch from now/, 'nothing to switch from says so');
+  } finally { chat.dispose(); }
+});
+
+for (const engine of ['claude', 'codex', 'opencode']) {
+  test(`the save before a message is limited: one that hangs does not hold the message back (${engine})`, async () => {
+    const c = createFakeConversation({ turns: [] });
+    c.engine = engine;
+    const sent = [];
+    c.send = (text) => { sent.push(text); return new Promise(() => {}); };
+    const { panel, chat } = setup(c, { beforeSend: () => new Promise(() => {}), saveMs: 60 });
+    try {
+      await settle();
+      panel.fromPage({ type: 'send', text: 'despite the save' });
+      await settle(30);
+      assert.deepEqual(sent, [], 'it waits for the save a while');
+      await settle(80);
+      assert.deepEqual(sent, ['despite the save'], 'then goes on');
+    } finally { chat.dispose(); }
+  });
+}
+
+for (const engine of ['claude', 'codex', 'opencode']) test(`a conversation that keeps its sends gets the operation id and the save, and a message that never reached the host comes back (${engine})`, async () => {
+  const c = createFakeConversation({ turns: [] });
+  c.engine = engine;
+  Object.defineProperty(c, 'keepsSends', { value: true });
+  const got = [];
+  let saves = 0;
+  c.send = async (text, extra, how) => {
+    got.push([text, typeof how.op === 'string' && /^[0-9a-f]{16}$/.test(how.op), typeof how.before]);
+    await how.before();
+    throw Object.assign(new Error('This message did not reach the conversation: the host saying it has the message took more than 15 s, twice.'), { code: 'unsent' });
+  };
+  const { panel, chat } = setup(c, { beforeSend: async () => { saves += 1; } });
+  try {
+    await settle();
+    panel.fromPage({ type: 'send', text: 'never reached' });
+    await settle(1200);
+    assert.deepEqual([got, saves], [[['never reached', true, 'function']], 1], 'the save runs through the conversation, once');
+    const back = posted(panel, 'unsent').pop();
+    assert.ok(back && back.texts.includes('never reached'), 'its words come back to the box');
+  } finally { chat.dispose(); }
+});
