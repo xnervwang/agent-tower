@@ -22,6 +22,7 @@ const GLOBAL = Object.freeze([
   /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart)$/,
   /^agentTower\.chat\.(plusSettingsTaken|openCodeWanted|chromeExtensionNoticeDismissed)$/,
   /^agentTower\.chat\.(codexRecentModels|codexPromptHistory|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
+  /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory)$/,
 ]);
 /* Kept for this workspace. */
 const WORKSPACE = Object.freeze([

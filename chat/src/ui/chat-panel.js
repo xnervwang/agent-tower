@@ -38,6 +38,9 @@
  *              (src/engines/contract.js rewindModes): the page offers Rewind code to here, Fork session and rewind code
  *              and the Undo once it has 'code', and the forkFrom callback then takes `code: true`
  *   info       the conversation's ids and paths, for the info box
+ *   promptHistory  () => Promise of the texts Up goes through after the conversation's own messages, oldest first
+ *              (src/host/prompt-recall.js), which the page asks for ('promptHistory' { seq }) the first time it needs
+ *              them and is sent as 'promptHistory' { seq, texts }
  *   sound      whether the page chimes; the caller keeps the setting
  *   loadImage  reads a local image a reply shows and sends it back as a data: URL, so the page's resource roots never
  *              widen (VS Code reloads a page whose options change)
@@ -1027,6 +1030,7 @@ class ChatPanel {
     /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
        (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
     this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
+    this.promptHistory = typeof opts.promptHistory === 'function' ? opts.promptHistory : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -3768,6 +3772,14 @@ ${files.scripts}
       case 'thumbColors':
         require('../host/claude-thumb-colors').answer(this.vscode, msg, (m) => this.post(m));
         break;
+      /* What Up goes through after the conversation's own messages (media/prompt-recall.js). */
+      case 'promptHistory': {
+        if (!this.promptHistory) break;
+        const seq = Number(msg.seq) || 0;
+        Promise.resolve().then(() => this.promptHistory()).catch(() => [])
+          .then((texts) => { if (!this.disposed) this.post({ type: 'promptHistory', seq, texts: (Array.isArray(texts) ? texts : []).filter((t) => typeof t === 'string') }); });
+        break;
+      }
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);

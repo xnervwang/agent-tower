@@ -569,6 +569,9 @@ const SCRIPTS = Object.freeze([
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
   ['media', 'slash-match.js'],
+  /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as
+     window.PromptRecall. */
+  ['media', 'prompt-recall.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
   ['media', 'claude-rule-name.js'],
