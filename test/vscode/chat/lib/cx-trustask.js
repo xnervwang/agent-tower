@@ -235,10 +235,11 @@ async function run(t) {
     check(shield === `Review hooks · ${n} ${n === 1 ? 'needs' : 'need'} approval`, 'and Review hooks by the box counts the same hooks', { shield, card: n });
     await clear();
     await shot('cxta1-trust-ask', { features: ['codex trust ask'], part: EDITOR,
-      expect: `A Codex conversation, with no dialog over the window: its log holds the user's messages "${FIRST}" and "${WORDS}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card as wide as the box with a yellow shield at its left, "${CARD_TITLE}" in bold, and under it in grey "Codex skips ${n} work plan hooks until you trust them. Trusted hooks run outside its sandbox, from your next message." ending in an underlined link "Show the hooks"; at its right two round buttons, "Not now" and "Trust them" filled in the theme's button colour. The shield button among the message box's buttons has its small yellow dot. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
+      expect: `A Codex conversation, with no dialog over the window: its log holds the user's messages "${FIRST}" and "${WORDS}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card as wide as the box with a yellow shield at its left, "${CARD_TITLE}" in bold, and under it in grey "Codex skips ${n} work plan hooks until you trust them. Trusted hooks run outside its sandbox, from your next message." ending in an underlined link "Show the hooks"; at its right two round buttons, "Not now" and "Trust them" filled in the theme's button colour. The shield button under the message box shows a small yellow dot. An Agent Tower notification at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval.` });
 
     /* In a page about 300 pixels wide the card's question takes one line and its words five at most, Show the hooks at
-       the end of the last: the card leaves the log the room over the box it can (src/host/codex-work-plan.js ASK_TITLE). */
+       the end of the last, so that the card leaves the log as much room above the box as it can
+       (src/host/codex-work-plan.js ASK_TITLE). */
     const narrow = await widthTo({ page, call, until }, chat, NARROW, { most: 0.85, least: 0.08, tries: 6, hit: (w, px) => Math.abs(w - px) <= 8 });
     const tight = await chat.evaluate(readCardLines);
     check(Math.abs(narrow.width - NARROW) <= 8 && !!tight && tight.title === 1 && tight.words >= 1 && tight.words <= 5 && tight.showLast,

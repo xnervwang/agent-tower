@@ -201,7 +201,8 @@ const MD_TITLE = 'Tests #1 fix';
 /* Codex's own page's Copy as Markdown of MD_TURN under MD_TITLE: the title's # escaped, your message quoted, the work
    before the answer quoted in a fold of its messages with the command in a fold of its own, without its shell. */
 const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
-/* A reply whose numbered list has a list inside its second item, the third item after it. */
+/* A reply with a numbered list whose second item holds a list of its own, followed by a third item, whose words
+   (LIST_LAST) the step waits for. */
 const LIST_LAST = 'Write the file.';
 const LIST_REPLY = `Steps:\n\n1. Read the rows.\n2. Join each row with commas.\n   - Quote fields that hold a comma.\n   - Leave numbers as they are.\n3. ${LIST_LAST}`;
 const TABLE_REPLY = 'Totals by month:\nJanuary is up, February is down.\n\n| Month | Total |\n| --- | --- |\n| January | 12 |\n| February | 9 |';
@@ -470,15 +471,15 @@ async function chatStep(t) {
     check(md === MD_COPY,
       "Copy as Markdown copies the conversation in Codex's own form: the title's # escaped, the message quoted, the work before the answer in a fold of its messages, the command without its shell in a fold of its own, one line break at the end", { got: md, want: MD_COPY });
 
-    /* A numbered list with a list inside an item: the item after the inner list starts as far under its last line as
-       the items of either list are apart, with no room under the inner list that the others have not. */
+    /* A numbered list with a list inside an item: the item after the inner list is as far below that list's last line
+       as any two items are apart. */
     const listTurn = [{ user: 'List the steps', said: [LIST_REPLY] }];
     if (check(!!(await draw(t, chat, viewOf(listTurn, 'Steps'), LIST_LAST)), 'the page draws the reply with a list inside a list', null)) {
       const rows = await chat.evaluate(() => {
         const r = [...document.querySelectorAll('#log .msg.reply')].pop();
         const ol = r && r.querySelector('.md > ol');
         if (!ol) return null;
-        /* Each item's first line, the outer list's and the inner one's in the order they are drawn. */
+        /* The first line of every item of both lists, in the order drawn. */
         return [...ol.querySelectorAll('li')].map((li) => {
           const text = [...li.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
           const range = document.createRange();
@@ -490,7 +491,7 @@ async function chatStep(t) {
       const steps = rows && rows.every((x) => x.top !== null) ? rows.slice(1).map((x, k) => Math.round((x.top - rows[k].top) * 10) / 10) : [];
       check(!!rows && rows.length === 5 && rows.map((x) => x.words).join('|') === `Read the rows.|Join each row with commas.|Quote fields that hold a comma.|Leave numbers as they are.|${LIST_LAST}`
         && steps.length === 4 && Math.max(...steps) - Math.min(...steps) <= 2,
-      "a reply's numbered list keeps its items evenly apart: the item after the list inside the one before it is no farther from it than the others are from each other", { rows, steps });
+      "a reply's numbered list keeps its items evenly apart, also after the list inside its second item", { rows, steps });
     }
 
     // 976 and 977. A reply's line break and table; the Copy under it.

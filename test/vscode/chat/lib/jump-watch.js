@@ -299,8 +299,8 @@ function frames() {
   return st && st.on ? st.frame : -1;
 }
 /* Stops the watch and returns its record: { frames: [ms of each frame], moves: [{ f, k, v }], changes: [{ f, kinds,
-   status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), lasts: [{ f, name }] (the row
-   log.lastGap is read from, from frame f on), t0, px }. */
+   status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), lasts: [{ f, name }] (from
+   frame f on, the row log.lastGap is read from), t0, px }. */
 function stop() {
   const st = window.__jw;
   if (!st) return null;
@@ -334,7 +334,7 @@ function begin(f, name = 'tower', first = 'start') {
   return f.evaluate(watch, { layout: LAYOUTS[name], mark: first });
 }
 
-/* The least move of a part that the screen can show in watch `got`: one screen pixel in the page's pixels (`px`, which
+/* The smallest move of a part that the screen can show in watch `got`: one screen pixel in the page's pixels (`px`, which
    is 1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
    page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a part that
    rounds to the screen pixel above or below moves by more than EPS page pixels. */
@@ -535,11 +535,11 @@ function shapes(got, names = null, { eps = EPS } = {}) {
 const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d.frames === 1 ? '' : 's'} from ${d.at}ms while "${d.mark}", ${d.settled} once laid out`;
 
 /*
- * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: from `before` frames before
- * its move to `after` frames after it came back or turned, at most `max` lines. Each line has the frame's time from the
+ * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: starting `before` frames
+ * ahead of its move and ending `after` frames after it came back or turned, at most `max` lines. Each line has the frame's time from the
  * watch's start and its number, what the step was doing, the kinds of change heard on it, every part among `only`
- * (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and the row
- * log.lastGap was read from where that changed.
+ * (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and, where it
+ * changed, the row log.lastGap was read from.
  */
 function trace(got, j, { only = null, before = 3, after = 3, max = 80 } = {}) {
   if (!got || !j || !Number.isFinite(j.f)) return [];

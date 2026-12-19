@@ -13,7 +13,7 @@
  *                            buttons, another fill under the pointer and the round × in the icon's place; Goal one
  *                            button, Clear goal, with no separate × beside it, and at 262px only its icon, centred;
  *                            IDE context at 541px only its icon, centred in a 28px button, the row kept to one line
- *                            (its words are the first to go where the row has no room for every part's words), and
+ *                            (it is the first part to lose its words when the row has no room for all of them), and
  *                            its words at 786px, where every word fits
  *   the send button          with nothing to send, the green at 18% under a dimmed green mark, as the other pages'
  *   the / button             its hover "Show command menu (/)", the Claude Code panel's
@@ -40,8 +40,8 @@ function plain(b) {
     && b.cell.right <= b.wordsAt.left + 0.5 && Math.abs(b.cell.mid - b.wordsAt.mid) <= d && (b.level === null || b.level <= d);
 }
 
-/* The lines the row's shown parts are on: the ids (or classes) of the parts on each, top to bottom. A part starts a
-   new line where its middle is more than 6px below the middle of the line before it. */
+/* The row's shown parts by line, top to bottom: the ids (or classes) of the parts on each line. A part starts a new
+   line where its middle is more than 6px below the middle of the line before it. */
 function rowLines() {
   const row = document.getElementById('tools');
   if (!row) return null;
@@ -133,7 +133,7 @@ async function run(t) {
   /* IDE context, where the stand-in has it on. On a page 541 pixels wide the row has no room on one line for every
      part's words, and IDE context's are the first to go, so that the row stays on one line and the message box keeps
      its height (codex-chrome.js rowLayout; codex-panel-idewidth.test.js works out the same row): its icon alone, in
-     the middle of its 28px button. On a page 786 pixels wide every word fits, and its words show beside its icon. */
+     the middle of its 28px button. */
   const shown = await until(() => chat.evaluate(readButton, '#ideCtx'), 5000);
   if (check(!!shown, 'IDE context shows in the row while it is on', shown)) {
     const bare = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && !b.words ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
@@ -146,13 +146,13 @@ async function run(t) {
     await width(786);
     const ide = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && b.words ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
     check(plain(ide) && ide.words === 'IDE context',
-      'on a page 786 pixels wide, with room for every word, IDE context\'s icon and its whole words are inside the button, the words after the icon and level with it, and the button is level with the row\'s other buttons', { ...ide, lines: await chat.evaluate(rowLines) });
+      'on a page 786 pixels wide, with room for every word, IDE context\'s icon and then its whole words sit inside the button, level with each other, and the button is level with the row\'s other buttons', { ...ide, lines: await chat.evaluate(rowLines) });
     check(!!ide && ICONS.against(ide.icon, 'ideContext').same && ide.ownShown === 'visible' && ide.xShown === 'hidden',
       'IDE context\'s icon is Codex\'s pointer with the rays of a click, and the round × is hidden', ide && { ...ide, icon: ICONS.against(ide.icon, 'ideContext') });
     await chat.hover('#ideCtx', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && b.xShown === 'visible' ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
     check(!!hot && !!ide && hot.ownShown === 'hidden' && hot.xShown === 'visible' && hot.background !== ide.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background) && Math.abs(hot.width - ide.width) < 0.5,
-      'under the pointer IDE context shows the round × in its icon\'s place and a visible fill other than its fill at rest, at the same width', { rest: ide && ide.background, hot });
+      'under the pointer IDE context shows the round × in its icon\'s place and a visible fill that differs from its fill at rest, and keeps its width', { rest: ide && ide.background, hot });
     await shot('cxtb-ide-hover', { part: EDITOR, expect: 'A Codex conversation 786 pixels wide, the pointer on IDE context in the row under the message box: the button has a faint round fill and a round × in place of its icon, then the words "IDE context".' });
     await off();
     await width(541);

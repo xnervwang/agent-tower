@@ -12,22 +12,23 @@
  *                     once, so that Enter allows it; so does the next, coming once the page has put the focus back in
  *                     the empty message box after that answer, and Enter allows it too; with the keyboard in another
  *                     field (the Find in session bar) it stays there; one that comes in while the user types in the
- *                     message box takes the keyboard on its Allow once too, as Codex's own page has it, and the box's
- *                     place, the box and its row of buttons out of the page while it waits with the words and the
- *                     caret kept, and Enter allows it, the box back with them. On the stand-in app-server's "four"
- *                     (test/fake-codex/approvals.js), whose reply says how each of its four commands was answered, and
- *                     which asks for each after the first only once the step
- *                     lets it (CC.letAsk), so that each comes after what the step checks before it. Then, in a
- *                     conversation of its own, the first approval of the stand-in's "three", typed in the message box and
- *                     sent with Enter, nothing typed since, takes the focus on Allow once too, and Enter allows it
+ *                     message box puts the keyboard on its Allow once too, as on Codex's own page, and takes the
+ *                     box's place: the box and its row of buttons leave the page while it waits, keeping the words
+ *                     and the caret, and Enter allows it and brings the box back with them. On the stand-in
+ *                     app-server's "four" (test/fake-codex/approvals.js), whose reply says how each of its four
+ *                     commands was answered, and which asks for each command after the first only when the step
+ *                     lets it (CC.letAsk), so that each request comes after the step's checks of the one before.
+ *                     Then, in a conversation of its own, the first approval of the stand-in's "three", typed in the
+ *                     message box and sent with Enter, nothing typed since, takes the focus on Allow once too, and
+ *                     Enter allows it
  *   the suggestion    Codex's suggestion of Approve for me, which comes in the message box's place after the third
  *                     request allowed by hand in Codex's default mode, which the stand-in reports for the conversation
  *                     of "four", takes the focus onto Approve for me as an approval does, but not from
  *                     the Find in session bar's field, where Enter would choose it; waited for before the fourth request
- *                     is let come. Esc then closes the bar and puts the keyboard on Approve for me, in the hidden
- *                     message box's place, and Keep manual approvals puts the box back. A Keep
- *                     manual approvals a step before left kept for every conversation is put off for the step's turns
- *                     and back once it ends
+ *                     is released. Esc then closes the bar and puts the keyboard on Approve for me, in the hidden
+ *                     message box's place, and Keep manual approvals puts the box back. If an earlier step left Keep
+ *                     manual approvals on for every conversation, the step turns it off for its turns and back on when
+ *                     it ends
  *   the scrollbar     scrolled to the end of a long conversation, the log's scrollbar thumb ends over the bottom bar,
  *                     with nothing of it beside the message box, read from the window's pixels
  *   the side bar      the header's title, cut to fit, ends in an ellipsis; the side bar is left shown or closed as the
@@ -135,7 +136,7 @@ async function leave(t, id, frame) {
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   await CC.standIn(t, { mode: 'auto' });
-  /* With Keep manual approvals kept (src/host/codex-composer.js NUDGE_OFF_KEY) no suggestion of Approve for me comes. */
+  /* While Keep manual approvals is on (src/host/codex-composer.js NUDGE_OFF_KEY), Codex does not suggest Approve for me. */
   const manualWas = await ext('return api.test.keepManualApprovals();').catch(() => null);
   try {
     if (manualWas === true) await ext('return api.test.keepManualApprovals(false);').catch(() => null);
@@ -150,7 +151,7 @@ async function run(t) {
     const one = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 1' ? r : null)), 30000) || await chat.evaluate(readPage);
     if (!check(one.open.join() === 'echo 1', 'the message starts a turn whose first request, to run echo 1, waits with its answers', one)) return;
     check(!one.boxShown && !one.toolsShown && one.placeholder === FOLLOW_UP,
-      `the request takes the message box's place, the box and its row of buttons out of the page, the box still set to say "${FOLLOW_UP}"`, one);
+      `the request takes the message box's place: the box and its row of buttons leave the page, and the box still says "${FOLLOW_UP}"`, one);
     const onOne = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 1' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
     check(onOne.has && onOne.focus.card === 'echo 1' && onOne.focus.text === 'Allow once' && !onOne.focus.box,
       'with the keyboard on the log, the request takes the focus on its first answer, Allow once', onOne);
@@ -165,7 +166,7 @@ async function run(t) {
     const back = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(back), 'Enter on Allow once answers the request, and with none left waiting the page puts the focus back in the empty message box', back)) return;
     check(back.boxShown && back.toolsShown && back.working && back.placeholder === FOLLOW_UP,
-      `the box is back with its row of buttons, and while the turn works it says "${FOLLOW_UP}", not Queue another message…, its send button a stop button`, back);
+      `the box is back with its row of buttons, and while the turn works it says "${FOLLOW_UP}", not Queue another message…, and its send button is a stop button`, back);
     await CTR.pointerAway(chat);
     await shot('cx-frame-box-working', { features: ['codex-box-placeholder'], part: EDITOR,
       expect: `A Codex conversation with the message "four" while its turn works, the request to run echo 1 answered and no request card waiting. At the foot of the page Work locally and under it the empty message box with the keyboard's caret, saying "${FOLLOW_UP}", its row of buttons under it with a stop button in place of the send button.` });
@@ -178,8 +179,8 @@ async function run(t) {
     await page.keyboard.press('Enter');
     const again = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(again), 'Enter allows that one too, and the page puts the focus back in the empty message box again', again)) return;
-    /* With the keyboard in the Find in session bar, the next request leaves it there, and it is pressed from the page's
-       script, which leaves the keyboard where it is. */
+    /* With the keyboard in the Find in session bar, the next request leaves it there; the step presses that request's
+       answer from the page's script, which does not move the keyboard. */
     await page.keyboard.press(FIND_KEY);
     const finding = await until(() => chat.evaluate(readPage).then((r) => (r.focus.find ? r : null)), 5000) || await chat.evaluate(readPage);
     check(finding.focus.find, `${FIND_KEY} opens the page's Find in session bar with the keyboard in its field`, finding);
@@ -188,11 +189,11 @@ async function run(t) {
     await chat.evaluate(frames, ASK_FRAMES);
     const kept = await chat.evaluate(readPage);
     check(three.open.join() === 'echo 3' && kept.focus.find && !kept.focus.answer,
-      'the request to run echo 3 comes while the keyboard is in the Find in session bar, and leaves it in its field', kept);
+      'the request to run echo 3 comes while the keyboard is in the Find in session bar\'s field, and the keyboard stays there', kept);
     await chat.evaluate(pressFirst, 'echo 3');
     /* That is the third request allowed by hand, after which Codex's suggestion of Approve for me comes in the message
-       box's place (src/engines/codex/approvals.js NUDGE_AFTER). It is waited for, and the task in which it takes the
-       focus once drawn: the keyboard stays in the field, where the Enter that ends a search would otherwise choose
+       box's place (src/engines/codex/approvals.js NUDGE_AFTER). The step waits for it and for the task in which it would
+       take the focus once drawn: the keyboard stays in the field, where the Enter that ends a search would otherwise choose
        Approve for me. */
     const suggested = await until(() => chat.evaluate(readPage).then((r) => (r.suggest ? r : null)), 15000);
     await chat.evaluate(afterTask);
@@ -201,7 +202,7 @@ async function run(t) {
       'Codex\'s suggestion of Approve for me comes after the third request allowed, while the keyboard is in the Find in session bar, and leaves it in its field', stayed);
     /* Esc in the field closes the bar, which gives the keyboard back to the message box it came from; the suggestion's
        card hides the box, so the keyboard goes to the card's Approve for me, which takes the box's place, rather than
-       to nothing. Keep manual approvals then puts the box back, with the keyboard in it. */
+       to nothing. */
     await page.keyboard.press('Escape');
     const closed = await until(() => chat.evaluate(readPage).then((r) => (!r.focus.find ? r : null)), 5000) || await chat.evaluate(readPage);
     check(closed.suggest && closed.has && /^Approve for me/.test(closed.focus.text),
@@ -209,27 +210,26 @@ async function run(t) {
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#dock .cx-nudge-card button')].find((x) => /Keep manual approvals/.test(x.textContent)); if (b) b.click(); return !!b; });
     const boxBack = await until(() => chat.evaluate(readPage).then((r) => (!r.suggest && r.focus.box ? r : null)), 5000) || await chat.evaluate(readPage);
     check(!boxBack.suggest && boxBack.focus.box, 'Keep manual approvals puts the message box back with the keyboard in it', boxBack);
-    /* With the user typing in the box, the next request takes the keyboard on its Allow once and the box's place as
-       Codex's own page has it (lib/cx-approval-typed.js reads that page): the box and its row of buttons are out of the
-       page while it waits, the words and the caret kept in the box; Enter allows it, the box is back with them, and the
-       words go once Enter is pressed in the box. */
+    /* With the user typing in the box, the next request puts the keyboard on its Allow once and takes the box's place,
+       as on Codex's own page (lib/cx-approval-typed.js reads that page): the box and its row of buttons leave the page
+       while it waits, and the words and the caret stay in the box; Enter allows it and brings the box back with them,
+       and the words go once Enter is pressed in the box. */
     await page.keyboard.type(TYPED);
     const typing = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && r.value === TYPED ? r : null)), 5000) || await chat.evaluate(readPage);
     check(typing.focus.box && typing.value === TYPED && !typing.open.length && typing.boxShown && typing.toolsShown, 'the user types in the message box before the next request comes', typing);
     CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 4' && r.focus.answer ? r : null)), 15000) || await chat.evaluate(readPage);
     check(four.has && four.focus.card === 'echo 4' && four.focus.text === 'Allow once' && four.value === TYPED,
-      'the request to run echo 4 comes while the user types in the message box and takes the keyboard on its Allow once, as on Codex\'s own page, the words staying in the box', four);
+      'the request to run echo 4 comes while the user types in the message box and puts the keyboard on its Allow once, as on Codex\'s own page, the words staying in the box', four);
     check(!four.boxShown && !four.toolsShown && four.caret[0] === TYPED.length && four.caret[1] === TYPED.length,
-      'and takes the box\'s place while it waits, as on Codex\'s own page: the box and its row of buttons out of the page, the caret kept at the end of the words', four);
+      'and takes the box\'s place while it waits, as on Codex\'s own page: the box and its row of buttons leave the page, and the caret stays at the end of the words', four);
     await page.keyboard.press('Enter');
     const reply = await until(() => chat.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
     check(reply === 'The commands were accept, accept, accept, accept.',
       'Codex was told Allow once for each of the four: the first two and the last by Enter on the answer that had the focus, the third pressed on its card', reply);
     const inBox = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && !r.open.length ? r : null)), 15000) || await chat.evaluate(readPage);
     check(inBox.focus.box && inBox.value === TYPED && inBox.boxShown && inBox.toolsShown && inBox.caret[0] === TYPED.length,
-      'with no request left waiting the message box is back with its row of buttons and the keyboard in it, still holding the words typed, the caret at their end', inBox);
-    /* The words typed reach Codex as a message of their own once Enter sends them. */
+      'with no request left waiting, the message box and its row of buttons are back, with the keyboard in the box, the typed words still there and the caret at their end', inBox);
     await page.keyboard.press('Enter');
     const words = await until(() => CC.requests().find((r) => JSON.stringify(r.params || {}).includes(TYPED)) || null, 15000);
     check(!!words && ['turn/start', 'turn/steer', 'thread/queue/add'].includes(words.method), 'Enter then sends the words typed to Codex as a message',
@@ -249,10 +249,10 @@ async function run(t) {
       'the message "three", typed in the message box and sent with Enter, starts a turn whose first request, to run echo 1, waits', first)) {
       const onFirst = await until(() => typedIn.evaluate(readPage).then((r) => (r.focus.card === 'echo 1' && r.focus.answer ? r : null)), 5000) || await typedIn.evaluate(readPage);
       check(onFirst.has && onFirst.focus.card === 'echo 1' && onFirst.focus.text === 'Allow once' && !onFirst.focus.box && onFirst.value === '',
-        'from the empty message box the message went from, nothing typed since, the request takes the focus on its Allow once', onFirst);
+        'with the message sent from the box and nothing typed since, the request takes the focus on its Allow once', onFirst);
       await page.keyboard.press('Enter');
       const next = await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await typedIn.evaluate(readPage);
-      check(next.open.join() === 'echo 2', 'Enter on it allows that request, and the next one, to run echo 2, comes', next);
+      check(next.open.join() === 'echo 2', 'Enter on it allows that request, and then the request to run echo 2 comes', next);
       for (const cmd of ['echo 2', 'echo 3']) {
         await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === cmd ? true : null)), 15000);
         await typedIn.evaluate(pressFirst, cmd);
