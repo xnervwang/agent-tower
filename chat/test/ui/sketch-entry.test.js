@@ -145,9 +145,9 @@ test('a sketch the page has no room for is refused with the page\'s words, and t
   assert.deepEqual(room.attach({ blob: new Blob(['x'], { type: 'image/png' }) }, null), { attached: true });
   assert.deepEqual(got.map((f) => [f.name, f.type]), [['Sketch.png', 'image/png'], ['Sketch.png', 'image/png']]);
   /* The page answers from addImageFile: what it left out, said as for a file left out, or true once it took the file. */
-  assert.match(PAGE, /function sketchImage\(file\) \{\n\s*const refused = \[\];\n\s*addImageFile\(file, refused\);\n\s*if \(!refused\.length\) return true;\n\s*showLeftOut\(refused\.join\(' '\)\);\n\s*return \{ refused: refused\.join\(' '\) \};/);
-  assert.match(PAGE, /addImage: \(f\) => sketchImage\(f\)/);
-  assert.match(PAGE, /if \(images\.length \+ imagesReading >= MAX_IMAGES\) \{ say\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/);
+  assert.match(PAGE, /function sketchImage\(file, opts\) \{\n\s*const refused = \[\];\n\s*addImageFile\(file, refused, opts\);\n\s*if \(!refused\.length\) return true;\n\s*showLeftOut\(refused\.join\(' '\)\);\n\s*return \{ refused: refused\.join\(' '\) \};/);
+  assert.match(PAGE, /addImage: \(f, o\) => sketchImage\(f, o\)/);
+  assert.match(PAGE, /if \(!swap && images\.length \+ imagesReading >= MAX_IMAGES\) \{ say\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/);
 });
 
 test('the editor that cannot load says Codex\'s words, and is asked for again the next time', async () => {

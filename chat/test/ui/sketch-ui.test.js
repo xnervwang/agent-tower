@@ -111,7 +111,7 @@ test('the box closes only once the page took the sketch; refused, it stays open 
   assert.equal(U.refusalOf({ attached: true }), '');
   assert.equal(U.refusalOf(undefined), '');
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-ui.js'), 'utf8');
-  assert.match(ui, /const refused = refusalOf\(attach\([^\n]*\)\);\n\s*if \(refused\) \{ say\(refused\); paint\(\); return; \}\n\s*finish\(\);/);
+  assert.match(ui, /const refused = refusalOf\(attach\([\s\S]*?\} \}\)\);\n\s*if \(refused\) \{ say\(refused\); paint\(\); return; \}\n\s*finish\(\);/);
 });
 
 test('the drawer is dragged by itself, its edge above and below the canvas, not by what it holds', () => {

@@ -141,13 +141,34 @@ test('the eraser cuts one line at a time, the page\'s turn given back between th
   e.setTool('eraser');
   line(e, [[150, 10], [150, 200]], 3);
   assert.equal(e.getSnapshot().erasing, true);
-  assert.equal(e.getSnapshot().canUndo, false);
-  assert.equal(e.undo(), false);
+  assert.deepEqual([e.getSnapshot().canUndo, e.getSnapshot().canRedo], [true, false], 'the path being cut can be undone');
   while (waiting.length) waiting.shift()();
   assert.equal(e.getSnapshot().erasing, false);
   assert.deepEqual(kinds(e), ['ink', 'ink', 'ink', 'ink']);
   e.undo();
   assert.deepEqual(kinds(e), ['stroke', 'stroke'], 'one step for the whole path');
+});
+
+test('Undo while the eraser\'s path is still being cut undoes it as it lands, and Redo puts it back, as Codex\'s does', () => {
+  const waiting = [];
+  const e = Ed.create({ color: '#000000', wait: (fn) => waiting.push(fn) });
+  line(e, [[20, 50], [300, 50]]);
+  line(e, [[20, 150], [300, 150]]);
+  e.setTool('eraser');
+  line(e, [[150, 10], [150, 200]], 3);
+  assert.equal(e.undo(), true);
+  assert.deepEqual([e.getSnapshot().erasingUndone, e.getSnapshot().canUndo, e.getSnapshot().canRedo], [true, false, true]);
+  assert.equal(e.undo(), false, 'once');
+  while (waiting.length) waiting.shift()();
+  assert.deepEqual(kinds(e), ['stroke', 'stroke'], 'the drawing as it was');
+  assert.deepEqual([e.getSnapshot().canUndo, e.getSnapshot().canRedo], [true, true]);
+  e.redo();
+  assert.deepEqual(kinds(e), ['ink', 'ink', 'ink', 'ink'], 'Redo cuts the lines');
+  line(e, [[150, 10], [150, 200]], 4);
+  e.undo();
+  e.redo();
+  while (waiting.length) waiting.shift()();
+  assert.equal(e.getSnapshot().canRedo, false, 'Undo then Redo while it is cut: it lands as a step');
 });
 
 test('an outline is the band a line is drawn as; an ink keeps its polygons', () => {

@@ -356,15 +356,22 @@
       if (g && g.tool === 'pen') drawLine(octx, g.points, g.style);
       if (g && g.shape) drawObject(octx, g.shape, { text: L });
       if (g && g.tool === 'eraser') {
-        /* The drawing as it was when the eraser went down, with the path cut out of it and the words, which it does not
-           erase, over it again. */
-        if (!erasedBase) { erasedBase = page.createElement('canvas'); erasedBase.width = base.width; erasedBase.height = base.height; erasedBase.getContext('2d').drawImage(base, 0, 0); }
+        /* The drawing but its words as it was when the eraser went down, with the path cut out of it, and over it the
+           words the path has not gone over: those it has go whole, as they will once it is lifted. */
+        if (!erasedBase) {
+          erasedBase = page.createElement('canvas');
+          erasedBase.width = base.width;
+          erasedBase.height = base.height;
+          const ectx = erasedBase.getContext('2d');
+          ectx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawAll(ectx, { objects: s.document.objects.filter((o) => o.kind !== 'text') }, { text: L });
+        }
         bctx.setTransform(1, 0, 0, 1, 0, 0);
         bctx.clearRect(0, 0, base.width, base.height);
         bctx.drawImage(erasedBase, 0, 0);
         bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         cutOut(bctx, g.points, g.style.width);
-        for (const o of s.document.objects) if (o.kind === 'text') drawObject(bctx, o, { text: L });
+        for (const o of s.document.objects) if (o.kind === 'text' && !T.erasedBy(o, g.points, g.style.width, L)) drawObject(bctx, o, { text: L });
       }
       if (g && g.guides.length) drawGuides(octx, g.guides, scale);
       /* The box of the words being typed, and the object picked, marked as Codex's Sketch marks them; an object being
@@ -421,17 +428,21 @@
     let lastSkip = null;
     let wasErasing = false;
     let hadPreview = false;
+    let wasUndone = false;
     const off = editor.subscribe(() => {
       const s = editor.getSnapshot();
       const erasingNow = !!(s.gesture && s.gesture.tool === 'eraser') || s.erasing;
       const preview = !!(s.gesture && s.gesture.preview);
-      if (s.document !== lastDoc || skipOf(s) !== lastSkip || (wasErasing && !erasingNow) || (hadPreview && !preview)) {
+      /* An eraser's path undone while it is being cut leaves the drawing as it was. */
+      if (s.erasingUndone && !wasUndone) { erasedBase = null; baseDue = false; paintBase(); }
+      else if (s.document !== lastDoc || skipOf(s) !== lastSkip || (wasErasing && !erasingNow) || (hadPreview && !preview)) {
         lastDoc = s.document;
         lastSkip = skipOf(s);
         if (!erasingNow || !s.erasing) { erasedBase = null; baseDue = false; paintBase(); }
       } else if (preview) baseDue = true;
       hadPreview = preview;
       wasErasing = erasingNow;
+      wasUndone = !!s.erasingUndone;
       base.style.cursor = cursorOf(s);
       syncText(s);
       soon();

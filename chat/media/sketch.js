@@ -20,14 +20,20 @@
  * Attaching flies the picture from where it is on the canvas into its card under the message box, along a low arc in
  * 400 ms, the card hidden until it lands, as Codex's does; not where the system asks for reduced motion.
  *
+ * A sketch's card opens the editor again, as Codex's does, not the page's image viewer: the page keeps what the editor
+ * holds with the picture (its `sketch`, media/sketch-ui.js), and reopen(item) opens it as it was left while the page
+ * takes a sketch; a new drawing attached then takes the old picture's place in the same card. Where the page does not
+ * take one now, the card opens the viewer as another image's does.
+ *
  * ON is the one switch: false leaves every row out, as a build that ships before the editor is done would.
  *
  * chat.js makes it with create({ offered, addImage, attachments, showNote, focusBack, holdDialog }): `offered()` says
- * whether the page takes a sketch now, `addImage(file)` attaches one (chat.js addImageFile) and gives true, or
- * { refused } with the page's words for why it could not (the message has no room for another image), when the editor
- * stays open with the drawing, as Codex's stays open when a sketch cannot be saved; `attachments()` is the row
- * of cards the picture lands in, `focusBack()` gives the message box the focus again and `holdDialog` is a Codex page's
- * way of holding a dialog's keys (codex-chrome.js).
+ * whether the page takes a sketch now, `addImage(file, { replace, sketch, added })` attaches one (chat.js
+ * addImageFile), in place of image `replace` when it is a sketch opened again, keeping `sketch` with it and calling
+ * `added()` once it is in, and gives true, or { refused } with the page's words for why it could not (the message has
+ * no room for another image), when the editor stays open with the drawing, as Codex's stays open when a sketch cannot
+ * be saved; `attachments()` is the row of cards the picture lands in, `focusBack()` gives the message box the focus
+ * again and `holdDialog` is a Codex page's way of holding a dialog's keys (codex-chrome.js).
  */
 (function (root, factory) {
   const api = factory(root);
@@ -164,11 +170,12 @@
     let box = null;
     let opening = false;
     const isOffered = () => !!deps && typeof deps.offered === 'function' && deps.offered() === true;
-    /* The picture attached: given to the page as Sketch.png, and flown into its card. { attached: true }, or { refused }
-       when the page could not take it, which nothing flies for. */
-    function attach(made, from) {
+    /* The picture attached: given to the page as Sketch.png, in place of image `replace` when one is named, with what
+       the editor keeps (`sketch`) and `added` to call once it is in, and flown into its card. { attached: true }, or
+       { refused } when the page could not take it, which nothing flies for. */
+    function attach(made, from, { replace = null, sketch = null, added = null } = {}) {
       const file = new File([made.blob], WORDS.file, { type: 'image/png' });
-      const got = deps.addImage(file);
+      const got = deps.addImage(file, { replace, sketch, added });
       if (got && typeof got === 'object' && typeof got.refused === 'string' && got.refused) return { refused: got.refused };
       if (from && typeof FileReader === 'function') {
         const reader = new FileReader();
@@ -177,21 +184,27 @@
       }
       return { attached: true };
     }
-    function open() {
+    /* The editor, for a new drawing, or for the sketch `item` attached before (an image of the page's that keeps its
+       `sketch`), whose new picture goes in its place. */
+    function open(item = null) {
       if (box || opening || !isOffered()) return false;
+      const again = item && item.sketch ? item : null;
       opening = true;
       load().then((ui) => {
         opening = false;
         if (box || !isOffered()) return;
         box = ui.open({ page: doc, win, offered: isOffered, holdDialog: deps.holdDialog || null, mac: /Mac/.test(win.navigator ? win.navigator.platform || '' : ''),
-          attach, closed: () => { box = null; if (typeof deps.focusBack === 'function') deps.focusBack(); } });
+          again: again ? again.sketch : null, attach: (made, from, kept = {}) => attach(made, from, { ...kept, replace: again ? again.id : null }),
+          closed: () => { box = null; if (typeof deps.focusBack === 'function') deps.focusBack(); } });
       }, () => {
         opening = false;
         if (typeof deps.showNote === 'function') deps.showNote(WORDS.failed);
       });
       return true;
     }
-    return { open, attach, isOpen: () => !!box || opening };
+    /* A sketch's card picked: true when its editor opens (the page takes a sketch now), else false, for the viewer. */
+    const reopen = (item) => !!item && !!item.sketch && open(item);
+    return { open: () => open(), reopen, attach, isOpen: () => !!box || opening };
   }
 
   return { ON, WORDS, ALIASES, MARK_URL, FLIGHT_MS, offered, matches, addRow, atRow, plusRow, command, mark, create };

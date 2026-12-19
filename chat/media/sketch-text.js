@@ -30,6 +30,7 @@
  *   newBox(point, surface, size, scale)   the box a click at `point` makes
  *   place(draft, L)                       a text's box made wide enough, as high as its lines, inside the canvas
  *   fit({ candidate, current, … }, L)     as much of `candidate` as fits
+ *   erasedBy(o, points, width, L)         whether an eraser's path goes over words' letters, which takes them away
  *   overlay({ page, host, … })            the field over the canvas
  */
 (function (root, factory) {
@@ -354,17 +355,52 @@
     }
     return best;
   }
+  /* The boxes of text `o`'s lines, each as far as its words reach. */
+  function wordBoxes(o, L = rough()) {
+    if (!o || o.kind !== 'text' || !o.text) return [];
+    const b = box0(o.bounds), size = sizeOf(o.style.size), k = size / BASE, lh = lineHeight(BASE) * k;
+    const out = [];
+    L.lines(o.text, b.width, size).forEach((line, i) => {
+      const w = line.length ? L.measure(line) * k : 0;
+      if (w > 0) out.push({ x: b.x + PADDING, y: b.y + PADDING + i * lh, width: w, height: lh });
+    });
+    return out;
+  }
   /* Whether `p` is near text `o`'s letters, within `tol`: on one of its lines as far as its words reach, not anywhere in
      its box, as Codex's Sketch picks words. */
   function onWords(o, p, tol = 0, L = rough()) {
-    if (!o || o.kind !== 'text' || !o.text) return false;
-    const b = box0(o.bounds), size = sizeOf(o.style.size), k = size / BASE, lh = lineHeight(BASE) * k, t = Math.max(tol, 0);
-    return L.lines(o.text, b.width, size).some((line, i) => {
-      const w = line.length ? L.measure(line) * k : 0;
-      if (!(w > 0)) return false;
-      const x = b.x + PADDING, y = b.y + PADDING + i * lh;
-      return p.x >= x - t && p.x <= x + w + t && p.y >= y - t && p.y <= y + lh + t;
-    });
+    const t = Math.max(tol, 0);
+    return wordBoxes(o, L).some((r) => p.x >= r.x - t && p.x <= r.x + r.width + t && p.y >= r.y - t && p.y <= r.y + r.height + t);
+  }
+  /* How far `p` is from box `r`, 0 inside it. */
+  const toBox = (p, r) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height));
+  /* Whether the segments from `a` to `b` and from `c` to `d` cross or touch. */
+  function cross(a, b, c, d) {
+    const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+    const s1 = side(a, b, c), s2 = side(a, b, d), s3 = side(c, d, a), s4 = side(c, d, b);
+    return s1 !== s2 && s3 !== s4;
+  }
+  /* How far the segment from `a` to `b` is from box `r`, 0 where it goes into it. */
+  function segmentToBox(a, b, r) {
+    if (toBox(a, r) === 0 || toBox(b, r) === 0) return 0;
+    const c = [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }];
+    for (let i = 0; i < 4; i++) if (cross(a, b, c[i], c[(i + 1) % 4])) return 0;
+    return Math.min(toBox(a, r), toBox(b, r), ...c.map((q) => D.toSegment(q, a, b)));
+  }
+  /* Whether an eraser's path, `points` (pieces split where breakBefore starts one) `width` wide, goes over text `o`'s
+     letters: within half its width of one of its lines as far as its words reach, as Codex's eraser takes words away
+     whole where it meets their letters. */
+  function erasedBy(o, points, width, L = rough()) {
+    const boxes = wordBoxes(o, L);
+    if (!boxes.length || !Array.isArray(points) || !points.length) return false;
+    const r = Math.max(Number(width) || 0, 0) / 2;
+    for (const piece of D.pieces(points)) {
+      for (let i = 0; i < piece.length; i++) {
+        const a = piece[Math.max(0, i - 1)], b = piece[i];
+        if (boxes.some((box) => segmentToBox(a, b, box) <= r)) return true;
+      }
+    }
+    return false;
   }
 
 
@@ -461,5 +497,5 @@
   }
 
   return { SIZE, PADDING, LINE, BASE, FIRST_WIDTH, lineHeight, graphemes, roughWidth, wrapParagraph, layouter, rough, lines, boxHeight, newBox, place, fits, fit,
-    normalize, keepOn, wordsHandle, resizeWords, resizeOn, onWords, overlay };
+    normalize, keepOn, wordsHandle, resizeWords, resizeOn, wordBoxes, onWords, erasedBy, overlay };
 }));

@@ -12,7 +12,8 @@
  * one line at a time. A colour picked draws in that colour, a custom one too (its input set, as the system's colour
  * picker would), and the first colour is white in a dark theme and black in a light one. The width slider takes the
  * arrow keys and names the pen's width or the eraser's size; the eraser cuts a line where it crosses it, leaving its
- * two ends. Esc while a line is being drawn drops the line and leaves the editor open. With the editor open, Ctrl+J,
+ * two ends. Esc while a line is being drawn drops the line and leaves the editor open, and so does Ctrl+Z (Cmd+Z),
+ * which undoes nothing more then, as Codex's does. With the editor open, Ctrl+J,
  * Alt+Enter and Ctrl+Enter (Cmd+Enter on a Mac) leave the message box's words as they were and send nothing. × over a
  * drawing asks "Discard changes?": Keep editing goes back to it, Discard changes closes it.
  *
@@ -21,8 +22,9 @@
  * closes it, not the editor, the focus back on Shapes. The slider is the stroke width for a shape (2–48), the text size
  * for the text tool (8–128). The text tool's click opens a field there; what is typed goes on the canvas with Esc or
  * Ctrl+Enter (Cmd+Enter on a Mac); in the field Ctrl+J and Alt+Enter leave the message box alone, Ctrl+Z undoes the
- * field's own typing and not the drawing, and Ctrl+V pastes what VS Code's clipboard holds. Attach sketch while words
- * are typed attaches them: the picture in the card has them.
+ * field's own typing and not the drawing, and Ctrl+V pastes what VS Code's clipboard holds. The eraser across words takes
+ * them away whole, as Codex's does, and Ctrl+Z brings them back. Attach sketch while words are typed attaches them: the
+ * picture in the card has them.
  *
  * The select tool, as Codex's: a shape drawn picks it and the shape, marked by a dashed box and its handles; dragging
  * it moves it, dragging its corner makes it larger in the same shape; the right arrow key held moves it a pixel at each
@@ -282,6 +284,14 @@ async function run(t) {
     await page.mouse.up();
     const dropped = await settled((s) => s.open && s.inked === still);
     check(!!dropped, say('Esc while drawing drops the line and leaves the editor open'), await now());
+    /* Undo while a line is drawn calls the line off, as Codex's does, and takes nothing else away. */
+    await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.62);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(b.x + b.width * (0.3 + i * 0.03), b.y + b.height * 0.62);
+    await page.keyboard.press(`${MOD}+z`);
+    await page.mouse.up();
+    const calledOff = await settled((s) => s.open && s.inked === still);
+    check(!!calledOff, say(`${MOD}+Z while drawing calls the line off and undoes nothing more`), { still, now: (await now()).inked });
 
     /* The message box's chords do nothing to it from the editor. */
     const sentBefore = (await now()).sent;
@@ -379,7 +389,7 @@ async function run(t) {
       await chat.click('.sketch-tool[data-tool="shapes"]', { timeout: 5000 }).catch(() => {});
       await settled((s) => s.menu === true, null, 3000);
       await shot('sketch-tools-04-shapes', { features: ['sketch shapes'], part: EDITOR,
-        expect: 'Sketch\'s square editor: its tools a pill of a pen, a T, Shapes (pressed) and an eraser, and under the pill a small rounded menu of eight shape buttons in two rows of four (a line, an arrow, a rectangle, an ellipse; a triangle, a diamond, a five-pointed star, a heart), the arrow pressed; on the canvas the same eight shapes drawn in black outlines with round corners, the rectangle in the top row cut through its middle, and below them on the left a square.' });
+        expect: 'Sketch\'s square editor: its tools a pill of a rounded arrow cursor, a pen, a T, Shapes (pressed, with a blue focus ring) and an eraser, and under the pill a small rounded menu of eight shape buttons in two rows of four (a line, an arrow, a rectangle, an ellipse; a triangle, a diamond, a five-pointed star, a heart), the arrow pressed; on the canvas the same eight shapes drawn in thick outlines of the first colour (white on a dark canvas, black on a light one) with round corners, the rectangle in the top row cut through its middle, and below them on the left a square.' });
       await press(0.8, 0.8);
       await settled((s) => s.menu === false, null, 3000);
 
@@ -395,7 +405,7 @@ async function run(t) {
         const typed = await settled((s) => s.field && s.field.value === 'Sketch words', null, 3000);
         check(!!typed, say('what is typed goes into the field'), await now());
         await shot('sketch-tools-05-text', { features: ['sketch text'], part: EDITOR,
-          expect: 'Sketch\'s square editor with the T pressed in its tools: on the canvas the eight shapes and the square, and at the lower right the words "Sketch words" in black, about 24 pixels high, with a caret after them, in a box marked by a dashed blue line.' });
+          expect: 'Sketch\'s square editor with the T pressed in its tools, the rounded arrow cursor before it: on the canvas the eight shapes and the square, and at the lower right the words "Sketch words" in the first colour (white on a dark canvas, black on a light one), about 24 pixels high, in a box marked by a dashed blue line with eight small white squares edged in blue at its corners and the middles of its sides.' });
         const sentB = (await now()).sent;
         for (const k of ['Control+j', 'Alt+Enter']) await page.keyboard.press(k);
         const chords = await now();
@@ -425,6 +435,16 @@ async function run(t) {
         const byEnter = await settled((s) => !s.field && s.open, { region: [0.5, 0.82, 0.99, 0.99] }, 3000);
         check(!!byEnter && byEnter.region.n > 0 && byEnter.value === 'keep me' && byEnter.sent === sentC,
           say(`${MOD}+Enter in the field puts the words on the canvas, the message box as it was and nothing sent`), byEnter);
+        /* The eraser over the words' letters takes them away whole, as Codex's does, and Undo brings them back. */
+        await chat.click('.sketch-tool[data-tool="eraser"]', { timeout: 5000 }).catch(() => {});
+        const had = await now({ region });
+        await line(0.6, 0.64, 0.6, 0.76, 8);
+        const wiped = await settled((s) => !!s.region && s.region.n === 0, { region }, 8000);
+        check(had.region.n > 0 && !!wiped, say('the eraser across the words takes them away whole, not only where it went'), { before: had.region, after: (await now({ region })).region });
+        await chat.focus('canvas.sketch-base').catch(() => {});
+        await page.keyboard.press(`${MOD}+z`);
+        const unwiped = await settled((s) => !!s.region && s.region.n === had.region.n, { region }, 3000);
+        check(!!unwiped, say(`${MOD}+Z brings the words back`), (await now({ region })).region);
       }
 
       /* Attach sketch while words are typed: the picture in the card has them. */

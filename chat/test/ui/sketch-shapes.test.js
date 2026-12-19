@@ -146,7 +146,7 @@ test('the shapes share the pen\'s width; a width out of its range is held in it'
   assert.equal(e.getSnapshot().eraserSizePx, 4);
 });
 
-test('the eraser through each shape\'s middle leaves two pieces of it; words are not erased', () => {
+test('the eraser through each shape\'s middle leaves two pieces of it; words are not cut (they go whole, sketch-reopen.test.js)', () => {
   const area = E.eraserArea([{ x: 60, y: -10 }, { x: 60, y: 200 }], 10);
   const box = E.areaBox(area);
   for (const kind of D.SHAPES) {

@@ -12,7 +12,8 @@
  * The pen and the eraser are drawn with the pointer. A pointer that leaves the canvas while drawing stops adding to the
  * line, and where it comes back the line goes on in a new piece; points are held inside the canvas. A pen line ends as
  * one step of the history; an eraser's path is taken out of the lines and shapes it crossed once it is lifted
- * (sketch-erase.js), one at a time with the page's turn given back between them, and that is one step too.
+ * (sketch-erase.js), one at a time with the page's turn given back between them, and words whose letters it went over
+ * are taken away whole (sketch-text.js erasedBy), as Codex's eraser takes them; that is one step too.
  *
  * A shape (sketch-doc.js SHAPES) is dragged from one corner, or one end, to the other, inside the canvas with its line;
  * with Shift held as the pointer moves it is a square, a circle or a line at a multiple of 45 degrees (constrain). One
@@ -40,11 +41,14 @@
  * The pen and the shapes share a width (2–48, 12 first), the text its size (8–128, 24 first) and the eraser its size
  * (4–96, 32 first), as Codex's Sketch has them; one colour is shared by all.
  *
- * The history has every step's drawing before and after it, and what was picked and the colour before and after it,
- * given back by Undo and Redo while the select tool is picked. A step of a named group (`group`) that follows the last
- * step of the same group, with nothing undone in between, joins it, so that a run of changes made as one (a colour
- * picked in one go of the colour picker) undoes at once. Nothing is left out of the history however long it gets: a
- * step keeps only the objects it changed, the others shared with the drawing before it.
+ * The history has every step's drawing before and after it, and what was picked and the style (the colour and the
+ * width) before and after it, given back by Undo and Redo while the select tool is picked, as Codex's history gives
+ * them back. A step of a named group (`group`) that follows the last step of the same group, with nothing undone in
+ * between, joins it, so that a run of changes made as one (a colour picked in one go of the colour picker) undoes at
+ * once. Nothing is left out of the history however long it gets: a step keeps only the objects it changed, the others
+ * shared with the drawing before it. Undo while a line, a shape, a move or a resize is being drawn calls it off and
+ * undoes nothing more, and Redo calls it off before it redoes, as in Codex's; an eraser's path undone while it is still
+ * being cut is kept for Redo.
  *
  *   create({ color, wait, text, selectAfter })   the editor of a new drawing, its line `color` (#rrggbb); `text` lays
  *                                                words out (sketch-text.js layouter; rough widths where none is given)
@@ -200,7 +204,7 @@
       const preview = g && (g.kind === 'move' || g.kind === 'resize') ? previewOf(g) : null;
       const o = picked();
       snap0 = Object.freeze({ document: doc, activeTool: tool, style: Object.freeze({ ...style }), drawingWidthPx: style.width, eraserSizePx: eraserSize, textSizePx: textSize,
-        canUndo: (past.length > 0 || !!draft) && !erasing, canRedo: future.length > 0 && !erasing, hasActiveGesture: !!g, erasing: !!erasing, readOnly,
+        canUndo: erasing ? !erasing.undone : past.length > 0 || !!draft || !!g, canRedo: erasing ? !!erasing.undone : !g && future.length > 0, hasActiveGesture: !!g, erasing: !!erasing, erasingUndone: !!erasing && erasing.undone, readOnly,
         hasPendingTextEdit: !!draft, textEdit: draft ? frozenDraft(draft) : null, selectionId: o ? o.id : null, selection: o, scale,
         selectionWidthPx: !o || o.kind === 'ink' ? null : o.kind === 'text' ? o.style.size * scale : o.style.width * scale,
         gesture: g ? Object.freeze({ tool: g.tool, kind: g.kind || 'draw', points: g.points.slice(), style: g.style, id: g.id, shape: shape ? Object.freeze(shape) : null,
@@ -221,29 +225,41 @@
       return D.withObjects(list);
     }
     /* Puts drawing `next` in place as a step of the history, of `group` when one is named, `selection` picked after it
-       (what is picked now where none is given), `colorBefore` the colour picked before the step (the colour now). */
-    function commit(next, { group = null, selection, colorBefore } = {}) {
+       (what is picked now where none is given), `styleBefore` the style (colour and width) before the step (the style
+       now); `apply` false keeps it undone, the step there for Redo. */
+    function commit(next, { group = null, selection, styleBefore, apply = true } = {}) {
       if (next === doc) return false;
       const sel = selection === undefined ? selectionId : selection;
       const last = past[past.length - 1];
-      if (group && last && last.group === group && !future.length) { last.after = next; last.selAfter = sel; last.colorAfter = style.color; }
-      else past.push({ before: doc, after: next, group: group || null, selBefore: selectionId, selAfter: sel, colorBefore: colorBefore == null ? style.color : colorBefore, colorAfter: style.color });
+      const after = Object.freeze({ ...style });
+      if (apply && group && last && last.group === group && !future.length) { last.after = next; last.selAfter = sel; last.styleAfter = after; }
+      else {
+        const step = { before: doc, after: next, group: group || null, selBefore: selectionId, selAfter: sel,
+          styleBefore: Object.freeze({ ...(styleBefore || style) }), styleAfter: after };
+        future.length = 0;
+        if (!apply) { future.push(step); changed(); return true; }
+        past.push(step);
+      }
       future.length = 0;
       doc = next;
       selectionId = sel;
       changed();
       return true;
     }
-    /* The drawing of a step put back, and what was picked with it while the select tool is picked. */
+    /* The drawing of a step put back; while the select tool is picked, what was picked with it, and with that the
+       style (colour and width) as it was, as Codex's history gives them back. */
     function restore(step, which) {
       doc = step[which];
       const id = tool === 'select' ? step[which === 'before' ? 'selBefore' : 'selAfter'] : null;
       const o = id == null ? null : doc.objects.find((x) => x.id === id);
       selectionId = o ? id : null;
-      if (o) style = { ...style, color: which === 'before' ? step.colorBefore : step.colorAfter };
+      if (o) style = { ...(which === 'before' ? step.styleBefore : step.styleAfter) };
     }
+    /* Undo, as Codex's: a line, a shape or a move being drawn is called off first, as the whole of it; an eraser's path
+       being cut, once it is lifted, is undone as it lands (Redo puts it back); else the last step. */
     function undo() {
-      if (gesture || erasing) return false;
+      if (erasing) { if (erasing.undone) return false; erasing.undone = true; changed(); return true; }
+      if (gesture) { cancel(); return true; }
       if (draft) commitText();
       if (!past.length) return false;
       const step = past.pop();
@@ -252,8 +268,10 @@
       changed();
       return true;
     }
+    /* Redo, as Codex's: it calls off a line, a shape or a move being drawn, and then redoes the step undone last. */
     function redo() {
-      if (gesture || erasing) return false;
+      if (erasing) { if (!erasing.undone) return false; erasing.undone = false; changed(); return true; }
+      if (gesture) cancel();
       if (draft) commitText();
       if (!future.length) return false;
       const step = future.pop();
@@ -279,9 +297,9 @@
       const lower = c.toLowerCase();
       const o = draft ? null : picked();
       if (o && o.style && o.style.color !== lower && !readOnly) {
-        const was = style.color;
+        const was = { ...style };
         style = { ...style, color: lower };
-        commit(replaced(o.id, { ...o, style: { ...o.style, color: lower } }), { group, colorBefore: was });
+        commit(replaced(o.id, { ...o, style: { ...o.style, color: lower } }), { group, styleBefore: was });
         return;
       }
       const words = draft && draft.style.color !== lower;
@@ -428,9 +446,9 @@
       const copy = { ...o, id: D.newId() };
       let next = D.moved(copy, D.pasteShift(copy, { x: off, y: off }, surface));
       if (next.kind === 'text') next = T.keepOn(T.normalize(next, L), surface, L);
-      const was = style.color;
+      const was = { ...style };
       if (selectAfter) { adopt(next); tool = 'select'; }
-      commit(D.withObjects([...doc.objects, Object.freeze(next)]), { selection: selectAfter ? next.id : selectionId, colorBefore: was });
+      commit(D.withObjects([...doc.objects, Object.freeze(next)]), { selection: selectAfter ? next.id : selectionId, styleBefore: was });
       return next.id;
     }
     /* The object a press of the select tool at `p` would move or resize, or null. */
@@ -489,27 +507,33 @@
     }
     /* The words put on the canvas, as one step; with nothing in them none, and words typed in again taken away. The select
        tool is picked then, and the words with it. */
+    /* The words being typed `d` as a text object, null with nothing in them, and the drawing with them put on it. */
+    const wordsOf = (d) => (d.text.length ? Object.freeze({ id: d.id, kind: 'text', text: d.text, bounds: Object.freeze(T.place(d, L)),
+      style: Object.freeze({ color: d.style.color, size: d.style.size }) }) : null);
+    function withWords(d, words) {
+      if (d.objectId != null) {
+        const i = doc.objects.findIndex((o) => o.id === d.objectId);
+        if (i < 0 || (words && JSON.stringify(words) === JSON.stringify(doc.objects[i]))) return doc;
+        const list = doc.objects.slice();
+        if (words) list[i] = words; else list.splice(i, 1);
+        return D.withObjects(list);
+      }
+      return words ? D.withObjects([...doc.objects, words]) : doc;
+    }
+    /* The drawing as it is with the words being typed put on it, as Codex's editor asks whether a drawing changed. */
+    const effectiveDocument = () => (draft ? withWords(draft, wordsOf(draft)) : doc);
     function commitText() {
       if (!draft) return false;
       const d = draft;
       draft = null;
       if (gesture && gesture.kind === 'draft') gesture = null;
-      const words = d.text.length ? Object.freeze({ id: d.id, kind: 'text', text: d.text, bounds: Object.freeze(T.place(d, L)),
-        style: Object.freeze({ color: d.style.color, size: d.style.size }) }) : null;
-      let next = doc;
-      if (d.objectId != null) {
-        const i = doc.objects.findIndex((o) => o.id === d.objectId);
-        if (i >= 0 && !(words && JSON.stringify(words) === JSON.stringify(doc.objects[i]))) {
-          const list = doc.objects.slice();
-          if (words) list[i] = words; else list.splice(i, 1);
-          next = D.withObjects(list);
-        }
-      } else if (words) next = D.withObjects([...doc.objects, words]);
-      const was = style.color;
+      const words = wordsOf(d);
+      const next = withWords(d, words);
+      const was = { ...style };
       if (selectAfter) tool = 'select';
       const sel = words ? words.id : d.objectId != null && selectionId === d.objectId ? null : selectionId;
       if (words) adopt(words);
-      if (next !== doc) commit(next, { selection: sel, colorBefore: was });
+      if (next !== doc) commit(next, { selection: sel, styleBefore: was });
       else { selectionId = sel; changed(); }
       return true;
     }
@@ -644,9 +668,9 @@
         gesture = null;
         const next = g.kind === 'draft' ? null : previewOf(g);
         if (!next || next === g.object || JSON.stringify(next) === JSON.stringify(g.object)) { changed(); return true; }
-        const was = style.color;
+        const was = { ...style };
         adopt(next);
-        commit(replaced(g.object.id, next), { colorBefore: was });
+        commit(replaced(g.object.id, next), { styleBefore: was });
         return true;
       }
       gesture = null;
@@ -680,7 +704,7 @@
       const box = E.areaBox(area);
       const start = doc;
       const objects = start.objects.slice();
-      const job = { points: g.points, width: g.style.width };
+      const job = { points: g.points, width: g.style.width, undone: false };
       erasing = job;
       changed();
       let i = 0;
@@ -689,7 +713,8 @@
         if (erasing !== job) return;
         while (i < objects.length) {
           const o = objects[i];
-          const left = D.meets(D.bounds(o), box) ? E.eraseOne(o, area, box) : null;
+          const near = D.meets(D.bounds(o), box);
+          const left = !near ? null : o.kind === 'text' ? (T.erasedBy(o, job.points, job.width, L) ? [] : null) : E.eraseOne(o, area, box);
           if (left) {
             objects.splice(i, 1, ...left);
             i += left.length;
@@ -700,7 +725,7 @@
           i += 1;
         }
         erasing = null;
-        if (touched && doc === start) commit(D.withObjects(objects));
+        if (touched && doc === start) commit(D.withObjects(objects), { apply: !job.undone });
         else changed();
       };
       step();
@@ -708,6 +733,9 @@
 
     /* Whether the drawing is empty, the line being drawn left out and words being typed counted. */
     const isEmpty = () => doc.objects.length === 0 && !(draft && draft.text.length);
+    /* Whether a shape drawn and words put down are picked with the select tool after (the square box), or the tool kept
+       (the drawer, which has no select tool). */
+    const setSelectAfter = (on) => { selectAfter = on !== false; };
     /* The drawing, put in place of the one being edited, its history cleared. */
     function replaceDocument(next) {
       gesture = null;
@@ -723,8 +751,8 @@
     return {
       getSnapshot: snapshot,
       subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-      setTool, setColor, setWidth, setTextSize, setEraserSize, setPickedSize, setReadOnly, setSurface, commit, undo, redo, down, move, up, cancel, isEmpty,
-      replaceDocument, beginText, editText, editPicked, setText, commitText, cancelText, select, clearSelection, deleteSelection, nudge, paste,
+      setTool, setColor, setWidth, setTextSize, setEraserSize, setPickedSize, setReadOnly, setSurface, setSelectAfter, commit, undo, redo, down, move, up, cancel,
+      isEmpty, effectiveDocument, replaceDocument, beginText, editText, editPicked, setText, commitText, cancelText, select, clearSelection, deleteSelection, nudge, paste,
       objectAt: (p, tol = PICK.object / scale) => objectAt(p, tol), targetAt, cursorAt, picked, layout: L,
     };
   }

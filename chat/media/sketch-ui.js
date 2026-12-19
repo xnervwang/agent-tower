@@ -41,12 +41,19 @@
  * and when the page refuses it (`attach` gives { refused }), it stays open with the drawing and says the page's words
  * for why over the row of colours.
  *
+ * A sketch attached before opens again as it was left (`again`, what `attach` was given with its picture as `sketch`):
+ * its drawing, its history, its tool and its style, on a canvas of the size it was first drawn on, as Codex's reopens
+ * one. Closing it then asks first only when the drawing is not the one attached, and Discard changes, or closing it
+ * unchanged, puts the drawing attached back, its history cleared; Attach sketch with the drawing unchanged closes it
+ * with the picture as it is, and with a new drawing hands it to `attach` to take the old picture's place.
+ *
  * The box takes Tab and Esc as a dialog over the page does (`holdDialog`, Codex's on a Codex page), and it keeps from the
  * page the keys it uses and those the message box's own would act on: Undo (Ctrl+Z, Cmd+Z on a Mac), Redo
  * (Ctrl+Shift+Z, Cmd+Shift+Z, Ctrl+Y), Alt+Enter, Ctrl+J and Ctrl or Cmd+Enter go no further than the box. VS Code's
  * webview sends Undo and Redo on to VS Code when they get past the page, which would undo in the page a second time.
  *
- *   open({ page, win, offered, attach, closed, holdDialog, mac })   the box, open: { close, box }
+ *   open({ page, win, offered, attach, closed, holdDialog, mac, again })   the box, open: { close, box, sketch }
+ *   attach(picture, from, { sketch, added })   `sketch` to keep with the picture, `added()` once the page has it
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -174,16 +181,23 @@
     return () => { doc.removeEventListener('keydown', onKey, true); doc.removeEventListener('focusin', onIn, true); };
   }
 
-  function open({ page = document, win = window, offered = () => true, attach = () => {}, closed = () => {}, holdDialog = null, mac = false } = {}) {
+  function open({ page = document, win = window, offered = () => true, attach = () => {}, closed = () => {}, holdDialog = null, mac = false, again = null } = {}) {
     const dark = isDark(page.body);
     const ground = groundOf(dark);
     const media = (q) => typeof win.matchMedia === 'function' && win.matchMedia(q).matches;
     const sheet = media(NARROW);
     const still = media('(prefers-reduced-motion: reduce)');
     const family = (() => { try { return win.getComputedStyle(page.body).fontFamily || 'sans-serif'; } catch (_) { return 'sans-serif'; } })();
-    const words = T.layouter({ page, family });
+    /* A sketch attached before (`again`, the `sketch` it was attached with) opens as it was left: its drawing, its
+       history, its tool and its style, on a canvas of the size it was drawn on. */
+    const sketch = again && again.editor ? again : null;
+    const words = sketch ? sketch.words : T.layouter({ page, family });
     /* The drawer, which has no select tool, keeps a shape's tool once it is drawn, as Codex's does. */
-    const editor = Ed.create({ color: dark ? '#ffffff' : '#000000', text: words, selectAfter: !sheet });
+    const editor = sketch ? sketch.editor : Ed.create({ color: dark ? '#ffffff' : '#000000', text: words, selectAfter: !sheet });
+    editor.setSelectAfter(!sheet);
+    /* The drawer has its own tools: a sketch opened again in it from the select or the text tool has the pen, as
+       Codex's drawer puts its last drawing tool back. */
+    if (sheet && !toolsOf(true).includes(editor.getSnapshot().activeTool) && !D.isShape(editor.getSnapshot().activeTool)) editor.setTool('pen');
     const holdFn = typeof holdDialog === 'function' ? holdDialog : hold;
     const make = (tag, cls, text) => { const e = page.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     /* A button that leaves the focus where it is when pressed with the pointer, as Codex's editor's buttons do. */
@@ -321,8 +335,11 @@
     backdrop.append(box);
     page.body.append(backdrop);
 
-    /* The drawing's units are the canvas's CSS pixels as the box opens. */
-    const size = { width: frame.clientWidth || 400, height: frame.clientHeight || 400 };
+    /* The drawing's units are the canvas's CSS pixels as the box first opens on it, kept when it opens again. */
+    const size = sketch && sketch.size ? sketch.size : { width: frame.clientWidth || 400, height: frame.clientHeight || 400 };
+    /* What the page keeps with the picture attached, to open the sketch again (media/sketch.js): the editor, its
+       measure of words, the canvas's size and the drawing last attached (`saved`). */
+    const kept = sketch || { editor, words, size, saved: null };
     const view = V.create({ editor, surface, size, background: ground, doc: page, win, label: WORDS.canvas, text: words });
     view.fit(frame);
     const sizes = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(() => view.fit(frame)) : null;
@@ -529,12 +546,24 @@
       backdrop.remove();
       closed();
     }
-    /* Close the box, asking first when it holds a drawing or a line is being drawn. */
+    /* Whether closing would lose something, as Codex's editor asks it: a line being drawn; for a sketch attached
+       before, a drawing other than the one attached; else any drawing. */
+    function unsaved() {
+      if (editor.getSnapshot().hasActiveGesture) return true;
+      return kept.saved ? !D.same(editor.effectiveDocument(), kept.saved) : !editor.isEmpty();
+    }
+    /* The box closed without attaching: a sketch attached before goes back to the drawing attached, its history
+       cleared, as Codex's does. */
+    function discard() {
+      if (ended) return;
+      if (kept.saved) editor.replaceDocument(kept.saved);
+      finish();
+    }
+    /* Close the box, asking first when it would lose something. */
     function requestClose() {
       if (saving || ended || asking) return;
-      const s = editor.getSnapshot();
-      if (s.hasActiveGesture || !editor.isEmpty()) askDiscard();
-      else finish();
+      if (unsaved()) askDiscard();
+      else discard();
     }
     /* Esc, in turn: the shapes' menu closes, words being typed go on the canvas, a line or a shape being drawn stops;
        else the box closes. */
@@ -572,7 +601,7 @@
       row.append(keep, drop);
       f.append(h, make('p', 'sketch-ask-text', WORDS.discardText), row);
       f.addEventListener('submit', (e) => { e.preventDefault(); e.stopPropagation(); keepEditing(); });
-      drop.addEventListener('click', () => finish());
+      drop.addEventListener('click', () => discard());
       ask.append(f);
       cover.append(ask);
       backdrop.append(cover);
@@ -701,15 +730,21 @@
       closeMenu();
       if (editor.getSnapshot().textEdit) { editor.commitText(); view.canvas.focus({ preventScroll: true }); }
       if (editor.isEmpty()) { paint(); return; }
+      const drawing = editor.getSnapshot().document;
+      /* A sketch attached before and not changed since closes as it is, its picture left, as Codex's does. */
+      if (kept.saved && D.same(drawing, kept.saved)) { editor.replaceDocument(drawing); finish(); return; }
       saving = true;
       paint();
       let made = null;
-      try { made = await V.exportDrawing(editor.getSnapshot().document, { background: ground, page, text: words }); } catch (_) { made = null; }
+      try { made = await V.exportDrawing(drawing, { background: ground, page, text: words }); } catch (_) { made = null; }
       saving = false;
       if (ended) return;
       if (!made || made.kind !== 'success' || !offered()) { paint(); return; }
       const from = { ...view.screenRect(made.bounds), background: ground, radius: 12 };
-      const refused = refusalOf(attach({ blob: made.blob, width: made.width, height: made.height }, still ? null : from));
+      /* The page keeps `kept` with the picture, and gives word once the picture is in, when this drawing is the one
+         attached. */
+      const refused = refusalOf(attach({ blob: made.blob, width: made.width, height: made.height }, still ? null : from,
+        { sketch: kept, added: () => { kept.saved = drawing; } }));
       if (refused) { say(refused); paint(); return; }
       finish();
     });
@@ -721,7 +756,7 @@
     release = holdFn(page, box, { dismiss });
     paint();
     view.canvas.focus({ preventScroll: true });
-    return { box, editor, close: finish, requestClose, isOpen: () => !ended };
+    return { box, editor, sketch: kept, close: finish, requestClose, isOpen: () => !ended };
   }
 
   return { WORDS, LIGHT, DARK, CUSTOM_FIRST, NARROW, MAX_SIDE, SLIDER_HINT_MS, CLIP, groundOf, isDark, swatches, toolsOf, sliderOf, keyOf, typesIn, refusalOf, ICONS, hold, open };

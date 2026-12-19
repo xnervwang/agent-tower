@@ -3338,13 +3338,14 @@
      images, no request or question waits for its answer and a Codex page is not in goal mode. What is drawn is attached
      as an image pasted is (addImageFile). A Codex page holds the editor's keys as its own dialogs (codex-chrome.js). */
   const sketchOffered = () => !!window.ChatSketch && window.ChatSketch.offered({ images: caps.images === true, waiting: !!waitingAsk(), goal: goalMode === true });
-  const SK = window.ChatSketch ? window.ChatSketch.create({ offered: sketchOffered, addImage: (f) => sketchImage(f), attachments: () => attachEl,
+  const SK = window.ChatSketch ? window.ChatSketch.create({ offered: sketchOffered, addImage: (f, o) => sketchImage(f, o), attachments: () => attachEl,
     showNote: (t) => showNote(t), focusBack: () => input.focus(), holdDialog: AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.holdDialog : null }) : null;
-  /* A sketch attached as any image is (addImageFile): true once it goes in, else { refused }, the page's words for why
-     (the message already has its 8 images), said as for a file left out; the editor then stays open on the drawing. */
-  function sketchImage(file) {
+  /* A sketch attached as any image is (addImageFile), or in place of the one it was opened again from (`opts`): true
+     once it goes in, else { refused }, the page's words for why (the message already has its 8 images), said as for a
+     file left out; the editor then stays open on the drawing. */
+  function sketchImage(file, opts) {
     const refused = [];
-    addImageFile(file, refused);
+    addImageFile(file, refused, opts);
     if (!refused.length) return true;
     showLeftOut(refused.join(' '));
     return { refused: refused.join(' ') };
@@ -16037,6 +16038,8 @@
       chip.setAttribute('role', 'button');
       chip.setAttribute('aria-label', imageLabel(img));
       chip.tabIndex = 0;
+      /* A sketch's card opens its editor again instead, as on Codex's page (media/sketch.js reopen). */
+      if (img.sketch) chip.dataset.sketch = String(img.id);
       const thumb = el('img');
       thumb.src = img.url;
       thumb.alt = img.name;
@@ -16141,22 +16144,30 @@
   }
 
   /* Images being read: several pasted or dropped at once are all asked for before the first is read, so the limit
-     counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own. */
+     counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own.
+     A sketch (media/sketch.js) comes with `opts`: `sketch`, what its editor keeps, goes with the image, a sketch opened
+     again from its card takes the place of image `replace` there, keeping its id and not counting against the limit,
+     and `added()` is called once the image is in. */
   let imagesReading = 0;
-  function addImageFile(file, more) {
+  function addImageFile(file, more, opts = {}) {
     const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); };
+    const swap = opts && opts.replace != null && images.some((i) => i.id === opts.replace);
     if (!caps.images) { say('This agent does not accept images.'); return; }
-    if (images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
+    if (!swap && images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
     if (file.size > MAX_IMAGE_BYTES) { say(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
     const reader = new FileReader();
-    imagesReading++;
-    reader.onerror = () => { imagesReading--; leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
+    if (!swap) imagesReading++;
+    reader.onerror = () => { if (!swap) imagesReading--; leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
-      imagesReading--;
+      if (!swap) imagesReading--;
       const img = C.imageOfDataUrl(reader.result);
       if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); return; }
-      images.push({ id: ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result });
+      const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
+      const item = { id: at >= 0 ? images[at].id : ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result,
+        ...(opts && opts.sketch ? { sketch: opts.sketch } : {}) };
+      if (at >= 0) images[at] = item; else images.push(item);
       renderAttachments();
+      if (opts && typeof opts.added === 'function') opts.added();
     };
     reader.readAsDataURL(file);
   }
@@ -16246,9 +16257,9 @@
     const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
     if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
     /* An image going with the message opens in the page's viewer, as an image in the conversation does, on every
-       agent's page. */
+       agent's page; a sketch opens its editor again while the page takes one (openCard). */
     const pic = !x && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
-    if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
+    if (pic && pic.getAttribute('src')) { e.preventDefault(); openCard(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
     const list = kind === 'img' ? images : kind === 'doc' ? documents : selections;
@@ -16269,8 +16280,15 @@
     const pic = chip && (e.key === 'Enter' || e.key === ' ') ? chip.querySelector('img') : null;
     if (!pic || !pic.getAttribute('src')) return;
     e.preventDefault();
-    openImage(pic);
+    openCard(pic);
   });
+  /* An image card's picture `pic` opened: a sketch's in its editor again while the page takes a sketch, as Codex's
+     composer opens one, else in the page's viewer. */
+  function openCard(pic) {
+    const chip = pic.closest('.att-chip');
+    const sketch = chip && chip.dataset.sketch ? images.find((i) => String(i.id) === chip.dataset.sketch) : null;
+    if (!(sketch && SK && SK.reopen(sketch))) openImage(pic);
+  }
   /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
   attachEl.addEventListener('click', (e) => {
     const pasted = !e.target.closest('button[data-remove]') && e.target.closest('.att-pasted');

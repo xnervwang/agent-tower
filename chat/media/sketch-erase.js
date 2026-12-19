@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What the Sketch editor's eraser does to the drawing, as Codex's Sketch erases: the lines and the shapes it passes
- * over are cut, not wiped as pixels; words are not erased. Each object it touches is made into its filled outline, the
+ * over are cut, not wiped as pixels; words are taken away whole, not cut (sketch-text.js erasedBy, which the editor
+ * asks for them). Each object it touches is made into its filled outline, the
  * eraser's path is taken out of that outline, and each piece left is an object of its own (an `ink` of
  * media/sketch-doc.js), so a line erased through its middle is two lines. polygon-clipping
  * (node_modules/polygon-clipping, packed with the page) does the cutting; its difference gives each piece as a polygon
@@ -127,8 +128,8 @@
     return sum;
   }
   /* The objects left of `o` once `eraser` (eraserArea) is taken out of it: null when the eraser does not reach it or `o`
-     is words, [] when nothing of it is left, else an ink for each piece, in `o`'s colour. `box` is the eraser area's
-     bounds. */
+     is words (which sketch-text.js erasedBy answers for), [] when nothing of it is left, else an ink for each piece, in
+     `o`'s colour. `box` is the eraser area's bounds. */
   function eraseOne(o, eraser, box) {
     if (!o || (o.kind !== 'stroke' && o.kind !== 'ink' && !D.isShape(o.kind)) || !eraser.length) return null;
     if (!D.meets(D.bounds(o), box)) return null;

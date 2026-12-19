@@ -176,34 +176,120 @@ If the page is at least 640 pixels wide when you open the editor, it opens in a 
 
 #### Draw
 
-Choose the pen or eraser in the top toolbar, then drag on the canvas. Stylus pressure controls the width of the pen line. When you draw with a mouse or finger, the line gets thinner as you move faster. The eraser cuts the parts of lines it crosses, so erasing through the middle leaves two pieces.
+In the square box, the toolbar at the top of the canvas has **Select**, **Pen**, **Text**, **Shapes** and **Eraser**. The drawer's toolbar has only **Pen**, **Shapes** and **Eraser**.
 
-The slider on the left sets the width of the selected tool.
+Choose **Pen** and drag on the canvas. Stylus pressure controls the line width. If you draw with a mouse or your finger, the line gets thinner as you move faster.
 
-| Tool | Width | At first |
-| --- | --- | --- |
-| Pen | 2 to 48 pixels | 12 |
-| Eraser | 4 to 96 pixels | 32 |
+To cancel a line or shape while you're drawing it, press Esc (see [Close without attaching](#close-without-attaching)) or Ctrl+Z (Cmd+Z on macOS; see [Undo and redo](#undo-and-redo)).
 
-With the slider focused, use the arrow keys for 1-pixel steps, Page Up and Page Down for 10-pixel steps, or Home and End for the minimum and maximum.
+While the editor is open, Alt+Enter, Ctrl+J and Ctrl+Enter (Cmd+Enter on macOS) do not add a line to the message box or send your message.
 
-The first colour control along the bottom is a ring that opens your system's colour picker. The next 13 controls are preset colours. A new drawing starts in black in a light theme or white in a dark theme. Choosing a colour with the eraser selected switches you to the pen.
+#### Shapes
 
-At the top right, **Undo** and **Redo** step back or forward one line or eraser stroke at a time. Use Ctrl+Z (Cmd+Z on macOS) to undo. To redo, use Ctrl+Shift+Z (Cmd+Shift+Z on macOS) or Ctrl+Y. These shortcuts also work in the drawer, which has no **Redo** button. While the editor is open, Alt+Enter, Ctrl+J and Ctrl+Enter (Cmd+Enter on macOS) do not add a line to the message box or send your message.
+Open **Shapes** and choose **Line**, **Arrow**, **Rectangle**, **Ellipse**, **Triangle**, **Diamond**, **Star** or **Heart**. Drag on the canvas from corner to opposite corner, or from end to end for a line or arrow. Shapes have outlines with rounded corners and no fill.
+
+Hold Shift as you drag to keep a shape's width and height equal or to constrain a line or arrow to a multiple of 45 degrees.
+
+When you finish drawing in the square box, the editor switches to **Select** with the new shape selected. The drawer keeps **Shapes** active.
+
+#### Add text
+
+The **Text** tool is available only in the square box (see [Draw](#draw)). Choose **Text**, click the canvas where you want the words to appear, and type in the text box that opens there. The words use VS Code's interface font and wrap to fit the box. Press Enter to start a new line.
+
+While you type, Ctrl+Z (Cmd+Z on macOS) undoes changes in the text box without changing the drawing.
+
+Press Esc or Ctrl+Enter (Cmd+Enter on macOS) to put the words on the canvas. You can also finish by clicking elsewhere on the canvas, choosing another tool or [choosing a colour](#width-and-colour). The editor then switches to **Select** with your words selected. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
+
+With the **Text** tool, you can click existing text on the canvas to select it. Press Enter to edit it. Double-clicking the words opens the text box with all its text selected.
+
+#### Select and edit objects
+
+The **Select** tool is available only in the square box (see [Draw](#draw)). Choose **Select**, then click a line, a shape or some words. All the words typed in one text box are one object. A dashed blue box marks the selection. The small squares at the corners and the middle of each side are called handles. A **Line** or **Arrow** shape has a handle at each end. Press Esc to deselect the object. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
+
+You can drag the selected object within the canvas, but you can't drag it past the edge. As you drag words, blue guide lines show where their edges or centres line up with those of other words. The guides also appear where the words are evenly spaced. The words snap into place. Hold Alt while you drag to move them freely.
+
+Press an arrow key to move the selected object 1 pixel, or 10 pixels if you hold Shift. If you hold an arrow key down, [Undo](#undo-and-redo) takes back the whole move in one step.
+
+Drag a corner handle to resize the object while keeping its proportions. To stretch just one side, drag its handle. If you drag a handle past the opposite side, the shape flips. For words, drag a side handle to change the width of the box, and the words wrap to fit. Dragging a corner handle changes the text size.
+
+Press Delete or Backspace to remove the selected object. To copy and paste the selected object, use Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on macOS). The copy appears slightly offset from the original and is selected.
+
+#### Erase
+
+Choose **Eraser** and drag over the parts of a line or shape you want to remove. Erasing through the middle of a line leaves two pieces you can select separately in the square box.
+
+Touching any letter with **Eraser** removes all the words typed in the same text box.
+
+To resize a partly erased line or shape, select it with **Select** in the square box and drag its handles. The [slider](#width-and-colour) no longer changes its line width.
+
+#### Width and colour
+
+Use the slider on the left to set the width of the tool you're using. For **Text**, it sets the text size.
+
+| Tool | Range (pixels) | Initial value (pixels) |
+|---|---:|---:|
+| **Pen** and shapes | 2 to 48 | 12 |
+| **Text** | 8 to 128 | 24 |
+| **Eraser** | 4 to 96 | 32 |
+
+When the slider has focus, use the arrow keys to change the value by 1 pixel or Page Up and Page Down to change it by 10 pixels. Home sets the minimum and End sets the maximum.
+
+When you select an object, the slider shows its line width or text size and lets you adjust it. If you select a partly erased line or shape, the slider is dimmed. Its tooltip says "Width cannot be changed after partial erasing. Use the selection handles to resize."
+
+A new drawing starts in black in a light theme or white in a dark theme. To choose a colour for what you draw next, click the ring at the bottom to open your system's colour picker, or choose one of the 13 preset colours that follow it.
+
+With an object selected, you can change its colour by choosing a new one. If you're typing, the colour you choose applies to the words and places them on the canvas. Choosing a colour switches you to **Pen** if you're using **Eraser** or if you're using **Select** with nothing selected.
+
+#### Undo and redo
+
+Use **Undo** or **Redo** at the top right (the drawer has only **Undo**) to step back or forward one change at a time. You make one change each time you draw a line or shape, add text, move or resize an object, change its colour or make an eraser stroke.
+
+Press Ctrl+Z (Cmd+Z on macOS) to undo, or add Shift to redo. You can also redo with Ctrl+Y. These shortcuts also work in the drawer.
+
+If you use the undo shortcut while drawing a line or shape or dragging an object, it cancels only that action. In a text box, it undoes your typing. See [Add text](#add-text).
+
+With **Select** active, **Undo** and **Redo** also restore your selection and the colour and width chosen for drawing, as they were before the change for **Undo** and after it for **Redo**.
 
 #### Attach the sketch
 
-Once the canvas has a drawing, select **Attach sketch**, the round check-mark button at the bottom right, to close the editor and attach `Sketch.png`.
+Once you have a drawing on the canvas, select **Attach sketch**, the round check-mark button at the bottom right. The editor closes and adds `Sketch.png` to your message. The image flies into its thumbnail in the message box unless your system is set to reduce motion. Click the **x** on the thumbnail to remove it.
 
-The PNG is cropped to your drawing and includes a 36-pixel margin in the canvas colour (#212121 in a dark theme, white in a light one). It measures at most 2048 pixels on a side and contains at most 4 million pixels.
+The PNG is cropped to your drawing with a 36-pixel margin in the canvas colour: `#212121` in a dark theme or white in a light theme. The image is at most 2048 pixels on a side, with a limit of 4 million pixels in total.
 
-The image flies into its thumbnail in the message box unless your system is set to reduce motion. Click the thumbnail to open the image over the page or click the x on the thumbnail to remove it. Like a pasted image, the sketch goes to the agent with your message. It counts as one of the 8 images a message can carry, each up to 5 MB. If the message already has 8 images, selecting **Attach sketch** leaves the editor open with your drawing on the canvas, and the editor shows "A message can have at most 8 images."
+Like a pasted image, the sketch goes to the agent when you send your message. It counts as one of the 8 images you can send per message, each up to 5 MB.
 
-If a permission request arrives or the conversation no longer accepts images while you draw, you can't add new lines and **Attach sketch** turns off.
+If there's no room for another image, selecting **Attach sketch** keeps the editor open with your drawing on the canvas. The editor shows "A message can have at most 8 images." To remove an image from your message, you have to [close the editor](#close-without-attaching), which discards what you haven't attached.
+
+If a permission request arrives or the conversation stops accepting images while you draw, you can't add new lines or use **Attach sketch**. To answer a permission request, you have to close the editor, which discards what you haven't attached.
+
+#### Edit an attached sketch
+
+Click the sketch's thumbnail in the message box to reopen the editor, or press Enter or Space when the thumbnail has focus. Your drawing and colour stay as you left them, and the canvas keeps its original size. You start with the same tool unless you reopen the sketch in the drawer after using **Select** or **Text**. The drawer has neither tool, so you start with **Pen** instead.
+
+Select **Attach sketch** again to replace the picture in the same thumbnail without moving it among the attachments. This uses no extra image slot, so you can still attach your changes when your message already has 8 images.
+
+If you haven't changed anything, **Attach sketch** closes the editor without replacing the picture. See [Close without attaching](#close-without-attaching) for what happens to your changes when you close a reopened sketch.
+
+If the page can't accept a sketch, clicking the sketch's thumbnail opens the image over the page. This happens, for example, while a permission request is pending or when a Codex page is in goal mode.
+
+Once you send the message, you can no longer edit the sketch.
 
 #### Close without attaching
 
-Select the x at the top left, press Esc, click outside the box or drag the drawer down by its top edge. Pressing Esc while you draw a line cancels only that line. If you close the editor with a drawing on the canvas, you see a dialog titled **Discard changes?**. Choose **Keep editing** or **Discard changes**.
+Select the **x** at the top left, press Esc, click outside the editor or drag the drawer down by its top edge.
+
+Each time you press Esc, the editor takes the first action that applies:
+
+1. Closes the **Shapes** menu if it's open.
+2. Puts the words you're typing on the canvas.
+3. Cancels the line or shape you're drawing.
+4. Switches from **Text** to **Select** if the canvas has focus.
+5. With focus on the canvas, clears the object selection.
+6. Closes the editor.
+
+If you close the editor with a new drawing on the canvas or with a stroke still in progress, the **Discard changes?** dialog says "Your changes won't be saved". Choose **Keep editing** or **Discard changes**.
+
+If you reopen a sketch from its thumbnail and make no changes, you can close it at once without a prompt. After an edit, closing the sketch opens the **Discard changes?** dialog. Choose **Discard changes** to return to the version in the thumbnail.
 
 ### Finding your way in a conversation
 
