@@ -1031,6 +1031,8 @@ class ChatPanel {
        (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
     this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
     this.promptHistory = typeof opts.promptHistory === 'function' ? opts.promptHistory : null;
+    /* An OpenCode page's Review changes (src/host/opencode-changes.js): the page messages it takes. */
+    this.ocChanges = opts.ocChanges && typeof opts.ocChanges.onMessage === 'function' ? opts.ocChanges : null;
     /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
        picked on the page once it is set, and given the page's 'recentModels'. */
     this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
@@ -3801,6 +3803,7 @@ ${files.scripts}
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);
+        if (this.ocChanges) this.ocChanges.onMessage(msg);
         if (this.recentPicks) this.recentPicks.onMessage(msg);
         if (this.sessionExport) this.sessionExport.onMessage(msg);
         break;
