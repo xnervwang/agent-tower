@@ -156,5 +156,28 @@ test('the page removes the block when the whole conversation first shows', () =>
   assert.match(code, /late\.textContent = late\.dataset\.drawing/, 'its late line says the conversation is being drawn once the script runs');
   assert.match(code, /onWhole\.push\(function dropSplash\(\) \{ splashEl\.remove\(\); \}\)/, 'and is removed from the page');
   const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
-  assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(\);/, 'in the task in which the rows go into the log');
+  assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(!\(m\.items \|\| \[\]\)\.length\);/, 'in the task in which the rows go into the log, saying whether there were none');
+});
+
+test("an empty page keeps the block until its message box's row of buttons shows, so that the box is never seen without them", () => {
+  const p = openingBlock('tools');
+  let gone = 0;
+  p.onWhole.push(() => gone++);
+  p.rowsDrawn(true);
+  assert.equal(gone, 0, 'a new conversation with no rows waits for the row of buttons');
+  p.opened('tools');
+  assert.equal(gone, 1, 'and shows with it');
+
+  const q = openingBlock('tools');
+  let qGone = 0;
+  q.onWhole.push(() => qGone++);
+  q.rowsDrawn(true);
+  q.timers[0].f();
+  assert.equal(qGone, 1, 'or once the parts are shown after a while, whatever came');
+
+  const r = openingBlock('tools');
+  let rGone = 0;
+  r.onWhole.push(() => rGone++);
+  r.rowsDrawn(false);
+  assert.equal(rGone, 1, 'a conversation with rows shows them at once, its row of buttons coming when the models do');
 });

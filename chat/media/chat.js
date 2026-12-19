@@ -3244,16 +3244,21 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  /* Set once the conversation's first rows have been drawn (rowsDrawn). */
+  /* Set once the conversation's first rows have been drawn (rowsDrawn); `bareIn` when it had none, a new
+     conversation's empty page. */
   let rowsIn = false;
+  let bareIn = false;
   /* Called once, as the page first shows the conversation: its first rows drawn, and no longer held back as a whole
-     ('rows'). The opening block of its HTML is removed then (dropSplash). */
+     ('rows'). The opening block of its HTML is removed then (dropSplash). An empty page, which has nothing else to show,
+     shows with its message box's row of buttons ('tools'), so that the box is never seen without them: a first message
+     sent at once does not bring them in a frame or two after itself. */
   const onWhole = [];
   function wholeNow() {
-    if (rowsIn && !opening.has('rows')) for (const f of onWhole.splice(0)) f();
+    if (rowsIn && !opening.has('rows') && !(bareIn && (opening.has('tools') || showing.has('tools')))) for (const f of onWhole.splice(0)) f();
   }
-  function rowsDrawn() {
+  function rowsDrawn(bare = false) {
     rowsIn = true;
+    bareIn = bare === true;
     opened('rows');
     opened('title');
     wholeNow();
@@ -3266,7 +3271,7 @@
       if (opening.size) document.body.dataset.opening = [...opening].join(' ');
       else delete document.body.dataset.opening;
       if (part === 'tools' && rowsIn) opened('rows');
-      if (part === 'rows') wholeNow();
+      if (part === 'rows' || part === 'tools') wholeNow();
     };
     /* On a Codex page the page as a whole ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and
        the message box's row with them, or `late`, when OPENING_MS have passed whatever came. */
@@ -19150,7 +19155,7 @@
         keepQueuedLast();
         /* A page held back until its rows were drawn (opened 'rows') shows now; the rest of this function, which puts
            the log at its place, runs before the page is next drawn. */
-        rowsDrawn();
+        rowsDrawn(!(m.items || []).length);
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();

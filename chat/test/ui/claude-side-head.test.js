@@ -7,7 +7,7 @@
  * The header of a Claude Code or OpenCode conversation in the sidebar, as the Claude Code panel's new look has it there
  * (src/ui/claude-page-head.js with sideBar, media/claude-side-head.css): the title button that renames the conversation
  * and Bookmarks, as in a tab (the view's title bar has the folder's other conversations and a new one); no hairline
- * under it, at least 28px high, its buttons 24px squares at the default size; not drawn while the conversation has no
+ * under it, at least 28px high, its buttons 24px squares at the default size; not shown, its room kept, while the conversation has no
  * title and is not being renamed. A Codex page has no header there. claude-page-head.test.js tests the header in a tab.
  *
  * The title button is made on the stand-in DOM of home-dom.js; chat.js is read for how the page wires the header.
@@ -72,8 +72,10 @@ test('in the sidebar the header has no hairline, is at least 28px high with noth
   assert.doesNotMatch(h, /padding-(left|right)|padding:/, 'its sides as in a tab, the title\'s words at the column\'s left edge');
 });
 
-test('in the sidebar the header is not drawn before the conversation has a title, unless its title is being renamed', () => {
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}display: none;\n\}/);
+test('in the sidebar the header is not shown before the conversation has a title, unless its title is being renamed, and keeps its room meanwhile', () => {
+  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}visibility: hidden;\n\}/,
+    'hidden from sight, not from layout: the page under it does not move down as the first message names the conversation');
+  assert.doesNotMatch(CSS, /#pageHead[^{]*\{[^}]*display: none/, 'no rule takes it out of the layout');
 });
 
 test('the open title box ends 8px before the buttons where it does not reach its 480px: the panel\'s 4px spacer and a second 2px gap', () => {
