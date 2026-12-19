@@ -14505,6 +14505,9 @@
      when Default is the conversation's choice (composer.js claudeCurrent). */
   const menuCurrent = () => {
     const given = modelSel.dataset.current || '';
+    /* None while a Claude Code conversation runs a model no row names, as the panel's menu checks none then
+       (claude-model-name.js unlisted). */
+    if (MN && MN.unlisted(models.list, given)) return given;
     return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given, models.selection) : C.listedCurrent(models.list, given)) || given;
   };
 
@@ -14800,11 +14803,42 @@
     return svg;
   }
 
+  /* A Claude Code page's row of model `v`, named and described as the Claude Code panel's model menu has it
+     (claude-model-name.js menuRow, menuWords): the head of its line, where the line does not start with the model's
+     name, in the menu's ink (claude-look.css); a list price the program gives struck out before the price; a Bedrock
+     profile's row by the profile's id, with its model in full for its tooltip, which the keys show too when they light
+     the row (claude-page-tip.js). */
+  function claudeModelRow(v, current) {
+    const m = models.list.find((x) => x.id === v.id) || { id: v.id, name: v.name };
+    const shown = MN.menuRow(m);
+    const line = m.description || '';
+    const shared = models.list.some((x) => x !== m && (x.description || '') === line);
+    const words = MN.menuWords(v.id.replace(/^claude\//, ''), shown.name, shown.description, { shared, promo: m.promoListPrice });
+    const row = modelRow(`model-row${shown.description ? ' described' : ''}`, words.name, '', { modelId: v.id }, v.id === current);
+    const desc = row.querySelector('.menu-desc');
+    if (words.head) {
+      const head = el('span', '', words.head);
+      head.dataset.head = '';
+      desc.append(head);
+    }
+    for (const p of words.parts) if (p) desc.append(typeof p === 'string' ? p : el('s', '', p.struck));
+    if (shown.address) {
+      row.title = shown.address;
+      row.setAttribute('aria-description', shown.address);
+      row.dataset.tipOnKeys = '';
+    }
+    return row;
+  }
+
   function familyEl(f, current, query) {
     const box = el('div', 'model-family');
     box.dataset.key = f.key;
     if (f.variants.length === 1) {
       const v = f.variants[0];
+      if (MN) {
+        box.append(claudeModelRow(v, current));
+        return box;
+      }
       /* A model the agent describes has its line under its name, as in Claude Code's model list. */
       const words = v.description ? C.modelWords(f.name, v.description) : { name: f.name, details: v.geo ? v.label : '' };
       box.append(modelRow(`model-row${v.description ? ' described' : ''}`, words.name, words.details, { modelId: v.id }, v.id === current));
@@ -14852,8 +14886,8 @@
       return;
     }
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
-    /* Claude Code's models in the order its program lists them, as its own model menu has them. */
-    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code' }), query);
+    /* Claude Code's models in the order its program lists them, each a row of its own, as its own model menu has them. */
+    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
     /* A Claude Code page's list is one, with no name over it, as the Claude Code panel's; one model it does not list is

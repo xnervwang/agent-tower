@@ -828,10 +828,12 @@ function ownColor(value) {
 
 function modelForPage(m) {
   /* `description`, where the engine gives one, is the line the model list shows under its name; `resolvedModel`, the
-     model a Claude Code program runs for the row (its Default's), names the row on the model button. */
+     model a Claude Code program runs for the row (its Default's), names the row on the model button; `promoListPrice`,
+     a Claude Code program's list price of a row offered for less, is struck out in its line. */
   return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
     ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}),
-    ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}) };
+    ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}),
+    ...(typeof m.promoListPrice === 'string' && m.promoListPrice.trim() ? { promoListPrice: m.promoListPrice.trim().slice(0, 40) } : {}) };
 }
 
 class ChatPanel {

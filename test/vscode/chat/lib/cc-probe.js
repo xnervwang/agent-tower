@@ -51,6 +51,9 @@
  *   models        with two models on offer, each with efforts, the model menu; the other model      C3.01 C3.02 C3.03 C7.12
  *                 picked between two turns, and the line the switch leaves (the profile
  *                 stand-in-profiles/cc-probe-models.js, which moves to the model picked)
+ *   arnmodels     the model menu of a list with Bedrock profiles (stand-in-profiles/                C3.02
+ *                 cc-probe-arn-models.js), its rows' words, tooltips and descriptions noted; then
+ *                 Down, with the tip it shows
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
  *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
  *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
@@ -425,6 +428,23 @@ const SEL_FILE = (prep) => {
   return file;
 };
 const tabsNow = (t) => t.call('return vscode.window.tabGroups.all.map((g) => g.tabs.map((x) => ({ label: x.label, active: x.isActive, view: (x.input && x.input.viewType) || "", kind: x.input ? x.input.constructor.name : "" })));').catch((e) => String(e));
+/* The model menu's rows as a page shows them: each option's words, its tooltip (its own title or that of the part of
+   it with one, or the tip the page took it into), its aria-description, whether it is the lit one (the focused
+   element's aria-activedescendant) and whether it is checked; and the words of the tips open on the page. */
+const menuRows = (P) => P.frame.evaluate(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const holder = document.activeElement;
+  const lit = holder ? holder.getAttribute('aria-activedescendant') : null;
+  const open = (e) => { try { return e.matches(':popover-open'); } catch (_) { return !e.hidden; } };
+  return {
+    rows: [...document.querySelectorAll('[role="option"]')].filter(vis).map((r) => {
+      const t = r.matches('[title], [data-tip]') ? r : r.querySelector('[title], [data-tip]');
+      return { words: String(r.innerText || '').replace(/\s*\n\s*/g, ' | ').trim().slice(0, 200), tip: t ? t.getAttribute('title') || t.getAttribute('data-tip') || '' : '',
+        described: r.getAttribute('aria-description') || '', lit: !!lit && r.id === lit, checked: r.getAttribute('aria-selected') === 'true' || r.classList.contains('current') };
+    }),
+    tips: [...document.querySelectorAll('[popover]')].filter(open).map((e) => String(e.textContent || '').trim()).filter(Boolean),
+  };
+}).catch((e) => ({ error: e.message }));
 const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector('#input') || [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"])')].pop(); return e ? (e.value !== undefined ? e.value : e.innerText) : null; }).catch((e) => e.message);
 
 /*
@@ -804,6 +824,24 @@ const PROBES = {
       return { own, words };
     }).catch((e) => ({ error: e.message }));
     P.note('switch line', line);
+  } },
+  arnmodels: { place: 'mid', items: ['C3.02'], profile: 'cc-probe-arn-models', run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send('First turn. Reply with the single word One.');
+    await P.waitText('One', 15000);
+    await P.settle(3000);
+    const ctl = { sel: '[role="combobox"][title^="Switch model"]' };
+    const button = await P.waitControl(ctl);
+    P.note('model control', { button });
+    if (button) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {});
+    await sleep(1000);
+    P.note('menu rows', await menuRows(P));
+    await P.snap('menu', { window: true });
+    await P.key('ArrowDown');
+    await sleep(1200);
+    P.note('rows with one lit by Down', await menuRows(P));
+    await P.snap('lit', { window: true });
+    await P.key('Escape');
   } },
   menus: { place: 'mid', items: ['C3.05', 'C6.02'], run: async (P) => {
     if (!(await P.open('empty'))) return;
