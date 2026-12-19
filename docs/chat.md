@@ -180,7 +180,7 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 #### Moving between messages and conversations
 
-The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
+The handle on the rail at the right edge of the page lists your messages. On a Claude Code page the list leaves out messages you didn't type: those a supervisor sends for you, messages from other conversations, subagents and background sessions, and scheduled prompts. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
@@ -222,7 +222,7 @@ If the page can't show part of a turn, that part displays `Something went wrong`
 
 #### Context and background work
 
-When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation.
+When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation. A scheduled prompt whose words Claude Code didn't pass on shows as one line, `Scheduled task started`.
 
 Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. The box closes as soon as focus moves on, and it does not open over an approval, question or plan that is waiting for your answer. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
 

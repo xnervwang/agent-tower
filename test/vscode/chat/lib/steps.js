@@ -549,6 +549,7 @@ const NEEDS = {
   'claude-focus-text': [],
   'claude-midturn-messages': [],
   'claude-wake-line': [],
+  'claude-own-outline': [],
   'claude-peer-colors': [],
   'tower-notice-look': [],
   'notice-fold': [],

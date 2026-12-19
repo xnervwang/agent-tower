@@ -74,7 +74,7 @@ test('the line goes in front of the message\'s box and opens and folds it with a
 
 test('the page paints the line each time the row is filled, and the styles give it no box, one line cut at the column, and the box hidden until opened', () => {
   assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintLineMsg\(entry, item\);/);
-  assert.match(PAGE, /if \(LM\.paint\(entry, item, \{ doc: document, zh, time: item\.at \? stamp\(item\.at\) : '' \}\)\) entry\.unfolded = true;/);
+  assert.match(PAGE, /if \(LM\.paint\(entry, item, \{ doc: document, zh, time: item\.at \? stamp\(item\.at\) : '', mark: AGENT === 'Claude Code' \}\)\) entry\.unfolded = true;/);
   assert.match(CSS, /#log \.msg\.user\.line-msg:not\(\.line-open\) > :not\(\.line-head\) \{\s*display: none !important;/);
   assert.match(CSS, /#log \.msg\.user\.line-msg \.line-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;/);
   assert.match(CSS, /#log \.msg\.user\.line-msg > \.line-head \{[^}]*white-space: nowrap;/);

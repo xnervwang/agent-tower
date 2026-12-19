@@ -9082,6 +9082,11 @@ body.cx-tl #log details.aside.cx-hook > .aside-text > .aside-fold {
   cursor: pointer;
   border-radius: 4px;
 }
+/* A scheduled prompt the program fired without giving its words (line-msg.js `mark`): a line that says what fired it
+   and opens nothing. */
+#log .msg.user.line-msg.line-mark > .line-head {
+  cursor: default;
+}
 #log .msg.user.line-msg > .line-head:focus-visible {
   outline: 1px solid var(--at-focus-outline, var(--vscode-focusBorder));
   outline-offset: 1px;

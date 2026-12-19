@@ -7496,12 +7496,14 @@
   }
   /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole
-     message shows, never folded under Show more. */
+     message shows, never folded under Show more. On a Claude Code page a scheduled prompt the program fired without
+     giving its words is a line that says what fired it and opens nothing (`mark`), as the Claude Code panel heads such
+     a prompt's box with those words alone. */
   const LM = window.LineMsg || null;
   function paintLineMsg(entry, item) {
     if (!LM) return;
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
-    if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '' })) entry.unfolded = true;
+    if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '', mark: AGENT === 'Claude Code' })) entry.unfolded = true;
   }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
      those words on a line of their own above the prompt (chat.css .msg.user.fired). */
@@ -11248,11 +11250,14 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute.
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. A Claude Code page lists
+       only the messages you typed (`own`): none a supervisor passed on, another conversation, a subagent or a
+       background session sent, and no scheduled prompt.
        A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
-      AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
-    const users = rows.filter((r) => r.kind === 'user').length;
+      AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : AGENT === 'Claude Code' ? { own: true } : undefined);
+    /* The rail's buttons step through every message in the log, those the list leaves out too. */
+    const users = entries.filter((e) => e.item && e.item.kind === 'user' && e.item.hidden !== true).length;
     rail.hidden = !users;
     navBtn.hidden = !rows.length;
     navBtn.setAttribute('aria-pressed', outlineOpen ? 'true' : 'false');
