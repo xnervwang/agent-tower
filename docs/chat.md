@@ -60,7 +60,7 @@ An unread reply leaves the icon unchanged. An envelope appears after the tab's t
 
 ### While a conversation opens
 
-The agent logo appears in the middle of the page as soon as the chat tab opens and stays there until your conversation appears. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.
+The agent logo appears in the middle of the page as soon as the chat tab opens and stays there until your conversation appears, with the buttons under the message box. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.
 
 The placeholder uses your VS Code theme colors in light, dark and high contrast themes. The logo slowly fades in and out; with reduced motion turned on in your operating system or VS Code, it stays still.
 
