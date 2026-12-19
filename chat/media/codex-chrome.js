@@ -3339,7 +3339,7 @@
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'copied') { const n = copiedNote(typeof m.tag === 'string' ? m.tag : '', m.ok === true); if (n) deps.showNote(n); }
       else if (m.type === 'cxChromeAuth') auth = authOf(m);
-      /* The messages the user sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
+      /* The messages the user typed in any Codex conversation, the latest last (src/host/prompt-recall.js). */
       else if (m.type === 'cxChromePrompts') prompts = (Array.isArray(m.texts) ? m.texts : []).filter((t) => typeof t === 'string').slice(-100).map((t) => t.slice(0, 20000));
       else if (m.type === 'cxChromeTurnExtras') {
         for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {

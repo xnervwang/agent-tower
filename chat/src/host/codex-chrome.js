@@ -53,7 +53,10 @@
  * servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' | 'failed', reason },
  * 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere' { git, branch, started? },
  * 'cxChromeEffort' { effort } ('' for none), 'cxChromeModel' { model: { id, name, efforts, defaultEffort } | null } and
- * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } }.
+ * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } } and 'cxChromePrompts' { texts }: the messages
+ * typed in Codex conversations, oldest first, which Up brings back while the conversation has no message of its own,
+ * from `prompts()` (src/host/prompt-recall.js list('codex')), once the page has loaded and again after each message
+ * typed in its conversation.
  */
 const fs = require('fs');
 const path = require('path');
@@ -62,7 +65,7 @@ const { GIVEN_EFFORTS, defaultSet } = require('../../media/codex-chrome.js');
 const { createGitInfo } = require('./git-info');
 const { inRepository } = require('../../../src/engines/codex/review-init');
 const { createRecentModels } = require('./recent-models');
-const { createPromptHistory, typed: typedPrompt } = require('./codex-prompt-history');
+const { typed } = require('./prompt-recall');
 
 const MAX_PICKED = 50;
 /* The Settings menu's Log out, the command Codex's own Log out is here (src/host/codex-commands.js), and its Sign in
@@ -178,7 +181,7 @@ function whereOf(conversation) {
    model. Codex's page shows its warning that a model has no metadata once for each model of a conversation in view. */
 const warningsShown = new Set();
 
-function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {
+function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, prompts = null, tiers = () => null, git = null } = {}) {
   let disposed = false;
   const say = (msg) => { if (disposed) return; try { post(msg); } catch (_) { /* the page has gone */ } };
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -313,10 +316,14 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
   const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
-  /* The messages the user sent in any Codex conversation, for the Up key in the message box of a conversation that has
-     none of its own yet. */
-  const prompts = createPromptHistory({ memo });
-  const sendPrompts = () => say({ type: 'cxChromePrompts', texts: prompts.list() });
+  /* The messages the user typed in any Codex conversation, for the Up key in the message box of a conversation that has
+     none of its own yet: the window's list, which has those typed in this window before they are written to the global
+     state. */
+  async function sendPrompts() {
+    let texts = [];
+    try { const l = typeof prompts === 'function' ? await prompts() : []; texts = Array.isArray(l) ? l : []; } catch (err) { log(`the messages for Up: ${messageOf(err)}`); }
+    say({ type: 'cxChromePrompts', texts });
+  }
   const recent = createRecentModels({ memo, conversation, engine: codex, tier: () => { const t = speedsOf(); return t && t.selected ? t.selected : null; }, log });
   async function sendRecent(seq) {
     let rows = [];
@@ -388,7 +395,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         if (ev && ev.type === 'turnStart') recent.record();
         /* The window records the user's message (chat/index.js, as it makes the conversation); this page then gets the
            prompts again (sendPrompts). */
-        if (typedPrompt(ev)) Promise.resolve().then(sendPrompts);
+        if (typed(ev)) Promise.resolve().then(sendPrompts);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }

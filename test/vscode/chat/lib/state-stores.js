@@ -21,8 +21,8 @@ const GLOBAL = Object.freeze([
   /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.peerOrder:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/, /^agentTower\.chat\.conversationViews$/,
   /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart)$/,
   /^agentTower\.chat\.(plusSettingsTaken|renamedSettingsTaken|openCodeWanted|openCodeRecentModels|chromeExtensionNoticeDismissed)$/,
-  /^agentTower\.chat\.(codexRecentModels|codexPromptHistory|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
-  /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory)$/,
+  /^agentTower\.chat\.(codexRecentModels|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
+  /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory|codexPromptRecall)$/,
 ]);
 /* Kept for this workspace. */
 const WORKSPACE = Object.freeze([
