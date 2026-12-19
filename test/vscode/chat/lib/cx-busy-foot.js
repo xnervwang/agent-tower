@@ -13,7 +13,7 @@
  *   (typed) and with them taken out again (cleared), and the button at the row's end is clicked with the box empty;
  *   `queue`, sent with Enter; the row read with the words typed (queue-typed) and the button at its end clicked, then
  *   read with only a long paste in the box, which each page keeps as an attachment with no words in the box
- *   (attached); the attachment is taken off and the model let answer;
+ *   (attached, once the page has added it); the attachment is taken off and the model let answer;
  *   `steer`, with Agent Tower's agentTower.chat.codex.followUpQueueMode and Codex's chatgpt.followUpQueueMode at steer
  *   and the conversation opened again on its page, sent with Enter; the row read with the box empty (steer-running) and
  *   with the words typed (steer-typed), and the button at its end clicked. Both settings are put back afterwards.
@@ -69,7 +69,9 @@ function pasteWords() {
 /* In the page `box` is the message box of: the box's place, the words it holds and its placeholder, and each button
    in the row under it, left to right (those whose middle is below the box's bottom, within 72 pixels of it), with its
    name, words, whether it is disabled, its place and its colours; the last of them is marked data-cx-foot-end, for a
-   hover or a click. With `paste`, also whether that text shows in the page outside the box. */
+   hover or a click. With `paste`, also whether that text shows in the page outside the box, and whether the page
+   still says it is adding a paste (pastePending) or offers to show one in the box (pasteReady), as each page's
+   attachment of a long paste does once it is added. */
 function readFoot({ box, paste = '' }) {
   const shown = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
   const b = [...document.querySelectorAll(box)].find(shown) || null;
@@ -92,6 +94,8 @@ function readFoot({ box, paste = '' }) {
   if (paste) {
     const page = words(document.body ? document.body.innerText : '');
     out.pasteShown = page.includes(paste) && !boxText.includes(paste);
+    out.pastePending = page.includes('Adding pasted text');
+    out.pasteReady = page.includes('Show in text field') && !out.pastePending;
   }
   if (!b) return out;
   const r = b.getBoundingClientRect();
@@ -267,7 +271,8 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
       await t.call('await vscode.env.clipboard.writeText(arg); return true;', pasteWords()).catch(() => false);
       await f.click(box, { timeout: 10000 }).catch(() => {});
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
-      res.attached = (await until(async () => { const x = await foot(); return x.boxText === '' && x.pasteShown ? x : null; }, 8000)) || await foot();
+      /* Read once the attachment is added: while it is being added Codex's own page does not count it yet. */
+      res.attached = (await until(async () => { const x = await foot(); return x.boxText === '' && x.pasteShown && x.pasteReady ? x : null; }, 8000)) || await foot();
       res.attachedTips = await hover();
       await shoot('attached', `${PAGE} with the short conversation, its turn running, the model holding its answer, a paste of ${PASTE_CHARS} characters starting "${PASTE_HEAD}" kept as an attachment over the box, no words in the box; the row of buttons under it.`);
       /* The attachment is taken off with its Remove, or Backspace in the empty box where it has none. */
@@ -327,7 +332,7 @@ async function followUp(t, mode) {
     }, 5000, 200);
   }
   const read = () => t.call('return [vscode.workspace.getConfiguration("chatgpt").get("followUpQueueMode"), vscode.workspace.getConfiguration("agentTower.chat").inspect("codex.followUpQueueMode").globalValue];').catch(() => []);
-  const both = await t.until(async () => { const r = await read(); return (mode === null ? r[1] == null : r[1] === mode && r[0] === mode) ? r : null; }, 15000, 300);
+  const both = await t.until(async () => { const r = await read(); return (mode === null ? r[1] == null && r[0] !== 'steer' : r[1] === mode && r[0] === mode) ? r : null; }, 15000, 300);
   return { file: !!file, read: both || await read(), ok: !!both };
 }
 
@@ -353,7 +358,8 @@ function compareFoot(check, o, w) {
 
 /* The readings in brief, for the run's notes. */
 function notes(side, res) {
-  const said = (x) => (!x ? 'not read' : `row [${(x.row || []).map((b) => `${b.name}${b.disabled ? ' (disabled)' : ''}`).join(', ')}]${x.placeholder ? `, placeholder "${x.placeholder}"` : ''}${x.boxText ? `, box "${x.boxText.slice(0, 40)}"` : ''}`);
+  const said = (x) => (!x ? 'not read' : `row [${(x.row || []).map((b) => `${b.name}${b.disabled ? ' (disabled)' : ''}`).join(', ')}]${x.placeholder ? `, placeholder "${x.placeholder}"` : ''}${x.boxText ? `, box "${x.boxText.slice(0, 40)}"` : ''}`
+    + `${x.pasteShown ? `, the paste ${x.pasteReady ? 'added' : x.pastePending ? 'being added' : 'shown'}` : ''}`);
   for (const [key, how] of STATES) console.log(`  note  ${STEP} ${side} foot ${key} (${how}): ${said(res[key])}`);
   for (const k of ['idleTypedTips', 'typedTips', 'attachedTips', 'steerTypedTips']) if (res[k]) console.log(`  note  ${STEP} ${side} foot ${k}: ${JSON.stringify(res[k])}`);
   for (const k of ['sendClick', 'stopClick', 'queueClick', 'steerClick']) if (res[k]) console.log(`  note  ${STEP} ${side} foot ${k}: ${JSON.stringify(res[k])}`);
