@@ -6,13 +6,14 @@
 /*
  * JSON-RPC over the stdio of `codex app-server`, one JSON object per line. The app-server leaves out the "jsonrpc"
  * member and so does this side. Approvals, questions and MCP forms that the app-server asks for go to `onRequest`,
- * whose promise may stay pending until the user answers; one that resolves NO_ANSWER is answered later with reply(),
- * or not at all.
+ * whose promise may stay pending until the user answers. A request whose handler resolves NO_ANSWER gets its reply
+ * later through reply(), or never.
  *
- * `offset` is the byte of the app-server's output just past the last line taken, counted from opts.offset (where the
- * child's stdout starts, for a program a conversation host took on from an earlier one: src/agent-host/runners.js),
- * and `lineStart` the byte the line being taken starts at. opts.nextId numbers the requests from there (past the ones
- * an earlier connection to the same program sent), and expect(id) waits for the answer to a request it sent.
+ * `offset` is the byte offset in the app-server's output just past the last line read, counted from opts.offset (where
+ * the child's stdout starts when a conversation host adopts the program from an earlier host:
+ * src/agent-host/runners.js), and `lineStart` is the offset where the line being read starts. opts.nextId numbers the
+ * requests from there, after those an earlier connection to the same program sent, and expect(id) waits for the answer
+ * to a request it sent.
  */
 
 class CodexRpcError extends Error {
@@ -29,13 +30,13 @@ const METHOD_NOT_FOUND = -32601;
 /* Our own codes: no answer in time, and the process gone. */
 const TIMED_OUT = -32001;
 const CLOSED = -32000;
-/* What onRequest resolves for a request it answers later with reply(), or never. */
+/* Returned by onRequest for a request it will answer later with reply(), or not at all. */
 const NO_ANSWER = Symbol('noAnswer');
 
 /*
  * opts.onRequest(method, params, id) -> result or Promise of it; throw { code, message } to answer with an error.
  * opts.onNotification(method, params), opts.onExit({ code, signal, error, message }), opts.log(line), opts.afterLine()
- * after each line is taken, opts.offset, opts.nextId.
+ * after each line is read, opts.offset, opts.nextId.
  */
 function createRpc(child, opts = {}) {
   const log = (line) => { try { if (opts.log) opts.log(line); } catch (_) { /* not logged */ } };
@@ -43,7 +44,7 @@ function createRpc(child, opts = {}) {
   let nextId = Number(opts.nextId) > 0 ? Math.floor(Number(opts.nextId)) : 1;
   let buf = [];
   let closed = false;
-  /* Set by detach(): the connection is let go of for another conversation host, which goes on with the program. */
+  /* Set by detach(), when another conversation host takes over the program. */
   let detached = false;
   let offset = Number(opts.offset) > 0 ? Math.floor(Number(opts.offset)) : (Number(child.outputStart) > 0 ? Math.floor(Number(child.outputStart)) : 0);
   let lineStart = offset;
@@ -124,8 +125,8 @@ function createRpc(child, opts = {}) {
   if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', (e) => log(`codex app-server stdin: ${e.message}`));
 
   return {
-    /* timeoutMs 0 means no time limit. onId(id) hears the request's id before it is written, and onAnswer(at) the byte
-       the line of its answer starts at, before the answer is given. */
+    /* timeoutMs 0 means no time limit. onId(id) is called with the request's id before it is written, and onAnswer(at)
+       with the byte where its answer's line starts, before the answer is given. */
     request(method, params, { timeoutMs = 60000, onId, onAnswer } = {}) {
       if (closed) return Promise.reject(new CodexRpcError({ code: CLOSED, message: 'codex app-server is not running' }, method));
       const id = nextId++;
@@ -152,7 +153,8 @@ function createRpc(child, opts = {}) {
       if (closed) return Promise.reject(new CodexRpcError({ code: CLOSED, message: 'codex app-server is not running' }, method));
       return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, method, timer: null, onAnswer: onAnswer || null }); });
     },
-    /* Answers the app-server's request `id` (one onRequest left with NO_ANSWER), with a result or with an error. */
+    /* Answer the app-server's request `id`, one that onRequest left with NO_ANSWER: reply() with a result, replyError()
+       with an error. */
     reply(id, result) { return write({ id, result: result ?? null }); },
     replyError(id, e) {
       const code = e && typeof e.code === 'number' ? e.code : -32603;
@@ -160,8 +162,8 @@ function createRpc(child, opts = {}) {
     },
     /* Ends the stream without waiting for the process: pending requests fail at once. */
     close(message = 'codex app-server was stopped') { shut({ code: null, signal: null, message }); },
-    /* Lets go of the program for another conversation host, which takes it on (app-server.js adoptAppServer()): nothing
-       more is read or written here, and the requests waiting get no answer, nor does onExit hear of the process. */
+    /* Hands the program over to another conversation host (app-server.js adoptAppServer()). After this nothing is read
+       or written here, pending requests are never answered, and onExit is not called when the process exits. */
     detach() {
       if (detached) return;
       detached = true;
@@ -169,8 +171,8 @@ function createRpc(child, opts = {}) {
       for (const p of pending.values()) if (p.timer) clearTimeout(p.timer);
       pending.clear();
     },
-    /* The output goes on from byte `at`, what came before it no longer kept (a runner's gap): what was read of a line
-       that did not end is dropped with it. */
+    /* Continues the output from byte `at` after a gap in what a runner kept; any partial line read before the gap is
+       dropped. */
     jumpTo(at) { buf = []; offset = Math.max(0, Math.floor(Number(at) || 0)); lineStart = offset; },
     get closed() { return closed; },
     get detached() { return detached; },
@@ -178,7 +180,7 @@ function createRpc(child, opts = {}) {
     get pending() { return pending.size; },
     get offset() { return offset; },
     get lineStart() { return lineStart; },
-    /* Whether a line is being taken now: lineStart is then that line's start. */
+    /* True while a line is being handled. */
     get inLine() { return inLine; },
     get nextId() { return nextId; },
   };
