@@ -148,7 +148,7 @@ async function run(t) {
     const freshB = await when(c, (r) => r.current === SONNET && r.name === 'Sonnet 5.5');
     const listB = await openMenu(c);
     check(!!freshB && JSON.stringify(checked(listB)) === JSON.stringify([SONNET]), 'the next new conversation starts on Sonnet 5.5, the model just picked, and its list checks Sonnet', { fresh: freshB, list: listB });
-    await picture(c, 'kept', 'A Claude Code chat tab in a dark theme with its model list open over the message box. The list\'s rows are Default, Opus 5.5, Sonnet 5.5 and Haiku 5.5, and only the Sonnet row has the check mark; the others have none. The model button under the box reads "Sonnet 5.5". No error line, no other menu.');
+    await picture(c, 'kept', 'A Claude Code chat tab in a dark theme with its model list open over the message box. The list\'s rows are Default, Opus 5.5, Sonnet 5.5 and Haiku 5.5, and only the Sonnet row has the check mark; the others have none. The model button under the box reads "Sonnet 5.5" followed by "Medium" in quieter words. No error line, no other menu.');
     await c.close();
     c = null;
 

@@ -8,7 +8,8 @@
  * userSetting): saved as Claude Code's own panel saves one picked in its model menu, in the user settings' `model` of
  * the Claude Code folder of the conversation's channel and of no other, Default taking the key out, so that a
  * conversation started after it, whose program gets no --model, runs on it; a pick the program refuses is taken back
- * from them, and with a settings file that is not a JSON object the pick fails before the program is asked. By default
+ * from them, as is one it undoes afterwards (its model-pick-undone notice), and with a settings file that is not a JSON
+ * object the pick fails before the program is asked. By default
  * it is kept for the conversation too, in the engine's folder for the machine (ctx.dataDir) and not the window's
  * storage folder. A change for the conversation alone (`forNew` false, a supervisor's) leaves the settings as they are.
  * The settings file is saved the way that panel saves it: a symlink stays a symlink and its target is written, the file
@@ -98,12 +99,14 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   const fake = path.join(fakeDir, 'fake-claude.js');
   /* The stand-in's get_settings names the model of the user settings as the program's `effective` does. */
   const SAID = 'ok({ effective: {}, sources: [], applied:';
-  /* It starts on the settings' model where no --model names one. */
+  /* It starts on the settings' model where no --model names one; a message "undo" has it say that it undid the last
+     model picked, as Claude Code's model-pick-undone notification does. */
   const STARTS = 'process.env.FAKE_SETTINGS_MODEL ||';
+  const TURN = "    if (text === 'step') {";
   const source = fakeProgram.toString();
-  eq([source.includes(SAID), source.includes(STARTS)], [true, true], 'the stand-in answers get_settings and picks the model it starts on where the check gives it the settings\' model');
+  eq([source.includes(SAID), source.includes(STARTS), source.includes(TURN)], [true, true, true], 'the stand-in answers get_settings, picks the model it starts on and takes a message where the check gives it the settings\' model and the notice');
   const settingsModelOf = '(() => { try { const d = JSON.parse(fs.readFileSync(require(\'path\').join(process.env.CLAUDE_CONFIG_DIR, \'settings.json\'), \'utf8\')); return typeof d.model === \'string\' ? d.model : \'\'; } catch (_) { return \'\'; } })()';
-  fs.writeFileSync(fake, `'use strict';\n(${source.replace(SAID, `ok({ effective: ((m) => (m ? { model: m } : {}))(${settingsModelOf}), sources: [], applied:`).replace(STARTS, `${STARTS} ${settingsModelOf} ||`)})();\n`);
+  fs.writeFileSync(fake, `'use strict';\n(${source.replace(SAID, `ok({ effective: ((m) => (m ? { model: m } : {}))(${settingsModelOf}), sources: [], applied:`).replace(STARTS, `${STARTS} ${settingsModelOf} ||`).replace(TURN, `    if (text === 'undo') out({ type: 'system', subtype: 'notification', key: 'model-pick-undone', text: 'The model switch was undone.', uuid: id('note'), ...base() });\n${TURN}`)})();\n`);
   const config = tmp('saved-config');
   fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
   const target = links ? path.join(tmp('saved-config-dotfiles'), 'claude-settings.json') : path.join(config, 'settings.json');
@@ -170,6 +173,28 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     await wait(0);
   } finally {
     await engine.dispose();
+  }
+
+  /* ---------- a pick the program undoes afterwards ---------- */
+  {
+    const cfg = tmp('saved-undo-config');
+    fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
+    const file = path.join(cfg, 'settings.json');
+    fs.writeFileSync(file, JSON.stringify({ theme: 'dark', model: 'claude-fake-1' }) + '\n');
+    const e3 = createEngine({ env: { ...env, CLAUDE_CONFIG_DIR: cfg }, storageDir: tmp('saved-undo-storage'), dataDir: tmp('saved-undo-data'), channels: () => [chan], log: () => {} });
+    try {
+      const c = await e3.createSession(cwd, {});
+      await withTimeout(c.send('hi'), 20000, 'the first message');
+      await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the pick');
+      await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the same pick again');
+      const picked = read(file).model;
+      await withTimeout(c.send('undo'), 20000, 'the turn that undoes it');
+      let back = read(file);
+      for (let i = 0; i < 50 && back.model !== 'claude-fake-1'; i++) { await wait(100); back = read(file); }
+      eq([picked, back], ['claude-fake-2', { theme: 'dark', model: 'claude-fake-1' }],
+        'a pick its program undoes afterwards is taken back from the user settings, to the model they named before it, also when it was picked twice');
+      c.dispose();
+    } finally { await e3.dispose(); }
   }
 
   /* ---------- the Claude Code folder written: the one of the conversation's channel ---------- */
