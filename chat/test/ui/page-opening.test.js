@@ -201,7 +201,7 @@ test('a Claude Code or OpenCode page in the sidebar that opens on messages holds
     assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} in a tab, whose header is drawn untitled too, holds back only the row of buttons`);
     assert.deepEqual(opening(htmlOf(engine, {}, { sidebar: true })).includes('title'), false, `${engine}: a new conversation in the sidebar is not held`);
   }
-  assert.match(CSS, /body\[data-opening~="title"\] > \* \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus');
+  assert.match(CSS, /body\[data-opening~="title"\] > :not\(#atSplash\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus, all but the block that says which conversation is opening');
   const side = fs.readFileSync(path.join(ROOT, 'media', 'claude-side-head.css'), 'utf8');
   assert.match(side, /#pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\]/, 'the header it waits for is the one drawn only with a title');
   const p = openingBlock('tools title');
