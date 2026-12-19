@@ -15,6 +15,7 @@ const { readBar } = require('./claude-find');
 const { readLights } = require('./opencode-find');
 const { helpers } = require('./window');
 const cx = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 
 const WORD = 'lantern';
 /* A word of the reply that comes up once, typed with the keyboard on the tab's title. */
@@ -93,10 +94,11 @@ async function run(t) {
         expect: `A Codex conversation in a tab: the message "Where is the ${WORD}?" and its reply. Under the tab's title, above the conversation and at its right, a row with round corners: a magnifier, the field holding "${OTHER}", the count "1 of 1", up and down arrows and a close button. The word "${OTHER}" in the reply is lit in the button colour as the current match. No VS Code find box over the page.` });
       await closeIt("with the keyboard on the tab's title");
     }
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, opened.uri);
   } finally {
     await cx.dropStandIn(call);
   }
 }
 
-module.exports = { run, viewOf };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run), viewOf };

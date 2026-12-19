@@ -12,6 +12,10 @@
  * it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that
  * opens a conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout
  * as soon as it differs from the width before, as soon as it is near the share the group was given, or after a sleep.
+ * Then, on a stand-in of the window's chat tabs: ownTabsClosed() (test/vscode/chat/lib/own-tabs.js) closes the chat tabs
+ * a step opened, by the ids they are named by, however the step ends, those a step before left staying, and puts the
+ * editor area back to one group. And over Codex's step files: every step of test/vscode/chat/run.js that opens a Codex
+ * conversation in a tab runs through it, but the steps of the files listed that still close their tabs their own way.
  */
 const fs = require('fs');
 const path = require('path');
@@ -203,4 +207,103 @@ module.exports = async ({ eq, root }) => {
   for (const [what, re] of weak) {
     eq(files.filter((f) => /setEditorLayout/.test(f.text) && re.test(f.text)).map((f) => f.name), [], `no step file but Codex's that lays out the editor area ${what}`);
   }
+  // ownTabsClosed
+  const own = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'own-tabs.js'));
+  /* The window's chat tabs, each named by the id it opened with, `shows` the conversation its page shows; and how many
+     editor groups the editor area has. The tabs of `stuck` do not close. */
+  const tabWindow = (ids, { stuck = [] } = {}) => {
+    const w = { tabs: ids.map((id) => ({ id, shows: id })), groups: 1, closed: [], single: 0 };
+    const call = async (body, arg) => {
+      if (/editorLayoutSingle/.test(body)) { w.single++; w.groups = 1; return w.groups; }
+      if (/tabGroups\.close\(/.test(body)) {
+        const gone = w.tabs.filter((x) => arg.includes(x.id) && !stuck.includes(x.id));
+        w.closed.push(...gone.map((x) => x.id));
+        w.tabs = w.tabs.filter((x) => !gone.includes(x));
+        return gone.length;
+      }
+      if (/uri\.path\.split/.test(body)) return w.tabs.map((x) => x.id);
+      if (/tabGroups\.all\.length/.test(body)) return w.groups;
+      throw new Error(`a call the stand-in does not answer: ${body}`);
+    };
+    const checks = [];
+    const check = (cond, what, data) => { checks.push({ cond: !!cond, what, data }); return !!cond; };
+    return { w, t: { call, check }, checks, open: (id) => { w.tabs.push({ id, shows: id }); return w.tabs[w.tabs.length - 1]; } };
+  };
+  {
+    const { w, t, checks, open } = tabWindow(['left-before']);
+    const got = await own.ownTabsClosed(async (x) => {
+      const tab = open('waited');
+      tab.shows = 'started';
+      w.groups = 2;
+      if (!x.check(false, 'a check of the step')) return 'early';
+      return 'done';
+    })(t);
+    eq([got, w.tabs.map((x) => x.id), w.closed, w.groups, checks.map((c) => c.cond)], ['early', ['left-before'], ['waited'], 1, [false, true]],
+      'ownTabsClosed: a step that returns early after a check failed has its tab closed by the id it opened with, though another conversation took its page over; the tab a step before left stays; the editor area is one group again');
+  }
+  {
+    const { w, t, checks, open } = tabWindow([]);
+    const err = await own.ownTabsClosed(async () => { open('one'); open('two'); throw new Error('the step failed'); })(t).then(() => '', (e) => e.message);
+    eq([err, w.tabs, w.closed, checks.map((c) => c.cond)], ['the step failed', [], ['one', 'two'], [true]], 'ownTabsClosed: a step that throws has its tabs closed too, and the error goes on');
+  }
+  {
+    const { w, t, checks, open } = tabWindow(['left-before']);
+    await own.ownTabsClosed(async (x) => { open('mine'); await own.closeChatTabs(x.call, ['mine']); })(t);
+    eq([w.tabs.map((x) => x.id), w.single, checks.map((c) => [c.cond, c.data.opened])], [['left-before'], 0, [[true, []]]],
+      'ownTabsClosed: a step that closed its own tab leaves nothing more to close, and one group is left as it is');
+  }
+  {
+    const { w, t, checks, open } = tabWindow([], { stuck: ['kept'] });
+    await own.ownTabsClosed(async () => { open('kept'); })(t);
+    eq([w.tabs.map((x) => x.id), checks.map((c) => [c.cond, c.data.left])], [['kept'], [[false, ['kept']]]], 'ownTabsClosed: a tab that does not close fails the check, which names it');
+  }
+  {
+    const { w, t, checks, open } = tabWindow([]);
+    const extra = [];
+    await own.ownTabsClosed(async () => { open('plan-step'); }, async (c) => { extra.push(c === t.call); })(t);
+    eq([extra, w.tabs, checks.map((c) => c.cond)], [[true], [], [true]], 'ownTabsClosed: what else the step opens is closed first, by the function given for it');
+  }
+  {
+    const { w, t, open } = tabWindow(['left-before']);
+    const had = await own.chatTabs(t.call);
+    open('a');
+    open('b');
+    const left = await own.closeNew(t.call, had);
+    eq([left, w.tabs.map((x) => x.id)], [[], ['left-before']], 'closeNew: the chat tabs opened since the ids were read close, the others stay');
+  }
+
+  // The Codex step files.
+  const cxLib = path.join(root, 'test', 'vscode', 'chat', 'lib');
+  const runText = fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'run.js'), 'utf8');
+  /* The names run.js binds a Codex step file to at its top, and its steps that call a function of such a file, either
+     way: the step's name, the file and the function. */
+  const boundTo = Object.fromEntries([...runText.matchAll(/\bconst (\w+) = require\('\.\/lib\/(cx-[\w-]+)'\)/g)].map((m) => [m[1], m[2]]));
+  const cxSteps = [...runText.matchAll(/\bstep\('([\w-]+)'\)\) await (?:require\('\.\/lib\/(cx-[\w-]+)'\)|(\w+))\.(\w+)\(/g)]
+    .map((m) => ({ step: m[1], file: m[2] || boundTo[m[3]], fn: m[4] })).filter((x) => x.file);
+  const cxText = (f) => fs.readFileSync(path.join(cxLib, `${f}.js`), 'utf8');
+  /* Where a file opens a Codex conversation in a tab: a new one, one opened again by its id, or a page through the
+     helpers of lib/cx-timeline-rows.js and lib/cx-composer.js. */
+  const OPENS_TAB = /agentTower\.chat\.newCodexConversation|agentTower\.chat\.openConversation|\bcodexPage\(t\b|\bopenCodex\(t\b/;
+  /* Whether the file gives function `fn` to run.js through ownTabsClosed, alone or inside another wrapper. */
+  const throughOwn = (text, fn) => {
+    const m = /\nmodule\.exports = \{([\s\S]*?)\};/.exec(text);
+    return !!m && new RegExp(`(?:^|[\\s,{])${fn}: [^,]*\\bownTabsClosed\\(`).test(m[1]);
+  };
+  /* The files whose steps still close the tabs they open their own way, each in a finally of its own, after the last
+     check only, or by their place among the tabs, rather than through ownTabsClosed. A file moved over to it leaves
+     the list. */
+  const OWN_WAY = ['cx-apprmenu', 'cx-ask-live', 'cx-bgstop', 'cx-channel-options', 'cx-chrome', 'cx-compare', 'cx-composer', 'cx-composer-steady',
+    'cx-configopen', 'cx-cx101goal2', 'cx-cx101menu', 'cx-cx101misc', 'cx-cx101settings', 'cx-cx101shared', 'cx-cx101shared2', 'cx-cx101shared3',
+    'cx-cx101shared4', 'cx-cx101shared7', 'cx-cx101shared8', 'cx-cx101toolbar', 'cx-elsewhere-window', 'cx-firstsend', 'cx-goalpill', 'cx-hiddenmodel',
+    'cx-hookwait', 'cx-hostreopen', 'cx-judge', 'cx-jumps', 'cx-mapquiet', 'cx-messages', 'cx-modelstart', 'cx-planhover', 'cx-queue-reload-official',
+    'cx-railcard', 'cx-reopentime', 'cx-row-fold', 'cx-rowtime', 'cx-safety', 'cx-scope', 'cx-subrow', 'cx-trustask', 'cx-winsandbox-official', 'cx-winsandbox'];
+  eq([cxSteps.length > 60, cxSteps.some((x) => x.step === 'cx-compare' && x.file === 'cx-compare')], [true, true],
+    'the steps of run.js that run a Codex step file are read from it, those that call it by the name it is bound to as well');
+  const cxFiles = fs.readdirSync(cxLib).filter((n) => /^cx-[\w-]+\.js$/.test(n)).map((n) => n.slice(0, -3));
+  eq(cxFiles.filter((f) => !OWN_WAY.includes(f) && OPENS_TAB.test(cxText(f)) && !cxSteps.some((x) => x.file === f)), [],
+    'every Codex step file that opens a conversation in a tab, but those listed, is run by a step of run.js in a way read here');
+  eq(cxSteps.filter((x) => !OWN_WAY.includes(x.file) && OPENS_TAB.test(cxText(x.file)) && !throughOwn(cxText(x.file), x.fn)).map((x) => x.step), [],
+    'every Codex step that opens a conversation in a tab, but those of the files listed, runs through ownTabsClosed (lib/own-tabs.js), which closes the tabs it opened, by their ids, in a finally however it ends');
+  eq(OWN_WAY.filter((f) => !cxFiles.includes(f) || !OPENS_TAB.test(cxText(f)) || /\bownTabsClosed\(/.test(cxText(f))), [],
+    'each file listed still opens a Codex conversation in a tab, and none of its steps runs through ownTabsClosed yet');
 };

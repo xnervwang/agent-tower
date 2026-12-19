@@ -13,6 +13,7 @@
  */
 const cx = require('./cx-timeline-rows');
 const { sideBarAway } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTHS = [262, 400];
@@ -113,7 +114,7 @@ async function run(t) {
       console.log(`    measured ${at}: ${JSON.stringify({ card: Math.round(got.card.height * 10) / 10, title: got.title.height, line: got.line, lines: got.lineCount, foldTop: Math.round((got.fold.top - got.title.top) * 10) / 10, foldRightGap: Math.round((got.title.right - got.fold.right) * 10) / 10 })}`);
     }
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, opened.uri);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
@@ -121,4 +122,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf, readCard };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run), viewOf, readCard };

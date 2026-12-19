@@ -74,6 +74,7 @@ const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
 const { realPointer } = require('./real-pointer');
 const POINTER_AWAY = require('./pointer-away');
+const { ownTabsClosed, closeChatTabs } = require('./own-tabs');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -1904,7 +1905,7 @@ async function thinking(t) {
   await quiet(call);
   await shot('cx-tl-thinking', { features: ['codex-thinking-time'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation: the message "${THINK}", then a folded thinking row "Thought for 4s" whose time, the same second as the message's, is 0s after it, and the reply "Round each line, then add them up." 4s after it.` });
-  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await closeTab(call, opened.uri);
   await dropStandIn(call);
 }
 
@@ -2096,7 +2097,7 @@ async function live(t) {
     return time && /→/.test(time.textContent) ? { time: time.textContent, delay: after ? after.textContent : null, delayShown: !!after && after.getClientRects().length > 0 && getComputedStyle(after).display !== 'none' } : null;
   }), 8000, 200);
   check(!!asked && !asked.delayShown, 'an answered question\'s time is when it was asked and when it was answered, with no seconds after the message beside them', asked);
-  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await closeTab(call, opened.uri);
 
   /* A conversation opened again from its id, whose reading takes a while: no frame of its page is in sight before its
      rows are drawn. */
@@ -2116,7 +2117,7 @@ async function live(t) {
   const whole = frames.find((f) => f.body && f.middle && f.rows > 0);
   check(frames.length > 0 && half.length === 0 && !!whole, 'a conversation opened again shows no frame of its page before its rows are drawn, and then shows them',
     { frames: frames.length, half: half.slice(0, 5), firstWhole: whole || null, first: frames.slice(0, 4) });
-  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await closeChatTabs(call, [id]);
   await dropStandIn(call);
 }
 
@@ -2231,8 +2232,11 @@ async function galleryLive(t) {
   fs.writeFileSync(`${go}.answer`, '');
   const replied = await until(async () => { const r = await chat.evaluate(readLooks, galleryRun.REPLY); return r.replied ? r : null; }, 15000);
   check(!!replied && oneGallery(replied, 2), 'and once the reply has come, still the one row', replied);
-  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await closeTab(call, opened.uri);
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, live, galleryLive, handle, codexPage, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+/* Each step closes the chat tabs it opened however it ends, by the ids they are named by (lib/own-tabs.js), and the
+   plan's step its plan's tab too: one left open is the page a later step finds first. */
+module.exports = { plan: ownTabsClosed(plan, closePlanTabs), cards: ownTabsClosed(cards), commands: ownTabsClosed(commands),
+  requests: ownTabsClosed(requests), thinking: ownTabsClosed(thinking), live: ownTabsClosed(live), galleryLive: ownTabsClosed(galleryLive), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
