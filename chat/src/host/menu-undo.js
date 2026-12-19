@@ -29,7 +29,7 @@ const COMMANDS = Object.freeze(['undo', 'redo']);
  *   viewType    the chat tab's custom editor (agentTower.chat.chat)
  *   log(line)   optional
  * Returns { page({ post, panel }) => dispose, front(), dispose() }: page() lists a chat page until the function it
- * returns is called; front() is whether the two commands are this extension's now.
+ * returns is called; front() says whether the two commands are this extension's now.
  */
 function create({ vscode, viewType, log = () => {} }) {
   const pages = new Set();

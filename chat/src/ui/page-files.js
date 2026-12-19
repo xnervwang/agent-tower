@@ -806,8 +806,8 @@ function bundled(chatDir) {
   return found.has(dir);
 }
 
-/* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, the bundle's, the icon
-   font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address and the
+/* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, its own folder, the
+   icon font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address and the
    Sketch editor's library. */
 function roots(withBundle) {
   return withBundle ? ['bundle', 'codicons', 'mermaid', 'images', 'polygon-clipping']

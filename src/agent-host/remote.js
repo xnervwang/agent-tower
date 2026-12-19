@@ -69,7 +69,7 @@ function windowInstalled() {
 
 /* The kinds of PendingItem that are prompts the conversation scheduled (src/engines/contract.js). */
 const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
-/* What the end of a Claude Code program makes of the pending event `ev` it last gave (src/engines/claude/mapper.js
+/* How the end of a Claude Code program settles the pending event `ev` it last gave (src/engines/claude/mapper.js
    processEnded(), background.js ended()): a prompt its session scheduled with CronCreate stays, not to be delivered
    while no program runs the conversation, as the next program that resumes it takes it up again from the transcript
    (background.js sessionJobsIn()); its wake-up, which that program does not deliver, is gone; and a durable prompt is
@@ -287,12 +287,12 @@ function connectHost(options = {}) {
 
   /* A host that can `yield` but does not wait for the turn a queued message starts: asked once every conversation it
      lists whose engine cannot leave its programs (`keeps` false) has looked stopped for oldYieldSettleMs, and for
-     oldYieldDueMs while one of them has a message this window sent that no turn has answered yet; looked at again every
-     oldYieldCheckMs until then. Such a host lists the conversation as stopped between the end of a turn and the start of
-     the one its program begins for a message queued behind it, and leaves in that moment once asked, whether the
-     request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then
-     its send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs
-     (as long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
+     oldYieldDueMs while one of them still has an unanswered message from this window; looked at again every
+     oldYieldCheckMs until then. Such a host lists the conversation as stopped between the end of a turn and the start
+     of the one its program begins for a message queued behind it, and leaves in that moment once asked, whether the
+     request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then its
+     send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs (as
+     long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
   function yieldWhenStopped() {
     if (yieldTimer || disposed) return;
     const again = () => {
@@ -640,10 +640,10 @@ function connectHost(options = {}) {
         return events || [];
       },
       /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
-         took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
-         conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped the
-         turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes on
-         in its program. A message the host answered with notOpen is sent again once the conversation is open there
+         took (`taken`) is sent again with `again` set: the next host answers it with the end of its turn when it took
+         the conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
+         the turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes
+         on in its program. A message the host answered with notOpen is sent again once the conversation is open there
          (reopen()). */
       async send(text, extra, how) {
         /* The operation id the page gave the message, else a new one. `kept`: a closing tab or window kept the

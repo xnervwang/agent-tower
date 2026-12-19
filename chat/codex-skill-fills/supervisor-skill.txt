@@ -388,9 +388,9 @@ conversation while Agent Tower has it open in a VS Code window or in its backgro
 `agentTower.chat.runInBackground` on, the background process keeps a conversation with a wake-up open after its tab
 closes. The wake-up expires seven days after it was set.
 
-Use a wake-up only when you cannot check what one of your `build` or `other` rows waits for with a command that wakes
-you, or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time
-it fires, it starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
+Use a wake-up only when no command that wakes you can check what one of your `build` or `other` rows waits for, or while
+the user is away (below) and you need to check the conversations you lead at regular intervals. Each time it fires, it
+starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
 
 While such a row is open, keep a wake-up every 15 to 30 minutes. When it fires, check each of those rows and move it
 forward if you can. When the last one closes, remove it with `clear_wakeup`.

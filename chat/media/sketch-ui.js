@@ -44,10 +44,10 @@
  * reason over the row of colours.
  *
  * A sketch attached before opens again as it was left (`again`, what `attach` was given with its picture as `sketch`):
- * its drawing, its history, its tool and its style, on a canvas of the size it was first drawn on, as Codex's reopens
- * one. Closing it then asks first only when the drawing is not the one attached, and Discard changes, or closing it
- * unchanged, puts the drawing attached back, its history cleared; Attach sketch with the drawing unchanged closes it
- * with the picture as it is, and with a new drawing hands it to `attach` to take the old picture's place.
+ * its drawing, history, tool and style, on a canvas of the size it was first drawn on, as Codex's reopens one. Closing
+ * it then asks first only when the drawing is not the one attached, and Discard changes, or closing it unchanged, puts
+ * the drawing attached back, its history cleared; Attach sketch with the drawing unchanged closes it with the picture
+ * as it is, and with a new drawing hands it to `attach` to take the old picture's place.
  *
  * The box takes Tab and Esc as a dialog over the page does (`holdDialog`, Codex's on a Codex page), and it keeps from the
  * page the keys it uses and those the message box's own would act on: Undo (Ctrl+Z, Cmd+Z on a Mac), Redo
@@ -86,7 +86,7 @@
   const SLIDER_HINT_MS = 600;
   /* The canvas's colour, also the background of the picture attached. */
   const groundOf = (dark) => (dark ? '#212121' : '#ffffff');
-  /* A dark theme: VS Code's dark and high contrast themes; a high contrast light one is light. */
+  /* Whether the theme is dark: VS Code's dark themes and high contrast, but not high contrast light. */
   const isDark = (body) => !!body && !!body.classList && (body.classList.contains('vscode-dark')
     || (body.classList.contains('vscode-high-contrast') && !body.classList.contains('vscode-high-contrast-light')));
   const swatches = (dark) => (dark ? DARK : LIGHT);
@@ -96,8 +96,7 @@
   const SHEET_TOOLS = Object.freeze(['pen', 'shapes', 'eraser']);
   const toolsOf = (sheet) => (sheet ? SHEET_TOOLS : SQUARE_TOOLS).filter((t) => (t === 'shapes' ? D.SHAPES.every((k) => Ed.TOOLS.includes(k)) : Ed.TOOLS.includes(t)));
   /* What the width slider sets for snapshot `s` of the editor: its range, value and name, which of the three sizes it
-     is (line width, text size or eraser size), and whether it is off over a picked ink (`locked`). With an object
-     picked it is the object's width or its words' size, with words typed their size. */
+     is (line width, text size or eraser size), and whether it is off over a picked ink (`locked`). */
   function sliderOf(s) {
     const o = s.activeTool === 'eraser' ? null : s.selection || null;
     const kind = s.activeTool === 'eraser' ? 'eraser' : s.activeTool === 'text' || s.textEdit || (o && o.kind === 'text') ? 'text' : 'stroke';
@@ -126,8 +125,8 @@
   /* Whether `t` takes typed keys itself (Undo there is its own), a colour or range input aside. */
   const typesIn = (t) => !!t && (t.isContentEditable || (typeof t.matches === 'function' && t.matches('textarea, select, input:not([type="color"]):not([type="range"])')));
 
-  /* The icons of Codex's Sketch editor (ThirdPartyNotices.txt), 16 units: its buttons', its tools' (select's is Codex's
-     rounded cursor), Shapes' and each shape's in the menu (the ellipse's is Codex's circle). */
+  /* The icons of Codex's Sketch editor (ThirdPartyNotices.txt), 16 units: for its buttons, its tools (select uses
+     Codex's rounded cursor), Shapes, and each shape in the menu (the ellipse uses Codex's circle). */
   const ICONS = Object.freeze({
     select: '<path fill="none" d="M7.5054 12.44927C7.12667 13.26073 5.95423 13.20367 5.65619 12.3592L2.69589 3.97171C2.41623 3.17931 3.17931 2.41623 3.97171 2.69589L12.3592 5.65619C13.20367 5.95423 13.26073 7.12667 12.44927 7.5054L9.40793 8.92467C9.19507 9.024 9.024 9.19507 8.92467 9.40793L7.5054 12.44927Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />',
     close: '<path d="M11.875 3.375c0.2125-0.2 0.5375-0.2 0.75 0 0.2 0.2125 0.2 0.5375 0 0.75l-3.8875 3.875 3.8875 3.875c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-3.875-3.8875-3.875 3.8875c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l3.8875-3.875-3.8875-3.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l3.875 3.8875 3.875-3.8875z" fill="currentColor"/>',
@@ -449,7 +448,7 @@
       keyed = false;
       dragging = true;
       sliderGo = idOf('width');
-      try { slider.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
+      try { slider.setPointerCapture(e.pointerId); } catch (_) { /* the pointer is already gone */ }
       setValue(valueAt(e.clientY));
       expand();
     });
@@ -700,7 +699,7 @@
         if (e.target !== box) return;
         if (saving || asking) return;
         drag = { id: e.pointerId, y: e.clientY, at: e.timeStamp, dy: 0, v: 0 };
-        try { box.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
+        try { box.setPointerCapture(e.pointerId); } catch (_) { /* the pointer is already gone */ }
         box.style.transition = 'none';
       });
       box.addEventListener('pointermove', (e) => {

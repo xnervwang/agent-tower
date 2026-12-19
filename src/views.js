@@ -471,10 +471,10 @@ function create(host, opts = {}) {
     if (!source || !listed || drawnHere(sourceId, source)) return false;
     return sessionWindows.seenLater(sources.planDirOf(source), listed.listingWindows(sourceId, sessionId));
   };
-  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this window
-     showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf): 'none'
-     opens it with no tab; 'tab' behind the tab in front, the user told (afterOpen); 'show' in front, this window brought
-     to the front. */
+  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this
+     window showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf):
+     'none' opens it with no tab; 'tab' behind the tab in front, telling the user (afterOpen); 'show' in front, this
+     window brought to the front. */
   const openHereFor = async (sourceId, sessionId, row, ready, what = 'answer', how = null) => {
     const no = (reason, opened = false, shown = false) => ({ ready: false, reason, opened, shown });
     if (closing || !trusted() || !registry.get(sourceId)) return no('the window that was going to open it no longer can');

@@ -354,10 +354,10 @@
    * and a Collapse row after the run's last row while open; lines are the page's focusLines(), by key: { before, last,
    * ids }, `ids` the run's own calls. paint(key) redraws a run's row from its calls as they are now, for a call that
    * changed, and paintAll() every row, for what the turn in progress does that changed. answer(toolId, outcome) takes
-   * the host's answer to a Run in background of the row's (the engine's 'moved', 'notFound', 'disabled' or 'failed'),
-   * which the row then says over its button until its calls change. clear() takes them all out. `refused()`, whether
-   * the session has turned moving to the background off (an answer 'disabled' to any call), keeps the Run in background
-   * row away while the row has no answer of its own, as the Claude Code panel keeps its row away; paintAll() once it
+   * the host's answer when the row's Run in background was pressed (the engine's 'moved', 'notFound', 'disabled' or
+   * 'failed'), which the row then says over its button until its calls change. clear() takes them all out. `refused()`,
+   * whether the session has turned moving to the background off (an answer 'disabled' to any call), keeps the Run in
+   * background row away while the row has no answer of its own, as the Claude Code panel does; paintAll() once it
    * changes. A Run in background button that goes while it holds the keyboard's focus hands it to the run's row
    * (handFocus), as does a Collapse row that goes once its run folds, and a row place() moves keeps the focus it or its
    * button holds. `under(key)`, optional, names rows of its own that go between a run's row and its Run in background
@@ -492,7 +492,7 @@
       r.bgAnswers.set(id, String(outcome || 'failed'));
       paintBg(r);
     }
-    /* The page's own rows each run had under its row when place() last put them (`under`). */
+    /* The page's own rows that place() last put under each run's row (`under`). */
     const placed = new Map();
     function place(lines) {
       for (const [key, r] of byKey) {

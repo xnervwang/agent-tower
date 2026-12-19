@@ -55,7 +55,7 @@
     const f = '`'.repeat(n + 1);
     return n ? `${f} ${t} ${f}` : `${f}${t}${f}`;
   };
-  /* A call's input as OpenCode writes it, its JSON laid out with two spaces; input that is not JSON as it is. */
+  /* A call's input as OpenCode writes it: JSON indented by two spaces, or the input as is when it is not JSON. */
   function inputBlock(raw) {
     if (raw == null || raw === '') return '';
     if (typeof raw === 'object') { try { return fence('json', JSON.stringify(raw, null, 2)); } catch (_) { return ''; } }
@@ -82,8 +82,8 @@
     return out.length ? `**Attachments:**\n\n${out.join('\n')}` : '';
   }
 
-  /* A call as OpenCode writes a tool part: "**Tool: name**", its input, then what it gave or the error it ended in. A
-     call that ended without either gets how it ended, and one still running a line saying so. */
+  /* A call as OpenCode writes a tool part: "**Tool: name**", its input, then its output or its error. A call that ended
+     without either gets how it ended, and one still running a line saying so. */
   function callPart(it) {
     const parts = [`**Tool: ${oneLine(it.name || 'tool')}**`];
     const input = inputBlock(it.input);
@@ -211,7 +211,7 @@
     save: 'Save to file',
   });
 
-  /* The check and the cross a Claude Code page's dialog draws (claude-signs.js), which the page loads on every page. */
+  /* The check and the cross a Claude Code page's dialog draws (claude-signs.js), loaded on every page. */
   const signs = () => (typeof module === 'object' && module.exports ? require('./claude-signs.js')
     : typeof self !== 'undefined' && self.ClaudeSigns ? self.ClaudeSigns : null);
   const sign = (name, el) => { const S = signs(); return S ? S.sign(name) : el('span', '', name === 'check' ? '✓' : '×'); };
@@ -325,7 +325,7 @@
         else open(text);
       },
       /* The command menu's Export session opens the dialog at once, as on a Claude Code page, rather than putting
-         /export in the box for words to follow. */
+         /export in the box to be completed. */
       opensAtOnce: (it) => !!it && it.page === true && it.name === 'export' && it.action === 'export-conversation',
       dialogOpen: () => !!dialog,
       close,

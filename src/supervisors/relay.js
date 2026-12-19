@@ -523,8 +523,7 @@ function create(deps) {
     if (action === 'draft' && !ROW.test(row)) return { outcome: 'refused', reason: 'the row is not a row number such as 3 or 2.1' };
     if (req.temp === true && action !== 'open') return { outcome: 'refused', reason: 'only a new conversation opened with --open can be temporary' };
     if ((req.show === true || req.tab === true) && action !== 'open' && action !== 'resume') return { outcome: 'refused', reason: 'only --open and --resume take --tab and --show' };
-    /* No tab unless one is asked for (openOf): a tab is there for the user to look at the conversation, which goes on
-       without one. */
+    /* No tab unless one is asked for (openOf); the conversation goes on without one. */
     const open = openOf(req);
     const confirmed = action === 'close' && req.confirmed === true;
 

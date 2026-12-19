@@ -73,7 +73,7 @@ function createIdleTurns({ now = Date.now, settleMs = SETTLE_MS, timers = {}, ca
         try { fn(); } catch (e) { log(`a turn of Agent Tower's for ${id}: ${(e && e.message) || e}`); }
       }
       /* Not ready only because it has not settled yet, as after a fn that went without sending: look again then. A
-         conversation that is busy, waits or is held waits for an event or a kick() instead. */
+         conversation that is busy, waiting or held waits for an event or a kick() instead. */
       if (waiting.length && same() && !busy && !sending && idleNow() && !settled()) arm();
     }
 

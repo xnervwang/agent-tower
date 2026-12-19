@@ -396,7 +396,7 @@
   /*
    * The shape of a drag, following Codex's Sketch: `start` where the pointer went down, `current` where it is now,
    * Shift held or not (constrain), `surface` the canvas, which the shape and its line stay inside. A shape whose line is
-   * wider than the canvas is none (null). `kind` (or the editor's `tool`) names the shape.
+   * wider than the canvas gives null. `kind` (or the editor's `tool`) names the shape.
    */
   function shapeFrom({ id, kind: named, tool, start, current, shift = false, style }, surface = null) {
     const kind = named || tool;
@@ -498,7 +498,6 @@
     return nearLine(pts, p, r) || (pts.length > 1 && toSegment(p, pts[pts.length - 1], pts[0]) <= r);
   }
 
-  /* Whether box `inner` lies inside box `outer`. */
   function contains(outer, inner) {
     const a = norm(outer), b = norm(inner);
     return b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height;
@@ -558,8 +557,8 @@
     };
     return { x: axis(d.x, r.x, r.width, a.x, a.width), y: axis(d.y, r.y, r.height, a.y, a.height) };
   }
-  /* Where a copy of `o` pasted goes from it, `d` ({ x, y }, 12 screen pixels each way): that way, else back the other
-     way, else not at all, on each axis, whichever keeps it inside `surface`. */
+  /* How far a pasted copy of `o` moves from it, `d` ({ x, y }, 12 screen pixels each way): that way, else back the
+     other way, else not at all, on each axis, whichever keeps it inside `surface`. */
   function pasteShift(o, d, surface) {
     const r = surface ? bounds(o) : null;
     if (!r) return d;
@@ -603,7 +602,7 @@
     const dx = t.width * c, dy = t.height * c;
     return { x: w ? ax - dx : ax, y: n ? ay - dy : ay, width: dx, height: dy };
   }
-  /* The box `o` is scaled to (geomBox's) with handle `h`, which is on its bounds, dragged to `p`; a dot stays round. */
+  /* The box `o` is scaled to (geomBox's) when handle `h`, on its bounds, is dragged to `p`; a dot stays round. */
   function resizeBox(o, h, p, within = null) {
     const r = geomBox(o), s = bounds(o);
     if (!r || !s) return null;
@@ -684,7 +683,7 @@
     }
     return best;
   }
-  /* The handle `h` of `o` has turned into, dragged to `p`: what the pointer looks like while it drags. */
+  /* Which handle `h` of `o` becomes when dragged to `p`, for the pointer's shape during the drag. */
   const resizedHandle = (o, h, p) => turned(h, o.kind === 'line' || o.kind === 'arrow' ? null : resizeBox(o, h, p));
 
   /* Whether `p` is inside text object `o`'s box. */

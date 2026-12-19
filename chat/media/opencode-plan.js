@@ -9,8 +9,8 @@
  * plan mode, so the question is about such a turn: the last one after your last message, run in plan mode (its figures'
  * `mode`, which the OpenCode engine names live and replayed), ended normally (reason endTurn) and with words of the
  * agent's. It is asked once, while the conversation is idle and still in plan mode. Its key is the OpenCode message of
- * the turn's last words (`replyId`), which a page drawn again from the conversation's records gives the same, so that a
- * question answered stays answered. Logic only, no DOM: the tests require it, and the page loads it as
+ * the turn's last words (`replyId`), which stays the same when a page is drawn again from the conversation's records,
+ * so that a question answered stays answered. Logic only, no DOM: the tests require it, and the page loads it as
  * window.OpenCodePlan before chat.js.
  */
 (function (root, factory) {

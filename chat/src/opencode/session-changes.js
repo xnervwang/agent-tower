@@ -25,7 +25,7 @@ const path = require('path');
 /* The first OpenCode with `opencode api session.diff` taking `from` and `to`: 2.0.0 has no such operation. The -dev,
    -beta and -snapshot builds (0.0.0) are taken to have it. */
 const FIRST = Object.freeze({ major: 2, minor: 0, patch: 10, text: '2.0.10' });
-/* What OpenCode says a file did. */
+/* The statuses OpenCode gives a changed file. */
 const STATUSES = new Set(['added', 'deleted', 'modified']);
 
 /* Whether OpenCode `version` ({ major, minor, patch }) gives a conversation's changes. */

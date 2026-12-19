@@ -249,7 +249,7 @@
       sortPriority: 0, unfiltered: true, slash: true },
   });
 
-  /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
+  /* The words another agent's page uses for an action instead of the panel's, where the panel's name Claude Code's own
      things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
      writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
      does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
@@ -816,10 +816,10 @@
     return [whole.slice(0, cut), whole.slice(cut)];
   }
 
-  /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort" while the
-     pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full name of
-     a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`), the
-     pill's own name. */
+  /* On a Claude Code page, the model pill's tooltip, worded as in the panel's new look: "Switch model or effort" while
+     the pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full
+     name of a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`),
+     the pill's own name. */
   function modelPillTip(name, ownRow, { address = '', effort = true } = {}) {
     const words = effort ? 'Switch model or effort' : 'Switch model';
     const named = address || (ownRow ? name : '');

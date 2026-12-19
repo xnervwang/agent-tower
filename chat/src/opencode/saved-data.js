@@ -187,7 +187,7 @@ function descriptionOf(text) {
 }
 
 /*
- * The rows of skill.list's skills for folder `cwd`: [{ id, name, description, path, scope }], scope 'builtin' (a
+ * The skills that skill.list gives for folder `cwd`: [{ id, name, description, path, scope }], scope 'builtin' (a
  * skill:// one), 'project' (in the folder's project, `projectDir`), 'global' (in OpenCode's configuration folder,
  * ~/.claude/skills or ~/.agents/skills) or 'other' (a configured source, a folder above the project, a plugin's),
  * sorted by scope and then name. `read(file)` gives a SKILL.md's text for its description.

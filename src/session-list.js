@@ -1007,7 +1007,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const goneTitles = new Map();
   /* The title a notice gives conversation `key`. */
   const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
-  /* What a Keep, Delete Now or Open says when it is pressed after it stopped applying: the conversation is kept
+  /* What a Keep, Delete Now or Open button says when pressed after it no longer applies: the conversation is kept
      already, or deleted already. */
   function tellStale(key) {
     const r = rows.get(key);
@@ -2076,8 +2076,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
-    /* The source id of the agent the New bar shows, which a new conversation starts with when it names no agent
-       (newSourceOf); '' with no agent registered. */
+    /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
     /* fn(sourceId) once newAgent() has changed. */
     onDidChangeNewAgent(fn) { newListeners.add(fn); return { dispose: () => newListeners.delete(fn) }; },
