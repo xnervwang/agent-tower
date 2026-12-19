@@ -615,6 +615,11 @@ function start(context, log, gate, channel, core) {
   /* What opening each conversation waits for now, for the log of a tab whose conversation is slow to open
      (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
   const openingStages = new Map();
+  /* Agent Tower's own window tests hold each opening at its first stage while the file AGENT_TOWER_CHAT_TEST_HOLD_OPEN
+     names is there, a reload included, so that they can read the block a tab shows meanwhile
+     (test/vscode/chat/lib/opening-splash.js). Nothing is held anywhere else. */
+  const holdFile = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? String(process.env.AGENT_TOWER_CHAT_TEST_HOLD_OPEN || '') : '';
+  const testHold = async () => { while (holdFile && fs.existsSync(holdFile)) await new Promise((r) => setTimeout(r, 100)); };
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
@@ -625,6 +630,7 @@ function start(context, log, gate, channel, core) {
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
       openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
+      if (holdFile) await testHold();
       let inner = made.get(id);
       if (!inner) {
         try {
@@ -1154,6 +1160,9 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      /* The title its opening block shows (src/ui/opening-splash.js): the one the window knows, the conversation's own
+         where the window knows none. */
+      openingTitle: () => { const snap = manager.snapshot(entry.id); return openingLook(entry.id).title || (snap && snap.named ? plainTitle(snap.title || '') : ''); },
       opensOnMessages,
       worktreeMaybe: outsideFolder(barFolder),
       trustGate: conv.engine === 'claude' ? folderTrust : null,
@@ -1430,6 +1439,8 @@ function start(context, log, gate, channel, core) {
     makePanel: (opts) => new (require('./src/ui/chat-panel').ChatPanel)({
       /* A page that stands for its conversation as an open one's does (src/host/resume-failed.js surfaceOf). */
       ...(opts.asOpen === true ? { ideContext, sound, info: () => infoRows(opts.conversation.id) } : {}),
+      /* The title its opening block shows (src/ui/opening-splash.js). */
+      openingTitle: () => openingLook(opts.conversation && opts.conversation.id).title,
       ...opts,
       extensionUri: context.extensionUri,
       loadImage: (src, o) => loadImage(src, o),
@@ -2147,6 +2158,9 @@ function start(context, log, gate, channel, core) {
     if (!tab && (where === 'primary' || where === 'window')) {
       await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
         { preview: false, viewColumn: where === 'primary' ? primaryColumn(vscode, ap.isChatTab) : vscode.ViewColumn.Active });
+      /* VS Code shows the tab once it has its opening block (chat-editor.js resolveShown); this resolves once it has
+         opened the conversation, as it did when VS Code waited for that. */
+      await editor.settled(id);
       if (where === 'window') {
         await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
         if (cfg.get('lockEditorGroups', true) !== false) await lockChatGroup(id);
@@ -2159,6 +2173,7 @@ function start(context, log, gate, channel, core) {
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
       { preview: false, viewColumn: tab ? tab.group.viewColumn : place.viewColumn });
+    await editor.settled(id);
     if (place && place.lock) await lockChatGroup(id);
     editor.reopen(id);
     return true;
@@ -2670,6 +2685,7 @@ function start(context, log, gate, channel, core) {
        (src/host/restored-front.js). */
     renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
     openingStage: (id) => openingStages.get(id) || '',
+    openingLook: (id) => openingLook(id),
     /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions
        (openRecentHere). */
     blank: (entry) => !!(entry && entry.conversation) && !hasMessages(entry.conversation.saved),
@@ -2760,6 +2776,8 @@ function start(context, log, gate, channel, core) {
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
   const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
+    /* The agent New Conversation starts, whose opening block the empty view shows while its conversation is made. */
+    engine: () => newEngine(),
     key: () => {
       const e = newEngine();
       if (!standbyEngines.includes(e)) return '';
@@ -2996,6 +3014,14 @@ function start(context, log, gate, channel, core) {
   const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
   /* The title for a tab restored as the window opens (src/host/restored-front.js titleFor). */
   const restoredTitleOf = (id) => require('./src/host/restored-front').titleFor(titleOf(id), recordedTabTitle(id));
+  /* What the block a chat tab shows while it opens says (src/ui/opening-splash.js): the conversation's agent as far as
+     this window knows it before the conversation is open, from its list, the conversation host or the record of the
+     window's chat tabs, '' when none says; and its title without marks, '' for a new one. */
+  const openingLook = (id) => {
+    if (typeof id !== 'string' || !id) return { engine: '', title: '' };
+    const engine = engineKnown(id) || hostEngine(id) || (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
+    return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
+  };
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
      is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
@@ -4272,6 +4298,8 @@ function start(context, log, gate, channel, core) {
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
+      /* The HTML the chat page of conversation `id` was last given, as the page starts from it, or ''. */
+      pageHtml: (id) => { const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id); return c && c.panel ? String(c.panel.webview.html || '') : ''; },
       /* How many chat pages this extension host built for conversation `id` since it started. */
       pagesMade: (id) => pagesMade.get(String(id || '')) || 0,
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */

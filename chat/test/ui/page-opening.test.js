@@ -167,12 +167,12 @@ test('each held part shows once its message is drawn, and all of them after a wh
 test('a Codex page that opens on messages holds the whole page back, Codex\'s mark in its middle, until the messages and the row of buttons are drawn', () => {
   const html = htmlOf('codex', { opensOnMessages: true });
   assert.deepEqual(opening(html), ['tools', 'rows']);
-  assert.match(html, /<body [^>]*>\s*<div id="cxOpening" aria-hidden="true"><svg/, 'the mark is the first thing in the page');
+  assert.match(html, /<body [^>]*>\s*<div id="atSplash"[\s\S]*?<\/div><\/div><div id="cxOpening" aria-hidden="true"><svg/, 'the mark comes first after the opening block (src/ui/opening-splash.js)');
   for (const engine of ['claude', 'opencode']) assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} holds back only the row of buttons`);
   assert.deepEqual(opening(htmlOf('codex')), ['tools'], 'a new Codex conversation holds back only the row of buttons');
   assert.doesNotMatch(htmlOf('codex'), /id="cxOpening"/);
   const css = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus');
+  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening, #atSplash\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus; the opening block stays in sight');
   assert.match(css, /#cxOpening \{\s*display: none;\s*\}/, 'the mark is drawn only while the page is held');
 
   const p = openingBlock('tools rows');

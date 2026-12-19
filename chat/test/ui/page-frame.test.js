@@ -58,8 +58,8 @@ test('a page in a tab has a header over the conversation with its title and Book
   for (const engine of ['codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
-    assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group">.*?<\/div><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><svg class="head-mark" [^>]*>.*?<\/svg><\/button>){1}<\/div><\/header>\n<div id="worktreeBar"/,
-      `${engine}: first on the page, before the bar of another working tree`);
+    assert.match(html, /<body [^>]*>\n<div id="atSplash"[\s\S]*?<\/div><\/div><header id="pageHead" class="cc-head"><div class="title-group">.*?<\/div><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><svg class="head-mark" [^>]*>.*?<\/svg><\/button>){1}<\/div><\/header>\n<div id="worktreeBar"/,
+      `${engine}: first on the page after the opening block, before the bar of another working tree`);
     const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(buttons, [['headMarks', 'Bookmarks']]);
     chat.dispose();
