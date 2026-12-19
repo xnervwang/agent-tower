@@ -8,8 +8,9 @@
  * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the turns of
  * helper/stand-in-turns/claude-side-notes.js:
  *   sign-in     the program runs its sign-in command (auth_status): a box over the message box says Authenticating…
- *               with the command's output as it comes, and goes once the command ends; one that ends with an error
- *               leaves "Sign-in command failed: <error>" until the model streams again
+ *               with the command's output as it comes, a page reloaded meanwhile shows it again, and it goes once the
+ *               command ends; one that ends with an error leaves "Sign-in command failed: <error>" until the model
+ *               streams again
  *   usage       a usage window near its limit (rate_limit_event): a warning banner on top of the message box with View
  *               usage, which opens Account and usage; the dialog follows the next event's window while it is open, and
  *               the banner goes once the window is allowed again
@@ -76,12 +77,22 @@ async function run(t) {
   const shownToasts = () => page.evaluate(toasts).catch(() => []);
   try {
     /* ── sign-in ── */
-    await c.send(`${TAG} auth-ok 3000`);
+    await c.send(`${TAG} auth-ok 6000`);
     let s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authFirst));
     check(!!s && s.auth.text.startsWith('Authenticating\u2026') && s.auth.spinner && !s.auth.failed,
       'while the sign-in command runs, a box over the message box says Authenticating… with a spinner and the command\'s output', s && s.auth);
     await shot('claude-side-notes-01-signing-in', { features: ['claude-side-notes'], part: common.EDITOR,
       expect: `A Claude Code chat tab with, over the message box, a framed box: a small spinner and "Authenticating…" in bold, under them a darker well with "${WORDS.authFirst}". Not: the words cut, the spinner missing, the box inside the message box.` });
+    /* The page before the reload can stay a while after it: the mark tells it apart from the reloaded page. */
+    await c.f.evaluate(() => { window.__sideNotesMark = true; });
+    await call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
+    const fresh = await until(async () => {
+      const f = await c.again(5000);
+      return f && !(await f.evaluate(() => !!window.__sideNotesMark).catch(() => true)) ? f : null;
+    }, 30000, 300);
+    check(!!fresh, 'the page reloads while the command runs');
+    s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authFirst));
+    check(!!s && s.auth.text.startsWith('Authenticating\u2026'), 'a page that opens while the command runs shows its box, as the program last said it', s && s.auth);
     s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authSecond));
     check(!!s && s.auth.text.includes(WORDS.authFirst), 'the box shows the output as it comes, the earlier line kept', s && s.auth);
     s = await seen((x) => !x.auth && x.log.includes(WORDS.signedIn) && x.status === 'idle', 30000);
