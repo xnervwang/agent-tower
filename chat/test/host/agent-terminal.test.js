@@ -284,6 +284,13 @@ test('an OpenCode or Codex page\'s command menu lists Open in Terminal in Custom
   assert.ok(C.slashItems([], own('x'), 'terminal', { agentName: 'OpenCode' }).some((x) => x.name === 'terminal'), '/terminal finds it on an OpenCode page');
 });
 
+test('the terminal\'s prompt at the right of Open in Terminal is an icon\'s size on a Codex page as on the other pages', () => {
+  const css = read(ROOT, 'media', 'claude-menu-look.css');
+  const rule = (who) => new RegExp(`${who} #menu\\[data-kind="slash"\\] \\.menu-item\\.panel > \\.menu-prompt-icon \\{[^}]*\\bwidth: 16px;[^}]*\\bheight: 16px;[^}]*\\bfill: none;`);
+  assert.match(css, rule('body:not\\(\\[data-agent="Codex"\\]\\)'), 'a Claude Code or OpenCode page\'s, as it was');
+  assert.match(css, rule('body\\[data-agent="Codex"\\]'), 'a Codex page\'s, which the other pages\' rule leaves out');
+});
+
 test('an OpenCode and a Codex page offer /terminal, which runs the commands for the conversation\'s folder, and a Codex one\'s channel in the panel', () => {
   const index = read(ROOT, 'index.js');
   assert.match(index, /if \(engine === 'opencode' \|\| codex\) list\.push\(\{ name: 'terminal', description: TERMINAL_HOVER\[engine\], icon: 'terminal' \}\);/);

@@ -39,7 +39,7 @@ const OC_TIP = 'Start a new opencode session in a terminal. This conversation st
 const CX_TIP = 'Start a new Codex session in a terminal. This chat stays here';
 
 /* What the page shows of its command menu: each row under the section whose heading comes before it, with its name, the
-   words at its right, its tooltip and whether it draws the terminal's prompt. */
+   words at its right, its tooltip, its height, and the size of the terminal's prompt it draws (null when it draws none). */
 function readRows() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const menu = document.getElementById('menu');
@@ -48,8 +48,10 @@ function readRows() {
   for (const n of menu ? menu.children : []) {
     if (n.classList.contains('panel-section')) { section = text(n); continue; }
     if (!n.classList.contains('menu-item')) continue;
+    const icon = n.querySelector('.menu-prompt-icon');
+    const box = icon ? icon.getBoundingClientRect() : null;
     out.rows.push({ section, name: text(n.querySelector('.menu-name')), note: text(n.querySelector('.menu-desc')), title: n.title || '',
-      prompt: !!n.querySelector('.menu-prompt-icon') });
+      height: Math.round(n.getBoundingClientRect().height), prompt: box ? { width: Math.round(box.width), height: Math.round(box.height) } : null });
   }
   return out;
 }
@@ -110,8 +112,12 @@ async function walk(t, { f, row, tip, open, name, log, want, shots }) {
     return m.open && m.rows.some((r) => r.name === row) ? m : null;
   }, 15000, 500);
   const it = menu ? menu.rows.find((r) => r.name === row) : null;
-  check(!!it && it.section === 'Customize' && it.prompt && !it.note,
+  check(!!it && it.section === 'Customize' && !!it.prompt && !it.note,
     `"${row}" is a row of the command menu's Customize section, with the terminal's prompt at its right and no words beside it`, menu || await f.evaluate(readRows));
+  /* The tallest of the other rows of the menu: a row with the prompt is no taller, and the prompt is an icon's size. */
+  const others = menu ? menu.rows.filter((r) => r.name !== row).map((r) => r.height) : [];
+  check(!!it && !!it.prompt && it.prompt.width <= 20 && it.prompt.height <= 20 && others.length > 0 && it.height <= Math.max(...others),
+    'the prompt is drawn at an icon\'s size and the row is no taller than the menu\'s other rows', { row: it, others });
   check(!!it && it.title === tip, `its tooltip says it starts a new session, not this conversation: "${tip}"`, it);
   if (!it) return;
   await f.evaluate((w) => {
