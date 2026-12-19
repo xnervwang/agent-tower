@@ -230,8 +230,8 @@ function create(deps) {
   const titled = (key) => { const t = (deps.titleOf && deps.titleOf(key)) || ''; return t && t !== key ? `"${t}"` : key; };
 
   const update = (change) => table.update(deps.dir, change, { now: now() });
-  /* Whether conversation `key` is temporary and closed, counting down to its deletion, in any project's record of the
-     session list beside the supervisors' folder (session-store.js tempsIn). */
+  /* Whether conversation `key` is temporary, closed and counting down to its deletion in any project's session-list
+     record beside the supervisors' folder (session-store.js tempsIn). */
   const closedTemporary = (key) => {
     const p = keys.parse(key);
     if (!p) return false;

@@ -21,9 +21,9 @@
  * KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build that
  * reads KINDED also checks the kind.
  *
- * A request of kind 'show' (showElsewhere) goes to the window a conversation belongs in, whose session list has it,
- * though no window shows it: that window opens it, comes to the front and says in <id>.done whether it is shown. It
- * names the process id of that window in `to` when the asker picked one; a window that shows the conversation takes
+ * A request of kind 'show' (showElsewhere) goes to the window a conversation belongs in when no window shows it, a
+ * window whose session list has it: that window opens it, comes to the front and says in <id>.done whether it is shown.
+ * It names the process id of that window in `to` when the asker picked one; a window that shows the conversation takes
  * it too. One left for a window that is still starting (leaveShow) carries `until`, the time it may be taken by, and
  * nobody waits for it.
  */
@@ -49,8 +49,8 @@ const MODEL_MS = 14000;
 /* How long the asking window waits for <id>.done once a window has taken a show request: the session list opening the
    conversation in that window (src/session-list.js opening()), with time to spare. */
 const SHOW_MS = 15000;
-/* How long a show request left for a window that is still starting can be taken: VS Code opening a new window, the
-   extensions starting in it and its session list being built. */
+/* How long a window that is still starting has to take a show request left for it: time for VS Code to open a new
+   window, start the extensions in it and build its session list. */
 const LATER_MS = 180000;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
@@ -212,7 +212,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     return { outcome: c && typeof c.outcome === 'string' ? c.outcome : 'failed', reason: c && typeof c.reason === 'string' ? c.reason : '' };
   }, (reason) => ({ outcome: 'failed', reason }));
 
-  /* Opened here, or brought to the front where this window shows it already, and this window comes to the front. */
+  /* Opens the conversation here, or reveals it where this window shows it already, then brings this window to the
+     front. */
   const showTaken = (id, r) => carry(id, async () => {
     const row = { title: String(r.title || ''), cwd: String(r.cwd || '') };
     let shown = false;
@@ -248,7 +249,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
       const r = readJson(full);
       const kind = !!r && r.format === KINDED && KINDS.includes(r.kind) ? r.kind : '';
       if (!r || (r.format !== FORMAT && !kind) || r.from === windowId || typeof r.sourceId !== 'string' || typeof r.sessionId !== 'string') continue;
-      /* A show request left for a window that is still starting can be taken until its `until`, at most laterMs. */
+      /* A show request left for a window that is still starting can be taken until its `until`, and no later than
+         laterMs after it was left. */
       const until = kind === 'show' && Number.isFinite(r.until) ? Math.min(r.until, r.at + laterMs) : r.at + waitMs;
       if (now() > until) continue;
       let mine = false;

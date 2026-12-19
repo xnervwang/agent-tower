@@ -53,9 +53,9 @@ function agoOf(ms, at) {
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-/* A row's title as HTML that may also wrap after a colon, a slash, a backslash or an underscore, as it does after a space
-   or a hyphen: a title such as "[turn:corpus-wait]" or a path is otherwise one long word, which a narrow row can only
-   break between two of its letters. */
+/* A row's title as HTML that may also wrap after a colon, slash, backslash or underscore, as it does after a space or a
+   hyphen: otherwise a title such as "[turn:corpus-wait]" or a path is one long word, which a narrow row can break only
+   between two of its letters. */
 const breakable = (s) => esc(s).replace(/([:/\\_])(?=\S)/g, '$1<wbr>');
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
@@ -344,14 +344,14 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
    where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
    What a ticked row says after its title (its state or plan) keeps its width while the title has room to wrap: the
-   title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. The title's flex-shrink is
-   the larger one (100000 to the state's 1) rather than the state's the smaller: once the title is down to 4em the state
-   is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of what is left, so the
-   row would run past the panel's edge. It is that large because the state's share while the title gives way must stay
-   well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A supervisor's row is the
-   other way round: its "a supervisor" gives way first, down to 4em, so that a title that has room on its line with its
-   crown keeps them there. It takes the room the line leaves after the title (a flex basis of 0, grown up to its own
-   width), so the title is not shrunk at all, by however little, while the words still have 4em; any shrinking would
+   title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. For that the title has the
+   large flex-shrink (100000 against the state's 1); a state with a factor below 1 would not do: once the title is down
+   to 4em the state is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of
+   what is left, so the row would run past the panel's edge. The factor is that large because the state's share while
+   the title gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
+   supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
+   room on its line with its crown keeps them there. It takes the room the line leaves after the title (a flex basis of
+   0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any shrinking would
    wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
    line by itself: the title keeps room for it at its right (.name.sup), into which it reaches from after the last word.
    Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own
@@ -464,10 +464,10 @@ const fitTitle = () => {
 const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); };
 window.addEventListener('resize', fitTitle);
 /* No scroll bar while the list fits without one. The bar takes its width from the list, whose titles then wrap onto
-   more lines, so a list that fits only without it kept the bar once it had one, for instance after the panel was
-   shorter for a moment, and was drawn narrower than the same list drawn afresh at that size. Whether it fits is
-   measured with the bar away when a list is drawn, and each time the page's size or its content's changes, once the
-   size observer's turn is over, so that the change it makes itself is not reported back to it as another. */
+   more lines, so a list that fits only without the bar would keep it once it had it (after the panel was shorter for a
+   moment, say) and be drawn narrower than the same list drawn afresh at that size. So whether it fits is measured with
+   the bar hidden, when a list is drawn and each time the page or its content changes size, after the size observer's
+   callback has returned, so that the change this makes is not reported to the observer as another. */
 const root = document.documentElement;
 const fitScroll = () => {
   root.style.overflowY = 'hidden';

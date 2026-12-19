@@ -456,7 +456,7 @@ function create(host, opts = {}) {
     const source = registry.get(sourceId);
     return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
   };
-  /* Whether the session list has the conversation as a temporary one closed and counting down to its deletion. */
+  /* Whether the session list has the conversation as temporary, closed and counting down to its deletion. */
   const closedTemp = (sourceId, sessionId) => { try { return !!listed && typeof listed.closedTemporary === 'function' && listed.closedTemporary(sourceId, sessionId) === true; } catch (_) { return false; } };
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId) && !closedTemp(sourceId, sessionId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
@@ -609,9 +609,10 @@ function create(host, opts = {}) {
     for (const f of list || []) { if (folders.folderTest([f])(dir)) best = Math.max(best, folders.realPath(f).length); }
     return best;
   };
-  /* `row` ({ title, cwd }) with what a link does not give (its address has the session id alone) filled in: as this
-     window's session list, the list of every conversation (host.everyone), the attention lists or the source's last list
-     here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd left '' is not known. */
+  /* `row` ({ title, cwd }) with the title and cwd a link does not give filled in (its address has the session id
+     alone): as this window's session list, the list of every conversation (host.everyone), the attention lists or the
+     source's last list here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd
+     left '' is not known. */
   const rowFor = async (sourceId, sessionId, row) => {
     const out = { title: row.title, cwd: row.cwd };
     const take = (c) => {
@@ -641,8 +642,8 @@ function create(host, opts = {}) {
   /*
    * The window a conversation that no window shows belongs in (docs/notifications.md, "Open the conversation from a
    * notification"): of this window and the other windows whose session list has it, the one whose workspace folders
-   * hold its folder most closely, this one when as closely as another; else this window when its own session list has
-   * it; else another window whose list has it. Returns { here: true }, { pid, label } or null when none.
+   * hold its folder most closely, this one on a tie; else this window when its own session list has it; else another
+   * window whose list has it. Returns { here: true }, { pid, label } or null when none.
    */
   const homeOf = (sourceId, sessionId, cwd) => {
     const others = listed ? listed.listingProjects(sourceId, sessionId) : [];
@@ -715,20 +716,20 @@ function create(host, opts = {}) {
     try { alive = typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { alive = false; }
     return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
   };
-  /* Whether, by the other windows' entries read now, none of them shows the conversation: for a source whose windows
-     write entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
+  /* Whether no other window shows the conversation, by the window entries read now: for a source whose windows write
+     entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
   const noneShows = (source, sourceId, sessionId) => {
     if (!sources.planDirOf(source) || typeof host.shownElsewhereNow !== 'function') return false;
     try { return host.shownElsewhereNow(sourceId, sessionId) !== true; } catch (_) { return false; }
   };
   /*
-   * Opens a conversation from wherever the user is (docs/notifications.md, "Open the conversation from a notification"):
-   * where a window shows it, in that window, through the source's own open() when it has one; else in the window it
+   * Opens a conversation from wherever the user is (docs/notifications.md, "Open the conversation from a
+   * notification"): in the window that shows it, through the source's own open() when it has one; else in the window it
    * belongs in, which is the window of its project (homeOf): this one, where it opens through the source's openHere(),
    * or another, which is asked to open it and come to the front while the status bar here says so. When no window of
    * its project is open, a notification says so and offers to open it here or in a new window of its folder. With
    * `onlyOpen`, as a supervisor's label or badge opens its supervisor, one of this window's project that no window
-   * shows and the conversation host does not hold is not opened here: that it is open nowhere is said.
+   * shows and the conversation host does not hold is not opened here, and a notification says it is open nowhere.
    */
   const openAnywhere = async (target, { onlyOpen = false } = {}) => {
     const source = registry.get(target.sourceId);
@@ -757,7 +758,7 @@ function create(host, opts = {}) {
     else r = await opener.open(Object.assign({}, target, row));
     if (r !== 'nowhere') return r;
     const nowhere = () => { noticeTime.info(vscode, `"${row.title || sessionId}" is not open in any VS Code window on this machine.`); return 'nowhere'; };
-    /* In Restricted Mode no session list writes what it lists: it opens here when its source can, as before. */
+    /* In Restricted Mode no session list writes what it lists: it opens here when its source can. */
     if (!trusted() || !listed) {
       if (openHere && !onlyOpen && !triedHere) {
         try { if ((await openHere(sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }

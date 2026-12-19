@@ -386,10 +386,10 @@ function archivedIn(dir = path.join(sharedHome(), STORE_DIR)) {
 
 /*
  * The temporary records of every project's record under `dir`, as a Map from storeKey() to { temp, project }: `project`
- * is the project key of the record that has it, which is the project where the conversation became temporary. A
- * conversation temporary in one project's record and made ordinary in another's keeps the later change. A file is
- * parsed again only when it changes. So that a window on the same folder in another project (a workspace file, a
- * multi-root workspace) leaves it out of its list too.
+ * is the key of the project whose record has it, where the conversation became temporary. A conversation temporary in
+ * one project's record and made ordinary in another's keeps the later change. A file is parsed again only when it
+ * changes. A window on the same folder in another project (a workspace file, a multi-root workspace) reads these to
+ * leave the conversation out of its list too.
  */
 const tempFiles = new Map();
 function tempsIn(dir = path.join(sharedHome(), STORE_DIR)) {

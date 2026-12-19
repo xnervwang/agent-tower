@@ -30,8 +30,8 @@
  * A host that hands over (handoff.js) or restarts leaves its programs running: each engine that can suspend() writes
  * its checkpoint and lets go of its runners, the journals stay, and the next host takes them on. The programs of an
  * engine that cannot suspend stop with the host; a host that hands over to a newer build notes the messages they had
- * taken that no turn answered in carried.json, and the next host goes on with each one its record shows cut off
- * (carried.js).
+ * taken that no turn answered in carried.json, and the next host takes up again each one whose turn its record shows
+ * was cut off (carried.js).
  *
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
  * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
@@ -219,10 +219,10 @@ const LET_GO_SETTLE_MS = 5000;
 /* How long a conversation whose engine cannot leave its programs to the next host (no suspend(), as Codex's) holds a
    hand-over, once no turn of it runs while messages wait in it for a turn of their own (heldIds(): Codex's queue), for
    that turn to start: its program starts it by itself a moment after the turn before it has ended, and a hand-over in
-   between would stop it with the program. A turn that does not start in that time is not waited for any longer; the
-   messages it would have taken go into carried.json (carried.js). */
+   between would stop it with the program. Once that time is up the hand-over goes ahead, and the messages the turn
+   would have taken go into carried.json (carried.js). */
 const TURN_DUE_MS = 10000;
-/* How long the next host waits for the queue of a conversation it opens to go on with what an earlier host carried over
+/* How long the next host waits for the queue of a conversation it opens for the messages an earlier host carried over
    (goOnCarried()). */
 const QUEUE_READ_MS = 5000;
 
@@ -501,8 +501,8 @@ function createHost(deps) {
   };
   /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back
      while a turn runs. An engine whose suspend() leaves those behind (suspendDropsHeld, as OpenCode's does) would lose
-     them, and one of them taken up for the next turn too until its program says it took it (takingUp: the engine has
-     not given it to the program yet, and its checkpoint has no turn for it). */
+     them, and also one already taken up for the next turn, until its program reports taking it (takingUp: the engine
+     has not given it to the program yet, and its checkpoint has no turn for it). */
   const keepsAll = (rec) => {
     if (!keepsPrograms(rec.engine)) return false;
     const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
@@ -693,7 +693,8 @@ function createHost(deps) {
     const id = typeof ev.messageId === 'string' ? ev.messageId : '';
     if (ev.type === 'userMessage' && id) {
       if (ev.held === true) rec.held.add(id);
-      /* Taken up for the next turn: on its way to the program, which a conversation with takenSignal says took it. */
+      /* Taken up for the next turn and on its way to the program; a conversation with takenSignal reports when the
+         program has it (userMessageTaken). */
       else if (rec.held.delete(id) && rec.conv.takenSignal === true) rec.takingUp.add(id);
     } else if (ev.type === 'userMessageWithdrawn' && id) { rec.held.delete(id); rec.takingUp.delete(id); }
     else if (ev.type === 'userMessageTaken' && id) rec.takingUp.delete(id);
@@ -705,11 +706,11 @@ function createHost(deps) {
      queue unless the user's stop paused that queue (Codex's `paused`), from which nothing starts until the user goes on. */
   const waitsToStart = (rec) => rec.held.size > 0 || (rec.queuedItems > 0 && !rec.queuePaused);
   /* A conversation whose engine cannot leave its programs, as event `ev` comes: once no turn of it runs while messages
-     wait to start one (waitsToStart()), as when a turn ends with a message queued behind it, the hand-over waits for the
-     turn its program starts for them, until that turn's turnStart, a queue its user's stop paused, or TURN_DUE_MS. The
-     queue's own word that the message left it may come before that turnStart, and does not end the wait. The wait
-     begins with what can begin one (a turn's end, the queue, a message held), not again with every event of a queue
-     that no turn takes. */
+     wait to start one (waitsToStart()), as when a turn ends with a message queued behind it, the hand-over waits for
+     the turn its program starts for them, until that turn starts, the user's stop pauses the queue, or TURN_DUE_MS
+     passes. The queue event saying the message left the queue may come before that turnStart, and does not end the
+     wait. The wait begins with what can begin one (a turn's end, the queue, a message held), not again with every event
+     of a queue that no turn takes. */
   const DUE_FROM = new Set(['turnEnd', 'queue', 'userMessage']);
   function noteDue(rec, ev) {
     if (keepsPrograms(rec.engine)) return;
@@ -812,8 +813,9 @@ function createHost(deps) {
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
       held: new Set(), queuedItems: 0,
-      /* Whether its program's queue waits paused (noteHeld), the held messages taken up that its program has not said it
-         took, and until when a hand-over waits for the turn its program starts for what waits in it (noteDue()). */
+      /* Whether its program's queue is paused (noteHeld); the held messages taken up that its program has not yet
+         reported taking; and the time until which a hand-over waits for the turn its program starts for the waiting
+         messages (noteDue()). */
       queuePaused: false, takingUp: new Set(), dueUntil: 0, dueTimer: null,
       /* The messages handed to it that it took and no turn has answered yet, by receipt ({ text, extra, at }), which a
          hand-over carries to the next host (carried.js); when it was last asked to stop (abort); and the answers to the
@@ -1053,12 +1055,12 @@ function createHost(deps) {
   }
 
   /*
-   * Goes on with the messages an earlier host carried over as it handed over (carried.js): each conversation opens
-   * here, its record says what became of each message (carried.fateOf()), and a message cut off with the program that
-   * ran it goes on, once: its turn resumed where the conversation can resume it, else the message sent again. This runs
+   * Takes up the messages an earlier host left in carried.json when it handed over (carried.js): each conversation
+   * opens here, its record gives each message's fate (carried.fateOf()), and a message whose turn was cut off with the
+   * program goes on once, by resuming the turn where the conversation can, else by sending the message again. This runs
    * before the requests that waited for what the earlier host left, an abort among them. A conversation that keeps a
-   * queue (queued()) is read after its queue has come (its first `queue` event, QUEUE_READ_MS at most): its program
-   * starts what it lists by itself.
+   * queue (queued()) is read once its queue has come (its first `queue` event, QUEUE_READ_MS at most): its program
+   * starts what the queue lists by itself.
    */
   async function goOnCarried() {
     const got = carried.take(d, now());
@@ -1240,7 +1242,8 @@ function createHost(deps) {
       /* Said before anything else, so that the window knows the message is here and no longer its own to keep. */
       if (c && op) send(c, { method: 'received', params: { key: rec.key, op } });
       if (op && rec.ops.has(op)) { log(`${rec.key}: message ${op} came again from a window; it has the answer of the first`); return rec.ops.get(op); }
-      /* One an earlier host carried over, which this one went on with (goOnCarried()): the end of that turn. */
+      /* A message an earlier host carried over and this host resumed or sent again (goOnCarried()): answered with the
+         end of that turn. */
       if (op && rec.carriedOps.has(op)) { log(`${rec.key}: message ${op} came again from a window; an earlier host carried it over, and this one went on with it`); return rec.carriedOps.get(op); }
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again; with
          none, `taken` says it was taken. */
@@ -1278,7 +1281,7 @@ function createHost(deps) {
       }
       return r;
     },
-    /* When it was asked last, so that a hand-over carries none of its messages handed before (carriedOf()). */
+    /* Noted so that a hand-over carries none of the messages handed before this stop (carriedOf()). */
     abort(p) { const rec = recordOrThrow(p && p.key); rec.abortAt = now(); rec.conv.abort(); return true; },
     async setModel(p) {
       const rec = recordOrThrow(p && p.key);
@@ -1780,11 +1783,11 @@ function createHost(deps) {
     const until = now() + STOP_TURNS_MS;
     while (!closing && (!commandsDone || running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv))) && now() < until) await new Promise((r) => setTimeout(r, 50));
   }
-  /* Before engine `engine` deletes temporary conversation `id`: the conversation and its sub-agents' conversations
-     open here, when no window shows any of them, are let go of (unshown.js). Deleting it is the end of all it does, so
-     a turn each runs is stopped first, a permission or a question it waits on declined, and then the commands and
-     sub-agents it left running (stopLeftOf), for at most TEMP_STOP_MS each (docs/temporary-conversations.md, What is
-     deleted). */
+  /* Before engine `engine` deletes temporary conversation `id`: the conversation and its sub-agents' conversations open
+     here, when no window shows any of them, are let go of (unshown.js). Deleting it ends all it does, so in each of
+     them the running turn is stopped first, with any permission or question it waits on declined, and then the commands
+     and sub-agents it left running (stopLeftOf), for at most TEMP_STOP_MS each (docs/temporary-conversations.md, What
+     is deleted). */
   async function letGoToDelete(engine, id) {
     for (const rec of familyToLetGo(records, engine, id, () => false)) {
       if (records.get(rec.key) !== rec) continue;
@@ -1813,9 +1816,9 @@ function createHost(deps) {
     await Promise.all(ids.map((id) => Promise.resolve().then(() => c.stopBackground(id)).then(said, (e) => log(`stopping ${id} of ${rec.key}: ${(e && e.message) || e}`))));
   }
 
-  /* What a hand-over to a newer build leaves the next host to go on with (carried.js): of each conversation whose engine
-     cannot leave its programs, the messages it took that no turn has answered, each with its record, by which an abort
-     that comes as the host closes still takes them out (carriedOf()). */
+  /* The messages a hand-over to a newer build leaves for the next host (carried.js): for each conversation whose engine
+     cannot leave its programs, the messages it took that no turn has answered. Each goes with its record, so that an
+     abort that comes while the host closes still takes its messages out (carriedOf()). */
   function carryNow() {
     const out = [];
     for (const rec of records.values()) {
