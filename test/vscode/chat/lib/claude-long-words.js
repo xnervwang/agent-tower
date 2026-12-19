@@ -261,6 +261,9 @@ async function run(t) {
       return (rows[2].lines[0].cutWords.length > 0) === cut ? { rows, longest: DF.longestOf(rows[0].box, words), words } : null;
     }, 20000, 200));
 
+    /* The widest the page has been since the rows were last drawn for their box's width: they are drawn for one of the
+       widths it has had since then (the turn's, the first of WIDTHS). */
+    let widest = WIDTHS[0][0];
     for (const [px, name, tag, want] of WIDTHS) {
       await theme(name);
       /* The wide box draws its lines at the editor's size only where that is over 12/13 of the chat's; where the
@@ -275,6 +278,7 @@ async function run(t) {
         }
       }
       const got = await sizeTo(px);
+      widest = Math.max(widest, got);
       check(Math.abs(got - px) <= 2, `${tag}: the chat's page is about ${px} pixels wide`, got);
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
       let seen = await settled(tag);
@@ -294,18 +298,21 @@ async function run(t) {
           const next = COL.nextWidth(page, held, edit, want);
           if (next === page) break;
           page = await sizeTo(next);
+          widest = Math.max(widest, page);
           await c.f.evaluate(bringIn, "fetch('https://example.com/api");
           seen = await settled(tag);
         }
       };
       await toColumns();
-      /* A box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does, so once the page has been
-         moved those few pixels its lines are still cut for the width they were first drawn at: the page is moved past
-         that and back, so that they are drawn for about the width they are compared at, read again, and moved on to
+      /* A box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does, so after moves of a few
+         pixels, or one from a page as wide within that, its lines are still cut for a width the page had before, wider
+         or narrower than this one: the page is moved past FOLLOW_STEP beyond the widest it has been since they were
+         drawn and back, so that they are drawn for about the width they are compared at, read again, and moved on to
          those columns once more where coming back left it a pixel off (a move too small to cut them again). */
-      if (seen && page !== got) {
-        await sizeTo(page + DF.FOLLOW_STEP + 8);
+      if (seen) {
+        await sizeTo(widest + DF.FOLLOW_STEP + 8);
         page = await sizeTo(page);
+        widest = page;
         await c.f.evaluate(bringIn, "fetch('https://example.com/api");
         seen = await settled(tag);
         await toColumns();
