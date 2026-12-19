@@ -39,7 +39,7 @@
  *                 each page draws the line after a stopped turn
  *   compact       a compaction recorded live, while in progress and once done                        C1.27
  *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
- *   bookmark      a reply's Bookmark button clicked at its middle, the bookmarks listed and the       C1.31 C4.02
+ *   bookmark      a reply's Bookmark button clicked in its centre, the bookmarks listed and the       C1.31 C4.02
  *                 entry opened
  *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
  *   openlong      the first frames of the long conversation opening, recorded                       C2.04 C8.01
@@ -256,7 +256,7 @@ function activityLine() {
   return official ? tidy(official.innerText) : '';
 }
 
-/* What the right end of each Agent call's row says, as each page writes it: [{ text, tip }], '' for a row that says
+/* The words and tooltip at the right end of each Agent call's row: [{ text, tip }], empty for a row that shows
    nothing there. */
 function agentEnds() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -314,7 +314,8 @@ function bgButtons() {
 /* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
 const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
 
-/* Opens the "Tool calls (N)" section of the card that shows, when it is shut: { clicked, words }, null for none. */
+/* Opens the shown card's "Tool calls (N)" section if it is shut; returns { clicked, words }, or null when there is no
+   such section. */
 function openCalls() {
   const heads = [...document.querySelectorAll('button, summary')].filter((e) => e.getClientRects().length && /^Tool calls \(/.test(String(e.innerText || '').trim()));
   const h = heads[heads.length - 1];
@@ -588,9 +589,9 @@ const SEL_FILE = (prep) => {
   return file;
 };
 const tabsNow = (t) => t.call('return vscode.window.tabGroups.all.map((g) => g.tabs.map((x) => ({ label: x.label, active: x.isActive, view: (x.input && x.input.viewType) || "", kind: x.input ? x.input.constructor.name : "" })));').catch((e) => String(e));
-/* The model menu's rows as a page shows them: each option's words, its tooltip (its own title or that of the part of
-   it with one, or the tip the page took it into), its aria-description, whether it is the lit one (the focused
-   element's aria-activedescendant) and whether it is checked; and the words of the tips open on the page. */
+/* The model menu's rows as a page shows them: each option's words, its tooltip (its title or data-tip, or that of an
+   element inside it), its aria-description, whether it is the lit one (the focused element's aria-activedescendant)
+   and whether it is checked; and the words of the tips open on the page. */
 const menuRows = (P) => P.frame.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const holder = document.activeElement;

@@ -113,7 +113,7 @@ test('a conversation that says and marks its folder\'s trust is asked and marks 
   assert.equal(shown.length, 1);
 });
 
-test('a folder in a repository is read and marked under the repository\'s root, and a trusted folder above it does not count', async () => {
+test('a folder in a repository is read and marked under the repository\'s root', async () => {
   const { t, home, dir, conf, shown, read } = setup();
   fs.writeFileSync(conf, JSON.stringify({ projects: { [real(path.join(home, 'work'))]: { hasTrustDialogAccepted: true } } }));
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_1', content: FAILED(dir) }, dir), true);
@@ -132,7 +132,7 @@ test('a folder in a repository is read and marked under the repository\'s root, 
   assert.equal(shown.length, 2, 'another folder of that repository is trusted now, and not asked about');
 });
 
-test('a linked work tree is marked under the repository its git records name', async () => {
+test('a linked work tree is marked under the main repository its .git file points to', async () => {
   const { t, home, dir, read } = setup();
   const main = path.join(home, 'main');
   const tree = path.join(home, 'tree');
@@ -172,12 +172,12 @@ test('the environment of a conversation\'s program: the window\'s, with its chan
   const on = (value) => ({ options: () => [{ id: 'model', value: 'x' }, ...(value === undefined ? [] : [{ id: 'channel', value }])] });
   assert.deepEqual(conversationEnv(on('Work'), channels, base), { HOME: '/h', AWS_PROFILE: 'p2', PATH: '/bin', CLAUDE_CONFIG_DIR: '/cfg/work' });
   assert.deepEqual(conversationEnv(on(undefined), channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'without the option, the default channel');
-  assert.deepEqual(conversationEnv(on('Gone'), channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'a channel no longer there, the default one');
+  assert.deepEqual(conversationEnv(on('Gone'), channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'a channel that no longer exists falls back to the default');
   assert.deepEqual(conversationEnv(null, channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'no conversation, the default channel');
   assert.deepEqual(conversationEnv({ options: () => { throw new Error('gone'); } }, () => { throw new Error('unreadable'); }, base), base, 'nothing readable, the window\'s');
 });
 
-test('the window gives the host trust the environment of the conversation\'s channel', () => {
+test('index.js gives createClaudeTrust the environment of the conversation\'s channel', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   const at = src.indexOf('createClaudeTrust({');
   assert.notEqual(at, -1);

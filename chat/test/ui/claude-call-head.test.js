@@ -4,13 +4,11 @@
 
 'use strict';
 /*
- * On a Claude Code page, the agent map's details show each call of a subagent with the head the Claude Code panel gives
- * the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to the
- * conversation's folder; a command's description, else the panel's summary of a plain command, else nothing; a search's
- * pattern in quotes with the folder searched; the tool's own words for the others, and the name alone for a tool
- * Claude Code does not have. A Claude Code subagent's step keeps the short fields of its call's input
- * (view-model childStep), and only a Claude Code page names its calls this way (chat.js). The calls and their expected
- * names are those of a made-up subagent laid side by side with the panel's transcript of it.
+ * On a Claude Code page, the agent map's details show each call of a subagent with the head the Claude Code panel
+ * gives the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to the
+ * conversation's folder; a search's pattern in quotes with the folder searched; the tool's own words for the others,
+ * and the name alone for a tool Claude Code does not have. The calls and their expected names are those of a made-up
+ * subagent laid side by side with the panel's transcript of it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

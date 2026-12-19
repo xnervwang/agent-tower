@@ -10,7 +10,7 @@
    writes it there (toolDenialKind, permissionDecision, toolResultRemedy, toolResultForClaude, toolUseResult):
      stop     a Bash call whose permission request was cut off when the turn was stopped
      killed   a Bash command killed, its result "Exit code 137" alone
-     slow     a Bash command run under timeout that timed out, "Exit code 124" alone
+     slow     a Bash command that timeout(1) stopped, "Exit code 124" alone
      ps       a PowerShell command that failed, its first line its exit code
      tests    a Bash command whose tests failed though it ended with 0 (hiddenRunFailure)
      grep     a Bash grep that found nothing (returnCodeInterpretation)
@@ -18,7 +18,7 @@
      lint     a Bash command that failed, its result ending in a note written for the model alone (for_claude)
      hook     a Read refused by a PreToolUse hook
      rule     a Bash command refused by a deny rule
-     cancel   a Bash call cancelled because a call made beside it failed
+     cancel   a Bash call cancelled because a parallel call failed
    The turn ends with ROWS.done. */
 const ROWS = Object.freeze({
   opening: 'I will run each check once.',
