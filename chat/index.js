@@ -607,6 +607,9 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   const codexPrompts = createPromptHistory({ memo: context.globalState });
+  /* What opening each conversation waits for now, for the log of a tab whose conversation is slow to open
+     (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
+  const openingStages = new Map();
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
@@ -615,6 +618,7 @@ function start(context, log, gate, channel, core) {
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
+      openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
       let inner = made.get(id);
       if (!inner) {
         try {
@@ -637,6 +641,7 @@ function start(context, log, gate, channel, core) {
       let took = () => [];
       /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
       let historyFailed = '';
+      openingStages.set(id, 'its history');
       try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
@@ -648,7 +653,9 @@ function start(context, log, gate, channel, core) {
          conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
          ran with, and the page lists the models once they come. */
       const listing = models.list().catch(() => null);
+      openingStages.set(id, 'the model list');
       if ((inner.engine || 'opencode') !== 'codex') await listing;
+      openingStages.set(id, 'the rest of its page');
       /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
          wants. A conversation that has had no turn yet, whatever else its history holds (its options, its model), when
          the model setting names none of OpenCode's (it is empty, or names another agent's model, which the conversation
@@ -704,6 +711,7 @@ function start(context, log, gate, channel, core) {
          history() are in conv.saved, above) come before the first page of the conversation is made (show()) and
          subscribes: they are kept for that page. */
       if (backend.usesHost) require('./src/host/late-events').keepLate(conv);
+      openingStages.delete(id);
       return conv;
     },
     isLooking: (id) => {
@@ -2635,6 +2643,7 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code restored is put under a resource that carries its title before its page is made
        (src/host/restored-front.js). */
     renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
+    openingStage: (id) => openingStages.get(id) || '',
     /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions
        (openRecentHere). */
     blank: (entry) => !!(entry && entry.conversation) && !hasMessages(entry.conversation.saved),
