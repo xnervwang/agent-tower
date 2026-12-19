@@ -102,7 +102,9 @@ async function run(t) {
     await f.locator('.cl-export-actions button', { hasText: 'Save to file' }).first().click();
     const field = page.locator('.quick-input-widget input.input').first();
     const shown = await field.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
-    const offered = shown ? await field.inputValue() : '';
+    /* VS Code's simple save dialog shows a folder of its own first and the path it was given (the folder and the file's
+       name) once it has listed that folder: the value is read once it names a file. */
+    const offered = shown ? (await until(async () => { const v = await field.inputValue().catch(() => ''); return /\.md$/.test(v) ? v : null; }, 10000, 200)) || await field.inputValue() : '';
     /* The same folder whatever its links and, on Windows, the case of its letters. */
     const norm = (p) => { const r = path.resolve(String(p || '').replace(/[\\/]+$/, '')); let real = r; try { real = fs.realpathSync(r); } catch (_) { /* as given */ } return process.platform === 'win32' ? real.toLowerCase() : real; };
     check(shown && offered.endsWith('.md') && norm(path.dirname(offered)) === norm(folder), "OX3: Save to file opens VS Code's save dialog in the conversation's folder, offering a name that ends in .md", { offered, folder });
