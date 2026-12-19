@@ -10,7 +10,7 @@
    picks and the one the flag settings name (apply_flag_settings with a null `model` gives the choice back); else the
    `model` of the user settings (settings.json in CLAUDE_CONFIG_DIR, else in ~/.claude), read again at each get_settings; else Default.
    Claude Code's panel saves a model picked in it to those settings and applies it with apply_flag_settings. After a
-   set_model it prints what Claude Code prints after a switch, as cc-probe-models.js does. model() names the model for
+   set_model it prints Claude Code's message for a switch, as cc-probe-models.js does. model() names the model for
    each turn and get_settings says it is applied, with the settings' model as the effective one. Each control request it
    gets is appended to CLAUDE_STAND_IN_LOG as { pid, control, model, settings, userModel } (the request's model and
    flag settings, and the settings' model as it is then), beside the line the stand-in writes as it starts, so that the

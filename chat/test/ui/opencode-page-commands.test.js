@@ -22,7 +22,7 @@ const BLOCK = (() => {
   const i = PAGE.indexOf("    if (AGENT === 'OpenCode') {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
   return i < 0 ? '' : PAGE.slice(i, PAGE.indexOf('\n    }\n', i));
 })();
-/* The four as the page gives them, with what OpenCode's own list holds. */
+/* The page's four commands as it defines them, and a list of OpenCode's own commands. */
 const OWN = Object.freeze([
   { name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard' },
   { name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark' },
@@ -59,6 +59,6 @@ test("in the menu they take their places as on a Claude Code page, and an OpenCo
     const theirs = [...OPENCODE, { name, description: "OpenCode's own" }];
     const rows = C.slashItems(theirs, OWN, name, how).filter((c) => c.name === name);
     assert.deepEqual(rows.map((c) => [c.page === true, c.description]), [[false, "OpenCode's own"]], `/${name} of OpenCode's own keeps its place`);
-    assert.equal(P.bareOver(`/${name}`, OWN), null, `/${name} typed in full is not taken from OpenCode by the page`);
+    assert.equal(P.bareOver(`/${name}`, OWN), null, `the page leaves /${name} typed in full to OpenCode`);
   }
 });

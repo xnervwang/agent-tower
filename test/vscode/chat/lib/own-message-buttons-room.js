@@ -148,7 +148,8 @@ function spotOf(start) {
   const list = document.getElementById('outline');
   const l = list && !list.hidden && list.getClientRects().length ? list.getBoundingClientRect() : null;
   const y = Math.round(b.height / 2);
-  /* The list is as high as its rows, from the log's top: a box under it, or left clear by it, is pointed at its left end. */
+  /* The list reaches from the log's top as far down as its rows: a box below the list, or one it does not cover, gets
+     the pointer at its left end. */
   if (!l || l.bottom <= b.top + y || l.top >= b.top + y || l.left >= b.left + 9) return { x: 4, y };
   if (l.right <= b.right - 9) return { x: Math.round(l.right - b.left + 4), y };
   return null;

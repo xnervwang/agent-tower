@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Deleting a temporary Codex conversation through the conversation host (src/agent-host/host.js, unshown.js), with the
- * stand-in app-server (test/fake-codex/temporary.js for thread/delete and the sub-agents thread/list gives,
+ * stand-in app-server (test/fake-codex/temporary.js for thread/delete and the sub-agents thread/list returns,
  * test/fake-codex/subagent-open.js for a sub-agent that names its parent). The host keeps a conversation no window
  * shows for a while; deleting a temporary conversation first releases it and its sub-agents, when no window shows any
  * of them, so the engine deletes it instead of refusing it as open; if it left work running, that work is stopped first.

@@ -87,7 +87,7 @@ async function run(t) {
   const exec = (id) => call('await vscode.commands.executeCommand(arg); return true;', id).catch(() => false);
   console.log(`  note  menu-undo-probe: Claude Code ${installed} beside Agent Tower`);
 
-  /* The step's own moments, in the time line as layer S. */
+  /* The moments the step marks itself, such as each key it presses, in the time line as layer S. */
   let t0 = Date.now();
   const mine = [];
   const mark = (what) => mine.push([Date.now() - t0, 'S', what]);

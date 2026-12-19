@@ -28,7 +28,7 @@
  *             spent with "$12.34 / $50.00 spent", "Unlimited" or what was spent, and the words that no more can be
  *             spent after a warning sign, on the chat page and over the list alike
  *   waiting   opened over the list, the dialog shows at once the meter's 5-hour and weekly windows with Loading usage
- *             data… at its foot, as the panel's draws its known windows while get_usage is awaited (account.js
+ *             data… at its foot, as the panel's dialog draws its known windows while get_usage is awaited (account.js
  *             knownLimitsOf(), claude-extras.js waitingUsageView()), and its figures then fill it in place: the view
  *             command asked with `waiting`, the list's accountWaiting(), the view's two messages and the page's
  *             usageDialog()
@@ -77,7 +77,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       let h = heldWindows(null, windowsOf({ five_hour: { utilization: 0.3, resetsAt: sec(2) }, meter: { warning: 80 } }));
       eq(h, { five_hour: { utilization: 0.3, resetsAt: sec(2) }, meter: { warning: 80 } }, 'windows: an event\'s windows and its warning share are held');
       h = heldWindows(h, windowsOf({ seven_day: { utilization: 0.12, resetsAt: sec(72) } }));
-      eq(Object.keys(h).sort(), ['five_hour', 'meter', 'seven_day'], 'windows: a window an event leaves out stays');
+      eq(Object.keys(h).sort(), ['five_hour', 'meter', 'seven_day'], 'windows: a window that an event leaves out is kept');
       const same = heldWindows(h, windowsOf({ five_hour: { utilization: 0.5 } }));
       eq(same, h, 'windows: a window given without a reset time does not replace one that has one');
       eq(heldWindows(h, { meter: { warning: 80 } }), h, 'windows: the same warning share again changes nothing');
@@ -205,7 +205,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const acc = s.list.model().accounts;
     const of = (id) => ((acc.find((x) => x.id === id) || {}).info || { bars: [] }).bars;
     eq(of('claude-code').map((b) => [b.label, 'level' in b ? b.level : null]), [['5-hour limit', 'high'], ['Weekly limit', 'normal'], ['Fable limit', 'full'], ['Odd', null]],
-      'list: a bar keeps the level its source grades it at, for the levels the page draws');
+      'list: a bar keeps the level its source gives it, if the page draws that level');
     eq(of('codex'), [{ label: '5h', percent: 90, resetsAt: NOW + 3600e3, tooltip: '' }], 'list: a bar with no level is kept as before (Codex\'s)');
   }
 
@@ -312,7 +312,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([/font-weight: 600; color: var\(--sl-meter-ink\);/.test(rule('.sl-usage-bar[data-level] .sl-usage-value')), /background: var\(--sl-meter-bar\);/.test(rule('.sl-usage-bar[data-level] .sl-usage-fill')),
       css.includes('.sl-usage-bar[data-level="high"], .sl-bar[data-level="high"] {'), css.includes('.sl-usage-bar[data-level="full"], .sl-bar[data-level="full"] {'),
       /display: flex; flex-wrap: wrap; column-gap: 1em;/.test(rule('.sl-usage-reset')), /content: "\\00B7" \/ ""; position: absolute; right: 100%;/.test(rule('.sl-usage-left::before'))],
-    [true, true, true, true, true, true], 'dialog: drawn over the list, a graded bar takes the meter\'s colours, and a dot a screen reader skips stands before the time left');
+    [true, true, true, true, true, true], 'dialog: drawn over the list, a graded bar takes the meter\'s colours, and the time left comes after a dot that screen readers skip');
   }
 
   /* ── credits ── */
@@ -331,7 +331,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       eq([of({ ...cap, monthly_limit: null }, 'pro'), of({ ...cap, monthly_limit: null, used_credits: 1250, currency: 'eur' }, 'team'),
         of({ ...cap, monthly_limit: null, used_credits: 100, shows_credits: true }, 'enterprise'), of({ ...cap, used_credits: 1250, shows_credits: true }, 'enterprise').notes[0].text],
       [row({ value: 'Unlimited' }), row({ value: '\u20ac12.50 spent' }), row({ value: '1 credit spent' }), '12.5 / 50 credits spent'],
-      'credits: with no monthly limit, "Unlimited" on a Pro or Max plan and what was spent on a Team or Enterprise one, in credits where the answer counts in them');
+      'credits: with no monthly limit, "Unlimited" on a Pro or Max plan and what was spent on a Team or Enterprise one, in credits when the answer counts in credits');
       eq([of({ ...cap, currency: 'JPY' }, 'max').notes[0].text, of({ ...cap, currency: 'chf' }, 'max').notes[0].text, of({ ...cap, currency: 'US$' }, 'max'), of({ ...cap, used_credits: '12' }, 'max')],
         ['\u00a51,234 / \u00a55,000 spent', 'CHF 12.34 / CHF 50.00 spent', null, null], 'credits: a currency in whole units, one with no symbol of its own shown by its code, and none for an odd currency or amount');
       const hit = of({ is_enabled: false, spend_limit_reached: true, monthly_limit: 5000, used_credits: 5000 }, 'pro', { warning: 80 });

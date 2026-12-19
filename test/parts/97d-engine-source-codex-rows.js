@@ -151,7 +151,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));
     eq(asked.slice(none - 1).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [], String(process.pid)]],
-      'once none are on the screen the engine is told so, and a listing tells it nothing more');
+      'once none are on the screen the engine is told so, and later listings send it nothing more');
   }
 
   /* ── what a row says still runs ── */

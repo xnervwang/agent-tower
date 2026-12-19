@@ -152,7 +152,7 @@ test('a key over the threshold is reported to the extension with its kind, its t
   f.api.key(keyAt(4000, 'a'));
   f.frame(4005, 4006);
   assert.deepEqual(f.posted[1], { type: 'slowKey', kind: 'letter', ms: 6, rows: 9365 });
-  /* A threshold the settings cannot give falls back to 50 ms. */
+  /* A threshold the settings give that cannot be used falls back to 50 ms. */
   for (const bad of [0, -3, 'x', null, undefined, NaN]) { f.api.set({ on: true, slowMs: bad }); assert.equal(f.api.figures().slowMs, 50, String(bad)); }
   f.api.set({ on: true, slowMs: 1e9 });
   assert.equal(f.api.figures().slowMs, 10000);

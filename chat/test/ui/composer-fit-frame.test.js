@@ -80,7 +80,7 @@ function page(agent, { parts = [], narrow = false } = {}) {
     looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, resizes, mutations, made, F: window.ComposerFit };
 }
 
-test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
+test('a change to the row\'s parts is fitted at once, with no animation frame requested', () => {
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const p = page(agent);
     assert.equal(p.mutations.length, 2, `${agent}: both the row's parts and the page's look are observed`);
@@ -169,7 +169,7 @@ test('a width only the box took is fitted on the next animation frame, never in 
     /* The page's root alone, its height changed, the box's width as it was: nothing to fit. */
     const was = p.fits();
     p.sized(true);
-    assert.equal(p.fits(), was, `${agent}: the page's height alone fits nothing`);
+    assert.equal(p.fits(), was, `${agent}: nothing is fitted when only the page's height changed`);
     assert.equal(p.frames.length, 0);
   }
 });
@@ -195,7 +195,7 @@ test('a change to the row\'s parts or the page\'s looks while a width only the b
     p.composer.dataset.fit = 'probe';
     p.changed();
     assert.equal(p.composer.dataset.fit, undefined, `${agent}: a change after that frame is again fitted at once`);
-    assert.equal(p.frames.length, 0, `${agent}: with no animation frame asked for`);
+    assert.equal(p.frames.length, 0, `${agent}: with no animation frame requested`);
     /* A width the page's root took with the box is fitted in the observer, and a change in that round at once. */
     p.composer.clientWidth = 262;
     p.sized(true);

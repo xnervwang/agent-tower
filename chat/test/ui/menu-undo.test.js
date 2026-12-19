@@ -6,11 +6,11 @@
 /*
  * Undo and Redo from VS Code's Edit menu and the Command Palette while a chat tab is in front (src/host/menu-undo.js,
  * media/edit-history.js). VS Code gives the undo and redo commands to the active custom editor's own history ahead of
- * the focused webview, and a chat tab's holds nothing; so while one is in front the extension's own commands undo and
- * redo go first, tell the pages shown, and run VS Code's own command too (default:undo, default:redo). The page the
- * focus is in, or comes to as the menu or the palette closes, carries the command out as VS Code does in a webview
- * with the focus; when the focus stays in the VS Code frame around the page, the page does nothing. The chat tab
- * stays a read-only custom editor, which VS Code never shows with unsaved changes.
+ * the focused webview, and a chat tab's history holds nothing; so while one is in front the extension's own commands
+ * undo and redo go first, pass the command to the pages shown, and run VS Code's own command too (default:undo,
+ * default:redo). The page the focus is in, or comes to as the menu or the palette closes, carries the command out as VS
+ * Code does in a webview with the focus; when the focus stays in the VS Code frame around the page, the page does
+ * nothing. The chat tab stays a read-only custom editor, which VS Code never shows with unsaved changes.
  * The window step menu-undo runs Undo and Redo from the Command Palette and the Edit menu on a Claude Code, a Codex and
  * an OpenCode page.
  */
@@ -57,7 +57,7 @@ function fakeVscode({ refuse = false } = {}) {
   return { vscode, front, ours, executed, tabs, groups, chat: () => new TabInputCustom(VIEW), other: () => new TabInputCustom('some.otherEditor'), text: () => new TabInputText() };
 }
 
-/* A chat page as menu-undo.js sees it: what it was posted. */
+/* A chat page as menu-undo.js sees it: the messages posted to it. */
 function fakePage({ visible = true } = {}) {
   const posted = [];
   return { posted, panel: { visible }, post: (m) => posted.push(m) };
@@ -252,7 +252,7 @@ test('given the commands while it has the focus, the page undoes and redoes in i
   assert.deepEqual(events, [], 'the box had the focus already');
 });
 
-test('the focus coming back as the menu or the palette closes: the page carries the command out then', async () => {
+test('the page carries the command out when the focus comes back as the menu or the palette closes', async () => {
   for (const how of ['frame']) {
     const w = fakeWindow({});
     const next = attached(w, 1000);

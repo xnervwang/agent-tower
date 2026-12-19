@@ -72,7 +72,7 @@ test('Esc closes the shapes\' menu first, then puts words being typed on the can
   const order = ['keepEditing()', 'closeMenu({ back: true })', 'editor.commitText()', 'editor.cancel()', 'requestClose()'].map((w) => body.indexOf(w));
   assert.ok(order.every((at) => at > 0), JSON.stringify(order));
   assert.deepEqual(order.slice().sort((a, b) => a - b), order);
-  /* Attaching puts words being typed on the canvas before the picture is made. */
+  /* Attaching first puts the words being typed onto the canvas, then makes the picture. */
   assert.match(ui, /if \(editor\.getSnapshot\(\)\.textEdit\) \{ editor\.commitText\(\);[^\n]*\}\n\s*if \(editor\.isEmpty\(\)\) \{ paint\(\); return; \}/);
 });
 

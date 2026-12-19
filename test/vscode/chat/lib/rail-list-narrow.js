@@ -22,7 +22,7 @@
  *   RN4 no word of the log overlaps the rail's buttons by more than half a pixel. A word is each run of characters
  *       but spaces in the log's text, measured by the boxes of its drawn letters (without the font's room above the
  *       tallest and under the deepest) and clipped by the boxes around it that clip what they hold, such as a block
- *       of code that scrolls sideways; words that are not drawn, a screen reader's own among them, do not count.
+ *       of code that scrolls sideways; words that are not drawn, including a screen reader's own, do not count.
  * Then with the list closed by a click in the log:
  *   RN5 the log's column is back where it was before the list opened, and the rail is not drawn again.
  * Each time the list opens from its handle or that click closes it, with the log's lines wrapping again at the other
@@ -46,7 +46,6 @@ const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agen
    rail (rail-peek.js RAIL_NARROW) and a pixel short of it. */
 const WIDTHS = [300, 360, 399, 400];
 const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
-/* The four parts, each found by the words it starts with. */
 const MINE = 'Check these rows one by one:';
 const REPLY = 'Each row holds one letter:';
 const CALL = 'Check the rows';
@@ -252,7 +251,7 @@ async function run(t) {
   const { page, call, ext, check, shot, until, sleep, folder, root } = t;
   const where = await ext('return api.test.sidebar();').catch(() => null);
   const PART = where && PARTS[where.viewId];
-  if (!check(!!PART, 'rail list narrow: the chat has its view in a side bar', where)) return;
+  if (!check(!!PART, 'rail list narrow: the chat\'s view is in a side bar', where)) return;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const was = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key).catch(() => undefined);
   const engineWas = await was('agentTower.chat.engine');
@@ -346,8 +345,7 @@ async function run(t) {
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         let posted = false;
         for (const want of WIDTHS) {
-          /* Drag the side bar until the page is `want` pixels wide; the frame is narrower than the side bar by the same
-             amount at every width. */
+          /* The frame is narrower than the side bar by the same amount at every width. */
           let got = await pageWidth(chat);
           for (let i = 0; i < 4 && got !== want; i++) {
             const b = await barWidth();

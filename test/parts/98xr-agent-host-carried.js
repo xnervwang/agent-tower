@@ -17,7 +17,7 @@
  *   - the next host continues a turn its record shows cut off: it resumes the turn where the conversation can, and
  *     otherwise sends the message once more; a turn the record shows as answered, or one started without a resume, is
  *     left alone;
- *   - the next host leaves alone what an earlier host carried two minutes or more before, and a record that shows a
+ *   - the next host leaves alone what an earlier host carried at least two minutes earlier, and a record that shows a
  *     turn cut off with nothing carried, as an older host without carried.json leaves it.
  */
 const path = require('path');
@@ -103,7 +103,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(300);
       eq([said(k, s.c.id, 'the carried words'), answered(k, s.c.id, 'the carried words'), carried.exists(k.d)], [1, 1, false],
         'the next host, not finding it in the record, sends it again and it is answered once');
-      eq(k.logs.some((l) => /a message an earlier host carried over never reached the conversation; it is sent again/.test(l)), true, 'the next host logs that it sent the message again, without its words');
+      eq(k.logs.some((l) => /a message an earlier host carried over never reached the conversation; it is sent again/.test(l)), true, 'the next host logs that it sent the message again, without logging its text');
       eq(k.logs.some((l) => l.includes('the carried words')), false, 'neither host writes the message\'s words into its log');
     } catch (e) {
       bad(`a carried message sent again: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);

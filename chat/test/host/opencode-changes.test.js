@@ -58,7 +58,7 @@ test('the page is told to show the button once the conversation has a turn, with
   assert.equal(s.conv.reads, 0, 'nothing was read');
 });
 
-test('a conversation whose OpenCode cannot give its changes has no button; one with no sessionChanges() has no part', (t) => {
+test('a conversation whose OpenCode cannot give its changes has no button; for one with no sessionChanges() the part is not made at all', (t) => {
   const s = setup(t, THREE, { shows: false });
   s.part.onMessage({ type: 'ocChangesReady' });
   assert.equal(s.last().shown, false);

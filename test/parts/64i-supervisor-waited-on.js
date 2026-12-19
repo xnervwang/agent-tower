@@ -40,7 +40,7 @@ module.exports = async ({ eq, tmp, root }) => {
   table.setManaged(SUP, [A], { [A]: 'Port the parser' }, { dir, title: 'Lead', now: clock });
   await step(0); await step(3000);
   await turn();
-  eq(turns(), 0, 'a turn its supervisor\'s plan waits on, with no message of the supervisor\'s, is not told');
+  eq(turns(), 0, 'a turn its supervisor\'s plan waits on is not reported while the supervisor has sent no message');
   by = { s: SUP, at: clock };
   await turn();
   eq(turns(), 1, 'the first turn to end after the supervisor\'s message reached it is reported');
@@ -61,5 +61,5 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'done' }] }));
   await step(61000);
   eq(sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t)).length, 1,
-    'once the row no longer asks, the lead is told so, quoting the words it was given');
+    'once the row no longer asks, the lead is told so, with the question in the words it was first sent');
 };

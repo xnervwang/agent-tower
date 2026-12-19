@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * What the Claude engine tells a page about how a call made by the conversation itself ended, besides the user's
- * answer, as Claude Code's panel reads it from the program's entry for the result and its account of the call
+ * How a call made by the conversation itself ended, besides the user's answer, as the Claude engine tells a page and
+ * as Claude Code's panel reads it from the program's entry for the result and its account of the call
  * (src/engines/claude/call-end.js rowKind, heldWord; mapper.js resultOutcome, rowEndOf, transcriptResultMeta;
  * history.js):
  *  - a call interrupted, cancelled or left unanswered is stopped (outcome 'interrupted') whatever its words; a
