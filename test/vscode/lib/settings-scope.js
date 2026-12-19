@@ -20,6 +20,8 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.attachSelection',
   'agentTower.chat.contextUsageThreshold',
   'agentTower.chat.escapeStops',
+  'agentTower.chat.typingDelay',
+  'agentTower.chat.typingDelayLogAbove',
   'agentTower.chat.showFixActions',
   'agentTower.chat.todoList',
   'agentTower.chat.rememberModelPerConversation',
