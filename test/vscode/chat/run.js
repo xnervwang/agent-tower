@@ -582,12 +582,14 @@ async function main() {
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
      folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
      settings. With `ownBuild` its Agent Tower is then made a build of its own (lib/own-build.js): installed from the same
-     package it would be the same build as the first window's. Its ext() is the first window's for it; close() it when done. */
-  const second = async (settings = {}, name = '2', { ownBuild = false } = {}) => {
+     package it would be the same build as the first window's. `vsix` installs another package in its place (lib/host-mix.js,
+     a released one). Its ext() is the first window's for it; close() it when done. */
+  const second = async (settings = {}, name = '2', { ownBuild = false, vsix: other = '' } = {}) => {
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
-    const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
-    if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
+    const pkg = other || vsix;
+    const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
+    if (r.status !== 0) throw new Error(`installing ${pkg} for window ${name} failed: ${r.out}`);
     if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
@@ -3923,6 +3925,8 @@ async function main() {
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('old-links')) await withStandIns(() => require('./lib/old-links').run({ page, call, check, shot, until, sleep, frameWith, home: p.agentHome, closeChat }));
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
+    /* A release's host with work going when the package under test is installed over it (lib/host-mix.js). */
+    if (!real && step('host-mix')) await require('./lib/host-mix').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
