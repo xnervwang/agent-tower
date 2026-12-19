@@ -507,7 +507,9 @@ function create(host, opts = {}) {
     say(`show ${sourceId}/${sessionId} for another window: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
     return r.outcome === 'done' || r.outcome === 'here';
   };
+  /* One open here with no page takes messages already; a supervisor's resume that asked for a tab still gets it. */
   const readyHere = (sourceId, sessionId, row, how) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
+    && !(how && (how.open === 'tab' || how.open === 'show'))
     ? Promise.resolve({ ready: true, reason: '', opened: true, shown: showsHere(sourceId, sessionId) })
     : openHereFor(sourceId, sessionId, row, true, 'answer', how || null));
 
