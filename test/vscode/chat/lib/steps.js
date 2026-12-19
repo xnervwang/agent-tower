@@ -262,6 +262,7 @@ const NEEDS = {
   'claude-switch-parts': [],
   'claude-row-numbers': [],
   'claude-effort-auto': [],
+  'claude-model-more': [],
   'claude-place-menu-keys': [],
   'claude-count-label': [],
   'claude-word-underline': [],

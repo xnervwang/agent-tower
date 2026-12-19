@@ -829,11 +829,14 @@ function ownColor(value) {
 function modelForPage(m) {
   /* `description`, where the engine gives one, is the line the model list shows under its name; `resolvedModel`, the
      model a Claude Code program runs for the row (its Default's), names the row on the model button; `promoListPrice`,
-     a Claude Code program's list price of a row offered for less, is struck out in its line. */
+     a Claude Code program's list price of a row offered for less, is struck out in its line; `overflow` and `disabled`,
+     as a Claude Code program marks a row, fold it into its menu's More models row and leave it out of the rows each
+     side of that fold counts; `unavailable`, a model its program lists as one the account cannot use, is drawn locked. */
   return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
     ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}),
     ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}),
-    ...(typeof m.promoListPrice === 'string' && m.promoListPrice.trim() ? { promoListPrice: m.promoListPrice.trim().slice(0, 40) } : {}) };
+    ...(typeof m.promoListPrice === 'string' && m.promoListPrice.trim() ? { promoListPrice: m.promoListPrice.trim().slice(0, 40) } : {}),
+    ...(m.overflow === true ? { overflow: true } : {}), ...(m.disabled === true ? { disabled: true } : {}), ...(m.unavailable === true ? { unavailable: true } : {}) };
 }
 
 class ChatPanel {
@@ -2910,7 +2913,18 @@ ${files.scripts}
     /* While a model picked in the page is being set, the conversation still reports the earlier model; the list marks
        the pick as chosen meanwhile (setModel). */
     if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
-    this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
+    /* A Claude Code conversation's list goes on with the models its program lists as ones the account cannot use, which
+       its menu draws locked, and names the model its settings choose, a row its menu keeps out of the More models fold
+       (src/engines/claude/index.js unavailableModels, conversation.js savedModel). */
+    let locked = [];
+    let saved = '';
+    if ((this.conversation.engine || '') === 'claude') {
+      try { locked = typeof this.conversation.unavailableModels === 'function' ? this.conversation.unavailableModels() : []; } catch (_) { locked = []; }
+      try { saved = typeof this.conversation.savedModel === 'function' ? String(this.conversation.savedModel() || '') : ''; } catch (_) { saved = ''; }
+    }
+    const lockedRows = (Array.isArray(locked) ? locked : []).filter((m) => m && typeof m.id === 'string' && !shown.some((x) => x && x.id === m.id))
+      .map((m) => ({ ...m, unavailable: true }));
+    this.post({ type: 'models', models: [...shown, ...lockedRows].map(modelForPage), current, ...(selection ? { selection } : {}), ...(saved ? { saved } : {}), error: this.modelsError });
     this.pickResolves(selection);
   }
 

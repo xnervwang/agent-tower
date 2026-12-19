@@ -88,7 +88,7 @@ test('each model of a Claude Code list is a row of its own, one of another geogr
   const apart = C.modelFamilies(list, () => 'Anthropic', { ordered: true, apart: true })[0].families;
   assert.deepEqual(apart.map((f) => [f.key, f.name, f.variants.length]), [['claude/us.anthropic.claude-opus-5-5', 'Opus', 1], ['claude/eu.anthropic.claude-opus-5-5', 'Opus 5.5 (EU)', 1]]);
   assert.equal(C.modelFamilies(list, () => 'Anthropic', { ordered: true })[0].families.length, 1, 'another agent\'s page keeps the geographies of a model on one row');
-  assert.match(PAGE, /C\.modelFamilies\(models\.list, groupOf, \{ ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' \}\)/);
+  assert.match(PAGE, /C\.modelFamilies\(listed\.before, groupOf, \{ ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' \}\)/);
 });
 
 /* ---- the page's rows, drawn on a small DOM ---- */
@@ -205,5 +205,5 @@ test('the engine and the host give the page the list price the program gives a r
   assert.equal(modelInfo({ value: 'opus', displayName: 'Opus', description: 'x', promoListPrice: '$5/$25' }, true).promoListPrice, '$5/$25');
   assert.equal('promoListPrice' in modelInfo({ value: 'opus', displayName: 'Opus', description: 'x' }, true), false, 'none where it gives none');
   const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(HOST, /\.\.\.\(typeof m\.promoListPrice === 'string' && m\.promoListPrice\.trim\(\) \? \{ promoListPrice: m\.promoListPrice\.trim\(\)\.slice\(0, 40\) \} : \{\}\) \};/);
+  assert.match(HOST, /\.\.\.\(typeof m\.promoListPrice === 'string' && m\.promoListPrice\.trim\(\) \? \{ promoListPrice: m\.promoListPrice\.trim\(\)\.slice\(0, 40\) \} : \{\}\),\n/);
 });

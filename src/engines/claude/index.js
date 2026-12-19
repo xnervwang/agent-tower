@@ -213,7 +213,9 @@ const ALIASES = Object.freeze([
 
 /* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()).
    `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's).
-   `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out. */
+   `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out.
+   `overflow` and `disabled`, where the program marks an entry so: one the model menu folds into its More models row,
+   and one that does not count towards the rows each side of that fold keeps. */
 function modelInfo(m, known) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
@@ -222,6 +224,8 @@ function modelInfo(m, known) {
     ...(m.description ? { description: String(m.description) } : {}),
     ...(typeof m.resolvedModel === 'string' && m.resolvedModel ? { resolvedModel: m.resolvedModel } : {}),
     ...((typeof m.promoListPrice === 'string' && m.promoListPrice.trim()) || Number.isFinite(m.promoListPrice) ? { promoListPrice: String(m.promoListPrice).trim() } : {}),
+    ...(m.overflow === true ? { overflow: true } : {}),
+    ...(m.disabled === true ? { disabled: true } : {}),
     ...(m.supportsEffort === false ? {} : { efforts: levels.length ? levels : EFFORTS.slice() }),
     contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
     supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
@@ -362,14 +366,30 @@ function createEngine(ctx = {}) {
 
   const modelsFile = dataDir ? path.join(dataDir, MODELS_FILE) : '';
   const readModels = () => { try { return JSON.parse(fs.readFileSync(modelsFile, 'utf8')); } catch (_) { return {}; } };
-  /* Keeps the models a channel's program listed; true when that changes the list listModels() gives. */
-  const keepModels = (channelName, models) => {
+  /* The models each channel's program listed last as ones the account cannot use, kept marked `unavailable` after the
+     others (keepModels), read from the file once and then kept here, since a conversation's window reads them with its
+     other fields after each event (unavailableModels). */
+  let lockedKept = null;
+  const lockedOf = (channelName) => {
+    if (!lockedKept) {
+      lockedKept = new Map();
+      for (const [name, list] of Object.entries(readModels())) if (Array.isArray(list)) lockedKept.set(name, list.filter((m) => m && m.unavailable === true));
+    }
+    return lockedKept.get(channelName) || [];
+  };
+  const offeredOf = (list) => (Array.isArray(list) ? list.filter((m) => m && m.unavailable !== true) : []);
+  /* Keeps the models a channel's program listed, and after them those it listed as ones the account cannot use
+     (`locked`, its unavailable_models), marked `unavailable`; true when that changes the list listModels() gives or
+     the models the model menu draws locked. */
+  const keepModels = (channelName, models, locked = []) => {
     if (!modelsFile) return false;
     try {
       const all = readModels();
-      const list = models.filter((m) => m && typeof m.value === 'string');
+      const named = (m) => m && typeof m.value === 'string';
+      const list = [...models.filter(named), ...(Array.isArray(locked) ? locked : []).filter(named).map((m) => ({ ...m, unavailable: true }))];
       const before = JSON.stringify(all[channelName] || null);
       all[channelName] = list;
+      if (lockedKept) lockedKept.set(channelName, list.filter((m) => m.unavailable === true));
       if (before === JSON.stringify(list)) return false;
       fs.mkdirSync(path.dirname(modelsFile), { recursive: true });
       writeAtomic(modelsFile, JSON.stringify(all, null, 1));
@@ -493,7 +513,7 @@ function createEngine(ctx = {}) {
       mcpServers: () => editor.serversFor(c),
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
-      program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models, locked) => keepModels(c.channel(), models, locked),
       /* Its row's `live` follows whether its program runs; ctx.idleStopMs and ctx.relaunchSettleMs, for checks, shorten
          the idle stop and the wait after background work before a relaunch. */
       onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
@@ -576,8 +596,17 @@ function createEngine(ctx = {}) {
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
     c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames])];
-    /* The model its list checks (conversation.js modelSelection), read with its other fields by a window it is shown in. */
-    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection'])];
+    /* The models its program lists as ones the account cannot use (its initialize answer's unavailable_models), which
+       a Claude Code page's model menu draws locked after the others; before the program answered, those its channel's
+       program listed last. */
+    c.unavailableModels = () => {
+      const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
+      const rows = info ? (Array.isArray(info.unavailable_models) ? info.unavailable_models : []) : lockedOf(c.channel());
+      return rows.filter((m) => m && typeof m.value === 'string').map((m) => modelInfo(m, true));
+    };
+    /* The model its list checks (conversation.js modelSelection), the one its settings name (savedModel) and the models
+       the account cannot use, read with its other fields by a window it is shown in. */
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -832,8 +861,8 @@ function createEngine(ctx = {}) {
   /* Whether the models channel `channelName`'s program listed last run auto mode: true when one does, false when none
      does, null before it listed any. */
   const autoListed = (channelName) => {
-    const list = readModels()[channelName];
-    if (!Array.isArray(list) || !list.length) return null;
+    const list = offeredOf(readModels()[channelName]);
+    if (!list.length) return null;
     return list.some((m) => m && m.supportsAutoMode === true);
   };
   /* Whether a new conversation in folder `cwd` runs auto mode on the model it starts on, by the models channel
@@ -1561,7 +1590,10 @@ function createEngine(ctx = {}) {
     listModels: async () => {
       const kept = readModels();
       const ch = pick(channels(), '');
-      const list = Array.isArray(kept[ch.name]) && kept[ch.name].length ? kept[ch.name] : null;
+      /* Not the models the account cannot use: only a Claude Code page's model menu lists them, locked
+         (unavailableModels). */
+      const offered = offeredOf(kept[ch.name]);
+      const list = offered.length ? offered : null;
       return (list || ALIASES).map((m) => modelInfo(m, !!list));
     },
     defaultModel: async () => null,
