@@ -5666,13 +5666,19 @@
     else cxIntoView(entry.el, answers[to]);
   }
   /* Brings the answer `t` an arrow picked on card `card` into sight when the card scrolls in the room it has, as
-     Codex's card does on a page too short for it; the focus, where it went along, does that by itself. */
+     Codex's card does on a page too short for it; the focus, where it went along, does that by itself. Only the part of
+     the card that scrolls moves, by as little as brings the row in: scrollIntoView would move the page too. */
   function cxIntoView(card, t) {
     const row = (t && typeof t.closest === 'function' && t.closest('.q-option, .cx-ask-opt')) || t;
-    if (!row || typeof row.scrollIntoView !== 'function') return;
+    if (!row || typeof row.getBoundingClientRect !== 'function') return;
     const scrolls = (x) => x.scrollHeight > x.clientHeight + 1 && (typeof getComputedStyle !== 'function' || /^(auto|scroll)$/.test(getComputedStyle(x).overflowY));
     for (let x = row.parentElement; x; x = x.parentElement) {
-      if (scrolls(x)) { row.scrollIntoView({ block: 'nearest' }); return; }
+      if (scrolls(x)) {
+        const box = x.getBoundingClientRect(), r = row.getBoundingClientRect();
+        if (r.top < box.top) x.scrollTop -= box.top - r.top;
+        else if (r.bottom > box.bottom) x.scrollTop += Math.min(r.bottom - box.bottom, r.top - box.top);
+        return;
+      }
       if (x === card) return;
     }
   }
