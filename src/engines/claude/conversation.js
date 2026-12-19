@@ -94,7 +94,9 @@
  * the transcript and not in what this conversation has shown, nor in the program it runs, which knows the conversation
  * only as far as it wrote it. catchUp() looks for them once no other process has the conversation open: the program,
  * if one runs, is stopped, so that the next message resumes the conversation from its transcript, and the turns are
- * given as the replay gives them (history.js), so that a chat page shows them after the ones it had.
+ * given as the replay gives them (history.js), so that a chat page shows them after the ones it had. A message such a
+ * process sends while a turn runs here is looked for the same way once that turn has ended (noteKnown()); the two
+ * programs then wrote the transcript in two branches, and the replay gives the one the program goes on from.
  *
  * A program an earlier window left finishing a turn of the conversation (processes.js left(), dispose() below) goes on
  * writing the transcript while a window that opens the conversation has no output of it to read. While no program runs
@@ -253,7 +255,7 @@ const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
-const { withMillionMark, restrictionOf, baseModel, replyEffortOf } = require('./history');
+const { withMillionMark, restrictionOf, baseModel, replyEffortOf, originOf, startsTurn } = require('./history');
 const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
@@ -817,8 +819,9 @@ function createConversation(opts) {
   let stderr = '';
   /* The program the conversation last started, for its information box. */
   let started = '';
-  /* How far the transcript was when this conversation last saw it whole (its replay, the end of a turn of its own), and
-     the turns it has shown; catchUp() gives the turns another process added after that. */
+  /* How far the transcript was when this conversation last saw it whole (its replay, the end of a turn of its own
+     during which no other process sent a message, noteKnown()), and the turns it has shown; catchUp() gives the turns
+     another process added after that. */
   let known = -1;
   const shownTurns = new Set();
   let appliedTold = false;
@@ -2877,13 +2880,22 @@ function createConversation(opts) {
   }
   /* The transcript's size now, -1 when it is not there. */
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
-  /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
-  function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
+  /* A turn of this conversation's own program ended: what the transcript holds so far is its own, unless another
+     process that has the conversation open sent a message meanwhile. That message and what followed it stay unseen, so
+     that catchUp() gives that process's turn and has the program here, which does not know it, go stale. */
+  function noteKnown() {
+    const file = ownTranscript();
+    const s = file ? sizeOf(file) : -1;
+    if (s < 0) return;
+    if (known >= 0 && messagesAfter(file, known, { typed: true }).size) return;
+    known = s;
+  }
   /* The uuids of the messages another process wrote to the conversation's transcript `file` from byte `from` on: not
      the messages this conversation wrote to its program, which the program keeps under their own uuids (`wrote`), nor
      those its programs printed (`heard`); with `ownWork`, without those the conversation's running program writes for
-     its background work and as it starts either (catchUp()). */
-  function messagesAfter(file, from, { ownWork = false } = {}) {
+     its background work and as it starts either (catchUp()); with `typed`, only the typed messages that begin a turn
+     (history.js), not the records a model switch or another local command writes. */
+  function messagesAfter(file, from, { ownWork = false, typed = false } = {}) {
     const out = new Set();
     let fd;
     try {
@@ -2899,6 +2911,7 @@ function createConversation(opts) {
         if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
         if (r.type === 'user' && wrote.has(String(r.uuid || ''))) continue;
         if (heard.has(String(r.uuid || ''))) continue;
+        if (typed && !(originOf(r) === 'typed' && startsTurn(r))) continue;
         if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
         /* The reply Claude Code writes itself, with no model, for a turn it does not go on with ("No response
            requested."), which a program going on from the transcript writes as it starts. */
