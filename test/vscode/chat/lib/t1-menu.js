@@ -148,7 +148,8 @@ function kit(t) {
     trust: (folder) => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted, key: t.key, file: t.file };`, folder),
-    /* Claude Code's record is started empty when the run's home has none yet: no earlier step has trusted a folder. */
+    /* Claude Code's record is started empty when the run's home has none yet: no earlier step has trusted a folder.
+       Every key the folder is read under (on Windows each spelling, trust.js keysOf) is marked not trusted. */
     untrust: (folder) => call(`const fs = require("fs");
       const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const trust = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
@@ -157,7 +158,7 @@ function kit(t) {
       try { data = JSON.parse(fs.readFileSync(t.file, "utf8")); } catch (err) { if (!err || err.code !== "ENOENT") throw err; }
       fs.mkdirSync(require("path").dirname(t.file), { recursive: true });
       const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
-      projects[t.key] = { ...(projects[t.key] || {}), [trust.KEY]: false };
+      for (const k of t.keys || [t.key]) projects[k] = { ...(projects[k] || {}), [trust.KEY]: false };
       fs.writeFileSync(t.file, JSON.stringify({ ...data, projects }, null, 2) + "\\n");
       return { trusted: trust.folderTrust(arg).trusted };`, folder),
     /* New Claude Code Conversation: { id, f } of its tab and page, id '' when none opened. */
