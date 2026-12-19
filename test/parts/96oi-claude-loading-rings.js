@@ -54,12 +54,12 @@ module.exports = async ({ eq, root }) => {
   /* ── dialogs ── */
   {
     const look = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8');
-    const SEL = 'body[data-agent="Claude Code"] [role="dialog"] [data-working]';
+    const SEL = 'body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working]';
     const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const block = (sel) => (new RegExp(`\\n${esc(sel)} \\{([^}]*)\\}`).exec(look) || ['', ''])[1];
     const own = block(SEL), ring = block(`${SEL}::before`);
     eq([/--cl-working-ring: calc\(clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) - 2px\);/.test(own), /--cl-working-ink: #d97757;/.test(own),
-      new RegExp(`\\nbody\\.vscode-light\\[data-agent="Claude Code"\\] \\[role="dialog"\\] \\[data-working\\],\\s*body\\.vscode-high-contrast-light\\[data-agent="Claude Code"\\] \\[role="dialog"\\] \\[data-working\\] \\{\\s*--cl-working-ink: #c6613f;`).test(look)],
+      new RegExp(`\\n${esc(SEL.replace('body[', 'body.vscode-light['))},\\s*${esc(SEL.replace('body[', 'body.vscode-high-contrast-light['))} \\{\\s*--cl-working-ink: #c6613f;`).test(look)],
     [true, true, true], 'dialogs: on a Claude Code page, what a dialog marks as working has the panel\'s ring: Claude\'s orange, the deeper clay in a light theme');
     eq([/content: "";/.test(ring), /width: var\(--cl-working-ring\);/.test(ring), /border: 1\.5px solid var\(--cl-working-ink\);/.test(ring), /border-top-color: transparent;/.test(ring),
       /border-radius: 50%;/.test(ring), /margin-inline: 1px 8px;/.test(ring), /vertical-align: calc\(\.5cap - var\(--cl-working-ring\) \/ 2\);/.test(ring),

@@ -1419,15 +1419,15 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading::before {
    its way, such as Loading status… or Loading context usage…), after the same ring, as the panel's new look draws one
    before whatever its dialogs mark so ([role=dialog] [data-working]::before). On a Claude Code page alone: the Context
    usage dialog of an OpenCode page marks its words too and writes them as before. */
-body[data-agent="Claude Code"] [role="dialog"] [data-working] {
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working] {
   --cl-working-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
   --cl-working-ink: #d97757;
 }
-body.vscode-light[data-agent="Claude Code"] [role="dialog"] [data-working],
-body.vscode-high-contrast-light[data-agent="Claude Code"] [role="dialog"] [data-working] {
+body.vscode-light[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working],
+body.vscode-high-contrast-light[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working] {
   --cl-working-ink: #c6613f;
 }
-body[data-agent="Claude Code"] [role="dialog"] [data-working]::before {
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working]::before {
   content: "";
   display: inline-block;
   box-sizing: border-box;
@@ -1443,12 +1443,12 @@ body[data-agent="Claude Code"] [role="dialog"] [data-working]::before {
 }
 @keyframes cl-working-turn { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) {
-  body[data-agent="Claude Code"] [role="dialog"] [data-working]::before {
+  body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working]::before {
     animation: none;
   }
 }
 @media (forced-colors: active) {
-  body[data-agent="Claude Code"] [role="dialog"] [data-working]::before {
+  body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working]::before {
     border-top-color: Canvas !important;
   }
 }
