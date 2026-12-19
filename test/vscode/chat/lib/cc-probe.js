@@ -84,9 +84,8 @@
  *   heads         the heads of the rows of the subagent state's conversation, its subagent's row      C1.28
  *                 opened, read in order (rowHeads())
  *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
- *                 each of its four gates the heads of its steps under its Agent call's row, what the
- *                 right end of that row says, what its row on the agent map's list says of its step,
- *                 and the line of its details on each page's agent map that says what it is at
+ *                 each of its four gates the heads of its steps under its Agent call's row, and the
+ *                 line of its details on each page's agent map that says what it is at
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -811,6 +810,8 @@ const PROBES = {
     await P.scrollTo('Starting the helper.');
     await P.snap('heads-agent', { window: true });
   } },
+  /* At each gate also what the right end of the Agent call's row says (agentEnds) and what the subagent's row on the
+     agent map's list says of its step (listStepOf), with a picture of the list. */
   substeps: { place: 'mid', items: ['C1.28'], run: async (P) => {
     const S = TURNS.SUBSTEPS;
     if (!(await P.open('empty'))) return;
