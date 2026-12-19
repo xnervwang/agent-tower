@@ -1636,7 +1636,6 @@ const PROBES = {
   } },
   fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
     if (!(await P.open('fired'))) return;
-    /* How Agent Tower folds each scheduled prompt's box: { folded, max, words, head, more, less }. */
     const folds = () => P.frame.evaluate(() => [...document.querySelectorAll('#log .msg.user.fired')].map((r) => {
       const clip = r.querySelector('.fold-clip');
       const meta = r.querySelector('.meta');

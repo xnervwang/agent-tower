@@ -6,10 +6,9 @@
 /*
  * On a Claude Code page a scheduled prompt that fired looks as it does in Claude Code's panel: a box headed by a
  * clock and what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded
- * under Show more when long, and no badge; a prompt the program fired without giving its words stays a one-line row
- * labelled with what fired it. Its words, read back from the transcript once the prompt has fired, take the place of
- * the prompt's empty message. The Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's list, and
- * Edit prompt and retry, take the messages typed into the conversation that have words, as the panel's do.
+ * under Show more when long, and no badge. Its words, read back from the transcript once the prompt has fired, take
+ * the place of the prompt's empty message. The Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's
+ * list, and Edit prompt and retry, take the messages typed into the conversation that have words, as the panel's do.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,7 +73,7 @@ test('its words fold 60px below its head, as the panel folds a scheduled prompt,
 const claude = (engine, events) => VM.reduceAll([{ type: 'ui.agent', engine }, ...events], null, 1000);
 const fire = (text, more = {}) => ({ type: 'userMessage', text, at: 2000, synthetic: true, origin: 'scheduled', wakeup: 'schedule_wakeup', messageId: 'fire-1', ...more });
 
-test('the words a Claude Code prompt\'s record gives later take the place of its empty message, in its turn and at its time', () => {
+test('the text a Claude Code prompt\'s record gives later fills its empty message, which keeps its turn and time', () => {
   const s = claude('claude', [
     { type: 'userMessage', text: 'Fix the loader.', at: 1000, messageId: 'u1' },
     { type: 'turnStart', turnId: 't2', at: 2000, unsolicited: true, origin: 'scheduled' },
