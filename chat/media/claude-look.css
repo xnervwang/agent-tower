@@ -1568,10 +1568,10 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-add
   margin-inline-end: 5px;
 }
 /* While a dialog loads, as in the panel's new look, it is kept at least the height it last had with nothing loading in
-   it (--cl-settled-height, kept by claude-extras.js settleDialogs), within the view, so that it does not shrink to its
-   loading words; a dialog not settled yet (data-settled) that shows loading words appears 0.2s after it opens, so that
-   one whose data comes sooner never shows them; a loading line at a dialog's foot (data-foot, Loading skills…) comes in
-   0.2s late and does not hold the dialog back. */
+   it (--cl-settled-height, kept by claude-extras.js settleDialogs), within the view, so that it does not shrink to fit
+   its loading text; a dialog not settled yet (data-settled) that shows loading words appears 0.2s after it opens, so
+   that one whose data comes sooner never shows them; a loading line at a dialog's foot (data-foot, Loading skills…)
+   comes in 0.2s late and does not hold the dialog back. */
 @property --cl-while-opening {
   syntax: "<number>";
   inherits: false;

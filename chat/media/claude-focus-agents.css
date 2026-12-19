@@ -9,8 +9,8 @@
    steps stops at a folded run's row, as the panel's does, and runs on beside them only to the run's calls once it is
    opened (chat.js markLines()). The dot is a running call's dot, like the run's row's (chat.css
    .focus-line.state-running), and while one of the subagent's requests waits, it is the dot of a call that needs input.
-   The row cannot be clicked. After chat.css, whose rules for Focus view's rows they add to, and claude-look.css, whose
-   inks they use. */
+   The row cannot be clicked. Loaded after chat.css, whose Focus view row rules these extend, and after claude-look.css,
+   whose inks they use. */
 body[data-agent="Claude Code"] #log .focus-sub {
   position: relative;
   display: flex;

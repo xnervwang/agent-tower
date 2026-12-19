@@ -243,8 +243,8 @@
   }
 
   /* When the warning `shown` reported at `reportedAt` gives way to the line that its window was reset: a minute after
-     the reset time of a plan window, for a warning reported before it; undefined for a warning that does not, as one
-     that offers to ask the admin, pauses the organization, or reached a window credits cover. */
+     the reset time of a plan window, for a warning reported before it; undefined for a warning that never gives way,
+     such as one that offers to ask the admin, pauses the organization, or reached a window credits cover. */
   function resetLineAt(shown, reportedAt, plan) {
     const names = namesFor(true, plain(plan));
     if (!shown || typeof shown.rateLimitType !== 'string' || shown.rateLimitType === 'overage' || !own(names, shown.rateLimitType) || typeof shown.resetsAt !== 'number'
