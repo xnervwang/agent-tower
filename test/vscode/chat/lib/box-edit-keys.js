@@ -67,7 +67,7 @@ const WORD_ON = process.platform === 'win32' ? 6 : 5;
 
 const TEXT = 'alpha beta\ngamma delta';
 /* Long enough to go in as a Pasted text card. */
-const LONG = Array.from({ length: 1200 }, (_, i) => `line ${i} of a long paste`).join('\n');
+const LONG = Array.from({ length: 1200 }, (_, i) => `line ${i} of the long paste, to go in as a card`).join('\n');
 
 /* CDP's bits for the modifiers of a key combination such as "Meta+Shift+z". */
 function modifiersOf(parts) {
