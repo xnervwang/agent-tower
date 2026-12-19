@@ -90,6 +90,7 @@ const NEEDS = {
   'claude-old-bg-open': [],
   'claude-long-open': [],
   't7-bg-focus': [],
+  'claude-focus-agents': [],
   'focus-per-conversation': [],
   'claude-focus-kept': [],
   'transcript-width': [],
