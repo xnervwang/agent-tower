@@ -5776,8 +5776,9 @@ async function main() {
        its tab closed while the host keeps it and opened again with no message sent, from its id and with Reopen Closed
        Conversation: its last activity stays that of its last reply, on the stand-in app-server (lib/cx-hostreopen.js). A
        home, a chat home and a Codex home of its own, as for cx-standbysign, so that its host is its own. The same in a
-       window that runs its conversations itself (cx-hostreopen-off). */
-    const hostReopen = async (hrStep, inHost, hr) => {
+       window that runs its conversations itself (cx-hostreopen-off). hostReopen() gives the step what it runs with. */
+    const hostReopen = (hrStep, inHost) => {
+      const hr = require('./lib/cx-hostreopen');
       const q = { exts: path.join(root, `exts-${hrStep}`), user: path.join(root, `user-${hrStep}`), folder: p.folder, control: path.join(root, `ctl-${hrStep}`) };
       const homeH = path.join(root, `home-${hrStep}`);
       const homes = cleanEnv(homeH, {});
@@ -5795,10 +5796,10 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await hr.run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeH, inHost });
+      return { check, shot, until, sleep, frameWith, open: ownWindow, home: homeH, inHost };
     };
-    if (!real && step('cx-hostreopen')) await hostReopen('cx-hostreopen', true, require('./lib/cx-hostreopen'));
-    if (!real && step('cx-hostreopen-off')) await hostReopen('cx-hostreopen-off', false, require('./lib/cx-hostreopen'));
+    if (!real && step('cx-hostreopen')) await require('./lib/cx-hostreopen').run(hostReopen('cx-hostreopen', true));
+    if (!real && step('cx-hostreopen-off')) await require('./lib/cx-hostreopen').run(hostReopen('cx-hostreopen-off', false));
     /* A Codex conversation Codex took in from a transcript and has not opened since: its time under a new Codex page's
        Recent sessions, on its session list row and in that row's hover is when its last turn ended (lib/cx-rowtime.js). */
     if (!real && step('cx-rowtime')) await require('./lib/cx-rowtime').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });

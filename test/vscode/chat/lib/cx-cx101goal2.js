@@ -17,11 +17,12 @@
  *                       start, whole and with no rule before it, since the reply's time line takes the row after its
  *                       buttons
  *   a new goal          set after it, the line is gone from the reply it was under
- * The channel setting goes back as it was, and the tab closes.
+ * The channel setting goes back as it was, and the tab closes by the id it is named by (lib/own-tabs.js).
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -135,6 +136,8 @@ async function run(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-cx101goal2-'));
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {
     await setting('agentTower.chat.codex.channels', [{ name: 'Goal rail stand-in', program: process.execPath, args: [FAKE],
@@ -228,10 +231,10 @@ async function run(t) {
     const left = await until(() => chat.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
     check(!!left, 'Clear goal on the goal bar leaves the conversation without a goal');
   } finally {
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
   }
 }
 
-module.exports = { run, readRail, readAchieved };
+module.exports = { run: ownTabsClosed(run), readRail, readAchieved };

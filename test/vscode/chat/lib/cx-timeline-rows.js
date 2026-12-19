@@ -2236,7 +2236,20 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
+/* Step `run`, made to give the window its own Codex back however it ends, an early return after a failed check
+   included; outside ownTabsClosed, so that the tabs the step opened on the stand-in are closed first, as the step
+   itself closes them before it gives the channel back. */
+const standInDropped = (run) => async (t) => {
+  try {
+    return await run(t);
+  } finally {
+    await dropStandIn(t.call);
+  }
+};
+
 /* Each step closes the chat tabs it opened however it ends, by the ids they are named by (lib/own-tabs.js), and the
-   plan's step its plan's tab too: one left open is the page a later step finds first. */
-module.exports = { plan: ownTabsClosed(plan, closePlanTabs), cards: ownTabsClosed(cards), commands: ownTabsClosed(commands),
-  requests: ownTabsClosed(requests), thinking: ownTabsClosed(thinking), live: ownTabsClosed(live), galleryLive: ownTabsClosed(galleryLive), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+   plan's step its plan's tab too: one left open is the page a later step finds first. Then the Codex channels setting
+   goes back to its default (standInDropped), which a step that returned early left on its stand-in. */
+module.exports = { plan: standInDropped(ownTabsClosed(plan, closePlanTabs)), cards: standInDropped(ownTabsClosed(cards)),
+  commands: standInDropped(ownTabsClosed(commands)), requests: standInDropped(ownTabsClosed(requests)), thinking: standInDropped(ownTabsClosed(thinking)),
+  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };

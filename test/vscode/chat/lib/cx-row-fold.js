@@ -41,7 +41,8 @@
  * head where it was when Codex's page keeps it there (within 2 pixels). Last, in the default mode, each page sends a
  * message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that command is
  * pressed the same way once the reply shows. A run takes the step only when its steps name it, as it installs Codex's
- * own extension from the marketplace.
+ * own extension from the marketplace. Agent Tower's tabs close by the ids they are named by however the step ends
+ * (lib/own-tabs.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,6 +50,7 @@ const compare = require('./cx-compare');
 const cxRows = require('./cx-timeline-rows');
 const caseOf = require('../compare/row-fold');
 const { pointerAway } = require('./pointer-away');
+const { ownTabsClosed } = require('./own-tabs');
 
 const STEP = 'cx-row-fold';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -419,7 +421,7 @@ async function declined(t, mode) {
   await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
   await t.until(() => chat.evaluate(() => !!document.querySelector('#log .tool.cx-autodeclined')).catch(() => false), 10000, 200);
   const got = await probe(t, chat, `declined-${mode}`, '^Command declined by auto-review');
-  await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+  await cxRows.closeTab(t.call, opened.uri);
   /* The compare conversations open on Codex's program again. */
   await cxRows.dropStandIn(t.call);
   return got;
@@ -566,4 +568,4 @@ async function run(t) {
     expect: 'The editor area after the step closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
 
-module.exports = { run, wanted, STEP, KINDS, ACTIONS, MODES, outcome };
+module.exports = { run: ownTabsClosed(run), wanted, STEP, KINDS, ACTIONS, MODES, outcome };

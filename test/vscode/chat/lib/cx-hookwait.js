@@ -12,13 +12,14 @@
  * at once, with no dialog, while the page asks to trust the hooks over its message box. Show the hooks opens "Work
  * plan hooks" and leaves the card; Not now puts it away, nothing trusted, Review hooks still counting the hooks; and a
  * third message goes with nothing asked. The window's first pass, which a message also waits for and the page names
- * while it runs, is not made here: the unit check chat/test/ui/codex-panel-hookwait.test.js holds it. The channel goes
- * back to its default. On a machine with no Python 3 nothing waits for trust, and the step says so and stops
+ * while it runs, is not made here: the unit check chat/test/ui/codex-panel-hookwait.test.js holds it. The page's tab
+ * closes by the id it is named by (lib/own-tabs.js), and the channel goes back to its default. On a machine with no Python 3 nothing waits for trust, and the step says so and stops
  * (cx-trustask.js installAsk).
  */
 const fs = require('fs');
 const path = require('path');
 const { readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, CARD_TITLE } = require('./cx-trustask');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -52,6 +53,8 @@ async function run(t) {
   };
   /* The labels of the editor tabs. */
   const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((b) => b.label);').then((x) => x || [], () => []);
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
   await setting('agentTower.chat.codex.channels', [{ name: 'Hooks wait stand-in', program: process.execPath, args: [FAKE],
     env: { FAKE_CODEX_EXTRA: PLUGINS, CODEX_HOME: home, FAKE_CODEX_LOG: path.join(work, 'app-server.jsonl') } }]);
@@ -119,9 +122,9 @@ async function run(t) {
       expect: `The Codex conversation with nothing over the message box: after "${FIRST}", "${SECOND}" and "${THIRD}", each answered "${REPLY}", no card asking to trust the hooks, the "Work locally" row right on the box. The shield button among the message box's buttons at the bottom has its small yellow dot: hooks still need approval.` });
   } finally {
     if (await dialogOf(page)) await press(page, 'Cancel');
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', null).catch(() => {});
   }
 }
 
-module.exports = { run };
+module.exports = { run: ownTabsClosed(run) };

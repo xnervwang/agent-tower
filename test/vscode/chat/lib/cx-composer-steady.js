@@ -23,11 +23,12 @@
  * as wide as the editor area the pill counts the turn's command with its own ("1 terminal · goal paused",
  * "2 terminals"). The box changes height only as the user types or attaches something, or as the page's width changes;
  * nothing else the turn shows is to make it taller or shorter. The theme, the layout and the channel setting go back as
- * they were, and the tab closes.
+ * they were, and the tab closes by the id it is named by (lib/own-tabs.js).
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -345,6 +346,8 @@ async function run(t) {
   const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
   let chat = null, k = 0;
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {
     await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE],
@@ -591,10 +594,10 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (chat) await chat.evaluate(stopReading).catch(() => {});
     if (chat) await chat.evaluate(edgeOff).catch(() => {});
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
   }
 }
 
-module.exports = { run, handle, summary, WIDTHS, THEMES };
+module.exports = { run: ownTabsClosed(run), handle, summary, WIDTHS, THEMES };
