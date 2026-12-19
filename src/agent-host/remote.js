@@ -65,9 +65,11 @@ function windowInstalled() {
 /* The kinds of PendingItem that are prompts the conversation scheduled (src/engines/contract.js). */
 const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
 /* What the end of a Claude Code program makes of the pending event `ev` it last gave (src/engines/claude/mapper.js
-   processEnded(), background.js ended()): the scheduled prompts only its process kept are gone, and a durable one is to
-   be delivered only while a session holding its project's scheduler lock runs (background.js lockHeld()). The rest of
-   the list stays. Null when that changes nothing. */
+   processEnded(), background.js ended()): a prompt its session scheduled with CronCreate stays, not to be delivered
+   while no program runs the conversation, as the next program that resumes it takes it up again from the transcript
+   (background.js sessionJobsIn()); its wake-up, which that program does not deliver, is gone; and a durable prompt is
+   to be delivered only while a session holding its project's scheduler lock runs (background.js lockHeld()). The rest
+   of the list stays. Null when that changes nothing. */
 function endedPending(ev, cwd, held) {
   const items = Array.isArray(ev && ev.items) ? ev.items : [];
   const lockHeld = held || require('../engines/claude/background').lockHeld;
@@ -76,7 +78,12 @@ function endedPending(ev, cwd, held) {
   const out = [];
   for (const x of items) {
     if (!x || typeof x !== 'object' || !SCHEDULED_KINDS.has(x.kind)) { out.push(x); continue; }
-    if (x.durable !== true) { changed = true; continue; }
+    if (x.kind === 'wakeUp') { changed = true; continue; }
+    if (x.durable !== true) {
+      if (x.armed !== false) changed = true;
+      out.push({ ...x, armed: false });
+      continue;
+    }
     if (lock === null) { try { lock = lockHeld(cwd) === true; } catch (_) { lock = false; } }
     if (x.armed !== lock) changed = true;
     out.push({ ...x, armed: lock });
@@ -498,8 +505,9 @@ function connectHost(options = {}) {
       closedByHost() { p.gone = true; p.attached = false; },
       /* The host closed the conversation as it stopped, which ended its program, but it had stopped listening to the
          conversation by then: the pending list that end gives (endedPending()), which the host no longer passes on, is
-         given here in its place, from the last one heard, so that its page drops the prompts that went with the
-         process. A Claude Code conversation's: the others' engines keep their scheduled prompts outside the program. */
+         given here in its place, from the last one heard, so that its page shows which prompts are not delivered now
+         and drops the wake-up that went with the process. A Claude Code conversation's: the others' engines keep their
+         scheduled prompts outside the program. */
       programEnded() {
         if (p.disposed || p.engine !== 'claude' || !p.lastPending) return;
         const ev = endedPending(p.lastPending, String(p.snap.cwd || ''));
@@ -580,8 +588,10 @@ function connectHost(options = {}) {
          the turn; it never sends it again. One a host answered notOpen goes again once the conversation is open there
          (reopen()). */
       async send(text, extra, how) {
-        /* The operation id of a message a closing tab or window kept and now sends again, else a new one. */
+        /* The operation id the page gave the message, else a new one. `kept`: a closing tab or window kept the
+           message and now sends it again. */
         const given = how && typeof how.op === 'string' && /^[0-9a-f]{8,64}$/.test(how.op) ? how.op : '';
+        const kept = !!how && how.kept === true;
         const op = given || crypto.randomBytes(8).toString('hex');
         const words = String(text || '');
         const ex = Array.isArray(extra) ? { images: extra } : (extra || {});
@@ -597,7 +607,7 @@ function connectHost(options = {}) {
           let epoch = p.epoch;
           try {
             const at = Date.now();
-            log(`sending ${op} to ${p.id}${given ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
+            log(`sending ${op} to ${p.id}${kept ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
             /* A message whose tab has closed is still sent, to the conversation the host keeps. */
             await within(p.disposed ? (c.connected ? null : c.ensure()) : p.live(), reachMs, 'reaching the conversation in the host');
             epoch = p.epoch;

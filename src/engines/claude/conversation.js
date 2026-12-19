@@ -847,7 +847,12 @@ function createConversation(opts) {
      them. */
   const queuedIds = new Set();
   let queueKnown = false, canSendNow = false;
-  const queueChanged = () => emit({ type: 'queue', messageIds: [...queuedIds] });
+  /* The messages held back from the program (waitToWrite()), in the order sent. */
+  const waiting = new Set();
+  /* The held messages takeBack() can act on, in the order sent: those the program keeps queued, then those given held
+     while they wait to be written. */
+  const queueIds = () => [...queuedIds, ...[...waiting].filter((e) => e.held && !e.shown && !e.withdrawn && !queuedIds.has(e.uuid)).map((e) => e.uuid)];
+  const queueChanged = () => emit({ type: 'queue', messageIds: queueIds() });
   const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
   const peerOf = typeof opts.peerOf === 'function' ? opts.peerOf : null;
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`,
@@ -1106,9 +1111,7 @@ function createConversation(opts) {
     if (foregroundTasks.size > FOREGROUND_KEPT) foregroundTasks.delete(foregroundTasks.keys().next().value);
   };
 
-  /* The messages held back from the program (waitToWrite()), and, as JSON, the sendWait event that last said why (''
-     before any). */
-  const waiting = new Set();
+  /* As JSON, the sendWait event that last said why the messages held back from the program wait ('' before any). */
   let waitNote = '';
   const emit = (ev) => {
     if (!ev) return;
@@ -1950,19 +1953,39 @@ function createConversation(opts) {
   const whereOf = (other) => (other.machine ? 'a Claude Code process on another machine that shares this home folder' : other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel'
     : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process');
   /* Resolves once the conversation should look again whether another process has it open: after ELSEWHERE_LOOK_MS, or
-     as the processes that have conversations open change (catchUp()). */
+     as the processes that have conversations open change (catchUp()), or at once when message `e`, which waits, is
+     taken back (e.wake). */
   const lookers = new Set();
-  const lookAgain = () => new Promise((resolve) => {
-    const done = () => { clearTimeout(t); lookers.delete(done); resolve(); };
+  const lookAgain = (e) => new Promise((resolve) => {
+    const done = () => { clearTimeout(t); lookers.delete(done); e.wake = null; resolve(); };
     const t = setTimeout(done, elsewhereLook);
     if (t.unref) t.unref();
     lookers.add(done);
+    e.wake = done;
   });
-  /* Puts message `e` among the waiting ones, so that a page that attaches later shows it at the end of its log. */
+  /* Puts message `e` among the waiting ones, so that a page that attaches later shows it at the end of its log; the
+     queue names it from then on, for its Remove from queue. */
   const hold = (e) => {
+    const added = !waiting.has(e);
     waiting.add(e);
     if (!e.held) { e.waits = true; emit(shownMessage(e, now(), true)); }
+    if (added) queueChanged();
     noteWait();
+  };
+  /* Message `e` no longer waits to be written. */
+  const unwait = (e) => { if (waiting.delete(e)) queueChanged(); };
+  /*
+   * Message `e`, given held while it waits to be written, taken back (takeBack()): it is not written, and its send()
+   * resolves with nothing, as Claude Code's panel drops a queued message its user removes. Its wait ends at once.
+   */
+  const takeBackWaiting = (e) => {
+    if (e.withdrawn || e.shown || !e.held || suspended) return false;
+    waiting.delete(e);
+    withdraw(e, 'takenBack');
+    queueChanged();
+    noteWait();
+    if (typeof e.wake === 'function') e.wake();
+    return true;
   };
   /*
    * Waits while message `e` cannot be written: while a stale program has not gone (staleQuiet()), and, when no program
@@ -1974,7 +1997,7 @@ function createConversation(opts) {
   const waitToWrite = async (e) => {
     let away = false;
     for (;;) {
-      if (e.withdrawn || suspended || disposed) { waiting.delete(e); noteWait(); return false; }
+      if (e.withdrawn || suspended || disposed) { unwait(e); noteWait(); return false; }
       /* Its program's start was refused for another process: it waits for the next look (lookAgain()) before it tries
          again. */
       if (e.refused) {
@@ -1982,13 +2005,14 @@ function createConversation(opts) {
         e.refused = '';
         hold(e);
         away = true;
-        await lookAgain();
+        await lookAgain(e);
         continue;
       }
       if (stale && proc && proc !== ending) {
         hold(e);
         reviewRelaunch();
-        await new Promise((resolve) => stale.waiters.push(resolve));
+        await new Promise((resolve) => { e.wake = resolve; stale.waiters.push(resolve); });
+        e.wake = null;
         continue;
       }
       /* Another process that has the conversation open matters when the message would start a program here: the start
@@ -2001,7 +2025,7 @@ function createConversation(opts) {
         if (e.away !== where) { e.away = where; noteWait(); }
         hold(e);
         away = true;
-        await lookAgain();
+        await lookAgain(e);
         continue;
       }
       if (away) {
@@ -2013,7 +2037,7 @@ function createConversation(opts) {
       }
       break;
     }
-    waiting.delete(e);
+    unwait(e);
     /* The pages saw it held while it waited; deliver() shows it held again as it writes it into a turn, as it does for
        every message. */
     if (e.waits) { e.waits = false; e.reheld = true; }
@@ -2106,6 +2130,9 @@ function createConversation(opts) {
    */
   const deliver = (e) => {
     unwritten.add(e);
+    /* Sent while an earlier message waits to be written, or while a stale program has not gone, it waits: given held
+       at once, so that it can be taken back too. */
+    if (!e.withdrawn && !suspended && ([...waiting].some((x) => !x.withdrawn && !x.shown) || (!!stale && !!proc && proc !== ending))) hold(e);
     const enqueue = () => { queue = queue.then(run, run).then(() => {}, () => {}); };
     reviewIdle();
     const run = async () => {
@@ -2264,8 +2291,11 @@ function createConversation(opts) {
 
   /* The messages the program keeps queued: [{ messageId, text, attachments }], in the order sent. */
   conv.queued = () => [...queuedIds].map((uuid) => inbox.get(uuid)).filter(Boolean).map((e) => ({ messageId: e.uuid, text: e.text, attachments: e.attachments.slice() }));
-  /* Takes queued message `messageId` back before the program starts on it; false when it has started or is not queued. */
+  /* Takes queued message `messageId` back before the program starts on it, or one that waits to be written at all
+     (waitToWrite()); false when it has started or is neither. */
   conv.takeBack = async (messageId) => {
+    const w = [...waiting].find((x) => x.uuid === String(messageId || ''));
+    if (w) return takeBackWaiting(w);
     const e = inbox.get(String(messageId || ''));
     if (!e || e.taken || !queuedIds.has(e.uuid) || !proto || proto.closed) return false;
     let r;
@@ -2773,7 +2803,8 @@ function createConversation(opts) {
       if (ev.attachments) ev.attachments = ev.attachments.slice();
       out.push(ev);
     }
-    if (queuedIds.size) out.push({ type: 'queue', messageIds: [...queuedIds] });
+    const ids = queueIds();
+    if (ids.length) out.push({ type: 'queue', messageIds: ids });
     if (waitNote) out.push({ ...JSON.parse(waitNote), at: now() });
     return out;
   };
