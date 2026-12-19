@@ -15,7 +15,7 @@
  * the page keeping its width, as a part beside the box taking room does: the box's ResizeObserver does not fit the row
  * itself (fitted there, it would resize the bottom bar and the log after their observers were told of them for the
  * frame, and the browser would report "ResizeObserver loop completed with undelivered notifications"), the row is fitted
- * by the next frame to what a fitting from scratch gives at that width, and the page reports no such loop.
+ * two frames on to what a fitting from scratch gives at that width, and the page reports no such loop.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
@@ -59,17 +59,23 @@ function agentRow(engine, id) {
 }
 
 /* In the page: the box alone (#dock's max-width) made 60 and 100 pixels narrower and then as wide as it was, the page
-   keeping its width. For each width: whether the row was fitted while the box's observers were told of the width
-   (a probe value of data-fit on the box, which a fitting takes off, still there for an observer made after
-   composer-fit.js's), whether it was fitted two frames later, and whether a fitting from scratch then (a change of the
-   row's style, which composer-fit.js fits in the microtask after) leaves its steps as they were. With the
-   "ResizeObserver loop" errors the page reported meanwhile, or null where the box is not there or holds data-fit. */
+   keeping its width. For each width, read by an observer of the box made after composer-fit.js's: whether the row was
+   fitted while the observers were told of the width (a probe value of data-fit on the box, which a fitting takes off),
+   and the first change made to the row meanwhile. composer-fit.js's own observer is told before the observers of the
+   scripts loaded after it, so a row it fits itself has the fitting's own marks (OWN_MARKS) as that first change; a row
+   fitted after another part's change (pick-room.js setting the mode picker's room in its own observer, which
+   composer-fit.js's mutation observer fits in the microtask after) has that part's change first. Then whether it was
+   fitted two frames later, and whether a fitting from scratch (a change of the row's style) leaves its steps as they
+   were. With the "ResizeObserver loop" errors the page reported meanwhile, or null where the box is not there or holds
+   data-fit. */
 async function boxAlone() {
   const dock = document.getElementById('dock'), composer = document.getElementById('composer'), tools = document.getElementById('tools');
   if (!dock || !composer || !tools || composer.dataset.fit !== undefined) return null;
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const steps = () => ['fit', 'squeeze', 'lowered', 'mapUp', 'mapOff', 'turnOff'].map((k) => `${k}=${tools.dataset[k] === undefined ? '-' : tools.dataset[k]}`)
     .concat(`box=${composer.dataset.fit === undefined ? '-' : composer.dataset.fit}`).join(' ');
+  const OWN_MARKS = ['tools data-fit', 'tools data-squeeze', 'tools data-lowered', 'tools data-map-up', 'tools data-map-off', 'tools data-turn-off', 'composer data-fit'];
+  const nameOf = (r) => `${r.target === composer ? 'composer' : r.target === tools ? 'tools' : (r.target.id || (r.target.getAttribute && r.target.getAttribute('class')) || r.target.nodeName)} ${r.type === 'attributes' ? r.attributeName : r.type}`;
   const loops = [];
   const hear = (e) => { const m = String(e.message || (e.error && e.error.message) || ''); if (/ResizeObserver loop/.test(m)) loops.push(m); };
   window.addEventListener('error', hear);
@@ -82,9 +88,16 @@ async function boxAlone() {
     for (const to of [was - 60, was - 100, 0]) {
       runs.push(await new Promise((done) => {
         let seen = null;
+        const changes = [];
+        const mo = new MutationObserver((list) => { changes.push(...list); });
+        mo.observe(composer, { attributes: true, attributeFilter: ['data-fit'] });
+        mo.observe(tools, { subtree: true, childList: true, characterData: true, attributes: true });
         const ro = new ResizeObserver(() => {
           if (seen) return;
-          seen = { width: composer.clientWidth, page: innerWidth, inObserver: composer.dataset.fit !== 'probe' };
+          changes.push(...mo.takeRecords());
+          mo.disconnect();
+          const first = changes.length ? nameOf(changes[0]) : '';
+          seen = { width: composer.clientWidth, page: innerWidth, inObserver: composer.dataset.fit !== 'probe', first, byBox: OWN_MARKS.includes(first) };
           frame().then(frame).then(() => {
             ro.disconnect();
             const later = composer.dataset.fit !== 'probe';
@@ -101,6 +114,7 @@ async function boxAlone() {
         requestAnimationFrame(() => {
           composer.dataset.fit = 'probe';
           dock.style.maxWidth = to ? `${to}px` : old;
+          mo.takeRecords();
           ro.observe(composer);
         });
       }));
@@ -252,7 +266,7 @@ async function watch(t, o) {
   const runs = alone && alone.runs || [];
   const narrowed = runs.length === 3 && runs[0].width < alone.was && runs[1].width < runs[0].width && runs[2].width === alone.was && runs.every((r) => r.page === alone.page);
   check(!!alone && !alone.error && narrowed, `${who}: the box alone is made narrower twice and as wide again, the page keeping its width`, alone);
-  check(narrowed && runs.every((r) => !r.inObserver), `${who}: the box's ResizeObserver does not fit the row for a width only the box took`, runs);
+  check(narrowed && runs.every((r) => !r.byBox), `${who}: the box's ResizeObserver does not fit the row itself for a width only the box took`, runs);
   check(narrowed && runs.every((r) => r.later && r.got === r.fresh), `${who}: two frames on, the row is fitted to the box's width, as a fitting from scratch fits it`, runs);
   check(!!alone && !alone.error && alone.loops.length === 0, `${who}: meanwhile the page reports no ResizeObserver loop`, alone && alone.loops);
   const part = kit.EDITOR;
