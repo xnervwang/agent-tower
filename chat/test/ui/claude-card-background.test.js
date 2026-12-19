@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Tests for Run in background on a call's card, where the Claude Code panel's new look draws it: a command's as words at
- * its head's right end, any other call's (a subagent's) framed at the right of a line of its own under the head. The
- * button asks with `from: 'card'`, the host answers each call with the engine's outcome (src/ui/chat-panel.js), and the
- * card says why a call did not move, under a command's command and over another call's button, in the words Focus view
- * says over its own button (media/focus-view.js NOT_MOVED), keeping the button only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
+ * Tests for Run in background on a call's card, where the Claude Code panel's new look draws it: a text button at the
+ * right end of a command's head, and a framed button at the right of a line under the head for any other call (a
+ * subagent's). The button asks with `from: 'card'`, the host answers each call with the engine's outcome
+ * (src/ui/chat-panel.js), and when a call did not move the card gives the reason in the words Focus view shows above
+ * its own button (media/focus-view.js NOT_MOVED). The button stays only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
  * no answer of its own shows no button (media/chat.js paintCardBg, media/focus-view.js rows). A button that goes while
  * it holds the keyboard's focus hands it to its card's head or its Focus view row, as the panel moves it on once its
  * button goes (media/focus-view.js handFocus). The ids are made up.
@@ -66,7 +66,7 @@ function stand() {
   const update = (entry, more) => { entry.item = { ...entry.item, ...more }; pg.paintCardBg(entry, entry.item); };
   return { posted, listeners, nodes, doc, focusLineOf, hear, card, update, click: (entry) => pg.askCardBg(entry) };
 }
-/* What a card shows: the words it says why with, whether its button is hidden, whether it is marked busy. */
+/* What a card shows: the reason it gives, whether its button is hidden, whether it is marked busy. */
 const look = (e) => [e.bgNote ? e.bgNote.textContent : '', e.bgBtn.hidden, e.bgBtn.getAttribute('aria-disabled') === 'true'];
 const answer = (toolId, outcome) => ({ type: 'runInBackground', toolId, outcome });
 
@@ -82,7 +82,7 @@ test('a click asks for its call from the card and waits; the answer for its call
   const s = stand();
   const a = s.card('row-a', 'toolu_card_a1');
   assert.deepEqual(look(a), ['', false, false], 'a call that can move offers the button and says nothing');
-  assert.equal(a.head.nextElementSibling, a.bgNote, 'a command with nothing under its head says it right under the head');
+  assert.equal(a.head.nextElementSibling, a.bgNote, 'a command with no body gives the reason right under its head');
   assert.deepEqual([a.bgNote.tagName, a.bgNote.className, a.bgNote.getAttribute('role')], ['DIV', 'tool-bg-note focus-bg-note under-command', 'status'], 'read out when words come');
   assert.equal(a.bgBtn.parent, a.head, "a command's button stays on its head");
   s.click(a);
@@ -97,7 +97,7 @@ test('a click asks for its call from the card and waits; the answer for its call
   assert.deepEqual(look(a), ['', false, true], "another call's answer changes nothing");
   s.hear(answer('toolu_card_a1', 'notFound'));
   assert.deepEqual(look(a), [FV.NOT_MOVED.notFound, true, false], 'not found: the words, and the button goes');
-  assert.equal(a.bgNote.classList.contains('keeps-button'), false, 'and no sign with them');
+  assert.equal(a.bgNote.classList.contains('keeps-button'), false, 'and no error icon with it');
   s.update(a, { output: 'line 2' });
   assert.deepEqual(look(a), [FV.NOT_MOVED.notFound, true, false], 'the words stay while the call runs');
   s.update(a, { state: 'done' });
@@ -110,7 +110,7 @@ test("after 'failed' the button stays to try again; a call that moved loses it a
   s.click(a);
   s.hear(answer('toolu_card_a2', 'failed'));
   assert.deepEqual(look(a), [FV.NOT_MOVED.failed, false, false]);
-  assert.equal(a.bgNote.classList.contains('keeps-button'), true, 'the words have the sign while the button stays');
+  assert.equal(a.bgNote.classList.contains('keeps-button'), true, 'the reason has the error icon while the button stays');
   s.click(a);
   assert.deepEqual(look(a), ['', false, true], 'a new try clears the words');
   assert.equal(s.posted.length, 2);
@@ -137,49 +137,49 @@ test('a row whose call never can move gets no line for the words, as on a Codex 
   assert.deepEqual([a.bgNote, a.bgLine, a.bgBtn.hidden], [undefined, undefined, true]);
 });
 
-test("a command says why under its command; any other call has a line of its own under its head, with why over the framed button", () => {
+test("a command gives the reason under its command; any other call has its own line under the head, the reason above the framed button", () => {
   const s = stand();
   const a = s.card('row-a', 'toolu_card_c1', { withBody: true });
-  assert.deepEqual([a.bgNote.previousElementSibling, a.bgBtn.parent, a.bgLine], [a.bodyBox, a.head, undefined], "a command's words come after its command, its button on the head");
+  assert.deepEqual([a.bgNote.previousElementSibling, a.bgBtn.parent, a.bgLine], [a.bodyBox, a.head, undefined], "a command's reason comes after its command, and its button stays on the head");
   for (const name of ['Agent', 'Task', 'Monitor']) {
     const b = s.card(`row-${name}`, `toolu_card_${name}`, { name, withBody: true });
     assert.deepEqual([b.head.nextElementSibling, b.bgLine.className, b.bgLine.children, b.bgLine.hidden], [b.bgLine, 'tool-bg-line', [b.bgNote, b.bgBtn], false],
-      `${name}: a line right under its head, the words over the button`);
+      `${name}: its own line right under the head, the reason above the button`);
     assert.equal(b.bgNote.className, 'tool-bg-note focus-bg-note', `${name}: in that line's colours`);
   }
   const p = s.card('row-p', 'toolu_card_p1', { name: 'PowerShell' });
-  assert.deepEqual([p.bgBtn.parent, p.bgLine], [p.head, undefined], 'a PowerShell command keeps it on its head');
+  assert.deepEqual([p.bgBtn.parent, p.bgLine], [p.head, undefined], 'a PowerShell command keeps its button on the head');
   const g = s.nodes.get('row-Agent');
   s.click(g);
   s.hear(answer('toolu_card_Agent', 'notFound'));
-  assert.deepEqual([look(g), g.bgLine.hidden], [[FV.NOT_MOVED.notFound, true, false], false], 'the line stays for the words once the button goes');
+  assert.deepEqual([look(g), g.bgLine.hidden], [[FV.NOT_MOVED.notFound, true, false], false], 'the line stays for the reason once the button goes');
   s.update(g, { state: 'done' });
-  assert.deepEqual([look(g), g.bgLine.hidden], [['', true, false], true], 'and goes with them');
+  assert.deepEqual([look(g), g.bgLine.hidden], [['', true, false], true], 'and goes with it');
   const m = s.nodes.get('row-Task');
   s.click(m);
   s.hear(answer('toolu_card_Task', 'moved'));
   assert.equal(m.bgLine.hidden, true, 'a call that moved has no line');
 });
 
-test("the looks: a command's words at its head's end, underlined while pointed at; another call's button framed at its line's right, as under Focus view's row", () => {
+test("the button's styles: underlined text in a command's head, framed on its own line for any other call, as under Focus view's row", () => {
   const rule = (selector) => {
     const at = CSS.indexOf(`\n${selector} {`);
     assert.ok(at >= 0, selector);
     return CSS.slice(at, CSS.indexOf('}', at));
   };
   assert.match(rule('body .tool-head .tool-act.tool-bg:hover'), /text-decoration: underline;/);
-  assert.doesNotMatch(rule('body .tool-head .tool-act.tool-bg:hover'), /background/, 'no fill on pointing, as the panel has none');
+  assert.doesNotMatch(rule('body .tool-head .tool-act.tool-bg:hover'), /background/, 'no fill on hover, as in the panel');
   assert.match(rule('.focus-bg, .tool-bg-line'), /flex-direction: column;\n\s*align-items: flex-end;/);
   const framed = rule('.focus-bg-btn, .tool-bg-line > .tool-bg');
   for (const want of [/border: 1px solid var\(--at-hairline-strong/, /background: var\(--at-fill-control/, /border-radius: 6px;/, /font-weight: 500;/, /min-height: 24px;/]) assert.match(framed, want);
   assert.match(rule('.focus-bg-btn:hover:not(:disabled), .tool-bg-line > .tool-bg:hover'), /background: var\(--at-fill-hover/);
   assert.match(rule('body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-contrast .tool-bg-line > .tool-bg:hover'),
-    /border-color: var\(--vscode-focusBorder\);/, 'in a high contrast theme its edge takes the focus colour on pointing');
-  assert.match(rule('.focus-bg-note'), /font-size: 12px;/, 'why it did not move, in the small type');
+    /border-color: var\(--vscode-focusBorder\);/, 'in a high contrast theme its border takes the focus colour on hover');
+  assert.match(rule('.focus-bg-note'), /font-size: 12px;/, 'the reason in the small type');
   assert.match(rule('.tool-bg-line > .focus-bg-note'), /color: var\(--vscode-errorForeground\);/);
   assert.match(rule('.tool-bg-note.focus-bg-note.under-command'), /color: var\(--vscode-foreground\);/);
   assert.match(PAGE, /const BG_IN_HEAD = \/\^\(Bash\|PowerShell\)\$\/;/);
-  assert.match(rule('.tool-bg-note.focus-bg-note.under-command.keeps-button::before'), /content: '\\ea87';\n\s*margin-right: 6px;\n\s*font-family: codicon;/, "the error sign before a command's words");
+  assert.match(rule('.tool-bg-note.focus-bg-note.under-command.keeps-button::before'), /content: '\\ea87';\n\s*margin-right: 6px;\n\s*font-family: codicon;/, "the error icon before a command's reason");
 });
 
 test('a row that holds another call afterwards starts afresh', () => {

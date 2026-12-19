@@ -99,7 +99,7 @@ async function run(t) {
   try {
     await c.send('[turn:claude-ended-fold]');
     const ended = await c.ended(END);
-    check(!!ended, 'the turn of a declined edit, a write stopped by the user, an edit that went through, a declined command and an edit left running ends', ended && ended.log.slice(-400));
+    check(!!ended, 'the turn ends after its five calls', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their words');
     const near = (a, b) => SP.near(a, b, PX, NEAR);
     const away = async () => {

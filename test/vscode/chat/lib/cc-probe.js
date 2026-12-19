@@ -39,7 +39,7 @@
  *                 each page draws the line after a stopped turn
  *   compact       a compaction recorded live, while in progress and once done                        C1.27
  *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
- *   bookmark      a reply's Bookmark button clicked at its middle, the bookmarks listed and the       C1.31 C4.02
+ *   bookmark      a reply's Bookmark button clicked in its centre, the bookmarks listed and the       C1.31 C4.02
  *                 entry opened
  *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
  *   openlong      the first frames of the long conversation opening, recorded                       C2.04 C8.01
@@ -52,18 +52,17 @@
  *                 picked between two turns, and the line the switch leaves (the profile
  *                 stand-in-profiles/cc-probe-models.js, which moves to the model picked)
  *   arnmodels     the model menu of a list with Bedrock profiles (stand-in-profiles/                C3.02
- *                 cc-probe-arn-models.js), its rows' words, tooltips and descriptions noted; then
+ *                 cc-probe-arn-models.js), the words, tooltip and description of each row noted; then
  *                 Down, with the tip it shows
  *   moremodels    the model menu of a list with an alias, rows marked overflow and models the        C3.02
  *                 account cannot use (stand-in-profiles/cc-probe-more-models.js): its rows noted
  *                 (menuState()); More models opened; a locked row clicked, then lit and Enter
  *                 pressed; a folded row picked and the menu opened again
- *   ownrow        a model picked from a list that has it, then a second list without it (stand-in-        C3.02
- *                 profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its config again
- *                 (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use), or, when no
- *                 second list comes, the page is given one in a host message of its own; on Agent
- *                 Tower's page another conversation's program lists it; the menu noted with each
- *                 list, then after another model is picked
+ *   ownrow        a model picked from the first list, then a second list arrives without it             C3.02
+ *                 (stand-in-profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its
+ *                 config again (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use);
+ *                 on Agent Tower's page another conversation's program lists it; the menu noted with
+ *                 each list, then after another model is picked
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
  *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
  *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
@@ -94,20 +93,20 @@
  *                 enters a worktree
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
- *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
- *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
+ *   subcalls      each subagent in the conversation of the subagent state opened from each page's   C1.28
+ *                 agent map, its tool calls shown with the word each ended with; on Claude Code's panel
  *                 its transcript opened from its card too
- *   heads         the heads of the rows of the subagent state's conversation, its subagent's row      C1.28
- *                 opened, read in order (rowHeads())
+ *   heads         each row's head in the subagent state's conversation, read in order with its        C1.28
+ *                 subagent's row opened (rowHeads())
  *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
- *                 each of its four gates the heads of its steps under its Agent call's row, and the
- *                 line of its details on each page's agent map that says what it is at
+ *                 each of its four gates the step heads listed under the Agent call's row, and the
+ *                 activity line of its details on each page's agent map (activityLine())
  *   bgbutton      a command and a subagent run in the foreground (the turn bgbutton of the probes'       C1.28
  *                 stand-in): the page as the turn starts, once both can move to the background with
  *                 Run in background pointed at, then in Focus view with the run folded and opened;
- *                 then the subagent's, the command's and the folded run's Run in background
- *                 clicked, each answered as a call not moved (the profile stand-in-profiles/
- *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
+ *                 then Run in background clicked on the subagent, on the command and on the folded
+ *                 run, each answered with the profile's reply that the call was not moved (stand-in-
+ *                 profiles/cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -192,7 +191,6 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
   return { words: found[0].words, count: found.length, rect: [Math.round(found[0].r.x), Math.round(found[0].r.y), Math.round(found[0].r.width), Math.round(found[0].r.height)] };
 }
 
-/* The descriptions of the subagents the subagent state's conversation starts, in order, from its transcript. */
 function agentDescriptions(prep) {
   const id = prep && prep.sources ? prep.sources.subagent : '';
   const out = [];
@@ -207,8 +205,8 @@ function agentDescriptions(prep) {
   return out;
 }
 
-/* Marks with data-ccp-hit the control of the agent map's row that shows `desc`: inside Claude Code's map dialog or
-   Agent Tower's map list, not the log's row of the call. */
+/* Finds the agent map row that shows `desc`, in Claude Code's map dialog or Agent Tower's map list rather than the
+   call's row in the log, and marks its control with data-ccp-hit. */
 function markMapRow(desc) {
   for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -224,9 +222,9 @@ function markMapRow(desc) {
   return null;
 }
 
-/* The heads of the call rows the page shows, in order, each as one line: on Agent Tower's page a row's name, words,
-   lines and folder, and a subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel
-   the header of each row, the element its tool's name is in. */
+/* One line per call row the page shows, in order: on Agent Tower's page a row's name, words, lines and folder, and a
+   subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel the text of the element
+   that holds each row's tool name. */
 function rowHeads() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const parts = (e) => [...e.children].filter((c) => !c.hidden && c.getClientRects().length).map((c) => tidy(c.textContent)).filter(Boolean).join(' ');
@@ -247,7 +245,6 @@ function rowHeads() {
   return out;
 }
 
-/* The line of the subagent's details on the agent map that says what it is at, as each page writes it, or ''. */
 function activityLine() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -257,7 +254,7 @@ function activityLine() {
   return official ? tidy(official.innerText) : '';
 }
 
-/* What the right end of each Agent call's row says, as each page writes it: [{ text, tip }], '' for a row that says
+/* The words and tooltip at the right end of each Agent call's row: [{ text, tip }], empty for a row that shows
    nothing there. */
 function agentEnds() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -269,8 +266,6 @@ function agentEnds() {
   return [...document.querySelectorAll('[data-agent-end]')].map((e) => ({ text: tidy(e.textContent), tip: e.title || '' }));
 }
 
-/* What the agent map's list row of subagent `name` says of its step, as each page writes it: { text, tip, path }, `path`
-   the part drawn in a bdi; null where the row is not found. */
 function listStepOf(name) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -288,9 +283,6 @@ function listStepOf(name) {
   return { text: step ? tidy(step.textContent) : '', tip: step ? step.getAttribute('title') || '' : '', path: bdi ? tidy(bdi.textContent) : '' };
 }
 
-/* Each Run in background control the page shows, in the page's order: the box of its words, where they sit in the
-   line that holds the control (that line's left and right edges) and what is drawn before that line, and how the
-   words are drawn (size, colour, opacity, weight, underline) and the control's frame (border, background, radius). */
 function bgButtons() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
@@ -315,10 +307,8 @@ function bgButtons() {
   return out;
 }
 
-/* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
 const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
 
-/* Opens the "Tool calls (N)" section of the card that shows, when it is shut: { clicked, words }, null for none. */
 function openCalls() {
   const heads = [...document.querySelectorAll('button, summary')].filter((e) => e.getClientRects().length && /^Tool calls \(/.test(String(e.innerText || '').trim()));
   const h = heads[heads.length - 1];
@@ -592,9 +582,6 @@ const SEL_FILE = (prep) => {
   return file;
 };
 const tabsNow = (t) => t.call('return vscode.window.tabGroups.all.map((g) => g.tabs.map((x) => ({ label: x.label, active: x.isActive, view: (x.input && x.input.viewType) || "", kind: x.input ? x.input.constructor.name : "" })));').catch((e) => String(e));
-/* The model menu's rows as a page shows them: each option's words, its tooltip (its own title or that of the part of
-   it with one, or the tip the page took it into), its aria-description, whether it is the lit one (the focused
-   element's aria-activedescendant) and whether it is checked; and the words of the tips open on the page. */
 const menuRows = (P) => P.frame.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const holder = document.activeElement;
@@ -609,9 +596,7 @@ const menuRows = (P) => P.frame.evaluate(() => {
     tips: [...document.querySelectorAll('[popover]')].filter(open).map((e) => String(e.textContent || '').trim()).filter(Boolean),
   };
 }).catch((e) => ({ error: e.message }));
-/* The model menu's rows for probe moremodels: each option's words, whether it is marked disabled, its name for a screen
-   reader, the state of a More models row, whether it is checked or lit, and the view boxes of the icons in it (a lock
-   is drawn on '2 2 16 16', a check on '0 0 16 16'); whether a listbox is open, and the model button's words. */
+/* For probe moremodels. Of the icons' view boxes, a lock is drawn on '2 2 16 16' and a check on '0 0 16 16'. */
 const menuState = (P) => P.frame.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const holder = document.activeElement;
@@ -626,13 +611,14 @@ const menuState = (P) => P.frame.evaluate(() => {
       icons: [...r.querySelectorAll('svg')].filter(vis).map((g) => g.getAttribute('viewBox') || '') })),
   };
 }).catch((e) => ({ error: e.message }));
-/* The second list on each page for probe ownrow, the file that has the stand-ins started from now on list it set first.
-   Claude Code's panel reads its config again as its host does after CLAUDE_CONFIG_DIR changes in
-   claudeCode.environmentVariables (its config probe, a stand-in started for it): it is set to the folder in use, so
-   nothing else changes, and put back once that page is done, before Agent Tower's, whose channels start with it too. The messages its host sends the page from then on are kept; when no second list comes in 30 s,
-   the page is given one in an update_state of its own, the state of the host's last and the config of the host's last
-   with the second list in it (or, with none seen, the second list alone). On Agent Tower's page another conversation is
-   opened, whose program lists the second list, which every page of the agent then lists; it is closed again. */
+/* Gives each page the second list for probe ownrow. It first creates the file (OWN_ROW.SECOND_MARK) that makes the
+   stand-ins started from then on list the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
+   claudeCode.environmentVariables to the folder already in use, so that nothing else changes but the panel's host reads
+   its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before
+   Agent Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is
+   given one in an update_state of its own: the last host message seen (run() keeps them), with the second list in the
+   last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another conversation,
+   whose program lists the second list, which every page of the agent then lists, and closes it again. */
 const OWN_ROW = require('../helper/stand-in-profiles/cc-probe-own-row');
 let ownRowEnvWas;
 async function secondList(P) {
@@ -675,9 +661,9 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
 
 /*
  * The probes. Each runs `run(P)` on Claude Code's panel and then on Agent Tower's page, at `place` (a key of
- * cc-compare's PLACES), with a P of its own for each side (sideOf()), and joins the pictures the two took under the
- * same label; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile
- * for it.
+ * cc-compare's PLACES), with a separate P for each side (sideOf()), and puts the two sides' pictures with the same
+ * label side by side; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` is the stand-in
+ * profile it runs with.
  */
 /* The words typed after the slash in probe slashfind: a command's name and the start of it, a word of its description,
    another name it goes by, and words nothing answers. */
@@ -685,10 +671,11 @@ const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th'
   're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
   'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
 
-/* The probe fired's conversation: two messages typed, and between them three scheduled prompts that fired, each answered,
-   their records as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin 'scheduled',
-   no origin): a long one of a scheduled task, a ScheduleWakeup's, and one the program's code worked out, with the lines
-   the program puts before such a prompt. Written for both pages before the probe runs, as prepare() writes the others. */
+/* The conversation of probe fired: two typed messages with three fired scheduled prompts between them, each answered.
+   Their records are as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin
+   'scheduled', no origin): a long prompt of a scheduled task, a ScheduleWakeup's prompt, and a prompt the program's code
+   worked out, with the lines the program puts before such a prompt. It is written for both pages before the probe
+   runs, as prepare() writes the others. */
 const FIRED_ID = '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2d1';
 const FIRED_WORDS = Object.freeze({
   first: 'Watch the nightly build for me.',
@@ -990,8 +977,8 @@ const PROBES = {
     await P.scrollTo('Starting the helper.');
     await P.snap('heads-agent', { window: true });
   } },
-  /* At each gate also what the right end of the Agent call's row says (agentEnds) and what the subagent's row on the
-     agent map's list says of its step (listStepOf), with a picture of the list. */
+  /* At each gate it also notes the right end of the Agent call's row (agentEnds) and the step shown on the subagent's
+     row in the agent map's list (listStepOf), with a picture of the list. */
   substeps: { place: 'mid', items: ['C1.28'], run: async (P) => {
     const S = TURNS.SUBSTEPS;
     if (!(await P.open('empty'))) return;
@@ -1248,7 +1235,7 @@ const PROBES = {
     await sleep(1000);
     P.note('more open', await menuState(P));
     await P.snap('more', { window: true });
-    /* A pointer's click: Playwright clicks no element marked aria-disabled of its own accord. */
+    /* Forced: Playwright refuses to click an element marked aria-disabled, which a pointer can still click. */
     const locked = await P.control({ re: '^Fable 5\\.2', kinds: '[role="option"]' });
     P.note('click a locked row', { hit: locked });
     if (locked && !locked.error) await P.frame.click('[data-ccp-hit]', { timeout: 5000, force: true }).catch((e) => P.note('click failed', { error: e.message }));
@@ -1637,7 +1624,6 @@ const PROBES = {
   } },
   fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
     if (!(await P.open('fired'))) return;
-    /* Agent Tower's boxes of the scheduled prompts, as they fold: { folded, max, words, head, more, less } each. */
     const folds = () => P.frame.evaluate(() => [...document.querySelectorAll('#log .msg.user.fired')].map((r) => {
       const clip = r.querySelector('.fold-clip');
       const meta = r.querySelector('.meta');
@@ -1712,7 +1698,7 @@ async function run(t) {
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
   const asPanel = await cc.panelTrust(t, prep.folder);
-  check(trust === true && asPanel.trusted === true, 'cc-probe: the folder Agent Tower marked trusted is trusted to Claude Code\'s own program started in it as VS Code gives it, as its panel starts it, so the panel does not ask', { trust, asPanel });
+  check(trust === true && asPanel.trusted === true, 'cc-probe: Claude Code\'s own program, started in the folder as its panel starts it, reports the folder Agent Tower marked trusted as trusted, so the panel does not ask', { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     theme: await t.call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined),

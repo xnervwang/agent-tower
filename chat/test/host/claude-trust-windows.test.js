@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Tests for src/host/claude-trust.js on Windows: a folder a stopped command names is the conversation's whatever the
- * case of its letters, so the conversation's own trust calls answer for it; another folder is read and marked as the
- * engine reads and marks its folders (src/engines/claude/trust.js), with forward slashes, not as a key spelled with
- * backslashes, which Claude Code never reads; and the home folder is known by either case of its drive letter. The
- * engine's trust calls are stand-ins here; the folders are made up.
+ * Tests for src/host/claude-trust.js on Windows: a folder that a stopped command names is the conversation's own folder
+ * whatever the case of its letters, so the conversation's own trust calls answer for it; another folder's trust is read
+ * and written through the engine's trust calls (src/engines/claude/trust.js), under a key with forward slashes, not one
+ * spelled with backslashes, which Claude Code never reads; and the home folder is known by either case of its drive
+ * letter. The engine's trust calls are stand-ins here; the folders are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,7 +41,7 @@ test('on Windows a folder named in another case than the conversation\'s is the 
   assert.deepEqual([calls, shown.length, sent.length, JSON.parse(fs.readFileSync(conf, 'utf8')).projects], [['folderTrust', 'trustFolder'], 1, 1, {}]);
 });
 
-test('on Windows another folder is read and marked as the engine reads and marks its folders, not under a key with backslashes', async () => {
+test('on Windows another folder\'s trust is read and written through the engine\'s trust calls, not under a key with backslashes', async () => {
   const calls = [];
   const engineTrust = {
     folderTrust: (folder, o) => { calls.push(['folderTrust', folder, o.platform, o.env.HOME]); return { trusted: false }; },
