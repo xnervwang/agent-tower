@@ -7512,15 +7512,15 @@
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole
      message shows, never folded under Show more. On a Claude Code page a scheduled prompt keeps its box (`mark`,
      paintWakeup()), and one the program fired without giving its words is a line that says what fired it and opens
-     nothing, as the Claude Code panel heads such a prompt's box with those words alone. A row whose line goes, as such a
-     prompt's does once its words come, folds again as a message does. */
+     nothing, as the Claude Code panel heads such a prompt's box with those words alone. On a Claude Code page a row
+     whose line goes, as such a prompt's does once its words come, folds again as a message does. */
   const LM = window.LineMsg || null;
   function paintLineMsg(entry, item) {
     if (!LM) return;
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
     const had = !!entry.lineHead;
     if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '', mark: AGENT === 'Claude Code' })) entry.unfolded = true;
-    else if (had) entry.unfolded = false;
+    else if (had && AGENT === 'Claude Code') entry.unfolded = false;
   }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
      those words on a line of their own above the prompt (chat.css .msg.user.fired), `tip` their hover. */

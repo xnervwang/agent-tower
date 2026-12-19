@@ -47,7 +47,7 @@ test('a row whose line went, as a prompt\'s does once its words come, has no lin
   assert.equal(LM.paint(entry, WOKE, { doc, time: '10:42', mark: true }), false);
   assert.equal(entry.lineHead, null);
   assert.doesNotMatch(el.className, /\bline-(?:msg|mark|open)\b/);
-  assert.match(PAGE, /const had = !!entry\.lineHead;\n\s*if \(LM\.paint\(entry, item, \{[^\n]*\}\)\) entry\.unfolded = true;\n\s*else if \(had\) entry\.unfolded = false;/,
+  assert.match(PAGE, /const had = !!entry\.lineHead;\n\s*if \(LM\.paint\(entry, item, \{[^\n]*\}\)\) entry\.unfolded = true;\n\s*else if \(had && AGENT === 'Claude Code'\) entry\.unfolded = false;/,
     'the page folds it again: it was shown whole while it was a line');
 });
 
