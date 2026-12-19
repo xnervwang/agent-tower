@@ -3231,8 +3231,7 @@
   /* The class of a call's row once its command ended in the background other than by completing (view-model
      backgroundOutcome): the Claude Code panel's new look gives a failed one a red dot and a stopped one a grey ring,
      and on a Claude Code page one whose end the transcript read back does not tell a grey dot (claude-call-says.css). */
-  const backgroundEnd = (item) => (item && (item.backgroundOutcome === 'failed' || item.backgroundOutcome === 'stopped'
-    || (AGENT === 'Claude Code' && item.backgroundOutcome === 'unknown')) ? ` bg-${item.backgroundOutcome}` : '');
+  const backgroundEnd = (item) => (item && (item.backgroundOutcome === 'failed' || item.backgroundOutcome === 'stopped' || (item.backgroundOutcome === 'unknown' && AGENT === 'Claude Code')) ? ` bg-${item.backgroundOutcome}` : '');
   /* The parts of the page a setting turns off, as the last 'parts' message named them. */
   const partsOff = () => String(document.body.dataset.off || '').split(' ').filter(Boolean);
   /* The entries of `nodes` in the log's order, for walking it from the end. */

@@ -106,7 +106,12 @@ test('on a Claude Code page a command that failed in the background says Failed 
 });
 
 test('on a Claude Code page a command whose end the transcript does not tell has a filled dot in the quiet ink', () => {
-  assert.match(PAGE, /\|\| \(AGENT === 'Claude Code' && item\.backgroundOutcome === 'unknown'\)\) \? ` bg-\$\{item\.backgroundOutcome\}` : ''\);/, 'the row is marked bg-unknown on a Claude Code page alone');
+  assert.match(PAGE, /\|\| \(item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'\)\) \? ` bg-\$\{item\.backgroundOutcome\}` : ''\);/, 'the row is marked bg-unknown on a Claude Code page alone');
+  const m = /\n {2}const backgroundEnd = (\(item\) => [^\n]+);\n/.exec(PAGE);
+  const end = m ? require('vm').runInNewContext(m[1], { AGENT: 'Claude Code' }) : null;
+  const other = m ? require('vm').runInNewContext(m[1], { AGENT: 'OpenCode' }) : null;
+  assert.deepEqual([end({ backgroundOutcome: 'unknown' }), other({ backgroundOutcome: 'unknown' }), end({ backgroundOutcome: 'completed' })], [' bg-unknown', '', ''],
+    'on a Claude Code page only, and not for one that completed');
   const rule = /body\[data-agent="Claude Code"\] #log \.tool\.tl\.state-done\.bg-unknown:not\(\.bg-runs\)::before \{([^}]*)\}/.exec(SAYS_CSS);
   assert.ok(rule, 'a rule for its dot');
   assert.match(rule[1], /^\s*background: var\(--cc-quiet, var\(--at-ink-quiet\)\);\s*$/);

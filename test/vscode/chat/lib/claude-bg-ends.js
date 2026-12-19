@@ -44,7 +44,7 @@ function readEnds({ names, agent }) {
     if (!r || !shown(r)) return { name, shown: false };
     const state = r.querySelector(':scope > .tool-head > .tool-state');
     return { name, shown: true, said: shown(state) ? text(state) : '', pill: !!state && state.classList.contains('ef-word'), stop: !!state && state.classList.contains('bg-stop-word'),
-      runs: r.classList.contains('bg-runs'), dot: dot(r), quiet: probe(r, 'background-color', 'var(--cc-quiet)') };
+      runs: r.classList.contains('bg-runs'), dot: dot(r), quiet: probe(r, 'background-color', 'var(--cc-quiet)'), fail: probe(r, 'background-color', 'var(--fail-dot, var(--fail))') };
   });
   const a = [...document.querySelectorAll('#log > .tool.agent-row')].find((x) => text(x.querySelector('.tool-summary')) === agent);
   const end = a && a.querySelector(':scope > .tool-head > .agent-end');
@@ -82,7 +82,7 @@ async function run(t) {
       { ends: v1.ends, own: v1.own });
     const [done, failed, stopped] = v1.rows;
     check(!!live && done.said === '' && !empty(done.dot.background) && !ring(done.dot), `bg-ends live: "${names[0]}", which completed, has nothing at its right and a filled dot`, done);
-    check(!!live && failed.said === 'Failed' && failed.pill && kit.reddish(failed.dot.background), `bg-ends live: "${names[1]}", which failed, says Failed in the error pill at its right, its dot red`, failed);
+    check(!!live && failed.said === 'Failed' && failed.pill && failed.dot.background === failed.fail, `bg-ends live: "${names[1]}", which failed, says Failed in the error pill at its right, its dot red`, failed);
     check(!!live && stopped.said === 'Stopped' && stopped.stop && ring(stopped.dot), `bg-ends live: "${names[2]}", which the app stopped, says Stopped, its dot a ring`, stopped);
     await shot('claude-bg-ends-01-live', { features: ['claude-bg-ends'], part: kit.EDITOR,
       expect: `A Claude Code chat tab: three rows "Bash ${names.join('", "Bash ')}", the first with a green dot and nothing at its right, the second with a red dot and a red "Failed" pill, the third with a grey ring and a grey "Stopped" pill, each with "Started in the background" in its box; then the replies "${BGCMDS.started}", "${BGCMDS.answers[0]}" and "${BGCMDS.answers[1]}". Not: a line "Command “…” Finished" or "Command “…” Exit code 1", a line saying Claude Code started the turn on its own.` });
@@ -108,7 +108,7 @@ async function run(t) {
     check(!!back && v2.senders.length === 0 && !v2.log.includes(REOPEN.report), 'bg-ends reopened: no message of the subagent\'s report', { senders: v2.senders });
     check(!!back && v2.agentEnd === `${Math.floor(REOPEN.usage.ms / 1000)}s`, `bg-ends reopened: the subagent's row says how long its notice says it ran (${REOPEN.usage.ms} ms), not the 25 s from its call to its notice`, v2.agentEnd);
     const [r0, r1, r2] = v2.rows;
-    check(!!back && r1.said === 'Failed' && r1.pill && kit.reddish(r1.dot.background) && r0.said === '' && !empty(r0.dot.background),
+    check(!!back && r1.said === 'Failed' && r1.pill && r1.dot.background === r1.fail && r0.said === '' && !empty(r0.dot.background),
       'bg-ends reopened: the command that failed says Failed in the error pill, the one that completed nothing', { r0, r1 });
     check(!!back && r2.said === '' && !ring(r2.dot) && r2.dot.background === r2.quiet,
       `bg-ends reopened: "${names[2]}", whose end the transcript does not tell, has a filled dot in the quiet ink`, r2);
