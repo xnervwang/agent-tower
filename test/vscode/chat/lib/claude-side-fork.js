@@ -19,6 +19,7 @@
  * they were, and the side bar's conversation is closed.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 const { kit, readMenu, litRow, STAND_IN } = require('./t1-menu');
 const { SIDE_FORK } = require('../helper/stand-in-turns/claude-side-fork');
@@ -79,7 +80,7 @@ async function run(t) {
     await engine('claude');
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const before = await current();
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    await call(NEW_IN_SIDEBAR);
     const orig = await until(async () => { const s = await current(); return s && s !== before ? s : null; }, 30000);
     const f = orig ? await inSide(orig, 30000) : null;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code',

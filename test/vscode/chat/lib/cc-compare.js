@@ -65,7 +65,7 @@ const pixels = require('../../lib/pixels');
 const shotPlace = require('./shot-place');
 const cx = require('./cx-compare');
 const data = require('./cc-compare-data');
-const { until, sleep, CHAT } = require('./window');
+const { until, sleep, CHAT, NEW_IN_SIDEBAR } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const { widthTo } = require('./editor-room');
 const scroll = require('./cc-scroll');
@@ -434,7 +434,7 @@ async function open(t, prep, side, place, state) {
       if (!how) return { frame: null, region, ready, why: "the conversation did not appear in Agent Tower's history list within 60 s" };
     } else {
       await setting(t, 'agentTower.chat.engine', 'claude');
-      await exec(t, 'agentTower.chat.newConversationInSidebar').catch(() => {});
+      await t.call(NEW_IN_SIDEBAR).catch(() => {});
     }
   } else if (id) await exec(t, 'agentTower.chat.openConversation', id).catch(() => {});
   else await exec(t, 'agentTower.chat.newClaudeConversation').catch(() => {});

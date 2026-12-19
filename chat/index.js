@@ -2428,8 +2428,10 @@ function start(context, log, gate, channel, core) {
       temp = true;
       if (!engineAgents.temporaryPlaces({ engine }).includes(where === 'sidebar' ? 'sidebar' : 'tab')) where = 'tab';
     }
-    /* `keepsOwn`, the sidebar's +: while the sidebar shows its own page for a new conversation of this agent, made with
-       the choices of now and with no message yet (the sidebar's newStandbyOne()), that page is the new conversation.
+    /* `keepsOwn`, a new conversation asked for in the sidebar by the user (New Conversation in the Sidebar and the +,
+       Ctrl+N there, the session list's New in sidebar): while the sidebar shows its own page for a new conversation of
+       this agent, made with the choices of now and with no message yet (the sidebar's newStandbyOne()), that page is
+       the new conversation.
        It is not made again: the view comes forward with it and its box takes the keyboard, the words in it kept, as
        Codex's New chat leaves its own new chat as it is; on a Claude Code page the box is emptied, as the Claude Code
        panel's + starts its new session on the same page with an empty box. Not with the hourglass on, whose
@@ -3265,11 +3267,12 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
-    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true }).then((id) => !!id)),
+    /* On the sidebar's own page for a new conversation it keeps that page (newConversationId `keepsOwn`), as do the +
+       below, Ctrl+N there and the session list's New in sidebar. */
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true }).then((id) => !!id)),
     /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's: New Conversation in
-       the Sidebar, which on the sidebar's own page for a new conversation keeps that page (newConversationId
-       `keepsOwn`). */
-    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true }).then((id) => !!id)),
+       the Sidebar. */
+    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => vscode.commands.executeCommand(`${brand.prefix}.newConversationInSidebar`)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true, user: true }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true, user: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
@@ -3280,7 +3283,7 @@ function start(context, log, gate, channel, core) {
       const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
       const tab = activeTab();
       const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
-      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true, user: true }).then((made) => !!made);
+      const ok = newConversationId({ engine: id ? engineOfId(id) : '', where, waits: true, user: true, keepsOwn: where === 'sidebar' }).then((made) => !!made);
       return where === 'tab' && arg && arg.setsPreferredLocation === true ? ok.then(inNewTab) : ok;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
@@ -4212,7 +4215,7 @@ function start(context, log, gate, channel, core) {
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
         closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
-        create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
@@ -4383,6 +4386,10 @@ function start(context, log, gate, channel, core) {
         return !!c;
       },
       sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne(), ahead: sidebar.aheadOne() !== null }),
+      /* A new conversation in the chat sidebar whatever the sidebar shows, as New Conversation in the Sidebar made one
+         before it kept the sidebar's own page for a new conversation (newConversationId `keepsOwn`): its id, or ''.
+         For the window steps that need a conversation of their own there. */
+      newInSidebar: () => newConversationId({ where: 'sidebar', waits: true, user: true }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),

@@ -12,6 +12,7 @@
  * has room for that width only when the side bar is closed.
  * The layout and the tab are put back as they were.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const common = require('./t3-replies-common');
 const { sideLeftAsFound, sideShown, widthTo } = require('./editor-room');
 const SP = require('./screen-px');
@@ -34,7 +35,7 @@ async function run(t) {
   /* What those steps do: a conversation in the side bar, closed again at the end. */
   let left = null;
   await sideLeftAsFound(async () => {
-    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); ' + NEW_IN_SIDEBAR).catch(() => {});
     const shown = await until(async () => (await sideShown(page)) || null, 15000, 100);
     check(!!shown, 'New Conversation in Side Bar shows the secondary side bar', shown);
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});

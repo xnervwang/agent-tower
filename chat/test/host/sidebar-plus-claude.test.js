@@ -9,7 +9,7 @@
  * page, as the Claude Code panel's + leaves its page where it is: no other conversation is made, no tab opens and the
  * page is not drawn again; the page is told to empty its box and give it the keyboard. Once that conversation has had
  * its first message, the + starts another conversation in the sidebar; and New Conversation in the Sidebar from the
- * Command Palette starts another one also on the sidebar's own page.
+ * Command Palette and Ctrl+N in the sidebar keep the sidebar's own page as the + does.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,7 +36,7 @@ const until = async (fn, ms = 10000) => {
 };
 const memento = (m = new Map()) => ({ m, get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { if (v === undefined) m.delete(k); else m.set(k, v); } });
 
-test("the sidebar's + on its own page for a new Claude Code conversation keeps the page and empties its box; after a message, or from the Command Palette, another conversation starts", async () => {
+test("the sidebar's + on its own page for a new Claude Code conversation keeps the page and empties its box; after a message another conversation starts; the Command Palette's and Ctrl+N keep it too", async () => {
   const extension = require('../../index');
   const context = {
     subscriptions: [],
@@ -81,13 +81,19 @@ test("the sidebar's + on its own page for a new Claude Code conversation keeps t
     assert.ok(next, 'after a message the + starts another conversation in the sidebar');
     assert.strictEqual(control.state.context[sidebarMod.SHOWS], true, 'shown with Close, as a conversation the + starts');
 
-    /* The empty sidebar's own page again: New Conversation in the Sidebar starts another conversation in its place. */
+    /* The empty sidebar's own page again: New Conversation in the Sidebar and Ctrl+N there keep it as the + does. */
     assert.strictEqual(await control.state.handlers['agentTower.chat.closeSidebarConversation'](), true);
     const own = await until(() => { const s = api.test.sidebar(); return s.standby && s.standby !== id ? s.standby : ''; });
     assert.ok(own, 'closed, the sidebar shows a new conversation of its own again');
-    assert.strictEqual(await control.state.handlers['agentTower.chat.newConversationInSidebar'](), true);
-    const palette = await until(() => { const s = api.test.sidebar(); return s.current && s.current !== own ? s.current : ''; });
-    assert.ok(palette && api.test.sidebar().standby === '', 'New Conversation in the Sidebar starts another conversation there');
+    assert.ok(await until(() => api.test.chatPages().includes(own)));
+    view.fromPage({ type: 'ready' });
+    for (const [name, arg] of [['agentTower.chat.newConversationInSidebar'], ['agentTower.chat.newConversationFromPage', { where: 'sidebar' }]]) {
+      const before = api.test.chatPages();
+      const at = view.webview.posted.length;
+      assert.strictEqual(await control.state.handlers[name](arg), true, `${name} answers that the sidebar has a new conversation`);
+      assert.deepStrictEqual([api.test.sidebar().current, api.test.sidebar().standby, api.test.chatPages()], [own, own, before], `${name} keeps the sidebar's own page, making no other`);
+      assert.ok(await until(() => view.webview.posted.slice(at).some((m) => m && m.type === 'clearBox')), `${name} has the page empty its box`);
+    }
   } finally {
     delete control.state.config['agentTower.chat.engine'];
     await extension.deactivate();

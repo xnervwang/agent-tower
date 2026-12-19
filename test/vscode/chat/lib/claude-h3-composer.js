@@ -18,6 +18,7 @@
  * The channels, the engine for new conversations and the shortcut's setting are put back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 const { kit, readMenu } = require('./t1-menu');
 const { sideLeftAsFound } = require('./editor-room');
@@ -96,7 +97,7 @@ async function run(t) {
     await k.setting('agentTower.chat.enableNewConversationShortcut', true);
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const empty = await sidebar();
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    await call(NEW_IN_SIDEBAR);
     const first = await until(async () => { const s = await sidebar(); return s && s !== empty ? s : null; }, 30000);
     const g = first ? await until(() => k.pageOf(first), 30000) : null;
     if (!check(!!g && (await g.evaluate(() => document.body.dataset.agent)) === 'Claude Code', '(H3) New Conversation in Side Bar shows a Claude Code page in the secondary side bar', await ext('return api.test.sidebar();'))) return;

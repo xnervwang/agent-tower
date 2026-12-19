@@ -16,6 +16,7 @@ const SCHEME = 'agenttowerchat-session:';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const EDITOR = '#workbench\\.parts\\.editor';
 const LIST = '#workbench\\.parts\\.sidebar';
+const { NEW_IN_SIDEBAR } = require('./window');
 const { settle } = require('./trust-ahead');
 const { sideLeftAsFound } = require('./editor-room');
 
@@ -66,7 +67,7 @@ async function run(t) {
   /* A conversation with one message and its reply: in a tab, or in the sidebar. */
   const made = async (inSidebar) => {
     const before = inSidebar ? (((await state()) || {}).current || '') : await activeId();
-    await exec(inSidebar ? 'agentTower.chat.newConversationInSidebar' : 'agentTower.chat.newOpenCodeConversation').catch(() => {});
+    await (inSidebar ? call(NEW_IN_SIDEBAR) : exec('agentTower.chat.newOpenCodeConversation')).catch(() => {});
     const id = await until(async () => { const now = inSidebar ? (((await state()) || {}).current || '') : await activeId(); return now && now !== before ? now : null; }, 30000);
     if (!id) return '';
     await ext('return api.test.send(arg[0], arg[1]);', [id, `Reply with only the word ${inSidebar ? 'side' : 'tab'}.`]);

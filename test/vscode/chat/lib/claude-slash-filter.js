@@ -18,6 +18,7 @@
  * The engine for new conversations, the theme and the channel setting are put back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
@@ -162,7 +163,7 @@ async function run(t) {
     await engine('claude');
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    await call(NEW_IN_SIDEBAR);
     const side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
     const f = side ? await inSide(side, 30000) : null;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code',
