@@ -26,9 +26,11 @@
  * hand over once that cuts off nothing a conversation does; the status bar says so while it waits, and again once the
  * window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
  * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
- * program is starting the turn for a message queued behind it, and that message would be lost: such a host is asked
- * only once every such conversation it lists is stopped (yieldWhenStopped). A request the host turns away because it is
- * stopping is sent again to the next host.
+ * program is starting the turn for a message queued behind it, and that message would be lost. Such a host lists that
+ * conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next such moment on
+ * its own: it is asked only once every such conversation it lists has stayed stopped for a while, and none of them has
+ * a message this window sent that no turn has answered yet (yieldWhenStopped). A request the host turns away because it
+ * is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -149,7 +151,8 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
  * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
- * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, env (in place of process.env).
+ * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs,
+ * oldYieldDueMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -207,6 +210,11 @@ function connectHost(options = {}) {
   let askedOver = false;
   let oldTimer = null;
   let yieldTimer = null;
+  /* Since when every conversation an older host lists whose engine cannot leave its programs has looked stopped, 0 while
+     one does not (yieldWhenStopped). */
+  let stoppedSince = 0;
+  /* The pages with messages this window sent that are not answered yet, each with how many. */
+  const sendingPages = new Map();
   /* Set once the connected host said it is stopping. */
   let leaving = false;
 
@@ -251,6 +259,7 @@ function connectHost(options = {}) {
   function considerHandover(hello, direct) {
     const h = hello || {};
     leaving = false;
+    stoppedSince = 0;
     if (!build) return;
     if (h.build === build) {
       if (askedOver) { askedOver = false; notice('Agent Tower: the background conversations now run on this version.'); }
@@ -276,8 +285,13 @@ function connectHost(options = {}) {
   }
 
   /* A host that can `yield` but does not wait for the turn a queued message starts: asked once every conversation it
-     lists whose engine cannot leave its programs (`keeps` false) is stopped; looked at again every oldYieldCheckMs
-     until then. */
+     lists whose engine cannot leave its programs (`keeps` false) has looked stopped for oldYieldSettleMs, and for
+     oldYieldDueMs while one of them has a message this window sent that no turn has answered yet; looked at again every
+     oldYieldCheckMs until then. Such a host lists the conversation as stopped between the end of a turn and the start of
+     the one its program begins for a message queued behind it, and leaves in that moment once asked, whether the
+     request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then
+     its send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs
+     (as long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
   function yieldWhenStopped() {
     if (yieldTimer || disposed) return;
     const again = () => {
@@ -289,11 +303,15 @@ function connectHost(options = {}) {
     if (hello.build === build || !Array.isArray(hello.capabilities) || hello.capabilities.includes('queuedHandover')) return;
     client.request('conversations').then((list) => {
       if (!askedOver || disposed) return;
-      if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) {
-        notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.');
-        again();
-        return;
-      }
+      const wait = () => { notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); again(); };
+      if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) { stoppedSince = 0; wait(); return; }
+      const cut = new Set(list.filter((c) => c && c.keeps !== true).map((c) => String(c.key || '')));
+      /* Read again as the request goes, so that a message sent since the list came is counted. */
+      const sending = () => [...sendingPages.keys()].some((p) => cut.has(p.key));
+      if (!stoppedSince) stoppedSince = Date.now();
+      const settle = options.oldYieldSettleMs >= 0 ? options.oldYieldSettleMs : 2000;
+      const due = options.oldYieldDueMs >= 0 ? options.oldYieldDueMs : 10000;
+      if (Date.now() - stoppedSince < (sending() ? due : settle)) { wait(); return; }
       log('asking the older conversation host to hand over while no conversation whose program it cannot leave to the next host is busy');
       askYield((m, p) => client.request(m, p));
     }, () => again());
@@ -637,7 +655,16 @@ function connectHost(options = {}) {
         /* The page's first step (saving the edited files), run once the message is kept here. */
         if (how && typeof how.before === 'function') { try { await how.before(); } catch (e) { log(`before sending ${op} to ${p.id}: ${(e && e.message) || e}`); } }
         const params = () => ({ key: p.key, text: words, extra: ex, op, ...(taken.has(op) ? { again: true } : {}) });
-        const done = (end) => { taken.delete(op); p.outbox.delete(op); return end; };
+        let counted = true;
+        sendingPages.set(p, (sendingPages.get(p) || 0) + 1);
+        /* No longer waiting for its turn (yieldWhenStopped). */
+        const uncount = () => {
+          if (!counted) return;
+          counted = false;
+          const n = (sendingPages.get(p) || 0) - 1;
+          if (n > 0) sendingPages.set(p, n); else sendingPages.delete(p);
+        };
+        const done = (end) => { uncount(); taken.delete(op); p.outbox.delete(op); return end; };
         let lost = false;
         let reopened = false;
         let late = false;

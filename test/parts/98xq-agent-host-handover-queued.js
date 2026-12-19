@@ -20,7 +20,12 @@
  *     whose conversation reports when its program has taken a message (takenSignal): the hand-over waits until the
  *     program says it has taken a held message;
  *   - a host without the capability to wait for a queued message (an older release): a window of a newer build asks
- *     it to hand over only once every conversation whose engine cannot leave its programs is idle.
+ *     it to hand over only once every conversation whose engine cannot leave its programs is idle;
+ *   - such a host lists the conversation as idle between the end of a turn and the start of the one its program begins
+ *     for the message queued behind it, and would hand over in that moment once asked: the window does not ask then,
+ *     neither while the message is its own and waits for its turn, nor before the conversation has stayed idle a while
+ *     when the message is another window's; with its own message in a queue the user's stop paused, it asks after
+ *     waiting the time a host waits for such a turn.
  *
  * The checks control the timing: a turn is held until the check lets it end, and the turn that takes a queued message
  * starts by itself after it, as the program would.
@@ -133,7 +138,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const k = setUp('older-host', { capabilities: ['yield'] });
     try {
       const s = await queuedBehind(k, 'the words for an older host', { ask: false });
-      const w2 = k.window('b2', 200, NEW, { oldYieldCheckMs: 100 });
+      const w2 = k.window('b2', 200, NEW, { oldYieldCheckMs: 100, oldYieldSettleMs: 300 });
       await w2.listSessions();
       await wait(400);
       const asked = k.logs.filter((l) => /asks the host to hand over/.test(l)).length;
@@ -145,6 +150,63 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'once both turns are over, the window asks, and the host hands over with the message answered once');
     } catch (e) {
       bad(`an older host with a queued message: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
+    } finally { await k.tearDown(); }
+  }
+
+  /* ── An older host, between a turn and the one its program starts for the message queued behind it ── */
+  const asks = (k) => k.logs.filter((l) => /asks the host to hand over/.test(l)).length;
+  /* A turn held in older host h1 of build b1, a window w2 of a newer build watching it with `looks`, and message
+     `words` queued behind the turn from w2's page (`own`) or from w1's. */
+  async function olderHostQueue(k, words, own, looks) {
+    const h1 = k.makeHost('b1', OLD);
+    await h1.listen();
+    const w1 = k.window('b1', 100, OLD);
+    const c1 = await w1.createSession(k.base, {});
+    await c1.history();
+    const key = `opencode:${c1.id}`;
+    const held = c1.send(HOLD);
+    await until(() => h1.busy(key));
+    const w2 = k.window('b2', 200, NEW, looks);
+    await w2.listSessions();
+    let from = c1;
+    if (own) { from = await w2.session(c1.id); await from.history(); }
+    const queued = from.send(words);
+    await until(() => k.logs.some((l) => /took a message \(queued\)/.test(l)));
+    return { h1, c1, held, queued };
+  }
+  for (const own of [true, false]) {
+    const label = own ? 'the window\'s own queued message' : 'another window\'s queued message';
+    /* The program starts the queued turn 600 ms after the turn before it ends; the window looks every 40 ms. With its
+       own message it waits for that message's turn however short the time it waits for the conversation to stay idle. */
+    const k = setUp(own ? 'older-gap-own' : 'older-gap-other', { capabilities: ['yield'], startMs: 600 });
+    try {
+      const s = await olderHostQueue(k, `the words in the gap (${own ? 'own' : 'other'})`, own, { oldYieldCheckMs: 40, oldYieldSettleMs: own ? 100 : 1000 });
+      eq(asks(k), 0, `${label}: the window does not ask the older host while its turn runs`);
+      k.convOf(s.h1, s.c1.id).endHeld();
+      await until(() => k.counts.queuedStarted === 1, 3000);
+      eq([k.counts.queuedStarted, asks(k), s.h1.exited || false], [1, 0, false],
+        `${label}: in the moment between the turn's end and the start of the queued message's turn, the window does not ask the older host to hand over`);
+      const queuedEnd = await late(s.queued, 5000);
+      await until(() => s.h1.exited, 5000);
+      eq([what(queuedEnd), k.counts.queuedAnswered, k.counts.queuedCut, asks(k), s.h1.exited === true], ['turnEnd', 1, 0, 1, true],
+        `${label}: once the queued message's turn is over and the conversation stays idle, the window asks and the host hands over`);
+    } catch (e) {
+      bad(`an older host between two turns, ${label}: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
+    } finally { await k.tearDown(); }
+  }
+  {
+    const k = setUp('older-paused-own', { capabilities: ['yield'] });
+    try {
+      const s = await olderHostQueue(k, 'the paused words of the window', true, { oldYieldCheckMs: 40, oldYieldSettleMs: 100, oldYieldDueMs: 800 });
+      const at = Date.now();
+      k.convOf(s.h1, s.c1.id).abort();
+      await until(() => asks(k) > 0, 4000);
+      const took = Date.now() - at;
+      await until(() => s.h1.exited, 5000);
+      eq([took >= 700, s.h1.exited === true, k.counts.queuedStarted], [true, true, 0],
+        'the window\'s own message in a queue the user\'s stop paused: the window asks the older host once it has waited the time for such a turn, and the host hands over');
+    } catch (e) {
+      bad(`an older host with a paused queue: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }
   }
 };
