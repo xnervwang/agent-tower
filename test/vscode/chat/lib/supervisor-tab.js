@@ -20,6 +20,10 @@
  *   show   X's tab opens in front in B and B comes to the front.
  *   none   X answers the message with no tab in either window; Y stays in front in B, A keeps the focus, and no
  *          notification comes.
+ *
+ * Where both windows say they have the focus (vscode.window.state.focused), as on the Linux test machines, whose X
+ * server runs no window manager, which window has it cannot be told: the step notes it and leaves out the checks of
+ * the focus, and takes the notification from whichever window shows it. Windows and macOS runs check them.
  */
 const fs = require('fs');
 const path = require('path');
@@ -94,22 +98,32 @@ async function run(t) {
     // tab: behind Front page in B, the user told in A.
     await clearToasts(a);
     const inFront = await aInFront();
-    check(!!inFront, `${name}: window A has the system's focus, window B does not`, { a: await focused(a), b: await focused(b) });
+    /* Whether this system tells the windows' focus apart (see above). */
+    const tells = !!inFront;
+    if (!tells) console.log(`  note  ${name}: both windows say they have the focus here (${JSON.stringify({ a: await focused(a), b: await focused(b) })}), so the checks of which one has it are left out`);
     const r1 = await resume(X, 'Reply with only the word behind.', 'tab');
     const opened = await until(() => tabOf(b, X), 20000);
-    const told = await until(async () => (await toasts(a)).find((n) => /opened "Tab target" in a background tab/.test(n.text)) || null, 15000);
+    const toldIn = async (w) => (await toasts(w)).find((n) => /opened "Tab target" in a background tab/.test(n.text)) || null;
+    let toldBy = null;
+    const told = await until(async () => { const x = await toldIn(a); if (x) { toldBy = a; return x; } if (!tells) { const y = await toldIn(b); if (y) { toldBy = b; return y; } } return null; }, 15000);
     const replied = await until(() => (/behind/.test(replyTo(X, 'Reply with only the word behind.') || '') ? true : null), 30000);
     const after = { frontB: await front(b), tab: await tabOf(b, X), focusA: await focused(a), focusB: await focused(b) };
     console.log(`  note  ${name}: tab: ${JSON.stringify({ r1, after, told })}`);
     check(!!r1 && r1.outcome === 'submitted' && r1.opened === true && !!opened && after.tab && !after.tab.active && after.frontB === Y && !!replied,
       `${name}: --tab opens Tab target's tab in window B behind Front page, which stays the tab in front there, and Tab target answers the message`, { r1, after, replied });
-    check(after.focusA === true && after.focusB === false, `${name}: window B does not take the focus, and window A keeps it`, after);
-    check(!!told && told.buttons.includes('Show') && /The supervisor "Lead"/.test(told.text) && (!nameB || told.text.includes(`"${nameB}"`)),
-      `${name}: window A, the one with the focus, says the supervisor Lead opened Tab target in a background tab in window B, with a Show button`, { told, nameB, all: await toasts(a) });
-    await page.mouse.move(2, 300);
-    await shot('st1-tab-notice', { features: ['supervisor tabs'],
-      expect: 'Window A of the run, as it was, with a notification at its bottom right: "The supervisor "Lead" opened "Tab target" in a background tab in the VS Code window "<name>"." with a Show button. No other notification about it, and no error.' });
-    if (told) await page.locator('.notifications-toasts .notification-toast', { hasText: 'opened "Tab target"' }).locator('.monaco-button', { hasText: /^Show$/ }).first().click().catch(() => {});
+    if (tells) {
+      check(after.focusA === true && after.focusB === false, `${name}: window B does not take the focus, and window A keeps it`, after);
+      check(!!told && toldBy === a && told.buttons.includes('Show') && /The supervisor "Lead"/.test(told.text) && (!nameB || told.text.includes(`"${nameB}"`)),
+        `${name}: window A, the one with the focus, says the supervisor Lead opened Tab target in a background tab in window B, with a Show button`, { told, nameB, all: await toasts(a) });
+    } else {
+      check(!!told && told.buttons.includes('Show') && /The supervisor "Lead"/.test(told.text),
+        `${name}: a window with the focus says the supervisor Lead opened Tab target in a background tab, with a Show button`, { told, inA: await toasts(a), inB: await toasts(b) });
+    }
+    const where = toldBy === b ? 'Window B of the run (which said it had the focus too), its tab in front "Front page"' : 'Window A of the run, as it was';
+    await (toldBy || a).page.mouse.move(2, 300).catch(() => {});
+    await shot('st1-tab-notice', { features: ['supervisor tabs'], on: (toldBy || a).page,
+      expect: `${where}, with a notification at its bottom right: "The supervisor "Lead" opened "Tab target" in a background tab${toldBy === b ? '' : ' in the VS Code window "<window B\'s folder>"'}." with a Show button. No error.` });
+    if (told) await toldBy.page.locator('.notifications-toasts .notification-toast', { hasText: 'opened "Tab target"' }).locator('.monaco-button', { hasText: /^Show$/ }).first().click().catch(() => {});
     const shown = told ? await until(async () => ((await front(b)) === X && (await focused(b)) === true) || null, 20000, 250) : null;
     check(!!shown, `${name}: Show brings Tab target's tab to the front in window B, and window B to the front`, { frontB: await front(b), focusB: await focused(b), focusA: await focused(a) });
 
@@ -136,7 +150,8 @@ async function run(t) {
     const quiet = await until(() => (/quiet/.test(replyTo(X, 'Reply with only the word quiet.') || '') ? true : null), 30000);
     await sleep(3000);
     const none = { frontB: await front(b), tabB: await tabOf(b, X), tabA: await tabOf(a, X), focusA: await focused(a), told: (await toasts(a)).filter((n) => /Tab target/.test(n.text)) };
-    check(!!r3 && r3.outcome === 'submitted' && !!quiet && !none.tabB && !none.tabA && none.frontB === Y && none.focusA === true && !none.told.length,
+    none.toldB = (await toasts(b)).filter((n) => /background tab/.test(n.text));
+    check(!!r3 && r3.outcome === 'submitted' && !!quiet && !none.tabB && !none.tabA && none.frontB === Y && (!tells || none.focusA === true) && !none.told.length && !none.toldB.length,
       `${name}: with neither, Tab target answers the message with no tab in either window, Front page stays in front in window B, window A keeps the focus, and nothing is said`, { r3, quiet, none });
   } finally {
     if (b) await b.close().catch(() => {});
