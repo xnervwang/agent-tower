@@ -25,9 +25,9 @@
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
- * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record,
- * as a program that resumes the session goes on from it, and a message read is kept under the uuid it was written
- * with, as the program keeps it.
+ * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record
+ * that has a uuid, whatever key it begins with (chainEnd()), as a program that resumes the session goes on from it,
+ * and a message read is kept under the uuid it was written with, as the program keeps it.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -158,6 +158,20 @@ function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 }
+/* The uuid of the record of transcript `text` that a program resuming the session goes on from: the last record that
+   has a uuid, whatever key it begins with, as Claude Code 2.1.352 goes on from a copy the engine writes
+   (src/engines/claude/fork.js), whose last records (a session_cron_carry attachment, a plan-mode one) begin with their
+   type; a record with none (a title, a summary) is passed over. Null when no record has one. */
+function chainEnd(text) {
+  const lines = String(text).split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].trim()) continue;
+    let r = null;
+    try { r = JSON.parse(lines[i]); } catch (_) { continue; }
+    if (r && typeof r.uuid === 'string' && r.uuid) return r.uuid;
+  }
+  return null;
+}
 /* The uuid of the record numbered `n` that a process keeps in the transcript (`n` counted from its start), for one that
    has none of its own: with CLAUDE_STAND_IN_CHAIN=1 a random one, as the program gives each record, so that the processes
    that go on with one transcript never give two of its records the same uuid; else one made from `n`. */
@@ -245,10 +259,7 @@ function main() {
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
   if (transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1') {
-    try {
-      const last = fs.readFileSync(transcript, 'utf8').split('\n').filter((l) => l.startsWith('{"parentUuid"')).pop();
-      if (last) parentUuid = JSON.parse(last).uuid || null;
-    } catch (_) { /* a new transcript */ }
+    try { parentUuid = chainEnd(fs.readFileSync(transcript, 'utf8')); } catch (_) { /* a new transcript */ }
   }
   const keep = (given) => {
     if (!transcript) return;

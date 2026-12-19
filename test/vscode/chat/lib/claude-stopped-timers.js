@@ -204,6 +204,30 @@ async function run(t) {
     const kept = await until(async () => { const s = await scheduled(copyId); return s && same(ofSession(s), [TIMERS.session.id]) ? s : null; }, 30000, 250);
     check(!!kept, 'the copy\'s Agent map has the session-only prompt scheduled before the message, and neither the one deleted after it nor the one scheduled after it',
       { want: [TIMERS.session.id], got: await scheduled(copyId) });
+
+    // ST5b. A message starts the copy's claude, which exits by itself; the next one, which another message starts, goes
+    //       on from the copy's last record, the carry the copy ends with, as Claude Code 2.1.352 does: once it has
+    //       answered, the copy's map still has the session-only prompt scheduled before the message only, to be
+    //       delivered. That claude exits by itself too, so that the map below is read with no claude running the copy.
+    const ownOfCopy = async () => (await scheduled(copyId) || []).filter((x) => sessionOnly.includes(x[0])).sort();
+    /* How many times the copy's page shows `words`. */
+    const copyShows = (words) => h.evaluate((w) => ((document.querySelector('#log') || {}).innerText || '').split(w).length - 1, words).catch(() => -1);
+    /* Sends the exit turn in the copy: true once its claude has exited and its session-only prompt waits for the next one. */
+    const copyExit = async (why) => {
+      const was = await copyShows(TIMERS.leaving);
+      await h.fill('#input', '[turn:claude-stopped-timers] exit');
+      await h.press('#input', 'Enter');
+      const done = await until(async () => ((await copyShows(TIMERS.leaving)) > was && same(await ownOfCopy(), [[TIMERS.session.id, false]]) ? true : null), 60000, 250);
+      return check(!!done, why, await ownOfCopy());
+    };
+    if (!await copyExit('a message starts the copy\'s claude, which exits by itself: the copy\'s session-only prompt waits for the next one')) return;
+    await h.fill('#input', 'Say the single word timerscopied');
+    await h.press('#input', 'Enter');
+    const answered = await until(async () => ((await copyShows('timerscopied')) >= 2 ? true : null), 60000, 250);
+    const goneOn = answered && await until(async () => { const s = await ownOfCopy(); return same(s, [[TIMERS.session.id, true]]) ? s : null; }, 15000, 250);
+    if (!check(!!goneOn, 'the next claude, which another message starts, goes on from the copy\'s carry: once it has answered, the copy\'s map has the session-only prompt scheduled before the message only, to be delivered',
+      { answered: !!answered, want: [[TIMERS.session.id, true]], got: await ownOfCopy() })) return;
+    if (!await copyExit('and that claude exits by itself too')) return;
     const copyCards = () => h.evaluate(readCards).catch(() => null);
     await h.fill('#input', '/tasks');
     await h.press('#input', 'Enter');
