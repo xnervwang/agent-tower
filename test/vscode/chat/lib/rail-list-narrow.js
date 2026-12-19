@@ -336,6 +336,9 @@ async function run(t) {
           if (!posted) {
             await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
             posted = true;
+            /* Once every row is in: the log as high for three reads 300 ms apart. */
+            let high = 0, same = 0;
+            await until(async () => { const h = await chat.evaluate(() => (document.getElementById('log') || {}).scrollHeight || 0).catch(() => 0); same = h > 0 && h === high ? same + 1 : 0; high = h; return same >= 2 || null; }, 10000, 300);
           }
           const listTo = async (open) => {
             await chat.evaluate((o) => { const b = document.getElementById('navBtn'); if (b && !b.hidden && (b.getAttribute('aria-pressed') === 'true') !== o) b.click(); }, open).catch(() => {});
@@ -351,6 +354,8 @@ async function run(t) {
           if (!check(!!rest && !rest.listOpen && rest.railOn, `${at}: with the list closed the page lays out its rail`, rest)) continue;
           check(!rest.drawn && !rest.clicks, `${at}: with the list closed and the pointer away, the rail is not drawn and takes no clicks`, { drawn: rest.drawn, clicks: rest.clicks, rail: rest.rail });
           // RN2.
+          await chat.evaluate(alignPart, PARTS_READ[0]).catch(() => false);
+          await sleep(300);
           const readBefore = await chat.evaluate(topOf, PARTS_READ[0]).catch(() => null);
           if (!check(!!(await listTo(true)), `${at}: the rail's handle opens the list of your messages`)) continue;
           await page.mouse.move(2, 450).catch(() => {});
