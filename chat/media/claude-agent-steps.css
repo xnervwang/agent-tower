@@ -99,8 +99,8 @@ body[data-agent="Claude Code"] #log .agent-steps .step-words {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* A call on a file names the file as a link in the colour of links, then what follows the name and the folder in the
-   quiet ink, as the panel's row heads it (claude-call-head.js). */
+/* In the head of a call on a file, the file's name is a link in the link colour, and the text after it and the folder
+   are in the quiet ink, as in the panel's row (claude-call-head.js). */
 body[data-agent="Claude Code"] #log .agent-steps .step-file {
   flex: 0 1 auto;
   color: var(--cm-link, var(--vscode-textLink-foreground));
@@ -117,8 +117,8 @@ body[data-agent="Claude Code"] #log .agent-steps :is(.step-after, .step-dir) {
   text-overflow: ellipsis;
   color: var(--cc-quiet, var(--muted));
 }
-/* An MCP call's server and its tool's words have a dot between them, as the panel's new look writes them; a screen
-   reader reads it as a colon. */
+/* A dot separates an MCP call's server from its tool's words, as in the panel's new look; a screen reader reads it as
+   a colon. */
 body[data-agent="Claude Code"] #log .agent-steps .step-name.step-mcp::after {
   content: '\00a0\00b7' / ':';
 }
@@ -151,10 +151,10 @@ body[data-agent="Claude Code"] #log .agent-steps .step-out {
   font-size: var(--small);
   line-height: 1.5;
 }
-/* A call's row drawn whole, as the panel's new look draws a subagent's calls (claude-agent-steps.js bodyOf): its head,
-   what it says at its right in the quiet ink, and its box open under it, in the code font on the code block's fill: a
-   command after its sign with its output under it, a tool's fields (name in the quiet ink, value beside it) and its
-   result under a thin line. */
+/* A call's row drawn in full, as the panel's new look draws a subagent's calls (claude-agent-steps.js bodyOf). What the
+   head says at its right is in the quiet ink. The open box under the head has the code font on the code block's
+   background and holds a command after its sign with its output below, or a tool's fields (names in the quiet ink)
+   with its result below a thin line. */
 body[data-agent="Claude Code"] #log .agent-steps > .step-whole > .step-head {
   cursor: default;
 }

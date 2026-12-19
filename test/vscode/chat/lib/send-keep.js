@@ -4,27 +4,28 @@
 
 'use strict';
 /*
- * The window's side of sending a message, which the three chat pages share, on a Codex page (step cx-send-keep) and an
- * OpenCode page (step send-keep) whose conversations run in the conversation host, for test/vscode/chat/run.js: the
- * message kept by the window until the host has it (src/agent-host/remote.js outbox), and the save of the edited files
- * before it goes, which waits SAVE_MS at most (chat/src/ui/chat-panel.js saveFirst()). A window of its own on the run's
- * home, with agentTower.chat.runInBackground on; Codex runs on the stand-in app-server (test/fake-codex/release-file.js
- * over conv.js), OpenCode on the fake backend.
+ * The window's side of sending a message, the part the three chat pages share, tested on a Codex page (step
+ * cx-send-keep) and an OpenCode page (step send-keep) whose conversations run in the conversation host, for
+ * test/vscode/chat/run.js: the message kept by the window until the host has it (src/agent-host/remote.js outbox), and
+ * the save of the edited files before it goes, for which the window waits SAVE_MS at most (chat/src/ui/chat-panel.js
+ * saveFirst()). Each step runs in a window of its own on the run's home, with agentTower.chat.runInBackground on;
+ * Codex runs on the stand-in app-server (test/fake-codex/conv.js, with release-file.js letting the step release its
+ * held turn through a file), OpenCode on the fake backend.
  *
  *   SK1  the window's conversations run in the host;
- *   SK2  a turn runs that does not end yet (Codex's held until the step releases it, OpenCode's waiting a while), and a
+ *   SK2  a turn starts and keeps running (Codex's held until the step releases it, OpenCode's waiting a while), and a
  *        message sent meanwhile shows Queued;
  *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
- *   SK4  once the turn ends the message is answered, once;
+ *   SK4  once the turn ends the message is answered exactly once;
  *   SK5  while saving the edited files hangs (an edited file whose file system never finishes writing it, HANG), a
- *        message is still answered, once;
- *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and its tab closed at once: the
- *        window keeps it, and once its tab opens again it is answered, once;
+ *        message is still answered exactly once;
+ *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and the conversation's tab
+ *        closed at once: the window keeps it, and once the tab opens again it is answered exactly once;
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
- *        saves under way, so this one ends): the reloaded window sends what the window kept, the old window's send
- *        may still reach the host as it goes, and the message is answered, once.
- * A message is answered once when the page has it once, with a reply after it: what the reply says depends on what
- * went with the message, such as the file the user's editor has open.
+ *        saves under way, so this one ends): the reloaded window sends the message the window kept, the old window's
+ *        send may still reach the host while it closes, and the message is answered exactly once.
+ * A message counts as answered once when the page shows it once with a reply after it: what the reply says depends on
+ * what went with the message, such as the file the user's editor has open.
  *
  * The window, its host and the file system are gone at the end, the edited file put back. Words are made up.
  */
@@ -38,8 +39,8 @@ const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The words of each part of the step, as each page's agent answers them: Codex's stand-in answers "Done: <words>", the
    fake backend "Reply with only the word <word>." with the word, and waits as told. `first` is a turn that runs until
-   released (Codex) or for a while (OpenCode). Each `<part>` names what the page shows twice once answered: in the
-   message and in its reply. */
+   released (Codex) or for a while (OpenCode). Each `<part>` names words the page shows twice once the message is
+   answered: in the message and in its reply. */
 const WORDS = {
   codex: { first: 'hold', queued: 'Keep check queued behind the turn', saved: 'Keep check sent while saving hangs', closed: 'Keep check sent as its tab closes',
     reloaded: 'Keep check sent as the window reloads' },
@@ -134,8 +135,8 @@ async function run(t, engine) {
   const closeTabs = (ids) => w.call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1])); if (t.length) await vscode.window.tabGroups.close(t); return t.length;', ids).catch(() => 0);
   const openConv = (id) => w.call('await vscode.commands.executeCommand("agentTower.chat.openConversation", arg); return true;', id).catch(() => false);
   const page = (id, ms = 30000) => t.frameWith(w.page, '#input', ms, id);
-  /* The conversation's tab brought to the front, named by the id it opened with or by the conversation's; opened from
-     the conversation's id when no tab has it. */
+  /* Brings the conversation's tab to the front, found by the id it opened with or by the conversation's own id; opens
+     it from the conversation's id when no tab has it. */
   const front = async () => {
     const there = await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]));
       if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, [start, id].filter(Boolean)).catch(() => false);
@@ -152,7 +153,8 @@ async function run(t, engine) {
     }
     return null;
   };
-  /* Once the page of `id` is idle with `words` in one message and one reply, what it shows; null until then. */
+  /* Waits until the page of `id` is idle with a reply to `words`, then reads it again two seconds later: `ok` when it
+     still holds `words` in exactly one message with a reply after it, and `page` what it showed. */
   const answeredOnce = (id, words, ms) => until(async () => { const s = await look(id, words); return s && s.status === 'idle' && s.replies >= 1 ? s : null; }, ms, 300)
     .then(async (s) => { if (!s) return { ok: false, page: await look(id, words) }; await sleep(2000); const again = await look(id, words); return { ok: !!again && again.users === 1 && again.replies >= 1, page: again }; });
   /* The end of the page's log, for a check that fails. */
@@ -176,10 +178,11 @@ async function run(t, engine) {
     start = await until(async () => ((await tabs()) || []).find((x) => !known.includes(x)) || null, 20000) || '';
     const f0 = start ? await page(start) : null;
     if (f0) { await f0.fill('#input', W.first); await f0.press('#input', 'Enter'); }
-    /* The conversation a Codex page's first message starts takes the page over, which names it (lib/cx-firstsend.js). */
+    /* A Codex page's first message starts a conversation that takes over the page, and the page then carries that
+       conversation's id (lib/cx-firstsend.js). */
     id = f0 ? (engine === 'codex' ? await until(async () => { const x = await f0.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return x && x !== start ? x : null; }, 30000) || start : start) : '';
     const working = !!id && !!(await until(async () => { const s = await look(id, W.queued); return s && s.status === 'working' ? s : null; }, 30000, 300));
-    if (!check(working, `${label}: a conversation runs a turn that does not end yet`, { start, id })) return;
+    if (!check(working, `${label}: a conversation has a turn running that has not ended`, { start, id })) return;
     await say(id, MESSAGE[engine](W.queued));
     check(!!await until(() => queuedNow(id), 20000, 300), `${label}: a message sent while the turn runs shows Queued`, await look(id, W.queued));
 
@@ -201,15 +204,15 @@ async function run(t, engine) {
     // SK4.
     if (engine === 'codex') fs.writeFileSync(release, '1');
     const q = await answeredOnce(id, W.queued, FIRST_ENDS_MS[engine]);
-    check(q.ok, `${label}: once the turn ends the queued message is answered, once`, q.page);
+    check(q.ok, `${label}: once the turn ends the queued message is answered exactly once`, q.page);
 
     // SK5.
-    check(await hangSave('forever') === true, `${label}: a file is edited whose save hangs`);
+    check(await hangSave('forever') === true, `${label}: an edited file's save hangs`);
     const at5 = Date.now();
     const label5 = labelled();
     await say(id, MESSAGE[engine](W.saved));
     const s5 = await answeredOnce(id, W.saved, 45000);
-    check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered, once`, { ms: Date.now() - at5, page: s5.page });
+    check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered exactly once`, { ms: Date.now() - at5, page: s5.page });
     check(labelled() === label5, `${label}: the window's log does not say a message the page sent was kept by an earlier tab or window`, { lines: labelled() - label5 });
 
     // SK6. Sent with the save hanging, its tab closed at once and opened again.
@@ -229,7 +232,7 @@ async function run(t, engine) {
       { page: s6.page, sentAgain: again6, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
 
     // SK7. The same, the window reloaded.
-    /* The saves that wait finish first, and this one takes a few seconds: a reload waits for the saves under way. */
+    /* A reload waits for the saves under way to finish, and this save takes a few seconds. */
     const kept7 = resent();
     await hangSave('release');
     await hangSave(5000);

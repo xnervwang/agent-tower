@@ -4,19 +4,20 @@
 
 'use strict';
 /*
- * The message box's keys around Enter, for test/vscode/chat/run.js on the fake backend, on a Claude Code page on the
- * stand-in claude program, a Codex page on the stand-in app-server, an OpenCode page and the side bar's home page
- * (chat/media/enter-keys.js, chat/media/chat.js, chat/src/host/chat-sidebar.js). Each key is pressed as a user of the
- * system presses it (keysOf) and the box read back, with whether the key reached the page's window, where VS Code's
- * webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle VS Code's panel):
+ * The message box's keys around Enter, for test/vscode/chat/run.js on the fake backend: on a Claude Code page (the
+ * stand-in claude program), a Codex page (the stand-in app-server), an OpenCode page and the side bar's home page
+ * (chat/media/enter-keys.js, chat/media/chat.js, chat/src/host/chat-sidebar.js). Each key is pressed with the shortcut
+ * the test machine's system uses (keysOf). The box is read back, and the step notes whether the key reached the page's
+ * window, where VS Code's webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle
+ * VS Code's panel):
  *   Shift+Enter, Alt+Enter   a new line on every page; Alt+Enter (Option+Enter on a Mac) goes on to VS Code, and the
  *                            keyboard stays in the page, out of VS Code's menu bar, once Alt is let go
  *   Ctrl+J                   a new line on the Claude Code and OpenCode pages, kept from VS Code off a Mac; on the Codex
- *                            page nothing in the box, and it goes on to VS Code; with agentTower.chat.ctrlJInsertsNewline
- *                            off, the same on the Claude Code page
+ *                            page it puts nothing in the box and goes on to VS Code; with
+ *                            agentTower.chat.ctrlJInsertsNewline off, the same on the Claude Code page
  *   Enter, Ctrl+Enter        each sends (Cmd+Enter on a Mac)
- *   the @ list open          on the Claude Code and OpenCode pages, Ctrl+Enter takes the list's row, Alt+Enter and Ctrl+J
- *                            start a new line
+ *   the @ list open          on the Claude Code and OpenCode pages, Ctrl+Enter picks the selected file, Alt+Enter and
+ *                            Ctrl+J start a new line
  *   useCtrlEnterToSend on    Enter a new line, Ctrl+Enter sends, on every page
  *   the home page            with a chat tab in front: Select All, Undo of words typed, Shift+Enter, Alt+Enter and Ctrl+J
  *                            new lines, Enter a new line while useCtrlEnterToSend is on, and sending with it off
@@ -47,8 +48,8 @@ function keysOf(platform) {
 }
 const KEYS = keysOf(process.platform);
 
-/* In the page: the box `id`'s words and caret, whether it and the page have the keyboard, the open list's kind and
-   rows, and the keys that reached the page's window since watchKeys(). */
+/* In the page: reads the box `id`'s words and caret, whether the box and the page have the focus, which list is open
+   and its rows, and the keys that reached the page's window since watchKeys(). */
 function boxNow(id) {
   const i = document.getElementById(id);
   const m = document.getElementById('menu');
@@ -69,7 +70,7 @@ function watchKeys() {
   window.__enterKeysSeen.length = 0;
   return true;
 }
-/* In the page: `words` in the box `id`, the caret at their end, as typed there. */
+/* In the page: puts `words` in the box `id`, with the input event typing fires, and the caret at their end. */
 function putIn([id, words]) {
   const i = document.getElementById(id);
   i.focus();
@@ -92,11 +93,12 @@ async function run(t) {
   for (const k of SETTINGS) was[k] = await call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', k);
   const panelShown = () => page.locator('#workbench\\.parts\\.panel').first().isVisible().catch(() => false);
 
-  /* The box `id` of page `f` on agent `name`'s page. */
+  /* The box `id` of page `f`: read it, fill it, or press a key in it and check the result; `name` labels the checks. */
   const boxOf = (f, name, id = 'input') => {
     const read = () => f.evaluate(boxNow, id).catch((e) => ({ error: e.message }));
     const set = async (words) => { await f.evaluate(putIn, [id, words]); await f.evaluate(watchKeys); await sleep(60); };
-    /* Presses `key` and reads the box until `want` holds of it, within `ms`; checks that it did, with the box focused. */
+    /* Presses `key`, reads the box until `want` is met or `ms` pass, and checks that it was met with the box
+       focused. */
     const expect = async (what, key, want, ms = 3000) => {
       await page.keyboard.press(key);
       let last = null;
@@ -109,10 +111,10 @@ async function run(t) {
   };
   const reached = (r, key) => !!r && Array.isArray(r.seen) && r.seen.includes(key);
   const J = 'Ctrl+j';
-  /* Gives page `f`'s turns a moment to end, so that the keys after them meet an idle page where they can. */
+  /* Waits up to ten seconds for page `f`'s turn to end, so that the next keys go to an idle page. */
   const idle = (f) => until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null).catch(() => null), 10000, 100);
 
-  /* Every key of a conversation's page `f` on agent `name`'s page. */
+  /* Presses every key in turn on the conversation page `f`; `name` labels the checks. */
   const keys = async (f, name, { codex = false } = {}) => {
     const b = boxOf(f, name);
     await f.click('#input');
@@ -126,13 +128,14 @@ async function run(t) {
     await sleep(400);
     const menuBar = await page.evaluate(inMenuBar).catch(() => null);
     const still = await b.read();
-    check(menuBar === false && still.focused && still.page, `${name}: the keyboard stays in the box once Alt is let go, out of VS Code's menu bar`, { menuBar, box: still });
+    check(menuBar === false && still.focused && still.page, `${name}: the box keeps the keyboard once Alt is let go, and VS Code's menu bar does not take it`, { menuBar, box: still });
     if (name === 'Claude Code') {
       await shot('bnk1-claude-alt-enter', { features: ['message box send and new line keys'], part: '#workbench\\.parts\\.editor',
         expect: 'A Claude Code conversation with nothing sent. The message box holds the word "one" on its first line and an empty second line with the caret on it; nothing was sent, and no menu of the window is open.' });
     }
 
-    /* Ctrl+J: a new line on a Claude Code and an OpenCode page, nothing on a Codex page; VS Code's off a Mac only there. */
+    /* Ctrl+J: a new line on a Claude Code and an OpenCode page and nothing on a Codex page; off a Mac, only the Codex
+       page passes it on to VS Code. */
     await b.set('one');
     const panelWas = await panelShown();
     if (codex) {
@@ -141,12 +144,12 @@ async function run(t) {
       const r = await b.read();
       check(r.value === 'one', `${name}: Ctrl+J puts nothing in the box, as Codex's composer has no Ctrl+J`, r);
       check(reached(r, J), `${name}: and goes on to VS Code`, r.seen);
-      /* VS Code's Toggle Panel, off a Mac: the panel goes back as it was and the box takes the keyboard again. */
+      /* VS Code's Toggle Panel, off a Mac: the step puts the panel back as it was and the keyboard back in the box. */
       if ((await panelShown()) !== panelWas) await call(`return vscode.commands.executeCommand(${panelWas ? '"workbench.action.togglePanel"' : '"workbench.action.closePanel"'});`).catch(() => {});
       await f.click('#input');
     } else {
       const r = await b.expect('Ctrl+J starts a new line', KEYS.ctrlJ, (x) => x.value === 'one\n');
-      check(KEYS.mac ? reached(r, J) : !reached(r, J), KEYS.mac ? `${name}: and goes on to VS Code on a Mac, which binds nothing to it there` : `${name}: and goes no further, so that VS Code does not toggle its panel`, r && r.seen);
+      check(KEYS.mac ? reached(r, J) : !reached(r, J), KEYS.mac ? `${name}: and reaches VS Code on a Mac, where nothing is bound to it` : `${name}: and goes no further, so that VS Code does not toggle its panel`, r && r.seen);
       await sleep(400);
       check((await panelShown()) === panelWas, `${name}: VS Code's panel stays as it was`, { was: panelWas });
     }
@@ -159,7 +162,7 @@ async function run(t) {
     await b.expect('Ctrl+Enter sends too', KEYS.send, (r) => r.value === '', 5000);
     await idle(f);
 
-    /* With the @ list open, on a Claude Code and an OpenCode page. */
+    /* With the @ list open (Claude Code and OpenCode pages only). */
     if (!codex) {
       const list = async () => {
         await b.set('');
@@ -168,9 +171,9 @@ async function run(t) {
         const got = await until(async () => { last = await b.read(); return last.menu === 'at' && last.rows > 0 ? last : null; }, 8000, 50);
         return check(!!got, `${name}: "@READ" typed opens the list of files with a row in it`, last);
       };
-      /* Esc only while the list is still open: on an empty list it would go on to what the page does with Esc. */
+      /* Esc only while the list is still open: with no list open, Esc would reach the page's own Esc action. */
       const away = async () => { if ((await b.read()).menu) await page.keyboard.press('Escape'); };
-      if (await list()) await b.expect('with the list open, Ctrl+Enter takes its row and sends nothing', KEYS.send, (r) => /README\.md/.test(r.value || '') && !r.menu);
+      if (await list()) await b.expect('with the list open, Ctrl+Enter picks the list\'s row and sends nothing', KEYS.send, (r) => /README\.md/.test(r.value || '') && !r.menu);
       await away();
       if (await list()) await b.expect('with the list open, Alt+Enter starts a new line', KEYS.altEnter, (r) => r.value === '@READ\n');
       await away();
@@ -185,7 +188,7 @@ async function run(t) {
     await b.expect('with useCtrlEnterToSend on, Enter starts a new line', 'Enter', (r) => r.value === 'one\n');
     await b.set('one');
     await b.expect('and Alt+Enter too', KEYS.altEnter, (r) => r.value === 'one\n');
-    await b.set('sent with Ctrl+Enter, the setting on');
+    await b.set('sent with Ctrl+Enter while the setting is on');
     await b.expect('and Ctrl+Enter sends', KEYS.send, (r) => r.value === '', 5000);
     await idle(f);
     await setting('agentTower.chat.useCtrlEnterToSend', was['agentTower.chat.useCtrlEnterToSend']);
@@ -228,7 +231,7 @@ async function run(t) {
       await setting('agentTower.chat.codex.channels', was['agentTower.chat.codex.channels']).catch(() => {});
     }
 
-    /* The OpenCode page, and with its tab in front, the side bar's home page. */
+    /* The OpenCode page, then the side bar's home page with the OpenCode tab in front. */
     const oc = await opencode.open(t);
     if (oc) {
       try {
@@ -257,11 +260,11 @@ async function run(t) {
     await b.expect('Select All selects every word of the box', KEYS.selectAll, (r) => r.start === 0 && r.end === 'alpha beta'.length);
     await b.set('');
     await page.keyboard.type('one two', { delay: 10 });
-    await b.expect('Undo takes back the words typed, though a chat tab is in front', KEYS.undo, (r) => r.value === '');
+    await b.expect('Undo takes back the words typed, even with a chat tab in front', KEYS.undo, (r) => r.value === '');
     await b.set('one');
     await b.expect('Shift+Enter starts a new line', KEYS.shiftEnter, (r) => r.value === 'one\n');
     await b.set('one');
-    const alt = await b.expect('Alt+Enter starts a new line and starts no conversation', KEYS.altEnter, (r) => r.value === 'one\n');
+    const alt = await b.expect('Alt+Enter starts a new line without starting a conversation', KEYS.altEnter, (r) => r.value === 'one\n');
     check(reached(alt, 'Alt+Enter'), 'home: and Alt+Enter goes on to VS Code', alt && alt.seen);
     await b.set('one');
     const j = await b.expect('Ctrl+J starts a new line', KEYS.ctrlJ, (r) => r.value === 'one\n');
@@ -272,7 +275,7 @@ async function run(t) {
     await b.expect('with useCtrlEnterToSend on, Enter starts a new line', 'Enter', (r) => r.value === 'one\n');
     await setting('agentTower.chat.useCtrlEnterToSend', was['agentTower.chat.useCtrlEnterToSend']);
     await sleep(800);
-    /* Last, as it takes the home page away: Enter starts a conversation in the view with the words. */
+    /* Last, since it replaces the home page: Enter starts a conversation in the view with the words typed. */
     await b.set('Reply with only the word home.');
     await page.keyboard.press('Enter');
     const started = await until(async () => ((await ext('return api.test.sidebar();').catch(() => null)) || {}).current || null, 20000);

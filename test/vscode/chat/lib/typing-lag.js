@@ -7,14 +7,14 @@
  * How long a key typed into a chat page's message box takes to show, for test/vscode/chat/run.js. For each key the
  * page itself notes (startLag()): when the key went down, when its `input` event came, when the page's listeners were
  * done with it, the next animation frame, and the end of that frame's work (a message posted from the frame's callback,
- * which runs once the frame's style, layout and paint are done). From those come, per case, the median, the 95th
- * percentile and the longest of: input to the next frame (`frame`), and key down to the end of that frame (`drawn`),
- * with its parts: the key's own listeners, the input listeners, the wait for the frame, and the frame's work, split
- * into its style and layout (forced at the start of the frame's callback, where the frame would do them next) and the
- * rest (paint and the frame's other callbacks). Chrome's own event timing (keys of 16 ms or more, from the key's
- * hardware time to the frame it was presented in) and its long animation frames (50 ms or more, with the scripts that
- * ran in them) are kept beside them, and how many messages the host posted the page meanwhile; what those cost the
- * page is in the profile, since the page takes them up after their event.
+ * whose handler runs once the frame's style, layout and paint are done). For each case these give the median, the 95th
+ * percentile and the longest of two spans: input to the next frame (`frame`), and key down to the end of that frame
+ * (`drawn`), with `drawn`'s parts: the key's own listeners, the input listeners, the wait for the frame, and the
+ * frame's work, split into its style and layout (forced at the start of the frame's callback, where the frame would do
+ * them next) and the rest (paint and the frame's other callbacks). Chrome's own event timing (keys of 16 ms or more,
+ * from the key's hardware time to the frame it was presented in) and its long animation frames (50 ms or more, with the
+ * scripts that ran in them) are recorded alongside, as is how many messages the host posted to the page meanwhile; what
+ * those cost the page shows in the profiling pass described below, since the page takes them up after their event.
  *
  * The cases, each typing TYPED (120 keys, DELAY ms apart):
  *   short   into an empty box
@@ -24,23 +24,27 @@
  *           the page's own channel (api.test.postTo, chat-panel.js post()), as Agent Tower's core does while other
  *           conversations run
  * Each case is typed a second time with Chrome's sampling profiler on the page (CDP Profiler, every 100 us), whose
- * samples give the functions that took the page's time, by their own time and with what they called; the timings come
- * from the first pass alone.
+ * samples show which functions took the page's time, by their self time and with their callees; the timings come from
+ * the first pass alone.
  *
  * Step typing-lag: Agent Tower's Codex page (the stand-in app-server, after a first turn), Claude Code page (the
  * stand-in claude program) and OpenCode page (the fake backend), each a new conversation in a tab given the view of a
- * long conversation, LOG_ROWS rows of lib/big-history-events.js, through the host's channel as the host gives one
- * ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and that
- * the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn, its
- * 95th percentile, and how much slower a long draft and the host's posts may make the median than a short draft's.
- * After the cases each page notes what making room under its log costs three ways (relayoutCosts()), as the box
- * growing by a line does.
+ * long conversation, LOG_ROWS rows of lib/big-history-events.js, sent through the host's channel the way the host sends
+ * one ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and
+ * that the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn,
+ * its 95th percentile, and how far a long draft and the host's posts may slow the median compared with a short draft's.
+ * Then the box grows by a line and back (the grow case, growCase()): GROW times Shift+Enter, which puts a new line in
+ * the box and so makes the bottom bar a line higher, and Backspace, which takes it out, GROW_GAP ms apart, each key
+ * timed as above; its figures are those of the keys after which the bar's height changed. The case is typed a second
+ * time under a trace of the browser (devtools.timeline), which gives the page's Layout and style (UpdateLayoutTree)
+ * events, from the renderer that spent the most time laying out. After the cases each page measures several ways of
+ * making room under its log (relayoutCosts()), as the box growing by a line does.
  *
  * Step typing-lag-official: Claude Code's own panel and Agent Tower's Claude Code page, on the stand-in claude
- * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of its
- * states OFFICIAL_STATES (history: a conversation of a few turns; long: the corpus's long one), the short and long
- * cases on both and the push case on Agent Tower's page (the panel has no host posts of that kind to stand in for). It
- * judges nothing but that the keys went in; the numbers are for the comparison.
+ * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of the
+ * step's states OFFICIAL_STATES (history: a conversation of a few turns; long: the corpus's long one), the short and
+ * long cases on both and the push case on Agent Tower's page (the panel has no host posts of that kind to stand in
+ * for). It judges nothing but that the keys went in; the numbers are for the comparison.
  *
  * Everything goes to <out>/typing-lag/<step>.json, and each page's profiles to <out>/typing-lag/<page>-<case>.cpuprofile.gz
  * (open in Chrome DevTools' Performance panel after gunzip).
@@ -64,7 +68,7 @@ const CHANNEL = 'Typing lag stand-in';
 /* The prefix that makes the Codex stand-in play a message's turn one line at a time (cx-composer-steady.js handle()). */
 const WORD = 'Hold steady';
 
-/* The words typed in each case: letters and spaces only, so that no menu of the box opens. */
+/* The words typed in each case: letters and spaces only, so that typing opens none of the box's menus. */
 const TYPED = (() => {
   const words = 'the quick brown fox jumps over the lazy dog and then runs back home ';
   let s = '';
@@ -77,23 +81,28 @@ const LISTED = 600;
 const LIST_EVERY = 250;
 const PLAN_EVERY = 500;
 const CASES = ['short', 'long', 'push'];
-/* The rows of the long conversation step typing-lag gives each page (lib/big-history-events.js), about as many as a
-   Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
+/* The grow case (growCase()): what is typed first, how many times the box grows by a line and back, and how far apart
+   the keys are, enough for a long log's relayout to end before the next. */
+const GROW_WORD = 'grow';
+const GROW = 12;
+const GROW_GAP = 400;
+/* How many rows (lib/big-history-events.js) the long conversation has that step typing-lag gives each page: about as
+   many as a Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
 const LOG_ROWS = 600;
 const OFFICIAL_STATES = ['history', 'long'];
 
 /*
  * The ceilings of step typing-lag, in milliseconds of key down to the end of the frame that draws it, and of the input
- * listeners alone. Far above what the pages measured on a Linux test machine (8 cores, software rendering) with a log
- * of 600 rows: a median of 4 to 6 ms key down to drawn and under 20 ms at the 95th percentile, the input listeners 0.1 ms
- * or less; so that a slow or busy machine does not trip them, while a page whose listeners do the page-wide work again
- * that each key once had them do (3.5 to 4.5 ms a key there) does.
+ * listeners alone. They are set far above what the pages measured on a Linux test machine (8 cores, software
+ * rendering) with a log of 600 rows: a median of 4 to 6 ms key down to drawn and under 20 ms at the 95th percentile,
+ * the input listeners 0.1 ms or less. A slow or busy machine stays under them, while a page whose listeners do
+ * page-wide work on every key (3.5 to 4.5 ms a key on that machine) goes over.
  */
 const LIMITS = Object.freeze({
   shortMedian: 40,
   shortP95: 100,
-  /* The page's own listeners of a key's input event, the median: what a key costs the page's scripts, whatever the
-     machine's frames take. */
+  /* The median time the page's own listeners spend on a key's input event: what a key costs the page's scripts,
+     whatever the machine's frames take. */
   inputMedian: 2,
   /* A long draft's median may be this many times a short draft's, or this much more, whichever is larger. */
   longTimes: 3,
@@ -116,7 +125,7 @@ function startLag() {
   const onDown = (e) => { if (e.isTrusted) down = { key: e.key, ts: e.timeStamp, kd: now() }; };
   const onInput = (e) => {
     if (!e.isTrusted) return;
-    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, laid: null, done: null };
+    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, laid: null, done: null, bar: null, box: null };
     down = null;
     rec.keys.push(k);
     requestAnimationFrame(() => {
@@ -124,7 +133,15 @@ function startLag() {
       void document.body.offsetHeight;
       k.laid = now();
       const ch = new MessageChannel();
-      ch.port1.onmessage = () => { k.done = now(); ch.port1.close(); };
+      ch.port1.onmessage = () => {
+        k.done = now();
+        ch.port1.close();
+        /* The bottom bar's and the box's heights once the frame is drawn, when the page's layout is clean. */
+        const bar = document.getElementById('bottom');
+        const box = document.querySelector('[data-typing-box]');
+        k.bar = bar ? bar.offsetHeight : null;
+        k.box = box ? box.offsetHeight : null;
+      };
       ch.port2.postMessage(0);
     });
   };
@@ -174,7 +191,7 @@ function startLag() {
   return true;
 }
 
-/* In a page: what startLag() noted, and stops it. */
+/* In a page: stops startLag() and returns what it noted. */
 function stopLag() {
   const rec = window.__typingLag;
   if (!rec) return null;
@@ -205,19 +222,26 @@ function boxState() {
 }
 
 /*
- * In a page: what it costs to lay the page out again after each of three changes that make room under a long log's last
- * row, as the message box growing by a line does (chat.js floatH()): the log's own padding-bottom 1px more; the height
- * of a box after its last row (a ::after of the log) through a custom property that is not inherited; and the same
- * through one that is. Each is made and taken back `n` times, the layout forced after each; { padding, after, inherited }
- * in milliseconds, the median of each. Nothing of it is left on the page.
+ * In a page: what it costs to lay the page out again after each of several changes that make room under a long log's
+ * last row, as the message box growing by a line does (chat.js floatH()). Each is applied and removed `n` times, with
+ * the layout forced after each; the median of each, in milliseconds:
+ *   padding     the log's own padding-bottom 1px more
+ *   after       the height of a box after its last row (the log's ::after) through a custom property that is not
+ *               inherited, which the box takes from the log by an explicit inherit
+ *   inherited   the same through a custom property that is inherited, so that every row's style has it
+ *   block       `after` with the log laid out as a block, not a column flex container
+ *   hidden      `padding` with the log's rows content-visibility: auto, so that those out of sight are not laid out
+ * With `rows`, the number of the log's children, and `elements`, of its elements. Nothing of it is left on the page.
  */
 function relayoutCosts(n) {
   const log = document.getElementById('log');
   if (!log) return null;
   const style = document.createElement('style');
   style.textContent = '@property --typing-lag-room { syntax: "<length>"; inherits: false; initial-value: 0px; }'
-    + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; height: var(--typing-lag-room); }'
-    + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }';
+    + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; --typing-lag-room: inherit; height: var(--typing-lag-room); }'
+    + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }'
+    + ' #log.typing-lag-block { display: block; }'
+    + ' #log.typing-lag-hidden > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }';
   document.head.appendChild(style);
   const median = (v) => { const s = v.slice().sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 100) / 100; };
   const time = (change) => {
@@ -234,19 +258,27 @@ function relayoutCosts(n) {
   };
   const pad = log.style.paddingBottom;
   const base = parseFloat(getComputedStyle(log).paddingBottom) || 0;
-  const padding = time((up) => { log.style.paddingBottom = `${base + (up ? 1 : 0)}px`; });
+  const padBy = (up) => { log.style.paddingBottom = `${base + (up ? 1 : 0)}px`; };
+  const roomBy = (up) => { log.style.setProperty('--typing-lag-room', `${up ? 21 : 20}px`); };
+  const padding = time(padBy);
   log.style.paddingBottom = pad;
   log.classList.add('typing-lag-after');
-  const after = time((up) => { log.style.setProperty('--typing-lag-room', `${up ? 21 : 20}px`); });
-  log.classList.remove('typing-lag-after');
+  const after = time(roomBy);
+  log.classList.add('typing-lag-block');
+  const block = time(roomBy);
+  log.classList.remove('typing-lag-block', 'typing-lag-after');
   log.style.removeProperty('--typing-lag-room');
   log.classList.add('typing-lag-inherited');
   const inherited = time((up) => { log.style.setProperty('--typing-lag-open', `${up ? 21 : 20}px`); });
   log.classList.remove('typing-lag-inherited');
   log.style.removeProperty('--typing-lag-open');
+  log.classList.add('typing-lag-hidden');
+  const hidden = time(padBy);
+  log.style.paddingBottom = pad;
+  log.classList.remove('typing-lag-hidden');
   style.remove();
   void log.scrollHeight;
-  return { padding, after, inherited, rows: log.children.length, elements: log.getElementsByTagName('*').length };
+  return { padding, after, inherited, block, hidden, rows: log.children.length, elements: log.getElementsByTagName('*').length };
 }
 
 /* ---------- reading the numbers ---------- */
@@ -293,8 +325,8 @@ function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
   };
 }
 
-/* The functions a CPU profile (CDP Profiler.Profile) spent its samples in: busy and idle milliseconds, and the
-   `n` functions with the most time of their own (`self`) and with what they called (`total`), each as "name file:line". */
+/* The functions a CPU profile (CDP Profiler.Profile) spent its samples in: busy and idle milliseconds, and the `n`
+   functions with the most self time (`self`) and their time including callees (`total`), each as "name file:line". */
 function topOf(profile, n = 25) {
   if (!profile || !Array.isArray(profile.nodes)) return null;
   const nodes = new Map(profile.nodes.map((x) => [x.id, x]));
@@ -329,8 +361,53 @@ function topOf(profile, n = 25) {
   return { busy: Math.round(busy * 10) / 10, idle: Math.round(idle * 10) / 10, self: list(self), total: list(total) };
 }
 
-/* What of LIMITS a page's three cases (`r`: { short, long, push }, each summarize()'s) break: a list of sentences, empty
-   when none. */
+/* Of the keys startLag() noted (`keys`), those after which the bottom bar's height (or, on a page without one, the
+   box's) was not what it was after the key before, the first key compared with `start`, the height before them. */
+function grownKeys(keys, start = null) {
+  const out = [];
+  let was = start;
+  for (const k of keys || []) {
+    const h = k.bar !== null && k.bar !== undefined ? k.bar : k.box;
+    if (h !== null && h !== undefined && was !== null && was !== undefined && h !== was) out.push(k);
+    if (h !== null && h !== undefined) was = h;
+  }
+  return out;
+}
+
+/* The page's layout and style recalculation from a trace's events (`events`, Chrome's trace event format): the Layout
+   and UpdateLayoutTree events of the renderer (pid) that spent the most time in Layout, as { pid, layout, style }, each
+   stats() of the events' durations in milliseconds with their `total`; null when the trace has no Layout events. Both
+   complete events (ph X, with dur) and begin and end pairs (ph B and E, on one thread) are read. */
+function traceLayouts(events) {
+  const NAMES = new Set(['Layout', 'UpdateLayoutTree']);
+  const by = new Map();
+  const open = new Map();
+  const put = (pid, name, us) => {
+    if (!by.has(pid)) by.set(pid, { Layout: [], UpdateLayoutTree: [] });
+    by.get(pid)[name].push(us / 1000);
+  };
+  for (const e of events || []) {
+    if (!e || !NAMES.has(e.name)) continue;
+    if (e.ph === 'X' && typeof e.dur === 'number') put(e.pid, e.name, e.dur);
+    else if (e.ph === 'B') {
+      const k = `${e.pid}/${e.tid}/${e.name}`;
+      if (!open.has(k)) open.set(k, []);
+      open.get(k).push(e.ts);
+    } else if (e.ph === 'E') {
+      const st = open.get(`${e.pid}/${e.tid}/${e.name}`);
+      if (st && st.length) put(e.pid, e.name, e.ts - st.pop());
+    }
+  }
+  const sum = (v) => Math.round(v.reduce((a, b) => a + b, 0) * 10) / 10;
+  let best = null;
+  for (const [pid, x] of by) if (!best || sum(x.Layout) > sum(by.get(best).Layout)) best = pid;
+  if (best === null || !by.get(best).Layout.length) return null;
+  const x = by.get(best);
+  return { pid: best, layout: { ...stats(x.Layout), total: sum(x.Layout) }, style: { ...stats(x.UpdateLayoutTree), total: sum(x.UpdateLayoutTree) } };
+}
+
+/* Which of LIMITS a page's three cases break, as a list of sentences, empty when none; `r` is { short, long, push },
+   each summarize()'s figures. */
 function overLimits(r, limits = LIMITS) {
   const out = [];
   const s = r.short && r.short.drawn;
@@ -383,7 +460,8 @@ async function profilerOf(page, f) {
 /* The keys that select all of a box's text and remove it. */
 const ALL = process.platform === 'darwin' ? 'Meta+a' : 'Control+a';
 
-/* Empties the box of page `f` and gives it the keyboard; resolves to whether it is empty and has it. */
+/* Empties the box of page `f` and gives it the keyboard; resolves to whether the box is then empty and has the
+   keyboard. */
 async function clearBox(t, f) {
   const { page, sleep, until } = t;
   await f.click('[data-typing-box]', { timeout: 10000 }).catch(() => {});
@@ -393,8 +471,8 @@ async function clearBox(t, f) {
   return !!(await until(async () => { const b = await f.evaluate(boxState).catch(() => null); return b && !b.text.trim() && b.focused ? true : null; }, 5000, 100));
 }
 
-/* Host posts for the push case: the extension host posts page `id` a list of LISTED conversations every LIST_EVERY ms and
-   a plan summary every PLAN_EVERY ms until stopPush(). */
+/* For the push case, the extension host posts page `id` a list of LISTED conversations every LIST_EVERY ms and a plan
+   summary every PLAN_EVERY ms until stopPush(). */
 function startPush(t, id) {
   return t.call(`${CHAT}
     const old = globalThis.__typingLagPush;
@@ -430,8 +508,8 @@ function stopPush(t) {
 }
 
 /* Types case `name` into the box of page `f` (marked by markBox()) once, and resolves to summarize()'s figures; with
-   `prof`, a profiler of the page that runs while it types, the profile too (`profile`). `id`: the page's conversation,
-   for the host's posts of the push case. */
+   `prof`, a profiler that runs on the page while it types, the figures also hold the profile (`profile`). `id` is the
+   page's conversation, which the host posts to in the push case. */
 async function typeCase(t, f, name, { id = '', prof = null } = {}) {
   const { page, sleep } = t;
   const ready = await clearBox(t, f);
@@ -458,9 +536,55 @@ async function typeCase(t, f, name, { id = '', prof = null } = {}) {
   return { ...figures, ready, ...(pushed ? { pushed } : {}), ...(profile ? { profile } : {}) };
 }
 
-/* Each of `cases` on page `f` of `who`, timed and then profiled: { <case>: figures, with `top`, the profile's
-   topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
-async function cases(t, f, who, list, { id = '', dir }) {
+/* A trace of the browser for the grow case: { start(), stop() -> events }, or null where the browser has none. */
+function tracerOf(page) {
+  const browser = page.context().browser();
+  if (!browser || typeof browser.startTracing !== 'function') return null;
+  return {
+    start: () => browser.startTracing(undefined, { categories: ['devtools.timeline'] }),
+    stop: async () => {
+      const buf = await browser.stopTracing();
+      const data = JSON.parse(buf.toString('utf8'));
+      return Array.isArray(data) ? data : (data.traceEvents || []);
+    },
+  };
+}
+
+/* The grow case on page `f` (its box marked by markBox()) once: GROW times Shift+Enter and Backspace in the box after
+   GROW_WORD, GROW_GAP ms apart. Resolves to summarize()'s figures of the keys after which the bar's height changed
+   (grownKeys()), with `keys` all the keys, `grew` those, `heights` the bar's heights seen, and `text`, whether the box
+   held GROW_WORD alone after it; with `tracer` (tracerOf()), also `trace`, traceLayouts() of a trace taken meanwhile. */
+async function growCase(t, f, { tracer = null } = {}) {
+  const { page, sleep } = t;
+  const ready = await clearBox(t, f);
+  await page.keyboard.type(GROW_WORD, { delay: DELAY });
+  await sleep(600);
+  const start = await f.evaluate(() => { const b = document.getElementById('bottom'); const x = document.querySelector('[data-typing-box]'); return b ? b.offsetHeight : x ? x.offsetHeight : null; }).catch(() => null);
+  await f.evaluate(startLag);
+  let traced = null;
+  if (tracer) traced = await tracer.start().then(() => true, (e) => String(e && e.message || e));
+  for (let i = 0; i < GROW; i++) {
+    await page.keyboard.press('Shift+Enter');
+    await sleep(GROW_GAP);
+    await page.keyboard.press('Backspace');
+    await sleep(GROW_GAP);
+  }
+  await sleep(600);
+  let trace = null;
+  if (traced === true) trace = await tracer.stop().then((ev) => traceLayouts(ev) || { why: 'no Layout events' }, (e) => ({ why: String(e && e.message || e) }));
+  else if (traced) trace = { why: traced };
+  const rec = await f.evaluate(stopLag).catch(() => null);
+  const box = await f.evaluate(boxState).catch(() => null);
+  const all = (rec && rec.keys) || [];
+  const grown = grownKeys(all, start);
+  const figures = summarize({ ...rec, keys: grown }, { text: box ? box.text : '', typed: GROW_WORD });
+  const heights = [...new Set(all.map((k) => (k.bar !== null && k.bar !== undefined ? k.bar : k.box)).filter((h) => h !== null && h !== undefined))].sort((a, b) => a - b);
+  return { ...figures, keys: all.length, grew: grown.length, start, heights, text: !!box && box.text.trim() === GROW_WORD, ready, ...(trace ? { trace } : {}) };
+}
+
+/* Times and then profiles each case in `list` on page `f` of `who`; resolves to { <case>: figures, with `top`, the
+   profile's topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
+async function cases(t, f, who, list, { id = '', dir, grow = false }) {
   const out = {};
   const box = await f.evaluate(markBox).catch(() => null);
   if (!t.check(!!box, `${who}: the page has a message box to type into`)) return out;
@@ -480,12 +604,24 @@ async function cases(t, f, who, list, { id = '', dir }) {
     console.log(`  note  typing-lag: ${line(who, name, r)}`);
     if (r.top) console.log(`  note  typing-lag: ${who} ${name}: profile ${r.top.busy} ms busy over ${r.profiledKeys} keys; most own time: ${r.top.self.slice(0, 6).map((x) => `${x.fn} ${x.ms}`).join('; ')}`);
   }
+  if (grow) {
+    const g = await growCase(t, f);
+    const tracer = tracerOf(t.page);
+    const traced = tracer ? await growCase(t, f, { tracer }) : null;
+    if (traced && traced.trace) g.trace = traced.trace;
+    out.grow = g;
+    const d = g.drawn, p = g.parts;
+    console.log(`  note  typing-lag: ${who} grow: ${g.grew} of ${g.keys} keys changed the bar's height (${g.heights.join(', ')} px); those keys drawn median ${d.median} p95 ${d.p95} max ${d.max} ms; parts (median) input ${p.input.median}, wait ${p.wait.median}, style and layout at the frame ${p.layout.median}, the rest ${p.rest.median}`);
+    const tr = g.trace;
+    if (tr && tr.layout) console.log(`  note  typing-lag: ${who} grow, traced: Layout ${tr.layout.n} events, median ${tr.layout.median} p95 ${tr.layout.p95} max ${tr.layout.max} ms, ${tr.layout.total} ms in all; UpdateLayoutTree median ${tr.style.median} max ${tr.style.max} ms, ${tr.style.total} ms in all`);
+    else if (tr) console.log(`  note  typing-lag: ${who} grow: no trace (${tr.why})`);
+  }
   await clearBox(t, f);
   /* What making room under the log costs on this page (relayoutCosts()). */
   const lay = await f.evaluate(relayoutCosts, 10).catch(() => null);
   if (lay) {
     out.relayout = lay;
-    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms`);
+    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms`);
   }
   return out;
 }
@@ -539,18 +675,19 @@ async function open(t, agent) {
   await SB.startedAfter(until, ctl, before);
   fs.appendFileSync(ctl, 'end\n');
   f = await until(async () => { const x = await find(); return x && (await x.evaluate(() => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes('Hold steady, first')).catch(() => false)) ? x : null; }, 30000);
-  if (!check(!!f, 'typing-lag: a first Codex turn runs and ends')) { await close(); return null; }
+  if (!check(!!f, 'typing-lag: the first Codex turn runs to its end')) { await close(); return null; }
   return { f, id: await idOf(f), close };
 }
 
 /* Gives page `o` of `agent` a long conversation's rows, LOG_ROWS of them (lib/big-history-events.js), as the host gives a
-   page the view of a long one ('reset'), and waits until they are in its log: whether they came. */
+   page the view of a long one ('reset'), and waits until they are in its log; resolves to whether they came. */
 async function longLog(t, o, agent) {
   const engine = { Codex: 'codex', 'Claude Code': 'claude', OpenCode: 'opencode' }[agent];
   const events = history(engine, { rows: LOG_ROWS });
   const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
   const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
-  /* The log's rows, which put a turn's calls together, once more than a hundred and the same three reads running. */
+  /* Waits until the log, which groups a turn's calls together, has more than a hundred rows and three reads in a row
+     give the same count. */
   let last = -1, same = 0;
   const rows = await t.until(async () => {
     const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0);
@@ -558,7 +695,7 @@ async function longLog(t, o, agent) {
     last = n;
     return n > 100 && same >= 2 ? n : null;
   }, 30000, 300);
-  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws a long conversation of ${view.items.length} items the host gives it`, { sent, rows: rows || last });
+  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws the ${view.items.length}-item long conversation the host sends it`, { sent, rows: rows || last });
   if (rows) console.log(`  note  typing-lag: ${agent}: ${view.items.length} items drawn as ${rows} rows of the log`);
   await t.sleep(1500);
   return sent === true && !!rows;
@@ -585,10 +722,12 @@ async function runOwn(t) {
     if (!o) continue;
     try {
       if (!(await longLog(t, o, agent))) continue;
-      const r = await cases(t, o.f, agent, CASES, { id: o.id, dir });
+      const r = await cases(t, o.f, agent, CASES, { id: o.id, dir, grow: true });
       all.pages[agent] = lean(r);
+      check(!!r.grow && r.grow.grew === 2 * GROW && r.grow.text, `typing-lag, ${agent}: each Shift+Enter makes the bottom bar higher and each Backspace takes it back, and the box holds "${GROW_WORD}" after`,
+        r.grow && { keys: r.grow.keys, grew: r.grow.grew, heights: r.grow.heights, text: r.grow.text });
       const landed = CASES.filter((c) => r[c] && r[c].keys >= TYPED.length && r[c].landed);
-      check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box and the box holds the words`,
+      check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box, which ends up holding the words`,
         CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
       const over = overLimits(r);
       check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower)`, over);
@@ -610,7 +749,7 @@ async function runOwn(t) {
   keep(out, 'typing-lag', all);
 }
 
-/* Step typing-lag-official, on lib/cc-compare.js's preparation. t: { page, call, check, shot, out, prepared } */
+/* Step typing-lag-official, run on what lib/cc-compare.js prepared. t: { page, call, check, shot, out, prepared } */
 async function runOfficial(t) {
   const cc = require('./cc-compare');
   const I = cc.internals;
@@ -640,12 +779,12 @@ async function runOfficial(t) {
         const r = await cases(tt, o.frame, who, side === 'tower' ? CASES : ['short', 'long'], { id, dir });
         all.states[state][side] = { width, ...lean(r) };
         const names = Object.keys(r).filter((c) => CASES.includes(c));
-        /* Claude Code's panel, opened on the long conversation, now and then leaves the first key typed into its emptied
-           box out of it (the input event comes, the letter does not stay), on Linux and on macOS: the rest of the keys
-           are what is timed. */
+        /* On Linux and macOS, Claude Code's panel, opened on the long conversation, sometimes drops the first key typed
+           into its emptied box (the input event comes but the letter does not stay), so only the rest of the keys are
+           timed. */
         const rest = (c) => side === 'official' && !r[c].landed && `${r[c].head || ''}`.startsWith(TYPED.slice(1, 40));
         for (const c of names.filter(rest)) console.log(`  note  typing-lag-official: ${who} ${c}: the box holds the words but their first letter, ${r[c].length} characters`);
-        check(names.length && names.every((c) => r[c].keys >= TYPED.length && (r[c].landed || rest(c))), `typing-lag-official, ${who}: in each case every key typed reaches the box and the box holds the words${side === 'official' ? ' (on Claude Code\'s panel, but for the first key where the panel leaves it out)' : ''}`,
+        check(names.length && names.every((c) => r[c].keys >= TYPED.length && (r[c].landed || rest(c))), `typing-lag-official, ${who}: in each case every key typed reaches the box, which ends up holding the words${side === 'official' ? ' (on Claude Code\'s panel, every key but a first one the panel drops)' : ''}`,
           names.map((c) => ({ case: c, keys: r[c].keys, landed: r[c].landed, head: r[c].head })));
         await stopPush(tt);
       }
@@ -657,10 +796,10 @@ async function runOfficial(t) {
   }
   keep(out, 'typing-lag-official', all);
   await t.shot('typing-lag-official-last', { features: ['typing-lag'], part: EDITOR,
-    expect: 'The editor area after the last page closed: no editor open, the window otherwise as the step found it.' });
+    expect: 'The editor area after the last page closed: no editor open, and the rest of the window as the step found it.' });
 }
 
 /* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */
 const run = (t) => (t && t.official ? runOfficial(t) : runOwn(t));
 
-module.exports = { run, stats, summarize, topOf, overLimits, LIMITS, TYPED, LONG, CASES };
+module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, LIMITS, TYPED, LONG, CASES, GROW };

@@ -124,7 +124,7 @@ test('a suggestion that comes after one was answered shows its own card, as on C
   const card = nudgeCard(dock);
   assert.deepEqual([!!card && byText(card, 'Want fewer approval prompts?') != null, form.hidden], [true, true], 'the next suggestion takes the message box\'s place again');
   byText(card, 'Keep manual approvals').click();
-  assert.deepEqual([posted.filter((m) => m.type === 'codexNudgeOff').length, nudgeCard(dock), form.hidden], [1, null, false], 'Keep manual approvals on the new card answers it');
+  assert.deepEqual([posted.filter((m) => m.type === 'codexNudgeOff').length, nudgeCard(dock), form.hidden], [1, null, false], 'clicking Keep manual approvals on the new card answers it');
 });
 
 test('a suggestion the engine withdraws loses its card and the message box comes back, with no answer sent to the host', () => {

@@ -3080,11 +3080,13 @@ ${files.scripts}
       case 'editMessage':
         this.editMessage(String(msg.itemId || ''), typeof msg.text === 'string' ? msg.text.slice(0, 200000) : '');
         break;
-      /* Another conversation of this window's, as the line a forked conversation starts with links it. */
+      /* Another conversation of this window's, as the line a forked conversation starts with links it, or the review a
+         detached /review started; it was started in this conversation's folder, which no list may have for it yet. */
       case 'openSibling': {
         const sessionId = String(msg.sessionId || '').slice(0, 200);
         if (!sessionId || !this.links) break;
-        Promise.resolve().then(() => this.links.open(ownId.current(), sessionId)).catch((err) => this.showError(err));
+        const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
+        Promise.resolve().then(() => this.links.open(ownId.current(), sessionId, { cwd })).catch((err) => this.showError(err));
         break;
       }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */

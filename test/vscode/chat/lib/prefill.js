@@ -49,6 +49,18 @@ async function run(t) {
   const lastUser = async (id) => ((await listed()).find((c) => c.sessionId === id) || {}).lastUserAt || 0;
   const written = async () => (await listed()).filter((c) => c.lastUserAt > 0 && c.activity === 'stopped').sort((a, b) => b.lastUserAt - a.lastUserAt)[0];
   let pick = await written();
+  /* The conversations listed are the ones open in a window, and a step before this one may have closed every tab: with
+     none, the step opens one of its own and has it answer a message, as a conversation the steps below close and
+     open again. */
+  if (!pick && !(await listed()).some((c) => c.activity === 'stopped')) {
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const chat = await frameWith(page, '#input', 20000);
+    if (chat) {
+      await chat.fill('#input', 'Reply with only the word four.');
+      await chat.press('#input', 'Enter');
+      pick = await until(async () => (await written()) || null, real ? 120000 : 30000);
+    }
+  }
   if (!pick) {
     const blank = (await listed()).find((c) => c.activity === 'stopped');
     if (blank) await ext('return api.test.source.deliverAnswer(arg, "Reply with only the word four.", { deliveryId: "window-test-prefill" });', blank.sessionId);

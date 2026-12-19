@@ -992,10 +992,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
 
     /* The process has exited: its tasks and its prompts other than durable ones are gone. What runs outside it, its
        detached commands and workers, goes on. The background commands, monitors and subagents that were still running
-       are kept for stopped(). With `keepSession` the CronCreate prompts its session scheduled stay, not to be delivered
-       until a program runs again: a program that resumes the session takes them up again from its transcript (Claude
-       Code 2.1.351 runs a session-only recurring prompt in the program `--resume` starts, and lists a one-shot one due
-       later), and the conversation starts one at once. Its wake-up goes: the program that resumes the session does not
+       are kept for stopped(). With `keepSession` its session's CronCreate prompts stay, undelivered until a program
+       runs again: one that resumes the session reads them back from its transcript (Claude Code 2.1.351 runs a
+       session-only recurring prompt in the program `--resume` starts, and lists a one-shot one due later), and the
+       conversation starts such a program at once. Its wake-up goes: the program that resumes the session does not
        deliver it (sessionJobsIn()). */
     ended({ keepSession = false } = {}) {
       const out = [];

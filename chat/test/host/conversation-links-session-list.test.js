@@ -180,3 +180,19 @@ test("the first page to open does not read the session list's rows synchronously
   assert.ok(l.current().list.some((e) => e.sessionId === CODEX_CLOSED), 'and the page links what the list has');
   l.dispose();
 });
+
+test("a conversation no list has yet, such as a review a page has just started, goes to Agent Tower with the folder of the page it was started from", async () => {
+  const { l, state } = make({ openOwn: async (id, handOff) => { state.own2.push([id, handOff]); return false; } });
+  const own = require('../../src/host/source-id').current();
+  l.attach(core());
+  l.refresh();
+  await settle();
+  assert.equal(await l.open(own, 'review-just-made', { cwd: '/w/project' }), 'agentTower');
+  assert.deepEqual(state.core.map((t) => [t.sessionId, t.cwd]), [['review-just-made', '/w/project']]);
+  state.core.length = 0;
+  assert.equal(await l.open(own, 'ses_own1', { cwd: '/elsewhere' }), 'agentTower');
+  assert.deepEqual(state.core.map((t) => t.cwd), ['/w'], "a listed conversation keeps its own folder");
+  state.core.length = 0;
+  assert.equal(await l.open(own, 'review-just-made'), 'agentTower');
+  assert.deepEqual(state.core.map((t) => t.cwd), [''], 'without one, its folder stays unknown');
+});

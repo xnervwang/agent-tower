@@ -10,7 +10,7 @@ Click **Agent Tower - Conversations** in the activity bar to open the sidebar. L
 
 ### The badge on the icon
 
-The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. Their rows have a red dot, or a green dot if the question was asked while a turn is running. Hover over the icon to see the count in words, such as `3 conversations need you`.
+The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. These conversations have a red dot in the list, except when a conversation's [work plan](work-plan.md) has a question for you and a turn is still running. In that case, the row keeps its green dot. Hover over the icon to see the count in words, such as `3 conversations need you`.
 
 The badge includes conversations from agents you've hidden with the agent filter. [Temporary conversations](temporary-conversations.md) don't count. With `agentTower.sessions.hideBackground` on, background runs, sub-agents and empty conversations don't count either.
 
@@ -18,13 +18,13 @@ The [status bar count](notifications.md#the-status-bar-count) covers every proje
 
 ## What the list shows
 
-You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include. You also see a Claude Code, Codex or OpenCode conversation from another project while its page is open in a tab or in the sidebar in this window. Its row shows the name of the conversation's working folder as a project label after the title, and you see `Project: <name>` when you hover over the row.
+You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
 
-The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder.
+A Claude Code, Codex or OpenCode conversation from another project is listed too while its page is open in a tab or in the **Agent Tower Chat** view in this window. Its row shows the name of the conversation's working folder as a project label after the title, and you see `Project: <name>` when you hover over the row.
 
-VS Code windows on this machine that have the same project open share these records. Changes you make in one window show up in the others at once.
+The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder. VS Code windows on this machine that have the same project open share these records. Changes you make in one window show up in the others at once.
 
-[Temporary conversations](temporary-conversations.md) stay out of the list; one you closed has [a line at the top of the list](temporary-conversations.md#at-the-top-of-the-conversations-list) until it is deleted. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
+[Temporary conversations](temporary-conversations.md) stay out of the list, but one you closed has [a line at the top](temporary-conversations.md#at-the-top-of-the-conversations-list) until it is deleted. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
 
 An empty list shows `No conversations yet`.
 
@@ -67,7 +67,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
 
-Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. Setting it to `claude`, `codex` or `opencode` also selects that agent on the bar. Setting it back to `auto` keeps your selection. **New Conversation** and the other ways to start a conversation that don't name an agent use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation).
+Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar switches to that agent. Switching back to `auto` leaves the bar as it is. When you start a conversation without naming an agent, you use the agent shown on the **New** bar. This includes **New Conversation**. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
 At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour.
 
@@ -103,10 +103,10 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | --- | --- |
 | Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. A short muted-blue bar, half as tall as the others, in a blue halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
 | Agent logo | The agent the conversation runs in |
-| Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, also when it has asked such a plan question. Green ring: only background work is running. No dot: none of these |
+| Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you. Green ring: only background work is running. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Crown | It supervises other conversations (see [Supervisor panel](supervisor.md)) |
-| Badges | Up to two labels from its agent, then the name of its worktree, then the name of its project for a conversation of another project |
+| Badges | Up to two labels from its agent, followed by the worktree name. If the conversation belongs to another project, the project name comes last |
 | `· 3 processes`, in red | More than one process has it open |
 | Window or terminal icon | It is open in another VS Code window, or in a terminal or another program. The terminal icon also marks a conversation that only Agent Tower's background process still has, in a window where `agentTower.chat.runInBackground` is off, and one open in the official Claude Code or Codex panel in this window |
 | Pin, in purple | You pinned it |
@@ -187,7 +187,7 @@ Ctrl+click (Cmd+click on macOS) and Shift+click select rows instead of opening t
 | Open only in Agent Tower's background process, in a window where `agentTower.chat.runInBackground` is off | The background process lets go of it, and it opens in this window. If that process can't let go yet, because a turn runs there, the conversation waits there for your answer, or work it started runs on there in the background, the tab shows the conversation's history with the reason and opens it once the process lets go. While a turn runs there, that tab answers its requests, stops it, queues a message for after it and, for a Claude Code conversation, moves a running command to the background |
 | Not open | It opens in this window. A Claude Code or OpenCode conversation on Agent Tower's chat pages opens where `agentTower.chat.preferredLocation` says, an editor tab by default. Any other conversation opens where you had it when you last closed it here, otherwise where its agent opens conversations first |
 
-If a conversation belongs to another worktree of the same Git repository, you can open its row, pick it in **Find Conversation**, or reach it with **Next Conversation** or **Previous Conversation**. If that worktree's window is open and lists the conversation, the conversation opens there and your status bar shows `Opened in <project>`. If it doesn't open there, it opens in your current window.
+If a conversation belongs to another worktree of the same Git repository, you can open its row, pick it in [**Find Conversation by Title or ID...**](#jump-to-a-conversation-by-title-or-id), or reach it with [**Next Conversation** or **Previous Conversation**](#move-to-the-next-or-previous-conversation). If that worktree's window is open and lists the conversation, it opens there and your status bar shows `Opened in <project>`. Otherwise it opens in your current window.
 
 If the row's agent can't open it, you'll see `<Agent> cannot open conversations from this list.` When opening fails, the message is `"<title>" could not be opened: <reason>`.
 
@@ -195,9 +195,7 @@ To choose where a conversation opens, right-click its row and select **Open in T
 
 Opening an [archived conversation](archive-and-delete.md) leaves it in **Archived sessions**. In a trusted workspace, sending it a message from an Agent Tower tab or another program unarchives it and moves it to **Ungrouped**.
 
-Right-click a single row for a conversation that's open in this or another VS Code window. The menu starts with **Switch to Session**, which brings the conversation to the front in that window.
-
-**Resume Session** is the first menu item for a conversation its agent can open, provided it isn't already open in a VS Code window. The conversation may still be open in a terminal or another program. Both menu items do the same thing as clicking the row.
+Right-click a single row for a conversation that's open in this or another VS Code window. The menu starts with **Switch to Session**, which brings the conversation to the front in that window. **Resume Session** is the first menu item for a conversation its agent can open, provided it isn't already open in a VS Code window. The conversation may still be open in a terminal or another program. Both menu items do the same thing as clicking the row.
 
 ## Narrow the list
 
@@ -208,7 +206,7 @@ Point at the funnel to see `Filter by status`, or `Filter by status, <n> selecte
 | Choice | Keeps |
 | --- | --- |
 | `Active` | Conversations in `Needs input` or `Working`, conversations with a reply you haven't read, and the conversation in front |
-| `Needs input` (under `Status`) | Conversations with a red dot, and those with a plan question asked while a turn is running |
+| `Needs input` (under `Status`) | Conversations with a red dot or with both a running turn and a plan question for you |
 | `Working` (under `Status`) | Conversations with a turn or background work in progress that aren't waiting for you: a green dot or green ring |
 | `Completed` (under `Status`) | Conversations in neither of the other two statuses |
 | `Open` (under `Tabs`) | Conversations open in this window |

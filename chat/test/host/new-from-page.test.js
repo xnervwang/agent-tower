@@ -77,3 +77,16 @@ test('the Ctrl+N and Cmd+N bindings hold with a chat tab in front or where the c
   assert.ok(all.every((k) => /^isWorkspaceTrusted && /.test(k.when)));
   assert.ok(pkg.contributes.menus.commandPalette.some((m) => m.command === 'agentTower.chat.newConversationFromPage' && m.when === 'false'));
 });
+
+/* VS Code ranks an extension's key binding by its place in that extension's own list, the later the higher
+   (KeybindingWeight.ExternalExtension plus the place), and of two bindings of a key whose conditions hold it takes the
+   higher. Claude Code's own extension binds Ctrl+Shift+Esc (Cmd+Shift+Esc, Shift+Alt+Y) 7th and 8th in its list
+   (2.1.353), on no condition but its terminal setting: a place up to 8 here leaves the key to it in an Agent Tower chat
+   tab too, where it opens a Claude Code tab instead of a conversation of Agent Tower's. */
+const OFFICIAL_NEW_TAB_LAST = 8;
+test('the Ctrl+Shift+Esc bindings come after Claude Code\'s own, so that beside its extension the key in a chat tab, or after Agent Tower\'s chat was used last, is Agent Tower\'s', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+  const at = pkg.contributes.keybindings.map((k, i) => (k.key === 'cmd+shift+escape' ? i + 1 : 0)).filter(Boolean);
+  assert.strictEqual(at.length, 2, 'the chat tab\'s binding and the terminal\'s');
+  assert.ok(at.every((n) => n > OFFICIAL_NEW_TAB_LAST), `places ${at.join(' and ')} in package.json's keybindings; Claude Code's own are up to ${OFFICIAL_NEW_TAB_LAST}`);
+});

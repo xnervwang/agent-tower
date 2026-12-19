@@ -12,12 +12,12 @@
  *                     once, so that Enter allows it; so does the next, coming once the page has put the focus back in
  *                     the empty message box after that answer, and Enter allows it too; with the keyboard in another
  *                     field (the Find in session bar) it stays there; one that comes in while the user types in the
- *                     message box puts the keyboard on its Allow once too, as on Codex's own page, and takes the
+ *                     message box gives the focus to its Allow once too, as on Codex's own page, and takes the
  *                     box's place: the box and its row of buttons leave the page while it waits, keeping the words
  *                     and the caret, and Enter allows it and brings the box back with them. On the stand-in
  *                     app-server's "four" (test/fake-codex/approvals.js), whose reply says how each of its four
  *                     commands was answered, and which asks for each command after the first only when the step
- *                     lets it (CC.letAsk), so that each request comes after the step's checks of the one before.
+ *                     lets it (CC.letAsk), once the step has checked the one before.
  *                     Then, in a conversation of its own, the first approval of the stand-in's "three", typed in the
  *                     message box and sent with Enter, nothing typed since, takes the focus on Allow once too, and
  *                     Enter allows it
@@ -50,7 +50,7 @@ const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
 const TYPED = 'and then run the tests again';
 /* The page looks for a request's answer to focus for up to ten frames once its card shows (chat.js ASK_FOCUS_FRAMES). */
 const ASK_FRAMES = 12;
-/* Longer than the widest side bar takes on one line: a title that fits would not be cut, and show no ellipsis. */
+/* Longer than the widest side bar fits on one line, so that it is cut and shows an ellipsis. */
 const LONG_TITLE = ['Ask me which config to change before the release goes out, and say why each of the others can stay as it is;',
   'then list the settings each of them reads, which of those the release changes, and what a user who set one by hand',
   'sees once the new defaults are in, with the files to look at for each'].join(' ');
@@ -175,7 +175,7 @@ async function run(t) {
     if (!check(two.open.join() === 'echo 2', 'then the request to run echo 2 comes', two)) return;
     const onTwo = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 2' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
     check(onTwo.focus.card === 'echo 2' && onTwo.focus.text === 'Allow once' && !onTwo.focus.box && onTwo.value === '',
-      'with nothing typed in the empty box the page put the focus back in, the next request takes the focus onto its Allow once', onTwo);
+      'once the page has put the focus back in the empty box and nothing is typed, the next request gives the focus to its Allow once', onTwo);
     await page.keyboard.press('Enter');
     const again = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(again), 'Enter allows that one too, and the page puts the focus back in the empty message box again', again)) return;
@@ -193,8 +193,8 @@ async function run(t) {
     await chat.evaluate(pressFirst, 'echo 3');
     /* That is the third request allowed by hand, after which Codex's suggestion of Approve for me comes in the message
        box's place (src/engines/codex/approvals.js NUDGE_AFTER). The step waits for it and for the task in which it would
-       take the focus once drawn: the keyboard stays in the field, where the Enter that ends a search would otherwise choose
-       Approve for me. */
+       take the focus once drawn: the keyboard stays in the field, where the Enter that ends a search would otherwise
+       choose Approve for me. */
     const suggested = await until(() => chat.evaluate(readPage).then((r) => (r.suggest ? r : null)), 15000);
     await chat.evaluate(afterTask);
     const stayed = await chat.evaluate(readPage);
@@ -210,17 +210,17 @@ async function run(t) {
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#dock .cx-nudge-card button')].find((x) => /Keep manual approvals/.test(x.textContent)); if (b) b.click(); return !!b; });
     const boxBack = await until(() => chat.evaluate(readPage).then((r) => (!r.suggest && r.focus.box ? r : null)), 5000) || await chat.evaluate(readPage);
     check(!boxBack.suggest && boxBack.focus.box, 'Keep manual approvals puts the message box back with the keyboard in it', boxBack);
-    /* With the user typing in the box, the next request puts the keyboard on its Allow once and takes the box's place,
+    /* With the user typing in the box, the next request gives the focus to its Allow once and takes the box's place,
        as on Codex's own page (lib/cx-approval-typed.js reads that page): the box and its row of buttons leave the page
-       while it waits, and the words and the caret stay in the box; Enter allows it and brings the box back with them,
-       and the words go once Enter is pressed in the box. */
+       while it waits, with the words and the caret kept; Enter allows it and the box comes back as it was, and the
+       words go once Enter is pressed in the box. */
     await page.keyboard.type(TYPED);
     const typing = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && r.value === TYPED ? r : null)), 5000) || await chat.evaluate(readPage);
     check(typing.focus.box && typing.value === TYPED && !typing.open.length && typing.boxShown && typing.toolsShown, 'the user types in the message box before the next request comes', typing);
     CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 4' && r.focus.answer ? r : null)), 15000) || await chat.evaluate(readPage);
     check(four.has && four.focus.card === 'echo 4' && four.focus.text === 'Allow once' && four.value === TYPED,
-      'the request to run echo 4 comes while the user types in the message box and puts the keyboard on its Allow once, as on Codex\'s own page, the words staying in the box', four);
+      'the request to run echo 4 comes while the user types in the message box and gives the focus to its Allow once, as on Codex\'s own page, the words staying in the box', four);
     check(!four.boxShown && !four.toolsShown && four.caret[0] === TYPED.length && four.caret[1] === TYPED.length,
       'and takes the box\'s place while it waits, as on Codex\'s own page: the box and its row of buttons leave the page, and the caret stays at the end of the words', four);
     await page.keyboard.press('Enter');
@@ -229,7 +229,7 @@ async function run(t) {
       'Codex was told Allow once for each of the four: the first two and the last by Enter on the answer that had the focus, the third pressed on its card', reply);
     const inBox = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && !r.open.length ? r : null)), 15000) || await chat.evaluate(readPage);
     check(inBox.focus.box && inBox.value === TYPED && inBox.boxShown && inBox.toolsShown && inBox.caret[0] === TYPED.length,
-      'with no request left waiting, the message box and its row of buttons are back, with the keyboard in the box, the typed words still there and the caret at their end', inBox);
+      'with no request left waiting, the message box and its row of buttons are back, and the box has the focus, the typed words and the caret at their end', inBox);
     await page.keyboard.press('Enter');
     const words = await until(() => CC.requests().find((r) => JSON.stringify(r.params || {}).includes(TYPED)) || null, 15000);
     check(!!words && ['turn/start', 'turn/steer', 'thread/queue/add'].includes(words.method), 'Enter then sends the words typed to Codex as a message',
@@ -249,10 +249,10 @@ async function run(t) {
       'the message "three", typed in the message box and sent with Enter, starts a turn whose first request, to run echo 1, waits', first)) {
       const onFirst = await until(() => typedIn.evaluate(readPage).then((r) => (r.focus.card === 'echo 1' && r.focus.answer ? r : null)), 5000) || await typedIn.evaluate(readPage);
       check(onFirst.has && onFirst.focus.card === 'echo 1' && onFirst.focus.text === 'Allow once' && !onFirst.focus.box && onFirst.value === '',
-        'with the message sent from the box and nothing typed since, the request takes the focus on its Allow once', onFirst);
+        'with the message sent from the box and nothing typed since, the request\'s Allow once takes the focus', onFirst);
       await page.keyboard.press('Enter');
       const next = await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await typedIn.evaluate(readPage);
-      check(next.open.join() === 'echo 2', 'Enter on it allows that request, and then the request to run echo 2 comes', next);
+      check(next.open.join() === 'echo 2', 'Enter on it allows that request, and the request to run echo 2 follows', next);
       for (const cmd of ['echo 2', 'echo 3']) {
         await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === cmd ? true : null)), 15000);
         await typedIn.evaluate(pressFirst, cmd);
@@ -284,9 +284,9 @@ async function run(t) {
     if (check(!!box && lane.sb > 0, 'the log and its scrollbar lane are on the screen', { box, lane })) {
       const r = box.width / lane.width;
       const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-      /* Reads one picture of the window: the lane's columns, a screen pixel in from each side; the ground is the lane
-         at the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
-         apart from the ground is one the thumb is drawn on, over the bottom bar or beside it. */
+      /* Reads one screenshot of the window: the lane's columns, a screen pixel in from each side; the ground is the lane
+         at the top of its track, which the thumb does not reach once the log is scrolled to its end; each row of the
+         lane with a pixel apart from the ground is one the thumb is drawn on, over the bottom bar or beside it. */
       const read = async () => {
         /* A page pixel is devicePixelRatio of the picture's: less than one in a window zoomed out, as on macOS here, where
            the window takes only part of the picture (screen-px.js). */
