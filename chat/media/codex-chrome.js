@@ -576,22 +576,19 @@
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* Whether an approval that has just come in takes the focus on its first answer, Allow once, so that Enter allows
-     it, as Codex's own page has its approval take it: from the message box too, whatever it holds, the words typed
-     there staying in it for after the approval, as Codex's page keeps them in its box; from what takes no typed text,
-     such as the page itself, the log or a button, or with nothing focused; not from another field the user may be
-     typing in (an input, a text box or an editable part, such as the Find in session bar's). `active` is the focused
-     element, `box` the message box. */
+     it, as on Codex's own page: from the message box too, whatever is typed there, which stays in the box for after
+     the approval; not from another field the user may be typing in, such as the Find in session bar's. */
   function approvalTakesFocus(active, box) {
     if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* The bar's mark that an approval takes the message box's place (chat.js coverBox), as Codex's own page takes its box
-     away while an approval waits and puts it back as the approval is answered: codex-chrome.css takes the box and its
-     row of buttons out of the page meanwhile, what is written in it, its files and its caret kept. */
+     away while an approval waits and puts it back as the approval is answered: codex-chrome.css hides the box and its
+     row of buttons meanwhile, with their contents and the caret kept. */
   const APPROVAL_COVERS = 'data-cx-approval';
   /* Whether approval `entry`, the one the page's keys answer (chat.js openPermission: the oldest still waiting, not
      answered here, its card shown), takes the message box's place: while its card is open; folded to its title, it
-     leaves the box. Questions and the suggestion of Approve for me are no approvals here. */
+     leaves the box. Questions and the suggestion of Approve for me do not count as approvals here. */
   function approvalCovers(entry) {
     return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
   }
@@ -1819,7 +1816,7 @@
     if (!box || typeof box.querySelectorAll !== 'function') return [];
     return [...box.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled && !(n.tabIndex < 0) && (typeof n.getClientRects !== 'function' || n.getClientRects().length > 0));
   }
-  /* The modal dialogs holdDialog holds the keys of now: Esc is theirs before it stops a turn (escapeTaken). */
+  /* The modal dialogs: Esc goes to them before it can stop a turn (escapeTaken). */
   const held = new Set();
 
   /*
@@ -1829,7 +1826,7 @@
    * that had it last. holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in
    * their order (by default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false,
    * as Codex's Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only
-   * while the focus is in it, and a focus that goes out of it stays there. Returns the function that lets the keys and
+   * while the focus is in it, and the focus may leave it. Returns the function that lets the keys and
    * the focus go, to run as it closes.
    */
   function holdDialog(doc, box, { controls, dismiss, modal = true } = {}) {
@@ -1871,7 +1868,6 @@
       doc.removeEventListener('focusin', onIn, true);
     };
   }
-  /* Whether a modal dialog holdDialog holds is open. */
   const dialogHeld = () => held.size > 0;
 
   function create(deps) {
@@ -2764,10 +2760,10 @@
         }
       };
       let queued = false;
-      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width: it is
-         not laid out meanwhile, which would leave it marked for no room at all and drawn so for a frame as the box comes
-         back, a line too many. It keeps its marks, right again as it comes back at the same width; a change it missed
-         meanwhile (`missed`) is laid out as it comes back, before that frame is drawn. */
+      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width. It
+         is not laid out meanwhile: that would mark it for no room at all, and those marks, a line too many, would
+         show for a frame when the box returns. Its marks are still right if it returns at the same width; a change it
+         missed meanwhile is laid out on its return, before that frame is drawn. */
       const outOfPage = () => row.getClientRects().length === 0;
       let missed = false;
       const fitWords = () => {
@@ -3283,7 +3279,6 @@
      * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
-     * While it is open Tab and Shift+Tab go round Learn more, Cancel and Confirm (holdDialog).
      */
     let fullAccess = null;
     function askFullAccess(m) {
@@ -3349,7 +3344,7 @@
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       document.body.append(cover);
-      /* As in Codex, Learn more has the focus when the dialog opens, and the focus stays in the dialog until it closes. */
+      /* As in Codex, the dialog opens with the focus on Learn more and holds it until it closes. */
       learn.focus();
       release = holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
@@ -3429,7 +3424,6 @@
       turnBox.back = back || null;
       turnBox.cover.hidden = false;
       turnBox.close.focus();
-      /* As Codex's dialog, it keeps the focus until it closes, and Esc closes it wherever the focus is. */
       if (turnBox.release) turnBox.release();
       turnBox.release = holdDialog(document, turnBox.box, { dismiss: turnBox.shut });
     }

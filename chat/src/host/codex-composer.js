@@ -254,8 +254,8 @@ function upgradeForPage(u) {
 
 /* Where the extension keeps the user's Keep manual approvals. */
 const NUDGE_OFF_KEY = `${brand.prefix}.codexKeepManualApprovals`;
-/* The parts of the Codex pages open in this window, each by what it does when Keep manual approvals is chosen in
-   another: as Codex's panel takes away the suggestion every other conversation shows then. */
+/* The Codex pages open in this window, each as the function it runs when Keep manual approvals is chosen in another
+   page. Codex's panel then removes the suggestion from every other conversation that shows it. */
 const openParts = new Set();
 /* Where it keeps the pairs of a retiring model and its replacement whose banner the user dismissed or switched from,
    as "<model>><replacement>", for every conversation, as Codex keeps that decision in the app's state. */
@@ -541,9 +541,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           /* So may whether the first message is held back. */
           if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
-        /* A suggestion of Approve for me that comes once Keep manual approvals was chosen, in a page of another window
-           meanwhile, holds no turn back, ends the conversation's counting, and the page draws no card for it. Its row
-           marked withdrawn is no new suggestion. */
+        /* A suggestion of Approve for me can still come after Keep manual approvals was chosen in a page of another
+           window. It is dismissed for good at once, so it holds no turn back and the conversation stops counting, and
+           the page is told to draw no card for it. Its row marked withdrawn is not a new suggestion. */
         if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && ev.withdrawn !== true && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
@@ -635,9 +635,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     say({ type: 'codexMemoriesDone', ...memoryState(), ...('use' in change && typeof conversation.memories !== 'function' ? { use: change.use } : {}) });
   }
 
-  /* The suggestion of Approve for me answered, or not to be shown: the engine starts its own turns again, and counts
-     the approvals for the next one from 0, or, with `keep` (Keep manual approvals), no more. Chosen before, in any
-     conversation, it holds for this one from the start. */
+  /* Tells the engine that the suggestion of Approve for me was answered or is not to be shown: it starts its own turns
+     again and counts the approvals toward the next suggestion from 0, or, with `keep` (Keep manual approvals), stops
+     counting. */
   const dismissNudge = (keep) => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(keep === true); } catch (_) { /* gone */ } };
   if (nudgeOff()) dismissNudge(true);
   /* Keep manual approvals chosen in another page: the suggestion this conversation shows is taken away, and it counts
@@ -809,8 +809,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         if (id) approveDenied(id);
         return true;
       }
-      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation, and the
-         one each other open conversation shows is taken away. */
+      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again in any conversation, and every
+         other open conversation removes the one it shows. */
       if (msg.type === 'codexNudgeOff') {
         keep(NUDGE_OFF_KEY, true);
         dismissNudge(true);

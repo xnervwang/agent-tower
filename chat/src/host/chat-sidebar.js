@@ -119,8 +119,8 @@ const PICKER_START = '/* ---- Model popup: start ----';
 const PICKER_END = '/* ---- Model popup: end ---- */';
 /* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
    theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
-   body's data-agent, set on homeCodex), so that Codex's sign-in page over it has the green it has in a tab
-   (codex-signin.css), and the home page's own send button and main buttons have it too (emptyPage). */
+   body's data-agent, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
+   (codex-signin.css), and the home page's own send button and main buttons get it too (emptyPage). */
 const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
 const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
 let dialogStyle = null;
@@ -253,9 +253,9 @@ p.hint { color: var(--vscode-descriptionForeground); }
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
 /* On Codex's home page its send button, the main buttons of its Share feedback dialog and of its prompt to reconnect an
-   MCP server, and its message box's edge with the focus in it are in a Codex page's green, as on a Codex conversation's
-   page (chat.css, a Codex page's accent, whose tokens are embedded below): the theme's button colours are pointed at the
-   green on those parts alone, not on the whole page. The keyboard's focus rings keep the theme's colour, as on a Codex
+   MCP server, and the edge of its message box while the box has the focus are in a Codex page's green, as on a Codex
+   conversation's page (the section "a Codex page's accent" of chat.css, embedded below): the theme's button colours
+   are pointed at the green on those parts alone. The keyboard's focus rings keep the theme's colour, as on a Codex
    page; a high contrast theme keeps its own colours. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts) { --vscode-button-background: var(--cx-accent-fill); --vscode-button-foreground: var(--cx-on-accent); --vscode-button-hoverBackground: var(--cx-accent-hover); }
 body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-color: var(--cx-accent); }
@@ -453,8 +453,8 @@ window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
 const RA = window.CodexMcpReauth ? window.CodexMcpReauth.create({ api: vscode, document, el: (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; },
   icon: (n) => { const e = document.createElement('span'); e.className = 'home-glyph'; e.innerHTML = (${JSON.stringify({ info: ICONS.info, close: ICONS.close })})[n] || ''; return e; } }) : null;
 window.addEventListener('message', (ev) => { const m = ev.data; if (!RA || !m) return; if (m.type === 'homeCodex' && m.on) vscode.postMessage({ type: 'homeMcpReauth' }); else RA.onMessage(m); });
-/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not.
-   While the page is Codex's, its body says so as a conversation's page does, for the green's tokens embedded above. */
+/* On Codex's home page the right-click menu has New Chat in ChatGPT Sidebar (package.json webview/context); on its
+   sign-in page it does not. */
 window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
   if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
   if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });

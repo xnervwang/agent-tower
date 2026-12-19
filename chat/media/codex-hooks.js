@@ -13,8 +13,8 @@
  * "You can change this later in settings", whose settings opens Codex Settings at its Hooks, then Not now, Allow all
  * and Allow selected. Allowing trusts the hooks (the host asks Codex), and the dialog closes once that is done; a
  * failure is said in it ("Could not allow hooks", or that another layer of the configuration overrides these settings).
- * While it is open the focus stays in it, Tab and Shift+Tab going round its controls, and Esc closes it wherever the
- * focus is, as Codex's dialog does.
+ * While it is open, Tab and Shift+Tab move the focus round its controls only, and Esc closes it wherever the focus is,
+ * as Codex's dialog does.
  *
  * The page loads it as window.CodexHooks before codex-composer.js, which makes it (create(deps), deps as its own).
  */
@@ -24,8 +24,7 @@
   if (node) module.exports = api;
   else root.CodexHooks = api;
 }(typeof self !== 'undefined' ? self : this, (chromeOf) => {
-  /* The keys and the focus of the dialog while it is open (codex-chrome.js holdDialog, which the page loads after this
-     file). Returns the function that lets them go. */
+  /* codex-chrome.js holdDialog, which the page loads after this file. Returns the function to run as it closes. */
   const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
   const WORDS = Object.freeze({ label: 'Review hooks', title: 'Review hooks', added: 'New', changed: 'Modified', details: 'Details', allow: 'Allow selected',
     allowAll: 'Allow all', notNow: 'Not now', later: 'You can change this later in ', settings: 'settings', error: 'Could not allow hooks',
@@ -194,8 +193,6 @@
       paint();
       const d = doc();
       if (d && d.body) d.body.append(cover);
-      /* The focus goes into the dialog, on its first hook's box: Allow selected, the dialog's main button, cannot take it
-         while no hook is picked. */
       const first = [allow, ...[...rows.children].map((r) => r.tick)].find((b) => b && !b.disabled && typeof b.focus === 'function');
       (first || box).focus();
       if (d) release = holdDialog(d, box, { dismiss: () => { if (!busy) close(); } });

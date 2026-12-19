@@ -21,8 +21,7 @@
   if (node) module.exports = api;
   else root.CodexTimeline = api;
 }(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf) => {
-  /* The keys and the focus of a box over the page while it is open (codex-chrome.js holdDialog). Returns the function
-     that lets them go. */
+  /* codex-chrome.js holdDialog. Returns the function to run as it closes. */
   const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -530,19 +529,19 @@
     && !(m.required === true && m.openAIAuth !== true && !OPENAI_SIGN_INS.includes(m.kind));
 
   /*
-   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
+   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice shows its
    * sender ("Agent Tower notice: ", "Codex Plus notice: " for one Codex Plus left in the conversation) and its lines, a
-   * hook's feedback its lines alone, each line without a list's mark, the empty ones left out, the sessions' keys in
-   * brackets taken out, joined by " · ". Every notice of these is folded the same way, so that two kinds of them do not
-   * look different on one page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor
-   * (towerNotice), which every agent's page draws as another conversation's message is drawn.
+   * hook's feedback only its lines. The lines are joined by " · ", without list marks, empty lines or the sessions'
+   * keys in brackets. Every label of NOTICE_LABELS folds this way, so different kinds of notice look alike on one
+   * page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor (towerNotice), which every
+   * agent's page draws the way it draws another conversation's message.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
-  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, by ChatPage.TOWER_NOTICE): a
-     line of the program's with that label. The tests require chat.js; the page loads it after this file, so it is read
-     when an aside is drawn. */
+  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, which matches
+     ChatPage.TOWER_NOTICE): a line from the program with that label. The tests require chat.js; the page loads it
+     after this file, so it is read when an aside is drawn. */
   function towerNotice(item) {
     const P = typeof module === 'object' && module.exports ? require('./chat.js')
       : typeof self !== 'undefined' && self.ChatPage ? self.ChatPage : null;
@@ -1539,8 +1538,7 @@
       entry.cxMcp.replaceChildren(...kids);
     }
     /* The raw output of an MCP call in a box over the page, as Codex's page opens it: its heading and the JSON, closed by
-       its × , Esc or a click outside it. As Codex's dialog, it keeps the focus until it closes, Esc closing it wherever
-       the focus is, and then gives it back to the button that opened it (`from`). */
+       its × , Esc or a click outside it. */
     let rawBox = null;
     let rawRelease = null;
     let rawFrom = null;

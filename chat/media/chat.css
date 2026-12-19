@@ -9888,10 +9888,8 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
-/* A thinking row with no time to show, one opened from history that came without its time or one with the times
-   turned off, keeps no room for it: its model starts at the row's left edge, where its words start once the row wraps,
-   so that its two lines start at one edge. The time's 6px and the space before the model are there only after a time
-   that shows. */
+/* A thinking row leaves no space for a time it does not show, as when it was opened from history without its time or
+   the times are turned off: its model then starts at the row's left edge, in line with its words when the row wraps. */
 details.reasoning:not(.aside) > summary > .time:empty {
   display: none;
 }

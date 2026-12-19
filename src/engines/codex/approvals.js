@@ -29,9 +29,9 @@
  *
  * bufferingOf() is the row of Codex holding a reply back for a safety check (model/safetyBuffering/updated).
  *
- * createNudge() counts the approvals the user gives by hand in one conversation while it is in Codex's default mode;
- * on the third, as Codex's panel does, it suggests Approve for me, and again on the third after that suggestion is
- * answered, until the user chooses Keep manual approvals.
+ * createNudge() counts the approvals the user gives by hand in one conversation while it is in Codex's default mode.
+ * As Codex's panel does, it suggests Approve for me on the third, and again on the third after each answer to the
+ * suggestion, until the user chooses Keep manual approvals.
  *
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
  * misalignmentPolicyViolation or tooManyDenials, or whose message is Codex's refusal for biology, which Codex's panel
@@ -319,13 +319,11 @@ const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it wo
 const NUDGE_TEXT_CHATGPT = 'Codex can automatically approve eligible actions while it works. Approve for me is in the approval mode menu.';
 
 /*
- * The suggestion of Approve for me in one conversation, counted as Codex's panel counts it: note(decision, counts)
- * counts an allowing answer where `counts` says it counts (the conversation in Codex's default mode, conversation.js
- * nudgeCounts) and returns the row to show on the third; null otherwise. An answer that does not count leaves the count
- * as it was, and none counts while a suggestion stands. dismiss(keep) takes the standing suggestion away, answered or
- * withdrawn, and the count starts again from 0, so the third approval after it suggests Approve for me again; with
- * `keep` (Keep manual approvals) no answer counts any more. It returns whether a suggestion stood. `withoutCredits()`
- * says, when the row is made, whether the conversation is signed in with ChatGPT on the openai provider.
+ * The suggestion of Approve for me in one conversation: note(decision, counts) counts an allowing answer when `counts`
+ * is true (the conversation is in Codex's default mode, conversation.js nudgeCounts) and returns the row to show on the
+ * third; null otherwise. dismiss(keep) takes the standing suggestion away, answered or withdrawn, and starts the count
+ * again from 0; with `keep` (Keep manual approvals) no answer counts any more. `withoutCredits()` says, when the row is
+ * made, whether the conversation is signed in with ChatGPT on the openai provider.
  */
 function createNudge({ withoutCredits = () => false } = {}) {
   let count = 0;

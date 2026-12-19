@@ -712,10 +712,9 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
-/* The PDF, text and other files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from
-   the page's: of the kinds the agent takes (`takes`, its attachments(): `pdf`, `text`, and `anyFile` for a 'file'),
-   each a file's name without a folder and the base64 of a file that is not empty, within the page's limits
-   (media/composer.js documentFits), counted again here.
+/* A message's PDF, text and other files from the page, made into what send() takes (src/engines/contract.js
+   DocumentAttachment). Only the kinds the agent takes are kept, within the page's limits (media/composer.js
+   documentFits).
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
    folder.

@@ -4314,8 +4314,9 @@ function start(context, log, gate, channel, core) {
         marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
       storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
-      /* Whether Keep manual approvals is kept for every Codex conversation (src/host/codex-composer.js NUDGE_OFF_KEY), set
-         first to `on` when it is given, for a window step that chooses it to leave it as it found it. */
+      /* Whether Keep manual approvals has been chosen for every Codex conversation (src/host/codex-composer.js
+         NUDGE_OFF_KEY). A boolean `on` sets it first, so that a window step can turn it on and put the old value back
+         when it is done. */
       keepManualApprovals: async (on) => {
         if (typeof on === 'boolean') await context.globalState.update(NUDGE_OFF_KEY, on ? true : undefined);
         return context.globalState.get(NUDGE_OFF_KEY, false) === true;

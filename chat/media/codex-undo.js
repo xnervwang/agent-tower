@@ -12,9 +12,8 @@
  * changes are too large; the engine answers the same whether or not a turn runs, as Codex's card waits on none) and
  * while one press is under way, with a spinner in place of its icon. A refusal is shown as the panel's dialog: its
  * title, the line under it, the files in each group (its heading in the group's colour, each file opening it, its link
- * mark on hover) and Close, the focus kept in it until it closes and Esc closing it wherever the focus is, as the
- * panel's dialog; any other failure as the panel's red toast "Failed to revert changes", whose time is held
- * while the pointer is on it. Toasts stay TOAST_MS.
+ * mark on hover) and Close. Any other failure is shown as the panel's red toast "Failed to revert changes", whose
+ * timer pauses while the pointer is on it. Toasts stay TOAST_MS.
  *
  * Logic and drawing for chat/media/codex-composer.js, which makes it with its own deps (api, el, icon) and
  * passes the card entries of chat.js's createChanges on; the tests require the logic. Loaded as window.CodexUndo before
@@ -26,8 +25,7 @@
   if (node) module.exports = api;
   else root.CodexUndo = api;
 }(typeof self !== 'undefined' ? self : this, (chromeOf) => {
-  /* The keys and the focus of the refusal's dialog while it is open (codex-chrome.js holdDialog, which the page loads
-     after this file). Returns the function that lets them go. */
+  /* codex-chrome.js holdDialog, which the page loads after this file. Returns the function to run as it closes. */
   const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
   /* Codex's panel's words. */
   const WORDS = Object.freeze({
