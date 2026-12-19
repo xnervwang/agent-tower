@@ -1064,6 +1064,20 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     },
     /* The conversation made for the empty view while the view shows it before its first message, or ''. */
     standbyOne: () => (holder && standing ? shown : ''),
+    /* That conversation while it was made with the choices New Conversation makes one with now (standby.key()) and,
+       with `engine` given, New Conversation starts that agent (standby.engine()); else ''. The view's + takes it for
+       the new conversation it asks for (chat/index.js newConversationId `keepsOwn`). */
+    newStandbyOne(engine = '') {
+      if (!view || !holder || !standing || making || !kept || kept.id !== shown) return '';
+      const key = standbyKey();
+      if (!key || kept.key !== key) return '';
+      if (engine) {
+        let now = '';
+        try { now = typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { now = ''; }
+        if (now !== engine) return '';
+      }
+      return shown;
+    },
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view
        follows it. */
     newEngineChanged() { restand(); tellHome(); },

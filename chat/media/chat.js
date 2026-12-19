@@ -18746,6 +18746,25 @@
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
     } else if (m.type === 'focus') {
       focusBox();
+    } else if (m.type === 'clearBox') {
+      /* A new conversation asked for on this page while it is one (the chat sidebar's + on its own page for a new
+         conversation, chat/index.js newConversationId `keepsOwn`): the box is emptied of its words and of what goes with
+         them, as a message sent leaves it, and takes the keyboard. */
+      recall.at = -1;
+      input.value = '';
+      putFrom.clear();
+      pasteHeld.clear();
+      images.length = 0;
+      documents.length = 0;
+      selections.length = 0;
+      picked = [];
+      dropped.clear();
+      renderAttachments();
+      showLeftOut('');
+      closeMenu();
+      saveDraft();
+      paintSend();
+      focusBox();
     } else if (m.type === 'step') {
       stepTo(m.dir < 0 ? -1 : 1, true);
     } else if (m.type === 'focusLast') {

@@ -2407,7 +2407,7 @@ function start(context, log, gate, channel, core) {
      the window starts on its own or for the session list; only such a conversation can be made temporary here
      (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -2421,6 +2421,21 @@ function start(context, log, gate, channel, core) {
     if (armed) {
       temp = true;
       if (!engineAgents.temporaryPlaces({ engine }).includes(where === 'sidebar' ? 'sidebar' : 'tab')) where = 'tab';
+    }
+    /* `keepsOwn`, the sidebar's +: while the sidebar shows its own page for a new conversation of this agent, made with
+       the choices of now and with no message yet (the sidebar's newStandbyOne()), that page is the new conversation.
+       It is not made again: the view comes forward with it and its box takes the keyboard, the words in it kept, as
+       Codex's New chat leaves its own new chat as it is; on a Claude Code page the box is emptied, as the Claude Code
+       panel's + starts its new session on the same page with an empty box. Not with the hourglass on, whose
+       conversation is a temporary one. */
+    if (keepsOwn && where === 'sidebar' && !temp) {
+      const own = sidebar.newStandbyOne(engine);
+      const chat = own ? [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === own && sidebar.isSidebar(c.panel)) : null;
+      if (chat) {
+        chat.panel.reveal(chat.panel.viewColumn, false);
+        if (engine === 'claude') chat.clearBox(); else chat.focusInput();
+        return own;
+      }
     }
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
@@ -3243,8 +3258,10 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true }).then((id) => !!id)),
-    /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's. */
-    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => vscode.commands.executeCommand(`${brand.prefix}.newConversationInSidebar`)),
+    /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's: New Conversation in
+       the Sidebar, which on the sidebar's own page for a new conversation keeps that page (newConversationId
+       `keepsOwn`). */
+    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true, user: true }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true, user: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new

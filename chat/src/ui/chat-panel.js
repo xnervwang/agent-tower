@@ -2347,6 +2347,13 @@ ${files.scripts}
     if (this.ready) this.post({ type: 'focus' }); else this.waiting.push({ type: 'focus' });
   }
 
+  /* The page's message box emptied of its words and what goes with them, and given the keyboard (media/chat.js
+     clearBox). */
+  clearBox() {
+    if (this.disposed) return;
+    if (this.ready) this.post({ type: 'clearBox' }); else this.waiting.push({ type: 'clearBox' });
+  }
+
   /* A request's diff in front of the active group closed as the request was answered here (closeDiffTabs()): on a
      Claude Code page whose tab is then in front of the active group, the page takes the focus, into its message box,
      as Claude Code's panel has it. */

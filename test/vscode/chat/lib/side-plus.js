@@ -7,11 +7,13 @@
  * The chat sidebar's + (New Session in its title bar, agentTower.chat.sidebarNewSession) on the empty sidebar, for
  * test/vscode/chat/run.js (step side-plus). With Codex, then Claude Code, for new conversations, the empty sidebar shows
  * a page of its own for a new conversation that has had no message (src/host/chat-sidebar.js stand()); with OpenCode its
- * home page. The + is clicked there with the box empty, then with WORDS typed in it. Before each click the page's
- * document and its box are marked; after it, the page is read every TRACE_EVERY_MS for TRACE_MS: whether its frame is
- * gone, whether the document and the box are the ones marked, what the box holds and where the keyboard is, with the
- * conversation the sidebar holds. On the new conversation's page the + leaves the page as it was: the same conversation,
- * none started, the frame and its document kept, the words still in the box. Each round goes to <out>/side-plus/.
+ * home page. The + is clicked there with the box empty, then with WORDS typed in it; before each click the page's
+ * document and its box are marked (markPage()). On the new conversation's page the + leaves that page as it is, as
+ * Codex's own New chat leaves its new chat and the Claude Code panel's + its page (lib/side-plus-official.js): the
+ * sidebar holds the same conversation, none other is started and no tab opens, the page's frame, document and box are
+ * the ones marked and its page was not built again, and its box has the keyboard; on Codex's page the box still holds
+ * what was typed, on Claude Code's it is empty, as the Claude Code panel's + leaves its box. On OpenCode's home page the
+ * + starts an OpenCode conversation in the sidebar. Each round goes to <out>/side-plus/.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,8 +24,8 @@ const { sideLeftAsFound } = require('./editor-room');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const WORDS = 'side plus words';
-const TRACE_MS = 6000;
-const TRACE_EVERY_MS = 200;
+/* How long the page has, after the +, to give its box the keyboard. */
+const SETTLE_MS = 15000;
 
 /* In a page: marks its document and its message box with `mark`. */
 function markPage(mark) {
@@ -99,34 +101,45 @@ async function run(t) {
     await f.evaluate(markPage, n);
     await f.click('[data-side-plus]', { timeout: 8000 }).catch(() => {});
     if (typed) await page.keyboard.type(typed);
-    await sleep(300);
+    await until(async () => { const r = await f.evaluate(readPage, n).catch(() => null); return r && r.box === typed ? r : null; }, 5000, 100);
     const sb0 = await sidebarNow();
     const before = { ...(await f.evaluate(readPage, n).catch((e) => ({ error: e.message }))), sidebar: sb0, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0 };
     const how = await plus();
-    const trace = [];
-    const t0 = Date.now();
-    let last = '';
-    while (Date.now() - t0 < TRACE_MS) {
-      const gone = f.isDetached();
-      const seen = gone ? null : await f.evaluate(readPage, n).catch((e) => ({ error: String(e.message).slice(0, 80) }));
-      const now = await sidePage();
-      const fresh = now && now !== f ? await now.evaluate(readPage, n).catch(() => null) : null;
-      const sb = await sidebarNow();
-      const s = { gone, seen, other: !!fresh, fresh, sidebar: { current: sb.current, standby: sb.standby } };
-      const key = JSON.stringify(s);
-      if (key !== last) { trace.push({ ms: Date.now() - t0, ...s }); last = key; }
-      await sleep(TRACE_EVERY_MS);
+    const label = `side plus, ${agent}, ${typed ? 'words in the box' : 'box empty'}`;
+    if (agent === 'OpenCode') {
+      const held = await until(async () => { const s = await sidebarNow(); return s && s.current ? s.current : null; }, 30000, 200);
+      const fresh = held ? await until(() => sidePage(held), 30000, 300) : null;
+      const r = { agent, round: n, typed, how, before, after: { sidebar: await sidebarNow(), page: fresh ? await fresh.evaluate(readPage, n).catch(() => null) : null } };
+      fs.writeFileSync(path.join(dir, `opencode-${n}.json`), JSON.stringify(r, null, 1));
+      console.log(`  note  ${label} (${how}): ${JSON.stringify(r.after)}`);
+      check(!!fresh, `${label}: the + on the home page starts an OpenCode conversation in the sidebar`, r.after);
+      return r;
     }
-    const after = { ...(trace[trace.length - 1] || {}), tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0 };
-    console.log(`  note  side plus, ${agent} round ${n} (${typed ? `"${typed}" typed` : 'box empty'}, ${how}): before ${JSON.stringify(before)}; after ${JSON.stringify(after)}`);
-    const r = { agent, round: n, typed, how, before, trace, after };
+    /* The box that held the keyboard before the click lets it go to the +; the page gives it back once the + is done
+       with it, the words left as Codex's own New chat leaves them, or the box emptied on a Claude Code page. */
+    const left = agent === 'Claude Code' ? '' : typed;
+    const settled = await until(async () => {
+      if (f.isDetached()) return { gone: true };
+      const r = await f.evaluate(readPage, n).catch(() => null);
+      return r && r.keyboard === 'its box' && r.box === left ? r : null;
+    }, SETTLE_MS, 150);
+    const seen = f.isDetached() ? null : await f.evaluate(readPage, n).catch((e) => ({ error: String(e.message).slice(0, 80) }));
+    const sb = await sidebarNow();
+    const after = { gone: f.isDetached(), seen, sidebar: { current: sb.current, standby: sb.standby }, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0, settled: !!settled && !settled.gone };
+    console.log(`  note  ${label} (${how}): before ${JSON.stringify(before)}; after ${JSON.stringify(after)}`);
+    const r = { agent, round: n, typed, how, before, after };
     fs.writeFileSync(path.join(dir, `${agent.replace(/\s+/g, '-').toLowerCase()}-${n}.json`), JSON.stringify(r, null, 1));
-    if (agent !== 'OpenCode') {
-      check(after.sidebar && after.sidebar.current === before.sidebar.current && after.sidebar.standby === before.sidebar.standby && after.tabs === before.tabs,
-        `side plus, ${agent}, ${typed ? 'words in the box' : 'box empty'}: the + on the empty sidebar's new conversation starts no other conversation`, { before: before.sidebar, after: after.sidebar, tabs: [before.tabs, after.tabs] });
-      check(!after.gone && !!after.seen && after.seen.document === true && after.seen.sameBox === true && after.pages === before.pages,
-        `side plus, ${agent}, ${typed ? 'words in the box' : 'box empty'}: and leaves its page as it was, not loaded again`, { gone: after.gone, seen: after.seen, pages: [before.pages, after.pages] });
-      check(!!after.seen && after.seen.box === typed, `side plus, ${agent}, ${typed ? 'words in the box' : 'box empty'}: the box still holds what was typed`, after.seen);
+    check(after.sidebar.current === before.sidebar.current && after.sidebar.standby === before.sidebar.standby && after.tabs === before.tabs,
+      `${label}: the + on the empty sidebar's own page for a new conversation starts no other conversation and opens no tab`, { before: before.sidebar, after: after.sidebar, tabs: [before.tabs, after.tabs] });
+    check(!after.gone && !!seen && seen.document === true && seen.sameBox === true && after.pages === before.pages,
+      `${label}: and leaves that page as it was, its frame, document and box kept and the page not built again`, { gone: after.gone, seen, pages: [before.pages, after.pages] });
+    check(!!seen && seen.box === left, `${label}: ${agent === 'Claude Code' ? 'its box is emptied, as the Claude Code panel\'s + leaves its box' : 'its box still holds what was typed, as Codex\'s own New chat leaves it'}`, seen);
+    check(!!seen && seen.keyboard === 'its box', `${label}: and the box has the keyboard`, seen);
+    /* The words go, so that the empty sidebar's next page for a new conversation, which takes over the draft of this
+       one (chat/index.js codexStandby), starts with an empty box. */
+    if (left && !after.gone) {
+      await f.fill('#input', '').catch(() => {});
+      await until(async () => ((await ext('return api.test.keptDraft(arg);', want).catch(() => null)) === '' ? true : null), 5000, 150);
     }
     return r;
   };
