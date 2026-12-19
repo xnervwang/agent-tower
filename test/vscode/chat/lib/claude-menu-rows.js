@@ -22,7 +22,9 @@
  *              out of its row
  *   /pl        Slash commands (/plan, /plugin) before Customize (Plugins), as the panel finds Plugins by Manage plugins
  *   /sign      Account has Sign out, Switch account, /login and /logout, nothing beside them
- *   /btw       its line in the panel's words; Switch model has Default at its right, the model menu's name for it
+ *   /btw       its line in the panel's words; Switch model has Default at its right, the model menu's name for it, and
+ *              the model button says Default too, as the panel's button names a Default row whose model is of no known
+ *              family (the stand-in's is not)
  *   refused    once a turn says the organization refuses feedback, Report a problem is not listed, /feedback and /bug
  *              are, and /feedback with Enter says feedback is turned off
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
@@ -176,8 +178,8 @@ async function run(t) {
     const btwRow = ((btw.sections || []).find((x) => x.title === 'Slash commands') || { rows: [] }).rows.find((r) => r.name === '/btw');
     check(!!btwRow && btwRow.note === 'Ask a quick side question without interrupting Claude', "/btw's line is the panel's words", btwRow);
     const modelRow = ((all.sections || []).find((x) => x.title === 'Model') || { rows: [] }).rows.find((r) => r.name === 'Switch model');
-    check(!!modelRow && modelRow.trail === 'Default' && all.pill.name !== 'Default',
-      "Switch model has the model menu's name for the model at its right, Default, as the panel's menu has it, where the model button names the model it runs", { row: modelRow, pill: all.pill });
+    check(!!modelRow && modelRow.trail === 'Default' && all.pill.name === 'Default',
+      "Switch model has the model menu's name for the model at its right, Default, as the panel's menu has it, and the model button says Default too, as the panel's does for a Default row whose model is of no known family", { row: modelRow, pill: all.pill });
     await f.fill('#input', '');
 
     /* Once a turn says the organization refuses feedback: /feedback and /bug stay, Report a problem goes. */
