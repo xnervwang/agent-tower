@@ -8,7 +8,7 @@
  * answer ended the call. The Claude Code panel's new look picks these words from what the program reports about the
  * call (media/claude-end-words.js, media/claude-refusal-words.js, media/claude-extras.js blockOf, wired in
  * media/chat.js; the engine's fields carried by src/ui/view-model.js). None of it on a Codex or an OpenCode page. The
- * ids and words are made up, shaped as Claude Code 2.1.352 gives them.
+ * ids and words are made up, in the shapes Claude Code 2.1.352 uses.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -64,7 +64,7 @@ test('a failed PowerShell or TaskOutput call shows the exit code from its first 
   const ONLY = 'Note: run it again with --verbose.';
   assert.equal(CEW.muted(tool({ result: ONLY, forClaudeParts: [ONLY] })), true);
   assert.equal(CEW.muted(tool({ result: `Exit code 1\n${ONLY}`, forClaudeParts: [ONLY] })), false);
-  assert.equal(failed({ result: ONLY, forClaudeParts: [ONLY] }), '', 'nothing when the result is only text meant for the model');
+  assert.equal(failed({ result: ONLY, forClaudeParts: [ONLY] }), '');
   const lead = (item) => pageValue('const lead = CEW', 'Claude Code', { CEW, given: null, item });
   assert.deepEqual([lead(tool({ name: 'PowerShell', result: 'Exit code 2\nx' })), lead(tool({ result: `Exit code 2\n${ONLY}`.replace('Exit code 2\n', ''), forClaudeParts: [ONLY] }))], [2, null]);
   assert.equal(pageValue('const lead = CEW', 'OpenCode', { CEW: null, given: null, item: tool({ name: 'PowerShell', result: 'Exit code 2\nx' }) }), null, 'not on an OpenCode page');
@@ -144,7 +144,7 @@ test('a call auto mode refused shows its reason in the panel\'s wording, with th
   assert.equal(RW.autoFoot({ ...item, result: `${HEAD}Sends the notes.` }), '', 'and only where the program\'s result offers the rule');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Blocked by classifier.` })), 'No reason provided');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Deploying is outside the task. If you have other tasks that don't depend on this action, continue working on those.` })),
-    'Deploying is outside the task.', 'the program\'s advice after the reason is left out also when it ends the result');
+    'Deploying is outside the task.', 'the program\'s advice after the reason is left out');
   assert.equal(X.blockOf(tool({ autoBlock: '[Destructive Action] Deletes the build.' })), 'Destructive action\nDeletes the build.');
 });
 

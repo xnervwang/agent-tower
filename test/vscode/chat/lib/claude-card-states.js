@@ -28,10 +28,9 @@
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
  * Beside the first request over the empty box the stop button, alone at the end of the box's row, keeps 32px before it.
  * Then the turn is sent again in a tab 262px wide, where the row under the box needs fitting steps (composer-fit.js).
- * Its first request is opened in the box's place, folded to its title over the box, opened again and answered. Each
- * time the box comes back, its row has its final layout from the first frame the box is shown (lib/frame-rows.js),
- * with the steps a fit from scratch gives. The next request is opened there, the tab is made 300px wide while the box
- * is hidden, and the request is folded: the same holds at 300px.
+ * Each time the box comes back, its row has its final layout from the first frame the box is shown
+ * (lib/frame-rows.js), with the steps a fit from scratch gives. The next request is opened in the box's place, the tab
+ * is made 300px wide while the box is hidden, and the request is folded: the same holds at 300px.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
  * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the edges and the blocks are laid on

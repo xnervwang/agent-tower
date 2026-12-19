@@ -14,7 +14,7 @@
  *
  *   CS1  the stand-in's channel, the folder trusted, the conversation host on;
  *   CS2  a turn schedules the prompt and starts a command in the background;
- *   CS3  another process adds a turn, which the page shows;
+ *   CS3  another process's turn appears on the page;
  *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled and a command running
  *        in the background, and a line says that command was stopped along with the old program;
  *   CS5  the program has started a turn of its own (for a message another conversation sent it) when another process
@@ -105,7 +105,7 @@ async function run(t) {
     const status = (st) => fs.writeFileSync(rec, JSON.stringify({ ...JSON.parse(fs.readFileSync(rec, 'utf8')), status: st, statusUpdatedAt: Date.now() }));
     return { status, gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
   };
-  /* Another process takes the conversation up for a moment and adds a turn: the engine sees the process come and go. */
+  /* Another process opens the conversation for a moment and adds a turn, so the engine sees a process come and go. */
   const otherTurn = async (n) => {
     const o = await opened();
     await sleep(4000);
@@ -175,7 +175,7 @@ async function run(t) {
     check(!!two && programs(id).length > before5.length, 'claude-stale-send: Switch now stops the old program and a new one answers the message', { page: await state(), programs: programs(id) });
     fs.writeFileSync(release, '1');
 
-    // CS6. Claude Code's panel opens the conversation, adds a turn and keeps the conversation open.
+    // CS6. Claude Code's panel adds a turn and keeps the conversation open.
     const panel = await opened();
     await sleep(4000);
     appendOther('From the panel: three.', 'Answered there: three.');
@@ -185,7 +185,7 @@ async function run(t) {
     await sleep(4000);
     await say('Say the single word stalethree');
     const held = async () => { const s = await state(); return s && s.queued.some((q) => q.includes('stalethree')) && /Claude Code.s panel/.test(s.wait) && /close it there/i.test(s.wait) ? s : null; };
-    check(!!await until(held, 15000, 300), 'claude-stale-send: with the conversation open in Claude Code\'s panel the message waits under a line that says so and asks to close it there', await state());
+    check(!!await until(held, 15000, 300), 'claude-stale-send: with the conversation open in Claude Code\'s panel, the message waits under a line naming the panel and asking to close the conversation there', await state());
     await shot('cl1-stale-elsewhere', { features: ['claude-stale-send'], part: EDITOR,
       expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word stalethree" in a dashed box with Queued; over it a line saying the conversation is open in Claude Code\'s panel and the message goes once it is closed there.' });
     await closeTab(id);
@@ -195,7 +195,7 @@ async function run(t) {
     check(!!await until(held, 15000, 300), 'claude-stale-send: after its tab is closed and reopened, the waiting message and its line are still there', await state());
     await reloaded();
     await find(60000);
-    check(!!await until(held, 30000, 300), 'claude-stale-send: after the window reloads, the waiting message and its line are still there', await state());
+    check(!!await until(held, 30000, 300), 'claude-stale-send: the same after the window reloads', await state());
     panel.gone();
     const three = await answered('stalethree', 40000);
     const told = lines().filter((l) => typeof l.received === 'string' && l.received.includes('stalethree')).length;
@@ -210,7 +210,7 @@ async function run(t) {
     const at = Date.now();
     await say('Say the single word stalefour');
     const got = await until(() => (lines().some((l) => typeof l.received === 'string' && l.received.includes('stalefour')) ? true : null), 25000, 250);
-    check(!!got, 'claude-stale-send: while saving the edited files hangs, the message still reaches the program', { ms: Date.now() - at, page: await state() });
+    check(!!got, 'claude-stale-send: with that save hanging, the message still reaches the program', { ms: Date.now() - at, page: await state() });
   } finally {
     /* Let the hung saves finish before the window reloads, since a reload waits for them. */
     if (hung) await call(HANG, 'release').catch(() => {});

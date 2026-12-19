@@ -30,7 +30,7 @@ function slice(from, to) {
   assert.ok(at >= 0 && end > at, `chat.js has ${from}`);
   return PAGE.slice(at, end);
 }
-/* The model button's lines up to where it reads the effort (paintModelBtn), and the card's function (mapModelName). */
+/* The part of paintModelBtn before it reads the effort, and the whole of mapModelName. */
 const PILL = slice('  function paintModelBtn(loading) {', '    const effort = loading').slice('  function paintModelBtn(loading) {'.length);
 const CARD = `${slice('  function mapModelName() {', '\n  }\n')}\n  }\n`;
 
@@ -77,7 +77,7 @@ test('Claude models are named by the model a row resolves to, or by the model th
   assert.equal(page({ list: REAL, current: 'claude/sonnet' }).name, 'Sonnet 5.5');
   const haiku = page({ list: REAL, current: 'claude/claude-opus-5-5', served: 'claude-haiku-4-5' });
   assert.equal(haiku.name, 'Haiku 4.5', 'a reply from another family names that model');
-  assert.equal(haiku.card, 'Opus 5.5', "the map's card counts no reply, as the panel's card");
+  assert.equal(haiku.card, 'Opus 5.5', "the map's card ignores the reply, like the panel's card");
   const own = [...REAL, row('research', 'Research profile', 'claude-opus-5-5', 'A profile of the organization')];
   assert.equal(page({ list: own, current: 'claude/research' }).name, 'Research profile');
 });

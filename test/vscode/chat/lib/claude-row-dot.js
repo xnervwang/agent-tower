@@ -14,7 +14,7 @@
  *                        where every row's dot is
  *   a command that went through, one that failed, and one whose only result is the program's stop line
  *                        the panel's green dot (--cc-success-mark) and its red one (--cc-error-mark; in a light high contrast
- *                        theme the error text's colour), filled, with no ring; the last shows no word at its end
+ *                        theme the error text's colour), filled, with no ring
  * Each colour is compared with what the theme's variables give on the page, and each dot is read with the log at its
  * top, where your message is not pinned over the rows, and checked to be drawn where nothing covers it. The theme and
  * the tab are put back as they were.

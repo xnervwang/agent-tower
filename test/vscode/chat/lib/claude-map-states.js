@@ -13,8 +13,8 @@
  *   - in the Agent map (opened with /tasks), running work marked in the green of the tab marks, the conversation's row
  *     ringed in it while only work it started runs, and a subagent that finished in the success green
  *     (--cc-success-mark);
- *   - the waiting state in the tab marks' fixed red, in every theme, on the conversation's row in the map and on the
- *     background pill's dot.
+ *   - the waiting state in the tab marks' fixed red, on the conversation's row in the map and on the background pill's
+ *     dot.
  * The test adds the line, the bar and the message to the page the way the page draws them (chat.js), so that their
  * styles can be read without the program running a compaction, a plan or a command; the theme and the tab are put back
  * as they were.
@@ -125,7 +125,7 @@ function read() {
       dot.remove();
     }
   }
-  /* The pill's dot while the conversation waits for you: data-dot is set to 'waiting' just for this reading. */
+  /* The pill's dot while the conversation waits for you. */
   const pill = document.getElementById('background');
   const sum = pill && pill.querySelector(':scope > summary');
   if (sum) {

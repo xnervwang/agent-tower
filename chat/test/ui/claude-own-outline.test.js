@@ -7,8 +7,8 @@
  * On a Claude Code page, the list of your messages beside the log (the rail's outline) shows only messages the user
  * typed, both while the conversation runs and after it is redrawn from its transcript. It leaves out messages a
  * supervisor passed on, messages from another conversation, a subagent or a `claude --bg` session, and scheduled
- * prompts. A scheduled prompt the program fired without sending its text is a line that says what fired it and opens
- * nothing, not an empty message. The Codex and OpenCode pages list every message.
+ * prompts. A scheduled prompt without its text is a line that says what fired it and opens nothing, not an empty
+ * message. The Codex and OpenCode pages list every message.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -100,7 +100,7 @@ test('redrawn from its transcript, the outline of a Claude Code conversation lis
   assert.deepEqual(users(C.outlineRows(s.items, null, { own: true })), ['Fix the loader.', '/review now']);
 });
 
-test('the Claude Code page asks for its own messages alone; the rail still counts every message', () => {
+test('the Claude Code page asks the outline for typed messages only; the rail still counts every message', () => {
   assert.match(PAGE, /AGENT === 'Codex' \? \{ rules: true, clock: [^\n]*\} : AGENT === 'Claude Code' \? \{ own: true \} : undefined\);/);
   assert.match(PAGE, /const users = entries\.filter\(\(e\) => e\.item && e\.item\.kind === 'user' && e\.item\.hidden !== true\)\.length;\n\s*rail\.hidden = !users;/);
 });

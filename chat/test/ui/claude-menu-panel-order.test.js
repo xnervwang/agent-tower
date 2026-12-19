@@ -81,7 +81,7 @@ test('/login and /logout are listed beside Switch account and Sign out once word
   const plugin = C.slashItems([], OWN, 'plug', HOW).find((it) => it.section === 'Slash Commands');
   assert.deepEqual([plugin.name, plugin.action, plugin.description], ['plugin', undefined, 'Install, enable, or disable plugins'], "/plugin in the panel's words");
   const empty = C.slashItems([], OWN, '', HOW);
-  assert.equal(empty.some((it) => it.label === '/login' || it.label === '/logout' || (it.name === 'plugin' && !it.action)), false, 'none with no words typed');
+  assert.equal(empty.some((it) => it.label === '/login' || it.label === '/logout' || (it.name === 'plugin' && !it.action)), false, 'none before any words are typed');
   assert.deepEqual(menu('login', OWN, [{ name: 'login', description: "The program's" }]).filter((s) => s.startsWith('Account')), ['Account: Switch account'],
     'no /login row while the program lists a /login of its own');
   assert.deepEqual(menu('log', OWN.filter((c) => c.name !== 'login' && c.name !== 'logout')).filter((s) => s.startsWith('Account')), [],

@@ -95,7 +95,6 @@ async function run(t) {
       return until(() => f.evaluate(([i, x]) => ([i, i.replace(/^Default /, '')].includes(document.body.dataset.vscodeThemeId) && document.body.classList.contains(x)) || null, [idOf, kind]), 15000, 200);
     };
     const formulas = (name) => ({ fill: FILL[name], ultracode: ULTRACODE, button: 'var(--vscode-button-background)' });
-    /* Opens the model menu and waits for Ultracode's switch to show as on. */
     const modelOpen = async (name) => {
       if (!(await f.evaluate(readOn, ['model', formulas(name)])).open) { await page.mouse.move(5, 5); await f.click('#model'); }
       return until(async () => { const x = await f.evaluate(readOn, ['model', formulas(name)]); const s = x.switches; return s.Ultracode && s.Ultracode.on ? x : null; }, 15000, 300);

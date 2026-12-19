@@ -38,7 +38,7 @@ async function play(ctx) {
   const agent = ctx.id('toolu');
   const agentId = `a${ctx.id('agent').replace(/\W/g, '').slice(-15)}`;
   const sub = (blocks, stop) => ctx.answer(blocks, stop, agent);
-  /* Sends the result of the subagent's call `toolId` as the program does, with `extra` merged into the message. */
+  /* Sends the result of the subagent's call `toolId`, with `extra` merged into the message. */
   const subResult = (toolId, content, isError, extra = {}) => {
     const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: isError }] };
     ctx.out({ type: 'user', message, parent_tool_use_id: agent, ...ctx.base(), ...extra });

@@ -7,13 +7,13 @@
  * A Claude Code page's scheduled prompts, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, the turn of helper/stand-in-turns/claude-fired-words.js), with
  * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. While the
- * conversation runs, three schedules set before the program started fire. Two of them have records in the transcript,
- * one written just after the program reported the firing and one just before. Each of these is drawn as the Claude
- * Code panel draws a prompt nobody typed: a box with the page's background and a 1px border all round, no coloured bar
- * and no badge, headed by a clock, the time and what fired it ("Scheduled task started", "Loop woke up"), with the
- * prompt under the head. This holds in Dark Modern, Light Modern and Dark High Contrast. The long prompt is folded
- * under Show more. The third prompt has no record and is the one-line "Scheduled task started". On hover neither box
- * nor that line shows Fork or rewind, while the typed message does: the Claude Code panel draws none on a fired
+ * conversation runs, three schedules fire that were set before the program started. Two of them have records in the
+ * transcript, one written just after the program reported the firing and one just before. Each of these is drawn as the
+ * Claude Code panel draws a prompt nobody typed: a box with the page's background and a 1px border all round, no
+ * coloured bar and no badge, headed by a clock, the time and what fired it ("Scheduled task started", "Loop woke up"),
+ * with the prompt under the head. This holds in Dark Modern, Light Modern and Dark High Contrast. The long prompt is
+ * folded under Show more. The third prompt has no record and is the one-line "Scheduled task started". On hover neither
+ * box nor that line shows Fork or rewind, while the typed message does: the Claude Code panel draws none on a fired
  * prompt. /rewind lists only the typed message. After a reload the two boxes are drawn the same way from the
  * transcript, still without Fork or rewind. The settings and the theme are restored.
  */
@@ -147,7 +147,7 @@ async function steps(t, reloaded) {
       expect: 'The same page with the first scheduled prompt\'s box opened: its head with the clock, the time and "Scheduled task started", the three paragraphs of the prompt whole, and "Show less" at the end of its last line.' });
     await c.f.evaluate(pressFold, { start: LINES.long.slice(0, 30), more: false });
     check(!!(await when((x) => { const b = longOf(x); return b && b.folded && b.more; }, 10000)), 'Show less folds it again', await read());
-    // FB2b. Fork or rewind on hover: none on a scheduled prompt, one on the typed message.
+    // FB2b.
     const idle = await when((x) => x.typedMenu === true, 15000);
     check(!!idle && idle.boxes.length >= 2 && idle.boxes.every((b) => !b.menu) && idle.marks.every((m) => !m.menu),
       'no scheduled prompt, box or line, has a Fork or rewind button, and the typed message has one', idle || (await read()));
@@ -188,7 +188,7 @@ async function steps(t, reloaded) {
     check(!!bl && !!bs && bl.head === 'Scheduled task started' && bl.folded && bs.head === 'Loop woke up' && !bl.badge && !bs.badge,
       'after the reload the two prompts are boxes with the same heads, the long one still folded', back || (await read()));
     const again = await when((x) => x.boxes.length >= 2 && x.typedMenu === true, 15000);
-    check(!!again && again.boxes.every((b) => !b.menu), 'drawn again, still no Fork or rewind on a scheduled prompt\'s box, and the typed message has one', again || (await read()));
+    check(!!again && again.boxes.every((b) => !b.menu), 'drawn again, still no Fork or rewind on a scheduled prompt\'s box', again || (await read()));
     await sleep(200);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);

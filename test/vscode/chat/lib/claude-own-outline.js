@@ -40,7 +40,6 @@ function readOwn() {
       peer: text.includes('The upload client passes again.'), job: text.includes('The docs build is green.'), cron: text.includes('Post the count of passing tests.') } };
 }
 
-/* In the page: clicks the line of the scheduled prompt that has no words, then presses Enter on it. */
 function pressMark() {
   const h = document.querySelector('#log .msg.user.line-msg.line-mark .line-head');
   if (!h) return false;
@@ -77,7 +76,7 @@ async function steps(t, reloaded) {
   const openList = async () => { const r = await read(); if (r && !r.shown && r.button) await c.f.click('#navBtn').catch(() => {}); };
   const mine = (r) => r.rows.filter((x) => x.user);
   try {
-    // OO1. While the conversation runs, a schedule set before the program started fires: its prompt has no words.
+    // OO1.
     await c.send('[turn:claude-not-typed] Note it.');
     if (!check(!!(await c.ended(LINES.done, 30000)), `the stand-in answers "${LINES.done}"`, await c.state().catch(() => null))) return c;
     const live = await when((x) => x.said.after && x.marks.length >= 1, 20000);

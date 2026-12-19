@@ -134,7 +134,7 @@ test("the arrow's strip is cut out of a screenshot of the whole window, using a 
   assert.deepEqual([shots, later.boxes.length, later.img && later.img.data.readUInt32BE((1 * 5 + 2) * 4) >>> 8], [2, 2, 0],
     'a box that moves gets a new screenshot until two readings agree');
   const never = await AA.stripPicture(page, { scrollIntoViewIfNeeded: async () => {}, boundingBox: (() => { let y = 0; return async () => ({ x: 10, y: y++, width: 5, height: 4 }); })() }, 3);
-  assert.deepEqual([never.img, never.boxes.length], [null, 3], 'a box that never settles gives no cut-out');
+  assert.deepEqual([never.img, never.boxes.length], [null, 3]);
   const src = fs.readFileSync(path.join(LIB, 'claude-answer-arrow.js'), 'utf8');
   assert.doesNotMatch(src, /strip\.screenshot\(/, 'no screenshot of the strip alone');
   assert.match(src, /const pic = await stripPicture\(page, strip\);\n\s*if \(!check\(!!pic\.img, /);
@@ -160,7 +160,7 @@ test('the stopped tab is read only while the window has the focus, and the windo
   const got = await readFocused(page, null, async () => focus[Math.min(i++, focus.length - 1)], async () => (++reads >= 2 ? 'plain' : null), 5000, 1);
   assert.deepEqual([got.value, got.fronted.length, raised, reads], ['plain', 2, 2, 2]);
   const none = await readFocused(page, null, async () => false, async () => 'plain', 30, 5);
-  assert.equal(none.value, null, 'without the focus the tab is not read at all');
+  assert.equal(none.value, null, 'the tab is never read without the focus');
   assert.ok(none.fronted.length >= 2);
   const src = fs.readFileSync(path.join(LIB, 'claude-official-glyphs.js'), 'utf8');
   assert.match(src, /const read = await readFocused\(page, proc, isFocused, /);
