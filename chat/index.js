@@ -1470,9 +1470,21 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
+  /* The chat page Open (the editor title bar's button and the status bar's item) and the commands that add a file or a
+     reference to a conversation go to: frontChat(), except that with no chat tab open the page the empty Agent Tower Chat
+     view holds for a new conversation nothing was sent from does not count, so that they start a conversation in a tab,
+     of the agent the New bar shows. That page is in front whenever the view is on the screen. */
+  const usedChat = () => {
+    const c = frontChat();
+    if (!c || !c.conversation || !sidebar.isSidebar(c.panel)) return c;
+    let standby = '';
+    try { standby = sidebar.standbyOne(); } catch (_) { standby = ''; }
+    if (!standby || c.conversation.id !== standby) return c;
+    return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => ap.isChatTab(t)) ? c : null;
+  };
   let addsToCodex = null;
   function noteAddTarget() {
-    const c = frontChat();
+    const c = usedChat();
     const on = !!(c && c.conversation && c.conversation.engine === 'codex');
     if (on === addsToCodex) return;
     addsToCodex = on;
@@ -1503,10 +1515,10 @@ function start(context, log, gate, channel, core) {
     subs.push(openItem);
     if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(paintOpenItem));
   }
-  /* Runs `fn` on the chat tab in front after bringing it forward and focusing it, or on a new conversation's tab when no
-     chat tab is open. */
-  async function toFrontChat(fn) {
-    let chat = frontChat();
+  /* Runs `fn` on the chat page `pick` gives, usedChat by default, after bringing it forward and focusing it, or on a new
+     conversation's tab when it gives none. */
+  async function toFrontChat(fn, pick = usedChat) {
+    let chat = pick();
     if (!chat) {
       const id = await newConversationId({ waits: true });
       if (!id) return false;
@@ -3138,7 +3150,7 @@ function start(context, log, gate, channel, core) {
         if (idle) { idle.panel.reveal(idle.panel.viewColumn, false); return true; }
         return newConversation();
       }
-      const chat = frontChat();
+      const chat = usedChat();
       if (chat) { chat.panel.reveal(chat.panel.viewColumn, false); return true; }
       const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
       if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
@@ -3389,7 +3401,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.focusInput`, (from) => {
       const ed = from === 'editor' ? vscode.window.activeTextEditor : null;
       const ref = ed && ed.document && ed.document.uri.scheme === 'file' && ed.selection && !ed.selection.isEmpty ? refOf(ed.document.uri.fsPath, ed) : null;
-      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); });
+      /* The page in front, also the empty sidebar's page for a new conversation, which may hold words typed in it. */
+      return toFrontChat((c) => { if (ref) c.compose({ refs: [ref] }); c.focusInput(); }, frontChat);
     }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
@@ -3527,7 +3540,7 @@ function start(context, log, gate, channel, core) {
         .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
       /* A warning, as Claude Code's; a Claude Code conversation in front (or none yet, which opens one) is named. */
       if (open.length) {
-        const front = frontChat();
+        const front = usedChat();
         const engine = front && front.conversation ? front.conversation.engine : '';
         warn(`Finish or close the open merge editor first. Choose Don't Save to keep the conflict markers that ${!engine || engine === 'claude' ? 'Claude' : 'the agent'} needs.`);
         return false;
