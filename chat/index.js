@@ -3039,7 +3039,10 @@ function start(context, log, gate, channel, core) {
   const engineKnown = (id) => { try { return String(backend.engineOf(id) || ''); } catch (_) { return ''; } };
   /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
      the start so that the tabs it did restore are in place; the record of this window's chat tabs is written from then
-     on. A window without a folder has no workspace storage and keeps no record. */
+     on. A window without a folder has no workspace storage and keeps no record. A temporary conversation's tab opens
+     again too, whatever its agent: the record follows the tabs, so one in it was still open when the window went, and
+     back in its tab it is open as one VS Code restored is, its countdown starting only once that tab is closed
+     (docs/temporary-conversations.md, If VS Code is closed). */
   const tabRecord = createTabRecord({
     file: context.storageUri && context.storageUri.scheme === 'file' ? path.join(context.storageUri.fsPath, 'chat-tabs.json') : '',
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
@@ -3049,7 +3052,6 @@ function start(context, log, gate, channel, core) {
         engine: engineKnown(ap.sessionOfUri(t.input.uri)) }))),
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
-    skip: (id) => temps.is(id),
     /* The tab that was in front of its group opens in front of it again, and its page is made there, as VS Code makes the
        page of a tab it restores in front. One that was behind opens behind, as VS Code restores it: no page until it is
        clicked, named as a restored tab is (restoredName below), with the envelope while its reply is unread; opened in
@@ -3145,9 +3147,12 @@ function start(context, log, gate, channel, core) {
      tests (startTabs below). */
   let droppedReopened = null;
   const reopenedAtStart = new Promise((r) => { droppedReopened = r; });
+  /* The conversations whose dropped tabs were opened again, for the window tests (droppedTabs below). */
+  let droppedOpened = [];
   const recordTimer = setTimeout(() => {
     if (vscode.workspace.isTrusted === false) { nameRestored().finally(droppedReopened); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
+      droppedOpened = opened.slice();
       /* The words name the tabs by their agent, as the record has it for each (src/host/tab-record.js). */
       const engines = opened.map((id) => (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || engineKnown(id));
       if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length, engines), 10000);
@@ -4332,6 +4337,9 @@ function start(context, log, gate, channel, core) {
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
+      /* The session ids of the chat tabs VS Code did not restore that the record of the window's chat tabs opened again
+         a moment after the start (src/host/tab-record.js), [] before then. */
+      droppedTabs: () => droppedOpened.slice(),
       /* The ask for a token mode on the chat pages: { on } turns on or off whether a page's message raises it, { start }
          writes the first-install record of the core's token mode (src/token-choice.js START_KEY), such as 'new' to have
          the mode asked for again; resolves to { on, start, ask }, ask being what the pages are told. */
