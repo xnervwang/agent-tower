@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A supervisor that only observes a conversation is not given its questions, which go to its lead; when it is told of
- * the conversation for another reason, as when a turn ends that its own plan waits on, the notice says which of them
- * its lead was given (src/supervisors/notices.js).
+ * the conversation for another reason, as when a turn ends that a message of its own started (one it sent while it led
+ * the conversation, known here from the record of its arrival), the notice says which of them its lead was given
+ * (src/supervisors/notices.js). A plan row of the observer's waiting on the conversation is no reason to tell it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +26,9 @@ module.exports = async ({ eq, tmp, root }) => {
     { key: OBS, title: 'Night', activity: 'stopped', running: true, open: true, plan: obsPlan },
     { key: M, title: 'Lexer', activity: 'working', running: true, open: true, plan, lastActiveAt: clock }];
   const sent = [];
+  let arrived = null;
   const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: () => true,
+    arrivedFrom: (k) => (k === M ? arrived : null),
     deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
   const step = async (ms) => { clock += ms; await svc.pass(); };
   try {
@@ -44,8 +47,17 @@ module.exports = async ({ eq, tmp, root }) => {
     await step(61000);
     await step(3000);
     await step(61000);
+    eq(sent.some(([k, t]) => k === OBS && /finished its turn/.test(t)), false, 'the observer is not told of a turn its plan waits on');
+    rows[2].activity = 'working';
+    arrived = { s: OBS, at: clock };
+    await step(3000);
+    rows[2].activity = 'stopped';
+    rows[2].lastActiveAt = clock;
+    await step(3000);
+    await step(3000);
+    await step(61000);
     const toObs = sent.filter(([k]) => k === OBS).map(([, t]) => t);
-    eq(toObs.length > 0 && toObs.some((t) => /finished its turn|its turn ended|finished a turn/.test(t)), true, 'the observer is told the turn its plan waits on ended');
+    eq(toObs.some((t) => /finished its turn/.test(t)), true, 'the observer is told of the turn its own message started');
     eq(toObs.some((t) => /Already given to the supervisor "Day" \(64eeeeee-0000-4000-8000-000000000101\), which asks the user: Keep the old token names\?/.test(t)), true,
       'and that the question went to its lead');
     eq(toObs.some((t) => /Question for the user:/.test(t)), false, 'without being given the question itself');

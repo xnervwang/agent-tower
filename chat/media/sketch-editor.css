@@ -1,0 +1,596 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The Sketch editor's box (media/sketch-ui.js), loaded with the editor the first time Sketch opens. Its sizes and
+   colours are those of Codex's Sketch editor: the canvas on #ffffff in a light theme and #212121 in a dark one
+   (--sketch-ground), and the buttons over it in the inks that go with that ground, whatever the editor's theme draws
+   round it. */
+.sketch-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.sketch-backdrop.fades {
+  animation: sketch-fade 250ms ease-out;
+}
+@keyframes sketch-fade {
+  from { opacity: 0; }
+}
+.sketch-box {
+  --sketch-ink: #0d0d0d;
+  --sketch-hover: rgba(0, 0, 0, 0.06);
+  --sketch-pressed: rgba(0, 0, 0, 0.1);
+  --sketch-raised: #ffffff;
+  --sketch-line: rgba(0, 0, 0, 0.1);
+  --sketch-primary: #0d0d0d;
+  --sketch-on-primary: #ffffff;
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--sketch-ink);
+  background: var(--sketch-ground, #ffffff);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sketch-box.dark {
+  --sketch-ink: #f3f3f3;
+  --sketch-hover: rgba(255, 255, 255, 0.08);
+  --sketch-pressed: rgba(255, 255, 255, 0.14);
+  --sketch-raised: #2f2f2f;
+  --sketch-line: rgba(255, 255, 255, 0.12);
+  --sketch-primary: #ffffff;
+  --sketch-on-primary: #0d0d0d;
+}
+/* The square box: the smaller of the view's width and height less 16px each side, at most --sketch-max. */
+.sketch-box.square {
+  width: min(calc(100vw - 32px), calc(100vh - 32px), var(--sketch-max, 720px));
+  height: min(calc(100vw - 32px), calc(100vh - 32px), var(--sketch-max, 720px));
+  border: 1px solid var(--sketch-line);
+  border-radius: 16px;
+}
+/* The drawer: the view's width, 70% of its height and the room of its edge, risen from the bottom. Its edge above and
+   below the canvas is the drawer itself, which a drag down closes; the bar on the top edge shows where to take it. */
+.sketch-box.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(70dvh + 1rem);
+  padding-top: 16px;
+  padding-bottom: 16px;
+  border-radius: 16px 16px 0 0;
+  touch-action: pan-x;
+  cursor: grab;
+}
+.sketch-box.sheet::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: rgba(128, 128, 128, 0.5);
+  pointer-events: none;
+}
+.sketch-backdrop.fades .sketch-box.sheet {
+  animation: sketch-rise 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+@keyframes sketch-rise {
+  from { transform: translateY(100%); }
+}
+.sketch-form {
+  cursor: default;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  margin: 0;
+}
+.sketch-frame {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: sketch-canvas;
+}
+.sketch-surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.sketch-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sketch-over {
+  pointer-events: none;
+}
+/* The canvas takes the focus as the box opens and keeps no ring: it is the whole box. */
+.sketch-base:focus {
+  outline: none;
+}
+.sketch-surface.read-only .sketch-base {
+  cursor: default;
+}
+/* Words being typed (media/sketch-text.js overlay): a field over the canvas at their box, laid out at 24px and made as
+   large as their size, so that its lines break where the drawing's do. */
+.sketch-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sketch-text-edit {
+  position: absolute;
+  transform-origin: top left;
+  pointer-events: auto;
+}
+.sketch-text-field {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  resize: none;
+  overflow: hidden;
+  transform-origin: top left;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
+  text-align: left;
+  direction: ltr;
+  letter-spacing: 0;
+  word-spacing: 0;
+  font-weight: 400;
+  font-style: normal;
+  font-kerning: normal;
+  font-synthesis: none;
+  font-variant-ligatures: normal;
+  text-rendering: optimizeLegibility;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The row over the canvas: × at the left, the tools in the middle, Undo and Redo at the right. */
+.sketch-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.sketch-close {
+  position: absolute;
+  left: 0;
+}
+.sketch-history {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sketch-btn {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sketch-ink);
+  cursor: pointer;
+}
+.sketch-btn > svg {
+  pointer-events: none;
+}
+.sketch-btn:hover:not(:disabled) {
+  background: var(--sketch-hover);
+}
+.sketch-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sketch-btn:focus-visible {
+  outline: 2px solid #2c67c5;
+  outline-offset: 2px;
+}
+.sketch-tools {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--sketch-line);
+  border-radius: 999px;
+  background: var(--sketch-raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.sketch-tools[hidden] {
+  display: none;
+}
+.sketch-tool[aria-pressed="true"],
+.sketch-tool[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--sketch-pressed);
+}
+/* Select's cursor sits a pixel right and down of the middle, as Codex's does. */
+.sketch-tool[data-tool="select"] > svg {
+  transform: translate(1px, 1px);
+}
+
+/* The shapes' menu under Shapes: the eight shapes, four by two. */
+.sketch-shapes-menu {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--sketch-line);
+  border-radius: 16px;
+  background: var(--sketch-raised);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.12), 0 4px 6px -4px rgba(0, 0, 0, 0.12);
+}
+.sketch-shapes-menu[hidden] {
+  display: none;
+}
+.sketch-shapes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 32px);
+  grid-template-rows: repeat(2, 32px);
+  gap: 2px;
+}
+.sketch-shape[aria-pressed="true"],
+.sketch-shape[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--sketch-pressed);
+}
+
+/* The width slider at the left: a thumb on a line, which widens to a wedge, wide at its top, while it is in use. */
+.sketch-side {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  z-index: 3;
+  width: 32px;
+  display: flex;
+  justify-content: center;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.sketch-slider {
+  pointer-events: auto;
+  position: relative;
+  width: 32px;
+  height: 192px;
+  outline: none;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.sketch-slider[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.sketch-wedge {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 50%;
+  width: 24px;
+  transform: translateX(-50%);
+  background: rgba(143, 143, 143, 0.4);
+  clip-path: polygon(calc(50% - 1px) 0%, calc(50% + 1px) 0%, calc(50% + 1px) 100%, calc(50% - 1px) 100%);
+  transition: clip-path 150ms ease-out;
+  pointer-events: none;
+}
+.sketch-box.dark .sketch-wedge {
+  background: rgba(175, 175, 175, 0.4);
+}
+.sketch-slider.open .sketch-wedge {
+  clip-path: polygon(10% 0%, 90% 0%, calc(50% + 1px) 100%, calc(50% - 1px) 100%);
+}
+.sketch-thumb {
+  position: absolute;
+  left: 50%;
+  top: calc(16px + (1 - var(--at, 0)) * (100% - 32px));
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  transform: translate(-50%, -50%);
+  transition: transform 120ms ease-out;
+  pointer-events: none;
+}
+.sketch-slider.open .sketch-thumb {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+.sketch-slider:focus-visible .sketch-thumb {
+  outline: 2px solid #2c67c5;
+  outline-offset: 2px;
+}
+
+/* The row under the canvas: the colours, in the middle once the canvas is 552px wide, and Attach sketch at the right. */
+.sketch-bottom {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.sketch-colors-wrap {
+  pointer-events: auto;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+}
+.sketch-colors-wrap::-webkit-scrollbar {
+  display: none;
+}
+@container sketch-canvas (min-width: 552px) {
+  .sketch-colors-wrap {
+    pointer-events: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    mask-image: none;
+  }
+}
+.sketch-colors {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  margin: 0 auto;
+  padding: 4px 1.25rem;
+  border: 0;
+}
+.sketch-swatch {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+}
+.sketch-box.dark .sketch-swatch {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.sketch-swatch:hover:not(:disabled):not(.on) {
+  transform: scale(1.05);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+}
+.sketch-box.dark .sketch-swatch:hover:not(:disabled):not(.on) {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.sketch-swatch.on,
+.sketch-custom.on .sketch-custom-mark {
+  box-shadow: 0 0 0 2px var(--sketch-ground, #ffffff), 0 0 0 4px #2c67c5;
+}
+.sketch-swatch:focus-visible {
+  outline: 2px solid #2c67c5;
+  outline-offset: 2px;
+}
+.sketch-swatch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* The custom colour: the system's colour input over a ring of colours, the colour itself in the ring once picked. */
+.sketch-custom {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: flex;
+  border-radius: 50%;
+}
+.sketch-custom-input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sketch-custom-input:disabled {
+  cursor: not-allowed;
+}
+.sketch-custom-mark {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, #ff375f 0deg, #ff9f0a 48deg, #ffd60a 92deg, #30d158 142deg, #64d2ff 202deg, #0a84ff 242deg, #5e5ce6 282deg, #bf5af2 324deg, #ff375f 360deg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+}
+.sketch-custom-input:focus-visible + .sketch-custom-mark {
+  outline: 2px solid #2c67c5;
+  outline-offset: 2px;
+}
+.sketch-custom-input:disabled + .sketch-custom-mark {
+  opacity: 0.5;
+}
+.sketch-custom-gap,
+.sketch-custom-dot {
+  display: none;
+  position: absolute;
+  border-radius: 50%;
+}
+.sketch-custom.on .sketch-custom-gap {
+  display: block;
+  inset: 3px;
+  background: #ffffff;
+}
+.sketch-custom.on .sketch-custom-dot {
+  display: block;
+  inset: 5px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.sketch-box.dark .sketch-custom.on .sketch-custom-dot {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.sketch-done {
+  margin-left: auto;
+  background: var(--sketch-primary);
+  color: var(--sketch-on-primary);
+}
+.sketch-done:hover:not(:disabled) {
+  background: var(--sketch-primary);
+  opacity: 0.9;
+}
+/* Why the page did not take the sketch. */
+.sketch-note {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  z-index: 4;
+  max-width: calc(100% - 96px);
+  padding: 6px 10px;
+  border: 1px solid var(--sketch-line);
+  border-radius: 8px;
+  background: var(--sketch-raised);
+  color: var(--sketch-ink);
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.sketch-note[hidden] {
+  display: none;
+}
+.sketch-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* "Discard changes?" over the box. */
+.sketch-ask-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+.sketch-ask {
+  box-sizing: border-box;
+  width: min(calc(100vw - 32px), 360px);
+  border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, #252526);
+  color: var(--vscode-foreground);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+.sketch-ask-form {
+  margin: 0;
+  padding: 10px 16px 16px;
+}
+.sketch-ask-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.sketch-ask-text {
+  margin: 4px 0 26px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+.sketch-ask-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sketch-ask-keep,
+.sketch-ask-drop {
+  width: 100%;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sketch-ask-keep {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.sketch-ask-drop {
+  background: #e02e2a;
+  color: #ffffff;
+}
+.sketch-ask-keep:focus-visible,
+.sketch-ask-drop:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #2c67c5);
+  outline-offset: 2px;
+}

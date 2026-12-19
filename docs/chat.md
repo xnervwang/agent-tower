@@ -117,6 +117,8 @@ Type a message in the message box and press Enter to send it; if `agentTower.cha
 
 You can always start a new line with Shift+Enter or Alt+Enter (Option+Enter on macOS). In Claude Code and OpenCode conversations, Ctrl+J starts a new line when `agentTower.chat.ctrlJInsertsNewline` is on.
 
+Alt+Enter (Option+Enter on macOS) also starts a new line in the page's other text boxes, such as the side question box, a plan comment, an edit of your message and the text boxes of a dialog. On macOS, Ctrl+F and Ctrl+P in a text box move the caret forward a character and up a line, except in Codex conversations, which leave them to VS Code as Codex's own panel does.
+
 Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can use Ctrl+Enter (Cmd+Enter on macOS) to choose the same command you would choose with Enter.
 
 In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
@@ -167,6 +169,139 @@ The page skips empty files and unsupported file types without inserting an `@` r
 
 The banner stays until you select its **x**, add files again or send the message. If several notices are waiting, you see one at a time, starting with the notice for your latest action. Select **N of M** (for example, **1 of 2**) before the **x** to see the next notice.
 
+### Draw a sketch
+
+You can draw on a canvas that opens over the chat page and attach your sketch to your message as an image on Claude Code, Codex and OpenCode pages.
+
+#### Open the editor
+
+The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer. [Goal mode](codex.md#goals) on a Codex page also hides **Sketch**. You can't attach images to messages you send from the sidebar's new-conversation page, so that page has no **Sketch**.
+
+Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
+
+Type `@` in the message box. On Claude Code and OpenCode pages, **Sketch** appears first, above the files, and stays listed if you type the start of `sketch`, `draw` or `drawing`. On a Codex page, `@` lists the same rows as **+**, and typing any part of those words keeps **Sketch** listed. On all three pages, choosing **Sketch** removes the `@` and the text you typed after it.
+
+Type `/` in the message box to open the menu. Choose `/sketch`, or type `draw` or `drawing` to find it.
+
+If the page is at least 640 pixels wide when you open the editor, it opens in a square box in the middle of the page. On narrower pages it opens in a bottom drawer that takes up 70% of the page's height. In a sidebar chat, the editor usually opens in the drawer.
+
+#### Draw
+
+In the square box, the toolbar at the top of the canvas has **Select**, **Pen**, **Text**, **Shapes** and **Eraser**. The drawer's toolbar has only **Pen**, **Shapes** and **Eraser**.
+
+Choose **Pen** and drag on the canvas. Stylus pressure controls the line width. If you draw with a mouse or your finger, the line gets thinner as you move faster.
+
+To cancel a line or shape while you're drawing it, press Esc (see [Close without attaching](#close-without-attaching)) or Ctrl+Z (Cmd+Z on macOS; see [Undo and redo](#undo-and-redo)).
+
+While the editor is open, Alt+Enter, Ctrl+J and Ctrl+Enter (Cmd+Enter on macOS) do not add a line to the message box or send your message.
+
+#### Shapes
+
+Open **Shapes** and choose **Line**, **Arrow**, **Rectangle**, **Ellipse**, **Triangle**, **Diamond**, **Star** or **Heart**. Drag on the canvas from corner to opposite corner, or from end to end for a line or arrow. Shapes have outlines with rounded corners and no fill.
+
+Hold Shift as you drag to keep a shape's width and height equal or to constrain a line or arrow to a multiple of 45 degrees.
+
+When you finish drawing in the square box, the editor switches to **Select** with the new shape selected. The drawer keeps **Shapes** active.
+
+#### Add text
+
+The **Text** tool is available only in the square box (see [Draw](#draw)). Choose **Text**, click the canvas where you want the words to appear, and type in the text box that opens there. The words use VS Code's interface font and wrap to fit the box. Press Enter to start a new line.
+
+While you type, Ctrl+Z (Cmd+Z on macOS) undoes changes in the text box without changing the drawing.
+
+Press Esc or Ctrl+Enter (Cmd+Enter on macOS) to put the words on the canvas. You can also finish by clicking elsewhere on the canvas, choosing another tool or [choosing a colour](#width-and-colour). The editor then switches to **Select** with your words selected. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
+
+With the **Text** tool, you can click existing text on the canvas to select it. Press Enter to edit it. Double-clicking the words opens the text box with all its text selected.
+
+#### Select and edit objects
+
+The **Select** tool is available only in the square box (see [Draw](#draw)). Choose **Select**, then click a line, a shape or some words. All the words typed in one text box are one object. A dashed blue box marks the selection. The small squares at the corners and the middle of each side are called handles. A **Line** or **Arrow** shape has a handle at each end. Press Esc to deselect the object. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
+
+You can drag the selected object within the canvas, but you can't drag it past the edge. As you drag words, blue guide lines show where their edges or centres line up with those of other words. The guides also appear where the words are evenly spaced. The words snap into place. Hold Alt while you drag to move them freely.
+
+Press an arrow key to move the selected object 1 pixel, or 10 pixels if you hold Shift. If you hold an arrow key down, [Undo](#undo-and-redo) takes back the whole move in one step.
+
+Drag a corner handle to resize the object while keeping its proportions. To stretch just one side, drag its handle. If you drag a handle past the opposite side, the shape flips. For words, drag a side handle to change the width of the box, and the words wrap to fit. Dragging a corner handle changes the text size.
+
+Press Delete or Backspace to remove the selected object. To copy and paste the selected object, use Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on macOS). The copy appears slightly offset from the original and is selected.
+
+#### Erase
+
+Choose **Eraser** and drag over the parts of a line or shape you want to remove. Erasing through the middle of a line leaves two pieces you can select separately in the square box.
+
+Touching any letter with **Eraser** removes all the words typed in the same text box.
+
+To resize a partly erased line or shape, select it with **Select** in the square box and drag its handles. The [slider](#width-and-colour) no longer changes its line width.
+
+#### Width and colour
+
+Use the slider on the left to set the width of the tool you're using. For **Text**, it sets the text size.
+
+| Tool | Range (pixels) | Initial value (pixels) |
+|---|---:|---:|
+| **Pen** and shapes | 2 to 48 | 12 |
+| **Text** | 8 to 128 | 24 |
+| **Eraser** | 4 to 96 | 32 |
+
+When the slider has focus, use the arrow keys to change the value by 1 pixel or Page Up and Page Down to change it by 10 pixels. Home sets the minimum and End sets the maximum.
+
+When you select an object, the slider shows its line width or text size and lets you adjust it. If you select a partly erased line or shape, the slider is dimmed. Its tooltip says "Width cannot be changed after partial erasing. Use the selection handles to resize."
+
+A new drawing starts in black in a light theme or white in a dark theme. To choose a colour for what you draw next, click the ring at the bottom to open your system's colour picker, or choose one of the 13 preset colours that follow it.
+
+With an object selected, you can change its colour by choosing a new one. If you're typing, the colour you choose applies to the words and places them on the canvas. Choosing a colour switches you to **Pen** if you're using **Eraser** or if you're using **Select** with nothing selected.
+
+#### Undo and redo
+
+Use **Undo** or **Redo** at the top right (the drawer has only **Undo**) to step back or forward one change at a time. You make one change each time you draw a line or shape, add text, move or resize an object, change its colour or make an eraser stroke.
+
+Press Ctrl+Z (Cmd+Z on macOS) to undo, or add Shift to redo. You can also redo with Ctrl+Y. These shortcuts also work in the drawer.
+
+If you use the undo shortcut while drawing a line or shape or dragging an object, it cancels only that action. In a text box, it undoes your typing. See [Add text](#add-text).
+
+With **Select** active, **Undo** and **Redo** also restore your selection and the colour and width chosen for drawing, as they were before the change for **Undo** and after it for **Redo**.
+
+#### Attach the sketch
+
+Once you have a drawing on the canvas, select **Attach sketch**, the round check-mark button at the bottom right. The editor closes and adds `Sketch.png` to your message. The image flies into its thumbnail in the message box unless your system is set to reduce motion. Click the **x** on the thumbnail to remove it.
+
+The PNG is cropped to your drawing with a 36-pixel margin in the canvas colour: `#212121` in a dark theme or white in a light theme. The image is at most 2048 pixels on a side, with a limit of 4 million pixels in total.
+
+Like a pasted image, the sketch goes to the agent when you send your message. It counts as one of the 8 images you can send per message, each up to 5 MB.
+
+If there's no room for another image, selecting **Attach sketch** keeps the editor open with your drawing on the canvas. The editor shows "A message can have at most 8 images." To remove an image from your message, you have to [close the editor](#close-without-attaching), which discards what you haven't attached.
+
+If a permission request arrives or the conversation stops accepting images while you draw, you can't add new lines or use **Attach sketch**. To answer a permission request, you have to close the editor, which discards what you haven't attached.
+
+#### Edit an attached sketch
+
+Click the sketch's thumbnail in the message box to reopen the editor, or press Enter or Space when the thumbnail has focus. Your drawing and colour stay as you left them, and the canvas keeps its original size. You start with the same tool unless you reopen the sketch in the drawer after using **Select** or **Text**. The drawer has neither tool, so you start with **Pen** instead.
+
+Select **Attach sketch** again to replace the picture in the same thumbnail without moving it among the attachments. This uses no extra image slot, so you can still attach your changes when your message already has 8 images.
+
+If you haven't changed anything, **Attach sketch** closes the editor without replacing the picture. See [Close without attaching](#close-without-attaching) for what happens to your changes when you close a reopened sketch.
+
+If the page can't accept a sketch, clicking the sketch's thumbnail opens the image over the page. This happens, for example, while a permission request is pending or when a Codex page is in goal mode.
+
+Once you send the message, you can no longer edit the sketch.
+
+#### Close without attaching
+
+Select the **x** at the top left, press Esc, click outside the editor or drag the drawer down by its top edge.
+
+Each time you press Esc, the editor takes the first action that applies:
+
+1. Closes the **Shapes** menu if it's open.
+2. Puts the words you're typing on the canvas.
+3. Cancels the line or shape you're drawing.
+4. Switches from **Text** to **Select** if the canvas has focus.
+5. With focus on the canvas, clears the object selection.
+6. Closes the editor.
+
+If you close the editor with a new drawing on the canvas or with a stroke still in progress, the **Discard changes?** dialog says "Your changes won't be saved". Choose **Keep editing** or **Discard changes**.
+
+If you reopen a sketch from its thumbnail and make no changes, you can close it at once without a prompt. After an edit, closing the sketch opens the **Discard changes?** dialog. Choose **Discard changes** to return to the version in the thumbnail.
+
 ### Finding your way in a conversation
 
 A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar. In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
@@ -175,7 +310,7 @@ In a Codex chat tab, the header has **Chat actions** and **Settings** before **B
 
 Under the message box, **+**, **/**, the [context ring](#context-and-background-work) and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. The ring shows how full the context window is. Use the note button to turn on or off the sound that plays when a turn finishes or stops to wait for you. In Codex, the approval mode takes the place of the permission mode.
 
-When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. In a narrow sidebar, the menu also lists the history button. If you're viewing a Claude Code page in a narrow sidebar, the menu also lists the button for the session's changes.
+When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too. In a narrow sidebar, the menu also lists the history button. If you're viewing a Claude Code page in a narrow sidebar, the menu also lists the button for the session's changes.
 
 A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. A folder with no conversations shows a suggestion for what to ask instead.
 
@@ -195,7 +330,7 @@ The handle on the rail at the right edge of the page lists your messages. On a C
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
-On a Claude Code or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus.
+On a Claude Code or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus. While the list of your messages is open, the rail stays visible and the conversation narrows to make room for it, so it covers no text.
 
 `/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
@@ -211,7 +346,7 @@ In **Focus view**, a single line takes the place of each run of hidden tool call
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 
-On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
+On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. Thinking rows that come in later open or stay closed the same way, and a row you open or close yourself stays as you left it until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
 

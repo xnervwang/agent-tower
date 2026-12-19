@@ -35,6 +35,9 @@
   const HIDDEN = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
   const HIDDEN_ALL = new RegExp(HIDDEN.source, 'g');
   const NOTE = 'This command has hidden characters, so it can’t be edited here. To change it, tell Claude what to do instead.';
+  /* The keys that start a new line (enter-keys.js), looked up as a key comes, whichever of the two files the page loads
+     first. */
+  const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
 
   const hasHidden = (text) => HIDDEN.test(String(text == null ? '' : text));
   /* `text` with each of those characters as «U+XXXX». */
@@ -228,6 +231,9 @@
     box.addEventListener('keydown', (e) => {
       const b = boxes.get(box);
       if (!b || !b.open || e.target !== box) return;
+      /* Alt+Enter (Option+Enter on a Mac) starts a new line in a box that can be changed, as in the panel's. */
+      const keys = b.readOnly ? null : enterKeys();
+      if (keys && keys.altEnterIn(e, box, box.ownerDocument)) return;
       if (e.key === 'Escape' && !b.readOnly) { e.preventDefault(); return; }
       if (b.readOnly && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'a') {
         e.preventDefault();

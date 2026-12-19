@@ -87,7 +87,7 @@ test('chat.js words a row so on a Claude Code page only', () => {
     'an MCP call that says Failed is drawn as a failed one');
   assert.match(PAGE, /entry\.state\.classList\.toggle\('declined', !!declined\);\n\s*\/\*[^*]*\*\/\n\s*if \(declinedFailed\) entry\.state\.classList\.remove\('declined'\);/,
     'not as a declined one');
-  assert.match(PAGE, /else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(shellWord\) entry\.state\.textContent = shellWord;/,
+  assert.match(PAGE, /else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';\n\s*else if \(shellWord\) entry\.state\.textContent = shellWord;/,
     'Failed after the words a command has of its own');
 });
 

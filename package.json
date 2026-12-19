@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -2276,7 +2276,7 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish and stops Codex and OpenCode turns. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish, unless it is waiting for your approval, for an answer to a question or for an MCP server's form, and stops Codex and OpenCode turns. With no turn running, closing or reloading the window also stops Claude Code's background commands and subagents within two seconds. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
@@ -2634,6 +2634,7 @@
     "@highlightjs/cdn-assets": "11.12.0",
     "@mermaid-js/tiny": "12.4.1",
     "@vscode/codicons": "0.0.45",
-    "markdown-it": "15.0.3"
+    "markdown-it": "15.0.3",
+    "polygon-clipping": "0.15.7"
   }
 }

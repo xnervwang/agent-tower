@@ -52,6 +52,7 @@ const { pick } = require('../channels');
 const sessions = require('./sessions');
 const { managedSources, signInTier } = require('./managed');
 const { wrapperSettingOf } = require('./launch');
+const { withWindows } = require('./program-notes');
 
 const LABELS = Object.freeze({
   bedrock: 'Amazon Bedrock', vertex: 'Google Vertex AI', foundry: 'Microsoft Foundry', apiKey: 'API key', authToken: 'Auth token',
@@ -611,6 +612,15 @@ function createAccount(deps = {}) {
       noteProgram(e);
       ask(e);
     } else if (ev.type === 'title') fire();
+    else if (ev.type === 'rateLimit' && ev.windows) {
+      /* The plan's usage windows the program says changed (program-notes.js windowsOf()): the limits shown follow them,
+         as Claude Code's panel follows each event's windows between its get_usage readings. */
+      const base = e.report || { session: null, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined, at: now() };
+      const limits = withWindows(base.rate_limits, ev.windows);
+      if (limits === base.rate_limits && base.rate_limits_available === true) return;
+      e.report = { ...base, rate_limits_available: true, rate_limits: limits, at: now() };
+      fire();
+    }
   };
 
   const track = (conv) => {

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * run/<host>/carried.json: the messages a conversation host leaves for the next host when it hands over to a newer
- * build (handoff.js). A conversation whose engine cannot leave its programs to the next host (no suspend(), as Codex's)
+ * build (handoff.js). A conversation whose engine cannot leave its programs to the next host (one without suspend())
  * loses its program with the hand-over, and with it a turn it had begun for a message the host took. The host waits for
  * such turns (host.js holdsHandover()), a message queued behind one too, but stops waiting for a turn that its program
  * has not started soon after the turn before it ended (host.js TURN_DUE_MS), and that message may be in the program as

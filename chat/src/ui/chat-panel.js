@@ -1077,7 +1077,8 @@ class ChatPanel {
     /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
     this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
       highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle),
-      images: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
+      images: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images),
+      'polygon-clipping': vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS['polygon-clipping']) };
     this.pageBundled = pageFiles.bundled(this.extensionUri && this.extensionUri.fsPath);
     if (!adopt) {
       webview.options = {
@@ -1146,13 +1147,17 @@ class ChatPanel {
   html(webview, mdDir, iconDir, hlDir) {
     const U = this.vscode.Uri;
     const dirs = this.pageDirs || { media: U.joinPath(this.extensionUri, 'media'), rows: this.rowsDir || U.joinPath(this.extensionUri, '..', 'src', 'page'),
-      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir, images: U.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
+      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir, images: U.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images),
+      'polygon-clipping': U.joinPath(this.extensionUri, ...pageFiles.FOLDERS['polygon-clipping']) };
     const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
     const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${pageUri(webview, U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
-    /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
-    const files = pageFiles.tags({ uri: (k, name) => pageUri(webview, U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
-      attrs: { library }, withBundle: this.pageBundled === true });
+    /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them; and the
+       addresses media/sketch.js loads the Sketch editor from, named on its own tag. */
+    const fileUri = (k, name) => pageUri(webview, U.joinPath(dirs[k], name));
+    const has = (k, name) => there(dirs[k], name);
+    const sketch = pageFiles.sketchFiles({ uri: fileUri, has, withBundle: this.pageBundled === true });
+    const files = pageFiles.tags({ uri: fileUri, has, attrs: { library, sketch }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';

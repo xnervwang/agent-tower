@@ -27,15 +27,15 @@ module.exports = async ({ eq, root }) => {
     .filter((x) => notices.includes(x))),
   ['"it is unclear whether the message you sent"', 'send the message again only if it is missing',
     '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
-    '"finished a turn the user started by typing in it directly, not through you"',
-    '"Its plan says:"', '"Its reply began:"', 'Do not pass on a question the user answered there',
-    'Do not send the user\'s words to that conversation again'].filter((x) => !notices.includes(x)),
+    '"Its plan says:"', '"Its reply began:"', 'the first turn after a message you sent it, once per message',
+    'a row of your own plan that names the conversation brings no notice', 'only once the conversation has gone 5 minutes without starting a turn',
+    '"Of that work, its"', 'closes a top-level row of its plan'].filter((x) => !notices.includes(x)),
   ['"has been idle for <N> minutes', 'only to you as the conversation\'s lead', 'If the row waits for a person to act',
     'send nothing, do not tell the user and reply `[[quiet]]`', 'ask it to start one background command that exits when the event happens',
     'ask it to check once now', '"is still idle"', '"This is the last notice about this row."', 'do not set your own alarm or check on a schedule',
     '"Supervisor notice from Agent Tower, not a message from the user"', '(opencode:<session id>)', 'lists only background commands and subagents', 'it cannot see detached commands or `opencode run` there']
     .filter((x) => !notices.includes(x))],
   [[], [], []],
-  'the supervisor skill says nothing of a queued message, and covers the notices about a message, a conversation stopped with rows in progress, a turn '
-    + 'the user typed into a conversation directly, and a conversation idle while a row waits on something nothing watches');
+  'the supervisor skill says nothing of a queued message, and covers the notices about a message, a conversation stopped with rows in progress, the first '
+    + 'turn after a message, background work no turn looked at, and a conversation idle while a row waits on something nothing watches');
 };

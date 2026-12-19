@@ -611,9 +611,9 @@ function createEngine(ctx = {}) {
       return rows.filter((m) => m && typeof m.value === 'string').map((m) => modelInfo(m, true));
     };
     /* modelSelection, the model its list checks (conversation.js); savedModel, the one its settings name;
-       unavailableModels, the models the account cannot use; and pickHeldBy, the run of the program its choice is held
-       on. */
-    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy'])];
+       unavailableModels, the models the account cannot use; pickHeldBy, the run of the program its choice is held
+       on; and authStatus, the program's sign-in command. */
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -1641,12 +1641,19 @@ function createEngine(ctx = {}) {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
+      /* A program let go of while a permission prompt or an MCP server's form waited, in its turn or a background
+         subagent's, is killed once it has refused the call or given a call its result (conversation.js stopAsked()),
+         moments after, and one let go of with work going and no turn to finish, such as a subagent in the background,
+         once the wait for it to exit has passed: the engine waits for that, so that the window it goes with does not go
+         first and leave the program to go on without anyone to answer it or to see what it does. */
+      const ending = [...open.values()].map((c) => { try { return typeof c.stopping === 'function' ? c.stopping() : null; } catch (_) { return null; } });
       open.clear();
       listeners.clear();
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
       account.dispose();
       editor.dispose();
+      await Promise.all(ending.filter(Boolean).map((p) => p.catch(() => {})));
     },
     /* The conversation host hands over: the programs that have something to finish go on for the next host to take
        on, and the engine lets go of the rest as dispose() does, the conversations left as they are. */

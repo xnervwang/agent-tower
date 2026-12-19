@@ -91,6 +91,11 @@
  *                 Agent Tower's Open diff once the card is hovered
  *   replies       a message a hook blocked, a reply with tables and a Mermaid chart, a turn that     C7.19 C7.20 C7.21
  *                 enters a worktree
+ *   replywidth    in the side bar 300px, then 520px wide, four replies (words alone; words and a     —
+ *                 call in one message; a thought and words in one message; a subagent's words, its
+ *                 call's row opened; stand-in-turns/cc-reply-width.js): each paragraph's line ends and
+ *                 the room its words have (replyRoom()), and what is drawn beside the first
+ *                 paragraph's lines at rest and with the pointer on it (roomBeside())
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
  *   subcalls      each subagent in the conversation of the subagent state opened from each page's   C1.28
@@ -107,9 +112,29 @@
  *                 then Run in background clicked on the subagent, on the command and on the folded
  *                 run, each answered with the profile's reply that the call was not moved (stand-in-
  *                 profiles/cc-probe.js); each page's Run in background controls measured (bgButtons())
+ *   subrows       a command and seven subagents, one in the background (the turn subrows ends of the      C1.28
+ *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run;
+ *                 again once three have ended, one has failed and one was stopped, folded and not; then
+ *                 once the turn has ended with the background one still running, and once that one has
+ *                 ended and the program has answered the notice of its end, folded and not, and its row in
+ *                 view. At each, Focus view's rows of the subagents (subRows()) and its folded rows
+ *                 (foldRows()), each Agent call's row (agentCards()) and the working line (workingLine())
+ *                 measured; with three ended, what each Agent call's row shows below its head (agentOpen()),
+ *                 then again with one that finished and the one stopped opened by their titles; then three
+ *                 commands run in the background (the turn bgcmds), as they run and once one has completed, one
+ *                 failed and one was stopped, each command's row (bgRows()) and the lines of the tasks' ends
+ *                 (taskLines()) noted
+ *   bgreopen      a conversation opened again whose commands and subagent ran in the background and ended    C1.28
+ *                 (writeBgReopen()): each command's row, the subagent's row, the lines of the tasks' ends and the
+ *                 log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real program wrote,
+ *                 that one too
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
+ *   ownmark       in the side bar at 300 and then 520 pixels, a message sent whose lines run to its   —
+ *                 box's edge, pointed at: where each page puts its Fork or rewind button and the
+ *                 words it lies over (ownMark()); on Agent Tower's page also with its list of your
+ *                 messages open
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -134,10 +159,11 @@ const scroll = require('./cc-scroll');
 const { until, sleep } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const TURNS = require('../helper/stand-in-turns/cc-probe');
+const REPLY_WIDTH = require('../helper/stand-in-turns/cc-reply-width');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates];
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates, ...TURNS.BGCMDS.gates];
 /* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
@@ -307,6 +333,155 @@ function bgButtons() {
   return out;
 }
 
+/* Focus view's rows of the subagents that run under a run's row, as each page draws them, in the page's order: the row
+   before and after each, its words and its numbers, where they sit, how they are drawn, and its dot and line. */
+function subRows() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+  const font = (e) => { const s = getComputedStyle(e); return { size: s.fontSize, color: s.color, weight: s.fontWeight, opacity: s.opacity, family: s.fontFamily.slice(0, 40), nums: s.fontVariantNumeric }; };
+  const name = (x) => (x ? `${x.getAttribute('data-testid') || String(x.className || '').slice(0, 60)}: ${tidy(x.innerText).slice(0, 60)}` : null);
+  const rows = [...document.querySelectorAll('[data-testid="focus-subagent-row"], [data-testid="focus-subagent-overflow-row"], #log .focus-sub')].filter((e) => e.getClientRects().length);
+  return rows.map((e) => {
+    const s = getComputedStyle(e);
+    const dot = getComputedStyle(e, '::before');
+    const line = getComputedStyle(e, '::after');
+    const label = e.querySelector('label');
+    const nums = e.querySelector(':scope > span');
+    return { kind: e.getAttribute('data-testid') || String(e.className), text: tidy(e.innerText), label: label ? tidy(label.innerText) : '', numbers: nums ? tidy(nums.innerText) : '',
+      waiting: e.hasAttribute('data-waiting') || e.classList.contains('waiting'), row: box(e.getBoundingClientRect()),
+      labelBox: label ? box(label.getBoundingClientRect()) : null, numbersBox: nums ? box(nums.getBoundingClientRect()) : null,
+      labelFont: label ? font(label) : null, numbersFont: nums ? font(nums) : null, padding: `${s.paddingTop} ${s.paddingRight} ${s.paddingBottom} ${s.paddingLeft}`,
+      lineHeight: s.lineHeight, cursor: s.cursor, role: e.getAttribute('role') || '', tabIndex: e.tabIndex,
+      dot: { left: dot.left, top: dot.top, width: dot.width, height: dot.height, background: dot.backgroundColor, border: `${dot.borderTopWidth} ${dot.borderTopStyle} ${dot.borderTopColor}`,
+        shadow: dot.boxShadow, animation: dot.animationName, translate: dot.translate, transform: dot.transform, visibility: dot.visibility, display: dot.display },
+      line: { display: line.display, content: line.content, left: line.left, top: line.top, bottom: line.bottom, width: line.width, background: line.backgroundColor },
+      before: name(e.previousElementSibling), after: name(e.nextElementSibling) };
+  });
+}
+
+/* Focus view's folded rows of the runs of calls, as each page draws them, in the page's order: their words. */
+function foldRows() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  return [...document.querySelectorAll('[data-testid="focus-fold-row"], #log .focus-line')].filter((e) => e.getClientRects().length)
+    .map((e) => ({ text: tidy(e.innerText), cls: String(e.className || '').slice(0, 120) }));
+}
+
+/* The call row of each subagent named in `descs` as each page draws it now: what the right end of its head says,
+   whether it shows the icon that opens its transcript, the line under it that says what a background subagent does,
+   and its dot. { desc, found: false } for one not shown. */
+function agentCards(descs) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const dotOf = (e) => { const d = getComputedStyle(e, '::before'); return { background: d.backgroundColor, border: `${d.borderTopWidth} ${d.borderTopStyle} ${d.borderTopColor}`, shadow: d.boxShadow, animation: d.animationName, size: `${d.width} ${d.height}` }; };
+  return descs.map((desc) => {
+    const t = [...document.querySelectorAll('#log .tool.agent-row')].find((r) => shown(r) && tidy((r.querySelector('.tool-summary') || {}).textContent) === desc);
+    if (t) {
+      const head = t.querySelector(':scope > .tool-head');
+      const end = head && head.querySelector(':scope > .agent-end');
+      const icon = head && head.querySelector(':scope > .agent-report');
+      const line = t.querySelector(':scope > .agent-line');
+      return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: shown(icon), bgLine: line && !line.hidden ? tidy(line.textContent) : '',
+        head: tidy(head && head.innerText), dot: dotOf(t), cls: String(t.className).slice(0, 120) };
+    }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let hit = null;
+    for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (n.nodeValue.trim() === desc && p && p.getClientRects().length && !p.closest('[data-testid^="focus-subagent"], #log .focus-sub, [role="dialog"]')) hit = p;
+    }
+    const row = hit && hit.closest('[class*="timelineMessage"]');
+    if (!row) return { desc, found: false };
+    const end = row.querySelector('[data-agent-end]');
+    const bgLine = row.querySelector('[data-testid="background-agent-line"]');
+    return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: [...row.querySelectorAll('a[title="Open transcript"]')].some(shown), bgLine: bgLine ? tidy(bgLine.innerText) : '',
+      head: tidy(hit.parentElement ? hit.parentElement.innerText : hit.innerText).slice(0, 120), dot: dotOf(row), cls: String(row.className).slice(0, 120) };
+  });
+}
+
+/* What each page shows of the Agent call titled `desc` below its head: the lines of its row's text after the head's,
+   on Agent Tower's page also the lines of the subagent's box (.child) where it shows; null where the row is not drawn. */
+function agentOpen(desc) {
+  const tidy = (t) => String(t || '').replace(/[ \t]+/g, ' ').trim();
+  const lines = (t) => String(t || '').split('\n').map(tidy).filter(Boolean);
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const t = [...document.querySelectorAll('#log .tool.agent-row')].find((r) => shown(r) && tidy((r.querySelector('.tool-summary') || {}).textContent) === desc);
+  if (t) {
+    const head = t.querySelector(':scope > .tool-head');
+    const child = t.querySelector(':scope > .child');
+    const all = lines(t.innerText);
+    return { open: t.classList.contains('open'), lines: all.slice(lines(head ? head.innerText : '').length), child: shown(child) ? lines(child.innerText) : null };
+  }
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let hit = null;
+  for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+    const p = n.parentElement;
+    if (n.nodeValue.trim() === desc && p && p.getClientRects().length && !p.closest('[data-testid^="focus-subagent"], #log .focus-sub, [role="dialog"]')) hit = p;
+  }
+  const row = hit && hit.closest('[class*="timelineMessage"]');
+  if (!row) return null;
+  const all = lines(row.innerText);
+  const at = all.findIndex((l) => l.includes(desc));
+  return { open: all.length > at + 2, lines: all.slice(at + 1), child: null };
+}
+
+/* The page's working line under the log, as each page writes it, and on Agent Tower's page the parts at its right that
+   say which calls run (its tool-clock spans) that show. */
+function workingLine() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const t = document.querySelector('#status');
+  if (t) return { text: tidy(t.innerText), clock: [...t.querySelectorAll('.tool-clock')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => tidy(e.innerText)) };
+  const row = document.querySelector('[class*="spinnerRow"]');
+  return row ? { text: tidy(row.innerText), clock: [] } : null;
+}
+
+/* The call row of each command named in `descs` (its description) as each page draws it now: its head's words, what
+   the row says after them, its dot, and on Claude Code's panel the background states it marks the row with
+   (data-in-background) and on Agent Tower's page the row's classes. { desc, found: false } for one not shown. */
+function bgRows(descs) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const dotOf = (e) => { const d = getComputedStyle(e, '::before'); return { background: d.backgroundColor, border: `${d.borderTopWidth} ${d.borderTopStyle} ${d.borderTopColor}`, shadow: d.boxShadow, animation: d.animationName, size: `${d.width} ${d.height}` }; };
+  return descs.map((desc) => {
+    const t = [...document.querySelectorAll('#log .tool.tl')].find((r) => shown(r) && tidy((r.querySelector(':scope > .tool-head .tool-summary') || {}).textContent) === desc);
+    if (t) {
+      const head = t.querySelector(':scope > .tool-head');
+      const state = head && head.querySelector(':scope > .tool-state');
+      return { desc, head: tidy(head && head.innerText), state: shown(state) ? tidy(state.textContent) : '', text: tidy(t.innerText).slice(0, 200), dot: dotOf(t), cls: String(t.className).slice(0, 160) };
+    }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let hit = null;
+    for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (n.nodeValue.trim() === desc && p && p.getClientRects().length && !p.closest('[role="dialog"]')) hit = p;
+    }
+    const row = hit && hit.closest('[class*="timelineMessage"]');
+    if (!row) return { desc, found: false };
+    const marks = [...row.querySelectorAll('[data-in-background]')].map((e) => e.getAttribute('data-in-background'));
+    return { desc, head: tidy(hit.parentElement ? hit.parentElement.innerText : hit.innerText).slice(0, 160), text: tidy(row.innerText).slice(0, 200), marks, dot: dotOf(row), cls: String(row.className).slice(0, 160) };
+  });
+}
+
+/* The lines each page draws for the end of a task that ran in the background, in the page's order (Agent Tower's
+   .task-line, Claude Code's [data-task-line]): { kind, name, end, text }; the words of every line the log draws as the
+   program's own (Agent Tower's notices, Claude Code's meta messages); and the messages of another sender the log shows
+   (Agent Tower's user rows with a sender, a subagent's report among them). */
+function taskLines() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const part = (l, sel) => tidy((l.querySelector(sel) || {}).textContent);
+  const lines = [...document.querySelectorAll('#log .task-line, [data-task-line]')].filter(shown)
+    .map((l) => ({ kind: part(l, '.task-kind, [data-task-kind]'), name: part(l, '.task-name, [data-task-name]'), end: part(l, '.task-end, [data-task-end]'), text: tidy(l.textContent) }));
+  const meta = [...document.querySelectorAll('#log > .notice, [class*="metaMessage_"]')].filter(shown).map((e) => tidy(e.innerText).slice(0, 200));
+  const speech = [...document.querySelectorAll('#log .msg.user.peer')].filter(shown).map((e) => tidy(e.innerText).slice(0, 200));
+  return { lines, meta, speech };
+}
+
+/* The log's words as the page shows them, at most 6000 characters: Agent Tower's #log, or Claude Code's messages. */
+function logWords() {
+  const log = document.querySelector('#log') || document.querySelector('[class*="messagesContainer"]') || document.body;
+  return String(log.innerText || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 6000);
+}
+
 const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
 
 function openCalls() {
@@ -316,6 +491,91 @@ function openCalls() {
   const shut = h.tagName === 'SUMMARY' ? !(h.parentElement && h.parentElement.open) : h.getAttribute('aria-expanded') === 'false';
   if (shut) h.click();
   return { clicked: shut, words: String(h.innerText || '').trim() };
+}
+
+/* Your message whose words include `start`, on either page, and its Fork or rewind button: the message's box and the
+   box its words are drawn on (Agent Tower's .user-box; on Claude Code's panel the part of the message that holds the
+   words, and whether the panel draws it as a bubble), the button's box and whether it shows, and the box of each word
+   of the message (its time too on Agent Tower's page) cut to its letters as the font draws them, with the words the
+   button lies over; the page's width, and on Agent Tower's page whether its list of your messages is open and its
+   box. With `mark`, the message's words box gets data-ccp-hit and `point` is a spot in it, at its left end, that the
+   list does not cover, for the pointer. */
+function ownMark({ start, mark = false }) {
+  const R = (b) => ({ top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) });
+  const named = (b) => b.getAttribute('title') === 'Fork or rewind' || b.getAttribute('aria-label') === 'Fork or rewind';
+  const msgOf = (b) => b.closest('.msg.user') || b.closest('[data-transcript-message]') || b.closest('[class*="userMessageContainer_"]');
+  const buttons = [...document.querySelectorAll('button')].filter(named);
+  const b = buttons.find((x) => { const m = msgOf(x); return m && (m.textContent || '').includes(start) && !m.closest('#pinned, #outline'); });
+  if (!b) return { found: false, buttons: buttons.length };
+  const m = msgOf(b);
+  /* A screen reader's own words: in a box of a pixel or less that clips them, or clipped away. */
+  const unseen = (p) => {
+    for (let e = p; e && e !== m.parentElement; e = e.parentElement) {
+      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      if (((r.width <= 1 || r.height <= 1) && cs.overflow !== 'visible') || (cs.clip && cs.clip !== 'auto') || /inset\(50%\)/.test(cs.clipPath)) return true;
+    }
+    return false;
+  };
+  const filled = (e) => { const bg = getComputedStyle(e).backgroundColor; return !!bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg); };
+  /* The words as drawn: the first text that shows `start`. */
+  const tw = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+  let shownText = null;
+  for (let n = tw.nextNode(); n && !shownText; n = tw.nextNode()) if (n.nodeValue.includes(start) && n.parentElement && n.parentElement.getClientRects().length && !unseen(n.parentElement)) shownText = n;
+  /* What holds them, from the words up to the message, for the record. */
+  const chain = [];
+  for (let e = shownText ? shownText.parentElement : null; e && e !== m.parentElement; e = e.parentElement) {
+    chain.push({ tag: e.tagName.toLowerCase(), cls: String(e.className || '').slice(0, 80), bubble: e.hasAttribute('data-bubble'), filled: filled(e), rect: R(e.getBoundingClientRect()) });
+  }
+  /* The words' box: Agent Tower's .user-box, or on the panel the nearest element round the words that has a fill (the
+     bubble as it is drawn), else the child of the message that holds them. */
+  let box = m.querySelector(':scope > .user-box');
+  if (!box && shownText) for (let e = shownText.parentElement; e && e !== m.parentElement && !box; e = e.parentElement) if (filled(e)) box = e;
+  if (!box) {
+    box = shownText ? shownText.parentElement : m;
+    while (box.parentElement && box.parentElement !== m) box = box.parentElement;
+  }
+  let fill = null;
+  for (let e = box; e && e !== m.parentElement; e = e.parentElement) if (filled(e)) { fill = e; break; }
+  const pen = document.createElement('canvas').getContext('2d');
+  const words = [];
+  const walk = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const p = n.parentElement;
+    if (!p || p.closest('button, [role="menu"], .user-actions') || !p.getClientRects().length || getComputedStyle(p).visibility === 'hidden' || unseen(p)) continue;
+    const cs = getComputedStyle(p);
+    pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    for (const x of n.nodeValue.matchAll(/\S+/g)) {
+      const mt = pen.measureText(x[0]);
+      const up = Math.max(0, mt.fontBoundingBoxAscent - mt.actualBoundingBoxAscent), down = Math.max(0, mt.fontBoundingBoxDescent - mt.actualBoundingBoxDescent);
+      const r = document.createRange();
+      r.setStart(n, x.index);
+      r.setEnd(n, x.index + x[0].length);
+      for (const c of r.getClientRects()) {
+        if (c.width <= 0.5 || c.height <= 0.5) continue;
+        words.push({ word: x[0], time: !!p.closest('.meta'), ...R({ top: c.top + up, bottom: c.bottom - down, left: c.left, right: c.right, width: c.width, height: c.bottom - down - c.top - up }) });
+      }
+    }
+  }
+  const br = R(b.getBoundingClientRect());
+  const meets = (x) => x.left < br.right - 0.5 && x.right > br.left + 0.5 && x.top < br.bottom - 0.5 && x.bottom > br.top + 0.5;
+  let shown = getComputedStyle(b).visibility === 'visible' && getComputedStyle(b).display !== 'none';
+  for (let e = b; e && e !== m.parentElement; e = e.parentElement) if (parseFloat(getComputedStyle(e).opacity) < 0.05) shown = false;
+  const top = words.length ? Math.min(...words.map((x) => x.top)) : 0;
+  const first = words.filter((x) => x.top < top + 4).sort((p, q) => p.left - q.left);
+  const list = document.getElementById('outline');
+  const lr = list && !list.hidden && list.getClientRects().length ? R(list.getBoundingClientRect()) : null;
+  const bx = R(box.getBoundingClientRect());
+  let point = null;
+  if (mark) {
+    for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+    box.setAttribute('data-ccp-hit', '');
+    const xAt = lr && lr.left < bx.left + 8 ? null : 4;
+    point = xAt === null ? null : { x: xAt, y: Math.round(bx.height / 2) };
+  }
+  return { found: true, width: document.documentElement.clientWidth, bubble: m.hasAttribute('data-bubble'), msg: R(m.getBoundingClientRect()), box: bx,
+    fill: fill ? R(fill.getBoundingClientRect()) : null, button: { ...br, shown }, toBox: { leftGap: +(bx.left - br.right).toFixed(1), rightGap: +(br.left - bx.right).toFixed(1), fromBoxLeft: +(br.left - bx.left).toFixed(1), fromBoxRight: +(bx.right - br.right).toFixed(1), fromBoxTop: +(br.top - bx.top).toFixed(1) },
+    words: words.length, over: words.filter(meets).map((x) => ({ word: x.word, time: x.time, left: x.left, right: x.right, top: x.top, bottom: x.bottom })),
+    firstLine: first.length ? { start: first[0].left, end: first[first.length - 1].right, words: first.map((x) => x.word).join(' ') } : null, list: lr, point, chain };
 }
 
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
@@ -575,6 +835,11 @@ const pasteImage = (P) => P.frame.evaluate((b64) => {
 const OFFICIAL_MODE = { sel: 'button', re: '\\(Shift\\+Tab\\)|^(Manual|Accept edits|Plan|Plan mode|Auto|Bypass permissions)$', exact: true, prefer: 'lowest' };
 const TOWER_MODE = { sel: '.mode-pick, #mode' };
 const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="option"], li, button, .menu-item, div[tabindex]';
+/* Probe ownmark's message: mostly words of one letter, so that each of its lines runs to within a letter of its box's
+   edge, and the word the stand-in answers with. */
+const OWN_MARK_START = 'Check these rows one by one:';
+const OWN_MARK_LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
+const OWN_MARK = `${OWN_MARK_START} ${OWN_MARK_LETTERS} ${OWN_MARK_LETTERS}, then reply with the single word Checked.`;
 /* A file the message box and the editor work on. */
 const SEL_FILE = (prep) => {
   const file = path.join(prep.folder, 'sel.js');
@@ -714,6 +979,244 @@ function writeFired(prep) {
   ccData.copyAs(prep.home, prep.folder, FIRED_ID, ccData.officialSideId(FIRED_ID));
   prep.sources.fired = FIRED_ID;
   prep.shapes[FIRED_ID] = ccData.shapeOf(file);
+}
+
+/* In the page: for each of `marks`, the paragraph or list item of a reply whose words start with it (the last one on
+   the page), with the right end of each of its lines (the right edge of its last word's box on that line), its own box,
+   its max-width, whether it is the first child of the reply's words, and the right end of the room those words have:
+   the content box of the element under the reply's own (Claude Code's assistant message, Agent Tower's .msg.reply or,
+   for a subagent's words, its .agent-step.step-text) that holds them; then the reply's own content box, the inner
+   right end of the log that scrolls it, the page's width and the reply's marks (its data- attributes, among them
+   Claude Code's data-says, and its classes). `advance` is the median step from one word's left edge to the next on its
+   first line. */
+function replyRoom(marks) {
+  const msgSel = '[data-testid="assistant-message"], .msg.reply, .agent-step.step-text';
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const inner = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth); };
+  const scroller = (e) => {
+    for (let x = e.parentElement; x; x = x.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight) return x;
+    }
+    return null;
+  };
+  const out = { view: innerWidth, items: [] };
+  for (const mark of marks) {
+    const el = [...document.querySelectorAll('p, li')].filter((e) => e.closest(msgSel) && tidy(e.textContent).startsWith(mark) && e.getClientRects().length).pop();
+    if (!el) { out.items.push({ mark, found: false }); continue; }
+    const msg = el.closest(msgSel);
+    let root = el;
+    while (root.parentElement && root.parentElement !== msg) root = root.parentElement;
+    const lines = new Map();
+    const lefts = new Map();
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const re = /\S+/g;
+      for (let m = re.exec(n.nodeValue); m; m = re.exec(n.nodeValue)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        for (const b of r.getClientRects()) {
+          if (b.width <= 0) continue;
+          const k = Math.round(b.top + b.height / 2);
+          lines.set(k, Math.max(lines.has(k) ? lines.get(k) : -Infinity, b.right));
+          if (!lefts.has(k)) lefts.set(k, []);
+          lefts.get(k).push(b.left);
+        }
+      }
+    }
+    const keys = [...lines.keys()].sort((a, b) => a - b);
+    const ends = keys.map((k) => lines.get(k));
+    const steps = keys.length ? lefts.get(keys[0]).slice(1).map((x, i) => x - lefts.get(keys[0])[i]).filter((d) => d > 0).sort((a, b) => a - b) : [];
+    const sc = scroller(el);
+    const room = inner(root);
+    const widest = ends.length ? Math.max(...ends) : NaN;
+    out.items.push({ mark, found: true, tag: el.tagName.toLowerCase(), firstChild: el === root.firstElementChild && el.tagName === 'P',
+      lines: ends.length, ends: ends.map(r1), widest: r1(widest), room: r1(room), gap: r1(room - widest), box: r1(el.getBoundingClientRect().right),
+      maxWidth: getComputedStyle(el).maxWidth, reply: r1(inner(msg)), log: sc ? r1(sc.getBoundingClientRect().left + sc.clientLeft + sc.clientWidth) : null,
+      advance: steps.length ? r1(steps[Math.floor(steps.length / 2)]) : null,
+      says: msg.hasAttribute('data-says'), data: [...msg.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).join(' '),
+      classes: String(msg.className || '').replace(/_[A-Za-z0-9-]{6}\b/g, '').slice(0, 120) });
+  }
+  return out;
+}
+
+/* In the page: what is drawn in the room between the right end of the lines of the reply item that starts with `mark`
+   and the right end of its room (replyRoom()), on each of its lines: the elements document.elementsFromPoint() gives
+   at five points across that room, the item and the elements holding it left out, each named by its tag, its class
+   (without the panel's generated suffix), its label and its words. Empty lists: nothing but the reply there. */
+function roomBeside(mark) {
+  const msgSel = '[data-testid="assistant-message"], .msg.reply, .agent-step.step-text';
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const el = [...document.querySelectorAll('p, li')].filter((e) => e.closest(msgSel) && tidy(e.textContent).startsWith(mark) && e.getClientRects().length).pop();
+  if (!el) return { mark, found: false };
+  const msg = el.closest(msgSel);
+  let root = el;
+  while (root.parentElement && root.parentElement !== msg) root = root.parentElement;
+  const rr = root.getBoundingClientRect();
+  const s = getComputedStyle(root);
+  const right = rr.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+  const box = el.getBoundingClientRect();
+  const lineH = parseFloat(getComputedStyle(el).lineHeight) || 20;
+  const seen = new Map();
+  const rows = [];
+  for (let y = box.top + lineH / 2; y < box.bottom; y += lineH) {
+    if (y < 0 || y > innerHeight) continue;
+    const found = [];
+    for (const x of [right - 19, right - 15, right - 10, right - 5, right - 1]) {
+      for (const e of document.elementsFromPoint(x, y)) {
+        if (e === el || e.contains(el) || el.contains(e)) continue;
+        const name = `${e.tagName.toLowerCase()}.${String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '').replace(/_[A-Za-z0-9-]{6}\b/g, '').trim().replace(/\s+/g, '.')}`
+          + `${e.getAttribute('aria-label') ? `[${e.getAttribute('aria-label')}]` : ''} ${tidy(e.textContent).slice(0, 40)}`.trim();
+        if (!found.includes(name)) found.push(name);
+        seen.set(name, (seen.get(name) || 0) + 1);
+      }
+    }
+    rows.push({ y: Math.round(y), found });
+  }
+  return { mark, found: true, right: Math.round(right * 10) / 10, lines: rows.length, rows, elements: [...seen.keys()] };
+}
+
+/*
+ * The probe bgreopen's conversation, its records as Claude Code 2.1.351 writes them: one message typed; an answer that
+ * runs three commands in the background and starts a subagent in the background; then, each in a turn the program
+ * began on its own and answered, the notice of the first command's end (completed), of the second's (failed with exit
+ * code 1) and of the subagent's (its report and what it used). The third command, which the app stopped, leaves only
+ * a queued notice, no record of it. The subagent's transcript and metadata are written beside it. The times are set so
+ * that each way of telling how long the subagent ran gives another number: its notice's <duration_ms> 3 s, its own
+ * transcript 8 s, its call to its notice 25 s. Written for both pages before the probe runs, as writeFired() writes
+ * its conversation.
+ */
+const REOPEN_ID = '7d2f1b3c-4e5a-4b6c-9d7e-8f90a1b2c3e4';
+const REOPEN = Object.freeze({
+  prompt: 'Build the docs, check the links and watch the logs in the background, and count the files meanwhile.',
+  agent: Object.freeze({ description: 'Count the files', prompt: 'List the files and count them.', subagent_type: 'general-purpose', run_in_background: true }),
+  agentId: 'a1b2c3d4e5f607182',
+  report: 'There are 2 files.',
+  usage: Object.freeze({ tokens: 10642, uses: 1, ms: 3095 }),
+  started: 'Started all four.',
+  answers: Object.freeze(['The docs build finished.', 'The link check failed with exit code 1.', 'The file count is 2.']),
+});
+function writeBgReopen(prep) {
+  const B = TURNS.BGCMDS;
+  const t0 = Date.now() - 3 * 3600000;
+  const at = (s) => new Date(t0 + Math.round(s * 1000)).toISOString();
+  const id = (kind, n) => `${REOPEN_ID.slice(0, 8)}-${kind}-4000-8000-${String(n).padStart(12, '0')}`;
+  const tasks = ['b7ean1vmx', 'bqdbsp8mx', 'b0e25rlix'];
+  const calls = ['toolu_probe_reopen_build', 'toolu_probe_reopen_links', 'toolu_probe_reopen_logs'];
+  const agentCall = 'toolu_probe_reopen_agent';
+  const runs = ['0mprobe01-11111111', '0mprobe02-22222222', '0mprobe03-33333333', '0mprobe04-44444444'];
+  const outDir = path.join(prep.home, 'reopen-tasks');
+  fs.mkdirSync(outDir, { recursive: true });
+  const files = [...tasks, REOPEN.agentId].map((t, i) => { const f = path.join(outDir, `${t}.output`); fs.writeFileSync(f, i < 2 ? `${B.outputs[i]}\n` : ''); return f; });
+  let parent = null;
+  let n = 0;
+  const base = { isSidechain: false, userType: 'external', entrypoint: 'sdk-cli', cwd: prep.folder, sessionId: REOPEN_ID, version: ccData.VERSION, gitBranch: 'HEAD' };
+  const rec = (s, body) => {
+    n += 1;
+    const uuid = id('0000', n);
+    const r = { parentUuid: parent, ...base, ...body, uuid, timestamp: at(s) };
+    parent = uuid;
+    return r;
+  };
+  const model = 'claude-sonnet-5-5';
+  const usage = { input_tokens: 4, output_tokens: 40, cache_read_input_tokens: 19000, cache_creation_input_tokens: 400 };
+  const said = (s, msg, content, stop) => rec(s, { type: 'assistant', message: { model, id: msg, type: 'message', role: 'assistant', content, stop_reason: stop, stop_sequence: null, usage } });
+  const answer = (s, msg, text) => said(s, msg, [{ type: 'text', text }], 'end_turn');
+  const result = (s, call, content, toolUseResult) => rec(s, { type: 'user', message: { role: 'user', content: [{ tool_use_id: call, type: 'tool_result', content }] }, toolUseResult, permissionMode: 'default' });
+  const notice = (s, run, content) => rec(s, { type: 'user', message: { role: 'user', content }, permissionMode: 'default', origin: { kind: 'task-notification', producer: 'session-task', runId: run },
+    promptSource: 'system', rowSource: 'recorded', turnOrigin: 'task_notification', queueSkipAttachments: true });
+  const cmdNotice = (i, status, summary) => ['<task-notification>', `<task-id>${tasks[i]}</task-id>`, `<tool-use-id>${calls[i]}</tool-use-id>`, `<output-file>${files[i]}</output-file>`,
+    `<status>${status}</status>`, `<summary>${summary}</summary>`, '</task-notification>'].join('\n');
+  const records = [rec(0, { type: 'user', message: { role: 'user', content: [{ type: 'text', text: REOPEN.prompt }] }, permissionMode: 'default', promptSource: 'sdk', rowSource: 'local', turnOrigin: 'sdk' })];
+  B.commands.forEach((c, i) => {
+    records.push(said(1 + i * 0.6, 'msg_probe_reopen_calls', [{ type: 'tool_use', id: calls[i], name: 'Bash', input: c }], 'tool_use'));
+    records.push(result(1.05 + i * 0.6, calls[i], `Command running in background with ID: ${tasks[i]}. Output is being written to: ${files[i]}`,
+      { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: tasks[i], backgroundOutputPath: files[i] }));
+  });
+  records.push(said(3, 'msg_probe_reopen_calls', [{ type: 'tool_use', id: agentCall, name: 'Agent', input: REOPEN.agent }], 'tool_use'));
+  /* The words the program answers the call with, by which Claude Code's panel knows the subagent it launched. */
+  const launched = ['Async agent launched successfully. (This tool result is internal metadata \u2014 never quote or paste any part of it, including the agentId below, into a user-facing reply.)',
+    `agentId: ${REOPEN.agentId} (internal ID - do not mention to user. Use SendMessage with to: '${REOPEN.agentId}', summary: '<5-10 word recap>' to continue this agent.)`,
+    'The agent is working in the background. You will be notified automatically when it completes.', `output_file: ${files[3]}`].join('\n');
+  records.push(result(3.05, agentCall, [{ type: 'text', text: launched }],
+    { isAsync: true, status: 'async_launched', agentId: REOPEN.agentId, description: REOPEN.agent.description, resolvedModel: model, prompt: REOPEN.agent.prompt, outputFile: files[3], canReadOutputFile: true, canContinueAgent: true }));
+  records.push(answer(4, 'msg_probe_reopen_started', REOPEN.started));
+  records.push(notice(5, runs[0], cmdNotice(0, 'completed', `Background command "${B.commands[0].description}" completed (exit code 0)`)));
+  records.push(answer(6, 'msg_probe_reopen_a1', REOPEN.answers[0]));
+  records.push(notice(7, runs[1], cmdNotice(1, 'failed', `Background command "${B.commands[1].description}" failed with exit code 1`)));
+  records.push(answer(8, 'msg_probe_reopen_a2', REOPEN.answers[1]));
+  records.push(notice(28, runs[3], ['<task-notification>', `<task-id>${REOPEN.agentId}</task-id>`, `<tool-use-id>${agentCall}</tool-use-id>`, `<output-file>${files[3]}</output-file>`,
+    '<status>completed</status>', `<summary>Agent "${REOPEN.agent.description}" finished</summary>`,
+    '<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>',
+    `<result>${REOPEN.report}</result>`, `<usage><subagent_tokens>${REOPEN.usage.tokens}</subagent_tokens><tool_uses>${REOPEN.usage.uses}</tool_uses><duration_ms>${REOPEN.usage.ms}</duration_ms></usage>`,
+    '</task-notification>'].join('\n')));
+  records.push(answer(29, 'msg_probe_reopen_a3', REOPEN.answers[2]));
+  /* The command the app stopped: its notice queued, never written as a record. */
+  records.push({ type: 'queue-operation', operation: 'enqueue', timestamp: at(29.5), sessionId: REOPEN_ID, stoppedTaskId: tasks[2],
+    content: ['<task-notification>', `<task-id>${tasks[2]}</task-id>`, `<tool-use-id>${calls[2]}</tool-use-id>`, `<output-file>${files[2]}</output-file>`, '<status>killed</status>',
+      `<summary>Task "${B.commands[2].description}" was stopped by the user or by the app connected to this session</summary>`,
+      '<note>When told to continue, leave this one off, even if no other work is left. Start it again for a new request that needs it.</note>', '</task-notification>'].join('\n') });
+  const file = ccData.write(prep.home, prep.folder, REOPEN_ID, records);
+  /* The subagent's own transcript, 8 s from its prompt to its report, and its metadata. */
+  const sub = path.join(path.dirname(file), REOPEN_ID, 'subagents');
+  fs.mkdirSync(sub, { recursive: true });
+  let sp = null;
+  let m = 0;
+  const srec = (s, body) => { m += 1; const uuid = id('5000', m); const r = { parentUuid: sp, ...base, isSidechain: true, agentId: REOPEN.agentId, ...body, uuid, timestamp: at(s) }; sp = uuid; return r; };
+  const subRecords = [
+    srec(3.5, { type: 'user', message: { role: 'user', content: REOPEN.agent.prompt }, rowSource: 'local' }),
+    srec(5, { type: 'assistant', message: { model, id: 'msg_probe_reopen_sub1', type: 'message', role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_probe_reopen_ls', name: 'Bash', input: { command: 'ls', description: 'List the files' } }], stop_reason: 'tool_use', stop_sequence: null, usage } }),
+    srec(5.1, { type: 'user', message: { role: 'user', content: [{ tool_use_id: 'toolu_probe_reopen_ls', type: 'tool_result', content: 'README.md\nnotes.txt' }] } }),
+    srec(11.5, { type: 'assistant', message: { model, id: 'msg_probe_reopen_sub2', type: 'message', role: 'assistant', content: [{ type: 'text', text: REOPEN.report }], stop_reason: 'end_turn', stop_sequence: null, usage } }),
+  ];
+  fs.writeFileSync(path.join(sub, `agent-${REOPEN.agentId}.jsonl`), subRecords.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  fs.writeFileSync(path.join(sub, `agent-${REOPEN.agentId}.meta.json`), JSON.stringify({ agentType: 'general-purpose', isBuiltIn: true, launchedWithDefaults: true, description: REOPEN.agent.description,
+    toolUseId: agentCall, spawnDepth: 1, requestShape: 'background', requestNonInteractive: true, model, modelNotNamed: true, finished: true }));
+  const last = new Date(t0 + 29500);
+  fs.utimesSync(file, last, last);
+  ccData.copyAs(prep.home, prep.folder, REOPEN_ID, ccData.towerId(REOPEN_ID));
+  ccData.copyAs(prep.home, prep.folder, REOPEN_ID, ccData.officialSideId(REOPEN_ID));
+  prep.sources.bgreopen = REOPEN_ID;
+  prep.shapes[REOPEN_ID] = ccData.shapeOf(file);
+  /* A transcript the real program wrote, named by AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT (from the work tree's root, or
+     absolute), with the folder of its subagents beside it: copied in as a conversation of the folder, its records'
+     folder made this one's. */
+  const real = process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT ? path.resolve(process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT) : '';
+  if (real && fs.existsSync(real)) {
+    const rid = path.basename(real, '.jsonl');
+    const first = fs.readFileSync(real, 'utf8').split('\n').map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).find((r) => r && typeof r.cwd === 'string');
+    const from = first ? first.cwd : '';
+    const swap = (text) => (from ? text.split(JSON.stringify(from).slice(1, -1)).join(JSON.stringify(prep.folder).slice(1, -1)) : text);
+    const dir = ccData.projectDir(prep.home, prep.folder);
+    fs.writeFileSync(path.join(dir, `${rid}.jsonl`), swap(fs.readFileSync(real, 'utf8')));
+    const subs = path.join(path.dirname(real), rid, 'subagents');
+    if (fs.existsSync(subs)) {
+      fs.mkdirSync(path.join(dir, rid, 'subagents'), { recursive: true });
+      for (const f of fs.readdirSync(subs)) fs.writeFileSync(path.join(dir, rid, 'subagents', f), swap(fs.readFileSync(path.join(subs, f), 'utf8')));
+    }
+    ccData.copyAs(prep.home, prep.folder, rid, ccData.towerId(rid));
+    ccData.copyAs(prep.home, prep.folder, rid, ccData.officialSideId(rid));
+    prep.sources.bgreal = rid;
+    prep.shapes[rid] = ccData.shapeOf(path.join(dir, `${rid}.jsonl`));
+  }
+}
+
+/* What probe bgreopen notes of a conversation opened again, under `label`: the rows of its commands and its subagent's
+   row (bgRows(), agentCards()), the lines of the tasks' ends (taskLines()) and the log's words; then a picture with
+   the commands in view and one with the ends of the tasks in view. */
+async function reopened(P, label, { commands, agent, last }) {
+  await sleep(1500);
+  await P.settle(3000);
+  P.note('bg rows', { label, rows: await P.frame.evaluate(bgRows, commands).catch((e) => e.message) });
+  P.note('agent cards', { label, cards: await P.frame.evaluate(agentCards, [agent]).catch((e) => e.message) });
+  P.note('task lines', { label, lines: await P.frame.evaluate(taskLines).catch((e) => e.message) });
+  P.note('log words', { label, words: await P.frame.evaluate(logWords).catch((e) => e.message) });
+  await P.scrollTo(commands[0]);
+  await P.snap(`${label}-calls`);
+  await P.scrollTo(last);
+  await sleep(600);
+  await P.snap(`${label}-ends`);
 }
 
 const PROBES = {
@@ -1051,6 +1554,97 @@ const PROBES = {
     }
     await P.waitText(B.closing, 20000);
     await look('ended');
+  } },
+  subrows: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    const R = TURNS.SUBROWS;
+    if (!(await P.open('empty'))) return;
+    const FOLD = { sel: '[data-testid="focus-fold-row"], #log .focus-line' };
+    const descs = [...R.agents, ...R.endings].map((a) => a.description);
+    const look = async (label) => {
+      await sleep(1200);
+      await P.settle(2500);
+      P.note('subagent rows', { label, rows: await P.frame.evaluate(subRows).catch((e) => e.message) });
+      P.note('fold rows', { label, rows: await P.frame.evaluate(foldRows).catch((e) => e.message) });
+      P.note('agent cards', { label, cards: await P.frame.evaluate(agentCards, descs).catch((e) => e.message) });
+      P.note('working line', { label, line: await P.frame.evaluate(workingLine).catch((e) => e.message) });
+      await P.snap(label);
+    };
+    let focus = false;
+    const focusKey = async (on) => { await P.box(); await P.key('Control+Alt+f'); focus = on; };
+    try {
+      await P.box();
+      await P.send('[turn:cc-probe] subrows ends');
+      if (!(await P.waitText(R.opening, 20000))) P.note('no turn', {});
+      await sleep(2000);
+      await look('live');
+      await focusKey(true);
+      await look('folded');
+      if (await P.click(FOLD)) {
+        await look('unfolded');
+        await P.click(FOLD);
+      }
+      P.gate(R.gates[0]);
+      await look('folded-two');
+      await focusKey(false);
+      await look('two');
+      /* The rows of a subagent in the foreground opened: the one that failed opens of itself; one that finished and
+         the one the user stopped are opened by their titles, then shut again. */
+      const opened = async (label) => {
+        const rows = {};
+        for (const d of descs) rows[d] = await P.frame.evaluate(agentOpen, d).catch((e) => e.message);
+        P.note('agent open', { label, rows });
+      };
+      await opened('two');
+      const pick = [R.agents[2].description, R.endings[1].description];
+      for (const d of pick) { await P.clickText({ text: d }); await sleep(900); }
+      await opened('two-open');
+      await P.scrollTo(R.agents[2].description);
+      await P.snap('two-open');
+      for (const d of pick) { await P.clickText({ text: d }); await sleep(600); }
+      P.gate(R.gates[1]);
+      if (!(await P.waitText(R.closing, 20000))) P.note('no closing', {});
+      await look('turn-ended');
+      await focusKey(true);
+      await look('turn-ended-folded');
+      P.gate(R.gates[2]);
+      if (!(await P.waitText(R.takenUp, 20000))) P.note('no answer to the notice', {});
+      await look('all-ended-folded');
+      await focusKey(false);
+      await look('all-ended');
+      /* The background one's row once it has ended, in view. */
+      await P.scrollTo(R.agents[1].description);
+      await look('all-ended-card');
+      /* Three commands run in the background (the turn bgcmds), ended one at a time: one completes and one fails, each
+         notice taken up in a turn of the program's own, and one the app stops. Each command's row (bgRows()) and the
+         lines of the tasks' ends (taskLines()) are noted as they run and once all have ended. */
+      const B = TURNS.BGCMDS;
+      const commands = B.commands.map((c) => c.description);
+      const lookBg = async (label) => {
+        await sleep(1200);
+        await P.settle(2500);
+        P.note('bg rows', { label, rows: await P.frame.evaluate(bgRows, commands).catch((e) => e.message) });
+        P.note('task lines', { label, lines: await P.frame.evaluate(taskLines).catch((e) => e.message) });
+        await P.scrollTo(commands[0]);
+        await P.snap(label);
+      };
+      await P.box();
+      await P.send('[turn:cc-probe] bgcmds');
+      if (!(await P.waitText(B.started, 20000))) P.note('no bgcmds turn', {});
+      await lookBg('bg-running');
+      P.gate(B.gates[0]);
+      if (!(await P.waitText(B.answers[0], 20000))) P.note('no answer to the first notice', {});
+      P.gate(B.gates[1]);
+      if (!(await P.waitText(B.answers[1], 20000))) P.note('no answer to the second notice', {});
+      P.gate(B.gates[2]);
+      await sleep(1500);
+      await lookBg('bg-ended');
+      await P.scrollTo(B.answers[1]);
+      await sleep(600);
+      await P.snap('bg-ended-tail');
+    } finally {
+      if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
+      for (const g of [...R.gates, ...TURNS.BGCMDS.gates]) P.gate(g);
+    }
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
     if (!(await P.open('entries'))) return;
@@ -1622,6 +2216,41 @@ const PROBES = {
       if (name === 'mermaid') { await P.scrollTo('T3-END'); await P.snap('mermaid-chart'); }
     }
   } },
+  replywidth: { place: 'side', items: [], run: async (P) => {
+    const M = REPLY_WIDTH.MARKS;
+    const clear = () => P.t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    if (!(await P.open('empty'))) return;
+    for (const [how, last] of [['', M.three], ['call', M.after], ['think', M.thought], ['agent', M.done]]) {
+      await P.send(`[turn:cc-reply-width] ${how}`.trim());
+      if (!(await P.waitText(last, 20000))) P.note('turn not shown', { how, last });
+      await P.settle();
+    }
+    /* The subagent's words show once its call's row is opened, on both pages. */
+    const opened = await P.clickText({ text: REPLY_WIDTH.AGENT.description, up: 'button, summary, [role="button"], [aria-expanded], .call-head, .fold-head, .tool-head' }).catch(() => null);
+    P.note('subagent row opened', { opened, shown: await P.waitText(M.sub, 10000) });
+    await P.settle();
+    for (const width of [300, 520]) {
+      /* The side bar's width as dragged; a note's own `side` names the page. */
+      const bar = await I.sideWidth(P.t, width);
+      await sleep(600);
+      await P.settle();
+      P.note(`w${width} room`, { bar, ...(await P.frame.evaluate(replyRoom, Object.values(M)).catch((e) => ({ error: e.message }))) });
+      for (const [label, mark] of [['plain', M.one], ['call', M.lead], ['think', M.thought], ['sub', M.sub]]) {
+        await P.scrollTo(mark);
+        await P.t.page.mouse.move(2, 2);
+        await clear();
+        await sleep(500);
+        P.note(`w${width} ${label} beside at rest`, await P.frame.evaluate(roomBeside, mark).catch((e) => ({ error: e.message })));
+        await P.snap(`w${width}-${label}`);
+        const hit = await P.clickText({ text: mark, stay: true }, { hover: true }).catch(() => null);
+        if (hit && !hit.error) {
+          await sleep(500);
+          P.note(`w${width} ${label} beside hovered`, await P.frame.evaluate(roomBeside, mark).catch((e) => ({ error: e.message })));
+          await P.snap(`w${width}-${label}-hover`);
+        } else P.note(`w${width} ${label} not hovered`, { hit });
+      }
+    }
+  } },
   fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
     if (!(await P.open('fired'))) return;
     const folds = () => P.frame.evaluate(() => [...document.querySelectorAll('#log .msg.user.fired')].map((r) => {
@@ -1644,6 +2273,13 @@ const PROBES = {
     await P.snap('rewind', { window: true });
     await P.key('Escape');
   } },
+  bgreopen: { place: 'mid', items: ['C1.28'], before: async (t, prep) => { writeBgReopen(prep); }, run: async (P) => {
+    const commands = TURNS.BGCMDS.commands.map((c) => c.description);
+    if (await P.open('bgreopen')) await reopened(P, 'reopen', { commands, agent: REOPEN.agent.description, last: REOPEN.answers[2] });
+    if (!P.prep.sources.bgreal) return;
+    await P.t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    if (await P.open('bgreal')) await reopened(P, 'real', { commands, agent: REOPEN.agent.description, last: 'found 2 entries' });
+  } },
   clear: { place: 'mid', items: ['C7.24'], run: async (P) => {
     if (!(await P.open('history'))) return;
     await P.box();
@@ -1664,6 +2300,41 @@ const PROBES = {
     await P.key('Enter');
     await sleep(3000);
     await P.snap('asked');
+  } },
+  ownmark: { place: 'side', items: [], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send(OWN_MARK);
+    /* The answer: the word a second time on the page, the message itself having the first. */
+    const answered = await until(() => P.frame.evaluate(() => (document.body.innerText.match(/\bChecked\b/g) || []).length >= 2).catch(() => false), 20000, 200);
+    P.note('answered', { answered: !!answered });
+    await P.settle();
+    /* Agent Tower's list of your messages opened or closed with its handle on the rail. */
+    const listTo = async (open) => {
+      const now = await P.frame.evaluate(() => { const b = document.getElementById('navBtn'); return b && !b.hidden ? b.getAttribute('aria-pressed') === 'true' : null; }).catch(() => null);
+      if (now === null || now === open) return now;
+      /* Clicked in the page: in a page 400px wide or narrower the rail takes no clicks until it peeks (claude-row-look.css). */
+      await P.frame.evaluate(() => document.getElementById('navBtn').click()).catch((e) => P.note('list handle click failed', { error: e.message }));
+      await sleep(600);
+      return P.frame.evaluate(() => document.getElementById('navBtn').getAttribute('aria-pressed') === 'true').catch(() => null);
+    };
+    for (const want of [300, 520]) {
+      const got = await I.sideWidth(P.t, want);
+      await P.refind(OWN_MARK_START);
+      await P.settle(3000);
+      for (const list of P.side === 'tower' ? [false, true] : [false]) {
+        const open = P.side === 'tower' ? await listTo(list) : null;
+        await P.scrollTo(OWN_MARK_START);
+        /* The pointer on the left end of the message's words box, where the list does not cover it. */
+        const at = await P.frame.evaluate(ownMark, { start: OWN_MARK_START, mark: true }).catch((e) => ({ error: e.message }));
+        if (at && at.point) await P.frame.hover('[data-ccp-hit]', { position: at.point, force: true, timeout: 5000 }).catch((e) => P.note('hover failed', { error: e.message }));
+        else await P.t.page.mouse.move(2, 2);
+        await sleep(700);
+        const m = await P.frame.evaluate(ownMark, { start: OWN_MARK_START }).catch((e) => ({ error: e.message }));
+        P.note('own mark', { want, got, list: open, pointed: !!(at && at.point), ...m });
+        await P.snap(`w${want}${list ? '-list' : ''}`);
+      }
+      if (P.side === 'tower') await listTo(false);
+    }
   } },
 };
 
@@ -1754,4 +2425,4 @@ async function run(t) {
     expect: 'The editor area after the last probe closed its tabs: no editor open, and the rest of the window as the step found it.' });
 }
 
-module.exports = { run, picked, PROBES, PROFILE };
+module.exports = { run, picked, PROBES, PROFILE, writeBgReopen, REOPEN, REOPEN_ID };

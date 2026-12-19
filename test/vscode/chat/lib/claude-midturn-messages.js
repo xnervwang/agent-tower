@@ -11,8 +11,10 @@
  * notice are sent; they wait in the queue, and once that command's result is in the program adds both to the turn, as
  * Claude Code does. Each then shows in the log once, after the second command and before the third, the notice drawn
  * as a notice, and the queue is empty. With Focus view on both still show, and after a reload the page redrawn from
- * the transcript shows the same. A background command's notice that comes between two turns, before your next
- * message, does not move the start of that message's turn. The settings go back as they were.
+ * the transcript shows the same. A command run in the background that ends between two turns, before your next
+ * message, shows its end as the Claude Code panel does, on its row alone: no Running there and the success mark's dot,
+ * and no line of the end in the log. Its notice does not move the start of that message's turn. The settings go back
+ * as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,6 +41,20 @@ function readRows() {
   const q = document.getElementById('queued');
   return { focus: document.body.classList.contains('focus-view'), status: document.body.dataset.status || '', rows,
     queued: q && shown(q) ? q.textContent.replace(/\s+/g, ' ').trim() : '' };
+}
+
+/* In the page: the row of the Bash call described as `words`: whether it runs in the background, whether its Running
+   pill shows, its dot's fill and the success mark as the page resolves it; null without the row. */
+function bgRow(words) {
+  const row = [...document.querySelectorAll('#log > .tool[data-tool="Bash"]')].find((r) => { const s = r.querySelector('.tool-summary'); return !!s && s.textContent.includes(words); });
+  if (!row) return null;
+  const pill = row.querySelector(':scope > .tool-head .bg-word');
+  const d = document.createElement('span');
+  d.style.setProperty('background-color', 'var(--cc-success-mark)');
+  row.append(d);
+  const success = getComputedStyle(d).backgroundColor;
+  d.remove();
+  return { runs: row.classList.contains('bg-runs'), pill: !!pill && getComputedStyle(pill).display !== 'none', dot: getComputedStyle(row, '::before').backgroundColor, success };
 }
 
 /* Where the two messages sit in the turn of `ask`: the rows that hold them, and the rows of the second and third
@@ -129,11 +145,15 @@ async function steps(t, reloaded) {
     await toggle();
     await when((r) => !r.focus, 10000);
 
-    // MT4. A background command's notice between two turns.
-    await c.send('[turn:claude-focus-text] notice');
+    // MT4. A command run in the background that ends between two turns.
+    const watch = () => c.f.evaluate(bgRow, FOCUS.watch.description).catch(() => null);
+    await c.send('[turn:claude-focus-text] notice gate=mt4-watch');
     await c.ended(FOCUS.started, 30000);
-    const told = await until(async () => { const r = await read(); return r && r.rows.some((x) => /Watch the build/.test(x.text)) ? r : null; }, 15000, 200);
-    check(!!told, 'the background command\'s notice comes in the log after that turn', await read());
+    const going = await until(async () => { const w = await watch(); return w && w.runs && w.pill ? w : null; }, 15000, 200);
+    check(!!going, 'after that turn its command still runs in the background, its row saying Running', going || await watch());
+    fs.writeFileSync(path.join(gates, 'mt4-watch'), 'go');
+    const told = await until(async () => { const w = await watch(); return w && !w.runs && !w.pill && w.dot === w.success ? w : null; }, 15000, 200);
+    check(!!told, 'once the command ends its row says Running no more and its dot is the success mark, as the Claude Code panel shows the end of a background command', told || await watch());
     await sleep(6000);
     await c.send(`[turn:claude-midturn] ${AGAIN}`);
     await c.ended(MID.done, 30000);
@@ -141,6 +161,9 @@ async function steps(t, reloaded) {
       const reply = at < 0 ? null : r.rows.slice(at).find((x) => x.k === 'reply' && x.text.includes(MID.done)); return reply ? reply : null; }, 15000, 200);
     const secs = timed ? Number((/\b\d{2}:\d{2}:\d{2}\s*(\d+)s/.exec(timed.text) || [])[1]) : NaN;
     check(!!timed && Number.isFinite(secs) && secs < 6, 'the turn of the message sent after the notice is timed from that message, not from the notice six seconds earlier', timed);
+    /* Read once the next turn's reply shows: the notice came before that turn on the program's output. */
+    const ends = ((await read()) || { rows: [] }).rows.filter((x) => x.k !== 'tool' && x.text.includes(FOCUS.watch.description));
+    check(!!timed && ends.length === 0, 'no line of the command\'s end comes in the log, as the Claude Code panel draws none while the conversation runs', ends);
 
     // MT5. After a reload.
     await reloaded();

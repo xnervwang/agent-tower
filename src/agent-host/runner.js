@@ -16,7 +16,10 @@
  * key, a socket and a control protocol of its own, as if it had a runner of its own; what is said below is of one
  * program and its folder. The process exits once every program it started has been released or has left.
  *
- * <spec> is base64 of JSON { id, command, args, cwd }. The program gets the runner's environment, less
+ * <spec> is base64 of JSON { id, command, args, cwd, keepSegments? }: keepSegments, when it is a whole number above 0,
+ * is how many segments of the output are kept in place of SEGMENTS_KEPT (SEGMENTS_MAX at most), for a program whose
+ * output many conversations share; a runner from before it reads the spec without it. The program gets the runner's
+ * environment, less
  * AGENT_TOWER_RUNNER_ELECTRON and, when that is set, ELECTRON_RUN_AS_NODE (which only the runner needed). The folder
  * (dirs.js runnerDirs) holds `key`, written by the host before the start, and the runner writes there:
  *
@@ -78,6 +81,9 @@ const path = require('path');
 const RUNNER_PROTOCOL = 1;
 const SEGMENT = 16 * 1024 * 1024;
 const SEGMENTS_KEPT = 4;
+const SEGMENTS_MAX = 64;
+/* How many segments the program of `spec` keeps. */
+const segmentsKept = (spec) => (spec && Number.isInteger(spec.keepSegments) && spec.keepSegments > 0 ? Math.min(spec.keepSegments, SEGMENTS_MAX) : SEGMENTS_KEPT);
 const KEEP_MS = 10 * 60 * 1000;
 const CHUNK = 1024 * 1024;
 const STDERR_TAIL = 16 * 1024;
@@ -110,6 +116,7 @@ function run(dir, specText, programEnv = process.env) {
   const env = { ...programEnv };
   if (env.AGENT_TOWER_RUNNER_ELECTRON) { delete env.ELECTRON_RUN_AS_NODE; delete env.AGENT_TOWER_RUNNER_ELECTRON; }
   const socket = socketOf(dir);
+  const keep = segmentsKept(spec);
   const conns = new Set();
   let size = 0;
   let segStart = 0;
@@ -138,7 +145,7 @@ function run(dir, specText, programEnv = process.env) {
     segStart = at;
     segFd = fs.openSync(path.join(dir, `out-${at}.log`), 'a', 0o600);
     const all = segments();
-    for (const old of all.slice(0, Math.max(0, all.length - SEGMENTS_KEPT))) { try { fs.unlinkSync(path.join(dir, `out-${old}.log`)); } catch (_) { /* gone */ } }
+    for (const old of all.slice(0, Math.max(0, all.length - keep))) { try { fs.unlinkSync(path.join(dir, `out-${old}.log`)); } catch (_) { /* gone */ } }
   }
   openSegment(0);
 
@@ -370,4 +377,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { RUNNER_PROTOCOL, CARRY_MAX, socketOf, run };
+module.exports = { RUNNER_PROTOCOL, CARRY_MAX, SEGMENTS_KEPT, SEGMENTS_MAX, segmentsKept, socketOf, run };

@@ -7,27 +7,24 @@
  * The notices a supervisor gets about the conversations it manages, worked out from the session table on each pass (the
  * texts in src/supervisors/table.js noticeText):
  *
- *   waiting    the conversation started to wait for the user (a permission, a question form): its lead only
- *   question   its plan has a question for the user the lead was not given yet; `answered` when one the lead was given
- *              is no longer asked: its lead only
- *   done       a turn ended: the supervisor whose message started it (`started`), and every supervisor whose own plan
- *              has an open row waiting on the conversation
- *   typed      the same for a turn the user started by typing in the conversation after the supervisor's last message,
- *              with the first line the user typed (the reply file's `said`): its lead only, and only when its own plan
- *              waits on the conversation or the conversation asks or asked the user something; the supervisor whose
- *              message started an earlier turn is not told of it
- *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since;
- *              one that ran a turn while its background work was counted running, as for a notice its engine gave it of
- *              that work, counts as `done`, and so does one that runs a turn after the change was made and before it is
- *              sent: the turn's end takes its place, and one still in that turn when the notice is due waits for its end
+ *   waiting    the conversation started to wait for the user (a permission, a question form, its plan's approval):
+ *              its lead only
+ *   question   its plan has a question for the user the lead was not given yet, a question known by its row (number
+ *              and title), so that new words for it are not a new one; `answered` when one the lead was given is no
+ *              longer asked: its lead only
+ *   done       the first turn to end after the supervisor's latest message reached it (`started`): that supervisor only,
+ *              once per message, as its file in NOTICES_DIR records (`reported`); not when the user typed in it after
+ *              that message. A later turn, started by its background work's end, a notice or a hook, is not told of
+ *   unwoken    its background work ended, no turn has run since, and none ran within UNWOKEN_GRACE_MS, as its engine
+ *              starts one to look at how the work ended; the claude --bg sessions and claude -p workers it started that
+ *              ended without finishing meanwhile (`ended`, as its row's `work` and `endedWork` say, each once) are
+ *              named with it: its lead only, once per such end (`unwoken` records the turn's endedAt it came after)
  *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user, no background work and nothing
  *              of its own to wake it (`alarm`), timed from the stop or, for one stopped when first seen, from when it was
  *              last active, whether it was managed then or ticked later: its lead only, once per stop, counted as told
  *              once the notice is sent
- *   closed     once it has stopped, the top-level rows of its plan it closed in turns that neither a supervisor nor the
- *              user started (closedOf): its lead only, each row once
- *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` and
- *              `endedWork` say: its lead only, each once, whichever place heard of it first
+ *   closed     once it has stopped, the top-level rows of its plan it closed (closedOf), whoever started the turn: its
+ *              lead only, each row once
  *   unwatched  idle for UNWATCHED_IDLE_MS with a plan row waiting on something outside it (a build, someone, other) and
  *              nothing of its own to wake it: no background work and no `alarm`. Only for a conversation no chat page
  *              shows (`here`, `shown`), whose page checks it itself (chat/src/host/unwatched.js), and whose engine reports
@@ -41,7 +38,10 @@
  *              LIMIT_FRESH_MS old; a supervisor that leads both is told once
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
- * away. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
+ * away. A notice whose delivery is `uncertain` counts as sent (src/supervisors/service.js), as it may have reached the
+ * supervisor; and each supervisor's file in NOTICES_DIR is read again whenever another place has written it, so that
+ * the window and the conversation host, which take turns at sending, do not tell again what the other told. rebase()
+ * makes the next pass a first one, for a place that stops sending while another does. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
  * later than the last pass that counted the conversation working or running background work, for one that does not
  * work now, says it ran, and counts as that turn's end, as Codex's own extension tells of each turn's end
  * (turn/completed) whenever it came. A conversation first seen on
@@ -63,11 +63,10 @@
  *                      `endedWork`, optional, more of those that ended without finishing, as the places that run the
  *                      conversation heard of them (src/supervisors/turn-ends.js): the conversation host, from its events
  *                      or its state file, and the windows, from their chat pages' events or their attention files
- *   latestOf(key, before) optional, as typed.js createLastTyped gives it: the latest message before a time, and why it
- *                      does not count as typed by the user
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
+ *   graceMs            optional: UNWOKEN_GRACE_MS in its place
  *   limits()           optional: the refusal records of conversation pairs at their message limit, as
  *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
  *                      as src/messages.js names conversations
@@ -89,16 +88,24 @@ const GIVEN_KEEP_MS = 24 * 3600000;
 const GAP_MS = 60000;
 const STABLE_MS = 2000;
 const STALL_MS = 20 * 60000;
+/* How long a conversation whose background work ended has to start a turn of its own before its lead is told; a window
+   test shortens it with AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS, read only beside AGENT_TOWER_CHAT_TEST_CONTROL. */
+const UNWOKEN_GRACE_MS = 5 * 60000;
+/* How long before a supervisor's message a turn's end may be stamped and still be the turn that message started: the
+   two clocks are a pass apart. */
+const LATE_MS = 5000;
+const graceOf = (deps) => {
+  if (Number.isFinite(deps.graceMs)) return deps.graceMs;
+  const n = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? Number(process.env.AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : UNWOKEN_GRACE_MS;
+};
 const MAX_DOING = 2;
 const MAX_ROWS = 5;
 const MAX_ASK = 300;
 const REPLY_LINES = 3;
-const MAX_SAID = 200;
 /* How much of the command, file or question a waiting conversation names a notice quotes. */
 const MAX_WAIT_WORDS = 200;
 const BUSY = new Set(['working', 'background']);
-/* The states of a plan row that is not closed (src/workplan.js). */
-const OPEN_STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked'];
 /* The states of a closed plan row, how far back a lead's first look reaches for rows closed before it, and how many
    ended jobs of a conversation the told record keeps. */
 const CLOSED_STATES = new Set(['done', 'dropped']);
@@ -119,12 +126,12 @@ const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); 
 const kidsOf = (n) => (n && Array.isArray(n.children) ? n.children : []);
 
 /* What a plan says, for the notices: rows in progress (`doing`, titles; `rows`, { num, title }), questions for the user
-   (`asks`, their words; `askRows`, "<num>\n<words>" each), the keys open rows wait on (`awaits`), the titles and notes
-   of its open rows (`texts`), its rows waiting on something outside it (`outside`, { num, title, waitingOn, note }) and
-   its brief. */
+   (`asks`, their words; `askRows`, "<num>\n<words>" each; `askIds`, "<num>\n<title>" each, what tells one question from
+   another), the keys open rows wait on (`awaits`), its rows waiting on something outside it (`outside`, { num, title,
+   waitingOn, note }) and its brief. */
 function planOf(file) {
   const d = file ? readJson(file) : null;
-  const out = { doing: [], rows: [], asks: [], askRows: [], awaits: new Set(), texts: [], outside: [], brief: null };
+  const out = { doing: [], rows: [], asks: [], askRows: [], askIds: [], awaits: new Set(), outside: [], brief: null };
   if (!d || typeof d !== 'object') return out;
   const walk = (nodes, prefix) => (Array.isArray(nodes) ? nodes : []).forEach((n, i) => {
     if (!n || typeof n !== 'object') return;
@@ -137,8 +144,8 @@ function planOf(file) {
       const words = clip(n.question || title, MAX_ASK);
       out.asks.push(words);
       out.askRows.push(num + '\n' + words);
+      out.askIds.push(num + '\n' + title);
     }
-    if (OPEN_STATES.includes(n.state)) out.texts.push(`${title} ${String(n.note || '')}`);
     if (n.state === 'waiting' && WAITING_OUTSIDE.has(n.waitingOn) && out.outside.length < MAX_WAIT_ROWS) {
       out.outside.push({ num, title: clip(title, 120), waitingOn: n.waitingOn, note: clip(n.note, MAX_WAIT_NOTE) });
     }
@@ -158,29 +165,18 @@ function planOf(file) {
   return out;
 }
 
-/* The conversations of `ids` that supervisor plan `p` (planOf) waits on: a row waiting on one, and any open row whose
-   title or note names one by its key, the first eight characters of a Claude Code conversation's id when no other on
-   the list shares them, another agent's session id, or its title of two characters or more (`names`, key -> title). */
-function waitedOn(p, ids, names = {}) {
-  const out = new Set(p.awaits);
-  const all = p.texts.join('\n');
-  if (!all.trim()) return out;
-  const prefix = (id) => keys.isClaude(id) && ids.filter((x) => x.slice(0, 8) === id.slice(0, 8)).length === 1 && all.includes(id.slice(0, 8));
-  const session = (id) => { const q = keys.isOther(id) ? keys.parse(id) : null; return !!q && !!q.sessionId && all.includes(q.sessionId); };
-  for (const id of ids) {
-    const name = String(names[id] || '').trim();
-    if (all.includes(id) || prefix(id) || session(id) || (name.length >= 2 && all.includes(name))) out.add(id);
-  }
-  return out;
-}
-
-/* The first lines of the reply the agent wrote beside the plan at the end of its last turn, when that was at `since` or
-   later. */
-function replyOf(file, since) {
+/* The reply file beside the plan, when it is of a turn that ended at `since` or later: `lines`, the first lines the
+   agent wrote in that turn (its `turn`, or `reply` for a file written before `turn` was kept), and `turnAt`, when that
+   turn began (0 when not known). null when there is none. */
+function turnReplyOf(file, since) {
   const d = file ? readJson(file.replace(/\.json$/, '.reply.json')) : null;
-  if (!d || typeof d !== 'object' || typeof d.reply !== 'string' || !(Number(d.at) >= Math.floor(since / 1000) * 1000)) return [];
-  return d.reply.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, REPLY_LINES).map((l) => clip(l, 200));
+  if (!d || typeof d !== 'object' || !(Number(d.at) >= Math.floor(since / 1000) * 1000)) return null;
+  const text = typeof d.turn === 'string' ? d.turn : typeof d.reply === 'string' ? d.reply : '';
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, REPLY_LINES).map((l) => clip(l, 200));
+  return { lines, turnAt: typeof d.turn === 'string' ? Number(d.turnAt) || 0 : 0 };
 }
+/* The first lines of the reply the agent wrote in its latest turn, when that ended at `since` or later. */
+const replyOf = (file, since) => { const r = turnReplyOf(file, since); return r ? r.lines : []; };
 
 /* The user's own message that started the conversation's latest turn, { text, at }, when it came after `after`: the last
    of the reply file's `said`, unless that is a supervisor's message. null when there is none, or the reply file is not
@@ -216,11 +212,14 @@ function create(deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
   const states = new Map(), leftAt = new Map(), stoppedAt = new Map();
-  const pending = new Map(), sentAt = new Map(), told = new Map();
+  const pending = new Map(), sentAt = new Map(), told = new Map(), toldAt = new Map();
   /* Each conversation's endedAt as the last pass had it, and when a pass last counted it working or running background
      work. */
   let endedSeen = new Map();
   const busyAt = new Map();
+  /* The pass at which each conversation's current spell of working or background work began; a turn end stamped
+     before it is a turn's that ended before that spell. */
+  const busyFrom = new Map();
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
   let first = true;
@@ -232,17 +231,30 @@ function create(deps) {
     return e && typeof e === 'object' ? { s: String(e.s || ''), at: Number(e.at) || 0 } : { s: String(e || ''), at: 0 };
   };
   const toldFile = (s) => path.join(deps.dir, NOTICES_DIR, keys.fileNameOf(s) + '.json');
+  const mtimeOf = (f) => { try { return fs.statSync(f).mtimeMs; } catch (_) { return 0; } };
+  /* What supervisor `s` was told, read again once another place has written its file. */
   const toldOf = (s) => {
-    if (!told.has(s)) {
+    const m = mtimeOf(toldFile(s));
+    if (!told.has(s) || toldAt.get(s) !== m) {
       const d = readJson(toldFile(s)) || {};
       const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched), limits: obj(d.limits) });
+      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched),
+        limits: obj(d.limits), reported: obj(d.reported), unwoken: obj(d.unwoken) });
+      toldAt.set(s, m);
     }
     return told.get(s);
   };
   const saveTold = (s) => {
-    try { fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true }); writeAtomic(toldFile(s), JSON.stringify(toldOf(s)) + '\n'); } catch (_) { /* told again after a restart */ }
+    try {
+      fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true });
+      writeAtomic(toldFile(s), JSON.stringify(toldOf(s)) + '\n');
+      toldAt.set(s, mtimeOf(toldFile(s)));
+    } catch (_) { /* told again after a restart */ }
   };
+  /* The questions `before` (the told record's: a question's row, "<num>\n<title>", and words, or its words alone as an
+     older record kept it) that are question `i` of plan `p`. */
+  const askedIs = (p, i) => (e) => (e && typeof e === 'object' ? e.row === p.askIds[i] : e === p.asks[i]);
+  const askedWords = (e) => (e && typeof e === 'object' ? String(e.text || '') : String(e || ''));
   const loadGiven = () => { const d = readJson(path.join(deps.dir, GIVEN_FILE)); return d && typeof d === 'object' ? d : {}; };
   const saveGiven = (given, at) => {
     for (const id of Object.keys(given)) {
@@ -275,13 +287,14 @@ function create(deps) {
         else leftAt.delete(c.key);
       } else leftAt.delete(c.key);
       after.set(c.key, state);
-      if (BUSY.has(state)) busyAt.set(c.key, at);
+      if (BUSY.has(state)) { busyAt.set(c.key, at); if (!busyFrom.has(c.key)) busyFrom.set(c.key, at); } else busyFrom.delete(c.key);
       if (state === 'background') { if (!bgFrom.has(c.key)) bgFrom.set(c.key, ends.get(c.key)); } else {
         if (was === 'background' && state === 'stopped' && bgFrom.has(c.key) && ends.get(c.key) > bgFrom.get(c.key)) woke.add(c.key);
         bgFrom.delete(c.key);
       }
     }
     for (const k of busyAt.keys()) if (!ends.has(k)) busyAt.delete(k);
+    for (const k of busyFrom.keys()) if (!ends.has(k)) busyFrom.delete(k);
     for (const k of bgFrom.keys()) if (!ends.has(k)) bgFrom.delete(k);
     endedSeen = ends;
     return { after, ran, woke };
@@ -289,14 +302,12 @@ function create(deps) {
 
   /*
    * The top-level rows of conversation `k`'s plan (file `planFile`) closed, done or dropped, after `mark` ({ at, titles },
-   * the told record's) in turns that neither a supervisor nor the user started: { rows, upTo }, rows as { num, title,
-   * state } and upTo the mark with every row closed so far accounted for. A row counts in the turn whose message came
-   * last before it was closed (deps.latestOf, typed.js): one the user typed, a supervisor's included, is not news; a
-   * notice, another conversation's message, a scheduled prompt or a task notification is. The plan stamps a close to
-   * the second, so `titles` holds the rows closed in the second of mark.at already accounted for. A row whose message
-   * this place has not seen is accounted for without a notice.
+   * the told record's), whoever started the turn: { rows, upTo }, rows as { num, title, state } and upTo the mark with
+   * every row closed so far accounted for. The plan stamps a close to the second, so `titles` holds the rows closed in
+   * the second of mark.at already accounted for. A row closed within a row is progress inside one piece of work and is
+   * not told.
    */
-  const closedOf = (k, planFile, mark) => {
+  const closedOf = (planFile, mark) => {
     const d = planFile ? readJson(planFile) : null;
     const seen = [];
     (Array.isArray(d && d.nodes) ? d.nodes : []).forEach((n, i) => {
@@ -308,15 +319,8 @@ function create(deps) {
     if (!seen.length) return { rows: [], upTo: mark };
     const top = Math.max(mark.at, ...seen.map((r) => r.at));
     const upTo = { at: top, titles: (top === mark.at ? mark.titles : []).concat(seen.filter((r) => r.at === top).map((r) => r.title)) };
-    const by = (when) => { try { return deps.latestOf ? deps.latestOf(k, when + 999) : null; } catch (_) { return null; } };
-    const rows = seen.filter((r) => { const m = by(r.at); return !!m && !!m.why; }).map(({ num, title, state }) => ({ num, title, state }));
-    return { rows, upTo };
+    return { rows: seen.map(({ num, title, state }) => ({ num, title, state })), upTo };
   };
-
-  /* Whether supervisor `s` holds an `unwoken` change of conversation `k`, made before a turn of `k` that ended now
-     (`what` 'done'): that turn saw how its background work ended, so `s` is told of the turn in its place, whoever
-     started it. */
-  const owesTurn = (s, k, what) => what === 'done' && (pending.get(s) || []).some((x) => x.id === k && x.what === 'unwoken');
 
   /* One pass: works out what changed and sends the notices that are due. Resolves to the supervisors it sent to. */
   async function pass() {
@@ -325,6 +329,9 @@ function create(deps) {
     let list = [];
     try { list = (deps.sessions() || []).filter((c) => c && c.key); } catch (_) { list = []; }
     const byKey = new Map(list.map((c) => [c.key, c]));
+    /* The turn ends as the last pass knew them: a job heard of now that ended before a turn this pass sees ran was seen
+       by that turn. */
+    const endedBefore = new Map(endedSeen), busyFromBefore = new Map(busyFrom);
     const { after, ran, woke } = settled(list, at);
     const plans = new Map();
     const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
@@ -344,7 +351,6 @@ function create(deps) {
     for (const s of Object.keys(t)) {
       if (!deps.actsFor(s)) { pending.delete(s); continue; }
       const mine = toldOf(s);
-      const waited = waitedOn(plan(s), t[s].manages, t[s].names || {});
       const out = [];
       /* The lead of either conversation of a pair at its message limit is told of each refusal record once; the record
          is marked told once the notice is sent. */
@@ -364,26 +370,35 @@ function create(deps) {
         if (!first && was !== undefined && was !== cur) {
           if (cur === 'waiting' && lead) out.push({ id: k, what: 'waiting' });
           else if (BUSY.has(was) && (cur === 'stopped' || cur === 'background') && (was === 'working' || cur === 'stopped')) {
-            const what = was === 'background' && cur === 'stopped' && !woke.has(k) ? 'unwoken' : 'done';
-            const by = startedOf(k);
-            const p = plan(k), since = Number(c.lastActiveAt) || 0;
-            /* A turn the user typed after the supervisor's last message is not the one that message started. */
-            const typed = what === 'done' ? typedOf(c.plan, since - 60000, by.at) : null;
-            const userTyped = !!typed || (what === 'done' && by.s === s && Number(c.lastUserAt) > by.at);
-            const said = what === 'done' && p.brief && p.brief.at >= since - 60000 ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) };
-            if (typed && lead && (waited.has(k) || p.asks.length || (mine.asked[k] || []).length)) {
-              const first = (typed.text.split(/\r?\n/).find((l) => l.trim()) || '').replace(/\s+/g, ' ').trim();
-              out.push(Object.assign({ id: k, what: 'typed', said: first.length > MAX_SAID ? first.slice(0, MAX_SAID) + '...' : first },
-                p.brief && p.brief.at >= typed.at ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) }));
-            } else if ((by.s === s && !userTyped) || waited.has(k) || owesTurn(s, k, what)) {
-              out.push(Object.assign({ id: k, what }, what === 'done' ? said : {}));
+            const ended = Number(endedSeen.get(k)) || 0;
+            if (was === 'background' && cur === 'stopped' && !woke.has(k)) {
+              /* Its background work ended with no turn since: told after UNWOKEN_GRACE_MS unless a turn starts first,
+                 once per such end. */
+              if (lead && Number(mine.unwoken[k]) !== ended) out.push({ id: k, what: 'unwoken', at, ended });
+            } else {
+              const by = startedOf(k);
+              const p = plan(k), since = Number(c.lastActiveAt) || 0;
+              /* Only the first turn to end after the supervisor's message reached it, and not one the user typed in
+                 after that message; a turn that ended well before the message, as one seen late, is not its turn. An end
+                 stamped before the spell of work that just stopped is an earlier turn's, read before this one's came. */
+              const typed = typedOf(c.plan, since - 60000, by.at);
+              const userTyped = !!typed || Number(c.lastUserAt) > by.at;
+              const spell = Number(busyFromBefore.get(k)) || 0, own = (v) => v > 0 && !(v < spell);
+              const endAt = own(ended) ? ended : own(since) ? since : 0;
+              const first = by.s === s && by.at > 0 && !(Number(mine.reported[k]) >= by.at) && !(endAt && endAt < by.at - LATE_MS);
+              if (first && !userTyped) {
+                const r = turnReplyOf(c.plan, since - 60000);
+                const from = r && r.turnAt ? r.turnAt : since - 60000;
+                const said = p.brief && p.brief.at >= from ? { status: p.brief.status } : { reply: r ? r.lines : [] };
+                out.push(Object.assign({ id: k, what: 'done', relay: by.at }, said));
+              }
             }
           }
         }
         if (!lead) continue;
-        const p = plan(k), before = mine.asked[k] || [];
-        if (p.asks.some((q) => !before.includes(q)) && !out.some((x) => x.id === k)) out.push({ id: k, what: 'question' });
-        const gone = before.filter((q) => !p.asks.includes(q));
+        const p = plan(k), before = Array.isArray(mine.asked[k]) ? mine.asked[k] : [];
+        if (p.asks.some((q, i) => !before.some(askedIs(p, i))) && !out.some((x) => x.id === k)) out.push({ id: k, what: 'question' });
+        const gone = before.filter((e) => !p.asks.some((q, i) => askedIs(p, i)(e))).map(askedWords).filter(Boolean);
         if (gone.length) out.push({ id: k, what: 'answered', questions: gone });
         const since = stoppedAt.get(k);
         /* Not while something of its own will wake it (`alarm`: a scheduled prompt or an alarm). The stop is recorded
@@ -391,27 +406,28 @@ function create(deps) {
         if (cur === 'stopped' && c.running !== false && !c.alarm && since && at - since >= STALL_MS && p.rows.length && !p.asks.length && Number(mine.stalled[k]) !== since) {
           out.push({ id: k, what: 'stalled', since, now: at, rows: p.rows });
         }
-        /* Top-level rows it closed in turns that neither a supervisor nor the user started, looked for once it has
-           stopped; the record moves on once the notice is sent, so one that reaches no inbox is made again. */
+        /* Top-level rows it closed, looked for once it has stopped; the record moves on once the notice is sent, so one
+           that reaches no inbox is made again. */
         if (!mine.closed[k] || !Number.isFinite(mine.closed[k].at)) {
           const from = Math.max(Number((st.leads[k] || {}).at) || 0, at - 2 * CLOSED_LOOK_MS);
           mine.closed[k] = { at: Math.floor(from / 1000) * 1000, titles: [] };
           saveTold(s);
         }
         if (cur === 'stopped' || cur === 'background') {
-          const r = closedOf(k, c.plan, mine.closed[k]);
+          const r = closedOf(c.plan, mine.closed[k]);
           if (r.rows.length) out.push({ id: k, what: 'closed', rows: r.rows, upTo: r.upTo });
           else if (r.upTo !== mine.closed[k]) { mine.closed[k] = r.upTo; saveTold(s); }
         }
         /* Its claude --bg sessions and claude -p workers that ended without finishing (`work`, as its engine reports
-           them, and `endedWork`, as this place heard of them), each told once. */
+           them, and `endedWork`, as this place heard of them), each counted once: named in the `unwoken` notice, after
+           the same grace, unless a turn runs first. */
         for (const w of (Array.isArray(c.work) ? c.work : []).concat(Array.isArray(c.endedWork) ? c.endedWork : [])) {
           if (!w || typeof w.key !== 'string' || w.running !== false || !w.why) continue;
           const seen = Array.isArray(mine.ended[k]) ? mine.ended[k] : [];
           if (seen.includes(w.key)) continue;
           mine.ended[k] = seen.concat(w.key).slice(-MAX_ENDED);
           saveTold(s);
-          out.push({ id: k, what: 'ended', why: String(w.why).slice(0, 300) });
+          out.push({ id: k, what: 'ended', key: w.key, why: String(w.why).slice(0, 300), at, ended: Number(endedBefore.has(k) ? endedBefore.get(k) : endedSeen.get(k)) || 0 });
         }
         /* Its rows waiting on something outside it, with nothing of its own to wake it. */
         const watchesIt = c.here !== true && c.shown !== true && Array.isArray(c.work);
@@ -450,10 +466,13 @@ function create(deps) {
       if (!t[s] || !deps.actsFor(s)) { pending.delete(s); continue; }
       const me = byKey.get(s);
       if (!me || !me.open || at - (sentAt.get(s) || 0) < GAP_MS) continue;
-      /* An `unwoken` change of a conversation in a turn now no longer holds: it waits for that turn's end, which takes its
-         place (owesTurn). */
-      const inTurn = items.filter((c) => c.what === 'unwoken' && after.get(c.id) === 'working');
-      const due = items.filter((c) => !inTurn.includes(c));
+      /* A background end (`unwoken`, `ended`) waits UNWOKEN_GRACE_MS for a turn of the conversation's own, and is dropped
+         once one ran or runs, or its background work runs again; the jobs that ended are named in one line with it. */
+      const moved = (c) => (Number(endedSeen.get(c.id)) || 0) > c.ended || after.get(c.id) === 'working'
+        || (c.what === 'unwoken' && after.get(c.id) === 'background');
+      const kept = items.filter((c) => (c.what !== 'unwoken' && c.what !== 'ended') || !moved(c));
+      const inTurn = kept.filter((c) => (c.what === 'unwoken' || c.what === 'ended') && at - c.at < graceOf(deps));
+      const due = unwokenWith(kept.filter((c) => !inTurn.includes(c)));
       const mine = toldOf(s), given = loadGiven(), giving = [], names = {}, details = {}, asks = {};
       for (const c of due) {
         const conv = byKey.get(c.id);
@@ -470,11 +489,11 @@ function create(deps) {
           details[c.id] = { state: word, doing: p.doing, asks: [], waitingOn: '', held: seen };
           continue;
         }
-        const before = mine.asked[c.id] || [], own = [], held = [];
-        asks[c.id] = p.asks.slice();
+        const before = Array.isArray(mine.asked[c.id]) ? mine.asked[c.id] : [], own = [], held = [];
+        asks[c.id] = p.asks.map((q, i) => ({ row: p.askIds[i], text: q }));
         const holder = (k) => { const g = given[c.id] && given[c.id][k]; return g && g.steward !== s && leadOf(c.id) === g.steward ? g.steward : ''; };
         p.asks.forEach((q, i) => {
-          if (before.includes(q)) return;
+          if (before.some(askedIs(p, i))) return;
           const k = p.askRows[i] || q, h = holder(k);
           if (h) held.push({ text: q, steward: h, title: (t[h] && t[h].title) || '' });
           else { own.push(q); giving.push([c.id, k]); }
@@ -504,6 +523,10 @@ function create(deps) {
       for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
       for (const c of shown) if (c.what === 'stalled') mine.stalled[c.id] = c.since;
       for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;
+      for (const c of shown) if (c.what === 'done' && c.relay) mine.reported[c.id] = c.relay;
+      for (const c of shown) if (c.what === 'unwoken' && c.ended !== undefined) mine.unwoken[c.id] = c.ended;
+      for (const k of Object.keys(mine.reported)) if (!t[s].manages.includes(k)) delete mine.reported[k];
+      for (const k of Object.keys(mine.unwoken)) if (!t[s].manages.includes(k)) delete mine.unwoken[k];
       Object.assign(mine.asked, asks);
       for (const k of Object.keys(mine.asked)) if (!t[s].manages.includes(k)) delete mine.asked[k];
       saveTold(s);
@@ -516,15 +539,34 @@ function create(deps) {
     return sent;
   }
 
-  return { pass, pending: () => pending };
+  /* The next pass counts as a first one: what changed while another place sent the notices is not told again. */
+  const rebase = () => { first = true; pending.clear(); };
+
+  return { pass, rebase, pending: () => pending };
 }
 
-const STATE = new Set(['done', 'typed', 'waiting', 'unwoken']);
+const STATE = new Set(['done', 'waiting', 'unwoken']);
 /* The changes `older` and `newer` hold for one supervisor, a newer change in place of an older one of the same kind for
-   the same conversation, and a newer change of state in place of any older one. */
+   the same conversation (for `ended`, of the same job), and a newer change of state in place of any older one. */
 const gather = (older, newer) => {
   const fresh = Array.isArray(newer) ? newer : [];
-  return (Array.isArray(older) ? older : []).filter((x) => !fresh.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what))))).concat(fresh);
+  const same = (x, y) => y.id === x.id && ((y.what === x.what && (x.what !== 'ended' || x.key === y.key)) || (STATE.has(y.what) && STATE.has(x.what)));
+  return (Array.isArray(older) ? older : []).filter((x) => !fresh.some((y) => same(x, y))).concat(fresh);
 };
 
-module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, LIMIT_FRESH_MS, create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+/* `list` with each conversation's `ended` changes put in its `unwoken` change (`whys`), one made for them when it has
+   none. */
+const unwokenWith = (list) => {
+  const out = [], byId = new Map();
+  for (const c of list) {
+    if (c.what !== 'unwoken' && c.what !== 'ended') { out.push(c); continue; }
+    let u = byId.get(c.id);
+    if (!u) { u = { id: c.id, what: 'unwoken', at: c.at, ended: c.ended, whys: [] }; byId.set(c.id, u); out.push(u); }
+    if (c.what === 'ended') u.whys.push(c.why);
+    else { u.at = c.at; u.ended = c.ended; if (Array.isArray(c.whys)) u.whys.push(...c.whys); }
+  }
+  return out;
+};
+
+module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, UNWOKEN_GRACE_MS, LIMIT_FRESH_MS, create, planOf, replyOf, turnReplyOf, typedOf, waitingWords,
+  NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

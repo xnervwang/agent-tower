@@ -15,7 +15,8 @@
  * 0), and that turn answers after `replyMs`. With `listFirst` the queue is listed without the message before the
  * message's turnStart, as on a slow machine; with `noStart` it never starts. A stopped turn leaves the queue paused, as
  * in Codex. A turn cut off by the conversation's dispose() ends 'aborted' in the conversation's record, as Codex's
- * record has a turn its app-server was stopped in. Options:
+ * record has a turn its app-server was stopped in, and dispose() resolves the send() of each message still queued with
+ * null, as Codex's does. Options:
  *
  *   suspends, dropsHeld    the engine has suspend() / suspendDropsHeld, as in 98x-agent-host-handover-busy.js
  *   taken                  its conversations have takenSignal; a held message the program picks up is reported taken at
@@ -140,9 +141,12 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
       w.resumable = () => { const evs = fake.records.get(conv.id).events; const end = [...evs].reverse().find((e) => e.type === 'turnEnd'); return !!end && end.reason === 'aborted'; };
       w.resumeInterrupted = () => new Promise((resolve) => { counts.resumed += 1; ownTurn(`r${counts.resumed}`, '', null, resolve); });
     }
+    /* As Codex's dispose(): the held turns end, and each message waiting in the queue, which no turn took, has its
+       send() resolve with null. */
     w.dispose = (o) => {
       conv.dispose(o);
       for (const h of holds.splice(0)) h.resolve(null);
+      for (const q of queue.splice(0)) q.resolve(null);
     };
     wrapped.set(conv, w);
     return w;

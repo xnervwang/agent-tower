@@ -287,7 +287,7 @@ function create(deps) {
     svc = service.create({
       dir, pid: process.pid, now: deps.now, log: say, sessions: sessionsNow, actsFor: (k) => !hostKeeps && showsKey(k),
       lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at), knows: (k, at) => typedLast.knows(k, at),
-      arrivedAt: (k) => typedLast.arrivedAt(k),
+      arrivedAt: (k) => typedLast.arrivedAt(k), arrivedFrom: (k) => typedLast.arrivedFrom(k),
       limits: () => require('../messages').limitNotices(shared),
       deliver: async (k, text, o) => {
         if (o && o.show === true) await showFirst(k);

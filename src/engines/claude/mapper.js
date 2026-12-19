@@ -114,7 +114,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createWork, durableJobs } = require('./background');
+const { createWork, durableJobs, sessionJobsIn } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, addedFilesOf, pastesRestored } = require('./attachments');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -124,6 +124,7 @@ const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
 const { callEnd, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf, createCallRuns, ruleDeclined, ROW_BLOCKED } = require('./call-end');
 const { resumeFailure } = require('./channel-pin');
+const notes = require('./program-notes');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -166,6 +167,8 @@ const PLAN_TOOL = 'ExitPlanMode';
 const ENDED_TITLES = 200;
 /* How many threads (the main one and subagents) keep the reply they stream. */
 const THREADS_KEPT = 200;
+/* The wire uuids of the main thread's messages kept for a model_refusal_fallback to name (createMapper() wired). */
+const WIRED_KEPT = 4000;
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -931,18 +934,6 @@ function noticeText(msg, task, waiting = false) {
   return lines.join('\n');
 }
 
-/*
- * The line of the end of a subagent the turn waited for, which finished: the notice of its task as noticeText() writes
- * one (`Agent "<title>" finished`), as a userMessage nobody typed, which a chat page draws as the line of a task's end.
- * Claude Code's panel draws that line for each subagent that ends, the subagents it runs being in the background, and
- * the program tells the model of such an end in a notice; of one the turn waited for, it tells the model in the call's
- * result only, so the line comes from here. `taskId` is the subagent's task, or '' when it is not known.
- */
-function agentEndNotice(toolId, taskId, title, at) {
-  const text = noticeText({ task_id: taskId || toolId, tool_use_id: toolId, status: 'completed' }, { type: 'local_agent', title: String(title || '') });
-  return { type: 'userMessage', text, at, synthetic: true, origin: 'task-notification' };
-}
-
 /* A prompt's first line with its spaces as one, as background.js labels a scheduled prompt. */
 const promptLine = (s) => (String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || '').replace(/\s+/g, ' ');
 
@@ -1334,6 +1325,36 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const id = streamReplies.get(msg.parent_tool_use_id || '') || (typeof msg.api_message_id === 'string' ? msg.api_message_id : '');
     return id ? { replyId: id } : {};
   };
+  /* What each message of the main thread the program sent stands for on the page, by its wire uuid: the reply (replyId)
+     an assistant message or a stream_event is part of, or the calls a user message answers (toolIds). A
+     model_refusal_fallback names the ones it takes back by these uuids. */
+  const wired = new Map();
+  const noteWired = (msg, what) => {
+    if (!msg || typeof msg.uuid !== 'string' || !msg.uuid || msg.parent_tool_use_id) return;
+    const was = wired.get(msg.uuid);
+    if (was) wired.delete(msg.uuid);
+    wired.set(msg.uuid, { ...(was || {}), ...what });
+    if (wired.size > WIRED_KEPT) wired.delete(wired.keys().next().value);
+  };
+  /* The replies and calls the uuids `ids` stand for: { replyIds, toolIds }. */
+  const retractedOf = (ids) => {
+    const replyIds = new Set(), toolIds = new Set();
+    for (const id of ids) {
+      const w = wired.get(id);
+      if (!w) continue;
+      if (w.replyId) replyIds.add(w.replyId);
+      for (const t of w.toolIds || []) toolIds.add(t);
+    }
+    return { replyIds: [...replyIds], toolIds: [...toolIds] };
+  };
+  /* The program's sign-in command (program-notes.js authStatusOf()), as the page was last told of it. */
+  let auth = notes.NO_AUTH;
+  const noteAuth = (msg, out) => {
+    const next = notes.authStatusOf(auth, msg);
+    if (notes.sameAuth(next, auth)) return;
+    auth = next;
+    out.push({ type: 'authStatus', ...auth });
+  };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
   /* `runs`: whether each refused call of the conversation's own ran, and the calls of each reply (call-end.js
@@ -1545,6 +1566,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   const onStream = (msg, out, at) => {
     const ev = msg.event || {};
+    noteAuth(msg, out);
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
@@ -1606,6 +1628,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!msg.parent_tool_use_id && hidden && (Array.isArray(m.content) ? m.content : []).some((b) => b && (b.type === 'text' || b.type === 'tool_use'))) unhide(out);
     if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     const reply = typeof m.id === 'string' && m.id ? { replyId: m.id } : {};
+    if (reply.replyId) noteWired(msg, reply);
     const beside = msg.parent_tool_use_id ? {} : besideWordsOf(m.content);
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
@@ -1686,7 +1709,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         notices = notices.filter((n) => !((taskId && n.taskId === taskId) || (run && n.runId === run)));
         tell(taskId);
         begin(out, at, true, 'task-notification');
-        out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(msg.uuid ? { messageId: msg.uuid } : {}) });
+        /* A subagent's, as noteEnd() marks it. */
+        const agent = (tasks.get(taskId) || {}).type === 'local_agent' || /<summary>Agent "/.test(text);
+        out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(agent ? { noLine: true } : {}), ...(msg.uuid ? { messageId: msg.uuid } : {}) });
         return;
       }
       /* Another conversation's message, a subagent's or a subagent's report: it begins a turn of its own when none runs,
@@ -1717,6 +1742,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     if (!Array.isArray(content)) return;
     const results = content.filter((b) => b && b.type === 'tool_result');
+    if (results.length) noteWired(msg, { toolIds: results.map((b) => String(b.tool_use_id || '')).filter(Boolean) });
     /* tool_use_result is the program's own account of the call, given for a message that answers one call. */
     const meta = results.length === 1 && msg.tool_use_result && typeof msg.tool_use_result === 'object' ? msg.tool_use_result : null;
     /* Whether each refused call of the conversation's own ran (createCallRuns()), every result of the message taken
@@ -1801,15 +1827,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
           /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
           const report = status === 'done' ? callReport(meta, ev.content) || subagents.get(id).report || '' : '';
           if (report) done.summary = report;
+          /* The conversation gets no line of its end: the program tells the model of the end of a subagent the turn
+             waited for in the call's result alone, and Claude Code's panel draws the line of a task's end only for the
+             notice the program gives the model, as it does for a subagent in the background. */
           out.push(done);
           forget(id, status, done);
-          /* One that finished, as the program's account of the call says (status 'completed'): the line of its end in
-             the conversation (agentEndNotice()), once. */
-          if (status === 'done' && !!meta && meta.status === 'completed') {
-            const task = meta && typeof meta.agentId === 'string' && meta.agentId ? meta.agentId : ([...taskCalls].find(([, call]) => call === id) || [''])[0];
-            if (!task || !told.has(task)) out.push(agentEndNotice(id, task, done.title, at));
-            tell(task);
-          }
         }
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
@@ -1908,13 +1930,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /* A task_notification of a task that ran in the background (or one not seen starting): the program tells the model
-     of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). */
+     of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). The notice is
+     marked noLine: Claude Code's panel draws no line of the end, nor a subagent's report, while the conversation runs,
+     as the program gives its output no message for the notice of any task it ran in the background (2.1.351: a
+     subagent, a command, a monitor); the row of the call that started the task says it ended. */
   const noteEnd = (msg, at) => {
     const task = tasks.get(msg.task_id);
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';
     if (task && !task.background && !work.isBackground(toolId)) return;
     if (ownedBySubagent(msg)) return;
-    const ev = { type: 'userMessage', text: noticeText(msg, task), at, synthetic: true, origin: 'task-notification' };
+    const ev = { type: 'userMessage', text: noticeText(msg, task), at, synthetic: true, origin: 'task-notification', noLine: true };
     notices.push({ ev, during: turn ? turn.id : '', runId: typeof msg.run_id === 'string' ? msg.run_id : '', taskId: String(msg.task_id || '') });
     if (notices.length > 100) notices.shift();
   };
@@ -1960,13 +1985,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /* The program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
-     project's file, once. */
+     project's file, and those of its session it takes up again from the transcript (sessionJobsIn()), once. */
   const seed = (cwd, sessionId) => {
     if (seeded || !cwd || !sessionId || typeof durable !== 'function') return;
     seeded = true;
     let list = [];
     try { list = durable(cwd, sessionId) || []; work.scheduled(list); } catch (_) { /* none read */ }
-    for (const j of Array.isArray(list) ? list : []) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+    let resumed = [];
+    try { const file = String(transcript(sessionId) || ''); resumed = file ? sessionJobsIn(file) : []; work.resumed(resumed); } catch (_) { /* none read */ }
+    for (const j of [...(Array.isArray(list) ? list : []), ...resumed]) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
   };
 
   const onSystem = (msg, out, at) => {
@@ -2016,6 +2043,17 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (line) out.push(line);
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
+    } else if (s === 'model_refusal_fallback') {
+      /* The model refused and the program runs the turn again on a fallback model, as Claude Code's panel shows it:
+         what it took back leaves the page (`retracted`), the program's words stay as a warning line in the turn, and
+         a refusalFallback event has the band over the message box say which model answers now. */
+      const r = notes.refusalOf(msg);
+      if (!r) return;
+      const gone = retractedOf(r.retracted);
+      if (gone.replyIds.length || gone.toolIds.length) out.push({ type: 'retracted', ...gone, at });
+      const words = r.content.trim();
+      if (words) out.push({ type: 'other', kind: 'localCommand', id: `refusal-fallback:${r.id || at}`, title: words, text: words, status: 'done', level: 'warning', at });
+      out.push({ type: 'refusalFallback', ...r, at });
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running', at });
     } else if (s === 'status' && msg.compact_result === 'failed' && typeof msg.compact_error === 'string' && msg.compact_error.trim()) {
@@ -2048,6 +2086,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   return {
     state,
+    /* The program's sign-in command as the page was last told of it (program-notes.js authStatusOf()). */
+    authStatus: () => auth,
     /* When the program said it started on something of its own while no turn runs (a message it took up, the notice of
        work that ended, a scheduled prompt), and has shown nothing of it yet: its turnStart comes with its first
        content. 0 when it has said no such thing, or while a turn runs. */
@@ -2112,6 +2152,20 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (summary !== null) return out;
       }
       if (failure && goesOn(msg)) letGo(out);
+      /* What the program says beside the conversation (program-notes.js): the sign-in command it runs, the plan's
+         usage windows, and the notices of its queue that Claude Code's panel acts on. None of it is the message a
+         compaction waits for, nor ends a reply. */
+      if (msg.type === 'auth_status') { noteAuth(msg, out); return out; }
+      if (msg.type === 'rate_limit_event') {
+        const r = notes.rateLimitOf(msg);
+        if (r) out.push({ type: 'rateLimit', ...r, at });
+        return out;
+      }
+      if (msg.type === 'system' && msg.subtype === 'notification') {
+        const n = notes.noticeOf(msg);
+        if (n) out.push({ type: 'programNotice', ...n, at });
+        return out;
+      }
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
@@ -2143,15 +2197,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* What stopping item `id` stops: background.js stoppable(), for stop.js. */
     stoppable: (id) => work.stoppable(id),
     /* The program of conversation `sessionId` in folder `cwd` has started and answered initialize. It took up the
-       durable prompts of the project's file then, and holds its scheduler lock, though it says so in its init message
+       durable prompts of the project's file then, and those of its session that the transcript has, and holds its
+       scheduler lock, though it says so in its init message
        only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()). */
     programStarted(sessionId, cwd) { seed(String(cwd || ''), String(sessionId || '')); },
-    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, unless
-       `keepSession` (a program stopped so that another can take the conversation up at once; the new one reads them
-       back from the transcript, background.js ended()). */
+    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, but for
+       its CronCreate ones with `keepSession` (a program stopped so that another can take the conversation up at once;
+       the new one reads them back from the transcript, background.js ended()). */
     processEnded({ keepSession = false } = {}) {
       const out = [];
+      /* A sign-in command still running ended with the program, as Claude Code's host takes the panel's box away. */
+      if (auth.state === 'running') { auth = notes.NO_AUTH; out.push({ type: 'authStatus', ...auth }); }
       unhide(out);
       letGo(out);
       if (compacted) { out.push(compacted); compacted = null; }
@@ -2192,7 +2249,7 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
   rowEndOf, unansweredEntry, ranOutcome };

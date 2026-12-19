@@ -33,7 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 const { oldPackage, OLD_VERSION } = require('./host-mix');
 const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
 
@@ -338,6 +338,7 @@ async function round(t, n, mix) {
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
     try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     for (const c of opened) await c.close().catch(() => {});
+    await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});
     try { fs.cpSync(path.join(user, 'logs'), path.join(t.out, `${name}-window-logs`), { recursive: true }); } catch (_) { /* none */ }
     await askHost('stop', { d }).catch(() => null);

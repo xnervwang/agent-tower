@@ -102,7 +102,7 @@ test("a question Codex answers by itself says how long is left on a line of its 
   assert.equal(A.selfAnswerLine(auto, 31000, 'Codex'), 'Codex answers this itself in 60s if you do not.');
   assert.equal(A.selfAnswerLine(asked(), 31000, 'Codex'), '', 'one that waits for the user has none');
   assert.doesNotMatch(CSS, /\.cx-asking \.q-self/, 'the line shows on the card');
-  assert.match(SRC, /if \(entry\.cxAsk\) \{\n\s*const close = childOf\(entry\.el, 'q-card-close'\);\n\s*if \(close && !close\.disabled\) \{ e\.preventDefault\(\); close\.click\(\); \}/, "Esc presses the card's ×, which cancels it");
+  assert.match(SRC, /if \(entry\.cxAsk\) \{\n[\s\S]*?const close = childOf\(entry\.el, 'q-card-close'\);\n\s*if \(close && !close\.disabled\) \{ e\.preventDefault\(\); close\.click\(\); \}/, "Esc presses the card's ×, which cancels it");
 });
 
 test("Implement this plan? is asked as the Claude Code panel asks about a plan: Yes, implement this plan first, a box to say what to do instead; the × and Esc leave plan mode", () => {

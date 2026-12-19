@@ -295,15 +295,23 @@ const lettingGo = (rec, threadId, now = Date.now()) => {
  *                       one of its parents is `hostPid`
  *   ''                  anything else, such as Codex's terminal interface
  * Without `hosts` (no engine folder) an app-server of another live extension host is 'agentTower'.
+ *
+ * An app-server a conversation host left running for the next one (src/engines/codex/index.js suspend()) keeps
+ * HOST_ENV of the host that started it, which is gone: it is the app-server of the host whose record names it among its
+ * `servers`, the one that took it on, while that host runs.
  */
 function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', threadId = '', now = Date.now() } = {}) {
   const own = argvOf(pid, { proc, readFile });
   if (own.includes('exec')) return 'exec';
   const mark = envOf(pid, { proc, readFile }).find((e) => e.startsWith(`${HOST_ENV}=`));
   if (mark) {
-    const host = Number(mark.slice(HOST_ENV.length + 1));
+    let host = Number(mark.slice(HOST_ENV.length + 1));
+    if (host !== Number(hostPid) && !hostAlive(host, { proc, readFile, since: startedAt(pid, { proc, readFile }), slack: 0 })) {
+      const taker = takerOf(pid, { proc, readFile, hosts });
+      if (!taker) return 'agentTowerGone';
+      host = taker.pid;
+    }
     if (host === Number(hostPid)) return 'agentTowerHere';
-    if (!hostAlive(host, { proc, readFile, since: startedAt(pid, { proc, readFile }), slack: 0 })) return 'agentTowerGone';
     const background = isAgentHost(argvOf(host, { proc, readFile }));
     if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return background ? 'agentTowerBackgroundLeaving' : 'agentTowerLeaving';
     return background ? 'agentTowerBackground' : 'agentTower';
@@ -313,6 +321,17 @@ function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid =
     if (isHost(argvOf(p, { proc, readFile }))) return 'panel';
   }
   return underHost(pid, { proc, readFile }) ? 'panel' : '';
+}
+
+/* The record of the running host that took app-server `pid` on from the host that started it: one whose `servers`
+   name it, its extension host running since it wrote the record; null for none. */
+function takerOf(pid, { proc = '/proc', readFile = fs.readFileSync, hosts = '' } = {}) {
+  if (!hosts) return null;
+  for (const rec of readHostRecords(hosts)) {
+    if (!rec.servers || !rec.servers.includes(Number(pid))) continue;
+    if (hostAlive(rec.pid, { proc, readFile, since: rec.at })) return rec;
+  }
+  return null;
 }
 
 /* `folder` written with ~ for the home folder, whether it is given through home's symbolic link or its real path. */
@@ -501,7 +520,7 @@ function seesLocks({ proc = '/proc' } = {}) {
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = {
-  lockHolders, holdersIn, holderKind, startedAt, underHost, hostOf, forWindow, holderOfThread, holdersOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
+  lockHolders, holdersIn, holderKind, takerOf, startedAt, underHost, hostOf, forWindow, holderOfThread, holdersOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
   readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo, recordRuns,
   LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING, RECORD_BEAT_MS, RECORD_STALE_MS,
 };

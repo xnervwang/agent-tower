@@ -117,7 +117,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice,
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
   rowEndOf, ranOutcome } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -617,6 +617,19 @@ function activeBranch(records) {
   return out;
 }
 
+/* `records` without those a model_refusal_fallback record took back (its retracted_message_uuids): the reply the model
+   refused, which the program ran again on a fallback model, as Claude Code's panel leaves it out when it reads the
+   transcript again. A copy's record (neutralizedByFork, fork.js) takes nothing back: its uuids are the copy's own. */
+function withoutRetracted(records) {
+  const gone = new Set();
+  for (const { r } of records) {
+    if (!r || r.type !== 'system' || r.subtype !== 'model_refusal_fallback' || r.neutralizedByFork === true) continue;
+    const ids = Array.isArray(r.retracted_message_uuids) ? r.retracted_message_uuids : Array.isArray(r.retractedMessageUuids) ? r.retractedMessageUuids : [];
+    for (const id of ids) if (typeof id === 'string' && id) gone.add(id);
+  }
+  return gone.size ? records.filter((x) => !(x.r && typeof x.r.uuid === 'string' && gone.has(x.r.uuid))) : records;
+}
+
 /* `records` up to the one with uuid `upTo`, which is left out with everything after it, or up to and with the one with
    uuid `through`; all of them without either, or when the record is not among them. */
 function upToRecord(records, upTo, through = '') {
@@ -722,7 +735,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       const tail = custom ? { custom, ai } : await tailTitles(fh, size);
       named = custom || tail.custom || require('./sessions').userTitleOf(file) || tail.ai || ai;
     }
-    const records = upToRecord(activeBranch(back.reverse()), upTo, through);
+    const records = upToRecord(withoutRetracted(activeBranch(back.reverse())), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
   } catch (_) {
@@ -834,6 +847,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     endsOf.set(toolId, ev);
     const tokens = Number(tagOf(text, 'subagent_tokens'));
     if (tokens > 0) dataOf(toolId).tokens = tokens;
+    /* How long the program says it ran, the <duration_ms> of its notice, as the running conversation's end carries it
+       (subagent-data.js `progress.durationMs`) and as the Claude Code panel takes it for the row of a conversation it
+       read from its transcript. */
+    const ran = Number(tagOf(text, 'duration_ms'));
+    if (Number.isFinite(ran) && ran > 0) ev.progress = { durationMs: Math.round(ran) };
     return ev;
   };
 
@@ -971,6 +989,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           ? String(r.content).replace(/<\/?local-command-stdout>/g, '').trim() : '';
         typedCommand = '';
         if (refused) { out.push({ type: 'text', delta: refused, at }); answered = true; } else localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, outcome: r.commandOutcome, plugin: run.plugin, id: r.uuid, at }), offset);
+      } else if (r.subtype === 'model_refusal_fallback' && r.isSidechain !== true && typeof r.content === 'string' && r.content.trim()) {
+        /* The model refused and the program ran the turn again on a fallback model: its words, a warning line in the
+           turn, as mapper.js gives it live. */
+        flushCompaction();
+        const words = r.content.trim().slice(0, 4000);
+        out.push({ type: 'other', kind: 'localCommand', id: `refusal-fallback:${r.uuid || at}`, title: words, text: words, status: 'done', level: 'warning', at: Math.max(at, lastAt) });
       } else if (r.subtype === 'informational' && r.isSidechain !== true) {
         /* A message a hook stopped is not kept: its line is a turn of its own, as the turn begun for it ran live. */
         const ev = promptBlockedOf(r.content, r.promptSubmitEnding, { id: r.uuid, at });
@@ -1258,6 +1282,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           tc.taskId = said ? said.trim() : named;
           if (tc.taskId) taskTools.set(tc.taskId, id);
           if (typeof account.backgroundOutputPath === 'string' && account.backgroundOutputPath.trim()) tc.output = account.backgroundOutputPath.trim();
+          if (tc.taskId) tc.result = ev;
         }
         /* A TaskStop call that stopped one of them ends it, stopped: the program writes no notice of that task. */
         if (!ev.isError && STOP_TOOLS.has(tools.get(id))) {
@@ -1280,11 +1305,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
             const report = status === 'done' ? callReport(single ? r.toolUseResult : null, ev.content) || reports.get(agentId) || '' : '';
             if (report) done.summary = report;
+            /* No line of its end, as a live one has none (mapper.js): the transcript tells the model of it in the call's
+               result alone. */
             out.push(done);
             endsOf.set(id, done);
-            /* One that finished, as the record's account of the call says (status 'completed'): the line of its end in
-               the conversation, as a live one has it (agentEndNotice()). */
-            if (status === 'done' && single && r.toolUseResult && typeof r.toolUseResult === 'object' && r.toolUseResult.status === 'completed') out.push(agentEndNotice(id, agentId, c.title, at));
           }
         }
       }
@@ -1303,6 +1327,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     Object.assign(ev, ran);
   }
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
+  /* A command or a monitor that went on in the background and whose end the transcript does not tell (the app stopped
+     it, or the session ended while it ran: the program then writes no record of its notice) has its result marked
+     endUnknown, as the Claude Code panel draws such a task as ended in a way it does not know. No `background` event
+     says it ended: its program may still be running it. */
+  for (const c of taskCalls.values()) if (c.taskId && !c.ended && c.result) c.result.endUnknown = true;
   decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });
@@ -1619,5 +1648,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, withoutRetracted, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

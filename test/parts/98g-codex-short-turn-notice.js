@@ -7,7 +7,8 @@
  * A supervisor is told of each turn's end, as Codex's own extension tells of each turn/completed, also of a turn that
  * started and ended between two passes of the notices (src/supervisors/notices.js `endedAt`): with a stand-in session
  * table, the end of a short turn the supervisor's message started is told once, once the stop has held, also when its
- * end time is read a pass late; one that ends with background work left is told at once; a turn seen working is told once, however late its end time comes; and a
+ * end time is read a pass late; one that ends with background work left is told at once; a turn seen working is told once, however late its end time comes,
+ * while one seen working before the message and stamped as ended well before it is not; and a
  * conversation first seen with an end time tells nothing. The conversation host takes the end times from its
  * conversations' turnEnd events (src/supervisors/turn-ends.js, src/agent-host/host-supervisors.js), not from the
  * turnEnd a refused message resolves with; a window takes them from what the windows report of their sources'
@@ -125,6 +126,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await pass(w, 61000);
       await pass(w, 3000);
       eq(ends(w).length, 1, 'and not again when its end time is read later');
+    }
+
+    /* ── A turn seen working before the message, whose end is stamped well before it ── */
+    {
+      const w = world('before');
+      await pass(w, 1000);
+      w.add(M, { title: 'Budget', activity: 'working' });
+      await pass(w, 3000);
+      const endedAt = clock + 1000;
+      await pass(w, 30000);
+      await relay(w);
+      w.add(M, { title: 'Budget', activity: 'stopped', endedAt, lastActiveAt: endedAt });
+      await pass(w, 3000);
+      await pass(w, 3000);
+      eq(ends(w).length, 0, "a turn seen working before the supervisor's message and stamped as ended well before it is not told as the turn the message started");
     }
 
     /* ── Seen first with an end time ── */

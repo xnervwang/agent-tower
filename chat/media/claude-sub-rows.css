@@ -6,8 +6,19 @@
    the prompt in the chat's words, its IN label kept for a screen reader only, the label Prompt before it and the lines
    after the first under the prompt's start while the page is wide enough, under the word on a narrow page. The caret
    after the row's description stands in for the arrow at its end, in sight while the pointer or the focus is on the row
-   or the row is open. */
+   or the row is open. What came back follows in the box, its OUT label kept for a screen reader only too, as the panel
+   writes no word before it. */
 body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-in > .tool-row-label {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  user-select: none;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  padding: 0;
+}
+body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-out > .tool-row-label {
   position: absolute;
   overflow: hidden;
   clip-path: inset(50%);

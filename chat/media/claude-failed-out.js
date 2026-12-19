@@ -364,9 +364,28 @@
   }
   const SHOW_MORE = 'Show more';
 
-  /* The boxes watched for a change of size, each to its entry; one observer for each page's window. */
+  /* The boxes watched for a change of size, each to its entry; one observer for each page's window. A box is measured
+     again in the frame after the observer tells of its size, not while the observer delivers (measureSoon): its rows,
+     a spared row, Show more and Open in editor change the height of the box's row, which chat.js watches as a row of
+     the log. Changed during the delivery, that row's new height would be left for the next frame, and the browser
+     would report "ResizeObserver loop completed with undelivered notifications" as an error of the page. */
   const watched = new WeakMap();
   const observers = new WeakMap();
+  /* For each window, the entries its next frame measures again; at once in a window without frames. */
+  const measuresDue = new WeakMap();
+  function measureSoon(win, entry) {
+    if (typeof win.requestAnimationFrame !== 'function') { measure(entry); return; }
+    let due = measuresDue.get(win);
+    if (!due) {
+      due = new Set();
+      measuresDue.set(win, due);
+      win.requestAnimationFrame(() => {
+        measuresDue.delete(win);
+        for (const e of due) if (watched.get(e.outPre) === e) measure(e);
+      });
+    }
+    due.add(entry);
+  }
   function watch(entry, on) {
     const pre = entry.outPre;
     const win = pre.ownerDocument.defaultView;
@@ -374,7 +393,7 @@
     let observer = observers.get(win);
     if (!observer) {
       observer = new win.ResizeObserver((list) => {
-        for (const r of list) { const e = watched.get(r.target); if (e) measure(e); }
+        for (const r of list) { const e = watched.get(r.target); if (e) measureSoon(win, e); }
       });
       observers.set(win, observer);
     }

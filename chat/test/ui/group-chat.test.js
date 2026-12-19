@@ -117,14 +117,14 @@ test('a Claude Code conversation: SendMessage\'s message, a subagent\'s report a
   ];
   const want = ['user: Count the files with a subagent.', 'tool', 'agent: Started a subagent.',
     'subagent Count files: Halfway: 9 so far.', 'agent: Waiting for the rest.',
-    'subagent Count files: 17 files.', 'program: Agent "Count files" finished', 'agent: 17 in all.',
+    'program: Agent "Count files" finished', 'agent: 17 in all.',
     'conversation Release desk: Ship it once green.', 'agent: Will do.',
     'job Nightly soak: All 40 runs passed.', 'program: Agent Tower notice', 'agent: Soak passed; answering the deploy check.',
     'user, relayed by Fleet lead: Merge it now.', 'agent: Merged.'];
   const s = live('claude', events);
   assert.deepEqual(rows(s), want);
   const items = vm.toView(s).items;
-  assert.equal(items.find((i) => i.sender && i.text === '17 files.').sender.toolId, 'toolu_9', 'the report names the call that started the subagent, for its card');
+  assert.equal(items.some((i) => i.sender && i.text === '17 files.'), false, 'the task\'s end is its line alone, as Claude Code\'s panel draws a notice: no message of the report it brings');
   assert.deepEqual(items.find((i) => i.sender && i.sender.kind === 'job').sender, { kind: 'job', sourceId: '', sessionId: '', title: 'Nightly soak', job: 'a1b2c3d4' });
   const rest = items.find((i) => i.system && i.kind === 'aside');
   assert.equal(rest.raw, splitEnd(bg)[0], 'the notice also tells of a session waiting, and opens to all of it, without its end line');

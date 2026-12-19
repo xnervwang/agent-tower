@@ -324,7 +324,10 @@ Judge what the row waits for from its title and note; if they do not say, read t
 send nothing, do not tell the user, and reply with a single dash (`-`) and nothing else.
 
 === closed-rows-peek
-
+You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
+or has only background work left running, whoever started that turn. Agent Tower reports each closed row once, retrying
+a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's "finished its
+turn." line. `supervise_peek` with the conversation's session id shows its latest reply.
 === handoff-said
 1. Find the user's own words in that conversation: call `supervise_peek` with its session id or key and `said` set to
    true. It returns the user's latest messages there, with their times. Only words you find there count as the user's.
@@ -360,7 +363,8 @@ plan row waiting on something only the user can do, and it is telling you once i
 
 === quiet
 When a notice, or a message from a conversation you manage, needs nothing from the user, reply with a single dash (`-`)
-and nothing else. Change your own plan only if it settles one of its rows.
+and nothing else. Change your own plan only if it settles one of its rows: a conversation's message saying it has done
+what you asked hands that work back, so close the row of your plan that waits on it.
 
 === alarms
 ### Waiting with a background command
@@ -409,9 +413,11 @@ comes when the user moved the conversation to another supervisor in the Supervis
 
 === notices-intro
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
-conversation you lead starts waiting for the user or has a new question for the user. You also get a notice when the
-conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
-conversation while the turn ran.
+conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
+approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
+ended with no turn run since to look at it. You also get a notice when the conversation finishes the first turn after a
+message you sent it, once per message. Later turns, such as one its own background work's end started, are not
+reported, and a row of your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -437,17 +443,15 @@ The line names the conversation "<title>" (opencode:<session id>) and lists what
 Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
 there.
 
-=== typed-notice
-In "Conversations you manage changed:", a line that says a conversation "finished a turn the user started by
-typing in it directly, not through you" replaces that turn's "finished its turn." line. You get it only if a row of your
-own plan names the conversation or the conversation has a question waiting for the user. The line includes the first
-line the user typed. "Its plan says:" gives the `doing`, `progress` and `next` of its plan. If its plan has nothing
-newer than that message, "Its reply began:" gives the first lines of its reply.
-
 === closed-rows
+### A conversation closes plan rows
 
+In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan: <num> "<title>" (<done or
+dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
+closed inside another row is not reported.
 === two-processes
 
 === alarm-notices
 Notices normally wake you. Agent Tower sends one when a conversation you lead starts waiting for the user, has a
-new question for the user, or finishes a turn you started (see Notices).
+new question for the user, closes a top-level row of its plan, or finishes the first turn after a message you sent it
+(see Notices).

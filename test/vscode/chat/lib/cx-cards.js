@@ -7,8 +7,12 @@
  * The cards and dialogs of a Codex conversation's page that follow Codex's own page, on the stand-in app-server
  * (test/fake-codex/cl-cards.js with lib/cx-timeline-rows.js's answers):
  *   a question      one that Codex answers itself if nobody does says so, with no countdown when Codex gives no
- *                   time; Enter in the empty message box answers it with its first answer; asked while the
- *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
+ *                   time; it takes the message box's place and the keyboard from the box onto its card, and Enter
+ *                   there answers it with its first answer, the box coming back with the keyboard in it; asked while
+ *                   the keyboard is in no field and words are typed in the box, it takes the focus on its card, Down
+ *                   and Up there pick Production and Staging again, as they do with the keyboard on the log after a
+ *                   click on its empty room, and Enter answers with the one picked, the box coming back with those
+ *                   words and the caret where they were
  *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
  *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
@@ -26,7 +30,8 @@
  *   the other       dialogs of the page, as Codex's dialogs take the keys: a reply's Auto-review stats, Chat memories
  *   dialogs         and the refusal of an Undo keep the focus among their controls, Tab and Shift+Tab going round them,
  *                   and Esc closes each with the focus outside it; Share feedback, which is not modal, goes round
- *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there
+ *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there;
+ *                   the Auto-review stats button's hover goes once the log is drawn again without that button
  */
 const fs = require('fs');
 const os = require('os');
@@ -34,6 +39,7 @@ const path = require('path');
 const cx = require('./cx-timeline-rows');
 const { ownTabsClosed } = require('./own-tabs');
 const FA = require('./cx-cx101menu');
+const { clickLog } = require('./focus-back');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const EXTRA = [path.join(REPO, 'test', 'fake-codex', 'cl-cards.js'), require.resolve('./cx-timeline-rows'),
@@ -59,9 +65,13 @@ function readAsk() {
   const radios = card ? [...card.querySelectorAll('.q-option input[type="radio"]')] : [];
   const labelOf = (i) => (i && i.nextElementSibling ? i.nextElementSibling.textContent.trim() : '');
   const self = card ? card.querySelector('.q-self') : null;
+  const input = document.getElementById('input');
+  const composer = document.getElementById('composer');
   return { card: card ? { text: (card.innerText || '').replace(/\s+/g, ' ').trim(), self: self && !self.hidden ? self.textContent.trim() : '',
     options: radios.map((r) => ({ label: labelOf(r), checked: r.checked })) } : null,
-  focus: { box: a === document.getElementById('input'), body: a === document.body, inCard: !!card && card.contains(a), tag: a ? a.tagName : '',
+    /* The message box: whether it is on the page, and what it holds. */
+    box: { shown: !!composer && composer.getClientRects().length > 0, text: input ? input.value : null, caret: input ? input.selectionStart : null },
+  focus: { box: a === document.getElementById('input'), body: a === document.body, log: a === document.getElementById('log'), inCard: !!card && card.contains(a), onCard: !!card && a === card, tag: a ? a.tagName : '',
     type: a && a.type ? a.type : '', label: a && a.tagName === 'INPUT' ? labelOf(a) : '' },
   replies: ((document.getElementById('log').innerText || '').match(/You picked [A-Za-z ,]+\./g) || []) };
 }
@@ -141,6 +151,8 @@ function readPlanBox() {
 }
 
 const focusOnBox = () => document.activeElement === document.getElementById('input');
+/* The words typed in the message box before the second question comes. */
+const DRAFT = 'and then the rollout notes';
 /* Posts `m` to the page as its host would. */
 const hear = (chat, m) => chat.evaluate((x) => window.postMessage(x, '*'), m);
 
@@ -180,6 +192,26 @@ async function otherDialogs(t, chat, post, at, now) {
       const shut = await gone(TURN);
       const back = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-review-btn'); });
       check(!!shut && back, 'Esc closes it with the focus outside it and gives the focus back to the button', { shut, back });
+      /* The button's hover, up for the focus given back to it (or, failing that, for the pointer resting on it), goes
+         once the log is drawn again and the button with it: no hover box is left on the page that no control there
+         describes itself by (codex-chrome.js watchTip). */
+      const tipUp = () => chat.evaluate(() => {
+        const b = document.querySelector('#log .cx-review-btn');
+        const id = b && b.getAttribute('aria-describedby');
+        const box = id && document.getElementById(id);
+        return box && box.getClientRects().length ? true : null;
+      });
+      let shown = await until(tipUp, 1500) ? 'focus' : '';
+      if (!shown) { await chat.hover('#log .cx-review-btn', { timeout: 3000 }).catch(() => {}); shown = await until(tipUp, 3000) ? 'hover' : ''; }
+      await chat.evaluate(() => { const b = document.querySelector('#log .cx-review-btn'); if (b) b.dataset.cxDrawnBefore = '1'; });
+      await post(cx.viewOf(turn, now));
+      const orphans = () => chat.evaluate(() => {
+        const described = new Set([...document.querySelectorAll('[aria-describedby]')].map((e) => e.getAttribute('aria-describedby')));
+        return { replaced: !document.querySelector('[data-cx-drawn-before]'), left: [...document.querySelectorAll('.cx-tip')].filter((x) => x.getClientRects().length && !described.has(x.id)).map((x) => x.textContent) };
+      });
+      const after = await until(async () => { const r = await orphans(); return r.replaced && !r.left.length ? r : null; }, 3000) || await orphans();
+      check(!!shown && after.replaced && !after.left.length, 'its hover goes once the log is drawn again without that button, as a hover goes with its control', { shown, ...after });
+      await cx.pointerAway(chat);
     }
   }
 
@@ -244,31 +276,74 @@ async function run(t) {
     if (check(!!one.card && one.card.text.includes(QUESTION), `Codex's question "${QUESTION}" waits over the message box with its answers`, one)) {
       check(/answers this itself/.test(one.card.self) && !/\d+\s*s\b/.test(one.card.self),
         'Codex gave no time for its own answer, so the card says Codex will answer it, with no countdown', one.card.self);
-      check(one.focus.box, 'the message box keeps the focus after the message is sent', one.focus);
+      const placed = await until(async () => { const r = await ask(); return r.focus.inCard && !r.box.shown ? r : null; }, 5000) || await ask();
+      check(placed.focus.inCard && !placed.box.shown, 'the question takes the message box\'s place, the box and its row out of the page, and takes the keyboard from the box onto its card, as on Codex\'s page', { focus: placed.focus, box: placed.box });
       await cx.pointerAway(chat);
       await shot('cx-cards-ask', { features: ['codex-question-first-answer'], part: EDITOR,
-        expect: `A Codex conversation with the message "cl-ask". Right above the message box the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. The keyboard's caret is in the empty message box.` });
+        expect: `A Codex conversation with the message "cl-ask". At the foot of the page, in the message box's place, the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. Under the card only the Work locally strip, a bar of its own; not there: the message box and the row of buttons under it.` });
       await page.keyboard.press('Enter');
       const byEnter = await answered(1);
-      check(!!byEnter && byEnter.replies[0] === 'You picked Staging.', 'Enter in the empty message box answers with the first answer, Staging, as Enter on Codex\'s card does', byEnter || await ask());
+      check(!!byEnter && byEnter.replies[0] === 'You picked Staging.', 'Enter on the card answers with the first answer, Staging, as Enter on Codex\'s card does', byEnter || await ask());
+      const back = await until(async () => { const r = await ask(); return r.box.shown && r.focus.box ? r : null; }, 5000) || await ask();
+      check(back.box.shown && back.focus.box, 'once it is answered the message box is back, with the keyboard in it', { box: back.box, focus: back.focus });
+      /* With no turn running and nothing open, Esc with the keyboard on the log gives the message box the keyboard, as
+         Esc on Codex's own page does (codex-chrome.js escToBox). */
+      const idle = await until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' ? true : null)), 15000);
+      const onTheLog = await clickLog(t, chat);
+      await page.keyboard.press('Escape');
+      const boxAgain = await until(() => chat.evaluate(focusOnBox).then((x) => (x ? true : null)), 3000);
+      check(!!idle && onTheLog.at === 'log' && !!boxAgain, 'with no turn running, Esc with the keyboard on the log gives the message box the keyboard, as on Codex\'s page', { idle: !!idle, from: onTheLog, box: !!boxAgain });
       if (!byEnter) { await chat.evaluate(answerByHand, 'Staging'); await answered(1); }
     }
 
     /* ── the same question, asked while the keyboard is in no field ── */
     await chat.fill('#input', 'cl-ask hold');
     await chat.press('#input', 'Enter');
+    /* Words typed while the turn runs, before the question comes, the caret left 5 characters from their end. */
+    await chat.fill('#input', DRAFT);
+    await chat.evaluate((n) => { const i = document.getElementById('input'); i.setSelectionRange(n, n); }, DRAFT.length - 5);
     await chat.evaluate(() => { const a = document.activeElement; if (a && typeof a.blur === 'function') a.blur(); });
     const away = await ask();
     check(away.focus.body, 'the step leaves the keyboard in no field before the question comes', away.focus);
     fs.writeFileSync(gate, 'go');
     const two = await until(async () => { const r = await ask(); return r.card && r.card.options.length >= 2 && r.replies.length === 1 ? r : null; }, 30000) || await ask();
     if (check(!!two.card, 'the second question waits over the message box', two)) {
+      const hidden = await until(async () => { const r = await ask(); return !r.box.shown ? r : null; }, 5000) || await ask();
+      check(!hidden.box.shown && hidden.box.text === DRAFT, 'while it waits the message box is out of the page, the words typed before it still in the box', hidden.box);
       const onFirst = await until(async () => { const r = await ask(); return r.focus.inCard ? r : null; }, 5000) || await ask();
-      check(onFirst.focus.inCard && onFirst.focus.type === 'radio' && onFirst.focus.label === 'Staging',
-        'asked while the keyboard is in no field, the question takes the focus on its first answer, Staging', onFirst.focus);
+      check(onFirst.focus.onCard,
+        'asked while the keyboard is in no field, the question takes the focus on its card itself, as Codex puts it on the card of its question', onFirst.focus);
+      /* Up and Down pick on the card as on Codex's card: from Staging, which the card starts on, Down picks Production
+         and Up goes back to Staging, nothing sent and the focus left on the card. */
+      const pickedOf = (r) => (r.card ? r.card.options.filter((o) => o.checked).map((o) => o.label).join(',') : '');
+      await page.keyboard.press('ArrowDown');
+      const downed = await until(async () => { const r = await ask(); return pickedOf(r) === 'Production' ? r : null; }, 5000) || await ask();
+      check(pickedOf(downed) === 'Production' && downed.focus.onCard && downed.replies.length === 1,
+        'Down on the card picks Production, the answer after Staging that the card starts on, with nothing sent and the focus on the card', downed);
+      await page.keyboard.press('ArrowUp');
+      const upped = await until(async () => { const r = await ask(); return pickedOf(r) === 'Staging' ? r : null; }, 5000) || await ask();
+      check(pickedOf(upped) === 'Staging' && upped.focus.onCard && upped.replies.length === 1, 'and Up picks Staging again', upped);
+      /* From out of the card the arrows are the card's too, as Codex's page has them as keys of the whole page while
+         its card waits: a click on the log's empty room gives the log the keyboard, and Down there picks Production on
+         the card, nothing sent and the keyboard left on the log; Up there picks Staging again. */
+      const onLog = await clickLog(t, chat);
+      check(onLog.clicked && onLog.at === 'log', "a click on the log's empty room while the question waits gives the log the keyboard", onLog);
+      await page.keyboard.press('ArrowDown');
+      const fromLog = await until(async () => { const r = await ask(); return pickedOf(r) === 'Production' ? r : null; }, 5000) || await ask();
+      check(pickedOf(fromLog) === 'Production' && fromLog.focus.log && fromLog.replies.length === 1,
+        "Down with the keyboard on the log picks Production on the waiting card, nothing sent and the keyboard left on the log, as Codex's page takes its card's arrows from anywhere but a text field", fromLog);
+      await page.keyboard.press('ArrowUp');
+      const backFromLog = await until(async () => { const r = await ask(); return pickedOf(r) === 'Staging' ? r : null; }, 5000) || await ask();
+      check(pickedOf(backFromLog) === 'Staging' && backFromLog.focus.log && backFromLog.replies.length === 1, 'and Up there picks Staging again', backFromLog);
+      await chat.evaluate(() => { const c = document.querySelector('#dock .question.cc-ask.docked'); if (c) c.focus(); });
+      await until(async () => ((await ask()).focus.onCard ? true : null), 5000);
       await page.keyboard.press('Enter');
       const byCard = await answered(2);
-      check(!!byCard && byCard.replies[1] === 'You picked Staging.', 'Enter there answers with it', byCard || await ask());
+      check(!!byCard && byCard.replies[1] === 'You picked Staging.', 'Enter there answers with its first answer, Staging, as Enter on Codex\'s card does', byCard || await ask());
+      const kept = await until(async () => { const r = await ask(); return r.box.shown && r.focus.box ? r : null; }, 5000) || await ask();
+      check(kept.box.shown && kept.focus.box && kept.box.text === DRAFT && kept.box.caret === DRAFT.length - 5,
+        'once it is answered the message box is back with the keyboard in it, the words typed before the question and the caret where they were', { box: kept.box, focus: kept.focus });
+      await chat.fill('#input', '');
       if (!byCard) { await chat.evaluate(answerByHand, 'Staging'); await answered(2); }
     }
 
@@ -423,7 +498,7 @@ async function run(t) {
           'in a narrow page the box stays inside the card, and words wider than it end in an ellipsis instead of being cut at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
-          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
+          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. At the foot of the page, in the message box\'s place, the card "Implement this plan?" with only the Work locally strip under it and no message box, with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; under it "2" in a small outlined square and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }

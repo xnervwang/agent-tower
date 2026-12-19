@@ -246,7 +246,7 @@ function createHostSupervisors(api, deps) {
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),
       typedAt: (k, at) => typedLast.typedAt(hostKey(k), at),
       knows: (k, at) => typedLast.knows(hostKey(k), at),
-      arrivedAt: (k) => typedLast.arrivedAt(hostKey(k)),
+      arrivedAt: (k) => typedLast.arrivedAt(hostKey(k)), arrivedFrom: (k) => typedLast.arrivedFrom(hostKey(k)),
       limits: () => require('../messages').limitNotices(deps.shared || sharedHome()),
       deliver,
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),

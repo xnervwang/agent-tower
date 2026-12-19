@@ -3,6 +3,7 @@
 // All rights reserved.
 
 'use strict';
+const crypto = require('crypto');
 const { plainOutput } = require('./live-output');
 /*
  * Translates Codex's app-server events and stored turns into the AgentEvents of src/engines/contract.js that the chat
@@ -535,8 +536,19 @@ function subagentEventsOf(item) {
  */
 function createReports() {
   const known = new Map();
+  /* The report given for each sub-agent, by a digest of its words. */
   const given = new Map();
+  const digest = (text) => crypto.createHash('sha1').update(String(text)).digest('hex');
   return {
+    /* What it knows, for a later conversation host to go on from (conversation.js durable()): no report's words. */
+    snapshot: () => ({ known: [...known].map(([id, k]) => [id, { ...k }]), given: [...given] }),
+    restore(s) {
+      if (!s || typeof s !== 'object') return;
+      known.clear();
+      given.clear();
+      for (const [id, k] of Array.isArray(s.known) ? s.known : []) if (id && k) known.set(String(id), { title: String(k.title || ''), toolId: String(k.toolId || '') });
+      for (const [id, d] of Array.isArray(s.given) ? s.given : []) if (id && d) given.set(String(id), String(d));
+    },
     note(ev) {
       if (!ev || ev.type !== 'subagent' || !ev.childId) return;
       const k = known.get(ev.childId) || { title: '', toolId: '' };
@@ -550,8 +562,8 @@ function createReports() {
       const states = item.agentsStates && typeof item.agentsStates === 'object' ? item.agentsStates : {};
       const out = [];
       for (const [childId, st] of Object.entries(states)) {
-        if (!st || st.status !== 'completed' || typeof st.message !== 'string' || !st.message.trim() || given.get(childId) === st.message) continue;
-        given.set(childId, st.message);
+        if (!st || st.status !== 'completed' || typeof st.message !== 'string' || !st.message.trim() || given.get(childId) === digest(st.message)) continue;
+        given.set(childId, digest(st.message));
         const k = known.get(childId) || { title: '', toolId: '' };
         out.push({ type: 'userMessage', text: clip(st.message), at, synthetic: true, origin: 'subagent-report', from: k.title, fromTool: k.toolId });
       }
@@ -878,7 +890,17 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   /* `reports` is the record of the sub-agents' reports this mapper gave, for an item that comes after its turn ended,
      which the conversation maps itself (conversation.js lateItem): its subagent events go through note() and its
      reports come from of(), so that each completion still gives one. */
-  return { handle, get turnId() { return turnId; }, reports };
+  return {
+    handle, get turnId() { return turnId; }, reports,
+    /* What carries from one turn to the next, for a later conversation host to tell a turn again from its start: the
+       number of the plan updates and what is known of the sub-agents. */
+    snapshot: () => ({ planSeq, reports: reports.snapshot() }),
+    restore(s) {
+      if (!s || typeof s !== 'object') return;
+      planSeq = Number(s.planSeq) > 0 ? Math.floor(Number(s.planSeq)) : 0;
+      reports.restore(s.reports);
+    },
+  };
 }
 
 /*

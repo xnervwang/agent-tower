@@ -107,11 +107,11 @@ function page(agent) {
   const nodes = new Map();
   const deps = {
     el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), put: (node, text) => { if (node.textContent !== text) node.textContent = text; },
-    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {},
+    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {}, P: require('../../media/chat.js'),
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
-    setTimeout: later, clearTimeout: cancel, document: doc, openPermission: () => null,
+    setTimeout: later, clearTimeout: cancel, document: doc, cxCovered: () => false, openPermission: () => null,
     /* The page's log, which Enter treats as nothing on the page focused (log-focus.test.js); never focused here. */
     log: mk('div', 'log'),
   };
@@ -245,7 +245,7 @@ test('Enter still sends the answers from the main button, from a picked answer a
   assert.deepEqual(posts(p), ['accept', 'accept', 'accept']);
 });
 
-test("a Codex page's question card keeps its own Enter, which sends what is picked from a header too", () => {
+test("a Codex page's question card leaves Enter on one of its buttons, a question's header among them, to that button, as Codex's card does; on the card itself Enter sends what is picked", () => {
   const p = page('Codex');
   const card = p.ask({ ...CODEX_TWO });
   assert.equal(card.ccTabs, false, "the Codex page's card, not the new look's");
@@ -253,6 +253,9 @@ test("a Codex page's question card keeps its own Enter, which sends what is pick
   p.runTimers();
   answersOf(card, 1)[1].click();
   headers(card)[0].focus();
+  assert.equal(p.press('Enter').prevented, false, 'the header presses itself');
+  assert.deepEqual(posts(p), [], 'and nothing is sent');
+  card.el.focus();
   assert.equal(p.press('Enter').prevented, true);
   assert.deepEqual(posts(p), ['accept']);
 });

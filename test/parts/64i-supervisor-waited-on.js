@@ -4,30 +4,62 @@
 
 'use strict';
 /*
- * Which managed conversations a supervisor's own plan waits on, for the notice of a turn's end
- * (src/supervisors/notices.js waitedOn): a row waiting on the conversation, and any open
- * row whose title or note names it by its key, the first eight characters of a Claude Code id that no other on the list
- * shares, another agent's session id, or its title; a closed row names none.
+ * A supervisor's own plan waiting on a managed conversation, by a row that waits on it or names it, is no reason to tell
+ * the supervisor that the conversation finished a turn (src/supervisors/notices.js): only the first turn to end after
+ * the supervisor's latest message reached it is told, and a later turn, as one its background work's end started, is
+ * not; the next message's first turn is told again. A question in the conversation's plan is known by its row, so new
+ * words for it are not a new question.
  */
 const fs = require('fs');
 const path = require('path');
 
-const A = 'abcdef12-0000-4000-8000-0000000000a1', B = 'abcdef12-0000-4000-8000-0000000000b2', C = '99999999-0000-4000-8000-0000000000c3';
-const X = 'codex:019a0000-0000-7000-8000-00000000c0d1';
+const A = 'abcdef12-0000-4000-8000-0000000000a1', SUP = '99999999-0000-4000-8000-0000000000c3';
 
 module.exports = async ({ eq, tmp, root }) => {
-  const { planOf, waitedOn } = require(path.join(root, 'src', 'supervisors', 'notices.js'));
+  const notices = require(path.join(root, 'src', 'supervisors', 'notices.js'));
+  const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  let clock = 1.9e12;
   const dir = tmp('waited-on');
-  const file = path.join(dir, 'plan.json');
-  const write = (nodes) => fs.writeFileSync(file, JSON.stringify({ nodes }));
-  const ids = [A, B, C, X];
-  const names = { [A]: 'Fix the build', [B]: 'Port the parser', [C]: 'Docs', [X]: 'Release checks' };
-  const of = (nodes) => { write(nodes); return [...waitedOn(planOf(file), ids, names)].sort(); };
-  eq(of([{ title: 'Watch "Port the parser" until it is green', state: 'doing' }]), [B], 'an open row naming its title');
-  eq(of([{ title: 'Review', state: 'todo', note: `the turn of ${C}` }]), [C], 'or its key, in the note');
-  eq(of([{ title: 'Wait for 99999999', state: 'waiting', waitingOn: 'build' }]), [C], 'or the first eight characters of a Claude Code id no other on the list shares');
-  eq(of([{ title: 'Wait for abcdef12', state: 'doing' }]), [], 'not eight characters two of them share');
-  eq(of([{ title: 'Check 019a0000-0000-7000-8000-00000000c0d1', state: 'parked' }]), [X], 'another agent\'s session id');
-  eq(of([{ title: 'Watch "Port the parser"', state: 'done' }, { title: 'Docs', state: 'dropped' }]), [], 'a closed row names none');
-  eq(of([{ title: 'Wait', state: 'waiting', waitingOn: 'session', awaits: { session: A } }]), [A], 'a row waiting on it, as before');
+  const supPlan = path.join(dir, `${SUP}.json`), plan = path.join(dir, `${A}.json`);
+  fs.writeFileSync(supPlan, JSON.stringify({ nodes: [{ title: 'Wait for "Port the parser"', state: 'waiting', waitingOn: 'session', awaits: { session: A } },
+    { title: `Check ${A.slice(0, 8)}`, state: 'doing' }] }));
+  fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }] }));
+  const row = { key: A, title: 'Port the parser', activity: 'stopped', running: true, open: true, plan, lastActiveAt: clock, endedAt: 0 };
+  const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true, plan: supPlan }, row];
+  let by = '';
+  const sent = [];
+  const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => by,
+    send: async (k, text) => { sent.push(text); return true; } });
+  const step = async (ms) => { clock += ms; await svc.pass(); };
+  const turn = async () => {
+    row.activity = 'working'; await step(3000);
+    row.activity = 'stopped'; row.lastActiveAt = clock; row.endedAt = clock;
+    await step(3000); await step(3000); await step(61000);
+  };
+  const turns = () => sent.filter((t) => /finished its turn/.test(t)).length;
+  table.setManaged(SUP, [A], { [A]: 'Port the parser' }, { dir, title: 'Lead', now: clock });
+  await step(0); await step(3000);
+  await turn();
+  eq(turns(), 0, 'a turn its supervisor\'s plan waits on, with no message of the supervisor\'s, is not told');
+  by = { s: SUP, at: clock };
+  await turn();
+  eq(turns(), 1, 'the first turn to end after the supervisor\'s message reached it is told');
+  await turn();
+  eq(turns(), 1, 'a later turn, as one its background work\'s end started, is not');
+  by = { s: SUP, at: clock };
+  await turn();
+  eq(turns(), 2, 'the next message\'s first turn is told again');
+
+  /* A question known by its row. */
+  fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'waiting', waitingOn: 'user', question: 'Keep the old names?' }] }));
+  await step(61000);
+  eq(sent.filter((t) => /has a question for the user/.test(t)).length, 1, 'set up: the lead is given the question');
+  fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'waiting', waitingOn: 'user', question: 'Keep the old token names?' }] }));
+  await step(61000); await step(61000);
+  eq([sent.filter((t) => /has a question for the user/.test(t)).length, sent.filter((t) => /no longer asks/.test(t)).length], [1, 0],
+    'new words for the same row are neither a new question nor one taken back');
+  fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'done' }] }));
+  await step(61000);
+  eq(sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t)).length, 1,
+    'once the row no longer asks, the lead is told so, quoting the words it was given');
 };

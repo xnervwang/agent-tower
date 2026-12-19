@@ -29,6 +29,8 @@
  * 'opening', which counts as on its way), and sends the answer once the conversation can take it.
  */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { textFor } = require('./conversations-text');
 const { page } = require('./brief');
 const { keyPart } = require('./sources');
@@ -40,6 +42,16 @@ const KEEP_DRAFTS = 200;
 /* How a question is named: its source, its conversation and its row. Encoded so that two different triples cannot
    give the same name. */
 const questionKey = (sourceId, sessionId, row) => keyPart(sourceId || '') + '/' + keyPart(sessionId) + '/' + row;
+
+/* The chat pages' keys of a box of several lines (chat/media/enter-keys.js), embedded in the view's page, which loads
+   no file of its own; read once. */
+let enterKeysText = null;
+const enterKeys = () => {
+  if (enterKeysText === null) {
+    try { enterKeysText = fs.readFileSync(path.join(__dirname, '..', 'chat', 'media', 'enter-keys.js'), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { enterKeysText = ''; }
+  }
+  return enterKeysText;
+};
 
 class AnswerView {
   /** `send(question, text)` sends an answer, `open(target)` goes to a conversation, `age(ms)` says how long ago,
@@ -428,7 +440,9 @@ class AnswerView {
   const ready = () => { $('send').disabled = !can || busy || !$('text').value.trim(); hint(); };
   const send = () => { if (!$('send').disabled) vscode.postMessage({ type: 'send', key, text: $('text').value }); };
   $('text').addEventListener('input', () => { ready(); vscode.postMessage({ type: 'draft', key, text: $('text').value }); });
+  /* Alt+Enter (Option+Enter on a Mac) starts a new line, as in the chat pages' boxes (EnterKeys, embedded below). */
   $('text').addEventListener('keydown', (e) => {
+    if (window.EnterKeys && window.EnterKeys.altEnterIn(e, $('text'), document)) return;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
   });
   $('send').addEventListener('click', send);
@@ -497,7 +511,8 @@ class AnswerView {
     if (m.focus && can) $('text').focus();
   });
   try { vscode.postMessage({ type: 'tz', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' }); } catch (_) { /* unknown */ }
-</script></body></html>`;
+</script>
+<script nonce="${nonce}">${enterKeys()}</script></body></html>`;
   }
 }
 

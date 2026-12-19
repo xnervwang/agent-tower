@@ -91,11 +91,11 @@ function page(agent) {
   const nodes = new Map();
   const deps = {
     el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), put: (node, text) => { if (node.textContent !== text) node.textContent = text; },
-    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {},
+    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {}, P: require('../../media/chat.js'),
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
-    setTimeout: later, clearTimeout: cancel, document: doc,
+    setTimeout: later, clearTimeout: cancel, document: doc, cxCovered: () => false,
   };
   const names = Object.keys(deps);
   const body = `${PARTS}
@@ -260,12 +260,14 @@ test("Other's box keeps its keys, a folded card takes none, and Ctrl+Alt with Up
   assert.equal(nameOf(doc.activeElement), 'Tea');
 });
 
-test("a Codex page's question card keeps its own arrow keys", () => {
+test("a Codex page's question card takes its arrow keys as Codex's card does, not as the Claude Code panel's", () => {
   const p = page('Codex');
   const card = p.ask({ ...ONE, fields: ONE.fields.map((f) => ({ ...f, title: f.description, description: f.title })) });
   answersOf(card, 0)[0].focus();
-  for (const k of ['ArrowDown', 'ArrowLeft', 'Enter']) assert.equal(key(k).prevented, false, k);
-  assert.equal(nameOf(doc.activeElement), 'Tea');
+  assert.equal(key('ArrowDown').prevented, true, 'Down picks the next answer (chat.js cxCardKey)');
+  assert.deepEqual([nameOf(doc.activeElement), answersOf(card, 0)[1].checked], ['Coffee', true], 'and the focus goes along');
+  assert.equal(key('ArrowLeft').prevented, false, 'one question: Left is not the card\'s');
+  assert.equal(key('Enter').prevented, false, 'Enter is not one of its arrows');
 });
 
 test('the answer the keys moved the focus to is ringed in the accent, one clicked in the quiet ink', () => {

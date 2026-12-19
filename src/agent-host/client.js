@@ -121,7 +121,8 @@ function createClient(deps) {
     if (closed || timer || !(deps.shouldReconnect && deps.shouldReconnect())) return;
     timer = setTimeout(() => {
       timer = null;
-      if (closed || ready || !(deps.shouldReconnect && deps.shouldReconnect())) return;
+      if (closed || !(deps.shouldReconnect && deps.shouldReconnect())) return;
+      /* An attempt a request has under way is this one: ensure() gives it, and once it fails the next is scheduled. */
       ensure().catch((e) => { log(`reconnecting to the conversation host: ${e.message}`); schedule(); });
     }, reconnectMs);
     if (typeof timer.unref === 'function') timer.unref();

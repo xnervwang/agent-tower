@@ -71,7 +71,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const full = turn(d, M), short = turn(d, M), told = JSON.parse(fs.readFileSync(path.join(d, 'stewards-told', `${M}.json`), 'utf8'));
     eq([full.startsWith(`Your lead supervisor is ${NAME(LEAD)}. It watches this conversation for the user through Agent Tower:`),
       full.includes(DECISIONS), full.includes('--handoff with a here-document') && full.includes('it goes to your lead supervisor'),
-      full.includes('Do not send it status messages'), observers(full), / and |Supervisors|they /.test(full.slice(0, 120))],
+      full.includes('that hands the work back'), observers(full), / and |Supervisors|they /.test(full.slice(0, 120))],
     [true, true, true, true, [], false],
     'a managed conversation\'s first turn names only its lead, by title and session id, and says that decisions count only from the '
       + 'user\'s own words and that hand-offs go to the lead');
@@ -101,7 +101,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const away = world({ showing: [OBS, OBS2] });
     const full = turn(away, M), short = turn(away, M);
     eq([full.includes('It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now.'),
-      full.includes('Do not send it status messages'), observers(full),
+      full.includes('that hands the work back'), observers(full),
       short === `Your lead supervisor is still ${NAME(LEAD)}; it is not open in a VS Code window now, so put questions for the user in your plan. ${DECISIONS}`],
     [true, false, [], true],
     'when no window shows the lead, the whole note and the one line both say so and send questions to the plan; observers are still not named');

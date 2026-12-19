@@ -139,8 +139,10 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`), and leaves whose
- * turn it is as it was. A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
+ * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`) on a page of
+ * another agent's, and leaves whose turn it is as it was: Claude Code's panel draws a notice as its summary's line alone.
+ * One the engine marks `noLine` becomes neither, and only hides the line of the turn it began.
+ * A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
  * a background task's end as that line, a subagent's report as the subagent's message, a scheduled prompt as a user
  * item with `wakeup` and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
  * takes its place. The page puts the time in front of a notice that has an `origin`.
@@ -368,18 +370,18 @@ const subagentSender = (title, toolId) => ({ kind: 'subagent', sourceId: '', ses
   ...(typeof toolId === 'string' && toolId ? { toolId } : {}) });
 /* The rows of a task's end: its end as a line the page draws as the program's (`system`, with `raw`, the notice as it
    came), after what the subagent answered when the notice has it, as a message of the subagent's (a user item with its
-   `sender`). */
-function taskRows(task, line, raw) {
+   `sender`), unless `lineOnly`, as on a Claude Code page, whose panel draws the line alone. */
+function taskRows(task, line, raw, lineOnly = false) {
   const parts = taskLineOf(task);
   const end = { kind: 'notice', level: 'info', text: line, unsolicited: true, system: true, ...(raw ? { raw } : {}), ...(parts ? { task: parts } : {}) };
-  if (!task || !task.result) return [end];
+  if (!task || !task.result || lineOnly) return [end];
   return [{ kind: 'user', text: task.result, sender: subagentSender(parts && parts.kind === 'Agent' ? parts.name : '', task.toolId) }, end];
 }
 /* Appends a task's end (taskRows) to the turn in progress or, before any, to what the next turn takes, `by` saying
    whose that turn is. */
 function addTaskRows(s, task, line, at, by, raw) {
   const turn = s.turn ? s.turn.id : null;
-  for (const row of taskRows(task, line, raw)) {
+  for (const row of taskRows(task, line, raw, s.engine === 'claude')) {
     const r = append({ ...s, lastAt: at }, { ...row, turn, at, origin: 'task-notification' });
     s = s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
   }
@@ -1355,6 +1357,41 @@ function hushTurn(s, id) {
 }
 
 /*
+ * Agent Tower's notices to a supervisor that it answered with quiet replies only, turn after turn, fold into one block
+ * on the page ("N updates"). A turn counts when it ended quiet (quietTurn), holds at least one of Agent Tower's notices
+ * (an aside whose label is TOWER_LABEL's, as chat.js TOWER_NOTICE reads it) and, besides its thinking, its hushed work
+ * and its quiet replies, nothing else: no message of anyone's, no other line, no reply with words. Such a turn's
+ * notices and thinking carry `foldIn`, the id of the first notice of the run they are in; the figures of the turn carry
+ * `foldRun` { lead, n }, by which the next such turn, when nothing shown comes between the two, joins the run; and from
+ * the second turn of a run on, the run's first notice carries `foldCount`, the number of its turns. A turn alone is
+ * drawn as before. A turn that says anything, or anything else between two turns, starts the next run anew.
+ */
+const TOWER_LABEL = /^(?:Supervisor|Steward) notice from /;
+function foldNotices(s, id) {
+  let first = -1;
+  const rows = [];
+  for (let i = 0; i < s.items.length; i++) {
+    const it = s.items[i];
+    if (!it || it.turn !== id) continue;
+    if (first < 0) first = i;
+    if (it.hidden === true) continue;
+    if (it.kind === 'aside') { if (it.system !== true || !TOWER_LABEL.test(String(it.label || ''))) return { s, run: null }; rows.push(it); }
+    else if (it.kind === 'reasoning') rows.push(it);
+    else if (it.kind === 'text') { if (it.quiet !== true) return { s, run: null }; }
+    else if (!WORK.has(it.kind)) return { s, run: null };
+  }
+  const notices = rows.filter((it) => it.kind === 'aside');
+  if (!notices.length) return { s, run: null };
+  let prev = null;
+  for (let i = first - 1; i >= 0 && !prev; i--) if (s.items[i] && s.items[i].hidden !== true) prev = s.items[i];
+  const joins = !!prev && prev.kind === 'figures' && !!prev.foldRun && typeof prev.foldRun.lead === 'string';
+  const run = joins ? { lead: prev.foldRun.lead, n: (Number(prev.foldRun.n) || 1) + 1 } : { lead: notices[0].id, n: 1 };
+  for (const it of rows) if (it.foldIn !== run.lead) s = replace(s, it.id, { foldIn: run.lead });
+  if (run.n >= 2) s = replace(s, run.lead, { foldCount: run.n });
+  return { s, run };
+}
+
+/*
  * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
  * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn).
  * A Claude Code message shows the time the program recorded it at once the program says so (userMessageTime), which a
@@ -1467,7 +1504,13 @@ function endTurn(s, ev, at) {
   };
   figures.showsDuration = showsDuration(figures, s.engine);
   figures.text = figuresText(figures, s.engine);
-  if (quietTurn(s, turn.id)) { figures.quiet = true; s = hushTurn(s, turn.id); }
+  if (quietTurn(s, turn.id)) {
+    figures.quiet = true;
+    s = hushTurn(s, turn.id);
+    const folded = foldNotices(s, turn.id);
+    s = folded.s;
+    if (folded.run) figures.foldRun = folded.run;
+  }
   const hookRuns = hookRunsOf(ev.hookRuns);
   if (hookRuns.length) figures.hookRuns = hookRuns;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
@@ -1588,10 +1631,12 @@ function headFields(input) {
 /* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
    subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
    not appended to the text of a replayed step. */
-function childStep(c, e, replayed = false, engine = '') {
+function childStep(c, e, replayed = false, engine = '', came = null) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
-  const mark = replayed ? { replayed: true } : {};
+  /* A step that begins here keeps when it came and where it comes among the steps of all the conversation's subagents
+     (`came`: { at, n }), as a Claude Code page lays a turn's subagents' steps out in the order they came. */
+  const mark = { ...(replayed ? { replayed: true } : {}), ...(came ? { at: came.at, n: came.n } : {}) };
   if ((e.type === 'text' || e.type === 'reasoning') && e.delta) {
     const kind = e.type;
     if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
@@ -1656,11 +1701,13 @@ function toolItemOf(s, toolId) {
 
 /* `since` is when the subagent was first heard of, `ended` when it first stopped running (0 while it runs). */
 /* A subagent as the page draws it. `events` are the changes of its state, [{ status, at }] oldest first, the latest
-   CHILD_EVENTS: Codex's page draws a row for each. */
+   CHILD_EVENTS: Codex's page draws a row for each. `tookMs`, where the engine says, is how long its program says it has
+   run (Claude Code's progress `durationMs`), which the page writes as the time it took in place of the time between
+   `since` and `ended`. */
 const CHILD_EVENTS = 20;
 function childView(c) {
   return { childId: c.childId, title: c.title, status: c.status, said: c.said || c.status, error: c.error, entries: c.entries, dropped: c.dropped, last: c.last,
-    since: c.since || 0, ended: c.ended || 0, events: c.events || [] };
+    since: c.since || 0, ended: c.ended || 0, events: c.events || [], ...(c.tookMs > 0 ? { tookMs: c.tookMs } : {}) };
 }
 
 /* The states a subagent can be told to be in; all but running are ends. Codex's are interrupted, and unavailable for one
@@ -1686,11 +1733,19 @@ function onSubagent(s, ev, at) {
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;
+  /* How long its program says it has run, as the latest progress the engine gives says it (none there: not said). */
+  if (ev.progress && typeof ev.progress === 'object') {
+    const ms = Number(ev.progress.durationMs);
+    c.tookMs = Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 0;
+  }
   if (!s.children[childId] || c.status !== before.status) c.events = [...(before.events || []), { status: c.status, at }].slice(-CHILD_EVENTS);
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine);
+  /* The steps the conversation's subagents have had so far, those dropped from the start of their lists too: where a
+     step that begins with this event comes among them. */
+  const n = Object.values(s.children || {}).reduce((sum, x) => sum + (x && Array.isArray(x.entries) ? x.entries.length + (Number(x.dropped) || 0) : 0), 0);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine, { at, n });
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -2344,6 +2399,8 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
+  /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
+  if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);
   if (attached.length) row.attachments = attached;
   const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);
@@ -2491,12 +2548,15 @@ function originMessage(s, ev, at) {
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
+  /* A notice the engine marks noLine (Claude Code's of a background task's end while the conversation runs) has no
+     rows: it only takes the place of the turn's own line, which then goes. */
+  if (ev.origin === 'task-notification' && ev.noLine === true) return own ? { ...replace(s, own.id, { hidden: true, own: false }), lastAt: at } : s;
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     at = endedWithSession(s, task, at);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
     const raw = clip(text.trim(), 4000);
-    const rows = taskRows(task, line, raw);
+    const rows = taskRows(task, line, raw, s.engine === 'claude');
     if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, system: true, raw, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
     return addTaskRows(s, task, line, at, keptBy, raw);
@@ -2826,6 +2886,9 @@ function reduce(s, ev, now) {
       if (counted) patch.change = counted;
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
       if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
+      /* A Claude Code command run in the background whose end the transcript read back does not tell (`endUnknown`),
+         which the Claude Code panel draws as ended in a way it does not know; a later event of its task says more. */
+      if (s.engine === 'claude' && ev.endUnknown === true) patch.backgroundOutcome = 'unknown';
       /* A failed call whose words are for the model, or whose input did not fit the tool (Claude Code's `forClaude`,
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
@@ -3358,6 +3421,23 @@ function reduce(s, ev, now) {
       if (documents) q.documents = documents;
       if (selections) q.selections = selections;
       return { ...s, qseq, queued: [...s.queued, q] };
+    }
+
+    /* What a Claude Code program took back when its model refused and it ran the turn again on a fallback model
+       (src/engines/claude/mapper.js `retracted`): the rows of the replies it names and of the calls it names leave the
+       page, as Claude Code's panel takes those messages out of its transcript. Only a Claude Code conversation sends it. */
+    case 'retracted': {
+      const replies = new Set(Array.isArray(ev.replyIds) ? ev.replyIds.filter((x) => typeof x === 'string' && x) : []);
+      const tools = new Set(Array.isArray(ev.toolIds) ? ev.toolIds.filter((x) => typeof x === 'string' && x) : []);
+      if (!replies.size && !tools.size) return s;
+      let out = s;
+      for (const it of s.items) {
+        if (!it || it.hidden === true) continue;
+        const ofReply = !!it.replyId && replies.has(it.replyId) && (it.kind === 'text' || it.kind === 'reasoning' || it.kind === 'tool');
+        const ofCall = it.kind === 'tool' && !!it.toolId && tools.has(it.toolId);
+        if (ofReply || ofCall) out = replace(out, it.id, { hidden: true });
+      }
+      return out;
     }
 
     default:

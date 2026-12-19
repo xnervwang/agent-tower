@@ -117,12 +117,13 @@ test("a sent card names the file and the selection's lines, without the file's t
 });
 
 test('images pasted or dropped together count against the limit of eight while they are still being read', () => {
-  const add = /function addImageFile\(file, more\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(add, /if \(images\.length \+ imagesReading >= MAX_IMAGES\) \{ say\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/,
+  const add = /function addImageFile\(file, more, opts = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /if \(!swap && images\.length \+ imagesReading >= MAX_IMAGES\) \{ say\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/,
     'the ninth of nine pasted at once is refused, though none has been read yet');
-  assert.ok(add.indexOf('imagesReading++;') < add.indexOf('reader.readAsDataURL(file);'), 'a read counts from when it is asked for');
-  assert.match(add, /reader\.onerror = \(\) => \{ imagesReading--;/);
-  assert.match(add, /reader\.onload = \(\) => \{\n\s*imagesReading--;/, 'and stops counting once it ends, read or not');
+  assert.ok(add.indexOf('if (!swap) imagesReading++;') < add.indexOf('reader.readAsDataURL(file);'), 'a read counts from when it is asked for');
+  assert.match(add, /reader\.onerror = \(\) => \{ if \(!swap\) imagesReading--;/);
+  assert.match(add, /reader\.onload = \(\) => \{\n\s*if \(!swap\) imagesReading--;/, 'and stops counting once it ends, read or not');
+  assert.match(add, /const swap = opts && opts\.replace != null && images\.some\(\(i\) => i\.id === opts\.replace\);/, 'a sketch put back in its own place is not counted');
 });
 
 test('the view model keeps a picture Claude gives as its media type and base64 data as a data: URL, and nothing malformed', () => {

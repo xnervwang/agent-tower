@@ -18,6 +18,11 @@
  *   over them;
  * - the other conversation's message, opened, says who sent it, without repeating its first words above the whole
  *   message.
+ * Then, in Dark Modern, a run of Agent Tower's notices the supervisor answered with quiet replies only, turn after turn
+ * (view-model foldNotices): the run shows as one line, Agent Tower's mark and "3 updates", in the place of its first
+ * notice, with none of its notices and none of its quiet replies showing; the notice after it, whose reply has words, is
+ * drawn as before. A click on the line opens the run in place to its three notices, each drawn as it is alone, with its
+ * quiet replies still hidden, and a second click folds it again.
  * The theme and the tabs are put back as they were.
  */
 const path = require('path');
@@ -50,6 +55,52 @@ function viewFor(engine) {
     { type: 'userMessage', text: HANDOFF, at: t0 + 30000, synthetic: true, origin: 'peer', from: 'Docs pass' },
     { type: 'userMessage', text: PEER, at: t0 + 40000, synthetic: true, origin: 'peer', from: 'Build helper' },
   ], vm.initialState(), t0 + 55000));
+}
+
+const runNotice = (n, what) => 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'
+  + `- "Docs ${n}" (claude:00000000-0000-4000-8000-0000000000e${n}) ${what}`;
+const LOUD = 'Docs 4 needs the user: it asks which flag to ship.';
+/* The view of a supervisor's conversation for `engine` with a run: a turn of the user's, three notices answered with
+   quiet replies only, and a fourth answered with words. */
+function runView(engine) {
+  const t0 = Date.now() - 120000;
+  const ev = [{ type: 'ui.agent', engine },
+    { type: 'userMessage', text: 'Watch the release work for me.', at: t0 },
+    { type: 'turnStart', turnId: 'nr0', at: t0 },
+    { type: 'text', delta: 'Watching it.', at: t0 + 2000 },
+    { type: 'turnEnd', turnId: 'nr0', reason: 'endTurn', at: t0 + 3000 }];
+  [['-', 'finished its turn.'], ['[[quiet]]', 'finished its turn.'], ['-', 'is waiting for the user.'], [LOUD, 'has a question for the user in its plan.']].forEach(([reply, what], i) => {
+    const at = t0 + 10000 + i * 20000;
+    ev.push({ type: 'userMessage', text: runNotice(i + 1, what), at }, { type: 'turnStart', turnId: `nr${i + 1}`, at: at + 500 },
+      { type: 'text', delta: reply, at: at + 3000 }, { type: 'turnEnd', turnId: `nr${i + 1}`, reason: 'endTurn', at: at + 4000 });
+  });
+  return vm.toView(vm.reduceAll(ev, vm.initialState(), t0 + 115000));
+}
+
+/* In the page: the run's line, the notices and which of them show, and the replies that show. */
+function readRun() {
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden'
+    && (typeof n.checkVisibility !== 'function' || n.checkVisibility({ checkVisibilityCSS: true }));
+  const said = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const heads = [...document.querySelectorAll('#log .notice-run')];
+  const head = heads[0] || null;
+  const line = head && head.querySelector('.notice-run-line');
+  const next = head && head.nextElementSibling;
+  const notices = [...document.querySelectorAll('#log details.aside.tower-notice')];
+  return {
+    heads: heads.length,
+    head: head ? { shown: shown(head), words: said(head.querySelector('.notice-run-words')), open: head.classList.contains('open'),
+      expanded: line ? line.getAttribute('aria-expanded') : '', mark: shown(head.querySelector('.tn-mark')), beforeFirst: !!next && next === notices[0] } : null,
+    notices: notices.length,
+    shownNotices: notices.filter(shown).map((d) => said(d.querySelector('.tn-words'))),
+    replies: [...document.querySelectorAll('#log .msg.reply')].filter(shown).map((r) => said(r.querySelector('.body, .md') || r)),
+  };
+}
+function clickRun() {
+  const line = document.querySelector('#log .notice-run .notice-run-line');
+  if (!line) return false;
+  line.click();
+  return true;
 }
 
 /* In the page: the notice's block ('tower'), the passed-on hand-off's ('handoff'), the hand-off the supervisor got
@@ -191,6 +242,32 @@ async function run(t) {
           check(!!folded && folded.tower.lineShown && !folded.tower.bodyShown && folded.handoff.lineShown && !folded.handoff.bodyShown && /Build helper/.test(folded.peer.label) && folded.peer.preview.startsWith('The build'),
             `${p.agent}, ${tag}: a click on the chevron folds the notice and the hand-off back to their lines, with the same words as before`, folded || await read());
         }
+        await theme('Default Dark Modern');
+        await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), runView(p.engine));
+        const readR = () => chat.evaluate(readRun).catch(() => null);
+        const whenR = (ok, ms = 10000) => until(async () => { const v = await readR(); return v && ok(v) ? v : null; }, ms, 200);
+        /* Only the user's turn's reply and the loud one show: no quiet reply. */
+        const quietShown = (v) => v.replies.length !== 2 || v.replies.some((r) => r === '-' || r === '[[quiet]]');
+        const r0 = (await whenR((v) => v.notices === 4 && !!v.head, 20000)) || await readR();
+        check(!!r0 && r0.heads === 1 && r0.head.shown && r0.head.words === '3 updates' && r0.head.mark && r0.head.beforeFirst && !r0.head.open && r0.head.expanded === 'false',
+          `notice run, ${p.agent}: three notices answered quietly show as one line, Agent Tower's mark and "3 updates", in the place of the first`, r0);
+        check(!!r0 && r0.shownNotices.length === 1 && /"Docs 4" has a question for the user in its plan/.test(r0.shownNotices[0]) && !quietShown(r0) && r0.replies.some((t) => t.includes(LOUD)),
+          `notice run, ${p.agent}: folded, none of the run's notices or quiet replies show, and the notice answered with words is drawn as before`, r0);
+        await chat.evaluate(clickRun);
+        const r1 = (await whenR((v) => !!v.head && v.head.open && v.shownNotices.length === 4)) || await readR();
+        check(!!r1 && r1.head.open && r1.head.expanded === 'true' && r1.shownNotices.length === 4 && /"Docs 1" finished its turn/.test(r1.shownNotices[0])
+          && /"Docs 3" is waiting for the user/.test(r1.shownNotices[2]) && !quietShown(r1),
+        `notice run, ${p.agent}: a click opens the run in place to its three notices, each drawn as alone, its quiet replies still hidden`, r1);
+        await page.mouse.move(2, 450);
+        const runShot = { features: ['notice-fold'], part: EDITOR,
+          expect: `A ${p.agent} page in a dark theme: the user's "Watch the release work for me." and the reply "Watching it.", then a line with Agent Tower's mark (a dark rounded square with three coloured parts) at the left and a grey bubble saying "3 updates" with a chevron pointing down, and under it three of Agent Tower's notices, each with the mark, "Agent Tower" and a time over a grey bubble: '"Docs 1" finished its turn', '"Docs 2" finished its turn', '"Docs 3" is waiting for the user'. Then a fourth notice '"Docs 4" has a question for the user in its plan' and the reply "Docs 4 needs the user: it asks which flag to ship.". Not: a dash or [[quiet]] shown as a reply, the "3 updates" line under the notices, or two such lines.` };
+        if (p.engine === 'claude') await shot('notice-fold-run-claude-dark', runShot);
+        else if (p.engine === 'codex') await shot('notice-fold-run-codex-dark', runShot);
+        else await shot('notice-fold-run-opencode-dark', runShot);
+        await chat.evaluate(clickRun);
+        const r2 = (await whenR((v) => !!v.head && !v.head.open && v.shownNotices.length === 1)) || await readR();
+        check(!!r2 && !r2.head.open && r2.head.expanded === 'false' && r2.head.words === '3 updates' && r2.shownNotices.length === 1 && !quietShown(r2),
+          `notice run, ${p.agent}: a second click folds the run back to its line`, r2);
       } finally {
         await opened.done();
       }
@@ -200,4 +277,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readFold, viewFor };
+module.exports = { run, readFold, viewFor, runView, readRun };

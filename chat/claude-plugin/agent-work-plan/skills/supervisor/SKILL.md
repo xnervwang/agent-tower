@@ -132,7 +132,8 @@ To pass something on to a conversation you lead:
 
    Agent Tower delivers the message to that conversation; while a turn runs there, it waits as one the user sent
    mid-turn would. Agent Tower first checks that this conversation ran the script with the message in the command, so
-   keep the message in the here-document rather than in a file.
+   keep the message in the here-document rather than in a file. Write the script's full path in the command, not a
+   variable that holds it.
 6. Agent Tower puts a line with your title and session id before every message you send. That line says that you
    sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
    (step 3), add no prefix of your own.
@@ -144,7 +145,9 @@ To pass something on to a conversation you lead:
    session id. Resend the message only if it is missing. Follow
    "Leading and observing" below when the script reports that another supervisor leads the conversation or that it has
    no lead.
-8. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
+8. Record it in your own work plan as a row waiting on that conversation. Close the row when the conversation hands the
+   work back: once it has done what you asked, it sends you one message through Agent Tower saying what it did and what
+   came of it.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
 message only to conversations that still have work. A conversation has work if:
@@ -790,9 +793,11 @@ as the user's own words"). As with any handoff, check the user's own words in th
 ## Notices
 
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
-conversation you lead starts waiting for the user, has a new question for the user, or has a `claude --bg` session or
-`claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes a
-turn you started with a message. The same applies if a row of your own plan named the conversation while the turn ran.
+conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
+approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
+ended with no turn run since to look at it, including a `claude --bg` session or `claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes the first turn after a
+message you sent it, once per message. Later turns, such as one its own background work's end started, are not
+reported, and a row of your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -805,6 +810,10 @@ user's own words in this conversation, including any approval it gives.
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
+
+A "finished its turn." line is followed by one of two lines: "Its plan says:" when the conversation wrote its plan's
+status during that turn, and otherwise "Its reply began:", the first lines of what it wrote in that turn. For a Codex or
+OpenCode conversation, "Its reply began:" shows the reply that agent wrote beside the plan.
 
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
@@ -830,9 +839,11 @@ restart or close the conversation because of this notice.
 
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
 turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
-after its turn ended, such as a `claude -p` worker or a background command. If one of the conversation's plan rows is
-in progress or waits on that work, send the conversation a message asking it to review the result and continue its
-task. Otherwise, nothing needs doing.
+after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
+conversation has gone 5 minutes without starting a turn of its own, which it usually does to look at how its work
+ended. When some of that work ended without finishing, the line goes on with "Of that work, its" and names each such
+job and how it ended. If one of the conversation's plan rows is in progress or waits on that work, send the conversation
+a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
 
 ### Two conversations messaging each other too often
 
@@ -877,22 +888,6 @@ Respond to each later notice the same way and ask again if the row calls for a m
 set your own alarm or check on a schedule. You receive no more notices about the row after the 4-hour notice, which ends
 with "This is the last notice about this row."
 
-### A turn the user typed directly
-
-In "Conversations you manage changed:", a line that says a conversation "finished a turn the user started by
-typing in it directly, not through you" replaces that turn's "finished its turn." line. You get it only if a row of your
-own plan names the conversation or the conversation has a question waiting for the user. The line includes the first
-line the user typed. "Its plan says:" gives the `doing`, `progress` and `next` of its plan. If its plan has nothing
-newer than that message, "Its reply began:" gives the first lines of its reply.
-
-Update the rows of your own plan that the user's message affects. Do not pass on a question the user answered there, and
-close any row of your plan that waits for its answer. Follow any new direction the user gave there. Do not send the
-user's words to that conversation again.
-
-A "finished its turn." line can carry the same two lines: "Its plan says:" when the conversation wrote its plan's status
-during the turn, and otherwise "Its reply began:". For a Codex or OpenCode conversation, "Its reply began:"
-shows the reply that agent wrote beside the plan.
-
 ### Questions the user has already answered
 
 At the start of every turn, check the list to see how many questions each conversation you lead has waiting for the
@@ -902,16 +897,16 @@ If the user has already answered a question in your own conversation, pass their
 questions for your next report to the user. If the conversation's permission check blocks the action the user requested,
 follow "Suggesting an answer".
 
-### A conversation closes plan rows on its own
+### A conversation closes plan rows
 
-In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan while woken by something other
-than you or the user, such as its background work or a subagent: <num> "<title>" (<done or dropped>); ...` refers to a
-Claude Code conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`.
+In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan: <num> "<title>" (<done or
+dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
+closed inside another row is not reported.
 
 You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
-or has only background work left running. Agent Tower reports each closed row once, retrying a little later if the
-notice does not reach you. For a turn you started, you still get the "finished its turn." line. `steward-peek.py` with
-the conversation's session id shows its latest reply.
+or has only background work left running, whoever started that turn. Agent Tower reports each closed row once, retrying
+a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's "finished its
+turn." line. `steward-peek.py` with the conversation's session id shows its latest reply.
 
 
 ## Handoffs
@@ -964,8 +959,9 @@ every reply." Only OpenCode conversations send wait reports this way. Claude Cod
 with `SendMessage`.
 
 When a notice, or a message from a conversation you manage, needs nothing from the user, reply with exactly
-`[[quiet]]`, or a single dash (`-`), and nothing else. Change your own plan
-only if it settles one of its rows.
+`[[quiet]]`, or a single dash (`-`),
+and nothing else. Change your own plan only if it settles one of its rows: a conversation's message saying it has done
+what you asked hands that work back, so close the row of your plan that waits on it.
 
 ## Your own work plan
 
@@ -976,7 +972,8 @@ title.
 ## Alarms
 
 Notices normally wake you. Agent Tower sends one when a conversation you lead starts waiting for the user, has a
-new question for the user, or finishes a turn you started (see Notices).
+new question for the user, closes a top-level row of its plan, or finishes the first turn after a message you sent it
+(see Notices).
 
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
 a point in time, or a long task elsewhere.

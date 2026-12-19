@@ -985,12 +985,14 @@
      image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
      one is, and
      Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
-     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js). */
-  function addMenu({ images = false, files = false, pdf = false, text = false, browser = false } = {}) {
+     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
+     (`sketch`, media/sketch.js addRow), where the page offers Sketch now, false elsewhere, as on the sidebar's home page. */
+  function addMenu({ images = false, files = false, pdf = false, text = false, browser = false, sketch = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
     if (files) out.push({ id: 'files', name: 'Mention file', hint: 'From this project', title: 'Add files or folders to your message', icon: 'mention' });
     if (files && browser) out.push({ id: 'browser', name: 'Browse the web', hint: 'With Claude in Chrome', title: 'Let Claude use your browser for this message', icon: 'globe' });
+    if (sketch && typeof sketch === 'object') out.push(sketch);
     return out;
   }
 

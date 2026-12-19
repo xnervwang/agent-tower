@@ -6,7 +6,7 @@
 /*
  * Focus view's folded row of a Claude Code turn, for test/vscode/chat/run.js on the fake backend, with Focus view on
  * (agentTower.chat.focusView). The stand-in claude program's turn t7-bg-focus reads a file and then thinks: the turn's
- * row says "Thinking…" and its one tool call, with the dot of a turn at work. Its thought has words, which Focus view
+ * row says "Thinking…" and its one tool call, with the dot of a turn at work, and the working line names no call. Its thought has words, which Focus view
  * keeps in view as the Claude Code panel keeps its Thought row, so the calls after it are a run of their own: the tests
  * run in the foreground, and that run's row says "Running a command…" with a Run in background button under it, the
  * row of the file read before the thought saying "Read a file"; the button, pressed from the keyboard, moves the tests to
@@ -51,7 +51,9 @@ function readFocus() {
       dot: { borderWidth: s.borderTopWidth, borderStyle: s.borderTopStyle, borderColor: s.borderTopColor, background: s.backgroundColor } };
   });
   const ends = [...document.querySelectorAll('#log .focus-end')].filter(shown).length;
-  return { on: document.body.classList.contains('focus-view'), lines, ends, status: document.body.dataset.status || '', hasFocus: document.hasFocus(),
+  /* The working line's parts that name calls (chat.js renderStatus), which a Claude Code page leaves out. */
+  const clock = [...document.querySelectorAll('#status .tool-clock')].filter(shown).map(text).filter(Boolean);
+  return { on: document.body.classList.contains('focus-view'), lines, ends, clock, status: document.body.dataset.status || '', hasFocus: document.hasFocus(),
     active: document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : '', log: text(document.getElementById('log')) };
 }
 
@@ -76,8 +78,9 @@ async function run(t) {
     const l1 = last(v1);
     check(!!thinking && l1.rest === '1 tool call' && l1.restShown && /\bstate-running\b/.test(l1.classes),
       'while the model thinks between two calls the turn\'s folded row says "Thinking…" and "1 tool call", with the dot of a turn at work', { view: v1, received: c.received() });
+    check(v1.clock.length === 0, 'the working line names no call at its right end, as the Claude Code panel\'s spinner row', { clock: v1.clock });
     await shot('t7-bg-focus-01-thinking', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `A Claude Code chat tab in Focus view: the message "${ASK}", the reply "${FOCUS.opening}", and under it one folded row "Thinking…" followed by "1 tool call" in grey and a chevron, its dot a filled orange dot (at work); under that the working line, an orange "···" and a word ending in "…", with the last tool at its right end; no call rows and no thought shown.` });
+      expect: `A Claude Code chat tab in Focus view: the message "${ASK}", the reply "${FOCUS.opening}", and under it one folded row "Thinking…" followed by "1 tool call" in grey and a chevron, its dot a filled orange dot (at work); under that the working line, an orange "···" and a word ending in "…", with nothing at its right end; no call rows and no thought shown.` });
 
     // F2. The tests run in the foreground: "Running a command…" with Run in background under the row.
     c.open(FOCUS.think);
@@ -85,8 +88,9 @@ async function run(t) {
     const v2 = movable || await read();
     check(!!movable && v2.lines.length === 2 && v2.lines[0].words === 'Read a file' && last(v2).rest === '' && !last(v2).note,
       'while the tests run in the foreground their run\'s row, after the thought, says "Running a command…", with a Run in background button under it and no reason beside it; the row before the thought says "Read a file"', v2);
+    check(v2.clock.length === 0, 'nor while a command runs', { clock: v2.clock });
     await shot('t7-bg-focus-02-run-in-background', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `The same Focus view: the reply "${FOCUS.opening}", then the folded row "Read a file", the thought's row, and under it a second folded row "Running a command…"; under it, at the right end, a "Run in background" button with no grey text beside it; under that the working line with "Bash running for" at its right.` });
+      expect: `The same Focus view: the reply "${FOCUS.opening}", then the folded row "Read a file", the thought's row, and under it a second folded row "Running a command…"; under it, at the right end, a "Run in background" button with no grey text beside it; under that the working line with nothing at its right end.` });
     if (!movable) return;
 
     // F3. Run in background from the keyboard: the tests move, the button goes and the focus moves to the turn's row,

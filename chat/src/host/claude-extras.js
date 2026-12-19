@@ -191,6 +191,8 @@ const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered, signInSkipped } = req
 const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = require('./official-env');
 /* The auto mode lines closed on this computer. */
 const modeLineKept = require('./claude-mode-line-kept');
+/* The usage warnings closed on this computer, for each account. */
+const limitKept = require('./claude-limit-kept');
 /* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
 const UNAVAILABLE = "isn't available in this environment.";
 /* The ways of signing in the sign-in page asks that command for by name: Anthropic Console's, which is not the default. */
@@ -213,6 +215,25 @@ const sets = [];
 let registered = null;
 let users = 0;
 const instances = new Set();
+/* The sign-ins through a cloud provider, whose usage limits are not a Claude plan's: no banner warns of them. */
+const CLOUD_SIGN_INS = new Set(['bedrock', 'vertex', 'foundry']);
+/* The notifications shown, by the program's message they come of: one conversation open in two pages shows each once. */
+const notified = new Set();
+const NOTIFIED_KEPT = 200;
+/* What Claude Code's panel shows in a notification for the program (conversation.js `notify` { level, text, id }):
+   VS Code's error or warning notification, once for each message. */
+function notify(vscode, ev) {
+  const text = ev && typeof ev.text === 'string' ? ev.text.trim().slice(0, 2000) : '';
+  if (!text) return;
+  const key = String(ev.id || text);
+  if (notified.has(key)) return;
+  notified.add(key);
+  if (notified.size > NOTIFIED_KEPT) notified.delete(notified.values().next().value);
+  const w = vscode && vscode.window;
+  const show = !w ? null : ev.level === 'warning' ? w.showWarningMessage : ev.level === 'error' ? w.showErrorMessage : w.showInformationMessage;
+  if (typeof show !== 'function') return;
+  try { Promise.resolve(show.call(w, text)).catch(() => {}); } catch (_) { /* not shown */ }
+}
 
 function acquire(vscode) {
   if (!registered) {
@@ -361,12 +382,14 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * env           for checks: the environment the extension runs in
  * modeLineFile  for checks: the file the closed auto mode lines are kept in (claude-mode-line-kept.js fileOf())
+ * limitFile     for checks: the file the closed usage warnings are kept in (claude-limit-kept.js fileOf())
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), signInUp(), dispose() },
  * or null for a conversation whose engine gives none of this; signInUp() is whether the page shows its sign-in page over
  * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf() }) {
+  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf(),
+  limitFile = limitKept.fileOf() }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -424,6 +447,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
+    /* A sign-in command running, or failed, as the page opens. */
+    const auth = read('authStatus');
+    if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
     pageUp = true;
     postAuto(true);
     tellDialogs();
@@ -565,7 +591,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (kind === 'usage') {
       /* The Account and usage dialog: the figures the engine keeps for this conversation (its accountInfo's `details`),
          asked of its program again first where the engine can (refreshUsage), as Claude Code's dialog asks get_usage
-         each time it opens, so that the time the conversation has run is as of now. */
+         each time it opens, so that the time the conversation has run is as of now. While it stays open, the usage
+         windows the program says changed are given to it again (followUsage). */
+      usageSeq = seq;
       const e = eng();
       let info = null;
       if (e && typeof e.refreshUsage === 'function') {
@@ -981,6 +1009,45 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function accountRows() {
     return accountActionsOffered({ method: signInMethod(), env: accountVars(), promptOff: loginPromptOff(vscode) });
   }
+  /* The dialog Account and usage last filled (its seq), which the windows a rate_limit_event gives fill again while it
+     is open: the page drops what comes for a dialog it has closed. */
+  let usageSeq = 0;
+  function followUsage() {
+    if (!usageSeq) return;
+    const seq = usageSeq;
+    /* Once the engine's Account & usage has heard the same event (src/engines/claude/account.js). */
+    setTimeout(() => {
+      if (disposed || seq !== usageSeq) return;
+      const e = eng();
+      let info = null;
+      try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
+      Promise.resolve(info).then((i) => {
+        const details = i && typeof i === 'object' ? plainOf(i.details, RESULT_MAX) : undefined;
+        if (details && !disposed && seq === usageSeq) say({ type: 'claudeDialog', kind: 'usage', seq, state: 'ready', again: true, data: details });
+      }, () => {});
+    }, 0);
+  }
+  /* The account the usage warnings closed are kept for (claude-limit-kept.js accountOf()): the email and organization
+     the program names for this conversation on this computer, '' while it names no email. */
+  function limitAccount() {
+    const info = accountNow();
+    const a = info && info.details && info.details.account && typeof info.details.account === 'object' ? info.details.account : null;
+    const machine = vscode && vscode.env && typeof vscode.env.machineId === 'string' ? vscode.env.machineId : '';
+    return a ? limitKept.accountOf(a.email, a.organization, machine) : '';
+  }
+  /* The usage warnings closed for that account whose window has not reset, or null with no account to keep them for. */
+  function limitsClosed() {
+    const account = limitAccount();
+    if (!account) return null;
+    try { return limitKept.closedFor(limitFile, account, Date.now()); } catch (_) { return []; }
+  }
+  /* The plan the engine says the account has for this conversation ('pro', 'max'...), '' while it says none. */
+  function planNow() {
+    const info = accountNow();
+    const d = info && info.details && typeof info.details === 'object' ? info.details : null;
+    const sub = d && typeof d.subscription === 'string' && d.subscription ? d.subscription : d && d.account && typeof d.account.subscriptionType === 'string' ? d.account.subscriptionType : '';
+    return String(sub || '').toLowerCase().slice(0, 40);
+  }
   /* How the engine says the program signs in for this conversation (the Account and usage dialog's signIn.method), or
      null while it says nothing. */
   function signInMethod() {
@@ -1222,6 +1289,31 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const { type, ...always } = ev;
         say({ type: 'claudeAlwaysDeliver', ...always });
       }
+      /* The program's sign-in command, for the box over the message box (media/claude-banners.js). */
+      else if (ev.type === 'authStatus') {
+        const { type, ...status } = ev;
+        say({ type: 'claudeAuth', status });
+      }
+      /* The plan's usage window the program warns of, for the banner over the message box, but where the program signs
+         in through a cloud provider, whose limits are not a plan's (as Claude Code's panel shows it only then), with
+         the warnings closed for the account in any conversation (`closed`, absent with no account to keep them for);
+         an Account and usage dialog open on the conversation follows the windows. */
+      else if (ev.type === 'rateLimit') {
+        const method = signInMethod();
+        if (!CLOUD_SIGN_INS.has(method)) {
+          const closed = limitsClosed();
+          say({ type: 'claudeLimit', info: plainOf(ev.info, RESULT_MAX) || null, windows: plainOf(ev.windows, RESULT_MAX) || null, signIn: method || '', plan: planNow(),
+            ...(typeof ev.busy === 'boolean' ? { busy: ev.busy } : {}), ...(closed ? { closed } : {}) });
+        }
+        if (ev.windows) followUsage();
+      }
+      /* The model refused and the program answers on a fallback model: the band over the message box. */
+      else if (ev.type === 'refusalFallback') {
+        const w = ev.words && typeof ev.words === 'object' ? ev.words : null;
+        if (w && typeof w.headline === 'string' && w.headline) say({ type: 'claudeRefusal', id: String(ev.id || ev.at || ''), headline: w.headline, why: String(w.why || '') });
+      }
+      /* What Claude Code's panel shows in a notification (conversation.js `notify`). */
+      else if (ev.type === 'notify') notify(vscode, ev);
       /* A turn the program ended for want of a sign-in shows the sign-in page, again after its Cancel; one that ends
          otherwise takes it away. Before the chat page is up only the last turn's outcome is kept: ready() draws the
          sign-in page from it once, so a long history's replay does not read the settings and the account for each turn.
@@ -1265,6 +1357,21 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (!choice || !has('answerAutoDefault')) return true;
         Promise.resolve().then(() => conv.answerAutoDefault(choice)).catch((e) => say({ type: 'note', text: `Auto mode could not be set as the default: ${messageOf(e)}` }))
           .then(() => { const { key, msg: m } = autoNow(); lastAuto = key; say({ ...m, answered: true }); });
+        return true;
+      }
+      /* The page closed a usage warning: kept closed for the account, which the next usage event of every conversation
+         says to its page (`closed`). */
+      if (msg.type === 'claudeLimitClosed') {
+        const account = limitAccount();
+        const key = typeof msg.key === 'string' ? msg.key.slice(0, 80) : '';
+        if (account && limitKept.KEY.test(key)) {
+          try { limitKept.close(limitFile, account, key); } catch (e) { log(`the closed usage warning could not be kept: ${messageOf(e)}`); }
+        }
+        return true;
+      }
+      /* The usage banner's offer to ask the organization's admin for more usage was taken. */
+      if (msg.type === 'claudeLimitAsk') {
+        if (has('requestAdminLimitIncrease')) Promise.resolve().then(() => conv.requestAdminLimitIncrease()).catch((e) => log(`asking the admin for more usage failed: ${messageOf(e)}`));
         return true;
       }
       /* The page closed one of its auto mode lines: kept closed for this user, for the pages that open later. */
@@ -1401,4 +1508,4 @@ async function mcpText(conv, { title = '', now = Date.now() } = {}) {
   return [head, '', ...(rows.length ? rows : ['  (none)']), '', 'Add a server with `claude mcp add` in a terminal, or in the project\'s .mcp.json.'].join('\n');
 }
 
-module.exports = { createClaudeExtras, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
+module.exports = { createClaudeExtras, notify, CLOUD_SIGN_INS, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };

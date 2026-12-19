@@ -27,6 +27,8 @@
  *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
+ *   arrivedFrom(key)     optional: { s, at }, that supervisor's key and the same time, as typed.js keeps it on disk,
+ *                        for a message another place relayed; or null
  *   limits()             optional: the refusal records of conversation pairs at their message limit
  *                        (src/messages.js limitNotices()), as notices.js takes them
  *   pid, now(), log(line)
@@ -310,18 +312,21 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
-    latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
-       turn it started is not taken for one the user started by typing after it. */
+       turn it started is not taken for one the user started by typing after it. One that another place relayed, or
+       this one before a restart, is known from the record of its arrival. */
     started: (k) => {
       const e = lastSent.get(k);
-      if (!e) return '';
+      let from = null;
+      try { from = deps.arrivedFrom ? deps.arrivedFrom(k) : null; } catch (_) { from = null; }
+      if (!e) return from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
       let came = 0;
       try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
       return came > e.at ? { s: e.s, at: came } : e;
     },
-    send: async (s, text) => { const r = await notice(s, text); return !!r && r.outcome === 'submitted'; },
+    /* A notice whose delivery is uncertain may have reached the supervisor, and is not sent again. */
+    send: async (s, text) => { const r = await notice(s, text); return !!r && (r.outcome === 'submitted' || r.outcome === 'uncertain'); },
   });
 
   let busy = false;
@@ -417,7 +422,7 @@ function create(deps) {
     leadOf: (k) => { const l = (stewardsOf(k) || []).find((x) => x.lead); return l ? l.key : ''; },
     state: () => table.state(dir), dir,
     onDidChange: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    release: () => relayer.release(), settled: () => relayer.settled(),
+    release: () => { noticer.rebase(); return relayer.release(); }, settled: () => relayer.settled(),
     dispose: () => { leadChanges.dispose(); relayer.release(); listeners.clear(); },
   };
 }
