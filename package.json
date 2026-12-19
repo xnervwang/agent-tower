@@ -1707,7 +1707,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when agentTower.chat.engine is opencode. Choosing a model on the chat page does not change which agent New Conversation starts."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when agentTower.chat.engine is opencode. Your choice on the OpenCode chat page leaves the New Conversation agent unchanged."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1774,7 +1774,7 @@
         "agentTower.chat.ctrlJInsertsNewline": {
           "type": "boolean",
           "default": true,
-          "description": "Ctrl+J in the message box inserts a newline, as in Claude Code's chat input. When off, Ctrl+J goes to VS Code, where it toggles the panel on Windows and Linux. Codex conversations leave Ctrl+J to VS Code either way, as Codex does."
+          "description": "Ctrl+J in the message box inserts a newline, as in Claude Code's chat input. When off, Ctrl+J goes to VS Code, where it toggles the panel on Windows and Linux. In Codex conversations, VS Code handles Ctrl+J whether you turn this setting on or off."
         },
         "agentTower.chat.codex.composerEnterBehavior": {
           "type": "string",
@@ -1843,7 +1843,7 @@
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, OpenCode. If it finds none, it picks OpenCode. Setting this to `claude`, `codex` or `opencode` selects that agent just as if you picked it on the bar. Setting it back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of its own agent. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, OpenCode. If it finds none, it picks OpenCode. If you set it to `claude`, `codex` or `opencode`, the bar switches to that agent, as if you had picked it there; switching back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of the agent it names. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** each start their named agent regardless of this setting."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
