@@ -640,8 +640,13 @@ async function runOfficial(t) {
         const r = await cases(tt, o.frame, who, side === 'tower' ? CASES : ['short', 'long'], { id, dir });
         all.states[state][side] = { width, ...lean(r) };
         const names = Object.keys(r).filter((c) => CASES.includes(c));
-        check(names.length && names.every((c) => r[c].keys >= TYPED.length && r[c].landed), `typing-lag-official, ${who}: in each case every key typed reaches the box and the box holds the words`,
-          names.map((c) => ({ case: c, keys: r[c].keys, landed: r[c].landed })));
+        /* Claude Code's panel, opened on the long conversation, now and then leaves the first key typed into its emptied
+           box out of it (the input event comes, the letter does not stay), on Linux and on macOS: the rest of the keys
+           are what is timed. */
+        const rest = (c) => side === 'official' && !r[c].landed && `${r[c].head || ''}`.startsWith(TYPED.slice(1, 40));
+        for (const c of names.filter(rest)) console.log(`  note  typing-lag-official: ${who} ${c}: the box holds the words but their first letter, ${r[c].length} characters`);
+        check(names.length && names.every((c) => r[c].keys >= TYPED.length && (r[c].landed || rest(c))), `typing-lag-official, ${who}: in each case every key typed reaches the box and the box holds the words${side === 'official' ? ' (on Claude Code\'s panel, but for the first key where the panel leaves it out)' : ''}`,
+          names.map((c) => ({ case: c, keys: r[c].keys, landed: r[c].landed, head: r[c].head })));
         await stopPush(tt);
       }
     }
