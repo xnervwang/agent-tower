@@ -6,9 +6,10 @@
 /*
  * What test/check.js compares of the real home folder before and after the suite (test/lib/real-home.js snapshot() and
  * changed()), on a made-up home folder: the files of the hosts and runners running on the machine, under
- * ~/.agent-tower/run/, are left out, since the user's own host goes on writing them while the suite runs; a file
- * changed, added or removed anywhere else under ~/.agent-tower is named, a folder called run below the top included,
- * and so is a work plan plugin's entry in Claude Code's settings.
+ * ~/.agent-tower/run/, and the engines' state under ~/.agent-tower/engines/ are left out, since the user's own host and
+ * windows go on writing them while the suite runs; a file changed, added or removed anywhere else under ~/.agent-tower
+ * is named, folders called run or engines below the top included, and so is a work plan plugin's entry in Claude Code's
+ * settings.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +24,8 @@ module.exports = async ({ eq, tmp, root }) => {
   put(at('run', 'machine', 'instances', 'i1', 'state.json'), '{}');
   put(at('host', '1.0.0-abc', 'host.js'), 'x');
   put(at('runtime', 'n1', 'node'), 'n');
+  const titles = at('engines', 'claude', 'claude-titles-back.json');
+  put(titles, '{}');
   const before = snapshot(home);
   eq(changed(before, home), '', 'nothing changed: nothing named');
 
@@ -32,13 +35,20 @@ module.exports = async ({ eq, tmp, root }) => {
   put(at('run', 'other-machine', 'host.lock', 'id'), 'h');
   eq(changed(before, home), '', 'files of the hosts and runners under ~/.agent-tower/run/ written to, added and removed: not named');
 
+  fs.writeFileSync(titles, '{"a":1}');
+  put(at('engines', 'claude', 'reply-figures', 's1.json'), '{}');
+  put(at('engines', 'codex', 'state.json'), '{}');
+  eq(changed(before, home), '', 'files of the engines\' state under ~/.agent-tower/engines/ written to and added: not named');
+
   fs.writeFileSync(at('host', '1.0.0-abc', 'host.js'), 'changed');
   eq(changed(before, home), '~/.agent-tower/host/1.0.0-abc/host.js', 'a file changed under ~/.agent-tower outside run/: named');
   fs.writeFileSync(at('host', '1.0.0-abc', 'host.js'), 'x');
   const back = snapshot(home);
 
   put(at('host', '1.0.0-abc', 'run', 'x.json'), '1');
-  eq(changed(back, home), '~/.agent-tower/host/1.0.0-abc/run/x.json', 'a file added in a folder called run below the top of ~/.agent-tower: named');
+  put(at('host', '1.0.0-abc', 'engines', 'y.json'), '1');
+  eq(changed(back, home).split(', ').sort(), ['~/.agent-tower/host/1.0.0-abc/engines/y.json', '~/.agent-tower/host/1.0.0-abc/run/x.json'],
+    'files added in folders called run and engines below the top of ~/.agent-tower: named');
 
   const added = snapshot(home);
   fs.rmSync(at('runtime', 'n1'), { recursive: true, force: true });
