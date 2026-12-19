@@ -259,7 +259,7 @@ async function run(t) {
       check(placed.focus.inCard && !placed.box.shown, 'the question takes the message box\'s place, the box and its row out of the page, and takes the keyboard from the box onto its card, as on Codex\'s page', { focus: placed.focus, box: placed.box });
       await cx.pointerAway(chat);
       await shot('cx-cards-ask', { features: ['codex-question-first-answer'], part: EDITOR,
-        expect: `A Codex conversation with the message "cl-ask". At the foot of the page, in the message box's place, the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. Not there: the message box and the row of buttons under it.` });
+        expect: `A Codex conversation with the message "cl-ask". At the foot of the page, in the message box's place, the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. Under the card only the Work locally strip, a bar of its own; not there: the message box and the row of buttons under it.` });
       await page.keyboard.press('Enter');
       const byEnter = await answered(1);
       check(!!byEnter && byEnter.replies[0] === 'You picked Staging.', 'Enter on the card answers with the first answer, Staging, as Enter on Codex\'s card does', byEnter || await ask());
@@ -477,7 +477,7 @@ async function run(t) {
           'in a narrow page the box stays inside the card, and words wider than it end in an ellipsis instead of being cut at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
-          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. At the foot of the page, in the message box\'s place, with no message box under it, the card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; under it "2" in a small outlined square and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
+          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. At the foot of the page, in the message box\'s place, the card "Implement this plan?" with only the Work locally strip under it and no message box, with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; under it "2" in a small outlined square and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }

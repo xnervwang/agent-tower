@@ -390,7 +390,7 @@ async function run(t) {
     console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
     await cx.pointerAway(chat);
     await shot('cxst-5-ask-first', { features: ['codex-request-one-at-a-time'], part: EDITOR,
-      expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, in the message box's place, with no message box under it, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
+      expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, in the message box's place, with only the Work locally strip under it and no message box, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
     /* The question read at each width in a dark and a light theme, each width set by splitting the editor into the
        conversation's group and an empty group beside it. */
     const full = await chat.evaluate(() => innerWidth);

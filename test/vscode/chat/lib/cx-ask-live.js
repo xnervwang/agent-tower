@@ -262,10 +262,10 @@ async function ask(t, model, chat, where, n) {
   check(!!out, `${where}: while the question waits the message box and its row are out of the page, the card in their place`);
   if (where === 'tab') {
     await shot('cx-ask-live-tab', { features: ['codex-question-live'], part: '#workbench\\.parts\\.editor',
-      expect: `At the foot of the page, in the message box's place, with no message box under it, a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
+      expect: `At the foot of the page, in the message box's place, with only the Work locally strip under it and no message box, a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
   } else {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
-      expect: `The side bar in the light theme, with the question card at its foot in the message box's place, no message box under it: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
+      expect: `The side bar in the light theme, with the question card at its foot in the message box's place, only the Work locally strip under it and no message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
   const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});
