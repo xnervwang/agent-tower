@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.store().setTemp([['opencode-plus', 'ses_A']], null);
     list.store().flush();
     eq([shut.outcome, /temporary conversation is closed and waiting to be deleted/.test(shut.reason), got.length], ['notReceived', true, 1],
-      'a message to a temporary conversation whose tab closed is refused, saying so, and nothing reaches it');
+      'a message to a temporary conversation whose tab closed is refused with that reason and is not delivered');
     next = { outcome: 'notReceived', reason: 'it is waiting for approval of bash in its window' };
     const no = await within(b.api.deliver({ sourceId: 'opencode-plus', sessionId: 'ses_A', text: 'And then run the tests.' }));
     eq([no, b.control.state.clipboard], [{ outcome: 'notReceived', reason: 'it is waiting for approval of bash in its window' }, ''],

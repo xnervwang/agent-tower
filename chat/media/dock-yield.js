@@ -35,14 +35,55 @@
   /* The classes of the cards that step aside (dock-yield.css names the same). */
   const YIELDS = Object.freeze(['tk-ask-wrap', 'cx-trust-ask-wrap', 'dock-yields']);
   const MARK = 'data-request-waits';
-  /* What a change to which shows, settles or hides a request. */
-  const WATCH = Object.freeze({ childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  /* What a change to which shows, settles or hides a request; with the value an attribute had, so that one written again
+     with the same value counts as no change (changed()). */
+  const WATCH = Object.freeze({ childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'], attributeOldValue: true });
+  /* The ids of the elements whose children ASKS names, when each of its parts names a child of one by its id ("#log >
+     .permission:not(.settled)", "#dock > #implementAsk"); null when a part names anything else. */
+  const PARENTS = (() => {
+    const ids = [];
+    for (const part of ASKS.split(',')) {
+      const m = /^\s*#([\w-]+)\s*>\s*[^\s>+~]+\s*$/.exec(part);
+      if (!m) return null;
+      if (!ids.includes(m[1])) ids.push(m[1]);
+    }
+    return Object.freeze(ids);
+  })();
 
-  /* Whether a request waits in document `doc`: one of ASKS not hidden. */
+  /* The children of PARENTS in document `doc`, or null when they cannot be read and matched there. */
+  function childrenOf(doc) {
+    if (!PARENTS || typeof doc.getElementById !== 'function') return null;
+    const out = [];
+    for (const id of PARENTS) {
+      const p = doc.getElementById(id);
+      if (!p) continue;
+      for (const c of p.children || []) {
+        if (!c || typeof c.matches !== 'function') return null;
+        out.push(c);
+      }
+    }
+    return out;
+  }
+
+  /* Whether a request waits in document `doc`: one of ASKS not hidden. They are looked for among the children of the log
+     and the dock (childrenOf()) where ASKS names those alone, rather than by matching ASKS against every element of
+     the page, which in a long conversation takes milliseconds and is asked again for most changes in the dock. */
   function waits(doc) {
     if (!doc || typeof doc.querySelectorAll !== 'function') return false;
+    const kids = childrenOf(doc);
+    if (kids) {
+      for (const c of kids) if (!c.hidden && c.matches(ASKS)) return true;
+      return false;
+    }
     for (const c of doc.querySelectorAll(ASKS)) if (c && !c.hidden) return true;
     return false;
+  }
+
+  /* Whether mutation record `r` changed anything: an attribute written again with the value it had did not, as a button's
+     hidden the page writes on each key typed. */
+  function changed(r) {
+    if (!r || r.type !== 'attributes' || !r.target || typeof r.target.getAttribute !== 'function') return true;
+    return r.oldValue !== r.target.getAttribute(r.attributeName);
   }
 
   /* The part of element `e` that shows, { left, top, right, bottom }: its box cut by each element round it that clips
@@ -90,12 +131,12 @@
     }
     /* Marked as the requests change, in the same task as the change, before the page is drawn with it. */
     if (typeof MutationObserver === 'function') {
-      const watch = new MutationObserver(() => { paint(); });
+      const watch = new MutationObserver((records) => { if (!Array.isArray(records) || !records.length || records.some(changed)) paint(); });
       for (const n of [log, dock]) if (n) watch.observe(n, WATCH);
     }
     paint();
     return { paint, waiting: () => !!dock && typeof dock.hasAttribute === 'function' && dock.hasAttribute(MARK) };
   }
 
-  return { ASKS, YIELDS, MARK, WATCH, waits, shownRect, overAsk, create };
+  return { ASKS, YIELDS, MARK, WATCH, PARENTS, waits, changed, shownRect, overAsk, create };
 }));

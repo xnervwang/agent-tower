@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * Through extension.js with an Agent Tower that keeps temporary conversations: after VS Code opens the folder again,
- * a chat tab of a temporary conversation that VS Code restored behind another tab, and so has no page to name it, is
- * named with the hourglass before its title, of any agent, as its page would draw it; one that becomes temporary
- * only after that gets the hourglass then, and one kept loses it; a tab VS Code dropped that the record of the
- * window's chat tabs opens again behind the others (src/host/tab-record.js) is named the same way; and a resource's
- * name read back has no hourglass in it.
+ * Through extension.js with an Agent Tower that keeps temporary conversations: after VS Code opens the folder again, a
+ * temporary conversation's chat tab that VS Code restored behind another tab is named, for any agent, with the
+ * hourglass before its title, as its page would draw it; one that becomes temporary later gets the hourglass, and one
+ * that is kept loses it; a tab VS Code dropped, which the record of the window's chat tabs opens again behind the
+ * others (src/host/tab-record.js), is named the same way. A resource's name read back has no hourglass in it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -76,7 +75,7 @@ const until = async (fn, ms = 5000) => {
 };
 const chatUri = (id, name) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}/${name}` });
 
-test('restored tabs of temporary conversations are named with the hourglass, also one the record opens again', async () => {
+test('restored tabs of temporary conversations are named with the hourglass, including one the record opens again', async () => {
   fs.mkdirSync(STORE, { recursive: true });
   fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs: [
     { sessionId: OC, title: 'Docs for the parser', viewColumn: 1, engine: 'opencode' },
@@ -103,20 +102,20 @@ test('restored tabs of temporary conversations are named with the hourglass, als
   assert.strictEqual(await api.test.startTabs(), true);
   const now = names();
   assert.ok(now.includes(`${OC}/${HOURGLASS} Docs for the parser`), `OpenCode's temporary one is named with the hourglass: ${now}`);
-  assert.ok(now.includes(`${CL}/${HOURGLASS} Port the lexer to Rust a\u2026`), `and Claude Code's, its title shortened as a tab's is: ${now}`);
+  assert.ok(now.includes(`${CL}/${HOURGLASS} Port the lexer to Rust a\u2026`), `and Claude Code's, its title shortened as tab titles are: ${now}`);
   assert.ok(now.includes(`${CX}/Fix the build`), `an ordinary one is named without it: ${now}`);
   assert.ok(opened.includes(`/${GONE}/A dropped one`), `a dropped ordinary tab is opened again under its title: ${opened}`);
-  assert.ok(opened.includes(`/${GONE_TEMP}/${HOURGLASS} A dropped temporary one`), `a dropped tab of a temporary Claude Code conversation the record opens again is named with the hourglass: ${opened}`);
+  assert.ok(opened.includes(`/${GONE_TEMP}/${HOURGLASS} A dropped temporary one`), `and a dropped temporary Claude Code tab: ${opened}`);
   assert.ok(!opened.some((p) => p.startsWith(`/${GONE_OC_TEMP}/`)), `the record leaves a temporary OpenCode one closed, as before: ${opened}`);
   assert.strictEqual(control.groups[0].activeTab.label, 'notes.txt', 'the tab in front stays in front');
   assert.deepStrictEqual(api.test.chatPages(), [], 'no page is made');
 
   temp.codex.add(CX);
   core.tell('codex');
-  assert.ok(await until(() => names().includes(`${CX}/${HOURGLASS} Fix the build`)), `one that becomes temporary afterwards gets the hourglass then: ${names()}`);
+  assert.ok(await until(() => names().includes(`${CX}/${HOURGLASS} Fix the build`)), `one that becomes temporary later gets the hourglass: ${names()}`);
   temp['claude-code'].delete(CL);
   core.tell('claude-code');
-  assert.ok(await until(() => names().includes(`${CL}/Port the lexer to Rust a\u2026`)), `and one kept loses it: ${names()}`);
+  assert.ok(await until(() => names().includes(`${CL}/Port the lexer to Rust a\u2026`)), `and one that is kept loses it: ${names()}`);
 
   assert.strictEqual(ap.nameOfUri(chatUri(OC, `${HOURGLASS} Docs for the parser`)), 'Docs for the parser', 'the name read back from a resource has no hourglass');
 });

@@ -42,10 +42,12 @@
  *                   the row of a call of a tool Claude Code does not have (d.known): { words, fields }, its subject
  *                   (subjectOf: the first of SUBJECT_KEYS whose value is one short line) after the name, and its
  *                   other fields, which the row's box lists; null for a tool it has and for an MCP tool.
- *   activityOf(entries)
+ *   activityOf(entries, { toolUses, dropped })
  *                   what the details of a running subagent say it is at, by its steps: { label: 'Now', step } for a
  *                   call that has no result yet, { label: 'Last', step } for its last call but one that ran a
- *                   command it gave no description of, or null.
+ *                   command it gave no description of, and none while fewer calls are known (the steps' calls and
+ *                   `dropped`, the steps dropped from the list's start) than the program's progress has counted
+ *                   (`toolUses`), or null.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeCallHead before chat.js.
@@ -246,12 +248,14 @@
    * last call, unless that call ran a command and gave no description of it; else null, where the details say in words
    * what it is at, or nothing.
    */
-  function activityOf(entries) {
+  function activityOf(entries, { toolUses = 0, dropped = 0 } = {}) {
     const calls = (Array.isArray(entries) ? entries : []).filter((e) => e && typeof e === 'object' && e.kind === 'tool');
     const running = calls.filter((c) => c.state === 'running').pop();
     if (running) return { label: 'Now', step: running };
     const last = calls[calls.length - 1];
-    if (!last) return null;
+    /* Fewer calls known than the program's progress has counted: the latest has not come yet, so the one known last
+       is not the last, as the panel's lastCallOf has it. Steps dropped from the start of the list count as known. */
+    if (!last || calls.length + (Number(dropped) || 0) < (Number(toolUses) || 0)) return null;
     const input = last.head && typeof last.head === 'object' ? last.head : {};
     return input.command && !input.description ? null : { label: 'Last', step: last };
   }

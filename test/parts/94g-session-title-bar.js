@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fromPage({ kind: 'newSessionMissed' });
     await wait(50);
     eq([calls.length - made, calls[calls.length - 1]], [2, ['create', [], { where: 'sidebar' }]],
-      'a page that answers it had no model to start it from has the host start it, in the agent and place the bar would use');
+      'when the page answers that it has no model yet, the host starts the conversation, with the agent and place the bar would use');
     s.dispose();
   }
 };

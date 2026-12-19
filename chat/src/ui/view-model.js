@@ -35,9 +35,9 @@
  *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
  *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
  *
- * Why the messages the agent holds wait to be written at all (a sendWait event, src/engines/contract.js): head().sendWait
- * is { reason: 'stale' | 'elsewhere', waitsFor, canSwitch, where } until one with no reason clears it; the page draws it as
- * a line over the held rows.
+ * Why the messages the agent holds cannot be written to the program yet (a sendWait event, src/engines/contract.js):
+ * head().sendWait is { reason: 'stale' | 'elsewhere', waitsFor, canSwitch, where } until one with no reason clears it;
+ * the page draws it as a line over the held rows.
  *
  * A message sent while a turn runs that the agent holds for a turn to take up (a userMessage with `held` and its
  * `messageId`, src/contracts.js) is no item: head().held lists them in the order sent, [{ messageId, text, typed, at,
@@ -1031,10 +1031,11 @@ const END_NOTICES = {
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
 const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
-/* The words Claude Code's engine gives for the end of a call's row beyond the user's answer (toolResult `endWord`). */
+/* The words Claude Code's engine gives for the end of a call's row that no answer of the user's ended (toolResult
+   `endWord`). */
 const CLAUDE_END_WORDS = Object.freeze(['Not run', 'Blocked', 'Withheld', 'Stopped']);
-/* The fields of a Claude Code toolResult `ev` that say what its row writes at its end beyond the user's answer
-   (src/engines/claude/mapper.js rowEndOf), those of the expected types and lengths only. */
+/* The fields of a Claude Code toolResult `ev` that say what its row writes at its end besides the user's answer
+   (src/engines/claude/mapper.js rowEndOf), kept only when of the expected type and length. */
 function claudeRowEnd(ev) {
   const word = (v, most) => typeof v === 'string' && v.length > 0 && v.length <= most;
   return {
@@ -1569,8 +1570,8 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-/* The fields of a call's input a subagent's step keeps to name the call by: the short words, numbers and flags at its
-   top (HEAD_FIELDS of them at most, each word HEAD_WORDS long at most), or null for an input with none. */
+/* The input fields a subagent's step keeps for naming its call: the short strings, numbers and flags at the top of the
+   input (at most HEAD_FIELDS of them, strings at most HEAD_WORDS long), or null for an input with none. */
 const HEAD_FIELDS = 24;
 const HEAD_WORDS = 2000;
 function headFields(input) {
@@ -1597,8 +1598,8 @@ function childStep(c, e, replayed = false, engine = '') {
     else entries.push({ kind, text: clip(e.delta, CHILD_TEXT), ...mark });
   } else if (e.type === 'toolCall') {
     /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. A Claude Code
-       call keeps the short fields of its input too (headFields), which a Claude Code page names it by there, as the
-       panel names it (media/claude-call-head.js). */
+       call also keeps the short fields of its input (headFields), from which a Claude Code page names the call in those
+       details, as the panel does (media/claude-call-head.js). */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
     const head = engine === 'claude' ? headFields(e.input) : null;
     entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input, engine), state: 'running', result: '', ...(file ? { path: file } : {}),
@@ -2477,9 +2478,9 @@ function peerSender(text, from, fromSession) {
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
-  /* A Claude Code scheduled prompt shown already under this id takes these words in its place, in its turn and at its
-     time: the engine gives the prompt again once it has read its words back from the transcript (src/engines/claude/
-     mapper.js onStarted()). */
+  /* A Claude Code scheduled prompt already shown under this id gets these words and keeps its place, turn and time: the
+     engine gives the prompt again once it has read its words back from the transcript (src/engines/claude/mapper.js
+     onStarted()). */
   if (ev.origin === 'scheduled' && s.engine === 'claude' && typeof ev.messageId === 'string' && ev.messageId) {
     const shown = s.items.find((it) => it.kind === 'user' && it.wakeup === true && it.messageId === ev.messageId && !it.hidden);
     if (shown) return replace(s, shown.id, { text, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY });
@@ -2813,8 +2814,8 @@ function reduce(s, ev, now) {
       if (TOOL_OUTCOMES.includes(ev.outcome)) {
         patch.outcome = ev.outcome;
         if (ev.outcome === 'interrupted' && ev.beforeRun === true) patch.beforeRun = true;
-        /* A Claude Code call that may have run when the user's stop or refusal ended it (`cut`), which its row says
-           Interrupted for. */
+        /* A Claude Code call that may have run when the user's stop or refusal ended it (`cut`); its row says
+           Interrupted. */
         if (s.engine === 'claude' && ev.outcome === 'interrupted' && ev.cut === true) patch.cut = true;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
         /* A Claude Code call declined where the program did not say why it did not run (`unrecorded`), whose row the
@@ -2852,8 +2853,8 @@ function reduce(s, ev, now) {
       /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
          Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
       if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
-      /* What a Claude Code call's row says at its end beyond the user's answer (src/engines/claude/mapper.js rowEndOf),
-         which media/claude-end-words.js and media/claude-refusal-words.js write. */
+      /* How a Claude Code call's row ends besides the user's answer (src/engines/claude/mapper.js rowEndOf), written by
+         media/claude-end-words.js and media/claude-refusal-words.js. */
       if (s.engine === 'claude') Object.assign(patch, claudeRowEnd(ev));
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
@@ -2880,9 +2881,9 @@ function reduce(s, ev, now) {
     }
 
     case 'toolEnd': {
-      /* A Claude Code call whose result came before, which a result of another call of its reply ends otherwise now
-         (src/engines/claude/mapper.js): its outcome, and whether it may have run (`cut`) or was stopped while its request
-         waited (`beforeRun`), in place of what its result said. */
+      /* A Claude Code call whose result came earlier and that a result of another call of the same reply now ends
+         differently (src/engines/claude/mapper.js): its new outcome, and whether it may have run (`cut`) or was stopped
+         while its request waited (`beforeRun`), replace what its result said. */
       if (s.engine !== 'claude' || !TOOL_OUTCOMES.includes(ev.outcome)) return s;
       const ended = (s.turn && s.turn.tools[ev.id]) || (lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id) || {}).id;
       if (!ended) return s;

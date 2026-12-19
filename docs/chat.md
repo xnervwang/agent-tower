@@ -106,7 +106,9 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
 
-Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box.
+Shift+Enter and Alt+Enter (Option+Enter on macOS) always start a new line, and so does Ctrl+J in Claude Code and OpenCode conversations while `agentTower.chat.ctrlJInsertsNewline` is on.
+
+Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, Ctrl+Enter (Cmd+Enter on macOS) takes the row as Enter does.
 
 In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
 
@@ -198,7 +200,7 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
 
-While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason beside the button.
+While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 
 On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
 
@@ -238,10 +240,10 @@ In Claude Code and OpenCode conversations, the map shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
-- Subagent rows follow the conversation's row without a section heading.
+- Subagent rows follow the conversation's row without a section heading. In Claude Code, a working subagent's row shows the step Claude Code last reported, such as `Reading src/a.js` or `Bash · Run the tests`.
 - In Claude Code, background tasks come next under a line that shows their count, such as `1 background task`; other kinds of work left running after the turn have their own sections.
 
-Click the conversation's row to replace the list with its details: whether the main agent is working or idle, its model, its context use, and the number of subagents in each state. Click a subagent's row to replace the list with that subagent's details. In Claude Code, a working subagent's details show `Now` and the call it is running, or `Last` and its most recent call; while one of its requests waits, they say so instead. From either view, press Esc or click the back button to return to the list.
+Click the conversation's row to replace the list with its details: whether the main agent is working or idle, its model, its context use, and the number of subagents in each state. Click a subagent's row to replace the list with that subagent's details. In Claude Code, a working subagent's details show `Now` and the call it is running, or `Last` and its most recent call, or else the step Claude Code last reported; while one of its requests waits, they say so instead. In the list of its tool calls, a file's call shows the file name without its folder. From either view, press Esc or click the back button to return to the list.
 
 In Codex conversations, the map shows the conversation's own card, a section for subagents, and sections for work left running. The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. An envelope marks a subagent with a reply you haven't read.
 
@@ -319,6 +321,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. When this setting is off, click the pill under the message box that shows your editor selection or press Alt+K to add the selection. In a Codex conversation the selection is part of the IDE context |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS) and makes Enter start a new line |
+| `agentTower.chat.ctrlJInsertsNewline` | `true` | Ctrl+J starts a new line in the message box of a Claude Code or OpenCode conversation. Off, Ctrl+J goes to VS Code, which toggles the panel on Windows and Linux |
 | `agentTower.chat.contextUsageThreshold` | `0` | Shows the context meter once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the agent while it works; with the setting off, only the Stop button does. Esc still closes menus and declines a waiting request or question |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the `@` list. Files git tracks are listed either way |

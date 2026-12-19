@@ -16,8 +16,13 @@
  *                      subagent's agent id, and its transcript is <session>/subagents/agent-<agent id>.jsonl beside
  *                      the conversation's own <session>.jsonl (subagentFile()), written from the moment it starts.
  *   task_updated       { task_id, patch: { is_backgrounded: true } } once the program moves it to the background.
- *   task_progress      { task_id, tool_use_id, usage: { total_tokens, tool_uses, duration_ms }, last_tool_name }, after
- *                      each of its tool calls; the task_notification of its end has the same usage.
+ *   task_progress      { task_id, tool_use_id, description, usage: { total_tokens, tool_uses, duration_ms }, last_tool_name },
+ *                      as each of its tool calls begins, before the call's own message: `description` is the program's
+ *                      words for the call ("Reading src/a.js", "Running <the command's description, else the command>",
+ *                      "Searching for TODO"), `last_tool_name` its tool, `tool_uses` the calls so far. With progress
+ *                      summaries on (CLAUDE_CODE_AGENT_PROGRESS_SUMMARIES, which neither Claude Code's panel nor this
+ *                      engine turns on) one comes now and then with `summary` and no `last_tool_name` instead. The
+ *                      task_notification of its end has the same usage.
  *   tool_use_result    of its Agent call: { agentId, resolvedModel }, and totalTokens once one in the foreground ended;
  *                      { status: 'async_launched' } for one started in the background.
  *   assistant messages of its own (parent_tool_use_id its call) name the model that answered in message.model.
@@ -34,6 +39,13 @@
  * Each event also has `startedAt`, when its call was made, and `at`, when the message it comes from was sent: a window
  * that attaches to a conversation again gets only each subagent's latest event (src/agent-host/host.js track()), from
  * which the agent map has to tell how long it ran.
+ *
+ * And `progress`, what its task_progress messages said, as Claude Code's panel keeps it for the subagent
+ * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` is the latest message's
+ * description where it differs from the task's own, else its last_tool_name, from the latest message that had one and
+ * no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses` the
+ * latest count. Bidirectional control characters in them are written as \uXXXX, as the panel writes them. A page words
+ * them (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
 
@@ -43,6 +55,13 @@ const MAX_KEPT = 500;
 
 const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
+/* The most of a progress message's words kept; a page shows the first line of them, cut far shorter. */
+const MAX_WORDS = 2000;
+/* Bidirectional control characters, which Claude Code's panel writes as \uXXXX in a subagent's words (its We()). */
+const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+/* Words of a progress message as the panel keeps them: the string as it came, its bidirectional controls written out,
+   cut to MAX_WORDS; '' for anything else. */
+const said = (v) => (typeof v === 'string' ? v.replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`).slice(0, MAX_WORDS) : '');
 
 /* What a model call took in and gave out, from its usage; 0 without one. */
 function tokensOf(usage) {
@@ -64,8 +83,19 @@ function subagentFile(file, agentId) {
   return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
 }
 
-/* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt, backgrounded }, as the fields
-   its events carry. */
+/* What its progress messages said of one subagent, as its events' `progress`: { step, tool, summary, toolUses }, each
+   only once known; null before any. */
+function progressOf(p) {
+  if (!p) return null;
+  const out = {};
+  if (p.step) { out.step = p.step; if (p.tool) out.tool = p.tool; }
+  if (p.summary) out.summary = p.summary;
+  if (count(p.toolUses)) out.toolUses = p.toolUses;
+  return Object.keys(out).length ? out : null;
+}
+
+/* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt, backgrounded, progress }, as
+   the fields its events carry. */
 function fieldsOf(s) {
   const out = {};
   if (!s) return out;
@@ -75,7 +105,25 @@ function fieldsOf(s) {
   const model = s.model || s.resolved || s.asked;
   if (model) out.model = model;
   if (typeof s.backgrounded === 'boolean') out.backgrounded = s.backgrounded;
+  const progress = progressOf(s.progress);
+  if (progress) out.progress = progress;
   return out;
+}
+
+/* Takes in task_progress message `msg` for subagent `s` (whose task's own description is `s.described`: its
+   task_started's, which the program sends before any progress, else its Agent call's), as Claude Code's panel does
+   (handleTaskProgress): the step only from a message with no summary, the summary kept once one came, the count of
+   calls from each. */
+function progressed(s, msg) {
+  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0 });
+  const description = said(msg.description);
+  const summary = said(msg.summary);
+  const tool = said(msg.last_tool_name);
+  const step = description && description !== s.described ? description : tool;
+  if (summary) p.summary = summary;
+  else if (step) { p.step = step; p.tool = tool; }
+  const uses = count(msg.usage && msg.usage.tool_uses);
+  if (uses) p.toolUses = uses;
 }
 
 /* Puts on each `subagent` event of `events` that carries no step of its own the fields `of(id)` gives for the call
@@ -104,12 +152,12 @@ function createSubagentData({ transcript = () => '' } = {}) {
     try { main = String(transcript() || ''); } catch (_) { main = ''; }
     return subagentFile(main, agentId);
   };
-  const add = (id, asked, at) => {
+  const add = (id, asked, at, described = '') => {
     if (subs.has(id)) return;
-    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked, startedAt: count(at), backgrounded: undefined });
+    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked, startedAt: count(at), backgrounded: undefined, described, progress: null });
     if (subs.size > MAX_KEPT) subs.delete(subs.keys().next().value);
   };
-  const shown = (s) => `${s.tokens}\n${s.transcript}`;
+  const shown = (s) => `${s.tokens}\n${s.transcript}\n${JSON.stringify(progressOf(s.progress))}`;
   /* Runs `fn` on the subagent of call `id` and gives [id] when what its events show changed. */
   const change = (id, fn) => {
     const s = subs.get(id);
@@ -128,7 +176,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
       if (msg.type === 'assistant') {
         const m = msg.message || {};
         for (const b of Array.isArray(m.content) ? m.content : []) {
-          if (b && b.type === 'tool_use' && AGENT_TOOLS.has(b.name) && b.id) add(String(b.id), str(b.input && b.input.model), at);
+          if (b && b.type === 'tool_use' && AGENT_TOOLS.has(b.name) && b.id) add(String(b.id), str(b.input && b.input.model), at, said(b.input && b.input.description));
         }
         const parent = str(msg.parent_tool_use_id);
         const model = modelOf(m);
@@ -139,7 +187,11 @@ function createSubagentData({ transcript = () => '' } = {}) {
         const id = str(msg.tool_use_id);
         const s = msg.subtype;
         if (s === 'task_started' && msg.task_type === 'local_agent') {
-          return change(id, (x) => { named(x, str(msg.task_id)); if (typeof msg.is_backgrounded === 'boolean') x.backgrounded = msg.is_backgrounded || x.backgrounded === true; });
+          return change(id, (x) => {
+            named(x, str(msg.task_id));
+            if (typeof msg.is_backgrounded === 'boolean') x.backgrounded = msg.is_backgrounded || x.backgrounded === true;
+            if (said(msg.description)) x.described = said(msg.description);
+          });
         }
         if (s === 'task_updated' && msg.patch && typeof msg.patch === 'object' && msg.patch.is_backgrounded === true) {
           const found = [...subs].find(([, x]) => x.agentId && x.agentId === str(msg.task_id));
@@ -147,7 +199,14 @@ function createSubagentData({ transcript = () => '' } = {}) {
           found[1].backgrounded = true;
           return [found[0]];
         }
-        if (s === 'task_progress' || s === 'task_notification') return change(id, (x) => counted(x, msg.usage && msg.usage.total_tokens));
+        if (s === 'task_progress') return change(id, (x) => { counted(x, msg.usage && msg.usage.total_tokens); progressed(x, msg); });
+        if (s === 'task_notification') {
+          return change(id, (x) => {
+            counted(x, msg.usage && msg.usage.total_tokens);
+            const uses = count(msg.usage && msg.usage.tool_uses);
+            if (uses && x.progress) x.progress.toolUses = uses;
+          });
+        }
         return [];
       }
       if (msg.type === 'user') {

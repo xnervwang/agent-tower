@@ -17,7 +17,7 @@
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
- *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
+ *               { ctrlEnter, ctrlJ, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
@@ -2904,6 +2904,12 @@
   if (!shared && typeof acquireVsCodeApi !== 'function') return;
   const api = shared ? shared() : acquireVsCodeApi();
   const C = window.ChatComposer;
+  /* The keys that start a new line where Enter would send (media/enter-keys.js), and whether the key being pressed is the
+     second of one of VS Code's chords, from every key the page sees before any of it acts on the key. */
+  const EK = window.EnterKeys;
+  let chordSecond = false;
+  const chords = EK.chordWatch();
+  document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
   const P = window.ChatPage;
   const O = window.ChatOwn;
   const A = window.ChatAsks;
@@ -3263,7 +3269,7 @@
      (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
      words back over that name. */
   const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
-  let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
+  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
   const dropped = new Set();
@@ -3719,6 +3725,10 @@
      names its rows give tools, the conversation's folder and the heads of the calls of MCP tools, notebooks and
      reads. */
   const CALLHEAD = AGENT === 'Claude Code' && TN && window.ClaudeCallHead ? window.ClaudeCallHead : null;
+  /* The words a running subagent's progress gives (claude-subagent-progress.js): its row on the agent map's list, the
+     right of its call's row and its details' line where they name no call, as the Claude Code panel takes them from the
+     program's progress messages. */
+  const SPROG = AGENT === 'Claude Code' && TN && window.ClaudeSubagentProgress ? window.ClaudeSubagentProgress : null;
   const callHeadOf = CALLHEAD ? {
     name: (tool, step) => TN.stepName(tool, null, step),
     relative: (p) => inFolder(p),
@@ -7883,7 +7893,7 @@
         entry.exit = el('span', 'exit-code');
         entry.exit.hidden = true;
         /* Copy command on a command's row, and Run in background while one can be moved there, as Claude Code's panel
-           has them. */
+           has them: a command's at the head's right end, any other call's on a line of its own (paintCardBg). */
         entry.copyCmd = el('button', 'tool-act tool-copy');
         entry.copyCmd.type = 'button';
         entry.copyCmd.title = 'Copy command';
@@ -8208,13 +8218,17 @@
   /* Run in background on a call's card, as Claude Code's panel has it on the card's own line, which shares its words and
      its rules with the line Focus view keeps under its folded row (media/focus-view.js NOT_MOVED): a click asks the host
      (src/ui/chat-panel.js) to move the call, and the engine's answer for that call comes back. A call that moved loses
-     the button; one that did not says why under the row's head, and keeps the button only after 'failed'. Once the
-     engine answers 'disabled' for a call still on the page, a card with no answer of its own shows no button, as the
-     panel shows none for the rest of the session. `entry.bgAsk` is the call last asked about, { toolId, outcome },
-     `outcome` '' until the host answers, while the button is marked busy and not pressed again; `entry.bgNote`, the line
-     with the words, is made once the call can move, so that a row whose call never can (every row on a Codex or
-     OpenCode page) stays as it was. A button that goes while it holds the keyboard's focus hands it to the row's head
+     the button; one that did not says why, and keeps the button only after 'failed'. Once the engine answers 'disabled'
+     for a call still on the page, a card with no answer of its own shows no button, as the panel shows none for the
+     rest of the session. Where it goes is the panel's new look's: a command (BG_IN_HEAD), whose card the panel follows
+     with the box of its output, has the button as words at the head's right end and says why under the card's command;
+     any other call, a subagent's among them, has a line of its own under the head (`entry.bgLine`), the button framed at
+     its right as under Focus view's row, and why over it. `entry.bgAsk` is the call last asked about,
+     { toolId, outcome }, `outcome` '' until the host answers, while the button is marked busy and not pressed again;
+     `entry.bgNote`, the words, is made once the call can move, so that a row whose call never can (every row on a Codex
+     or OpenCode page) stays as it was. A button that goes while it holds the keyboard's focus hands it to the row's head
      (media/focus-view.js handFocus). */
+  const BG_IN_HEAD = /^(Bash|PowerShell)$/;
   let bgRefusedBy = null;
   const bgRefused = () => !!bgRefusedBy && !!bgRefusedBy.item && nodes.get(bgRefusedBy.item.id) === bgRefusedBy;
   function paintCardBg(entry, it = entry.item || {}) {
@@ -8224,18 +8238,26 @@
     const words = (window.FocusView && window.FocusView.NOT_MOVED) || {};
     const why = said && said !== 'moved' ? (words[said] ? said : 'failed') : '';
     if (can && !entry.bgNote) {
-      /* Under the row's head, in the grey of Focus view's words, and there before any words are, so that they are read
-         out when they come. */
-      entry.bgNote = el('div', 'tool-bg-note focus-bg-note');
+      /* There before any words are, so that they are read out when they come. */
+      const inHead = BG_IN_HEAD.test(String(it.name || ''));
+      entry.bgNote = el('div', `tool-bg-note focus-bg-note${inHead ? ' under-command' : ''}`);
       entry.bgNote.setAttribute('role', 'status');
-      entry.head.after(entry.bgNote);
+      if (inHead) (entry.bodyBox || entry.head).after(entry.bgNote);
+      else {
+        entry.bgLine = el('div', 'tool-bg-line');
+        entry.bgLine.append(entry.bgNote, entry.bgBtn);
+        entry.head.after(entry.bgLine);
+      }
     }
     /* Written only when it changes: the row is drawn again with each piece of a command's output. */
     const note = (why && words[why]) || '';
     if (entry.bgNote && entry.bgNote.textContent !== note) entry.bgNote.textContent = note;
+    /* A command's words have the error sign while its button stays, as the panel marks them. */
+    if (entry.bgNote) entry.bgNote.classList.toggle('keeps-button', why === 'failed');
     const gone = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
     if (gone && window.FocusView) window.FocusView.handFocus(document, entry.bgBtn, entry.head);
     entry.bgBtn.hidden = gone;
+    if (entry.bgLine) entry.bgLine.hidden = gone && !note;
     if (entry.bgAsk && !said) entry.bgBtn.setAttribute('aria-disabled', 'true');
     else entry.bgBtn.removeAttribute('aria-disabled');
   }
@@ -11285,7 +11307,7 @@
     focusLiveKey = key;
     focusLineOf.paintAll();
   }
-  /* The host's answer to Focus view's Run in background (src/ui/chat-panel.js), which its row says beside the button. */
+  /* The host's answer to Focus view's Run in background (src/ui/chat-panel.js), which its row says over the button. */
   window.addEventListener('message', (e) => {
     const m = e && e.data;
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
@@ -12104,8 +12126,12 @@
        Claude Code panel, and the working line says Esc stops the turn (paintStopHint). On a Codex page, while a turn
        runs and the box holds words or files, the send button (Queue or Steer) takes the stop button's place, as on
        Codex's own page; Esc still stops the turn then (codex-chrome.js). */
-    stopBtn.hidden = !busy || (typed && (AGENT === 'Claude Code' || AGENT === 'Codex'));
-    sendBtn.hidden = busy && !typed;
+    /* Each written only when it changes: this runs on every key typed, and the row's and the dock's observers
+       (composer-fit.js, dock-yield.js) are told of every write of `hidden`, even of the value it has, each then reading
+       the row or the whole page again. */
+    const stopHidden = !busy || (typed && (AGENT === 'Claude Code' || AGENT === 'Codex'));
+    if (stopBtn.hidden !== stopHidden) stopBtn.hidden = stopHidden;
+    if (sendBtn.hidden !== (busy && !typed)) sendBtn.hidden = busy && !typed;
     paintStopHintNow();
     sendBtn.classList.toggle('empty', !typed);
     /* With nothing to send, a Claude Code or OpenCode page's send button is disabled, as the Claude Code panel's is, so
@@ -12931,7 +12957,13 @@
       /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
          ended one how it ended, how long it ran and its tokens. */
       const waiting = !e.ended && subWaiting(e);
-      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e)));
+      /* On a Claude Code page its step is drawn with its path apart (subStepNode). */
+      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => {
+        const parts = C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e));
+        const node = SPROG && !subWaiting(e) ? subStepNode(e) : null;
+        if (node) parts[0] = node;
+        return parts;
+      });
       const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
       if (MS && MS.finished(e)) c.querySelector('.map-dot').classList.add('dot-done');
       /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
@@ -12981,12 +13013,19 @@
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
+      /* What it is at while it works, from the program's progress as the agent map has it (SPROG.rowEnd), as the
+         panel's row says it: nothing before any came, and nothing while the call has no result yet, a subagent in the
+         foreground, whose row the panel words only once the call has one. */
+      step: SPROG ? SPROG.rowEnd(sub ? sub.progress : null, String((sub && sub.title) || (child && child.title) || ''), TN) : null,
+      held: !!SPROG && !!item && item.state === 'running',
     });
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
-       of its calls headed as the panel heads that call's row (CALLHEAD.head), else named as it names it (TN.stepName). */
+       of its calls headed as the panel heads that call's row (CALLHEAD.head) and drawn whole, with the fields of a tool
+       Claude Code does not have in its box (CALLHEAD.unknownCall), else named as it names it (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
       render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool),
-      head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null });
+      head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null,
+      unknown: CALLHEAD ? (step) => CALLHEAD.unknownCall(step.name, step.head || {}, callHeadOf) : null });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -13013,14 +13052,35 @@
     const child = item ? (item.kind === 'subagent' ? item : item.child) : null;
     return { row: entry ? row : '', item, child: child && typeof child === 'object' ? child : null };
   }
-  /* A running subagent's latest step, from its own steps in the log: "Bash · Sleep for 12 seconds", or its last line of
-     text; '' before it has one. */
+  /* A running subagent's latest step. On a Claude Code page, as the panel's list row writes it, from the program's
+     progress messages (SPROG.listStep): "Reading src/a.js", "Bash · Run the tests"; none where it is a listed
+     subagent's description. Elsewhere from its own steps in the log: "Bash · Sleep for 12 seconds", or its last line
+     of text. '' before it has one. */
   function subStep(e) {
+    if (SPROG) { const s = listedStep(e); return s ? s.text : ''; }
     const { child } = subRow(e);
     const steps = child && Array.isArray(child.entries) ? child.entries : [];
     const last = steps[steps.length - 1];
     if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
+  }
+  /* A Claude Code page's list row step of subagent `e` (SPROG.listStep), the descriptions it is not to repeat those of
+     the subagents the map lists; null for none. */
+  const listedStep = (e) => SPROG.listStep(e.progress, listOf(agentMap && agentMap.subagents).map((x) => String((x && x.title) || '')), TN);
+  /* That step as the list row draws it: its verb, then its path in a bdi, its whole text as the hover, as the panel's
+     row draws "Reading src/a.js"; null for none. */
+  function subStepNode(e) {
+    const s = SPROG ? listedStep(e) : null;
+    if (!s) return null;
+    const node = el('span', 'map-step');
+    node.title = s.text;
+    node.append(el('span', 'map-step-verb', s.verb));
+    if (s.path) {
+      const where = el('span', 'map-step-path');
+      where.append(el('bdi', '', s.path));
+      node.append(where);
+    }
+    return node;
   }
   /* Writes call head `h` (CALLHEAD.head) into `words`, as a subagent's details write a call: its name, then a file's
      name as a link that opens it (the map's click on .map-tool-file), what follows the name and, unless `folder` is
@@ -13042,9 +13102,10 @@
    * The line of a running subagent's details that says what it is at, or null for none. On a Claude Code page, as the
    * panel's details say it: while a request of its own waits, that it waits for the user's permission to run the
    * request's tool and how to answer, or that the request is queued behind another; else "Now" and the head of its call
-   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf), a file's without its folder,
-   * which the panel's rows draw apart from the head; else, before it made any call, its last line of text. Elsewhere
-   * "Now" and its last step's words (view-model childStep `last`).
+   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf, none while the program's
+   * progress has counted more calls than have come), a file's without its folder, which the panel's rows draw apart
+   * from the head; else the latest of its recent tools from that progress (SPROG.recent), or nothing. Elsewhere "Now"
+   * and its last step's words (view-model childStep `last`).
    */
   function subActivity(e, child) {
     const line = (cls, ...parts) => { const d = el('div', `map-sub-now${cls ? ` ${cls}` : ''}`); d.append(...parts); return d; };
@@ -13056,11 +13117,12 @@
       return line('map-sub-waits', `Waiting for your permission${tool ? ` to run ${tool}` : ''}. ${own !== asks[0] ? 'Its request is queued.' : 'Close the agent map to answer.'}`);
     }
     const steps = child && Array.isArray(child.entries) ? child.entries : [];
-    const at = CALLHEAD.activityOf(steps);
+    const at = CALLHEAD.activityOf(steps, { toolUses: e.progress && e.progress.toolUses, dropped: child && child.dropped });
     const h = at ? CALLHEAD.head(at.step, callHeadOf) : null;
     if (h) return line('map-sub-call', el('span', 'map-sub-label', at.label), callHeadInto(el('span', 'map-sub-step'), h, false));
-    if (steps.some((s) => s && s.kind === 'tool')) return null;
-    return child && child.last ? line('', el('span', 'map-sub-step', child.last)) : null;
+    /* With no call to name, the latest of its recent tools from the program's progress, as the panel's activityText. */
+    const recent = SPROG ? SPROG.recent(e.progress, TN) : '';
+    return recent ? line('', el('span', 'map-sub-step', recent)) : null;
   }
   /* The kinds of subagent the Claude Code panel's details leave unnamed. */
   const SUB_DEFAULT_KINDS = Object.freeze(['general-purpose', 'worker']);
@@ -13114,11 +13176,12 @@
           const end = ML.callEnd(t, !e.ended);
           li.dataset.end = end;
           const words = el('span', 'map-tool-words');
-          /* On a Claude Code page a call is named as the panel's details name it (CALLHEAD.head): a file's name as a link
-             that opens it, what follows the name, and its folder in grey; or the call's words. */
+          /* On a Claude Code page a call is named as the panel's details name it, by the head of its row alone
+             (CALLHEAD.head): a file's name as a link that opens it and what follows the name, without its folder, which
+             the panel's rows draw apart from the head; or the call's words. */
           const h = CALLHEAD ? CALLHEAD.head(t, callHeadOf) : null;
           if (h) {
-            li.append(el('span', 'map-tool-dot'), callHeadInto(words, h));
+            li.append(el('span', 'map-tool-dot'), callHeadInto(words, h, false));
             if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
             list.append(li);
             continue;
@@ -14632,10 +14695,11 @@
       && statusEl.classList.contains('working') && !statusEl.hidden && escStopsTurn();
     if (said && !stopSaid) stopSaid = el('span', 'stop-said', 'Esc to stop');
     if (said && stopSaid.parentNode !== statusEl) statusEl.appendChild(stopSaid);
-    if (stopSaid) stopSaid.hidden = !said;
+    /* `hidden` written only when it changes, as in paintSend, which calls this on every key typed. */
+    if (stopSaid && stopSaid.hidden !== !said) stopSaid.hidden = !said;
     const shows = said && !composingInBox && workingParts.word.textContent !== 'Compacting…'
       && document.hasFocus() && document.activeElement === input;
-    if (!shows) { if (stopHint) stopHint.hidden = true; return; }
+    if (!shows) { if (stopHint && !stopHint.hidden) stopHint.hidden = true; return; }
     if (!stopHint) {
       stopHint = el('span', 'stop-hint');
       stopHint.setAttribute('aria-hidden', 'true');
@@ -14644,7 +14708,7 @@
       stopHint.append(words);
     }
     if (stopHint.parentNode !== statusEl) statusEl.appendChild(stopHint);
-    stopHint.hidden = false;
+    if (stopHint.hidden) stopHint.hidden = false;
   }
   if (AGENT === 'Claude Code') {
     paintStopHintNow = paintStopHint;
@@ -16466,7 +16530,9 @@
     clearTimeout(fileTimer);
     /* The / button's menu gives the keyboard back to the box while its field has it (media/claude-command-filter.js). */
     if (was && was.filter) was.filter.closed();
-    menuEl.hidden = true;
+    /* Only when it shows: every key typed with no list open comes here, and a write of `hidden`, even of the value it
+       has, has the dock's observer (dock-yield.js) read the whole page for a request again. */
+    if (!menuEl.hidden) menuEl.hidden = true;
     menuEl.replaceChildren();
     delete menuEl.dataset.kind;
     delete menuEl.dataset.words;
@@ -17432,6 +17498,19 @@
        tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. */
     const history = C.historyKey(e, MAC_KEYS, AGENT === 'Codex');
     if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
+    /* Alt+Enter (Option+Enter on a Mac) starts a new line, as in Claude Code's panel and Codex's composer; on a Claude
+       Code or an OpenCode page with a list open too, as the panel's lists leave it to the box. It goes on to VS Code,
+       which binds nothing to it here (EnterKeys). */
+    if (EK.altEnterKey(e) && !(AGENT === 'Codex' && menu && menu.items.length)) { e.preventDefault(); EK.newLineIn(input, document); return; }
+    /* Ctrl+J starts a new line on a Claude Code or an OpenCode page while agentTower.chat.ctrlJInsertsNewline is on, as
+       in Claude Code's panel, a list open or not; off a Mac it goes no further, where VS Code would toggle its panel,
+       unless it ends one of VS Code's chords. */
+    if (EK.ctrlJKey(e) && EK.takesCtrlJ(AGENT, composerSet.ctrlJ)) {
+      e.preventDefault();
+      if (!EK.ctrlJGoesOn(MAC_KEYS, chordSecond)) e.stopPropagation();
+      EK.newLineIn(input, document);
+      return;
+    }
     /* Only Esc counts toward the two that open the list of /rewind (rewindsOnEsc). */
     if (e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
@@ -17508,7 +17587,8 @@
       submit({ reverse: true });
       return;
     }
-    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: CC ? CC.sendCtrl(composerSet.ctrlEnter, input.value) : composerSet.ctrlEnter });
+    /* Ctrl or Cmd with Enter takes the list's item on a Claude Code or an OpenCode page, as the panel's lists do. */
+    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: CC ? CC.sendCtrl(composerSet.ctrlEnter, input.value) : composerSet.ctrlEnter, modsPick: AGENT !== 'Codex' });
     if (act === 'accept') {
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
@@ -18548,7 +18628,7 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
-      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
+      composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
         hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);

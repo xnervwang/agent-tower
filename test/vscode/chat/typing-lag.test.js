@@ -1,0 +1,88 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* The figures of the typing-lag window steps (lib/typing-lag.js): what a case's records come to, how a CPU profile is
+   read, and which ceilings a page breaks. */
+const test = require('node:test');
+const assert = require('node:assert');
+const L = require('./lib/typing-lag');
+
+/* Records of `n` keys, each drawn `ms(i)` after its keydown, the parts in a fixed share of it: the input listeners
+   `input` of it, the frame's style and layout half of the frame's work. */
+function keys(n, ms, input = 0.2) {
+  return Array.from({ length: n }, (_, i) => {
+    const kd = i * 40, d = ms(i);
+    return { key: 'a', ts: kd, kd, in: kd + d * 0.1, end: kd + d * (0.1 + input), raf: kd + d * 0.6, laid: kd + d * 0.8, done: kd + d };
+  });
+}
+
+test('stats gives the median, the 95th percentile and the longest of the numbers, leaving out the missing ones', () => {
+  assert.deepStrictEqual(L.stats([]), { n: 0, median: null, p95: null, max: null });
+  const v = Array.from({ length: 100 }, (_, i) => i + 1);
+  assert.deepStrictEqual(L.stats([...v, null, NaN, undefined]), { n: 100, median: 50, p95: 95, max: 100 });
+  assert.deepStrictEqual(L.stats([3.14159]), { n: 1, median: 3.1, p95: 3.1, max: 3.1 });
+});
+
+test('a case comes to each key\'s time from keydown to drawn and its parts, and says whether the words reached the box', () => {
+  const rec = { keys: keys(120, () => 20), events: [{ name: 'keydown', duration: 24 }, { name: 'keyup', duration: 40 }], frames: [],
+    messages: [{ type: 'conversations', ms: 3 }, { type: 'conversations', ms: 5 }, { type: 'planBar', ms: 1 }] };
+  const c = L.summarize(rec, { text: `old words\n${L.TYPED} `, typedMs: 6000 });
+  assert.strictEqual(c.keys, 120);
+  assert.strictEqual(c.landed, true);
+  assert.strictEqual(c.perSecond, 20);
+  assert.strictEqual(c.drawn.median, 20);
+  assert.strictEqual(c.frame.median, 10);
+  assert.deepStrictEqual([c.parts.keydown.median, c.parts.input.median, c.parts.wait.median, c.parts.paint.median], [2, 4, 6, 8]);
+  assert.deepStrictEqual([c.parts.layout.median, c.parts.rest.median], [4, 4], 'the frame\'s work as its style and layout and the rest');
+  assert.deepStrictEqual(c.chrome, { keys16: 1, n: 1, median: 24, p95: 24, max: 24 });
+  assert.deepStrictEqual(c.messages, [{ type: 'conversations', count: 2 }, { type: 'planBar', count: 1 }]);
+  assert.strictEqual(L.summarize(rec, { text: L.TYPED.slice(0, 60) }).landed, false);
+  assert.strictEqual(L.summarize(rec, { text: `${L.TYPED}\nTry "add tests"` }).landed, true, 'a suggestion drawn after the words in the same field');
+  assert.strictEqual(L.summarize(null).keys, 0);
+});
+
+test('a profile is read into busy and idle time, and the functions with the most time of their own and with what they called', () => {
+  const frame = (id, functionName, url = '', lineNumber = 0) => ({ id, callFrame: { functionName, url, lineNumber } });
+  const profile = {
+    nodes: [
+      { ...frame(1, '(root)'), children: [2, 5, 6] },
+      { ...frame(2, 'onInput', 'vscode-webview://x/media/chat.js', 17440), children: [3, 4] },
+      { ...frame(3, 'paintMarks', 'vscode-webview://x/media/chat.js?v=1', 17145) },
+      { ...frame(4, 'updateMenu', 'vscode-webview://x/media/chat.js', 16738) },
+      { ...frame(5, '(program)') },
+      { ...frame(6, '(idle)') },
+    ],
+    samples: [3, 3, 4, 2, 5, 6, 6],
+    timeDeltas: [0, 1000, 1000, 1000, 1000, 1000, 1000],
+  };
+  const r = L.topOf(profile);
+  /* (program), Chrome's own work such as style and layout, is busy time; the last sample has no length. */
+  assert.strictEqual(r.busy, 5);
+  assert.strictEqual(r.idle, 1);
+  assert.deepStrictEqual(r.self.slice(0, 2), [{ fn: 'paintMarks chat.js:17146', ms: 2 }, { fn: 'updateMenu chat.js:16739', ms: 1 }]);
+  assert.deepStrictEqual(r.total[0], { fn: 'onInput chat.js:17441', ms: 4 });
+  assert.strictEqual(L.topOf(null), null);
+});
+
+test('a page breaks a ceiling when a short draft is slow, or a long draft or the host\'s posts make it several times slower', () => {
+  const caseOf = (ms, input = 0.02) => L.summarize({ keys: keys(120, () => ms, input) });
+  const lim = L.LIMITS;
+  assert.deepStrictEqual(L.overLimits({ short: caseOf(12), long: caseOf(20), push: caseOf(30) }), []);
+  assert.match(L.overLimits({ short: caseOf(lim.shortMedian + 5), long: caseOf(lim.shortMedian + 5), push: caseOf(lim.shortMedian + 5) }).join('\n'), /short draft's median/);
+  assert.match(L.overLimits({ short: caseOf(12), long: caseOf(12 + lim.longPlus + 1), push: caseOf(12) }).join('\n'), /the long case's median/);
+  assert.match(L.overLimits({ short: caseOf(30), long: caseOf(30), push: caseOf(30 * lim.pushTimes + 1) }).join('\n'), /the push case's median/);
+  const spiky = L.summarize({ keys: keys(120, (i) => (i % 10 === 0 ? lim.shortP95 + 50 : 10), 0.02) });
+  assert.match(L.overLimits({ short: spiky, long: caseOf(10), push: caseOf(10) }).join('\n'), /95th percentile/);
+  assert.deepStrictEqual(L.overLimits({ short: L.summarize(null), long: caseOf(10), push: caseOf(10) }), ['the short draft has no figures']);
+  const busy = caseOf(lim.inputMedian * 5 + 5, 0.2);
+  assert.match(L.overLimits({ short: caseOf(5), long: busy, push: caseOf(5) }).join('\n'), /in the long case the page's input listeners take/);
+});
+
+test('the words typed are letters and spaces only, so that no menu of the box opens, and the long draft is thousands of characters', () => {
+  assert.strictEqual(L.TYPED.length, 120);
+  assert.match(L.TYPED, /^[a-z ]+[a-z]$/);
+  assert.ok(L.LONG.length > 4000 && L.LONG.split('\n').length > 40);
+  assert.deepStrictEqual(L.CASES, ['short', 'long', 'push']);
+});

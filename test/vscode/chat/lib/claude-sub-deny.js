@@ -13,7 +13,7 @@
  *   - Esc on the edit's card: the same, with byEscape; the subagent hands back its report and the turn ends with the
  *     model's reply, with no Interrupted row;
  *   - in the agent map, the subagent's tool calls: the command and the edit each end Declined, each named as the
- *     panel names the call: a file by its name and its folder, a command by its description.
+ *     panel names the call: a file by its name alone, a command by its description.
  * The channel setting and the tab are put back as they were.
  */
 const kit = require('./t7-bg-kit');
@@ -86,11 +86,11 @@ async function run(t) {
     const m = await when((r) => r.view === 'sub' && r.calls.length === 3, 10000);
     const ends = m ? m.calls.map((x) => x.end) : [];
     check(ends.join('|') === 'Done|Declined|Declined', 'in the agent map the subagent\'s read is Done, and its command and its edit, turned down on the page, Declined', m ? m.calls : await now());
-    /* Each call named as the panel names it there: a file by its name and its folder, a command by its description. */
-    const folder = path.dirname(RUN.read);
+    /* Each call named as the panel names it there, by the head of its row: a file by its name alone, a command by its
+       description. */
     const names = m ? m.calls.map((x) => x.words) : [];
-    const want = [`Read ${path.basename(RUN.read)} ${folder}`, `Bash ${RUN.bash.description}`, `Edit ${path.basename(RUN.edit.file)} ${folder}`];
-    check(JSON.stringify(names) === JSON.stringify(want), `the calls are named as the panel names them: ${want.map((w) => `"${w}"`).join(', ')}, not by their whole paths`, names);
+    const want = [`Read ${path.basename(RUN.read)}`, `Bash ${RUN.bash.description}`, `Edit ${path.basename(RUN.edit.file)}`];
+    check(JSON.stringify(names) === JSON.stringify(want), `the calls are named as the panel names them: ${want.map((w) => `"${w}"`).join(', ')}, not by their whole paths nor with their folders`, names);
     await shot('claude-sub-deny-02-map', { features: ['claude-sub-deny'], part: kit.EDITOR,
       expect: `A Claude Code chat tab with the Agent map showing the details of "${RUN.agent.description}": "Tool calls (3)" with "Read notes.md sub-deny", "Bash ${RUN.bash.description}" ending in a "Declined" pill and "Edit config.js sub-deny" ending in a "Declined" pill, each file's name in the link colour and its folder "sub-deny" after it in grey. Not: "Failed" or "Stopped" on any line, a file's whole path.` });
     await c.f.click('#background .map-close').catch(() => {});

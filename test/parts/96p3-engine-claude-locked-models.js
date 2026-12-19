@@ -6,11 +6,11 @@
 /*
  * The models a Claude Code program lists as ones the account cannot use (its initialize answer's unavailable_models,
  * src/engines/claude/index.js keepModels, unavailableModels): kept with the channel's models, marked, but left out of
- * the engine's list (listModels), which every other picker reads; a conversation gives them, as its program listed
- * them or, before it answered, as its channel's program listed them last, a field the conversation host passes on
- * (remoteFields). The marks overflow and disabled of a listed model reach the list. And the model the settings name
- * (conversation.js savedModel), Default with none, whatever was picked. Against the stand-in program of
- * 96b-engine-claude.js, its initialize answer given those fields, in folders of the check's own.
+ * the engine's list (listModels), which every other picker reads. A conversation reports them as its program listed
+ * them, or as its channel's program last listed them until its own program answers, and the conversation host passes
+ * that field on (remoteFields). A listed model's overflow and disabled marks reach the list. Also the model the
+ * settings name (conversation.js savedModel), Default when they name none, whatever was picked. Against the stand-in
+ * program of 96b-engine-claude.js, with those fields in its initialize answer, in folders made for this check.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +22,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
 
   const ROW = "{ value: 'claude-fake-2', resolvedModel: 'claude-fake-2', displayName: 'Fake Two', description: 'Another model', supportsEffort: false }],";
   const source = fakeProgram.toString();
-  eq(source.includes(ROW), true, 'the stand-in lists its second model where the check gives it more');
+  eq(source.includes(ROW), true, 'the stand-in\'s model list has the row after which the check adds models');
   const more = "{ value: 'claude-fake-2', resolvedModel: 'claude-fake-2', displayName: 'Fake Two', description: 'Another model', supportsEffort: false, overflow: true },"
     + " { value: 'claude-fake-3', displayName: 'Fake Three', description: 'A third model', overflow: true, disabled: true }],"
     + " unavailable_models: [{ value: 'claude-locked-1', resolvedModel: 'claude-locked-1', displayName: 'Locked One', description: 'Not on this plan' }, { value: 7 }],";
@@ -41,12 +41,12 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   try {
     const c = await engine.createSession(cwd, {});
     eq([c.remoteFields.includes('unavailableModels'), c.remoteFields.includes('savedModel'), c.unavailableModels(), c.savedModel()], [true, true, [], 'claude/default'],
-      'before any program listed them, a conversation has no locked models, and with no model in the settings the saved one is Default; both fields the conversation host passes on');
+      'before any program lists them a conversation has no locked models, and with no model in the settings the saved one is Default; the conversation host passes both fields on');
     await withTimeout(c.send('hi'), 20000, 'the first message');
     eq(shape(await engine.listModels()), [['claude/default', false, false], ['claude/claude-fake-2', true, false], ['claude/claude-fake-3', true, true]],
       'the engine\'s list has the models on offer with their marks, and not the ones the account cannot use');
     eq(c.unavailableModels().map((m) => [m.id, m.name, m.description, m.resolvedModel]), [['claude/claude-locked-1', 'Locked One', 'Not on this plan', 'claude-locked-1']],
-      'the conversation gives those its program listed, as the engine names models, one with no name of its own left out');
+      'the conversation reports the models its program listed, named as the engine names models, leaving out one with no name');
     const kept = JSON.parse(fs.readFileSync(path.join(dataDir, 'claude-models.json'), 'utf8')).Fake;
     eq(kept.map((m) => [m.value, m.unavailable === true]), [['default', false], ['claude-fake-2', false], ['claude-fake-3', false], ['claude-locked-1', true]],
       'they are kept with the channel\'s models, after them, marked');

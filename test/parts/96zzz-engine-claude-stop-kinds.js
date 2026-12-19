@@ -74,6 +74,6 @@ module.exports = async ({ eq, root, tmp }) => {
     const replayed = (await H.historyOf(file)).filter((e) => e.type === 'toolResult');
     eq(replayed.map((e) => [e.id, e.outcome, e.cut === true, e.beforeRun === true]), [['tu-h-stop', 'declined', false, false], ['tu-h-esc', 'declined', false, false],
       ['tu-h-older', 'interrupted', true, false]],
-      'opened again, a call the transcript says never ran is declined, the one Stop withdrew too, and one of a record without that field may have run');
+      'opened again, a call the transcript says never ran is declined, as is the call Stop withdrew; a call whose record lacks that field may have run');
   }
 };

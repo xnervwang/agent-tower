@@ -5493,6 +5493,10 @@ async function main() {
        with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
        a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page (lib/box-edit-keys.js). */
     if (!real && step('box-edit-keys')) await require('./lib/box-edit-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The message box's keys around Enter as each system's users press them: Shift+Enter, Alt+Enter and Ctrl+J as new
+       lines, Enter and Ctrl+Enter sending, with the @ list open and with useCtrlEnterToSend on, on a Claude Code, a Codex
+       and an OpenCode page and the side bar's home page (lib/box-enter-keys.js). */
+    if (!real && step('box-enter-keys')) await require('./lib/box-enter-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
@@ -6251,6 +6255,10 @@ async function main() {
     /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
        into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
     if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* How long a key typed into the message box of a Codex, a Claude Code and an OpenCode page takes to show, with a
+       short draft, a long one, and the host posting the page lists and plans meanwhile, under ceilings
+       (lib/typing-lag.js). */
+    if (!real && step('typing-lag')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
        <out>/compare (lib/cx-compare.js): cx-compare those as written, cx-compare-work-items the work items. */
     if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare');
@@ -6278,6 +6286,9 @@ async function main() {
     /* Cmd+Esc to the editor and back with Claude Code's own panel open beside Agent Tower's pages: each press back goes
        to the chat page it came from (lib/claude-esc-official.js). */
     if (!real && step('claude-esc-official')) await require('./lib/claude-esc-official').run({ ...ccT, user: p.user });
+    /* The same measure of a key typed into the box on Claude Code's own panel and on Agent Tower's Claude Code page, for
+       the comparison (lib/typing-lag.js). */
+    if (!real && step('typing-lag-official')) await require('./lib/typing-lag').run({ ...ccT, official: true });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

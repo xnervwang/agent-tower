@@ -14,8 +14,9 @@
  *   - a subagent's steps under its Agent call's row: the same head the agent map's details give each call
  *     (claude-agent-steps.js with `head`);
  *   - the line of a running subagent's details: "Now" and the head of its call that has no result yet, else "Last" and
- *     the head of its last call, but not of one that ran a command it gave no description of; before any call its
- *     words; while a request of its own waits, that it waits for the user's permission (chat.js subActivity).
+ *     the head of its last call, but not of one that ran a command it gave no description of; else the latest step the
+ *     program's progress gives, or nothing; while a request of its own waits, that it waits for the user's permission
+ *     (chat.js subActivity).
  *
  * And the words the user gives with a refusal, which the page reads back from the call's result in either of the
  * program's forms: one space after the colon, as Agent Tower sent them before, or two, as the panel sends them.
@@ -33,6 +34,7 @@ const NB = require('../../media/claude-notebook-row.js');
 const RL = require('../../media/claude-read-lines.js');
 const AS = require('../../media/claude-agent-steps.js');
 const EW = require('../../media/claude-ended-words.js');
+const SP = require('../../media/claude-subagent-progress.js');
 const P = require('../../media/chat.js');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
@@ -196,7 +198,7 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
   assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel puts in no words is its name alone');
   assert.deepEqual(heads[4].children.map((c) => c.className), ['step-name step-mcp', 'step-words'], 'an MCP call\'s server and words have the panel\'s dot between them');
   assert.match(STEPS_CSS, /\.agent-steps \.step-name\.step-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'drawn after the server\'s name, read as a colon');
-  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null \}\);/, 'the page gives the steps the heads the details use');
+  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/, 'the page gives the steps the heads the details use');
   assert.match(STEPS_CSS, /\.agent-steps \.step-file \{[^}]*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\)/, 'the file\'s name in the colour of links');
   assert.match(STEPS_CSS, /\.agent-steps :is\(\.step-after, \.step-dir\) \{[^}]*color: var\(--cc-quiet, var\(--muted\)\)/, 'what follows it and its folder in the quiet ink');
   const plainDoc = fakeDoc();
@@ -209,7 +211,7 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
 function activityOf(claude, asks = []) {
   const doc = fakeDoc();
   const nodes = new Map(asks.map((it, i) => [`n${i}`, { item: it }]));
-  const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, nodes, el: elOf(doc) };
+  const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, SPROG: claude ? SP : null, TN, nodes, el: elOf(doc) };
   vmod.runInNewContext(`${cut('  /* Writes call head `h` (CALLHEAD.head) into `words`', "  /* The kinds of subagent the Claude Code panel's details leave unnamed.")}\nthis.subActivity = subActivity;`, ctx);
   return (e, child) => {
     const line = ctx.subActivity(e, child);
@@ -238,7 +240,9 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.equal(mcp.text, 'NowImporter MCP import details');
   assert.ok(mcp.line.querySelector('.map-tool-mcp'), 'an MCP call with the panel\'s dot after its server\'s name');
   assert.match(MAP_CSS, /:is\(\.map-calls, \.map-sub-call\) \.map-tool-name\.map-tool-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'in the line and in the list of calls');
-  assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')).text, 'Looking around first.', 'before any call, its words, with no label');
+  assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')), null, 'before any call, nothing: the panel says its latest step from the program\'s progress, and there is none yet');
+  assert.equal(at({ ...sub, progress: { step: 'Reading src/a.js', tool: 'Read', toolUses: 1 } }, child([{ kind: 'text', text: 'Looking.' }])).text, 'Reading src/a.js',
+    'with the progress\'s step, that step, with no label');
   assert.equal(at(sub, child([], '')), null, 'and nothing before it says anything');
   assert.equal(at(sub, null), null);
 

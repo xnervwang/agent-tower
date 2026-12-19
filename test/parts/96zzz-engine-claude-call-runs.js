@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * How a refused call of the conversation itself ends by whether it ran, as Claude Code's panel works that out
- * (src/engines/claude/call-end.js createCallRuns, mapper.js ranOutcome, history.js):
- *  - A call whose kind is user-rejected and whose result is the program's sentence for a refusal without words ran
- *    (the program's correction follows the sentence), did not run (the entry says before_run, or holds the decision that
- *    refused it), or may have run. One that may have run, and that the user did not say no to on the page
- *    (declinedHere()), ends Interrupted (`cut`).
- *  - A call cancelled with another of its reply ends Stopped: the user said no on the page to another of them, or one
- *    of them ran, or one did not run and this one may have, or it is not the first of them and it or the first is a
- *    change or a command.
- *  - While the conversation runs, a result that comes later changes the end of a call of its reply whose result came
- *    before: a toolEnd says it.
- *  - With no kind, a result that is one of the program's own sentences for a call that did not end on its own (its
- *    stop line among them) is declined and unrecorded: the panel writes nothing at the row's end.
+ * How a refused call made by the conversation itself ends, depending on whether it ran, as Claude Code's panel works
+ * that out (src/engines/claude/call-end.js createCallRuns, mapper.js ranOutcome, history.js):
+ *  - A call whose kind is user-rejected and whose result is the sentence the program gives for a refusal with no
+ *    reason ran (the program's correction follows the sentence), did not run (the entry says before_run, or holds the
+ *    decision that refused it), or may have run. One that may have run, and that the user did not say no to on the
+ *    page (declinedHere()), ends Interrupted (`cut`).
+ *  - A call cancelled together with another call of its reply ends Stopped. That happens when the user said no on the
+ *    page to the other call, when the other call ran, when the other did not run and this one may have, or when this
+ *    call is not the first of the reply and either it or the first is a change or a command.
+ *  - While the conversation runs, a later result can change how an earlier call of the same reply ended; a toolEnd
+ *    reports the change.
+ *  - With no kind, a result that is one of the sentences the program writes for a call it cut short (its stop line
+ *    among them) is declined and unrecorded: the panel writes nothing at the row's end.
  * The program's output and transcript records are shaped as Claude Code 2.1.3xx writes them; the ids are made up.
  */
 const fs = require('fs');
@@ -36,7 +36,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const STOP_LINE = '[Request interrupted by user for tool use]';
   const REFUSED = { non_execution_kind: 'user-rejected' };
   const edit = { file_path: '/p/a.js', old_string: 'return 1;', new_string: 'return 2;' };
-  /* The calls of one reply, each block a message of its own with the reply's id, as the program streams them. */
+  /* The calls of one reply as the program streams them: one message per block, each with the reply's id. */
   const reply = (msgId, calls) => calls.map(([id, name, input]) => ({ type: 'assistant', parent_tool_use_id: null,
     message: { model: 'claude-x', id: msgId, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }));
   const result = (id, content, meta) => ({ type: 'user', parent_tool_use_id: null, tool_use_result: 'User rejected tool use',
@@ -47,7 +47,7 @@ module.exports = async ({ eq, root, tmp }) => {
   });
   const updates = (evs) => evs.filter((e) => e.type === 'toolEnd').map((e) => [e.id, e.outcome, e.cut === true]);
 
-  /* What is known of whether each call ran, and what that makes of the calls of a reply. */
+  /* Whether each call ran, and how that ends the other calls of its reply. */
   {
     const runs = CE.createCallRuns();
     const add = (reply, calls) => calls.forEach(([id, name]) => runs.call(id, name, reply));
@@ -66,13 +66,13 @@ module.exports = async ({ eq, root, tmp }) => {
     eq(['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'd1', 'd2', 'e1', 'e2', 'f2'].map((id) => [id, runs.endOf(id)]),
       [['a1', 'cut'], ['a2', 'cancelled'], ['b1', 'cut'], ['b2', 'cut'], ['c1', 'cancelled'], ['c2', 'cancelled'], ['d1', ''], ['d2', 'cancelled'],
         ['e1', 'cancelled'], ['e2', ''], ['f2', 'cancelled']],
-      'the first of a reply\'s calls that may have run is cut, a later change or command is cancelled with it and a later Read is not; a call that ran cancels the others; one that did not run cancels one that may have; one said no to on the page cancels the others, as one refused for a kind of its own does');
+      'the first of a reply\'s calls that may have run is cut, and a later change or command is cancelled with it while a later Read is not; a call that ran, one the user answered No to on the page and one refused for a kind of its own cancel the others, and one that did not run cancels one that may have');
     runs.result('g', { text: NO, entry: { ...REFUSED, permission_decision: { decision: 'reject', source: 'user_reject' } } });
     runs.result('h', { text: `${NO}\n\nNote: more`, entry: REFUSED });
     runs.result('i', { text: 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: no', entry: REFUSED });
     runs.result('j', { text: NO, entry: { non_execution_kind: 'interrupted' } });
     eq([runs.endOf('g'), runs.endOf('h'), runs.tracked('i'), runs.tracked('j')], ['', 'cut', false, false],
-      'a refusal the decision made did not run; one with the note after the sentence may have; one with the user\'s words, or of another kind, is not one whether it ran is asked of');
+      'a call the decision refused did not run; one with the note after the sentence may have; for one with the user\'s words, or of another kind, whether it ran is not tracked');
   }
 
   /* While the conversation runs: two calls of one reply, both refused, their results in order. */
@@ -83,7 +83,7 @@ module.exports = async ({ eq, root, tmp }) => {
     eq([ends(evs, ['tu-e', 'tu-b']), updates(evs)], [[['tu-e', 'interrupted', true], ['tu-b', 'interrupted', false]], []],
       'live, the first of two refused calls of a reply may have run (Interrupted) and the second was cancelled with it (Stopped)');
   }
-  /* The same, the user having said no to the second on the page. */
+  /* The same, with the user answering No to the second call on the page. */
   {
     const m = mapper();
     m.startTurn('t2');
@@ -91,7 +91,7 @@ module.exports = async ({ eq, root, tmp }) => {
     m.declinedHere('tu-b2');
     const evs = [...asked, ...feedAll(m, [result('tu-e2', NO, REFUSED), result('tu-b2', NO, REFUSED)])];
     eq(ends(evs, ['tu-e2', 'tu-b2']), [['tu-e2', 'interrupted', false], ['tu-b2', 'declined', false]],
-      'live, the call the user said no to on the page is declined, and the other of its reply was cancelled with it');
+      'live, the call the user said no to on the page is declined, and the reply\'s other call was cancelled with it');
   }
   /* Results that come out of order, and one that ran after one that may have run. */
   {
@@ -99,15 +99,15 @@ module.exports = async ({ eq, root, tmp }) => {
     m.startTurn('t3');
     const evs = feedAll(m, [...reply('m-late', [['tu-l1', 'Edit', edit], ['tu-l2', 'Edit', edit]]), result('tu-l2', NO, REFUSED), result('tu-l1', NO, REFUSED)]);
     eq([ends(evs, ['tu-l1', 'tu-l2']), updates(evs)], [[['tu-l1', 'interrupted', true], ['tu-l2', 'interrupted', true]], [['tu-l2', 'interrupted', false]]],
-      'live, a call whose result came first is no longer the first once the result of an earlier call of its reply comes: a toolEnd says it was cancelled');
+      'live, when the result of an earlier call of the reply comes after a later call\'s result, a toolEnd marks the later call cancelled');
     const m2 = mapper();
     m2.startTurn('t4');
     const evs2 = feedAll(m2, [...reply('m-ran', [['tu-r1', 'Read', { file_path: '/p/a.js' }], ['tu-r2', 'Bash', { command: 'make' }]]), result('tu-r1', NO, REFUSED),
       result('tu-r2', RAN, { ...REFUSED, call_ended: 'stopped_during_run' })]);
     eq([ends(evs2, ['tu-r1', 'tu-r2']), updates(evs2)], [[['tu-r1', 'interrupted', true], ['tu-r2', 'interrupted', false]], [['tu-r1', 'interrupted', false]]],
-      'live, a call that may have run is cancelled once another of its reply says it ran');
+      'live, a call that may have run is cancelled once another call of the same reply turns out to have run');
   }
-  /* Results of two calls in one message see each other, and a subagent's call is none of this. */
+  /* Two results in one message; a subagent's calls are not tracked. */
   {
     const m = mapper();
     m.startTurn('t5');
@@ -115,7 +115,7 @@ module.exports = async ({ eq, root, tmp }) => {
       message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-o2', content: NO, is_error: true }, { type: 'tool_result', tool_use_id: 'tu-o1', content: NO, is_error: true }] } };
     const evs = feedAll(m, [...reply('m-one', [['tu-o1', 'Write', { file_path: '/p/b.js', content: 'x' }], ['tu-o2', 'Write', { file_path: '/p/c.js', content: 'y' }]]), one]);
     eq([ends(evs, ['tu-o1', 'tu-o2']), updates(evs)], [[['tu-o1', 'interrupted', true], ['tu-o2', 'interrupted', false]], []],
-      'two results in one message are read together: the first call of the reply may have run and the second was cancelled, with no toolEnd');
+      'two results in one message are read together, so no toolEnd is needed: the first call may have run and the second was cancelled');
   }
 
   /* No kind: the program's own sentences. */
@@ -129,7 +129,7 @@ module.exports = async ({ eq, root, tmp }) => {
     M.resultOutcome('[Request interrupted by user]', { isError: true, tool: 'Bash', entry: null })],
   [{ outcome: 'declined', unrecorded: true }, { outcome: 'declined', unrecorded: true }, { outcome: 'interrupted' }, null,
     { outcome: 'declined', unrecorded: true }, { outcome: 'interrupted' }, { outcome: 'declined', unrecorded: true }, null],
-  'with no kind, the stop line, the correction and a subagent\'s refusal are unrecorded, a question aside; with a kind they say what it says; other words are none of these');
+  'with no kind, the stop line, the correction and a subagent\'s refusal are unrecorded, a question excepted; with a kind, they end as the kind says; other words match none of these');
 
   /* Opened again from the transcript, as a 2.1.3xx program wrote it. */
   {
@@ -173,6 +173,6 @@ module.exports = async ({ eq, root, tmp }) => {
     }), [['tu-h-c', 'declined', false, true, false], ['tu-h-b1', 'interrupted', true, false, false], ['tu-h-b2', 'interrupted', false, false, false],
       ['tu-h-a', 'interrupted', true, false, false], ['tu-h-d', 'declined', false, false, false], ['tu-h-f', 'declined', false, false, false],
       ['tu-h-w', 'declined', false, true, false]],
-    'opened again: a refusal the transcript says nothing of whether it ran of may have run (Interrupted), the second of a reply\'s two was cancelled (Stopped), one the decision made or that never ran is declined, and a result that is the stop line alone is unrecorded');
+    'opened again: a refusal for which the transcript does not say whether it ran may have run (Interrupted), the second of a reply\'s two calls was cancelled (Stopped), one refused by the decision or never run is declined, and a result that is only the stop line is unrecorded');
   }
 };
