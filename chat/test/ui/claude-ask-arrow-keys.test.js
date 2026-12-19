@@ -95,7 +95,7 @@ function page(agent) {
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
-    setTimeout: later, clearTimeout: cancel, document: doc,
+    setTimeout: later, clearTimeout: cancel, document: doc, cxCovered: () => false,
   };
   const names = Object.keys(deps);
   const body = `${PARTS}

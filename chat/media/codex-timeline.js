@@ -2671,6 +2671,12 @@
         }
         if (e.key !== 'Escape') return;
         if (entry.cxAsk) {
+          /* As Codex's card takes Esc: anywhere in the card, and from out of it only where the card takes the page's
+             keys (deps.pageCardKey), none in a text field, so that Esc in the message box is the box's own; nothing
+             while something is open over the page (deps.covered). */
+          if (typeof deps.covered === 'function' && deps.covered(entry.el)) return;
+          const inCard = !!e.target && typeof entry.el.contains === 'function' && entry.el.contains(e.target);
+          if (!inCard && typeof deps.pageCardKey === 'function' && !deps.pageCardKey(e)) return;
           const close = childOf(entry.el, 'q-card-close');
           if (close && !close.disabled) { e.preventDefault(); close.click(); }
           return;
@@ -2682,22 +2688,27 @@
     /* ---- a proposed plan's card and Implement this plan? ---- */
 
     /* Implement this plan? as the Claude Code panel's new look asks about a plan: the question in bold with a close
-       button, then the answers numbered, the first, Yes, implement this plan, filled; the second a box to tell Codex
-       what to do instead, whose words go as the next message. As Codex's page has it on the card of its question, the
-       card takes the focus as it comes in (focusImplement, from chat.js), is in the Tab order, and a press on it where
-       it has no control leaves the focus on it; 1 picks the first and 2 goes to the box while the focus is in the card,
-       in none of its text fields and not on its question, and Enter on the card itself answers with the answer picked
-       (Yes, or the box's words once typed); Down goes to the box and Up in it back to the card, Yes picked. As on
-       Codex's page the arrows and Enter are keys of the whole page while the card shows: from the log, the page or any
-       part that is no text field (Enter on no control) they do what they do on the card. Enter in the empty box dismisses the question and stays
-       in plan mode; the × and Esc (anywhere on the card) dismiss it and leave plan mode, as Codex's page sets the next
-       turn's mode back to the default. Each answers through the question's own Yes and No; plan mode goes off through
-       the page's own plan switch. */
+       button, then the answers numbered. The first, Yes, implement this plan, is an answer to pick as on Codex's card,
+       its number marked in the page's green and its row lit while it is the answer picked; the second is a box to tell
+       Codex what to do instead, whose words go as the next message.
+       As Codex's page has it on the card of its question, the card takes the focus as it comes in (focusImplement, from
+       chat.js), is in the Tab order, and a press on it where it has no control leaves the focus on it. While the focus
+       is in the card, in none of its text fields and not on its question, 1 picks the first and 2 goes to the box;
+       Enter on the card itself answers with the answer picked (Yes, or the box's words once typed: with the box
+       emptied again that dismisses the question and stays in plan mode); Down goes to the box and Up in it back to the
+       card, Yes picked. As on Codex's page the arrows, Enter and Esc are keys of the whole page while the card shows:
+       from the log, the page or any part that is no text field (Enter on no control) they do what they do on the card.
+       No key is the card's while something is open over the page.
+       Enter in the empty box dismisses the question and stays in plan mode; the × and Esc (anywhere on the card)
+       dismiss it and leave plan mode, as Codex's page sets the next turn's mode back to the default. Each answers
+       through the question's own Yes and No; plan mode goes off through the page's own plan switch. */
     const IMPLEMENT_YES = IMPLEMENT_WORDS.yes;
     const IMPLEMENT_NO = IMPLEMENT_WORDS.no;
     /* The card's frames left to wait for it to show, when focusImplement puts the focus on it. */
     const IMPLEMENT_FOCUS_FRAMES = 10;
     let implementCard = null;
+    /* Picks again the answer a plan's question starts on as it comes in: Yes, or the words left in its box. */
+    let implementPick = () => {};
     function buildImplement() {
       const box = typeof document !== 'undefined' ? document.getElementById('implementAsk') : null;
       if (!box || box.querySelector('.cx-impl')) return;
@@ -2749,13 +2760,23 @@
         if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
       };
       close.addEventListener('click', close_);
-      /* Whether Yes is the answer picked, as on Codex's card, whose one answer starts picked: words typed in the box
-         pick them instead, and Up picks Yes again. */
+      /* Whether Yes is the answer picked, as on Codex's card, whose one answer starts picked and is marked so: words
+         typed in the box pick them instead, and Up picks Yes again. */
       let yesPicked = true;
-      yes.addEventListener('click', () => { yesPicked = true; });
-      words.addEventListener('input', () => { yesPicked = false; });
-      /* Enter on the card, or from the page: the words typed in the box once they are the answer picked, else Yes. */
-      const enter = () => { if (!yesPicked && words.value.trim()) send(); else yes.click(); };
+      const pickYes = (on) => {
+        yesPicked = on;
+        yes.classList.toggle('picked', on);
+        yes.setAttribute('aria-pressed', on ? 'true' : 'false');
+      };
+      pickYes(true);
+      implementPick = () => pickYes(!words.value.trim());
+      yes.addEventListener('click', () => pickYes(true));
+      words.addEventListener('input', () => pickYes(false));
+      /* Enter on the card, or from the page: Yes while it is picked, else the box's words, as Codex's card sends the
+         answer of one's own; with the box left empty that dismisses the question and stays in plan mode (send). */
+      const enter = () => { if (yesPicked) yes.click(); else send(); };
+      /* Nothing on the card while something is open over the page, as Codex's card takes no key then (deps.covered). */
+      const covered = () => typeof deps.covered === 'function' && deps.covered(wrap);
       /* Up and Down, as Codex's card takes them on its question of one answer and a box for one's own: Down goes to the
          box, Up in the box picks Yes and puts the focus on the card, Up elsewhere picks Yes; Left and Right are not the
          card's, as on a card of one question. None in a text field or on the question. */
@@ -2763,11 +2784,11 @@
         if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         const t = e.target;
-        if (t === words && e.key === 'ArrowUp') { e.preventDefault(); yesPicked = true; wrap.focus({ preventScroll: true }); return; }
+        if (t === words && e.key === 'ArrowUp') { e.preventDefault(); pickYes(true); wrap.focus({ preventScroll: true }); return; }
         if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], .cx-impl-q')) return;
         e.preventDefault();
         if (e.key === 'ArrowDown') words.focus();
-        else yesPicked = true;
+        else pickYes(true);
       };
       words.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -2775,7 +2796,7 @@
         send();
       });
       wrap.addEventListener('keydown', (e) => {
-        if (e.isComposing || box.hidden) return;
+        if (e.isComposing || box.hidden || covered()) return;
         if (e.key === 'Enter' && e.target === wrap && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); enter(); return; }
         arrow(e);
         if (e.key !== 'Escape') return;
@@ -2783,12 +2804,14 @@
         e.stopPropagation();
         close_();
       });
-      /* The arrows and Enter from out of the card, as Codex's page has them as keys of the whole page while the card
-         shows: from no text field nor control, with no request waiting and nothing open over the page (deps.pageKey). */
+      /* The arrows, Enter and Esc from out of the card, as Codex's page has them as keys of the whole page while the
+         card shows: from no text field nor control, with no request waiting and nothing open over the page
+         (deps.pageKey). Esc dismisses the question and leaves plan mode, as on the card. */
       document.addEventListener('keydown', (e) => {
-        if (box.hidden || !e.target || wrap.contains(e.target) || !/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(String(e.key))) return;
+        if (box.hidden || !e.target || wrap.contains(e.target) || !/^(Arrow(Up|Down|Left|Right)|Enter|Escape)$/.test(String(e.key))) return;
         if (typeof deps.pageKey !== 'function' || !deps.pageKey(e, wrap)) return;
         if (e.key === 'Enter') { e.preventDefault(); enter(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); close_(); return; }
         arrow(e);
       });
       /* 1 and 2 while the card shows and has the focus, out of its text fields and its question. */
@@ -2797,12 +2820,15 @@
         const t = e.target;
         if (!t || !wrap.contains(t)) return;
         if (t.closest && t.closest('input, textarea, select, [contenteditable="true"], .cx-impl-q')) return;
-        if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
+        if ((typeof deps.menuOpen === 'function' && deps.menuOpen()) || covered()) return;
         e.preventDefault();
         if (e.key === '1') yes.click(); else words.focus();
       });
     }
     buildImplement();
+    /* A plan's question has come in: it starts with Yes picked, as Codex's card starts on its one answer, or with the
+       words left in its box. */
+    function implementComing() { implementPick(); }
     /* Puts the focus on Implement this plan?'s card, once it shows; true once it has it. */
     function focusImplement(tries = 0) {
       const card = implementCard;
@@ -3343,7 +3369,7 @@
       for (const e of entries) if (e && e.cxAsk && e.item && e.item.kind === 'question' && !e.item.decision && e.item.blocking === false && e.el) paintQuestion(e, e.item);
     }
 
-    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement };
+    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement, implementComing };
   }
 
   /* A long conversation's older turns on a Codex page, as Codex's own page loads them: the reader within OLDER_EDGE px of

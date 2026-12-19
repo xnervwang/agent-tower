@@ -1,0 +1,371 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The keys of a Codex page's waiting cards where they follow Codex's own card further: no key is a card's while a
+ * menu, a list or a dialog is open over the page (media/chat.js cxCovered, the cards of media/codex-timeline.js and
+ * media/codex-ask.js); an answer picked with Up or Down comes into sight on a card that scrolls (cxIntoView,
+ * codex-ask.js intoView); the model's questions take the arrows and Enter on their card and Esc puts it away
+ * (codex-ask.js arrowKey, putAway); Implement this plan? marks its answer picked, answers with an emptied box by
+ * dismissing the question, and takes Esc from the page (codex-timeline.js); a question's Esc from the message box or
+ * another text field is not the card's (codex-timeline.js, deps.pageCardKey).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+const CT = require('../../media/codex-timeline.js');
+const CA = require('../../media/codex-ask.js');
+const vm = require('../../src/ui/view-model.js');
+const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-page');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const TL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
+
+/* ---------- chat.js: the arrows bring the answer picked into sight on a card that scrolls ---------- */
+
+/* A Codex question card of three answers whose answers' box scrolls when `scrolls`; cxCardKey of chat.js on it. */
+function scrollCard(scrolls) {
+  const doc = { activeElement: null };
+  const node = (tag, cls = '', extra = {}) => {
+    const n = { tagName: tag.toUpperCase(), className: cls, parent: null, dataset: {}, type: '', checked: false, disabled: false, scrollHeight: 20, clientHeight: 20, ...extra,
+      get parentElement() { return n.parent; },
+      focus() { doc.activeElement = n; },
+      closest(sel) {
+        const ok = (x, s) => { const m = /^([a-z]*)((?:\.[\w-]+)*)$/i.exec(s.trim()); return !!m && (!m[1] || x.tagName === m[1].toUpperCase()) && m[2].split('.').filter(Boolean).every((c) => String(x.className).split(/\s+/).includes(c)); };
+        for (let x = n; x; x = x.parent) if (String(sel).split(',').some((s) => ok(x, s))) return x;
+        return null;
+      },
+      contains(o) { for (let x = o; x; x = x.parent) if (x === n) return true; return false; } };
+    return n;
+  };
+  const card = node('div', 'question cc-ask', { classList: { contains: (c) => c === 'q-one' } });
+  const form = node('form', 'q-form', { parent: card, scrollHeight: scrolls ? 300 : 120, clientHeight: 120 });
+  const field = node('fieldset', 'q-field', { parent: form });
+  const seen = [];
+  const inputs = [0, 1, 2].map(() => {
+    const row = node('label', 'q-option', { parent: field, scrollIntoView: (o) => seen.push([row, o]) });
+    const i = node('input', '', { parent: row, type: 'radio' });
+    i.click = () => { for (const x of inputs) x.checked = false; i.checked = true; };
+    return i;
+  });
+  field.querySelectorAll = (sel) => (sel === '.q-option input' || sel === 'input' ? inputs : []);
+  field.querySelector = () => null;
+  form.querySelector = () => field;
+  form.querySelectorAll = () => [field];
+  const entry = { el: card, form, qPage: 0, askFolded: false, sent: false, item: { kind: 'question' } };
+  const a = PAGE.indexOf('  function cxShownField(ask) {');
+  const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
+  // eslint-disable-next-line no-new-func
+  const { cxCardKey } = new Function('AGENT', 'P', 'document', `${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
+  card.focus();
+  const press = (k, target = doc.activeElement) => {
+    const e = { key: k, target, defaultPrevented: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() { e.defaultPrevented = true; } };
+    cxCardKey(entry, e);
+  };
+  return { doc, inputs, seen, press, rows: inputs.map((i) => i.parent) };
+}
+
+test('Up and Down bring the answer they pick into sight when the card scrolls, as Codex\'s card on a page too short for it; not when it does not', () => {
+  const c = scrollCard(true);
+  c.press('ArrowDown');
+  assert.deepEqual(c.seen, [[c.rows[1], { block: 'nearest' }]], 'the second answer\'s row, as near as it can be');
+  c.press('ArrowDown');
+  assert.equal(c.seen.at(-1)[0], c.rows[2]);
+  const still = scrollCard(false);
+  still.press('ArrowDown');
+  assert.deepEqual(still.seen, [], 'a card that fits scrolls nothing, not even the log under it');
+  /* With the focus on an answer, the focus goes along and shows it. */
+  const along = scrollCard(true);
+  along.inputs[0].focus();
+  along.press('ArrowDown');
+  assert.deepEqual([along.doc.activeElement, along.seen.length], [along.inputs[1], 0]);
+});
+
+test('chat.js gives a Codex question\'s card no key while something is open over the page: its arrows, its Enter, its numbers', () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
+  assert.match(PAGE, /\(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
+    'Enter in the card, as from out of it; the other pages\' rule is the one it was');
+  assert.match(PAGE, /\(!openPermission\(\) && !!dockedAsk\(\) && cxCovered\(dockedAsk\(\)\.el\)\)\)\) return;/, 'a number, on a question\'s card and not a request\'s');
+  assert.match(PAGE, /pageCardKey: \(e\) => P\.pageCardKey\(e, e\.target\), covered: \(card\) => cxCovered\(card\),\n\s*menuOpen: \(\) => !!menu, lines: \(\) => markLines\(\) \}\)/, 'and the timeline\'s cards are told');
+  assert.match(PAGE, /window\.CodexComposer\.create\(\{[^\n]*\n(?:\s*\/\*[^\n]*\*\/\n)\s*covered: \(card\) => cxCovered\(card\),/, 'and so are the model\'s questions');
+  assert.match(PAGE, /if \(coming && CT && typeof CT\.implementComing === 'function'\) CT\.implementComing\(\);/, 'and a plan\'s question starts picked');
+});
+
+/* ---------- Implement this plan? ---------- */
+
+/* Implement this plan? on a stand-in document keeping its keydown listeners, plan mode on; `covered()` says whether
+   something is open over the page. */
+function implement() {
+  const box = el('div', 'implement-ask');
+  const yesOld = el('button', 'implement-yes');
+  const noOld = el('button', 'implement-no');
+  const plan = el('button', 'on');
+  const counts = { yes: 0, no: 0, plan: 0 };
+  yesOld.addEventListener('click', () => { counts.yes += 1; });
+  noOld.addEventListener('click', () => { counts.no += 1; });
+  plan.addEventListener('click', () => { counts.plan += 1; });
+  box.append(el('div', 'implement-q'), yesOld, noOld);
+  const doc = fakeDocument({ implementAsk: box, planToggle: plan, input: el('textarea'), composer: el('form') });
+  doc.body.append(box);
+  const keys = [];
+  doc.addEventListener = (type, fn) => { if (type === 'keydown') keys.push(fn); };
+  doc.activeElement = doc.body;
+  const state = { covered: false };
+  const saved = global.document;
+  global.document = doc;
+  let pg = null;
+  try {
+    pg = CT.create({ el, icon, entries: () => [], head: () => null, now: () => 0,
+      pageKey: (e) => P.pageCardKey(e, e.target) && !state.covered, covered: () => state.covered });
+  } finally { global.document = saved; }
+  const wrap = findIn(box, /\bcx-impl\b/);
+  const words = findIn(box, /\bcx-impl-words\b/);
+  const yes = findIn(box, /\bcx-impl-yes\b/);
+  wrap.focus = () => { doc.activeElement = wrap; };
+  words.focus = () => { doc.activeElement = words; };
+  const press = (k, target) => {
+    const ev = { type: 'keydown', key: k, target, prevented: false, defaultPrevented: false, preventDefault() { this.prevented = true; this.defaultPrevented = true; }, stopPropagation() {} };
+    const was = global.document;
+    global.document = doc;
+    try { for (const fn of keys) fn(ev); } finally { global.document = was; }
+    return ev;
+  };
+  const onCard = (k, target = wrap) => {
+    const was = global.document;
+    global.document = doc;
+    try { return fire(wrap, 'keydown', { key: k, target }); } finally { global.document = was; }
+  };
+  const log = el('div', 'log');
+  doc.body.append(log);
+  return { box, wrap, words, yes, counts, doc, pg, press, onCard, state, log };
+}
+
+test('Implement this plan? marks Yes as the answer picked, as Codex\'s card marks its one answer; words typed pick them, Up picks Yes again', () => {
+  const m = implement();
+  const marked = () => [m.yes.classList.contains('picked'), m.yes.getAttribute('aria-pressed')];
+  assert.deepEqual(marked(), [true, 'true'], 'it starts picked');
+  m.words.value = 'Two steps';
+  fire(m.words, 'input');
+  assert.deepEqual(marked(), [false, 'false'], 'the words typed are the answer picked');
+  m.onCard('ArrowUp', m.words);
+  assert.deepEqual(marked(), [true, 'true'], 'Up in the box picks Yes, and it shows');
+  /* A plan's question coming in starts on Yes, or on the words left in its box. */
+  m.words.value = '';
+  fire(m.words, 'input');
+  m.pg.implementComing();
+  assert.deepEqual(marked(), [true, 'true']);
+  m.words.value = 'Left over';
+  m.pg.implementComing();
+  assert.deepEqual(marked(), [false, 'false']);
+  /* Drawn in the page's green while picked, a row without a fill otherwise. */
+  assert.match(TL_CSS, /\.cx-impl-yes\.picked::before \{\n\s*border-color: var\(--cx-accent-fill, var\(--vscode-button-background\)\);\n\s*color: var\(--cx-on-accent, var\(--vscode-button-foreground\)\);\n\s*background: var\(--cx-accent-fill, var\(--vscode-button-background\)\);/);
+  assert.match(TL_CSS, /\.cx-impl-yes:hover,\n\.cx-impl-yes\.picked \{\n\s*background: var\(--vscode-list-hoverBackground\);/);
+  const yesRule = /\n\.cx-impl-yes \{([^}]*)\}/.exec(TL_CSS)[1];
+  assert.match(yesRule, /background: transparent;/);
+  assert.doesNotMatch(yesRule, /main-button/, 'no longer a filled button');
+});
+
+test('Enter with words typed and taken out again dismisses the question and stays in plan mode, as Codex\'s card answers with an empty answer of one\'s own', () => {
+  const m = implement();
+  m.words.value = 'Something';
+  fire(m.words, 'input');
+  m.words.value = '';
+  fire(m.words, 'input');
+  m.onCard('Enter');
+  assert.deepEqual(m.counts, { yes: 0, no: 1, plan: 0 }, 'dismissed, not implemented, plan mode left on');
+  const n = implement();
+  n.press('Enter', n.log);
+  assert.deepEqual(n.counts, { yes: 1, no: 0, plan: 0 }, 'with Yes picked Enter implements it');
+});
+
+test('Esc from the page dismisses Implement this plan? and leaves plan mode, as on the card; not from a text field nor under a menu', () => {
+  const m = implement();
+  assert.equal(m.press('Escape', m.log).prevented, true);
+  assert.deepEqual(m.counts, { yes: 0, no: 1, plan: 1 }, 'from the log');
+  const box = implement();
+  for (const t of [el('textarea'), el('input')]) assert.equal(box.press('Escape', t).prevented, false, `not from a ${t.tagName}`);
+  box.state.covered = true;
+  assert.equal(box.press('Escape', box.log).prevented, false, 'not under a menu, a list or a dialog');
+  assert.deepEqual(box.counts, { yes: 0, no: 0, plan: 0 });
+});
+
+test('Implement this plan? takes no key on its card while something is open over the page: Enter, the arrows, Esc, 1 and 2', () => {
+  const m = implement();
+  m.state.covered = true;
+  m.doc.activeElement = m.wrap;
+  assert.equal(m.onCard('Enter').prevented, false);
+  assert.equal(m.onCard('ArrowDown').prevented, false);
+  assert.equal(m.onCard('Escape').prevented, false);
+  assert.equal(m.press('1', m.wrap).prevented, false);
+  assert.equal(m.press('2', m.wrap).prevented, false);
+  assert.deepEqual([m.counts, m.doc.activeElement], [{ yes: 0, no: 0, plan: 0 }, m.wrap]);
+  m.state.covered = false;
+  assert.equal(m.onCard('ArrowDown').prevented, true, 'and takes them again once it is closed');
+  assert.equal(m.doc.activeElement, m.words);
+});
+
+/* ---------- a question's Esc on a Codex page ---------- */
+
+/* Codex's question waiting over the message box, as the timeline part's Esc finds it; `covered` as above. */
+function question() {
+  const doc = fakeDocument({});
+  const card = el('div', 'question cc-ask cx-asking');
+  doc.body.append(card);
+  const close = el('button', 'q-card-close');
+  const words = el('input', 'q-other');
+  card.append(el('legend', '', 'Which environment?'), words, close);
+  let closed = 0;
+  close.addEventListener('click', () => { closed += 1; });
+  const entry = { el: card, cxAsk: true, item: { kind: 'question' } };
+  const state = { covered: false };
+  const keys = [];
+  const savedWin = global.window;
+  const savedDoc = global.document;
+  global.window = { addEventListener: (type, fn) => { if (type === 'keydown') keys.push(fn); } };
+  global.document = doc;
+  try {
+    CT.create({ el, icon, entries: () => [entry], head: () => null, now: () => 0,
+      pageCardKey: (e) => P.pageCardKey(e, e.target), covered: () => state.covered });
+  } finally { global.window = savedWin; global.document = savedDoc; }
+  const press = (target, more = {}) => {
+    const ev = { type: 'keydown', key: 'Escape', target, defaultPrevented: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, ...more,
+      preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, stopImmediatePropagation() {} };
+    const was = global.document;
+    global.document = doc;
+    try { for (const fn of keys) fn(ev); } finally { global.document = was; }
+    return ev.defaultPrevented;
+  };
+  const log = el('div', 'log');
+  doc.body.append(log);
+  return { card, words, log, doc, state, press, closed: () => closed };
+}
+
+test('Esc on a waiting question is its card\'s from the card and the log, not from the message box or another text field, nor under a menu, as on Codex\'s page', () => {
+  const q = question();
+  assert.equal(q.press(q.words), true, 'in the box for one\'s own answer, in the card');
+  assert.equal(q.press(q.card), true, 'on the card');
+  assert.equal(q.press(q.log), true, 'on the log');
+  assert.equal(q.closed(), 3);
+  const box = question();
+  for (const t of [el('textarea'), el('input')]) assert.equal(box.press(t), false, `from a ${t.tagName} out of the card the key is that field's: the message box's Esc stops the turn there`);
+  assert.equal(box.press(box.log, { repeat: true }), false, 'held down, from out of the card');
+  box.state.covered = true;
+  assert.equal(box.press(box.card), false, 'under a menu, a list or a dialog, even on the card');
+  assert.equal(box.closed(), 0);
+});
+
+/* ---------- the model's questions ---------- */
+
+/* The model's questions over a dock: `questions` of three options each; `sent` the answers posted, `focused()` where
+   the focus is. */
+function asking(questions = 1) {
+  const sent = [];
+  const doc = { activeElement: null, hasFocus: () => false };
+  const mk = (tag, cls, text) => { const e = el(tag, cls, text); e.focus = () => { doc.activeElement = e; }; return e; };
+  const dock = el('div', 'dock');
+  dock.root = true;
+  dock.insertBefore = (k, ref) => { if (!ref) dock.append(k); else ref.before(k); };
+  const form = el('form', 'composer');
+  const input = mk('textarea');
+  dock.append(el('div', 'cx-where'), form);
+  const state = { covered: false };
+  const part = CA.create({ api: { postMessage: (m) => sent.push(m) }, el: mk, icon, dock, form, input, busy: () => true, later: (fn) => fn, covered: () => state.covered });
+  const qs = Array.from({ length: questions }, (_, n) => ({ id: `q${n}`, title: `Question ${n + 1}?`, options: ['Red', 'Green', 'Blue'] }));
+  const events = [{ type: 'userMessage', text: 'Ask me.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 2 },
+    { type: 'other', kind: 'agentMessage', id: 'questions:m1', title: 'Codex asks', status: 'done', text: 'Questions',
+      detail: { itemId: 'm1', questions: qs }, at: 3 }];
+  const items = vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 10).items;
+  const entries = items.map((item) => ({ el: el('div', 'question q-async'), ask: CA.askOf(item) ? true : undefined, item }));
+  part.paint(entries);
+  const card = () => findIn(dock, /\bcx-ask-card\b/);
+  const rows = () => findAll(card(), /\bcx-ask-opt\b/);
+  const own = () => findIn(card(), /\bcx-ask-own\b/);
+  const picked = () => rows().map((r) => (r.classList.contains('picked') ? 1 : 0)).join('');
+  card().focus();
+  const press = (k, target = card(), more = {}) => fire(card(), 'keydown', { key: k, target, ...more }).prevented;
+  return { doc, card, rows, own, picked, press, sent, state, entries, part, input, page: () => findIn(card(), /\bcx-ask-of\b/).textContent };
+}
+
+test("Up and Down on the model's questions pick an option without answering, with no going round, into and out of the box for one's own answer", () => {
+  const a = asking();
+  assert.equal(a.press('ArrowDown'), true);
+  assert.deepEqual([a.picked(), a.doc.activeElement], ['000', a.own()], 'none picked: Down goes to the box, as on Codex\'s card');
+  assert.equal(a.press('ArrowUp', a.own()), true);
+  assert.deepEqual([a.picked(), a.doc.activeElement], ['001', a.card()], 'Up in the box picks the last and puts the focus on the card');
+  a.press('ArrowUp');
+  assert.equal(a.picked(), '010');
+  a.press('ArrowUp');
+  assert.equal(a.press('ArrowUp'), true, 'Up at the first is the card\'s');
+  assert.equal(a.picked(), '100', 'and does nothing: no going round');
+  assert.deepEqual(a.sent, [], 'nothing answered by an arrow');
+  a.press('ArrowDown');
+  a.press('ArrowDown');
+  a.press('ArrowDown');
+  assert.deepEqual([a.picked(), a.doc.activeElement], ['001', a.own()], 'Down from the last goes to the box');
+  assert.equal(a.press('ArrowDown', a.own()), false, 'the box keeps Down');
+  /* With none picked Up picks the last; with the focus on an option the focus goes along. */
+  const b = asking();
+  b.press('ArrowUp');
+  assert.equal(b.picked(), '001');
+  b.rows()[0].focus();
+  b.press('ArrowDown', b.rows()[0]);
+  assert.deepEqual([b.picked(), b.doc.activeElement], ['010', b.rows()[1]]);
+  /* Enter on the card answers with the option picked. */
+  b.card().focus();
+  assert.equal(b.press('Enter'), true);
+  assert.deepEqual(b.sent.map((m) => m.answers.map((x) => x.answer)), [['Green']]);
+});
+
+test("Left and Right turn the model's questions, the focus on the card, nothing past either end; on a card of one they are not the card's", () => {
+  const a = asking(2);
+  a.rows()[0].focus();
+  assert.equal(a.press('ArrowRight', a.rows()[0]), true);
+  assert.deepEqual([a.page(), a.doc.activeElement], ['2 of 2', a.card()]);
+  assert.equal(a.press('ArrowRight'), true, 'Right at the last is the card\'s');
+  assert.equal(a.page(), '2 of 2', 'and does nothing');
+  a.press('ArrowLeft');
+  assert.equal(a.page(), '1 of 2');
+  assert.equal(asking().press('ArrowRight'), false);
+  /* Not on the question's words, nor with a modifier held. */
+  const b = asking();
+  assert.equal(b.press('ArrowDown', findIn(b.card(), /\bcx-ask-title\b/)), false);
+  assert.equal(b.press('ArrowDown', b.card(), { shiftKey: true }), false);
+  assert.equal(b.picked(), '000');
+});
+
+test("Esc puts the model's questions away with what was picked kept, as Codex's card goes on Esc, and Answer question brings them back", () => {
+  const a = asking();
+  a.press('ArrowUp');
+  assert.equal(a.press('Escape'), true);
+  assert.equal(a.card(), undefined, 'the card goes');
+  assert.deepEqual(a.sent, [], 'nothing skipped or sent');
+  assert.equal(a.doc.activeElement, a.input, 'the focus in the message box');
+  const answer = a.entries.map((e) => e.cxAskBtn).find(Boolean);
+  assert.ok(answer && !answer.hidden, 'Answer question shows in the log while the turn runs');
+  answer.click();
+  assert.equal(a.picked(), '001', 'the option picked is still picked');
+});
+
+test("the model's questions take no key on their card while something is open over the page, and bring an option into sight on a card that scrolls", () => {
+  const a = asking();
+  a.state.covered = true;
+  for (const k of ['ArrowUp', 'Escape', '2', 'Enter']) assert.equal(a.press(k), false, k);
+  assert.ok(a.card(), 'still there');
+  assert.deepEqual([a.picked(), a.sent], ['000', []]);
+  a.state.covered = false;
+  const seen = [];
+  const options = findIn(a.card(), /\bcx-ask-options\b/);
+  options.scrollHeight = 300;
+  options.clientHeight = 100;
+  for (const r of a.rows()) r.scrollIntoView = (o) => seen.push([r, o]);
+  a.press('ArrowUp');
+  assert.deepEqual(seen, [[a.rows()[2], { block: 'nearest' }]]);
+  options.scrollHeight = 100;
+  a.press('ArrowUp');
+  assert.equal(seen.length, 1, 'a card that fits scrolls nothing');
+});

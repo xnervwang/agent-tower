@@ -91,7 +91,7 @@ test("Enter on a Codex question with no answer picked chooses its first answer, 
 });
 
 test("chat.js answers a Codex question with its first answer on Enter from the card, the log or the page, and from the empty message box", () => {
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? ask\.el\.contains\(at\) \|\| cxPageEnter\(ask, e, at\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
     'the question shown has its first answer picked before Enter goes on, even with another question answered');
   assert.match(PAGE, /const asked = AGENT === 'Codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*if \(asked && !asked\.askFolded && \(cxPickFirst\(asked, null\) \|\| asked\.form\.querySelector\('input:checked'\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
     'the empty box\'s Enter, after an approval\'s');

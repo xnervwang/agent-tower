@@ -24,7 +24,11 @@
  * While the card is open the message box keeps every control, as the Claude Code panel's message box does under its
  * question card. As the card of a question on Codex's page, the card takes the focus as it first comes in, unless a
  * field is being typed in (the message box too), is in the Tab order, and keeps it from a press on it where it has no
- * control; its number keys answer only while the focus is in it and not on its question's words.
+ * control; its number keys answer only while the focus is in it and not on its question's words. As on Codex's card,
+ * Up and Down pick an option there without answering it and go into and out of the box for one's own answer, Left
+ * and Right turn its questions, Enter on the card itself answers with the option picked, and Esc puts the card away
+ * with what was picked or typed kept (arrowKey, putAway); no key is the card's while something is open over the page,
+ * and none reaches it from out of the card, as Codex's page turns its page keys off for this card.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
@@ -40,6 +44,8 @@
   const MAX_OPTIONS = 9;
   /* What takes typed text, which keeps the focus as a card comes in. */
   const TYPED = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
+  /* The card's parts that take Enter themselves: its buttons, links and fields. */
+  const CONTROLS = 'button, a[href], input, textarea, select, [role="button"], [role="link"]';
 
   const str = (v) => (v == null ? '' : String(v));
   function detailOf(item) {
@@ -174,8 +180,17 @@
       box.append(head, title, options, foot, note);
       box.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skip(); return; }
+        /* No key is the card's while something is open over the page, as Codex's card takes none then. */
+        if (typeof deps.covered === 'function' && deps.covered(box)) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); putAway(); return; }
+        if (arrowKey(e)) return;
         if (e.target === own || title.contains(e.target)) return;
+        if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.target && !(e.target !== box && typeof e.target.closest === 'function' && e.target.closest(CONTROLS))) {
+          e.preventDefault();
+          e.stopPropagation();
+          go();
+          return;
+        }
         const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
         if (n >= 0 && pick(n)) { e.preventDefault(); e.stopPropagation(); }
       });
@@ -247,6 +262,88 @@
       const id = card.id;
       st.timer = later(() => { st.timer = null; if (card && card.id === id && !st.sending) go(); }, PICK_MS);
       return true;
+    }
+    /* Picks option `n` of the question shown without answering it, as an arrow picks on Codex's card. */
+    function choose(n) {
+      const st = stateOf(card.id);
+      const q = card.ask.questions[st.page];
+      if (st.sending || !q || !q.options[n]) return;
+      clearTimeout(st.timer);
+      st.timer = null;
+      st.drafts[st.page] = q.options[n];
+      card.own.value = '';
+      paintCard();
+    }
+    /* The arrows on the card, as Codex's card takes them (keydown `e` anywhere on it; true once the key is the card's).
+       Up and Down pick the option before or after the one with the focus, else the one picked, the focus going along
+       when an option had it and the option picked brought into sight when the card scrolls. With none picked Down goes
+       to the box for an answer of one's own and Up picks the last; Down from the last goes to that box too, and Up
+       from the first does nothing, with no going round. Up in the box picks the last option and puts the focus on the
+       card; the box keeps every other key, and so do the question's words. Left and Right show the question before or
+       after on a card of several, the focus on the card, nothing past the first or the last; on a card of one they are
+       not the card's. None with a modifier held, nor while the answers are on their way. */
+    function arrowKey(e) {
+      if (!card || !/^Arrow(Up|Down|Left|Right)$/.test(String(e.key)) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+      const st = stateOf(card.id);
+      const t = e.target;
+      if (t && card.title.contains(t)) return false;
+      const q = card.ask.questions[st.page];
+      const options = q ? q.options : [];
+      if (t === card.own) {
+        if (e.key !== 'ArrowUp' || !options.length || st.sending) return false;
+        e.preventDefault();
+        choose(options.length - 1);
+        card.box.focus({ preventScroll: true });
+        return true;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const count = card.ask.questions.length;
+        if (count < 2) return false;
+        e.preventDefault();
+        const n = st.page + (e.key === 'ArrowRight' ? 1 : -1);
+        if (n < 0 || n >= count) return true;
+        turn(n - st.page);
+        card.box.focus({ preventScroll: true });
+        return true;
+      }
+      e.preventDefault();
+      if (st.sending || !options.length) return true;
+      const on = card.optionRows.indexOf(t);
+      const draft = str(st.drafts[st.page]);
+      const at = on >= 0 ? on : draft ? options.indexOf(draft) : -1;
+      const last = options.length - 1;
+      const down = e.key === 'ArrowDown';
+      if (down && (at === -1 || at === last)) { card.own.focus(); return true; }
+      const to = at === -1 ? last : at + (down ? 1 : -1);
+      if (to < 0 || to > last) return true;
+      choose(to);
+      if (on >= 0) card.optionRows[to].focus();
+      else intoView(card.optionRows[to]);
+      return true;
+    }
+    /* Brings option row `row` into sight when the card scrolls in the room it has, as Codex's card does on a page too
+       short for it. */
+    function intoView(row) {
+      if (!row || typeof row.scrollIntoView !== 'function') return;
+      const scrolls = (x) => x.scrollHeight > x.clientHeight + 1 && (typeof getComputedStyle !== 'function' || /^(auto|scroll)$/.test(getComputedStyle(x).overflowY));
+      for (let x = row.parentElement || row.parentNode; x; x = x.parentElement || x.parentNode) {
+        if (scrolls(x)) { row.scrollIntoView({ block: 'nearest' }); return; }
+        if (x === card.box) return;
+      }
+    }
+    /* Esc on the card puts it away with what was picked or typed kept, as Codex's card goes on Esc; Answer question in
+       the log opens it again while the turn that asked runs. Not while the answers are on their way. */
+    function putAway() {
+      if (!card) return;
+      const st = stateOf(card.id);
+      if (st.sending) return;
+      clearTimeout(st.timer);
+      st.timer = null;
+      st.dismissed = true;
+      st.reopened = false;
+      remove();
+      paint(lastEntries);
+      if (deps.input && typeof deps.input.focus === 'function') deps.input.focus();
     }
     /* Send, or Next before the last question. */
     function go() {

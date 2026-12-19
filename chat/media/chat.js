@@ -1456,14 +1456,14 @@
     return true;
   }
   /* Whether key `e`, pressed with the focus on `at` out of a waiting question's card, is the card's, as Codex's page
-     registers its card's arrows and Enter as keys of the whole page: Up, Down, Left, Right or Enter alone, not held
-     down nor typed while composing, with the focus in no text field (the message box is one), Down not on a button
-     that opens a menu, and Enter on no control that takes it itself (a button, a link, a row's fold). */
+     registers its card's arrows, Enter and Esc as keys of the whole page: Up, Down, Left, Right, Enter or Esc alone,
+     not held down nor typed while composing, with the focus in no text field (the message box is one), Down not on a
+     button that opens a menu, and Enter on no control that takes it itself (a button, a link, a row's fold). */
   const PAGE_TYPED = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
   const PAGE_OWN_ENTER = 'button, a[href], summary, [role="button"], [role="link"]';
   function pageCardKey(e, at) {
     if (!e || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
-    if (!/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(String(e.key))) return false;
+    if (!/^(Arrow(Up|Down|Left|Right)|Enter|Escape)$/.test(String(e.key))) return false;
     if (!at || typeof at.closest !== 'function') return true;
     if (inTextField(at) || at.closest(PAGE_TYPED)) return false;
     if (e.key === 'ArrowDown' && at.closest('[aria-haspopup="menu"]')) return false;
@@ -3357,6 +3357,9 @@
        its card as keys of the whole page: from no text field nor control, with no request waiting over the message box
        and nothing open over the page (cxCovered). */
     pageKey: (e, card) => P.pageCardKey(e, e.target) && !openPermission() && !dockedAsk() && !cxCovered(card),
+    /* Whether key `e` from out of a request's card is one Codex's page has for the whole page (P.pageCardKey), and
+       whether something is open over the page that card `card` leaves its keys to (cxCovered). */
+    pageCardKey: (e) => P.pageCardKey(e, e.target), covered: (card) => cxCovered(card),
     menuOpen: () => !!menu, lines: () => markLines() }) : null;
   /* Keeps the rail off an open request on a Claude Code or OpenCode page, as a Codex page's timeline does
      (rail-over.js). */
@@ -3367,6 +3370,8 @@
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
+    /* Whether something is open over the page that the model's questions' card `card` leaves its keys to (cxCovered). */
+    covered: (card) => cxCovered(card),
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
@@ -5476,7 +5481,8 @@
       const field = t.closest && t.closest('.q-field');
       return !!field && [...field.querySelectorAll('input')].some((i) => (i.type === 'radio' || i.type === 'checkbox') && i.checked && !(i.otherBox && !i.otherBox.value.trim()));
     };
-    if (AGENT === 'Codex') entry.el.addEventListener('keydown', (e) => cxCardKey(entry, e));
+    /* None while something is open over the page, as Codex's card takes no key then (cxCovered). */
+    if (AGENT === 'Codex') entry.el.addEventListener('keydown', (e) => { if (!cxCovered(entry.el)) cxCardKey(entry, e); });
     /* The order the answers of several are ticked in, where Up and Down start from (cxCurrent). */
     if (AGENT === 'Codex' && entry.form) entry.form.addEventListener('change', (e) => cxNoteTick(entry, e.target));
     if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
@@ -5629,6 +5635,18 @@
     }
     pick(answers[to]);
     if (on >= 0) answers[to].focus();
+    else cxIntoView(entry.el, answers[to]);
+  }
+  /* Brings the answer `t` an arrow picked on card `card` into sight when the card scrolls in the room it has, as
+     Codex's card does on a page too short for it; the focus, where it went along, does that by itself. */
+  function cxIntoView(card, t) {
+    const row = (t && typeof t.closest === 'function' && t.closest('.q-option, .cx-ask-opt')) || t;
+    if (!row || typeof row.scrollIntoView !== 'function') return;
+    const scrolls = (x) => x.scrollHeight > x.clientHeight + 1 && (typeof getComputedStyle !== 'function' || /^(auto|scroll)$/.test(getComputedStyle(x).overflowY));
+    for (let x = row.parentElement; x; x = x.parentElement) {
+      if (scrolls(x)) { row.scrollIntoView({ block: 'nearest' }); return; }
+      if (x === card) return;
+    }
   }
 
   /* Notes answer `t` of a Codex question's card `entry` ticked or unticked, by a click, a key or an arrow alike, as
@@ -14579,12 +14597,13 @@
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
-      const reach = !!ask && !typing && !ownButton && (AGENT === 'Codex' ? ask.el.contains(at) || cxPageEnter(ask, e, at) : at === document.body || at === log || ask.el.contains(at));
+      const reach = !!ask && !typing && !ownButton && (AGENT === 'Codex' ? (ask.el.contains(at) ? !cxCovered(ask.el) : cxPageEnter(ask, e, at)) : at === document.body || at === log || ask.el.contains(at));
       /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
       if (reach && (cxPickFirst(ask, at) || can)) { e.preventDefault(); answerAsk(ask, true); return; }
     }
-    /* On a Codex page a number answers the request only with the focus in its card (P.numberInCard). */
-    if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && !P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el)) return;
+    /* On a Codex page a number answers the request only with the focus in its card (P.numberInCard), and a question
+       none while something is open over the page (cxCovered). */
+    if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
        is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
@@ -15924,6 +15943,8 @@
        Codex's does, not from a field being typed in (codex-chrome.js askTakesFocus). */
     if (coming && CT && typeof CT.focusImplement === 'function' && document.hasFocus()
       && window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) CT.focusImplement();
+    /* Each plan's question starts with its answer picked as Codex's card starts it (codex-timeline.js implementComing). */
+    if (coming && CT && typeof CT.implementComing === 'function') CT.implementComing();
   }
   function answerPlan(yes) {
     const id = implementBox.dataset.plan || '';

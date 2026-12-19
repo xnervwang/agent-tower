@@ -346,6 +346,15 @@ async function plan(t) {
     'the plan\'s tab, "Import refunds", opens beside the conversation as it asks, the conversation staying in front, with no untitled document', beside);
   const focus = await chat.evaluate(() => ({ has: document.hasFocus(), el: document.activeElement ? document.activeElement.id : '' }));
   check(focus.has, 'and the focus stays in the conversation', focus);
+  /* Yes is the answer picked, as Codex's card starts on its one answer: its row lit, not a filled button, and its
+     number's box filled in the page's green (codex-timeline.css .cx-impl-yes.picked). */
+  const yesMark = await chat.evaluate(styleOf, ['.cx-impl-yes', '::before', ['background-color']]);
+  const yesRow = await chat.evaluate(styleOf, ['.cx-impl-yes', null, ['background-color']]);
+  const green = await chat.evaluate(paintOf, 'var(--cx-accent-fill)');
+  const lit = await chat.evaluate(paintOf, 'var(--vscode-list-hoverBackground)');
+  const pickedYes = await chat.evaluate(() => { const y = document.querySelector('.cx-impl-yes'); return !!y && y.classList.contains('picked') && y.getAttribute('aria-pressed') === 'true'; });
+  check(pickedYes && !!yesMark && yesMark['background-color'] === green && !!yesRow && yesRow['background-color'] === lit,
+    'Yes, implement this plan is the answer picked: its row lit as a list\'s row, its number\'s box filled in the page\'s green', { pickedYes, yesMark, yesRow, green, lit });
   /* The message box's bottom row stays in the box at half the editor's width, the send button with it. */
   const fit = await chat.evaluate(() => {
     const box = document.getElementById('composer');
@@ -360,7 +369,7 @@ async function plan(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell Codex what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green; then "2" in a small outlined square and "No, and tell Codex what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
   await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);

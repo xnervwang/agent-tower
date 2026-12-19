@@ -71,7 +71,7 @@ test('pageCardKey: the arrows and Enter alone are the card\'s from the log, the 
   const field = node('input', '', { parent: doc.body, type: 'text' });
   const pick = node('select', '', { parent: doc.body });
   const words = node('div', '', { parent: doc.body, attrs: { contenteditable: 'true' }, isContentEditable: true });
-  for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']) {
+  for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape']) {
     assert.equal(P.pageCardKey(key(k, log), log), true, `${k} on the log`);
     assert.equal(P.pageCardKey(key(k, doc.body), doc.body), true, `${k} on the page`);
     for (const t of [box, field, pick, words]) assert.equal(P.pageCardKey(key(k, t), t), false, `${k} in a ${t.tagName} is typed there`);
@@ -85,7 +85,8 @@ test('pageCardKey: the arrows and Enter alone are the card\'s from the log, the 
   for (const more of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }, { isComposing: true }, { keyCode: 229 }, { defaultPrevented: true }]) {
     assert.equal(P.pageCardKey(key('ArrowDown', log, more), log), false, JSON.stringify(more));
   }
-  for (const k of ['1', 'Escape', 'Tab', ' ', 'Home']) assert.equal(P.pageCardKey(key(k, log), log), false, `${k} is not one of them`);
+  for (const k of ['1', 'Tab', ' ', 'Home']) assert.equal(P.pageCardKey(key(k, log), log), false, `${k} is not one of them`);
+  assert.equal(P.pageCardKey(key('Escape', fold), fold), true, 'Esc on a button is the card\'s, as Codex\'s page leaves only Enter to it');
 });
 
 test('layerShown: a dialog, a menu or a list shown on the page, not one in the card or holding it', () => {
@@ -263,7 +264,7 @@ test('Enter from out of the card answers it from the log, the page or a part tha
 test('chat.js wires the page\'s arrows and Enter to the waiting question on a Codex page only, a waiting request first, and notes every tick', () => {
   assert.match(PAGE, /if \(bgEl\.open\) return;[\s\S]*?if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(AGENT === 'Codex' && \/\^Arrow\/\.test\(e\.key\)\) \{\n\s*const asked = openPermission\(\) \? null : dockedAsk\(\);\n\s*if \(asked && cxPageArrow\(asked, e, \(\) => cxCovered\(asked\.el\)\)\) return;\n\s*\}\n/,
     'under the agent map nothing; a request waiting goes first');
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? ask\.el\.contains\(at\) \|\| cxPageEnter\(ask, e, at\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
     'the other pages\' rule is the one it was');
   assert.match(PAGE, /if \(AGENT === 'Codex' && entry\.form\) entry\.form\.addEventListener\('change', \(e\) => cxNoteTick\(entry, e\.target\)\);/);
   assert.match(PAGE, /const picked = cxCurrent\(entry, answers\);\n\s*const at = on >= 0 \? on : picked >= 0 \? picked : single && !ownChosen \? 0 : -1;/);

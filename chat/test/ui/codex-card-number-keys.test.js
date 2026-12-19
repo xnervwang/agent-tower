@@ -56,7 +56,7 @@ test('numberInCard: a number answers with the focus on the card or in it, out of
 });
 
 test("on a Codex page the keydown that answers with a number gives it up unless the focus is in the request's card; other pages' rule is the one it was", () => {
-  const guard = "if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && !P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el)) return;";
+  const guard = "if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;";
   const at = PAGE.indexOf(guard);
   assert.ok(at > 0, 'the guard is there');
   const block = PAGE.indexOf("    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {\n      const entry = openPermission();", at);
