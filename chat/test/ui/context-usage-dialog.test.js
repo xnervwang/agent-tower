@@ -514,3 +514,18 @@ test("the dialog's look is the theme's", () => {
   assert.match(block('.cu-compact'), /position: absolute;/);
   assert.match(block('.cu-hidden'), /clip: rect\(0 0 0 0\);/, 'the share column\'s name for a screen reader alone');
 });
+
+test('Loading context usage… is marked for the ring a Claude Code page draws before it, as the panel\'s new look writes it; the words that say why there is no breakdown are not', () => {
+  const t = page();
+  t.head = headOf(USED);
+  t.ask = { state: 'loading' };
+  t.usage.open(t.ring);
+  const m = t.box().querySelector('.cu-message');
+  assert.deepEqual([m.textContent, m.getAttribute('data-working')], ['Loading context usage…', '']);
+  t.head = headOf();
+  t.ask = null;
+  t.usage.refresh();
+  const n = t.box().querySelector('.cu-message');
+  assert.deepEqual([n.textContent, n.getAttribute('data-working')], ['Context usage shows after the first reply.', null]);
+  t.usage.close();
+});
