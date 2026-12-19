@@ -7943,6 +7943,16 @@ body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-c
   font-size: 12px;
   color: var(--vscode-foreground);
 }
+/* The error sign before a command's words while its button stays, after a move that failed. */
+.tool-bg-note.focus-bg-note.under-command.keeps-button::before {
+  content: '\ea87';
+  margin-right: 6px;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1;
+  vertical-align: -3px;
+  color: var(--vscode-errorForeground);
+}
 .focus-bg-note:empty {
   display: none;
 }

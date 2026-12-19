@@ -8235,6 +8235,8 @@
     /* Written only when it changes: the row is drawn again with each piece of a command's output. */
     const note = (why && words[why]) || '';
     if (entry.bgNote && entry.bgNote.textContent !== note) entry.bgNote.textContent = note;
+    /* A command's words have the error sign while its button stays, as the panel marks them. */
+    if (entry.bgNote) entry.bgNote.classList.toggle('keeps-button', why === 'failed');
     const gone = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
     if (gone && window.FocusView) window.FocusView.handFocus(document, entry.bgBtn, entry.head);
     entry.bgBtn.hidden = gone;

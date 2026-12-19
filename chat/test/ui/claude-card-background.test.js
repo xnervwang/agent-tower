@@ -97,6 +97,7 @@ test('a click asks for its call from the card and waits; the answer for its call
   assert.deepEqual(look(a), ['', false, true], "another call's answer changes nothing");
   s.hear(answer('toolu_card_a1', 'notFound'));
   assert.deepEqual(look(a), [FV.NOT_MOVED.notFound, true, false], 'not found: the words, and the button goes');
+  assert.equal(a.bgNote.classList.contains('keeps-button'), false, 'and no sign with them');
   s.update(a, { output: 'line 2' });
   assert.deepEqual(look(a), [FV.NOT_MOVED.notFound, true, false], 'the words stay while the call runs');
   s.update(a, { state: 'done' });
@@ -109,6 +110,7 @@ test("after 'failed' the button stays to try again; a call that moved loses it a
   s.click(a);
   s.hear(answer('toolu_card_a2', 'failed'));
   assert.deepEqual(look(a), [FV.NOT_MOVED.failed, false, false]);
+  assert.equal(a.bgNote.classList.contains('keeps-button'), true, 'the words have the sign while the button stays');
   s.click(a);
   assert.deepEqual(look(a), ['', false, true], 'a new try clears the words');
   assert.equal(s.posted.length, 2);
@@ -177,6 +179,7 @@ test("the looks: a command's words at its head's end, underlined while pointed a
   assert.match(rule('.tool-bg-line > .focus-bg-note'), /color: var\(--vscode-errorForeground\);/);
   assert.match(rule('.tool-bg-note.focus-bg-note.under-command'), /color: var\(--vscode-foreground\);/);
   assert.match(PAGE, /const BG_IN_HEAD = \/\^\(Bash\|PowerShell\)\$\/;/);
+  assert.match(rule('.tool-bg-note.focus-bg-note.under-command.keeps-button::before'), /content: '\\ea87';\n\s*margin-right: 6px;\n\s*font-family: codicon;/, "the error sign before a command's words");
 });
 
 test('a row that holds another call afterwards starts afresh', () => {

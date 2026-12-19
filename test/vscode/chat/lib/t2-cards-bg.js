@@ -21,7 +21,8 @@ const NOT_FOUND = 'Couldn’t move this to the background. It may have just fini
 
 /* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it says why with;
    where the button is (on the head, or on a line drawn right after the head), how far its right edge is from the right
-   edge of what holds it, whether it is framed; whether the words are drawn under the card's command. */
+   edge of what holds it, whether it is framed; whether the words are drawn under the card's command, and with a sign
+   before them. */
 function readCall(name = 'Bash') {
   const r = [...document.querySelectorAll('#log .tool:not(.other)')].find((x) => (x.querySelector('.tool-name') || {}).textContent === name);
   if (!r) return null;
@@ -38,7 +39,8 @@ function readCall(name = 'Bash') {
     note: note ? note.textContent.trim() : '', noteShown: !!note && !note.hidden && note.getClientRects().length > 0 && !!note.textContent.trim(),
     onHead: !!b && !!head && head.contains(b), ownLine: !!box && box !== head && box.classList.contains('tool-bg-line') && before === head,
     rightGap: b && box ? Math.round(box.getBoundingClientRect().right - b.getBoundingClientRect().right) : null, framed: !!s && parseFloat(s.borderTopWidth) >= 1,
-    afterCommand: !!note && !!body && body.getClientRects().length > 0 && note.getBoundingClientRect().top >= body.getBoundingClientRect().bottom - 1 };
+    afterCommand: !!note && !!body && body.getClientRects().length > 0 && note.getBoundingClientRect().top >= body.getBoundingClientRect().bottom - 1,
+    sign: !!note && getComputedStyle(note, '::before').content !== 'none' };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -66,16 +68,16 @@ async function run(t) {
     // TG1. The program could not carry it out: the card says so and keeps the button.
     await C.tap(f, '#log .tool .tool-head .tool-bg:not([hidden])');
     const failed = await until(async () => { const c = await f.evaluate(readCall); return c && c.note === FAILED && !c.busy ? c : null; }, 15000, 300);
-    check(!!failed && failed.noteShown && failed.button && failed.afterCommand && failed.state === 'running', `the card says under its command "${FAILED}" and keeps Run in background`, failed || await f.evaluate(readCall));
+    check(!!failed && failed.noteShown && failed.button && failed.afterCommand && failed.sign && failed.state === 'running', `the card says under its command "${FAILED}", with the error sign before it, and keeps Run in background`, failed || await f.evaluate(readCall));
     await shot('cards-bg-01-failed', { features: ['claude-card-background'],
-      expect: `A Bash card "${SLEEP.description}" still running (its dot orange, not green; its command "${SLEEP.command}" shown under it; "Working…" below), "Run in background" at the right end of its head, and under the command one line "${FAILED}". No error card.` });
+      expect: `A Bash card "${SLEEP.description}" still running (its dot orange, not green; its command "${SLEEP.command}" shown under it; "Working…" below), "Run in background" at the right end of its head, and under the command one line "${FAILED}" with a red error sign before it. No error card.` });
 
     // TG2. The call no longer runs in the foreground: the card says so and the button goes.
     await C.tap(f, '#log .tool .tool-head .tool-bg:not([hidden])');
     const gone = await until(async () => { const c = await f.evaluate(readCall); return c && c.note === NOT_FOUND ? c : null; }, 15000, 300);
-    check(!!gone && gone.noteShown && gone.afterCommand && !gone.button, `a second click says "${NOT_FOUND}" under the command, and the button goes`, gone || await f.evaluate(readCall));
+    check(!!gone && gone.noteShown && gone.afterCommand && !gone.sign && !gone.button, `a second click says "${NOT_FOUND}" under the command, with no sign, and the button goes`, gone || await f.evaluate(readCall));
     await shot('cards-bg-02-not-found', { features: ['claude-card-background'],
-      expect: `The same Bash card with no "Run in background" on its head now, and under its command the line "${NOT_FOUND}", whole, not cut off.` });
+      expect: `The same Bash card with no "Run in background" on its head now, and under its command the line "${NOT_FOUND}", whole, not cut off, with no sign before it.` });
 
     // TG3. The command ends, and the words go.
     C.putFiles(folder, { [release]: '' });
