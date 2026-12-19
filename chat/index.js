@@ -1367,6 +1367,7 @@ function start(context, log, gate, channel, core) {
     });
     chats.add(chat);
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
+    for (const wake of [...pageWaiters]) wake(chat);
     /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
     if (offOutside) panel.onDidDispose(() => offOutside());
@@ -1686,6 +1687,20 @@ function start(context, log, gate, channel, core) {
   }
   /* The chat pages here that show conversation `id`. */
   const pagesOf = (id) => [...chats].filter((c) => !c.disposed && c.conversation && c.conversation.id === id);
+  /* A page of conversation `id` once it has said it is ready: one there now, or the first made within `ms`; null when
+     none is. For a word to the page of a conversation just started (codex-cmds.js tellPage). */
+  const pageWaiters = new Set();
+  function readyPageOf(id, ms) {
+    const ready = (c) => c.whenReady(ms).then((ok) => (ok && !c.disposed ? c : null));
+    const now = pagesOf(id)[0];
+    if (now) return ready(now);
+    return new Promise((resolve) => {
+      const done = (c) => { clearTimeout(timer); pageWaiters.delete(wake); resolve(c); };
+      const wake = (c) => { if (c && !c.disposed && c.conversation && c.conversation.id === id) ready(c).then(done); };
+      const timer = setTimeout(() => done(null), ms);
+      pageWaiters.add(wake);
+    });
+  }
   /* The chat page a command of the page's right-click menu acts on. `ctx` is the page's data-vscode-context (chat.js
      menuContext), which names the conversation, with `webview`, the view type VS Code adds of the webview the menu was
      opened in: of the pages here that show the conversation, a tab's or the sidebar's as that names, and then the one
@@ -3058,6 +3073,9 @@ function start(context, log, gate, channel, core) {
   /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
   let codexFoundNow = null;
   const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text, extra) => deliverHere(id, text, extra), toFrontChat,
+    /* A word to the page of a conversation just started, once it is ready: the pictures its first message could not
+       take (startInSidebar). */
+    tellPage: (id, msg) => readyPageOf(id, 15000).then((c) => { if (c) c.post(msg); return !!c; }),
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
     engineOf: engineOfId, codexFound: () => codexFoundNow, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });

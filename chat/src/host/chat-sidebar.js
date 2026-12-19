@@ -48,7 +48,8 @@
  *
  * On every agent's home page the message takes pictures, as a conversation's page does (media/home-attach.js): pasted
  * into the box, image files dropped from the system, picked with "+" (Codex's Files and folders, the images of what it
- * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick), and drawn
+ * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick), dragged
+ * from VS Code's Explorer (homeDropFiles, taken as files picked there), and drawn
  * with Sketch (media/sketch.js), whose row is in Codex's "+", "@" and "/" and in the other "+", and whose editor's
  * files the page loads from the extension the first time it opens (sketchParts(), `chatUri`). They go with the
  * message that starts the conversation (deps.start `images`), as many and as large as a conversation's page sends.
@@ -935,6 +936,13 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         Promise.resolve().then(() => start({ text, ...codex, ...(images.length ? { images } : {}) })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
       } else if (m.type === 'homePick') pickFiles(w);
       else if (m.type === 'homeAttachPick') pickImages(w);
+      /* Files dragged from VS Code's Explorer or an editor tab, as the page read their paths (media/home-attach.js
+         dropPaths): taken as files picked, Codex's home page's as its Files and folders takes them, another's as its
+         Attach file does. */
+      else if (m.type === 'homeDropFiles') {
+        const chosen = [...new Set((Array.isArray(m.paths) ? m.paths : []).filter((x) => typeof x === 'string' && x && x.length <= 1024 && !/[\0\r\n]/.test(x) && path.isAbsolute(x)))].slice(0, MAX_PICKED);
+        if (chosen.length) (homeInfo ? takeFiles : takeImages)(w, chosen).catch((e) => log(`the home page's dropped files: ${(e && e.message) || e}`));
+      }
       else if (ASKS.includes(m.type) && homeInfo && typeof ask === 'function') {
         /* Init takes what the page picked, as a message does; the Share feedback report only its own fields. */
         const asked = m.type === 'homeInit' ? { type: 'homeInit', ...picked(m) }
@@ -1005,7 +1013,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     try {
       uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: true, canSelectMany: true, openLabel: 'Add', ...(folders[0] ? { defaultUri: folders[0].uri } : {}) });
     } catch (e) { log(`the home page's files and folders: ${(e && e.message) || e}`); return; }
-    const chosen = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED);
+    await takeFiles(w, (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED));
+  }
+  /* The absolute paths `chosen` on Codex's home page: the images as pictures, the rest as the files it names. */
+  async function takeFiles(w, chosen) {
     const { images, others } = await picturesOf(chosen, { others: true });
     const items = others.map((p) => ({ path: p, name: path.basename(p) || p }));
     if ((items.length || images.length) && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items, ...(images.length ? { images } : {}) })).catch(() => {});
@@ -1021,7 +1032,11 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
     } catch (e) { log(`the home page's Attach file: ${(e && e.message) || e}`); return; }
     const chosen = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED);
-    if (!chosen.length) return;
+    if (chosen.length) await takeImages(w, chosen);
+  }
+  /* The absolute paths `chosen` on a home page other than Codex's: the images read, those too large by their size alone,
+     and the names of the empty files and the others, which the page says it left out. */
+  async function takeImages(w, chosen) {
     const { images, empty, others } = await picturesOf(chosen);
     if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(empty.length || others.length ? { refused: { empty, unsupported: others } } : {}) })).catch(() => {});
   }

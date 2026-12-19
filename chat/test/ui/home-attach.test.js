@@ -248,3 +248,39 @@ test('the host takes at most 8 pictures of a type a chat page attaches, of no mo
   assert.equal(HA.fromPage(Array.from({ length: 12 }, () => ok)).length, 8);
   assert.deepEqual(HA.fromPage('x'), []);
 });
+
+test('files dragged from VS Code\'s Explorer go to the host as files picked, their paths read as a conversation\'s page reads them', () => {
+  const p = page();
+  const uris = 'file:///w/shot.png\r\nfile:///w/notes%20one.txt';
+  const over = p.doc.event('dragover', { dataTransfer: { types: ['application/vnd.code.uri-list'] } });
+  p.doc.body.dispatchEvent(over);
+  assert.equal(over.defaultPrevented, true, 'a drag of VS Code\'s files is let in');
+  const ev = p.doc.event('drop', { dataTransfer: { types: ['application/vnd.code.uri-list'], files: [], getData: (t) => (t === 'application/vnd.code.uri-list' ? uris : '') } });
+  p.doc.body.dispatchEvent(ev);
+  assert.equal(ev.defaultPrevented, true);
+  assert.deepEqual(p.sent.pop(), { type: 'homeDropFiles', paths: ['/w/shot.png', '/w/notes one.txt'] });
+  assert.deepEqual(p.cards(), [], 'the host reads them, the page adds nothing itself');
+  assert.equal(p.doc.activeElement, p.box);
+  const none = p.doc.event('drop', { dataTransfer: { types: ['application/vnd.code.uri-list'], files: [], getData: () => 'https://example.com/x.png' } });
+  p.doc.body.dispatchEvent(none);
+  assert.equal(none.defaultPrevented, false, 'no file among them: the drop is left alone');
+});
+
+test('the home page reads a drag the way media/chat.js does, for every form VS Code gives', () => {
+  const P = require('../../media/chat.js');
+  const URI = 'application/vnd.code.uri-list';
+  const cases = [
+    { [URI]: 'file:///w/a.png\nfile:///w/a.png\nfile:///c%3A/Work/b.txt' },
+    { [URI]: 'vscode-remote://ssh-remote%2Bbox/home/me/c.png?x#y' },
+    { resourceurls: JSON.stringify(['file:///w/d.png', 'untitled:Untitled-1']) },
+    { codeeditors: JSON.stringify([{ resource: { external: 'file:///w/e.md' } }, { resource: { scheme: 'vscode-remote', path: '/C:/r/f.png' } }]) },
+    { resourceurls: 'not json' },
+  ];
+  for (const c of cases) {
+    const get = (t) => c[t] || '';
+    assert.deepEqual(HA.dropPaths(get), P.dropPaths(get), JSON.stringify(c));
+  }
+  for (const types of [['Files'], ['text/uri-list', URI], ['ResourceURLs', 'CodeFiles'], ['codeeditors'], []]) {
+    assert.deepEqual(HA.dragKinds(types), P.dragKinds(types), JSON.stringify(types));
+  }
+});

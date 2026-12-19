@@ -123,7 +123,7 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 #### Pictures and sketches under Chats
 
-You can send up to 8 PNG, JPG, GIF or WebP pictures with your first message, up to 5 MB each, as on a chat page. Paste a picture into the message box under **Chats**, drop image files from your computer anywhere on the view, or use **+**. When **Chats** is for an agent other than Codex, use **+** at the bottom left of the box and choose **Attach file** ("From your computer") to open VS Code's file dialog or **Sketch** ("Draw a sketch") to start a drawing.
+You can send up to 8 PNG, JPG, GIF or WebP pictures with your first message, up to 5 MB each, as on a chat page. Paste a picture into the message box under **Chats**, drop image files from your computer or VS Code's Explorer anywhere on the view, or use **+**. When **Chats** is for an agent other than Codex, use **+** at the bottom left of the box and choose **Attach file** ("From your computer") to open VS Code's file dialog or **Sketch** ("Draw a sketch") to start a drawing.
 
 On Codex's **Chats**, choose **Files and folders** from **+** to add images as pictures and other files as files, as on a Codex chat page. To draw, choose **Sketch** below **Plan mode** in the **Add** group of **+**, or type `@` or `/` and choose **Sketch** (in the `/` menu, `draw` and `drawing` also find it). Setting a goal hides **Sketch**, as on a Codex chat page.
 

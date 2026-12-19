@@ -15,19 +15,21 @@
  *
  * On each: "+" lists Sketch with its mark (on the home page after Attach file, on a Codex page in Add after Plan mode,
  * as on Codex's own blank page), picked it opens the editor over the narrow sidebar, a line drawn and Attach sketch put
- * the picture in a card over the box; on the home page a picture pasted into the box goes in a card after it, and the
- * sketch's card opens the editor again. Sent, the conversation's first message holds the pictures: on the home page its
- * two picture cards, and the fake backend's reply names each picture it was sent (chat/test/vscode/fake-backend.js
- * received), as the host hands the message on with no picture data for the cards; on Claude Code's page the sent
- * message's card, of the size the card had; and on Codex's the stand-in app-server receives the sketch as the turn's
- * image input (test/fake-codex/sketch-input.js). Pictures of "+" open on each, of the
- * home page's cards, and of each page with its message sent go to the run's shots, beside those of Codex's own side bar
- * (lib/side-plus-official.js runSketch, step side-sketch-official). The settings go back as they were, and the secondary
- * side bar is left shown or closed as it was found.
+ * the picture in a card over the box; on the home page a picture pasted into the box goes in a card after it, an image
+ * and a text file dragged from VS Code's Explorer put the image in a third card and name the text file in the banner
+ * over the box, and the sketch's card opens the editor again. Sent, the conversation's first message holds the
+ * pictures: on the home page its three picture cards, and the fake backend's reply names each picture it was sent
+ * (chat/test/vscode/fake-backend.js received), as the host hands the message on with no picture data for the cards; on
+ * Claude Code's page the sent message's card, of the size the card had; and on Codex's the stand-in app-server receives
+ * the sketch as the turn's image input (test/fake-codex/sketch-input.js). Pictures of "+" open on each, of the home
+ * page's cards, and of each page with its message sent go to the run's shots, beside those of Codex's own side bar
+ * (lib/side-plus-official.js runSketch, step side-sketch-official). The settings go back as they were, and the
+ * secondary side bar is left shown or closed as it was found.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const CTR = require('./cx-timeline-rows');
 const { helpers } = require('./window');
 const { sideLeftAsFound } = require('./editor-room');
@@ -247,25 +249,44 @@ async function run(t) {
           say('a picture pasted into the box goes in a card after the sketch\'s, named as a conversation\'s page names it'), two);
         await shot('side-sketch-02-opencode', { features: ['side-sketch'], part: SIDE, settle: 300,
           expect: 'The secondary side bar Agent Tower Chat showing its home page with OpenCode for new conversations: over the message box two small picture cards in a row, the first a dark picture with a short white slanted line, named Sketch.png, the second a small picture named Image 2, each with × at its right end; a "+" at the box\'s bottom left and the send button at its bottom right.' });
+        /* An image and a text file dragged from VS Code's Explorer, as its drop carries them (a list of their URIs): the
+           image goes in a card after the others, read by the host as Attach file reads one, and the text file is named
+           in the banner over the box, in a conversation's page's words. */
+        const dropPng = path.join(folder, 'side-sketch-drop.png');
+        const dropTxt = path.join(folder, 'side-sketch-drop.txt');
+        fs.writeFileSync(dropPng, png(20, 10));
+        fs.writeFileSync(dropTxt, 'side sketch drop\n');
+        await f.evaluate((uris) => {
+          const dt = new DataTransfer();
+          dt.setData('application/vnd.code.uri-list', uris.join('\r\n'));
+          document.body.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+          document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }, [pathToFileURL(dropPng).href, pathToFileURL(dropTxt).href]);
+        const three = await until(async () => { const c = await f.evaluate(readCards); return c.length === 3 && c[2].size[0] > 0 ? c : null; }, 15000) || await f.evaluate(readCards).catch(() => []);
+        const banner = await f.evaluate(() => { const n = document.getElementById('homeNote'); return n && !n.hidden ? n.textContent : ''; }).catch(() => '');
+        check(three.length === 3 && three[2].name === 'side-sketch-drop.png' && three[2].size[0] === 20 && three[2].size[1] === 10,
+          say('an image dragged from VS Code\'s Explorer goes in a card after the others'), three);
+        check(/Couldn’t attach side-sketch-drop\.txt\. Only PNG, JPG, GIF, and WebP files work\./.test(banner),
+          say('and a text file dragged with it is named in the banner over the box, in a conversation\'s page\'s words'), banner);
         /* The sketch's card opens the editor again; × closes it unchanged. */
         await f.locator('#homeImages .att-chip[data-sketch]').first().click({ timeout: 8000 }).catch(() => {});
         const again = await until(async () => { const s = await f.evaluate(readSketch); return s.open && s.inked > 0 ? s : null; }, 20000) || await f.evaluate(readSketch).catch(() => ({}));
         check(again.open && again.inked > 0, say('the sketch\'s card opens the editor again with its line'), again);
         await f.click('.sketch-close', { timeout: 5000 }).catch(() => {});
         await until(async () => (!(await f.evaluate(readSketch)).open ? true : null), 10000);
-        /* Sent: an OpenCode conversation starts in the sidebar, its first message holding both pictures. */
+        /* Sent: an OpenCode conversation starts in the sidebar, its first message holding the three pictures. */
         await f.click('#homeInput', { timeout: 8000 }).catch(() => {});
         await page.keyboard.type(WORDS);
         await page.keyboard.press('Enter');
         const held = await until(async () => { const s = await sidebarNow(); return s && s.current ? s.current : null; }, 30000, 200);
         const conv = held ? await until(() => sidePage({ id: held }), 30000, 300) : null;
-        const named = /Sketch\.png \(image\/png\) is .*image\.png \(image\/png\) is a blue image\./;
-        const sent = conv ? await until(async () => { const r = await conv.evaluate(readFirst).catch(() => null); return r && r.cards === 2 && named.test(r.text) ? r : null; }, 30000, 300)
+        const named = /Sketch\.png \(image\/png\) is .*image\.png \(image\/png\) is a blue image\. side-sketch-drop\.png \(image\/png\) is a blue image\./;
+        const sent = conv ? await until(async () => { const r = await conv.evaluate(readFirst).catch(() => null); return r && r.cards === 3 && named.test(r.text) ? r : null; }, 30000, 300)
           || await conv.evaluate(readFirst).catch(() => null) : null;
-        check(!!sent && sent.cards === 2 && named.test(sent.text) && !!card,
-          say('sent, an OpenCode conversation starts in the sidebar and its first message holds the sketch and the pasted picture, which the agent gets in that order'), { held, sent: sent && { cards: sent.cards, text: sent.text.slice(0, 400) }, card: card && card.size });
+        check(!!sent && sent.cards === 3 && named.test(sent.text) && !!card,
+          say('sent, an OpenCode conversation starts in the sidebar and its first message holds the sketch, the pasted picture and the dragged one, which the agent gets in that order'), { held, sent: sent && { cards: sent.cards, text: sent.text.slice(0, 500) }, card: card && card.size });
         await shot('side-sketch-03-opencode', { features: ['side-sketch'], part: SIDE, settle: 300,
-          expect: 'The secondary side bar Agent Tower Chat showing an OpenCode conversation whose first message, "Reply with the single word OK.", has two picture cards: the sketch, a dark picture with a short white slanted line, and a small pasted picture.' });
+          expect: 'The secondary side bar Agent Tower Chat showing an OpenCode conversation whose first message, "Reply with the single word OK.", has three picture cards: the sketch, the pasted picture and the one dragged from the Explorer.' });
       }
       await closeSide();
     }

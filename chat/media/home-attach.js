@@ -9,6 +9,11 @@
  * page, a picture goes in by a paste into the box, a drop of image files from the system anywhere on the page, the "+"
  * menu, and Sketch:
  *
+ *   a drop            image files from the system go in as pasted ones do; files VS Code drags from its Explorer or an
+ *                     editor tab, read as a conversation's page reads them (dropPaths, dragKinds: media/chat.js), go to
+ *                     the host as files picked (homeDropFiles), which reads their images as Attach file does and names
+ *                     the rest as left out, or on Codex's home page sorts them as its Files and folders does
+ *
  *   the "+" menu      on Codex's home page its own (media/codex-home.js), whose Files and folders gives the images
  *                     picked as pictures (the host's homePicked `images`) and whose Add group has Sketch's row; on the
  *                     others a "+" at the box's bottom left, as a Claude Code or OpenCode page has it, whose rows are
@@ -50,6 +55,51 @@
     unread: (name) => `${name || 'That file'} could not be read as an image.`,
     remove: 'Remove attachment', dismiss: 'Dismiss error', add: 'Add',
   });
+
+  /* The types VS Code gives a drag of files from its Explorer or of editor tabs, and how a conversation's page reads them
+     (media/chat.js dragKinds, uriPath, dropPaths, whose words these follow): whether a drag carries files from the
+     system (`files`) and files VS Code drags (`resources`), and the paths such a drop carries, once each. */
+  const URI_LIST = 'application/vnd.code.uri-list';
+  const RESOURCE_URLS = 'resourceurls';
+  const CODE_EDITORS = 'codeeditors';
+  function dragKinds(types) {
+    const list = types ? [...types].map((t) => String(t)) : [];
+    const lower = list.map((t) => t.toLowerCase());
+    return { files: list.includes('Files'), resources: [URI_LIST, RESOURCE_URLS, CODE_EDITORS].some((t) => lower.includes(t)) };
+  }
+  const drivePath = (p) => (/^\/[A-Za-z]:\//.test(p) ? p.charAt(1).toLowerCase() + p.slice(2) : p);
+  function uriPath(uri) {
+    const u = String(uri || '').trim().replace(/[?#][\s\S]*$/, '');
+    let p;
+    if (u.startsWith('file://')) {
+      p = u.slice('file://'.length);
+      if (p && !p.startsWith('/')) p = `//${p}`;
+    } else if (u.startsWith('vscode-remote://')) {
+      const i = u.indexOf('/', 'vscode-remote://'.length);
+      if (i < 0) return null;
+      p = u.slice(i);
+    } else return null;
+    try { p = decodeURIComponent(p); } catch (_) { return null; }
+    return p ? drivePath(p) : null;
+  }
+  function dropPaths(get) {
+    const read = (t) => { try { return String(get(t) || ''); } catch (_) { return ''; } };
+    const json = (t) => { try { const v = JSON.parse(read(t)); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+    const list = read(URI_LIST);
+    const items = list ? list.split(/\r?\n/) : [...json(RESOURCE_URLS), ...json(CODE_EDITORS)];
+    const out = [];
+    for (const it of items) {
+      let p = null;
+      if (typeof it === 'string') p = uriPath(it);
+      else if (it && typeof it === 'object' && it.resource && typeof it.resource === 'object') {
+        const r = it.resource;
+        if (typeof r.external === 'string' && r.external) p = uriPath(r.external);
+        else if (r.scheme === 'vscode-remote' && typeof r.path === 'string' && r.path) p = drivePath(r.path);
+      }
+      if (p && !out.includes(p)) out.push(p);
+    }
+    return out;
+  }
 
   /* A picture's name on its card, as on a conversation's page: a pasted one (image.png) is Image, or Image N where the
      message has more than one; another its file's name. */
@@ -333,10 +383,21 @@
       if (!withWords) e.preventDefault();
       addFiles(withWords ? files.filter((f) => C.attachKind(f.type, f.name) === 'image') : files);
     });
-    const dragsFiles = (dt) => !!dt && [...(dt.types || [])].map(String).includes('Files');
-    doc.addEventListener('dragover', (e) => { if (dragsFiles(e.dataTransfer)) e.preventDefault(); });
+    doc.addEventListener('dragover', (e) => { const k = dragKinds(e.dataTransfer && e.dataTransfer.types); if (k.files || k.resources) e.preventDefault(); });
     doc.addEventListener('drop', (e) => {
-      const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      /* VS Code's own files, from its Explorer or an editor tab: their paths go to the host, as files picked. */
+      if (dragKinds(dt.types).resources) {
+        const paths = dropPaths((t) => dt.getData(t));
+        if (paths.length) {
+          e.preventDefault();
+          api.postMessage({ type: 'homeDropFiles', paths });
+          box.focus();
+          return;
+        }
+      }
+      const files = [...(dt.files || [])];
       if (!files.length) return;
       e.preventDefault();
       addFiles(files);
@@ -369,5 +430,5 @@
     };
   }
 
-  return { MAX_IMAGES, MAX_IMAGE_BYTES, IMAGE_TYPES, WORDS, label, plusRows, forMessage, fromPage, create };
+  return { MAX_IMAGES, MAX_IMAGE_BYTES, IMAGE_TYPES, WORDS, label, plusRows, forMessage, fromPage, dragKinds, dropPaths, create };
 }));

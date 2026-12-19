@@ -247,6 +247,7 @@ function enterBehavior(config) {
  *   newEngine()             optional: the agent New Conversation starts ('codex', 'claude', 'opencode')
  *   codexEngine()           optional: Codex's engine, or null while it has not started
  *   conversationOf(id)      optional: the conversation `id` open in this window, or null
+ *   tellPage(id, msg)       optional: posts `msg` to the page of conversation `id` once it is ready
  *   newModel()              optional: the model the setting names for new conversations ('codex/…' or '')
  *   findFiles(query)        optional: Promise of the window's files for an @ ([{ path, rel, name, folder? }])
  *   ideContext              optional: the IDE context switch every chat page shares, { on(), set(on), text(cwd) }
@@ -314,8 +315,10 @@ function createCodexCmds(deps) {
    * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
    * message; `files`, absolute paths that go with it, and `images`, the pictures the page attached ({ mediaType, data,
-   * name }, at most MAX_IMAGES with the images of `files`), either of which sends it with no text, the pictures left
-   * out where the conversation takes none (its attachments()). `source`, as Codex names what started a
+   * name }, at most MAX_IMAGES with the images of `files`), either of which sends it with no text. Where the
+   * conversation takes no images (its attachments()), the pictures do not go with the message: they go to its page as
+   * images picked with Attach file (deps.tellPage, 'attachPicked'), which says it in its own words, as it says it of any
+   * picture it cannot take. `source`, as Codex names what started a
    * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger. From the page of
    * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there,
    * `extra`, what goes with the message as that page made it (images, files, mentions, the IDE's state), in place of
@@ -343,7 +346,12 @@ function createCodexCmds(deps) {
     /* With Goal the words are the conversation's goal, which Codex then works toward: as Codex's page starts a
        conversation with a goal, its first message is "/goal <the goal>", and the goal is set after it. */
     const asGoal = goal === true && !!words.trim();
-    if (pics.length && !takesImages(id)) { log(`codex commands: ${id} takes no images, so the ${pics.length} picture(s) of its first message were left out`); pics = []; }
+    if (pics.length && !takesImages(id)) {
+      log(`codex commands: ${id} takes no images, so the ${pics.length} picture(s) of its first message go to its page instead`);
+      const back = pics.map((i) => ({ name: String(i.name || 'image'), dataUrl: `data:${i.mediaType};base64,${i.data}` }));
+      if (typeof deps.tellPage === 'function') Promise.resolve().then(() => deps.tellPage(id, { type: 'attachPicked', images: back })).catch((e) => log(`codex commands: telling the page of ${id}: ${(e && e.message) || e}`));
+      pics = [];
+    }
     if (!words.trim() && !paths.length && !made && !pics.length) return id;
     const extra = made || { ...(attachmentsOf(paths) || {}) };
     if (pics.length) extra.images = [...(extra.images || []), ...pics.map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(i.name || 'image') }))].slice(0, MAX_IMAGES);

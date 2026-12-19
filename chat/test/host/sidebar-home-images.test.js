@@ -89,6 +89,27 @@ test('Attach file reads the images picked in VS Code\'s dialog and names the res
   cx.s.dispose();
 });
 
+test('files dragged from VS Code\'s Explorer are taken as files picked: Attach file\'s way on another agent\'s home page, Files and folders\' on Codex\'s', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-drop-'));
+  const png = path.join(dir, 'drop.png'), md = path.join(dir, 'notes.md');
+  fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  fs.writeFileSync(md, '# notes\n');
+  const h = make();
+  await settle();
+  h.say({ type: 'homeDropFiles', paths: [png, md, 'relative.png', 7, png] });
+  await settle();
+  assert.deepEqual(h.posts.find((m) => m.type === 'homeAttachPicked'), { type: 'homeAttachPicked', images: [{ name: 'drop.png', dataUrl: 'data:image/png;base64,iVBORw==' }], refused: { empty: [], unsupported: ['notes.md'] } },
+    'the image read, the other file named as left out; a path that is not absolute dropped, one given twice taken once');
+  assert.equal(h.dialogs.length, 0, 'no dialog opens');
+  h.s.dispose();
+  const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' } });
+  await settle();
+  cx.say({ type: 'homeDropFiles', paths: [png, md] });
+  await settle();
+  assert.deepEqual(cx.posts.find((m) => m.type === 'homePicked'), { type: 'homePicked', items: [{ path: md, name: 'notes.md' }], images: [{ name: 'drop.png', dataUrl: 'data:image/png;base64,iVBORw==' }] });
+  cx.s.dispose();
+});
+
 test('with the chat pages\' folder the home page loads the Sketch editor\'s files from it, as a conversation\'s page does, and its policy lets them in', async () => {
   const chatUri = { fsPath: CHAT, scheme: 'file' };
   const h = make({ chatUri });
@@ -114,7 +135,7 @@ test('with the chat pages\' folder the home page loads the Sketch editor\'s file
 
 /* codex-cmds' startInSidebar() with what the home page sends; `conv` the conversation it opens. */
 function cmdsWith(conv = null) {
-  const made = [], delivered = [];
+  const made = [], delivered = [], told = [];
   const open = new Set();
   const opened = new Emitter();
   const vscode = {
@@ -129,9 +150,9 @@ function cmdsWith(conv = null) {
     manager: { has: (id) => open.has(id), onDidChange: opened.event },
     deliver: (...a) => delivered.push(a), toFrontChat: async () => true, refsOfFiles: () => ({ refs: [], note: '' }),
     isChatTab: () => false, sessionOfUri: () => '', engineOf: () => 'opencode', codexFound: () => true,
-    newEngine: () => 'opencode', codexEngine: () => null, conversationOf: () => conv,
+    newEngine: () => 'opencode', codexEngine: () => null, conversationOf: () => conv, tellPage: async (id, msg) => { told.push([id, msg]); return true; },
   });
-  return { c, made, delivered, openNow: (id) => { open.add(id); opened.fire(); } };
+  return { c, made, delivered, told, openNow: (id) => { open.add(id); opened.fire(); } };
 }
 
 test('the conversation the home page starts is sent its pictures with the first message, a message of pictures alone too; none to one that takes none', async () => {
@@ -154,6 +175,22 @@ test('the conversation the home page starts is sent its pictures with the first 
   await settle();
   blind.openNow('c-1');
   await run3;
-  assert.deepEqual(blind.delivered, [['c-1', 'Hi']], 'left out where the conversation takes no images');
+  await settle();
+  assert.deepEqual(blind.delivered, [['c-1', 'Hi']], 'the message goes without them where the conversation takes no images');
+  assert.deepEqual(blind.told, [['c-1', { type: 'attachPicked', images: [{ name: 'Sketch.png', dataUrl: `data:image/png;base64,${PIC.data}` }] }]],
+    'and they go to its page as images picked, which says why in its own words');
   blind.c.dispose();
+});
+
+test('the page of a conversation that takes no images says so of the pictures handed back, as of any it cannot take', () => {
+  const read = (...p) => fs.readFileSync(path.join(CHAT, ...p), 'utf8');
+  const page = read('media', 'chat.js');
+  assert.match(page, /\} else if \(m\.type === 'attachPicked'\) \{\n {6}addPicked\(m\);/);
+  assert.match(page, /for \(const img of Array\.isArray\(m\.images\) \? m\.images : \[\]\) addPickedImage\(img, refused\.more\);/);
+  assert.match(page, /if \(!caps\.images\) \{ say\('This agent does not accept images\.'\); return; \}/);
+  assert.match(page, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/, 'in the banner over the box, or a Codex page\'s notice');
+  /* The window hands them to the page once it is ready, a page made for the conversation after it opened too. */
+  const index = read('index.js');
+  assert.match(index, /tellPage: \(id, msg\) => readyPageOf\(id, 15000\)\.then\(\(c\) => \{ if \(c\) c\.post\(msg\); return !!c; \}\),/);
+  assert.match(index, /chats\.add\(chat\);\n {4}const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);\n {4}for \(const wake of \[\.\.\.pageWaiters\]\) wake\(chat\);/);
 });
