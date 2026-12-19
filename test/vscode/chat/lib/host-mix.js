@@ -15,10 +15,11 @@
  * window is only reloaded. Every chat tab then has its page with its history, and the page loads the installed
  * package's own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
  * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the
- * conversations' work while the new build is claimed (run/<host>/build.json, src/agent-host/handoff.js), and the idle
- * Claude Code, Codex and OpenCode conversations each answer a message through the older host. Putting the released
- * package back the same way leaves every page whole. Installing the package under test once more, at the same version,
- * makes each page load its files at addresses that differ from the first install's and carry the new install's stamp.
+ * conversations' work while a window has claimed the host for the new build (run/<host>/build.json,
+ * src/agent-host/handoff.js), and the idle Claude Code, Codex and OpenCode conversations each answer a message through
+ * the older host. Putting the released package back the same way leaves every page whole. Installing the package under
+ * test once more, at the same version, makes each page load its files at addresses that differ from the first install's
+ * and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (a
  * release whose host goes on with the work while a later build is claimed), downloaded into the run's folder.
@@ -92,7 +93,7 @@ async function run(t) {
   const { buildOrder } = require(path.join(ROOT, 'src', 'build-order.js'));
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
-  /* No host of an earlier step on this home, nor a claim of its build (run/<host>/build.json). */
+  /* No host of an earlier step on this home, nor a window's claim of the host for its build (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
@@ -106,7 +107,7 @@ async function run(t) {
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, 'hm', { vsix: older });
   /* The folder of the Agent Tower that VS Code has installed now, as its extensions.json names it. When the released
      package is of another version than the package under test, both folders are there until VS Code clears the one it
-     lists in .obsolete; without extensions.json, the newest folder not listed in .obsolete. */
+     lists in .obsolete; without extensions.json, the most recently changed folder not listed in .obsolete. */
   const installed = () => {
     try {
       const list = JSON.parse(fs.readFileSync(path.join(exts, 'extensions.json'), 'utf8'));

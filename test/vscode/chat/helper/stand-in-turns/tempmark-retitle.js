@@ -6,7 +6,7 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:tempmark-retitle] <title>`, for the window
    step of a temporary conversation's hourglass (lib/temp-mark.js): the conversation renames itself as a Claude Code
    conversation does, by running the work plan plugin's retitle.py from its Bash tool with the title on standard input
-   and the conversation's id in CLAUDE_CODE_SESSION_ID. The window that has it open sees the call, takes the rename
+   and the conversation's id in CLAUDE_CODE_SESSION_ID. The window that has it open sees the Bash call, takes the rename
    request retitle.py writes and renames the conversation; the turn ends with what retitle.py printed. */
 const os = require('os');
 const path = require('path');

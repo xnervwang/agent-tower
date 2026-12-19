@@ -133,8 +133,8 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  /* Takes the picture of an opened page, named by its agent and theme: each agent's in Dark Modern, and the Claude Code
-     page's in the other two themes. */
+  /* Takes the picture of a page with its messages opened, named by its agent and theme: each agent's in Dark Modern,
+     and the Claude Code page's in the other two themes. */
   const picture = (engine, tag, opts) => {
     if (tag === 'light') return shot('notice-fold-claude-light', opts);
     if (tag === 'high-contrast') return shot('notice-fold-claude-high-contrast', opts);

@@ -132,7 +132,7 @@ async function run(t) {
     /* With Codex for new conversations, as with Claude Code, the empty chat sidebar makes a page of its own for a new
        conversation (chat/index.js sidebarStandby), and New Conversation in Sidebar shows its own conversation's page in
        place of that one; OpenCode's empty sidebar shows the home page, which has no message box. With Codex the step
-       waits for the new-conversation page first, so that it is replaced on every run, and then takes the sidebar's
+       waits for the empty sidebar's own page first, so that it is replaced on every run, and then takes the sidebar's
        page by the conversation the sidebar holds: a page found by its agent and place alone can be the one being
        replaced, whose frame VS Code removes once the next page has loaded, and a click into it would then reach
        nothing. */

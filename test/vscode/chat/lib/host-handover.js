@@ -14,14 +14,14 @@
  * host-handover: the package under test is installed over it with --force, in the same extensions and user data
  * folders, and the window is only reloaded, as an update from the marketplace does. The OpenCode permission is answered
  * first, while one Claude Code conversation's command runs and another's permission waits: a host may hand over then,
- * leaving those two programs running for the next host, which takes them on. Then the command ends and the Claude Code
- * permission is answered, on whichever host has them: each turn ends with its reply, the command's page shows the whole
- * turn, and the host runs the new build. No host stops a program it took on because of something that program wrote to
- * its own transcript.
+ * leaving those two conversations' programs running for the next host, which takes them on. Then the command ends and
+ * the Claude Code permission is answered, on whichever host has them: each turn ends with its reply, the command's page
+ * shows the whole turn, and the host runs the new build. No host stops a program it took on because of something that
+ * program wrote to its own transcript.
  *
  * host-handover-mix: the same work, the package under test installed, then the released package put back and the
  * package under test installed once more, each with the window reloaded only, while the command still runs and both
- * permissions still wait; then the command is released and both permissions are answered at once.
+ * permissions still wait; then the held command is released and both permissions are answered at once.
  *
  * The stand-in claude writes each conversation's transcript, as Claude Code does, from which a host that did not run a
  * conversation's program shows its history.
@@ -51,7 +51,7 @@ const WATCH_MS = 20000;
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
    holds the hand-over each time that changes, each request to hand over, and what each Claude Code conversation has
    going as the host hands over. The code is otherwise the release's own. Used only with AGENT_TOWER_HANDOVER_TRACE=1,
-   and needs python3 (it rewrites the zip). */
+   and needs python3 (it rewrites the release's .vsix). */
 const TRACE_PY = String.raw`
 import sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
@@ -124,7 +124,8 @@ async function round(t, n, mix) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step or round on this home, nor a claim of its build (run/<host>/build.json). */
+  /* No host of an earlier step or round on this home, nor a window's claim of the host for its build
+     (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }

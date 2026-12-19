@@ -6,12 +6,12 @@
 /*
  * When a window sends a message to a conversation in the conversation host (src/agent-host/remote.js send()), the
  * window keeps the message until a host confirms it has it (`received`). While the message is on its way, unsent()
- * returns it with its operation id; if the conversation's tab closes, the message is kept for the next page
- * (options.keepUnsent) and is still sent. Reaching the conversation and getting the host's `received` each have a time
- * limit; when either runs out, the message is sent once more under the same id, and when one runs out again it comes
- * back as not sent (code 'unsent'). With a host that does not list `received` among its capabilities (an older build),
- * the window just waits for the answer. The host here is a stand-in client (remote.js makeClient); ids and words are
- * made up.
+ * returns it with its operation id; if the conversation's tab closes, the message is kept for the conversation's next
+ * page (options.keepUnsent) and is still sent. Reaching the conversation and getting the host's `received` each have a
+ * time limit; when either runs out, the message is sent once more under the same id, and when one runs out again it
+ * comes back as not sent (code 'unsent'). With a host that does not list `received` among its capabilities (an older
+ * build), the window just waits for the answer. The host here is a stand-in client (remote.js makeClient); ids and
+ * words are made up.
  */
 const path = require('path');
 

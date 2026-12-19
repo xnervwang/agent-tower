@@ -10,8 +10,8 @@
  * system uses (keysOf), and the box is read back:
  *   Select All          every word of the box selected
  *   caret and deletion  a word back and forward, the line's start and end, the box's start and end, a word deleted
- *                       back, and on a Mac the line deleted back to its start; the caret moves each with Shift too,
- *                       selecting as they go
+ *                       back, and on a Mac the line deleted back to its start; with Shift, a word back and the line's
+ *                       and box's start and end each select as they go
  *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (VS Code's webview keeps Ctrl+F, P and Y from every page
  *                       there, in tabs and panels alike, as its Find, Print and Redo keys)
  *   Undo and Redo       words typed and undone, then redone, also with Ctrl+Y off a Mac, and with Cmd+Y on a Codex
@@ -26,7 +26,8 @@
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
  * leaves them to the window, where Playwright's own Meta keys would have the browser select, undo or paste by itself
- * and hide a box that leaves the key unhandled. Afterwards the step puts agentTower.chat.codex.channels back.
+ * and hide a box that leaves the key unhandled. Afterwards the step puts back agentTower.chat.codex.channels, which it
+ * points at the stand-in app-server for the Codex page.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');

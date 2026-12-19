@@ -7,14 +7,15 @@
  * A temporary conversation's hourglass, in a window of its own with agentTower.chat.runInBackground on, for Claude Code
  * (the stand-in claude program), Codex (the stand-in app-server) and OpenCode (the fake backend):
  *
- *   again     for each agent in turn, one started from the New bar with its hourglass on and closed with no message,
- *             after conversations of the other two agents were started and closed: the hourglass is off and says so,
- *             and the next one started with it turned on again is registered as temporary, its tab titled with the
- *             hourglass and left out of the Conversations list, also once it has a message
+ *   again     for each agent in turn, a conversation started from the New bar with its hourglass on and closed with no
+ *             message, after conversations of the other two agents were started and closed: the hourglass is off and
+ *             says so, and the next one started with it turned on again is registered as temporary, its tab titled with
+ *             the hourglass and left out of the Conversations list, also once it has a message
  *   entries   with the hourglass on, a conversation started from each of the window's other New Conversation entries
  *             (New Session in the Conversations title bar, Ctrl+N on a chat page, New Conversation and the agent's own
  *             command in the Command Palette, and the chat sidebar's New Session) is temporary as one from the bar is:
- *             registered as temporary, its tab, where it opens one, titled with the hourglass, and the hourglass off
+ *             registered as temporary, its tab (the chat sidebar's New Session opens none) titled with the hourglass,
+ *             and the hourglass off
  *             once it has started
  *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.py, or
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
@@ -245,7 +246,7 @@ async function run(t) {
       check(backs.length >= 3 && backs.every((b) => marked(b.label) && b.temporary) && backs.some((b) => b.id === frontNow) && behind.length >= 2,
         'after VS Code quits and opens again, every temporary conversation\'s tab that is back is titled with the hourglass and still temporary: the one in front and the ones behind it with no page',
         { backs, front: frontNow, of: ids.length });
-      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every one of them, back or not');
+      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every temporary conversation, its tab back or not');
       await h.away();
       await shot('tm3-restored-tabs', { features: ['temporary conversation'], part: '#workbench\\.parts\\.editor',
         expect: 'The editor area\'s tab bar after VS Code opened the folder again: "claude self title" in front and, behind it, other chat tabs among "codex self title", "opencode self title", "claude renamed outside" and "codex renamed outside", every title starting with an hourglass and a space (each perhaps cut short with an ellipsis). No chat tab without the hourglass. The ones behind the tab in front have not been clicked since.' });

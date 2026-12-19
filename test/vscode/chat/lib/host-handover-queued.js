@@ -6,9 +6,9 @@
 /*
  * A message queued behind a Codex turn when the turn ends just as the conversation host may hand over to a newer
  * build, for test/vscode/chat/run.js (step host-handover-queued) on the fake backend and the stand-in Codex app-server
- * (test/fake-codex/conv.js, with release-file.js letting the step release its held turns through a file). A window of
- * its own, with agentTower.chat.runInBackground on, runs a build of the package under test with a build id of its own
- * (lib/own-build.js).
+ * (test/fake-codex/conv.js, with release-file.js letting the step release the stand-in's held turns through a file). A
+ * window of its own, with agentTower.chat.runInBackground on, runs a build of the package under test whose build id
+ * differs from the package's own (lib/own-build.js).
  *
  * In its host a Codex conversation runs a turn held until the step releases it, and a second message, sent while it
  * runs, waits in Codex's queue. The package under test is then installed over that build with --force, in the same
@@ -57,7 +57,7 @@ async function run(t) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step on this home, nor a claim of its build (run/<host>/build.json). */
+  /* No host of an earlier step on this home, nor a window's claim of the host for its build (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }

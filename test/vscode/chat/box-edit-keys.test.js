@@ -37,7 +37,7 @@ test('a raw key goes down and up with its modifiers and no editing command', asy
   await pressRaw({ send: async (method, params) => { sent.push([method, params]); } }, 'Meta+Shift+z');
   assert.ok(sent.every(([m]) => m === 'Input.dispatchKeyEvent'));
   assert.ok(sent.every(([, p]) => !('commands' in p) && !('text' in p)), 'nothing for the page\'s browser to do by itself');
-  /* CDP's modifier bits: Meta 4, Shift 8, both held 12. */
+  /* The Chrome DevTools Protocol's modifier bits: Meta 4, Shift 8, both held 12. */
   assert.deepEqual(sent.map(([, p]) => [p.type, p.key, p.modifiers]), [
     ['rawKeyDown', 'Meta', 4], ['rawKeyDown', 'Shift', 12], ['rawKeyDown', 'Z', 12], ['keyUp', 'Z', 12], ['keyUp', 'Shift', 4], ['keyUp', 'Meta', 0]]);
   const z = sent[2][1];

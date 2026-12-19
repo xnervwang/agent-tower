@@ -5,12 +5,12 @@
 'use strict';
 /*
  * The conversation host's deliver() (src/agent-host/module-api.js) for a Claude Code conversation that another process
- * has open while no program of its own runs in this host (src/engines/claude/conversation.js wouldWait()). A message
- * from its page would wait for that process to release the conversation, so a message handed on from elsewhere (a
- * supervisor's message, a notice of work that stopped with an old process) is not received, and its sender reaches that
- * process another way (an inbox socket, src/supervisors/process-stop.js tellAbout). While a program runs in this host,
- * or the conversation waits only for a stale program to exit, the message is handed on as usual. Ids and words are made
- * up.
+ * has open while no program of the conversation runs in this host (src/engines/claude/conversation.js wouldWait()). A
+ * message from its page would wait for that process to release the conversation, so a message handed on from elsewhere
+ * (a supervisor's message, a notice of work that stopped with an old process) is not received, and its sender reaches
+ * that process another way (an inbox socket, src/supervisors/process-stop.js tellAbout). While the conversation's
+ * program runs in this host, or the conversation waits only for a stale program to exit, the message is handed on as
+ * usual. Ids and words are made up.
  */
 const path = require('path');
 
@@ -30,7 +30,7 @@ module.exports = async ({ eq, root }) => {
   const text = 'Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped.';
   const d1 = await api.deliver(rec.key, text);
   eq([d1.outcome, d1.reason, d1.waiting, sent], ['notReceived', 'it is open in a terminal, which has to let it go first', true, []],
-    'while a terminal has the conversation open and no program runs in this host, what the host hands on is not received, and nothing is sent');
+    'while a terminal has the conversation open and no program of the conversation runs in this host, what the host hands on is not received, and nothing is sent');
   waits = { reason: 'stale' };
   const d2 = await api.deliver(rec.key, text);
   eq([d2.outcome, sent.length], ['submitted', 1], 'while the conversation waits only for a stale program to exit, what the host hands on is received as usual');

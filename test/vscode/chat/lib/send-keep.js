@@ -20,7 +20,7 @@
  *   SK5  while saving the edited files hangs (an edited file whose file system never finishes writing it, HANG), a
  *        message is still answered exactly once;
  *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and the conversation's tab
- *        closed at once: the window keeps it, and once its tab opens again it is answered exactly once;
+ *        closed at once: the window keeps it, and once the tab opens again it is answered exactly once;
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
  *        saves under way, so this one ends): the reloaded window sends the message the window kept, the old window's
  *        send may still reach the host while it closes, and the message is answered exactly once.

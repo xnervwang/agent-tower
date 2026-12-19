@@ -10,15 +10,15 @@
  *
  *   empty      closed with no message sent: deleted at once, with no notification
  *   idle       closed once its turn ended: the notification within a second, with Keep, Delete Now and Open, and its
- *              countdown in the session list's store; a message for it is refused, saying it is closed; Keep makes it
- *              ordinary and sets nothing running
+ *              countdown to deletion in the session list's store; a message for it is refused, saying it is closed;
+ *              Keep makes it ordinary and sets nothing running
  *   running    closed while a turn runs: the notification within a second, and the turn stops
  *   perm, question  closed while it waits for a permission or an answer: the notification within a second, and the
  *              wait ends
  *   wake       (Claude Code) closed while its program has a wake-up set: once the tab is closed, the turn the program
  *              begins on its own is stopped as it starts
  *   moved      (Claude Code) its tab moved into a new window (Move into New Window) while a turn runs: not closed, the
- *              turn runs on and no countdown starts; when its tab is closed there, it is
+ *              turn runs on and no countdown starts; when its tab is closed there, the conversation is closed
  *   sidebar    (Codex) one in the sidebar, closed by starting another conversation there: the notification
  *   line       (Claude Code) the countdown's line at the top of the Conversations list, there again after the window
  *              reloads; the line's Delete Now deletes the conversation at once
