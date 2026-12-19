@@ -30,6 +30,9 @@ const { CHAT } = require('./window');
 const { WAIT } = require('../helper/stand-in-turns/corpus-wait');
 
 const STAND_IN = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
+/* Paths as VS Code writes them: on Windows with the drive letter in either case. */
+const same = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
+const holds = (text, part) => (process.platform === 'win32' ? String(text).toLowerCase().includes(String(part).toLowerCase()) : String(text).includes(part));
 
 /* t: { page, call, check, shot, until, sleep, openWindow, reload, browser, folder, root, exe, user, host } */
 async function run(t) {
@@ -81,7 +84,7 @@ async function run(t) {
     try {
       if (process.platform === 'win32') {
         return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"', { encoding: 'utf8', maxBuffer: 1 << 24 })
-          .split(/\r?\n/).filter((l) => l.includes(folderB) && !l.includes(t.user) && !/Get-CimInstance/.test(l)).map((l) => l.slice(0, 300));
+          .split(/\r?\n/).filter((l) => holds(l, folderB) && !holds(l, t.user) && !/Get-CimInstance/.test(l)).map((l) => l.slice(0, 300));
       }
       return execSync('ps -eo pid=,ppid=,args=', { encoding: 'utf8', maxBuffer: 1 << 24 }).split('\n')
         .filter((l) => l.includes(folderB) && !l.includes(t.user) && !/ps -eo/.test(l)).map((l) => {
@@ -104,7 +107,7 @@ async function run(t) {
         else if (/Agent Tower\.log$/.test(n.name)) {
           let text = '';
           try { text = fs.readFileSync(p, 'utf8'); } catch (_) { continue; }
-          for (const l of text.split('\n')) if (l.includes('open: bringing this window to the front: ') && l.includes(folder)) out.push(l.slice(l.indexOf('open: ')));
+          for (const l of text.split('\n')) if (l.includes('open: bringing this window to the front: ') && holds(l, folder)) out.push(l.slice(l.indexOf('open: ')));
         }
       }
     };
@@ -132,7 +135,7 @@ async function run(t) {
   };
   const front = async (label, folder) => {
     const said = await until(() => { const l = frontLines(folder); return l.length ? l : null; }, 10000, 500);
-    check(!!said && said.every((l) => l.includes(`--user-data-dir ${t.user}`) || l.includes(`--user-data-dir "${t.user}"`)),
+    check(!!said && said.every((l) => holds(l, `--user-data-dir ${t.user}`) || holds(l, `--user-data-dir "${t.user}"`)),
       `${name}: ${label} is brought to the front with VS Code's command line given the run's user data folder`, said || []);
     await sleep(4000);
     const got = strays();
@@ -230,7 +233,7 @@ async function run(t) {
     const had = new Set(t.browser.contexts().flatMap((c) => c.pages()));
     await page.locator('.notifications-toasts .notification-toast .monaco-button', { hasText: text.OPEN_NEW }).first().click().catch(() => {});
     fresh = await until(() => t.browser.contexts().flatMap((c) => c.pages()).find((p) => !had.has(p) && !p.isClosed() && /workbench\.html/.test(p.url())), 60000);
-    const opened = fresh ? await until(async () => { const e = await entries(); return (e || []).find((r) => r.folders.some((f) => path.resolve(f) === path.resolve(folderB)) && r.sessions.includes(x.id)) || null; }, 180000, 2000) : null;
+    const opened = fresh ? await until(async () => { const e = await entries(); return (e || []).find((r) => r.folders.some((f) => same(path.resolve(f), path.resolve(folderB))) && r.sessions.includes(x.id)) || null; }, 180000, 2000) : null;
     check(!!fresh && !!opened, `${name}: ${text.OPEN_NEW} opens a window on its folder, which opens the conversation`, { window: !!fresh, entry: opened });
     /* Read from window A's entry, by its process: the new window, opened from A's extension host, may load A's copy of the
        test helper and answer A's calls. */
