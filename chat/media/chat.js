@@ -4207,6 +4207,7 @@
       return;
     }
     const unwrappedBlocks = unwrappedCodeBlocks(target);
+    const drawn = drawnMedia(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
     /* On every agent's page a code block's long lines break at the panel's edge, as in the Claude Code panel's new look,
        rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button, which makes them scroll again.
@@ -4240,12 +4241,41 @@
       const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
-      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) {
+        /* One drawn before with the same code keeps its block, its picture in it, rather than drawing it again. */
+        const was = drawn.diagram(pre.textContent.replace(/\n$/, ''));
+        if (was) { wrap.replaceWith(was); continue; }
+        window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      }
     }
+    drawn.images(target);
     keepOptions(target);
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
+  }
+  /* The images and the Mermaid diagrams `target` shows, before renderMarkdown draws its text again: a reply that streams
+     is drawn again with each piece that comes, and a picture made anew each time would be decoded or laid out again,
+     its place empty meanwhile. Those drawn again with the same source are put back as they were: images(target) puts
+     each image the new text has where one of the same source and words was before, diagram(code) gives the block of a
+     diagram of that code drawn before, once each. */
+  function drawnMedia(target) {
+    const pics = new Map();
+    const charts = new Map();
+    const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+    const picKey = (img) => `${img.dataset.src || img.getAttribute('src') || ''}\n${img.getAttribute('alt') || ''}`;
+    for (const img of target.querySelectorAll('img')) if (img.dataset.src || img.getAttribute('src')) push(pics, picKey(img), img);
+    for (const box of target.querySelectorAll('div.code')) if (box._diagram && typeof box._diagram.code === 'string') push(charts, box._diagram.code, box);
+    return {
+      diagram: (code) => { const a = charts.get(code); return a && a.length ? a.shift() : null; },
+      images(into) {
+        if (!pics.size) return;
+        for (const img of [...into.querySelectorAll('img')]) {
+          const a = pics.get(picKey(img));
+          if (a && a.length) img.replaceWith(a.shift());
+        }
+      },
+    };
   }
   /*
    * Where an inline code of a reply does not break, on every agent's page, as the Claude Code panel keeps it: one that
