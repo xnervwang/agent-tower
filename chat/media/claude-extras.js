@@ -2496,8 +2496,8 @@
        Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
        or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, the time left
        follows the reset time (cl-usage-left). While Claude Code's answer is awaited (`waiting`), the account the host
-       gave before it, if any, and Loading usage data… after a turning ring (cl-usage-loading) in place of the figures,
-       as the panel's chat dialog draws them then. */
+       gave before it, if any, and Loading usage data… after a turning ring (cl-usage-loading) in place of the
+       figures. */
     function drawUsage(d, waiting = false) {
       const v = waiting ? waitingUsageView(d, at(), { windows: false }) : usageView(d, at());
       const acct = section('Account');
@@ -2565,7 +2565,7 @@
       return waiting && !v.account.length ? [use] : [acct, use];
     }
     /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
-       over a bar graded the same way as the plan's bars, or its name and what it says in place of one ("Unlimited",
+       over a bar graded the same way as the plan's bars, or its name and, in place of a bar, its text ("Unlimited",
        "$12.34 spent"); then its notes, with a warning sign before the one saying no more can be spent
        (cl-usage-stop). */
     function creditsRow(c) {

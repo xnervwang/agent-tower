@@ -1500,7 +1500,7 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cu-com
   opacity: 1;
   color: var(--cc-primary);
 }
-/* Permission rules' Add rule and Remove rule keep the width of their words at rest (data-at-rest) while they say
+/* Permission rules' Add rule and Remove rule keep the width of their resting labels (data-at-rest) while they say
    Adding… or Removing… after the ring: the resting label stays in place, hidden from sight and from screen readers, and
    the working label is centred over it without taking room of its own. While one works, the row's buttons are disabled
    and drawn dashed, the working one in the text colour (Removing… in the error label). */

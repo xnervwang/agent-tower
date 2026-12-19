@@ -217,9 +217,9 @@
   /*
    * The grace period after event `i` (with windows `windows`), from `grace` (null, 'finishing', 'covered', 'stopped' or
    * 'dismissed') and `claim`, as the panel follows it: none once the program says no grace is active; 'covered' while
-   * usage credits cover it; 'finishing' while the turn it came in runs, 'stopped' after; one × closed stays closed
-   * while it lasts. Reaching a window ends a grace period that credits cover, and also a stopped grace period of a plan
-   * window.
+   * usage credits cover it; 'finishing' while the turn it arrived in is still running, then 'stopped'; one × closed
+   * stays closed while it lasts. Reaching a window ends a grace period that credits cover, and also a stopped grace
+   * period of a plan window.
    */
   function graceAfter(grace, claim, i, windows, busy) {
     if (i.rateLimitGraceActive !== true) return { grace: null, claim: null };

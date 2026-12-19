@@ -19,7 +19,7 @@
  *
  *   group(lines, subs, subOfCall)  { byRun: Map(run key → [subagent]), tail: [subagent] }: `lines` the page's Focus view
  *                                  lines by key (chat.js focusLines()), `subs` the agent map's subagents, `subOfCall(id)`
- *                                  the subagent the call of row `id` started, or null
+ *                                  the subagent started by the call in row `id`, or null
  *   label(sub, step)               a row's words; `step(progress)` a short note of what the subagent is doing
  *   numbers(sub, now)              { tokens, tools, time }, tokens and tools '' until its tokens are counted
  *   split(list)                    { shown, more }: the subagents drawn a row each, and the rest
