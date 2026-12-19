@@ -259,7 +259,7 @@ const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, selectionSaid, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
 const notes = require('./program-notes');
 const { withFileChange } = require('./edit-preview');
-const { createJobs, sessionJobsOf } = require('./background');
+const { createJobs, sessionJobsOf, listedJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf, originOf, startsTurn } = require('./history');
@@ -1710,6 +1710,15 @@ function createConversation(opts) {
   };
 
 
+  /* The prompts of its session that program `pid` took up as it started, as its answer to initialize `answer` lists
+     them (background.js listedJobs()), for mapper.js programStarted(): null for an older program, which lists none, and
+     for a list in a form not known here, which is said in the log; the transcript is read for them then. */
+  const listedIn = (answer, pid) => {
+    const crons = listedJobs(answer);
+    if (crons.odd) say(`claude (pid ${pid}): its answer to initialize lists its session's scheduled prompts (work_in_flight.session_cron_list) in a form not known here (${crons.odd}); they are read from the transcript`);
+    return crons.jobs;
+  };
+
   /* The program's exit and its error output (begin(), takeOver()). An exit that comes while the conversation reads
      again a program it took on, muted, is taken once it goes on (goOn()). */
   const watch = (child) => {
@@ -1944,7 +1953,7 @@ function createConversation(opts) {
           emit({ type: 'options', options: conv.options() });
           /* The first list of what it waits for, empty or with the durable timers it keeps, which it took up as it
              started, before any init message. */
-          mapper.programStarted(id, cwd, { at: goesOnFromRewind && rewound ? rewound.at : '' });
+          mapper.programStarted(id, cwd, { at: goesOnFromRewind && rewound ? rewound.at : '', listed: listedIn(info, child.pid) });
           emit(mapper.pendingNow());
           resolve();
         });
@@ -3684,6 +3693,10 @@ function createConversation(opts) {
     mapper.state.costSoFar = costAtStart;
     if (opts.processes && Number.isInteger(link.pid)) opts.processes.started(link.pid, id);
     say(`claude (pid ${link.pid}): taken on from an earlier conversation host; reading its output again up to byte ${cut}`);
+    /* The prompts of its session it took up as it started, as its answer to the host before listed them; what it
+       scheduled and cancelled since comes again with its output. A program that lists none has them read from the
+       transcript once its output, read again, gives a turn's init message. */
+    { const listed = listedIn(st.info, link.pid); if (listed) mapper.programStarted(id, cwd, { listed }); }
     watch(link);
     let done = false;
     let timer = null;
