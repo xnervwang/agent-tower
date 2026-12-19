@@ -13,11 +13,12 @@
  * ends with dispose(), when it fails, or once no window has shown the conversation for IDLE_STOP_MS while it had
  * nothing to do (setShown(), from the conversation host); the next message starts it again on the same session.
  * dispose() closes its input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not
- * killed meanwhile, unless a permission prompt of that turn waits, which no one could answer: the program is then killed
- * once it has refused the call, as Claude Code's own extension ends its programs as the window goes. The engine's
- * processes file names a program left to finish as let go of (processes.js letGo()), so that a window that opens the
- * conversation meanwhile follows it as it follows one an earlier window left (below), whether or not the extension host
- * or the conversation host that started it still runs.
+ * killed meanwhile, unless a permission prompt of that turn waits, or an MCP server's form, which no one could answer:
+ * the program is then killed once it has refused the call, or given a call its result, as Claude Code's own extension
+ * ends its programs as the window goes; so is one that runs no turn while a background subagent's prompt waits. The
+ * engine's processes file names a program left to finish as let go of (processes.js letGo()), so that a window that
+ * opens the conversation meanwhile follows it as it follows one an earlier window left (below), whether or not the
+ * extension host or the conversation host that started it still runs.
  * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
  * Code's own panel is not started here, since two processes would write one transcript.
  *
@@ -306,9 +307,9 @@ const STOP_WAIT_MS = 10000;
 const LIVE_FORMAT = 1;
 const TAKE_OVER_MS = 60000;
 const EXIT_WAIT_MS = 3000;
-/* How long a program let go of while a permission prompt of its turn waits (stopAsked()) has, once its input closed, to
-   give the call that waited its result before it is killed anyway: the wait Claude Code's own extension gives a program
-   whose input it closed before it kills it. */
+/* How long a program let go of while a permission prompt or an MCP server's form waits (stopAsked()) has, once its
+   input closed, to give the call that waited its result before it is killed anyway: the wait Claude Code's own extension
+   gives a program whose input it closed before it kills it. */
 const ASKED_STOP_MS = 2000;
 /* How long after that kill such a program is waited for at most (conv.stopping()). */
 const ASKED_EXIT_MS = 1000;
@@ -325,9 +326,9 @@ const OPENING_HOLD_MS = 10 * 60 * 1000;
 const IDLE_STOP_MS = 5 * 60 * 1000;
 /* What the log says stopped a program as its conversation was let go, when dispose() is given no reason. */
 const CLOSED = 'the conversation was closed';
-/* Whether program message `msg` gives one of the calls `ids` (a Set of tool use ids) its result. */
+/* Whether program message `msg` gives one of the calls `ids` (a Set of tool use ids) its result; any call, with null. */
 const answersCall = (msg, ids) => !!msg && msg.type === 'user' && !!msg.message && Array.isArray(msg.message.content)
-  && msg.message.content.some((b) => !!b && b.type === 'tool_result' && ids.has(String(b.tool_use_id || '')));
+  && msg.message.content.some((b) => !!b && b.type === 'tool_result' && (ids === null || ids.has(String(b.tool_use_id || ''))));
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
 const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
@@ -1039,8 +1040,12 @@ function createConversation(opts) {
      ('choice'), a message from another session held for review ('heldMessage'), by key, the last added last. They
      last while the program that asks runs. */
   const otherWaits = new Map();
+  /* The keys of those the program takes as cancelled once its input closes, going on with its turn: an MCP server's form,
+     whose call gets its result and the model goes on (stopAsked()). Claude Code's own dialogs it ends the turn for by
+     itself. */
+  const goesOnWaits = new Set();
   const setStatus = (status, kind = '', tool = '', input = '') => {
-    if (!proto || proto.closed) otherWaits.clear();
+    if (!proto || proto.closed) { otherWaits.clear(); goesOnWaits.clear(); }
     /* While no prompt waits, the conversation waits for such a choice whether a turn runs or not. */
     if (status !== 'waiting' && otherWaits.size) { kind = [...otherWaits.values()].pop(); status = 'waiting'; tool = ''; input = ''; }
     const changed = conv.status !== status || conv.waitingKind !== kind || conv.waitingTool !== tool || conv.waitingInput !== input;
@@ -1056,10 +1061,12 @@ function createConversation(opts) {
     else if (conv.status === 'waiting' || otherWaits.size) setStatus(current ? 'working' : 'idle');
   };
   /* The program waits on the user for `kind` ('choice', 'heldMessage') under `key` until a call with no kind: the
-     conversation's status says so while no prompt waits. */
-  conv.waitsOn = (key, kind) => {
+     conversation's status says so while no prompt waits. With `o.goesOn`, the program takes the wait as cancelled once
+     its input closes and goes on with its turn (goesOnWaits). */
+  conv.waitsOn = (key, kind, o) => {
     const k = String(key || '');
     if (!k) return;
+    if (kind && o && o.goesOn === true) goesOnWaits.add(k); else goesOnWaits.delete(k);
     if (kind) { otherWaits.delete(k); otherWaits.set(k, String(kind)); } else if (!otherWaits.delete(k)) return;
     if (!pendingAsks.size) stillWaiting();
   };
@@ -1630,7 +1637,7 @@ function createConversation(opts) {
     proto = createProtocol({
       output: child.output, input: child.input, offset, replay,
       onMessage: (msg) => {
-        if (askedStop && askedStop.child === child && answersCall(msg, askedStop.ids)) askedStop.kill('it gave the call that waited its result');
+        if (askedStop && askedStop.child === child && answersCall(msg, askedStop.ids)) askedStop.kill(askedStop.form ? 'it gave a call its result' : 'it gave the call that waited its result');
         if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
         hear(msg);
         /* The organization's settings refused the model: the program runs on the one it names instead. */
@@ -3130,22 +3137,25 @@ function createConversation(opts) {
   };
   /* Ends the process: its input closes, and it is killed if it has not exited after the exit wait. */
   conv.stop = (reason = 'asked to stop') => endInput(reason, true);
-  /* Ends the process dispose() lets go of while a permission prompt of its turn waits (permission or plan; a question
-     the program stops the turn for by itself), as Claude Code's own extension ends its programs as the window goes,
-     answering none of the prompts that wait: its input closes, which the program takes as a refusal of each call that
-     waited, and it is killed once it has given one of them that result, or after the asked wait, so that the model does
-     not go on with a turn no one can answer. */
+  /* Ends the process dispose() lets go of while what it waits on the user for is something the program goes on past
+     once its input closes (refusedWaits()), as Claude Code's own extension ends its programs as the window goes,
+     answering none of it: its input closes, which the program takes as a refusal of each call whose permission prompt
+     waited (a tool call's or a plan's, the main agent's or a subagent's) and as an MCP server's form cancelled, and it is
+     killed once it has given one of those calls that result (with a form, whose call it does not name, once it has given
+     any call its result), or after the asked wait, so that neither the model nor a subagent goes on with what no one can
+     answer. */
   const stopAsked = (reason) => {
     const child = proc;
     if (!child) return;
-    const ids = new Set([...pendingAsks.values()].filter((a) => !a.isQuestion).map((a) => String(a.req.tool_use_id || '')).filter(Boolean));
+    const form = goesOnWaits.size > 0;
+    const ids = form ? null : new Set([...pendingAsks.values()].filter((a) => !a.isQuestion).map((a) => String(a.req.tool_use_id || '')).filter(Boolean));
     ending = child;
     reviewIdle();
     stopReasons.set(child, String(reason));
-    say(`claude (pid ${child.pid}): the engine stops it: ${reason}; a permission prompt waited, so it is killed once it has refused the call`);
+    say(`claude (pid ${child.pid}): the engine stops it: ${reason}; ${form ? "an MCP server's form waited, so it is killed once a call it runs has its result" : 'a permission prompt waited, so it is killed once it has refused the call'}`);
     let t = null;
     const stop = {
-      child, ids,
+      child, ids, form,
       kill: (why) => {
         if (askedStop !== stop) return;
         askedStop = null;
@@ -3162,7 +3172,7 @@ function createConversation(opts) {
       if (cap.unref) cap.unref();
     });
     child.end();
-    t = setTimeout(() => stop.kill(`it had not refused the call ${askedWait / 1000} s after its input closed`), askedWait);
+    t = setTimeout(() => stop.kill(form ? `it had given no call its result ${askedWait / 1000} s after its input closed` : `it had not refused the call ${askedWait / 1000} s after its input closed`), askedWait);
     if (t.unref) t.unref();
   };
   /* Resolves once the process stopAsked() ends has exited, ASKED_EXIT_MS after it was to be killed at the latest; at
@@ -3245,6 +3255,10 @@ function createConversation(opts) {
   /* Whether the process runs a turn that goes on once its input closes: one begun and not stopped (abort()), or a
      message it was sent and has not started on, which it runs before it exits. */
   const turnGoesOn = () => !!proc && proc !== ending && (current ? current.sent && !current.aborting : [...inbox.values()].some((e) => !e.taken));
+  /* Whether the program waits on the user for something it goes on past once its input closes (stopAsked()): a permission
+     prompt that is not a question's, or an MCP server's form. A question, and Claude Code's own dialogs, it ends the turn
+     for by itself. */
+  const refusedWaits = () => goesOnWaits.size > 0 || [...pendingAsks.values()].some((a) => !a.isQuestion);
   /* Notes in the engine's processes file that the program `child` is let go of, finishing its turn by itself (`on`), or
      taken up again. */
   const noteLetGo = (child, on) => {
@@ -3255,9 +3269,11 @@ function createConversation(opts) {
    * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits, while
    * the window letting it go may take longer than the exit wait to be gone (VS Code gives its extensions up to 5 s to
    * deactivate). A window that opens the conversation meanwhile waits for the process (begin). Such a turn in which a
-   * permission prompt waits (a tool call's, or a plan's) is ended instead (stopAsked()): the program would take the
-   * prompt as refused and the model would go on without anyone to answer it. The engine disposes the conversation again
-   * as the window goes; that leaves it so.
+   * permission prompt waits (a tool call's, or a plan's) or an MCP server's form is ended instead (stopAsked()): the
+   * program would take the prompt as refused or the form as cancelled and the model would go on without anyone to answer
+   * it. So is a process that runs no turn while a background subagent's permission prompt waits, which the subagent and
+   * then a turn of the main agent for its end would go on past; its stop (stop()) would kill it only after the exit wait,
+   * which the window does not wait for. The engine disposes the conversation again as the window goes; that leaves it so.
    * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped. `o.why`, when given, is
    * what the log says stopped the process (the conversation host's reason for letting the conversation go); else that
    * the conversation was closed, unless an earlier dispose() said why. A process already stopping (its input closed)
@@ -3275,7 +3291,7 @@ function createConversation(opts) {
     releaseStale();
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing && proc !== ending) {
-      if (turnGoesOn() && [...pendingAsks.values()].some((a) => !a.isQuestion)) stopAsked(closedWhy);
+      if ((turnGoesOn() || !current) && refusedWaits()) stopAsked(closedWhy);
       else if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else conv.stop(closedWhy);
     }
     /* A program an earlier window left goes on unfollowed; a page that opens the conversation again follows it anew. */
