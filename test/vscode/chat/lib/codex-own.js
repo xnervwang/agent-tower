@@ -163,21 +163,45 @@ async function clickLog(chat, ms) {
   return chat.click('#log', { position: at, timeout: ms }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0]);
 }
 
-/* Presses `key` with the page `chat` itself holding the focus and none of its text fields holding it, as the number keys
-   that answer a request want it (chat.js keysAnswer): true once pressed, false when the page does not get the focus
-   within `ms`. VS Code gives a tab's page the focus in two steps, the frame around the page first and the page a moment
-   later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
-   around the page. So the page is clicked where its log has nothing (clickLog), as the user would to put the focus
-   there: the request card that waits takes the message box's place (codex-chrome.js), so the box is not there to
-   click. What the click focused gives the focus up again. */
+/* The waiting request's card on the page (the oldest not answered, as chat.js openPermission). */
+const CARD = '.permission:not(.settled)';
+
+/* A click on the waiting request's card in the page `chat` where the card has nothing of its own to press: down the
+   card's left edge, on the card or on words of it, not on a button, a link, a field or a label. Gives '' once clicked,
+   else why not. */
+async function clickCard(chat, ms) {
+  const at = await chat.evaluate((sel) => {
+    const card = document.querySelector(sel);
+    if (!card) return null;
+    const r = card.getBoundingClientRect();
+    const plain = (n) => {
+      for (let x = n; x && x !== card; x = x.parentElement) {
+        if (x.matches('button, a[href], input, textarea, select, summary, label, [role="button"], [role="link"], [contenteditable], [tabindex]')) return false;
+      }
+      return n === card || card.contains(n);
+    };
+    for (let y = 4; y < r.height - 2; y += 4) for (const x of [2, 4, 6]) { const n = document.elementFromPoint(r.x + x, r.y + y); if (n && plain(n)) return { x, y }; }
+    return null;
+  }, CARD).catch(() => null);
+  if (!at) return 'no point of the card with nothing on it';
+  return chat.click(CARD, { position: at, timeout: ms }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0]);
+}
+
+/* Presses `key` with the focus in the page `chat` on the waiting request's card, out of its text fields, as a Codex
+   page takes the number keys that answer a request only there (chat.js numberInCard), as Codex's own page does on its
+   card: true once pressed, false when the card does not get the focus within `ms`. VS Code gives a tab's page the focus
+   in two steps, the frame around the page first and the page a moment later, and after a tab in front of it closes the
+   second step at times does not come, the key then going to the frame around the page. So the card is clicked where
+   it has nothing to press (clickCard), as the user would to put the focus there, which leaves the focus on the card as
+   on Codex's page. */
 async function pressInPage({ page, until }, chat, key, ms = 5000) {
-  await clickLog(chat, ms);
-  await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
-  const ready = await until(() => chat.evaluate(() => {
+  await clickCard(chat, ms);
+  const ready = await until(() => chat.evaluate((sel) => {
     const at = document.activeElement;
+    const card = document.querySelector(sel);
     const typing = !!at && (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName || '') || at.isContentEditable === true);
-    return document.hasFocus() && !typing ? true : null;
-  }), ms);
+    return document.hasFocus() && !!card && !!at && card.contains(at) && !typing ? true : null;
+  }, CARD), ms);
   if (!ready) return false;
   await page.keyboard.press(key);
   return true;
@@ -431,4 +455,4 @@ async function run(t) {
   await dropStandIn(call);
 }
 
-module.exports = { run, viewOf, readPage, pressInPage, keyboardFound, groupBack, FRONTS, FRONTS_READ, FRONTS_STOP };
+module.exports = { run, viewOf, readPage, pressInPage, keyboardFound, groupBack, FRONTS, FRONTS_READ, FRONTS_STOP, CARD };

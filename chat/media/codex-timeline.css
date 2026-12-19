@@ -1152,6 +1152,11 @@ body.cx-tl #implementAsk:not([hidden]) {
   border-radius: 8px;
   background: var(--at-raised, var(--vscode-editorWidget-background));
 }
+/* The card takes the focus as it comes in and from a press on it (codex-timeline.js), with no ring, as the card of a
+   question on Codex's page. */
+.cx-impl:focus {
+  outline: none;
+}
 .cx-impl-head {
   display: flex;
   align-items: center;

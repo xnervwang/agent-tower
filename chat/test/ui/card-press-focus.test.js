@@ -100,14 +100,15 @@ function fnText(name) {
 }
 
 /* The page's keepFocusOnPress on the card of `p`, with the focus on `from` and the selection `selection` once the press
-   ends; `press(target, how)` presses on `target` and lets go there: mousedown, the focus put on the log as the browser
-   puts it for a press on what does not take it, then click. Timers are run when asked. */
-function wire(p, { answered = false } = {}) {
+   ends, on a page of `agent`; `press(target, how)` presses on `target` and lets go there: mousedown, the focus put on
+   the log as the browser puts it for a press on what does not take it, or on the card while it keeps its tabindex,
+   then click. Timers are run when asked. */
+function wire(p, { answered = false, agent = 'Claude Code' } = {}) {
   const timers = [];
   const doc = { activeElement: p.input, body: p.body, selection: 'Caret', getSelection() { return { type: doc.selection }; } };
   const entry = { el: p.card, item: { kind: 'permission', decision: answered ? 'allowOnce' : null }, sent: false };
   const canFocus = (x) => !!x && x !== p.body;
-  const keep = new Function('P', 'document', 'canFocus', 'setTimeout', `${fnText('keepFocusOnPress')}\nreturn keepFocusOnPress;`)(P, doc, canFocus, (fn) => timers.push(fn));
+  const keep = new Function('P', 'document', 'canFocus', 'setTimeout', 'AGENT', `${fnText('keepFocusOnPress')}\nreturn keepFocusOnPress;`)(P, doc, canFocus, (fn) => timers.push(fn), agent);
   keep(entry);
   const fire = (type, e) => { for (const fn of p.card.listeners[type] || []) fn(e); };
   return {
@@ -152,6 +153,16 @@ test('the page gives the focus back after a press on the card\'s words, and keep
   wd.doc.activeElement = d.body;
   wd.press(d.words);
   assert.equal(d.input.focused + d.body.focused, 0, 'nothing to give it back to');
+});
+
+test('on a Codex page a press on the card\'s words leaves the focus on the card, as on the card of Codex\'s own question, whose number keys answer it there', () => {
+  const a = cardPage();
+  const w = wire(a, { agent: 'Codex' });
+  const one = w.press(a.words);
+  assert.equal(one.tabindexDuring, true, 'the card keeps its tabindex, so the press puts the focus on it');
+  assert.equal(w.doc.activeElement, a.card);
+  assert.equal(a.input.focused, 0, 'the focus is not given back to the message box');
+  assert.equal(w.timers.length, 0);
 });
 
 test('a press on an answer, with another button or on a card already answered is the page\'s own', () => {

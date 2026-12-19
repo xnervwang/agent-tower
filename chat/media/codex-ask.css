@@ -64,6 +64,11 @@ body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-self {
   background: var(--vscode-editorWidget-background, var(--vscode-input-background));
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
 }
+/* The card takes the focus as it comes in and from a press on it (codex-ask.js), with no ring, as the card of a question
+   on Codex's page. */
+.cx-ask-card:focus {
+  outline: none;
+}
 #dock.cx-ask-open > .cx-where {
   display: none;
 }

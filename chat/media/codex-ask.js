@@ -22,7 +22,9 @@
  * ('codexAnswerFailed' { itemId }), and the answers can go again.
  *
  * While the card is open the message box keeps every control, as the Claude Code panel's message box does under its
- * question card.
+ * question card. As the card of a question on Codex's page, the card takes the focus as it first comes in, unless a
+ * field is being typed in (the message box too), and keeps it from a press on it where it has no control; its number
+ * keys answer only while the focus is in it.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
@@ -36,6 +38,8 @@
     answer: 'Answer question', failed: 'Couldn’t send response', dismiss: 'Skip question', prev: 'Previous question', nextPage: 'Next question' });
   const PICK_MS = 180;
   const MAX_OPTIONS = 9;
+  /* What takes typed text, which keeps the focus as a card comes in. */
+  const TYPED = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
 
   const str = (v) => (v == null ? '' : String(v));
   function detailOf(item) {
@@ -95,6 +99,8 @@
     const states = new Map();
     let card = null;
     let shown = null;
+    /* The questions whose card has come in once, for takeFocus. */
+    const cameIn = new Set();
     const stateOf = (id) => {
       if (!states.has(id)) states.set(id, { page: 0, drafts: [], sending: false, failed: false, dismissed: false, reopened: false, timer: null });
       return states.get(id);
@@ -109,6 +115,7 @@
 
     function build(open) {
       const box = el('div', 'cx-ask-card');
+      box.tabIndex = -1;
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', WORDS.header);
       const head = el('div', 'cx-ask-head');
@@ -316,9 +323,21 @@
       if (card && card.id !== docked) remove();
       if (docked && !card) build(open);
       if (card) paintCard();
+      takeFocus();
       shown = docked || null;
       const running = open && open.running ? open.ask.itemId : '';
       for (const e of lastEntries) if (e && e.ask && e.item) paintRow(e, docked, running);
+    }
+
+    /* The card puts the focus on itself the first time it comes in for its questions, as the card of a question on
+       Codex's page does, while the page has the focus and no field that takes typed text has it. */
+    function takeFocus() {
+      if (!card || cameIn.has(card.id)) return;
+      cameIn.add(card.id);
+      if (typeof document === 'undefined' || typeof document.hasFocus !== 'function' || !document.hasFocus()) return;
+      const at = document.activeElement;
+      if (at && typeof at.closest === 'function' && at.closest(TYPED)) return;
+      if (typeof card.box.focus === 'function') card.box.focus({ preventScroll: true });
     }
 
     function onMessage(m) {

@@ -2030,6 +2030,9 @@
       const form = mcpForm(item);
       if (form) { paintForm(entry, item, form, open); return; }
       entry.cxAsk = true;
+      /* A press on the card where it has no control of its own leaves the focus on the card, as on the card of a
+         question on Codex's page, whose number keys answer it while the focus is in it (chat.js numberInCard). */
+      entry.el.tabIndex = -1;
     }
     /* What the log says for an MCP server's form, worded as on Codex's page (Codex's settings suggestion,
        settingsRequest, included): `line` is "<name> requests information" while it waits and "<name> requested
@@ -2677,12 +2680,18 @@
 
     /* Implement this plan? as the Claude Code panel's new look asks about a plan: the question in bold with a close
        button, then the answers numbered, the first, Yes, implement this plan, filled; the second a box to tell Codex
-       what to do instead, whose words go as the next message. 1 picks the first and 2 goes to the box while the focus is
-       in no text field. Enter in the empty box dismisses the question and stays in plan mode; the × and Esc (anywhere on
-       the card) dismiss it and leave plan mode, as Codex's page sets the next turn's mode back to the default. Each
-       answers through the question's own Yes and No; plan mode goes off through the page's own plan switch. */
+       what to do instead, whose words go as the next message. As Codex's page has it on the card of its question, the
+       card takes the focus as it comes in (focusImplement, from chat.js), and a press on it where it has no control
+       leaves the focus on it; 1 picks the first and 2 goes to the box while the focus is in the card and in none of its
+       text fields, and Enter on the card itself picks the first. Enter in the empty box dismisses the question and stays
+       in plan mode; the × and Esc (anywhere on the card) dismiss it and leave plan mode, as Codex's page sets the next
+       turn's mode back to the default. Each answers through the question's own Yes and No; plan mode goes off through
+       the page's own plan switch. */
     const IMPLEMENT_YES = IMPLEMENT_WORDS.yes;
     const IMPLEMENT_NO = IMPLEMENT_WORDS.no;
+    /* The card's frames left to wait for it to show, when focusImplement puts the focus on it. */
+    const IMPLEMENT_FOCUS_FRAMES = 10;
+    let implementCard = null;
     function buildImplement() {
       const box = typeof document !== 'undefined' ? document.getElementById('implementAsk') : null;
       if (!box || box.querySelector('.cx-impl')) return;
@@ -2690,6 +2699,8 @@
       const noOld = box.querySelector('.implement-no');
       if (!yesOld || !noOld) return;
       const wrap = el('div', 'cx-impl');
+      wrap.tabIndex = -1;
+      implementCard = wrap;
       const head = el('div', 'cx-impl-head');
       const close = el('button', 'cx-impl-close');
       close.type = 'button';
@@ -2738,22 +2749,36 @@
         send();
       });
       wrap.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape' || e.isComposing || box.hidden) return;
+        if (e.isComposing || box.hidden) return;
+        if (e.key === 'Enter' && e.target === wrap && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); yes.click(); return; }
+        if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopPropagation();
         close_();
       });
-      /* 1 and 2 while the card shows and no text field has the focus. */
+      /* 1 and 2 while the card shows and has the focus, out of its text fields. */
       document.addEventListener('keydown', (e) => {
         if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== '1' && e.key !== '2')) return;
         const t = e.target;
-        if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (!t || !wrap.contains(t)) return;
+        if (t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
         if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
         e.preventDefault();
         if (e.key === '1') yes.click(); else words.focus();
       });
     }
     buildImplement();
+    /* Puts the focus on Implement this plan?'s card, once it shows; true once it has it. */
+    function focusImplement(tries = 0) {
+      const card = implementCard;
+      if (!card || typeof document === 'undefined') return false;
+      const box = document.getElementById('implementAsk');
+      if (!box || box.hidden) return false;
+      if (typeof card.getClientRects !== 'function' || card.getClientRects().length) card.focus({ preventScroll: true });
+      if (document.activeElement === card) return true;
+      if (tries < IMPLEMENT_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusImplement(tries + 1));
+      return false;
+    }
 
     /* ---- a turn's change card ---- */
 
@@ -3283,7 +3308,7 @@
       for (const e of entries) if (e && e.cxAsk && e.item && e.item.kind === 'question' && !e.item.decision && e.item.blocking === false && e.el) paintQuestion(e, e.item);
     }
 
-    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth };
+    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement };
   }
 
   /* A long conversation's older turns on a Codex page, as Codex's own page loads them: the reader within OLDER_EDGE px of

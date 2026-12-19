@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The window step codex-own (test/vscode/chat/lib/codex-own.js) answers its request with the key 3, which the page takes
- * only while it holds the focus itself (media/chat.js keysAnswer). VS Code gives a tab's page the focus in two steps,
- * the frame around the page first and the page a moment later, and after a tab in front of it closes the second step
- * at times does not come: the key then goes to the frame around the page and nothing answers. The step's pressInPage
- * puts the focus in the page first, as the user's click does, on the blank top left of its log, since the request card
- * that waits takes the message box's place, and presses the key only once the page has it with no text field holding
- * it. These checks run it over stand-ins for the window and the page that start as VS Code leaves them then. And the
+ * The window step codex-own (test/vscode/chat/lib/codex-own.js) answers its request with the key 3, which a Codex page
+ * takes only while the focus is in the request's card (media/chat.js numberInCard). VS Code gives a tab's page the focus
+ * in two steps, the frame around the page first and the page a moment later, and after a tab in front of it closes the
+ * second step at times does not come: the key then goes to the frame around the page and nothing answers. The step's
+ * pressInPage puts the focus on the card first, as the user's click does, where the card has nothing to press, and
+ * presses the key only once the card has it with no text field holding it. These checks run it over stand-ins for the window and the page that start as VS Code leaves them then. And the
  * plan's tab the step opens beside the conversation can be there a moment before it is in front, so the step reads the
  * tabs until it is; before it clicks the plan's title, keyboardFound puts the keyboard in the page with VS Code having
  * found it there, which VS Code does only some time after the page has it, and a finding that comes after the plan's tab
@@ -31,27 +30,27 @@ const STEP_FILE = path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat
 const STEP = require(STEP_FILE);
 
 /* The window and the page of a conversation tab as the step drives them. The page's document reports `focused` and
-   its focused element; a click of the pointer on the page gives it the focus, on its message box `#input` the box's,
-   unless `clickable` is false (something covers the page). The window's keyboard sends a key to the page while the
+   its focused element; a click of the pointer on the waiting request's card gives the page the focus, on the card,
+   unless `clickable` is false (something covers the page), and there is no card with `card` false. The card's top
+   left is its fold button, which a click there would press. The window's keyboard sends a key to the page while the
    page has the focus, else to the frame around it, and records where each went and what held the focus then. */
-function standIns({ focused = false, active = 'BODY', clickable = true, box = true } = {}) {
+function standIns({ focused = false, active = 'BODY', clickable = true, card = true } = {}) {
   const state = { focused, active };
   const keys = [];
   const clicks = [];
-  const node = (tagName) => ({ tagName, blur() { if (state.active === tagName) state.active = 'BODY'; } });
-  const nodes = { BODY: node('BODY'), TEXTAREA: node('TEXTAREA'), DIV: node('DIV') };
-  /* The log, whose left edge has nothing on it below the top, where the pinned message is (not in the log). */
-  const log = { getBoundingClientRect: () => ({ x: 0, y: 0, width: 400, height: 300 }) };
-  const pinned = { tagName: 'DIV' };
+  const cardNode = { tagName: 'DIV', getBoundingClientRect: () => ({ x: 0, y: 100, width: 400, height: 120 }) };
+  const fold = { tagName: 'BUTTON', parentElement: cardNode, matches: () => true };
+  cardNode.contains = (n) => n === cardNode || n === fold;
+  const nodes = { BODY: { tagName: 'BODY' }, TEXTAREA: { tagName: 'TEXTAREA' }, CARD: cardNode };
   const document = { hasFocus: () => state.focused, get activeElement() { return nodes[state.active]; },
-    getElementById: (id) => (id === 'log' ? log : null), elementFromPoint: (x, y) => (y < 40 ? pinned : log) };
+    querySelector: (sel) => (card && sel === STEP.CARD ? cardNode : null), elementFromPoint: (x, y) => (y < 112 ? fold : cardNode) };
   const chat = {
     click: async (sel, opts = {}) => {
-      if (!clickable || (sel === '#input' && !box)) throw new Error(`nothing to click at ${sel}`);
-      if (sel === '#log' && (!opts.position || opts.position.y < 40)) throw new Error('<div id="pinned"> intercepts pointer events');
+      if (!clickable || !card || sel !== STEP.CARD) throw new Error(`nothing to click at ${sel}`);
+      if (!opts.position || opts.position.y < 12) throw new Error('the click pressed the card\'s fold button');
       clicks.push(sel);
       state.focused = true;
-      state.active = sel === '#input' ? 'TEXTAREA' : sel === '#log' ? 'DIV' : 'BODY';
+      state.active = 'CARD';
     },
     evaluate: async (fn, arg) => nodeVm.runInNewContext(`(${fn.toString()})(arg)`, { document, arg }),
   };
@@ -64,32 +63,28 @@ function standIns({ focused = false, active = 'BODY', clickable = true, box = tr
   return { t: { page, until }, chat, keys, state, clicks };
 }
 
-test('with the frame around the page holding the focus, as VS Code leaves it, the key goes to the page, out of its text fields', async () => {
+test('with the frame around the page holding the focus, as VS Code leaves it, a click on the card where it has nothing to press gives the card the focus, and the key goes to it', async () => {
   assert.equal(typeof STEP.pressInPage, 'function', 'codex-own.js exports pressInPage');
+  assert.equal(STEP.CARD, '.permission:not(.settled)');
   const s = standIns({ focused: false, active: 'BODY' });
   assert.equal(await STEP.pressInPage(s.t, s.chat, '3'), true);
-  assert.deepEqual(s.keys, [{ key: '3', to: 'page', held: 'BODY' }]);
+  assert.deepEqual(s.keys, [{ key: '3', to: 'page', held: 'CARD' }]);
+  assert.deepEqual(s.clicks, ['.permission:not(.settled)'], 'the card, below its fold button');
 });
 
-test('with the focus in the page\'s message box, the key is pressed once the box has given it up', async () => {
-  assert.equal(typeof STEP.pressInPage, 'function', 'codex-own.js exports pressInPage');
+test('with the focus in the page\'s message box, the key is pressed once the card has it', async () => {
   const s = standIns({ focused: true, active: 'TEXTAREA' });
   assert.equal(await STEP.pressInPage(s.t, s.chat, '3'), true);
-  assert.deepEqual(s.keys, [{ key: '3', to: 'page', held: 'BODY' }]);
+  assert.deepEqual(s.keys, [{ key: '3', to: 'page', held: 'CARD' }]);
 });
 
-test('with the request card in the message box\'s place, the click on the page\'s log gives it the focus and the key goes to it', async () => {
-  const s = standIns({ focused: false, active: 'BODY', box: false });
-  assert.equal(await STEP.pressInPage(s.t, s.chat, '3'), true);
-  assert.deepEqual(s.keys, [{ key: '3', to: 'page', held: 'BODY' }]);
-  assert.deepEqual(s.clicks, ['#log']);
-});
-
-test('a page that does not get the focus gets no key: false, and nothing pressed', async () => {
-  assert.equal(typeof STEP.pressInPage, 'function', 'codex-own.js exports pressInPage');
-  const s = standIns({ focused: false, clickable: false });
-  assert.equal(await STEP.pressInPage(s.t, s.chat, '3'), false);
-  assert.deepEqual(s.keys, []);
+test('a card that does not get the focus, or no card, gets no key: false, and nothing pressed', async () => {
+  const covered = standIns({ focused: false, clickable: false });
+  assert.equal(await STEP.pressInPage(covered.t, covered.chat, '3'), false);
+  assert.deepEqual(covered.keys, []);
+  const none = standIns({ focused: true, active: 'BODY', card: false });
+  assert.equal(await STEP.pressInPage(none.t, none.chat, '3'), false, 'the page holding the focus is not enough');
+  assert.deepEqual(none.keys, []);
 });
 
 test('the step presses its number key through pressInPage, and no key straight to the window', () => {
