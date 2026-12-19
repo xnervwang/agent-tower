@@ -164,10 +164,9 @@ test('a trace gives the Layout and UpdateLayoutTree events of the renderer that 
 
 /* ---- step typing-lag-long ---- */
 
-/* What the pages measured on a Linux test machine on the made-up conversation of 10,000 rows, the higher median and
-   95th percentile of two runs in ms, with the log's rows out of sight skipped once drawn. A page that lays out and paints every row on
-   each key measured at least half as long again in the median on a conversation like it, so `slower` is each median
-   that much higher. */
+/* What the pages measured on a Linux test machine on the made-up 10,000-row conversation: the higher median and 95th
+   percentile of two runs, in ms. On a similar conversation, a page that lays out and paints every row on each key had
+   medians at least 1.5 times these, so `slower` multiplies each figure by 1.5. */
 const MEASURED = {
   Codex: { letter: [22.5, 27.4], enter: [138.5, 281.1], backspace: [160.9, 204.3] },
   'Claude Code': { letter: [43.9, 54.8], enter: [165.6, 184.1], backspace: [149.7, 168.2] },
@@ -176,7 +175,7 @@ const MEASURED = {
 const slower = (m) => Object.fromEntries(Object.entries(m).map(([k, [median, p95]]) => [k, [median * 1.5, p95 * 1.5]]));
 const figures = (m) => Object.fromEntries(Object.entries(m).map(([k, [median, p95]]) => [k, { n: 20, median, p95, max: p95 }]));
 
-test('typing-lag-long holds each page to a median and a 95th percentile for each kind of key, over what it measured, the median under half as long again', () => {
+test('typing-lag-long holds each page to a median and a 95th percentile ceiling for each kind of key, above what it measured', () => {
   assert.deepStrictEqual(Object.keys(L.LONG_LIMITS).sort(), ['Claude Code', 'Codex', 'OpenCode']);
   for (const [agent, lim] of Object.entries(L.LONG_LIMITS)) {
     assert.deepStrictEqual(Object.keys(lim).sort(), ['backspace', 'enter', 'letter'], agent);
@@ -193,7 +192,7 @@ test('typing-lag-long holds each page to a median and a 95th percentile for each
   assert.ok(L.LONG_GROW >= 16 && L.LONG_KEYS.length >= 16, 'enough keys of each kind for a 95th percentile');
 });
 
-test('typing-lag-long names each figure over its ceiling, and none of what the pages measure now', () => {
+test('typing-lag-long reports each figure over its ceiling and passes what the pages measure now', () => {
   for (const agent of Object.keys(MEASURED)) {
     assert.deepStrictEqual(L.overLong(figures(MEASURED[agent]), agent), [], agent);
     const over = L.overLong(figures(slower(MEASURED[agent])), agent);
