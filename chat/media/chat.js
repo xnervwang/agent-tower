@@ -12471,8 +12471,8 @@
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
-    if (BN) BN.statusChanged();
     thoughtWithHead(h);
+    if (BN) BN.statusChanged();
     document.title = h.title || 'New conversation';
     paintPageHead();
     document.body.dataset.status = h.status;
@@ -18613,9 +18613,9 @@
     } else if (m.type === 'models') {
       lastModels = m;
       applyModels(m);
+      opened('tools');
       /* The Fable limit's warning follows the model the list checks (claude-banners.js). */
       if (BN) BN.modelChanged();
-      opened('tools');
     } else if (m.type === 'conversations') {
       applyConversations(m);
     } else if (m.type === 'supervisorBadge') {

@@ -311,7 +311,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
     const at = page.indexOf('  function pickedFamily() {');
     const body = at < 0 ? '' : page.slice(at, page.indexOf('\n  }\n', at));
-    eq([at > 0, /const id = models\.selection \|\| 'claude\/default';/.test(body), /family: \(\) => pickedFamily\(\)/.test(page), /applyModels\(m\);\n\s*\/\*[^*]*\*\/\n\s*if \(BN\) BN\.modelChanged\(\);/.test(page)],
+    eq([at > 0, /const id = models\.selection \|\| 'claude\/default';/.test(body), /family: \(\) => pickedFamily\(\)/.test(page), /applyModels\(m\);\n\s*opened\('tools'\);\n\s*\/\*[^*]*\*\/\n\s*if \(BN\) BN\.modelChanged\(\);/.test(page)],
       [true, true, true, true], 'page: the Fable limit\'s warning follows the model the conversation\'s selection names, which a pick sets at once, and is drawn again when the list comes');
   });
 
