@@ -132,7 +132,8 @@ To pass something on to a conversation you lead:
 
    Agent Tower delivers the message to that conversation; while a turn runs there, it waits as one the user sent
    mid-turn would. Agent Tower first checks that this conversation ran the script with the message in the command, so
-   keep the message in the here-document rather than in a file.
+   keep the message in the here-document rather than in a file. Write the script's full path in the command, not a
+   variable that holds it.
 6. Agent Tower puts a line with your title and session id before every message you send. That line says that you
    sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
    (step 3), add no prefix of your own.

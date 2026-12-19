@@ -105,16 +105,56 @@ function heredocBodies(lines, from, heredocs) {
 /* Whether a word names the script `name`, with or without a folder. */
 const runs = (w, name) => w === name || w.endsWith('/' + name) || w.endsWith('\\' + name);
 const PYTHON = /(^|[\\/])(python[0-9.]*|py)(\.exe)?$/i;
+/* nice's niceness, and timeout's duration: a number with an optional unit. */
+const NICENESS = /^[+-]?[0-9]+$/;
+const DURATION = /^([0-9]+\.?[0-9]*|\.[0-9]+)[smhd]?$/;
+/* timeout's options that take no value, and those that take one, given apart (-k 5) or joined (-k5, --kill-after=5). */
+const TIMEOUT_FLAGS = ['--preserve-status', '--foreground', '--verbose', '-v', '-f', '-p'];
+const TIMEOUT_VALUED = ['-k', '-s', '--kill-after', '--signal'];
+/* How many words of `seg` from `i` on are a command that runs the rest (env, exec, command, nice with its options,
+   timeout with its options and duration), or 0 when seg[i] starts none, or one the command would refuse. */
+function wrapperWords(seg, i) {
+  const w = seg[i];
+  if (w === 'env' || w === 'exec' || w === 'command') return 1;
+  let j = i + 1;
+  if (w === 'nice') {
+    for (;;) {
+      const o = seg[j];
+      if (o === '-n' || o === '--adjustment') { if (!NICENESS.test(seg[j + 1] || '')) return 0; j += 2; continue; }
+      if (/^(-n|--adjustment=)[+-]?[0-9]+$/.test(o || '') || /^--?[0-9]+$/.test(o || '')) { j++; continue; }
+      if (o === '--') j++;
+      return j - i;
+    }
+  }
+  if (w === 'timeout') {
+    for (;;) {
+      const o = seg[j];
+      if (o === undefined) return 0;
+      if (TIMEOUT_FLAGS.includes(o)) { j++; continue; }
+      if (TIMEOUT_VALUED.includes(o)) { if (seg[j + 1] === undefined) return 0; j += 2; continue; }
+      if (/^-[ks]./.test(o) || /^--(kill-after|signal)=/.test(o)) { j++; continue; }
+      if (o === '--') j++;
+      break;
+    }
+    return DURATION.test(seg[j] || '') ? j + 1 - i : 0;
+  }
+  return 0;
+}
 /* Where a simple command runs script `name`: its first word, or the first after the interpreter, its options and
-   what comes before a command (variable assignments, env, exec, nice); -1 when it does not run it. */
+   what comes before a command (variable assignments, env, exec, command, nice and timeout with their options); -1 when
+   it does not run it. A word that is only a variable, such as "$RELAY", is not the script: what the shell runs then
+   cannot be read from the command. */
 function scriptAt(seg, name) {
   let python = false;
   for (let i = 0; i < seg.length; i++) {
     const w = seg[i];
     if (runs(w, name)) return i;
     if (PYTHON.test(w)) { python = true; continue; }
-    if (python ? /^-/.test(w) : /^[A-Za-z_][A-Za-z0-9_]*=/.test(w) || ['env', 'exec', 'nice', 'command'].includes(w)) continue;
-    return -1;
+    if (python) { if (/^-/.test(w)) continue; return -1; }
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) continue;
+    const n = wrapperWords(seg, i);
+    if (!n) return -1;
+    i += n - 1;
   }
   return -1;
 }

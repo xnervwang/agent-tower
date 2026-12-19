@@ -31,7 +31,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -252,6 +252,7 @@ async function run(t, engine) {
     try { fs.writeFileSync(path.join(t.out, `${label}-chat.log`), `${chatLogLines(user).join('\n')}\n`); } catch (_) { /* none */ }
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, `${label}-host.log`)); } catch (_) { /* none */ }
     if (id || start) await closeTabs([start, id]);
+    await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
