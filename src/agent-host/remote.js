@@ -588,8 +588,10 @@ function connectHost(options = {}) {
          the turn; it never sends it again. One a host answered notOpen goes again once the conversation is open there
          (reopen()). */
       async send(text, extra, how) {
-        /* The operation id a window gave it before (one it kept as it closed, sent again), else a new one. */
+        /* The operation id the page gave it, or the one a window gave it before when it is one it kept as it closed,
+           sent again (`kept`); else a new one. */
         const given = how && typeof how.op === 'string' && /^[0-9a-f]{8,64}$/.test(how.op) ? how.op : '';
+        const kept = !!how && how.kept === true;
         const op = given || crypto.randomBytes(8).toString('hex');
         const words = String(text || '');
         const ex = Array.isArray(extra) ? { images: extra } : (extra || {});
@@ -605,7 +607,7 @@ function connectHost(options = {}) {
           let epoch = p.epoch;
           try {
             const at = Date.now();
-            log(`sending ${op} to ${p.id}${given ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
+            log(`sending ${op} to ${p.id}${kept ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
             /* A message sent before its tab closed still goes, to the conversation the host keeps. */
             await within(p.disposed ? (c.connected ? null : c.ensure()) : p.live(), reachMs, 'reaching the conversation in the host');
             epoch = p.epoch;

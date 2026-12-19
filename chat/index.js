@@ -1023,7 +1023,7 @@ function start(context, log, gate, channel, core) {
   const resendUnsent = (id, items) => {
     log(`sending ${items.length} message(s) kept for ${id}`);
     for (const m of items) {
-      try { deliverHere(id, m.text, m.extra, m.op ? { op: m.op } : undefined); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
+      try { deliverHere(id, m.text, m.extra, m.op ? { op: m.op, kept: true } : undefined); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
   };
   /* A message sent from the history page of a conversation the Agent Tower background process had, which that process
