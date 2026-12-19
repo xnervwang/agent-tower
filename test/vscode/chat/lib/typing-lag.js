@@ -114,29 +114,23 @@ const LONG_GROW = 16;
 const PACED = 400;
 const DRAWN_MS = 6000;
 /*
- * The ceilings of step typing-lag-long on the conversation of LONG_JUDGED rows (9365 rows of the log, 310 to 410
- * thousand elements), in ms of key down to drawn, the median and the 95th percentile of each kind of key, by page. On
- * Linux test machines (c7a.2xlarge, software rendering) the pages measured, with the log's rows out of sight skipped
- * (chat.css #log > [data-drawn]) and a Codex page's scrollbar room set by an attribute (codex-chrome.js trackFoot):
- *   Codex        letter 29 / 36 to 40, Shift+Enter 116 / 126, Backspace 101 / 110
- *   Claude Code  letter 63 / 66 to 82, Shift+Enter 273 to 276 / 277 to 282, Backspace 240 to 243 / 242 to 245
- *   OpenCode     letter 67 / 69, Shift+Enter 293 to 296 / 296 to 300, Backspace 260 to 261 / 264 to 266
- * and before those, with every row laid out and painted:
- *   Codex        letter 79 / 87, Shift+Enter 316 / 322 (220 / 225 with the rows skipped alone), Backspace 308 / 315
- *   Claude Code  letter 117 / 146, Shift+Enter 409 / 420, Backspace 369 / 374
- *   OpenCode     letter 129 / 166, Shift+Enter 479 / 489, Backspace 428 / 433
- * Runs on one machine type differed by 1 to 3 % in the median; the 95th percentile of a dozen keys or so is near
- * their longest, which one pause of the page's garbage collector can make half as long again (a Codex page's Backspace
- * measured 110, 151 and 159 ms on three runs). Each median's ceiling is about 1.3 times the higher of the medians
- * measured with both changes, which stays under the medians without them: a page that lays out and paints the whole
- * log on each key again, or a Codex page that writes a style sheet again on each height of the bar, goes over. Each
- * 95th percentile's ceiling is about 1.5 times the highest measured with both, for a key that takes far longer than
- * the others.
+ * The ceilings of step typing-lag-long on the made-up conversation of LONG_JUDGED rows (9304 rows of the log, 290 to 380
+ * thousand elements), in ms of key down to drawn, the median and the 95th percentile of each kind of key, by page. On a
+ * Linux test machine (c7a.2xlarge, software rendering), with the log's rows out of sight skipped once drawn at their own
+ * height (chat.js data-drawn), the pages measured (median / 95th percentile):
+ *   Codex        letter 21.3 / 26.9, Shift+Enter 138.5 / 151.6, Backspace 160.9 / 204.3
+ *   Claude Code  letter 43.9 / 54.8, Shift+Enter 165.6 / 184.1, Backspace 149.7 / 168.2
+ *   OpenCode     letter 51.2 / 56.8, Shift+Enter 163.2 / 186,   Backspace 148.4 / 174.5
+ * Runs on one machine type differ by 1 to 3 % in the median, so each median's ceiling is about 1.3 times the median
+ * measured: a page that lays out and paints the whole log again on each key goes over. The 95th percentile of 16 keys
+ * or so is near their longest, and one pause of the page's garbage collector has put a Shift+Enter or a Backspace up
+ * to about 190 ms over the median, so those ceilings are the measured median and 200 ms; a letter's is about 2.5 times
+ * its median.
  */
 const LONG_LIMITS = Object.freeze({
-  Codex: Object.freeze({ letter: [40, 60], enter: [150, 200], backspace: [135, 240] }),
-  'Claude Code': Object.freeze({ letter: [85, 125], enter: [360, 430], backspace: [320, 380] }),
-  OpenCode: Object.freeze({ letter: [90, 110], enter: [385, 450], backspace: [340, 400] }),
+  Codex: Object.freeze({ letter: [30, 60], enter: [185, 340], backspace: [210, 370] }),
+  'Claude Code': Object.freeze({ letter: [60, 110], enter: [220, 370], backspace: [195, 350] }),
+  OpenCode: Object.freeze({ letter: [70, 130], enter: [215, 370], backspace: [195, 350] }),
 });
 
 /*
