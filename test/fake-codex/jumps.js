@@ -33,8 +33,7 @@
  *   end                   the turn ends
  * turn/interrupt ends such a turn at once with status interrupted and stops reading its lines; a line already under
  * way (a stream, say) still sends the rest of its messages. Each such turn, once it has counted the lines already in
- * the file, adds its id as a line to the file of the same name with ".started" after it, so that the step writes the
- * lines for the turn after that.
+ * the file, appends its id as a line to `<file>.started`, so that the step writes the lines for the turn after that.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
@@ -145,8 +144,8 @@ const agents = new Map();
 const live = new Map();
 /* Commands from `keep <id>` lines, which run on after their turn. */
 const kept = new Map();
-/* How late the next turn to start says it started (slowstart), and how late the next list of background terminals is
-   answered (slowlist), in milliseconds. */
+/* Delays in milliseconds: before the next turn reports that it started (slowstart), and before the next list of
+   background terminals is answered (slowlist). */
 let startLag = 0;
 let listLag = 0;
 /* For model/list, MODELS uses the same display name pattern that Codex uses for its own models: the id with its parts

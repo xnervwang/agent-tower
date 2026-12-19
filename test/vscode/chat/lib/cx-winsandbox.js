@@ -8,16 +8,16 @@
  * only: elsewhere Codex has no such sandbox and the step notes that it is skipped. The Codex channel is pointed at the
  * stand-in app-server (test/fake-codex-app-server.js) with a handler of this step's that answers
  * windowsSandbox/readiness with notConfigured, no sign-in needed and config.toml's Ask for approval. A new Codex
- * conversation's page then shows, over its message box, "Finish Windows setup to continue" with Windows's logo,
- * "Finish setup before creating files, editing code, or taking actions" and Continue, and its approval mode button
- * says Ask for approval. As Codex's own page does then, the conversation runs read only: a message sent from it goes,
- * its turn/start carrying Codex's Read only settings (the :read-only profile, approvals on request, the user asked).
- * On a channel whose requirements leave Read only out (no read-only sandbox, approvals on request only), the
- * conversation keeps Ask for approval and a message sent brings up the dialog "Unable to send message" with "Set up
- * Agent sandbox to continue", the message staying in the box and nothing going to Codex. Continue is not pressed: on a real Codex it changes the
- * system's settings. Then another such conversation's channel is swapped, its page open, for one whose program does
- * not exist, as when the setting goes back to its default on a computer without Codex: the banner goes and the
- * extension host still answers within 10 s. The channel goes back to its default afterwards.
+ * conversation's page then shows, over its message box, "Finish Windows setup to continue" with Windows's logo, "Finish
+ * setup before creating files, editing code, or taking actions" and Continue, and its approval mode button says Ask for
+ * approval. As Codex's own page does then, the conversation runs read only: its message is sent, and turn/start carries
+ * Codex's Read only settings (the :read-only profile, approvals on request, the user as reviewer). On a channel whose
+ * requirements leave Read only out (no read-only sandbox, approvals on request only), the conversation keeps a mode of
+ * its own in place of Read only and a message sent brings up the dialog "Unable to send message" with "Set up Agent
+ * sandbox to continue", the message staying in the box and nothing going to Codex. Continue is not pressed: on a real
+ * Codex it changes the system's settings. Then another such conversation's channel is swapped, its page open, for one
+ * whose program does not exist, as when the setting goes back to its default on a computer without Codex: the banner
+ * goes and the extension host still answers within 10 s. The channel goes back to its default afterwards.
  */
 const fs = require('fs');
 const path = require('path');
@@ -104,17 +104,17 @@ async function run(t) {
     check(seen.banner.above, 'right over the message box, where the other banners go', seen.banner);
     check(asked('windowsSandbox/readiness') >= 1, 'the engine asked Codex whether its sandbox is ready', asked('windowsSandbox/readiness'));
     const named = await until(async () => { const r = await chat.evaluate(readPage); return r.mode === 'Ask for approval' ? r : null; }, 10000);
-    check(!!named, 'its approval mode button says Ask for approval, the name Codex\'s page gives the Read only mode it runs in meanwhile', named || await chat.evaluate(readPage));
+    check(!!named, 'its approval mode button says Ask for approval, Codex\'s page\'s name for the Read only mode it runs in until the sandbox is set up', named || await chat.evaluate(readPage));
     await shot('cxw1-winsandbox-banner', { features: ['codex windows sandbox'], part: '#workbench\\.parts\\.editor',
-      expect: 'A new Codex conversation. Right above the message box a banner with round corners: at its left Windows\'s logo of four coloured squares, then "Finish Windows setup to continue" in bold with "Finish setup before creating files, editing code, or taking actions" in grey under it, and at its right a blue pill button "Continue". No spinner, no ×, no error mark, and no other banner over the message box. In the row under the message box the approval mode button says "Ask for approval".' });
+      expect: 'A new Codex conversation. Right above the message box a banner with round corners: at its left Windows\'s logo of four coloured squares, then "Finish Windows setup to continue" in bold with "Finish setup before creating files, editing code, or taking actions" in grey under it, and at its right a blue pill button "Continue". The banner has no spinner, close button or error mark, and it is the only banner over the message box. In the row under the message box the approval mode button says "Ask for approval".' });
     const users = seen.users;
     await chat.fill('#input', 'Explain what this folder holds.');
     await chat.press('#input', 'Enter');
     const went = await until(async () => { const r = await chat.evaluate(readPage); return r.users > users && !r.dialog && asked('turn/start') >= 1 ? r : null; }, 20000);
-    check(!!went, 'a message sent goes, with no dialog, as Codex\'s page sends it while the sandbox is not set up', went || { page: await chat.evaluate(readPage), turns: asked('turn/start') });
+    check(!!went, 'a message is sent with no dialog, as Codex\'s page does while the sandbox is not set up', went || { page: await chat.evaluate(readPage), turns: asked('turn/start') });
     const started = requests('turn/start');
     check(started.length >= 1 && started.every((x) => JSON.stringify(settingsOf(x)) === JSON.stringify(READ_ONLY)),
-      'its turn runs in Codex\'s Read only mode: each turn/start carries the :read-only profile, approvals on request and the user asked', started.map(settingsOf));
+      'its turn runs in Codex\'s Read only mode: each turn/start carries the :read-only profile, approvals on request and the user as reviewer', started.map(settingsOf));
   } finally {
     await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
     await setting('agentTower.chat.codex.channels', null).catch(() => {});
@@ -129,7 +129,7 @@ async function run(t) {
     const chat = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
     if (!check(!!chat, 'a new Codex conversation opens on the stand-in whose requirements leave Read only out')) return;
     const seen = await until(async () => { const r = await chat.evaluate(readPage); return r.banner && r.banner.shown && r.fullOff ? r : null; }, 20000);
-    if (!check(!!seen && !!seen.mode, 'it shows the Windows setup banner once its mode menu has read the requirements (Full access disabled), in a mode of its own', seen || await chat.evaluate(readPage))) return;
+    if (!check(!!seen && !!seen.mode, 'the conversation shows the Windows setup banner after its mode menu reads the requirements (Full access disabled), and keeps a mode of its own', seen || await chat.evaluate(readPage))) return;
     const users = seen.users;
     const turns = asked('turn/start', noReadOnlyLog);
     const threads = asked('thread/start', noReadOnlyLog);
@@ -141,7 +141,7 @@ async function run(t) {
     await sleep(500);
     const after = await chat.evaluate(readPage);
     check(after.input === 'Create a file named hello.txt.' && after.users === users && asked('turn/start', noReadOnlyLog) === turns && asked('thread/start', noReadOnlyLog) === threads,
-      'the message stays in the box and nothing goes to Codex', { after, turns: asked('turn/start', noReadOnlyLog), threads: asked('thread/start', noReadOnlyLog) });
+      'the message is still in the box, and Codex has received no thread or turn', { after, turns: asked('turn/start', noReadOnlyLog), threads: asked('thread/start', noReadOnlyLog) });
     await shot('cxw2-winsandbox-kept-back', { features: ['codex windows sandbox'], part: '#workbench\\.parts\\.editor',
       expect: 'Over the dimmed Codex page a wide dialog with round corners: "Unable to send message" in bold, "Set up Agent sandbox to continue" under it in grey, a wide blue OK, and a close button at its top right. Behind it the Windows setup banner is still over the message box, the approval mode button under the box names the conversation\'s own mode (Ask for approval in a run of this step alone), and the box still holds "Create a file named hello.txt."; no message of the user\'s is in the conversation.' });
     await chat.press('.sb-ok', 'Escape').catch(() => {});
