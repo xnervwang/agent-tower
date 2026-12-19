@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
