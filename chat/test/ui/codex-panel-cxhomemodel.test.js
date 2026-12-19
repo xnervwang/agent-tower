@@ -39,7 +39,7 @@ test('the home page\'s model button has the words of a new conversation\'s pill:
   assert.deepEqual(HOME.modelParts({ models: LISTED, hidden }, 'codex/gpt-5.6-sol', 'high'), { model: '5.6 Sol', effort: 'High', own: '' }, 'a hidden model by Codex\'s catalog');
 });
 
-test('the button and its hidden copy mark a custom name to be cut short, with the effort in its own part after it; a listed model\'s name is not marked', () => {
+test('the button and its hidden copy mark a custom name for cutting short and put the effort in a separate part after it; a listed model\'s name is not marked', () => {
   const p = homePage();
   p.codex({ model: modelOf(`codex/${LONG}`, 'low') });
   const btn = p.$('homeModel');
@@ -59,7 +59,7 @@ test('Codex\'s sheet cuts a custom name short with an ellipsis past 200px, only 
   const start = SHEET.indexOf('/* ---- Model popup: start ----');
   const end = SHEET.indexOf('/* ---- Model popup: end ---- */');
   const rule = /(^|\n)([^\n{}]*\.home-model-name\[data-cx-own\]) \{([^}]*)\}/.exec(SHEET.slice(start, end));
-  assert.ok(rule, 'a rule for the custom name between the two markers chat-sidebar.js uses to embed that part of the sheet');
+  assert.ok(rule, 'a rule for the custom name inside the part of the sheet that chat-sidebar.js embeds');
   assert.equal(rule[2].trim(), '#homeModelFit .home-model-name[data-cx-own]', 'only the home page\'s model button');
   for (const d of ['display: inline-block', 'max-width: 200px', 'overflow: hidden', 'white-space: nowrap', 'text-overflow: ellipsis']) assert.ok(rule[3].includes(d), `cut short: ${d}`);
   const page = SIDEBAR.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });

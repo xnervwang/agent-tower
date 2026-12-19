@@ -41,7 +41,7 @@ body.cx-chrome #pageHead .cx-page-child[hidden], body.cx-chrome.cx-child-head #p
 .cx-head[hidden] {
   display: none;
 }
-/* A new conversation's, before its first message: not shown, its room kept (codex-chrome.js paintTitle). */
+/* A new conversation's head before its first message: hidden, but keeping its space (codex-chrome.js paintTitle). */
 .cx-head[data-fresh] {
   visibility: hidden;
 }
@@ -1861,11 +1861,12 @@ body[data-agent="Codex"] #pinned {
 /* The page's background from the log's top down to 2px under the pin, across the whole log from its left edge to the
    scrollbar, as on the other pages (claude-pin-place.css): a summary card or a call's box wider than the pin, scrolled
    under it, shows past neither of its sides. --pin-l and --pin-r are how far the pin stands in from the log's left edge
-   and from the scrollbar's left edge (100vw is the width of the log's part of the page, which #middle spans). The strip is placed from the pin's padding box, inside its 3px bar at the left and, in a theme but a high
-   contrast one, inside its 1px edges at the top, the right and the foot (claude-own-message.css); it starts at the log's
-   top, 8px over the pin's box, as chat.css starts it. The pin and 2px round it are cut out of the strip, the cut's
-   corners cut 6px across, so that the ring of the page's background under the pin, 6px round its 12px corners, covers
-   what the cut and the round corners leave. Rules as specific as chat.css's for the strip, in a sheet after it. */
+   and from the scrollbar's left edge (100vw is the width of #middle, the log's part of the page). The strip is placed
+   from the pin's padding box, inside its 3px bar at the left and, in a theme but a high contrast one, inside its 1px
+   edges at the top, the right and the foot (claude-own-message.css); it starts at the log's top, 8px over the pin's
+   box, as chat.css starts it. The pin and 2px round it are cut out of the strip, the cut's corners cut 6px across, so
+   that the ring of the page's background under the pin, 6px round its 12px corners, covers what the cut and the round
+   corners leave. Rules as specific as chat.css's for the strip, in a sheet after it. */
 body[data-agent="Codex"] #pinned {
   --pin-l: max(var(--page-side), calc((100vw - var(--dock)) / 2));
   --pin-r: var(--cx-rail-room);

@@ -4,23 +4,24 @@
 
 'use strict';
 /*
- * The stand-in app-server's answers for the checks of an app-server taken on by a later conversation host
- * (test/parts/96w-codex-adopt.js), loaded through FAKE_CODEX_EXTRA before the others:
+ * Requests the stand-in app-server answers for test/parts/96w-codex-adopt.js, which checks that a later conversation
+ * host can take over an app-server an earlier host left running. Loaded through FAKE_CODEX_EXTRA before the other
+ * modules:
  *
  *   fake/ask        { threadId, kind, ms? }  asks the client a question for `threadId` outside any turn, as Codex asks
- *                   an MCP server's form: kind 'form' a blocking one, 'countdown' one declined by the client when `ms`
- *                   is up (its _meta.autoResolutionMs). Answered at once with { id }, the request's id; once the client
- *                   answers it, the notification fake/answered { id, result } follows.
+ *                   an MCP server's form: kind 'form' asks a blocking one, 'countdown' one that the client declines
+ *                   when `ms` is up (its _meta.autoResolutionMs). Answered at once with { id }, the request's id; once
+ *                   the client answers it, the notification fake/answered { id, result } follows.
  *   fake/pid        { pid }, this process's id.
- *   turn/start      of a message "ask approval": a turn that asks to run a command (item/commandExecution/requestApproval,
- *                   an id of this module's) and ends once answered, its reply "approved: <decision>"; of "ask question": one
- *                   that asks "Red or blue?" (item/tool/requestUserInput) and ends once answered, its reply "You chose
- *                   <answer>."; of "stream <n> <ms>":
- *                   a turn whose reply comes as n pieces "0," "1," ... one every ms milliseconds, then ends. Other
- *                   messages go to the next module.
+ *   turn/start      for the message "ask approval", a turn that asks to run a command
+ *                   (item/commandExecution/requestApproval, with an id from this module) and replies
+ *                   "approved: <decision>" once answered; for "ask question", a turn that asks "Red or blue?"
+ *                   (item/tool/requestUserInput) and replies "You chose <answer>." once answered; for
+ *                   "stream <n> <ms>", a turn whose reply comes in n pieces "0," "1," ..., one every ms milliseconds.
+ *                   Each of these turns ends after its reply. Other messages go to the next module.
  *
- * Each answer the client writes to one of these requests, and to any request whose id it does not know, is logged as
- * a line { answer: id, result } in FAKE_CODEX_LOG, so that an answer written twice is seen twice. Each initialize and
+ * Each answer the client writes to one of these requests, or to any request whose id it does not know, is logged as
+ * a line { answer: id, result } in FAKE_CODEX_LOG, so a duplicate answer shows up as two lines. Each initialize and
  * thread/resume is logged with this process's id as well, { method, pid }, as several stand-ins may share that log.
  */
 const fs = require('fs');
@@ -31,7 +32,7 @@ const open = new Map();
 const note = (x) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify(x)}\n`); };
 
 /* The answers to this module's requests come on standard input as lines without a method; they are taken here before
-   the stand-in's own reader, which knows only its own. */
+   the stand-in's own reader, which knows only the requests it sent itself. */
 let buf = '';
 process.stdin.on('data', (d) => {
   buf += d;

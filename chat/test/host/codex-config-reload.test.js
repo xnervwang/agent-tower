@@ -6,9 +6,8 @@
 /*
  * Once the work plan hooks are trusted in Codex, the conversations already open run them from their next turn: the
  * Codex pages' ask and the Trust command of src/host/codex-work-plan.js call onTrusted when they find the hooks
- * trusted, whether the user has just trusted them or they were trusted before; src/host/codex-config-reload.js has
- * the Codex engine's app-servers read config.toml again, and logs a line when there is no engine to ask or the reload
- * fails.
+ * trusted, whether the user trusts them now or did so earlier. src/host/codex-config-reload.js then has the Codex
+ * engine's app-servers read config.toml again, and logs a line when there is no engine to ask or the reload fails.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -75,7 +74,7 @@ test('no onTrusted when the user does not trust the hooks', async () => {
   t.plan.dispose();
 });
 
-test('Trust them in the Trust command calls onTrusted, also after Not now on the pages', async () => {
+test('the Trust command calls onTrusted when the user answers Trust them, even after Not now on the pages', async () => {
   const t = make();
   t.st.review = [HOOK(0)];
   await t.plan.start();

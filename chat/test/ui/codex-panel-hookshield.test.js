@@ -9,7 +9,7 @@
  * trust, the open Codex pages with no message waiting read Review hooks again (src/host/codex-hooks.js followPlan, as
  * chat/index.js wires it): after an install the button comes with how many, a changed plugin changes the number, a
  * trust takes it away. Hooks listed as they were are not read again, and the pages of one channel and folder share one
- * read. A page whose message waits for the first pass reads the hooks once that wait ends
+ * read. A page whose message is held for the first pass reads the hooks after that pass
  * (chat/test/ui/codex-panel-hookwait.test.js). The conversations' engine is a stand-in whose hooks/list answers from what
  * the stand-in Codex of the work plan holds, as Codex's reads them from disk on each call.
  */
