@@ -25,8 +25,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const cp = require('child_process');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, processesWith } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -127,9 +126,8 @@ async function run(t) {
         question: !!document.querySelector('.question:not(.settled)') }; }, [text, less]).catch(() => null) : null;
   };
   const idleWith = (c, text, times = 1, ms = 30000, less = '') => until(async () => { const s = await look(c, text, less); return s && s.status === 'idle' && s.count >= times ? s.count : null; }, ms);
-  /* The stand-in app-servers of this step that run now. */
-  const appServers = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
-    .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-codex-app-server.js') && m[2].includes(runMark)).map((m) => Number(m[1]));
+  /* The stand-in app-servers of this step that run now, by process id. */
+  const appServers = () => processesWith(runMark).filter((p) => p.args.includes('fake-codex-app-server.js')).map((p) => p.pid).sort((a, b) => a - b);
   const logged = () => { try { return fs.readFileSync(codexLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
   const hostLogLines = () => hostLines(hostLog, logFrom);
   const results = [];
@@ -216,7 +214,8 @@ async function run(t) {
       check(!!chose && counts.chose === 1, `${tag}: the question answered in the next host, its turn ends with the answer, once`, { chose, counts });
       check(asked('initialize') === inits && inits === 1 && asked('thread/resume') === resumes,
         `${tag}: the app-server was sent initialize once, by the host that started it, and not asked to resume a conversation after the change`,
-        { inits, now: asked('initialize'), resumesBefore: resumes, resumesNow: asked('thread/resume') });
+        { inits, now: asked('initialize'), resumesBefore: resumes, resumesNow: asked('thread/resume'), server: servers[0],
+          initialized: logged().filter((l) => l.method === 'initialize' && l.pid).map((l) => l.pid) });
       if (idle) await sayTo(idle, 'Say after');
       const goesOn = idle ? await idleWith(idle, 'Done: Say after') : null;
       check(!!goesOn && JSON.stringify(appServers()) === JSON.stringify(servers), `${tag}: the idle conversation answers its next message through the same app-server`, { goesOn, now: appServers() });
@@ -242,6 +241,8 @@ async function run(t) {
     try { fs.cpSync(path.join(user, 'logs'), path.join(t.out, `${name}-window-logs`), { recursive: true }); } catch (_) { /* none */ }
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+    /* Again, with how the last host ended. */
+    try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     for (const pid of appServers()) { try { process.kill(pid, 'SIGTERM'); } catch (_) { /* gone */ } }
     for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
   }

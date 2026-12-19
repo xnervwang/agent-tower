@@ -45,6 +45,22 @@ function hostProcesses(base) {
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
 }
 
+/* The processes whose command line holds `word`: [{ pid, args }]. On Windows they are read from Win32_Process, as
+   hostProcesses() reads them: a ps there, Git's, lists only the processes of its own runtime. The word reaches
+   PowerShell through its environment, so that its own command line does not hold it. */
+function processesWith(word) {
+  let lines = [];
+  if (process.platform === 'win32') {
+    const r = cp.spawnSync('powershell', ['-NoProfile', '-Command',
+      'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:AT_PROCESS_WORD) } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }'],
+    { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20, env: { ...process.env, AT_PROCESS_WORD: String(word) } });
+    lines = String(r.stdout || '').split(/\r?\n/);
+  } else {
+    lines = String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n');
+  }
+  return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes(String(word))).map((m) => ({ pid: Number(m[1]), args: m[2] }));
+}
+
 /* The build a host process runs, read from the copy its main.js is in (src/agent-host/install.js): { build, installed },
    `installed` the install stamp in the copy's manifest. */
 function copyOf(proc) {
@@ -360,4 +376,4 @@ async function run(t) {
   check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');
 }
 
-module.exports = { run, hostProcesses };
+module.exports = { run, hostProcesses, processesWith };

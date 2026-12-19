@@ -26,8 +26,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const cp = require('child_process');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, processesWith } = require('./agent-host');
 const { hostLines, handover } = require('./host-handover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -78,8 +77,7 @@ async function run(t) {
   const releaseNow = () => { released += 1; fs.writeFileSync(release, String(released)); };
   /* On the stand-in's command line, so that this step finds its own app-server among the machine's processes. */
   const runMark = `--hq-run=${process.pid}-${Date.now()}`;
-  const appServers = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
-    .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-codex-app-server.js') && m[2].includes(runMark)).map((m) => Number(m[1]));
+  const appServers = () => processesWith(runMark).filter((p) => p.args.includes('fake-codex-app-server.js')).map((p) => p.pid).sort((a, b) => a - b);
   const w = await t.second({ 'agentTower.chat.runInBackground': true,
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX, runMark],
       env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: RELEASE_FILE, FAKE_CONV_STATE: state, FAKE_CODEX_RELEASE: release } }] }, name, { ownBuild: true });
@@ -196,6 +194,8 @@ async function run(t) {
     try { fs.cpSync(path.join(user, 'logs'), path.join(t.out, `${name}-window-logs`), { recursive: true }); } catch (_) { /* none */ }
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+    /* Again, with how the last host ended. */
+    try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     for (const pid of appServers()) { try { process.kill(pid, 'SIGTERM'); } catch (_) { /* gone */ } }
     for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
   }
