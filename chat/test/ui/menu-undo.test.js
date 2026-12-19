@@ -190,13 +190,20 @@ function fakeWindow({ focused = false, held = false, parentThrows = false, colla
   doc.body = { tagName: 'BODY' };
   doc.documentElement = { tagName: 'HTML' };
   doc.activeElement = doc.body;
-  const parent = { document: { held, hasFocus() { return this.held; } } };
-  const win = { document: doc, addEventListener: on, removeEventListener: off };
+  const upListeners = {};
+  const parent = { document: { held, hasFocus() { return this.held; } },
+    addEventListener: (type, fn) => { (upListeners[type] = upListeners[type] || []).push(fn); },
+    removeEventListener: (type, fn) => { upListeners[type] = (upListeners[type] || []).filter((f) => f !== fn); } };
+  const focusCalls = [];
+  const win = { document: doc, addEventListener: on, removeEventListener: off,
+    focus() { focusCalls.push('window'); if (this.focusable !== false) doc.focused = true; } };
   if (parentThrows) Object.defineProperty(win, 'parent', { get() { return { get document() { throw new Error('blocked'); } }; } });
   else win.parent = parent;
   const element = (tag, events) => ({ tagName: tag, isConnected: true, ownerDocument: doc, focus(o) { events.push(['focus', tag, o]); doc.activeElement = this; } });
   const fire = (type, data) => { for (const f of [...(listeners[type] || [])]) f({ data }); };
-  return { win, doc, parent, listeners, commands, element, fire, send: (data) => fire('message', data), focusIn: (el) => { doc.activeElement = el; fire('focusin'); } };
+  /* The frame that holds the page taking the focus as VS Code gives it, or letting it go, as its events say. */
+  const hold = (type) => { for (const f of [...(upListeners[type] || [])]) f({}); };
+  return { win, doc, parent, listeners, upListeners, focusCalls, commands, element, fire, hold, send: (data) => fire('message', data), focusIn: (el) => { doc.activeElement = el; fire('focusin'); } };
 }
 /* Attaches the page's side to `w`, and resolves with what came of the next command: [command, ran]. */
 const attached = (w, waitMs = 200) => {
@@ -281,6 +288,61 @@ test('the focus staying elsewhere in VS Code, or a press on the page meanwhile, 
   assert.deepEqual(w.commands, []);
 });
 
+test('VS Code giving the focus to the holding frame and not moving it on: the page takes the focus itself and carries the command out', async () => {
+  const w = fakeWindow({});
+  const next = attached(w, 1000);
+  const box = w.element('TEXTAREA', []);
+  w.focusIn(box);
+  w.focusIn(w.doc.body);
+  const order = [];
+  w.doc.execCommand = (c) => { order.push(['run', c, w.doc.focused]); return true; };
+  box.focus = () => { order.push(['box', w.doc.focused]); w.doc.activeElement = box; };
+  w.hold('focus');
+  const got = next();
+  w.send({ type: 'editHistory', command: 'undo' });
+  assert.deepEqual(await got, ['undo', true]);
+  assert.deepEqual(w.focusCalls, ['window'], "the page's own window takes the focus, as VS Code would have moved it on");
+  assert.deepEqual(order, [['box', true], ['run', 'undo', true]]);
+});
+
+test('the holding frame taking the focus while the page waits counts too; the focus leaving the webview does not', async () => {
+  const w = fakeWindow({});
+  const next = attached(w, 1000);
+  w.focusIn(w.element('TEXTAREA', []));
+  const got = next();
+  w.send({ type: 'editHistory', command: 'redo' });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(w.commands, []);
+  w.hold('focus');
+  assert.deepEqual(await got, ['redo', true]);
+  const away = fakeWindow({});
+  const later = attached(away, 80);
+  away.focusIn(away.element('TEXTAREA', []));
+  away.hold('focus');
+  away.hold('blur');
+  const none = later();
+  away.send({ type: 'editHistory', command: 'undo' });
+  assert.deepEqual(await none, ['undo', false], 'the holding frame lost the focus to another part of VS Code first');
+  assert.deepEqual(away.commands, []);
+  assert.deepEqual(away.focusCalls, []);
+});
+
+test('the holding frame is followed through its own focus and blur events, from what it says at the start', () => {
+  const w = fakeWindow({ held: true });
+  const h = EH.holdingFrame(w.win);
+  assert.equal(h.held(), true);
+  w.hold('blur');
+  assert.equal(h.held(), false);
+  w.hold('focus');
+  assert.equal(h.held(), true);
+  h.dispose();
+  assert.deepEqual([w.upListeners.focus, w.upListeners.blur], [[], []]);
+  const top = fakeWindow({});
+  top.win.parent = top.win;
+  assert.equal(EH.holdingFrame(top.win).held(), false, 'a page that is its own top frame');
+  assert.equal(EH.holdingFrame(fakeWindow({ parentThrows: true }).win).held(), false, 'the holding frame out of reach');
+});
+
 test('the page runs undo and redo alone', async () => {
   const w = fakeWindow({ focused: true });
   const next = attached(w);
@@ -308,7 +370,7 @@ test('with nothing focused on the page, the element focused last takes the focus
   assert.deepEqual(order, [['focus', { preventScroll: true }], ['run', 'undo']]);
 });
 
-test('with the focus back in VS Code\'s frame alone, the box with the focus takes it into the page\'s frame too', async () => {
+test('with the focus back in VS Code\'s frame alone, the page\'s window takes it, or else the box with the focus does', async () => {
   const w = fakeWindow({ held: true });
   const next = attached(w);
   const events = [];
@@ -316,15 +378,27 @@ test('with the focus back in VS Code\'s frame alone, the box with the focus take
   const got = next();
   w.send({ type: 'editHistory', command: 'undo' });
   await got;
-  assert.deepEqual(events, [['focus', 'TEXTAREA', { preventScroll: true }]]);
+  assert.deepEqual(w.focusCalls, ['window']);
+  assert.deepEqual(events, [], 'the box keeps the focus inside the page as it was');
   assert.deepEqual(w.commands, ['undo']);
+  const refused = fakeWindow({ held: true });
+  refused.win.focusable = false;
+  const after = attached(refused);
+  const typed = [];
+  refused.focusIn(refused.element('TEXTAREA', typed));
+  const ran = after();
+  refused.send({ type: 'editHistory', command: 'undo' });
+  await ran;
+  assert.deepEqual(typed, [['focus', 'TEXTAREA', { preventScroll: true }]], 'the window could not take it: the box asks for it');
+  assert.deepEqual(refused.commands, ['undo']);
   const btn = fakeWindow({ held: true });
-  const after = attached(btn);
+  btn.win.focusable = false;
+  const third = attached(btn);
   const pressed = [];
   btn.focusIn(btn.element('BUTTON', pressed));
-  const ran = after();
+  const done = third();
   btn.send({ type: 'editHistory', command: 'undo' });
-  await ran;
+  await done;
   assert.deepEqual(pressed, [], 'a button keeps the focus where it is');
   assert.deepEqual(btn.commands, ['undo']);
 });
