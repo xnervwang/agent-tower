@@ -76,7 +76,12 @@ function rowsOf(next = 0) {
   }
   /* Where the reply of a turn the compaction fell inside is, against the compaction's line and the question after it,
      and the user's messages with no text: a half turn is drawn as its reply alone. */
+  /* A row out of sight that the page skips (chat.css content-visibility: auto) has no innerText: the log's rows are
+     drawn while it is read, and given back their own content-visibility after. */
+  const kept = log ? [...log.children].map((r) => [r, r.style.contentVisibility]) : [];
+  for (const [r] of kept) r.style.contentVisibility = 'visible';
   const text = log ? log.innerText : '';
+  for (const [r, v] of kept) r.style.contentVisibility = v;
   const empty = log ? [...log.querySelectorAll('.msg.user')].filter((n) => !(n.textContent || '').trim()).length : -1;
   const at = (re) => { const m = re.exec(text); return m ? m.index : -1; };
   const half = { reply: at(/after the compaction\./), line: at(/Conversation compacted|Compacted/i), next: next ? at(new RegExp(`Question ${next}\\b`)) : -1 };
