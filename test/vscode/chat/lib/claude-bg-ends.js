@@ -44,7 +44,7 @@ function readEnds({ names, agent }) {
     if (!r || !shown(r)) return { name, shown: false };
     const state = r.querySelector(':scope > .tool-head > .tool-state');
     return { name, shown: true, said: shown(state) ? text(state) : '', pill: !!state && state.classList.contains('ef-word'), stop: !!state && state.classList.contains('bg-stop-word'),
-      runs: r.classList.contains('bg-runs'), dot: dot(r), quiet: probe(r, 'background-color', 'var(--cc-quiet)'), fail: probe(r, 'background-color', 'var(--fail-dot, var(--fail))') };
+      runs: r.classList.contains('bg-runs'), dot: dot(r), quiet: probe(r, 'background-color', 'var(--cc-quiet)'), fail: probe(r, 'background-color', 'var(--cc-error-mark, var(--fail))') };
   });
   const a = [...document.querySelectorAll('#log > .tool.agent-row')].find((x) => text(x.querySelector('.tool-summary')) === agent);
   const end = a && a.querySelector(':scope > .tool-head > .agent-end');
