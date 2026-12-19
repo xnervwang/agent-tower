@@ -117,20 +117,23 @@ const DRAWN_MS = 6000;
  * The ceilings of step typing-lag-long on the made-up conversation of LONG_JUDGED rows (9304 rows of the log, 290 to 380
  * thousand elements), in ms of key down to drawn, the median and the 95th percentile of each kind of key, by page. On a
  * Linux test machine (c7a.2xlarge, software rendering), with the log's rows out of sight skipped once drawn at their own
- * height (chat.js data-drawn), the pages measured (median / 95th percentile):
- *   Codex        letter 21.3 / 26.9, Shift+Enter 138.5 / 151.6, Backspace 160.9 / 204.3
- *   Claude Code  letter 43.9 / 54.8, Shift+Enter 165.6 / 184.1, Backspace 149.7 / 168.2
- *   OpenCode     letter 51.2 / 56.8, Shift+Enter 163.2 / 186,   Backspace 148.4 / 174.5
- * Runs on one machine type differ by 1 to 3 % in the median, so each median's ceiling is about 1.3 times the median
+ * height (chat.js data-drawn), the pages measured on two runs (median / 95th percentile):
+ *   Codex        letter 21.3 / 26.9 and 22.5 / 27.4, Shift+Enter 138.5 / 151.6 and 138.2 / 281.1,
+ *                Backspace 160.9 / 204.3 and 159.5 / 168.9
+ *   Claude Code  letter 43.9 / 54.8 and 37.8 / 49.7, Shift+Enter 165.6 / 184.1 and 150.4 / 165.7,
+ *                Backspace 149.7 / 168.2 and 135.6 / 146.5
+ *   OpenCode     letter 51.2 / 56.8 and 42.7 / 53.5, Shift+Enter 163.2 / 186 and 177.2 / 191.7,
+ *                Backspace 148.4 / 174.5 and 169.4 / 192.2
+ * The medians of two runs differed by up to 15 %, so each median's ceiling is about 1.3 times the higher median
  * measured: a page that lays out and paints the whole log again on each key goes over. The 95th percentile of 16 keys
  * or so is near their longest, and one pause of the page's garbage collector has put a Shift+Enter or a Backspace up
- * to about 190 ms over the median, so those ceilings are the measured median and 200 ms; a letter's is about 2.5 times
- * its median.
+ * to about 190 ms over the median, so those ceilings are the higher median measured and 200 ms; a letter's is about
+ * 2.5 times its median.
  */
 const LONG_LIMITS = Object.freeze({
   Codex: Object.freeze({ letter: [30, 60], enter: [185, 340], backspace: [210, 370] }),
   'Claude Code': Object.freeze({ letter: [60, 110], enter: [220, 370], backspace: [195, 350] }),
-  OpenCode: Object.freeze({ letter: [70, 130], enter: [215, 370], backspace: [195, 350] }),
+  OpenCode: Object.freeze({ letter: [70, 130], enter: [235, 380], backspace: [225, 370] }),
 });
 
 /*
