@@ -41,7 +41,8 @@ const HANDOVER_MS = 120000;
 /* How long the queued message's turn runs before the step releases it. */
 const QUEUED_RUNS_MS = 5000;
 
-/* The build of the host copy a host process runs from (src/agent-host/install.js names the copy after it). */
+/* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
+   its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
 /* t: { check, shot, until, sleep, frameWith, second, root, home, vsix, code, env, out } */
