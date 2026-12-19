@@ -6,17 +6,18 @@
 /*
  * The box over the context ring while a request waits, on a Claude Code, a Codex and an OpenCode page, for
  * test/vscode/chat/run.js on the fake backend: the stand-in claude program asks to run a command
- * (helper/stand-in-turns/echo.js), the stand-in app-server asks one of Codex's own questions over the message box
- * (test/fake-codex-app-server.js), and the OpenCode conversation plays a turn that asks to edit a file
+ * (helper/stand-in-turns/echo.js), the stand-in app-server asks for a command's approval and one of Codex's own
+ * questions (test/fake-codex-app-server.js), and the OpenCode conversation plays a turn that asks to edit a file
  * (lib/opencode-turns.js). On each page, with the request waiting, the keyboard's focus brought to the ring with Tab
  * from the message box and then the pointer resting on the ring leave every answer of the request in sight: the box is
  * not drawn over any part of a waiting request that shows (chat/media/dock-yield.js overAsk). The next Tab takes the box
  * away at once, before the page draws again, so the next stop is not left under it. With the request answered the
  * ring's box opens on the keyboard's focus as before and closes at once when the focus moves on.
- * On the Codex page a command's approval comes first. With its card open it takes the message box's place, as on
- * Codex's own page (chat/media/chat.js coverBox), so the box, its row of buttons and the ring leave the page and no box
- * over the ring can cover the card. If the pointer had the ring's box open when the approval came, that box goes with
- * the ring in the same frame. Once the approval is answered, the message box and the ring come back.
+ * On the Codex page both requests take the message box's place, as on Codex's own page (chat/media/chat.js coverBox):
+ * a command's approval with its card open, then one of Codex's own questions. While either waits the box, its row of
+ * buttons and the ring leave the page, so no box over the ring can cover the card. If the pointer had the ring's box
+ * open when the request came, that box goes with the ring in the same frame. Once the request is answered, the message
+ * box and the ring come back.
  * If a part fails on one page, the step records the failure, answers that page's request, closes its conversation and
  * goes on to the next page.
  */
@@ -31,8 +32,8 @@ const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 /* What a picture with the ring focused and a request waiting shows. */
 const FOCUSED = (name) => `A ${name} conversation with a request waiting over or just above its message box, every one of its answers in full view and nothing drawn over them; the small round context ring under the message box has the keyboard's focus ring. No box with "of context remaining" covers any part of the request.`;
-/* What a picture of the Codex page shows with its question waiting over the message box and the ring focused. */
-const FOCUSED_QUESTION = 'A Codex conversation with the question "Which colour?" waiting over its message box, the answers "red" and "blue" and its Submit in full view and nothing drawn over them; the message box and the row of buttons under it still shown, and the small round context ring in that row has the keyboard\'s focus ring. No box with "of context remaining" covers any part of the question.';
+/* What a picture of the Codex page shows with its question waiting in the message box's place. */
+const QUESTION_COVERS = 'A Codex conversation with the question "Which colour?" in the place of its message box, the answers "red" and "blue" and its Submit in full view and nothing drawn over them. The message box, the row of buttons under it and the small round context ring are not shown while the question waits, and no box with "of context remaining" is drawn anywhere.';
 /* The stand-in claude program's turn asking to run a command, and the stand-in app-server's message asking to approve
    one. */
 const CL_ASK = '[turn:echo] ask echo ring box';
@@ -175,35 +176,35 @@ async function run(t) {
     } finally { await settle(cl.page); await cl.close(); }
   });
 
-  /* On the Codex page, with nothing waiting, the pointer rests on the ring until its box opens; a command's approval
-     then comes with its card open. In the frame it takes the message box's place the box, its row of buttons and the
-     ring are out of the page, and the box over the ring with them; a moment later too. Once the approval is answered,
-     the message box and the ring come back. */
-  const covered = async (f) => {
+  /* On the Codex page, with nothing waiting, the pointer rests on the ring until its box opens; a request then comes,
+     `what` named in the checks, sent by `ask` and answered by `answer`. In the frame its card takes the message box's
+     place the box, its row of buttons and the ring are out of the page, and the box over the ring with them; a moment
+     later too, when `picture`, if given, takes the page's picture. Once the request is answered, the message box and
+     the ring come back. */
+  const covered = async (f, what, ask, answer, picture) => {
     await pointerAway(page, f, until);
     await f.hover('#ring', { timeout: 10000 }).catch(() => {});
     const open = await until(async () => { const r = await read(f); return r.shown ? r : null; }, 5000);
-    if (!check(!!open, 'Codex: with nothing waiting, the pointer resting on the ring opens its box', await read(f))) return;
-    await f.fill('#input', CX_APPROVE);
+    if (!check(!!open, `Codex: with nothing waiting, the pointer resting on the ring opens its box (before ${what})`, await read(f))) return;
     const frame = f.evaluate(coverFrameIn(30000)).catch((e) => ({ error: e.message }));
-    await f.press('#input', 'Enter');
+    await ask();
     const first = await frame;
-    if (!check(!!first && !first.error, 'Codex: a command\'s approval comes with its card open and takes the message box\'s place', first || await read(f))) return;
+    if (!check(!!first && !first.error, `Codex: ${what} comes and takes the message box's place`, first || await read(f))) return;
     check(first.asks.length > 0 && !first.composer && !first.ring,
-      'Codex: while the approval waits with its card open the message box, its row of buttons and the context ring leave the page, as on Codex\'s own page', first);
-    check(!!first.before && first.before.shown, 'Codex: in the frame before the approval comes, the box over the ring is still open with the pointer on the ring', first.before);
-    check(!first.shown, 'Codex: and the box the pointer had open over the ring disappears with the ring, in the same frame the card takes the box\'s place', first);
+      `Codex: while ${what} waits the message box, its row of buttons and the context ring leave the page, as on Codex's own page`, first);
+    check(!!first.before && first.before.shown, `Codex: in the frame before ${what} comes, the box over the ring is still open with the pointer on the ring`, first.before);
+    check(!first.shown, `Codex: and the box the pointer had open over the ring disappears with the ring, in the same frame ${what} takes the box's place`, first);
     await sleep(700);
     const later = await read(f);
-    check(later.asks.length > 0 && later.covered && !later.shown && !later.ring, 'Codex: a moment later the approval still waits and no box over the ring is drawn', later);
+    check(later.asks.length > 0 && later.covered && !later.shown && !later.ring, `Codex: a moment later ${what} still waits and no box over the ring is drawn`, later);
+    if (picture) await picture();
     await pointerAway(page, f, until);
-    await f.click(ANSWER).catch(() => {});
+    await answer();
     const back = await until(async () => { const r = await read(f); return r.asks && !r.asks.length && r.composer && r.ring ? r : null; }, 30000);
-    check(!!back, 'Codex: once the approval is answered, the message box and the ring are back', back || await read(f));
+    check(!!back, `Codex: once ${what} is answered, the message box and the ring are back`, back || await read(f));
   };
 
-  /* The Codex page: the approval that takes the message box's place (covered), then one of Codex's own questions over
-     the box, which stays. */
+  /* The Codex page: the approval, then one of Codex's own questions, each taking the message box's place (covered). */
   await part('Codex', async () => {
     const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
     const wasMeter = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.contextMeter").globalValue;');
@@ -216,14 +217,15 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
       cx = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
       if (!check(!!cx, 'a Codex conversation opens on the stand-in app-server')) return;
-      await covered(cx);
-      await looks(cx, 'Codex', async () => { await cx.fill('#input', CX_QUESTION); await cx.press('#input', 'Enter'); },
+      await covered(cx, 'a command\'s approval', async () => { await cx.fill('#input', CX_APPROVE); await cx.press('#input', 'Enter'); },
+        async () => { await cx.click(ANSWER).catch(() => {}); });
+      await covered(cx, 'one of Codex\'s own questions', async () => { await cx.fill('#input', CX_QUESTION); await cx.press('#input', 'Enter'); },
         async () => {
           await cx.click(CX_PICK).catch(() => {});
           await sleep(300);
           await cx.click(CX_SUBMIT).catch(() => {});
         },
-        () => shot('rba2-codex-question-ring', { features: ['context ring box beside a request'], part: EDITOR, expect: FOCUSED_QUESTION }));
+        () => shot('rba2-codex-question-ring', { features: ['context ring box beside a request'], part: EDITOR, expect: QUESTION_COVERS }));
     } finally {
       await settle(cx);
       await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
