@@ -81,6 +81,11 @@
  *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
  *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
  *                 its transcript opened from its card too
+ *   heads         the heads of the rows of the subagent state's conversation, its subagent's row      C1.28
+ *                 opened, read in order (rowHeads())
+ *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
+ *                 each of its four gates the heads of its steps under its Agent call's row, and the
+ *                 line of its details on each page's agent map that says what it is at
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -108,7 +113,7 @@ const TURNS = require('../helper/stand-in-turns/cc-probe');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable'];
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates];
 /* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
@@ -193,6 +198,42 @@ function markMapRow(desc) {
   }
   return null;
 }
+
+/* The heads of the call rows the page shows, in order, each as one line: on Agent Tower's page a row's name, words,
+   lines and folder, and a subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel
+   the header of each row, the element its tool's name is in. */
+function rowHeads() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const parts = (e) => [...e.children].filter((c) => !c.hidden && c.getClientRects().length).map((c) => tidy(c.textContent)).filter(Boolean).join(' ');
+  const tower = [...document.querySelectorAll('#log .tool.tl > .tool-head, #log .agent-steps .step-head')].filter((h) => h.getClientRects().length);
+  if (tower.length) {
+    return tower.map((h) => {
+      if (h.classList.contains('step-head')) return `step: ${parts(h)}`;
+      const part = (sel) => { const e = h.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? tidy(e.textContent) : ''; };
+      return [part('.tool-name'), part('.tool-summary'), part('.tool-range'), part('.tool-dir')].filter(Boolean).join(' ');
+    });
+  }
+  const out = [];
+  for (const n of document.querySelectorAll('[class*="toolNameText_"]')) {
+    if (!/(^|\s)toolNameText_/.test(n.className) || !n.getClientRects().length || !n.parentElement) continue;
+    const line = tidy(n.parentElement.innerText);
+    if (line && out[out.length - 1] !== line) out.push(line);
+  }
+  return out;
+}
+
+/* The line of the subagent's details on the agent map that says what it is at, as each page writes it, or ''. */
+function activityLine() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && e.getClientRects().length > 0;
+  const tower = [...document.querySelectorAll('.map-sub-now')].find(shown);
+  if (tower) return [...tower.children].map((c) => tidy(c.textContent)).join(' ') || tidy(tower.textContent);
+  const official = [...document.querySelectorAll('[class*="activity_"]')].find(shown);
+  return official ? tidy(official.innerText) : '';
+}
+
+/* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
+const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
 
 /* Opens the "Tool calls (N)" section of the card that shows, when it is shut: { clicked, words }, null for none. */
 function openCalls() {
@@ -729,6 +770,44 @@ const PROBES = {
       await sleep(800);
     }
     await P.key('Escape');
+  } },
+  heads: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    if (!(await P.open('subagent'))) return;
+    await P.settle();
+    P.note('row heads', { heads: await P.frame.evaluate(rowHeads).catch((e) => [e.message]) });
+    await P.snap('heads', { window: true });
+    await P.scrollTo('Starting the helper.');
+    await P.snap('heads-agent', { window: true });
+  } },
+  substeps: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    const S = TURNS.SUBSTEPS;
+    if (!(await P.open('empty'))) return;
+    const MAP = { sel: 'button[title*="agent map"], summary[title*="agent map"]' };
+    try {
+      await P.box();
+      await P.send('[turn:cc-probe] substeps');
+      if (!(await P.waitText(S.opening, 20000))) P.note('no turn', {});
+      for (const [n, gate] of S.gates.entries()) {
+        await sleep(1500);
+        await P.settle(2500);
+        P.note('row heads', { n, heads: await P.frame.evaluate(rowHeads).catch((e) => [e.message]) });
+        await P.snap(`steps-${n}`);
+        await P.click(MAP);
+        await sleep(1500);
+        const hit = await P.frame.evaluate(markMapRow, S.agent.description).catch((e) => ({ error: e.message }));
+        if (hit && !hit.error) { await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message })); await sleep(1500); }
+        P.note('activity', { n, hit, line: await P.frame.evaluate(activityLine).catch((e) => e.message) });
+        await P.snap(`map-${n}`, { window: true });
+        /* Back to the list and the map shut; Escape only while the map is open, as it would stop the turn on the page. */
+        for (let i = 0; i < 2 && (await P.frame.evaluate(mapShown).catch(() => false)); i++) { await P.key('Escape'); await sleep(600); }
+        P.gate(gate);
+      }
+      await P.waitText(S.closing, 20000);
+      await P.settle();
+      await P.snap('ended');
+    } finally {
+      for (const g of S.gates) P.gate(g);
+    }
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
     if (!(await P.open('entries'))) return;
