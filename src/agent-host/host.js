@@ -706,18 +706,21 @@ function createHost(deps) {
   /* A conversation whose engine cannot leave its programs, as event `ev` comes: once no turn of it runs while messages
      wait to start one (waitsToStart()), as when a turn ends with a message queued behind it, the hand-over waits for the
      turn its program starts for them, until that turn's turnStart, a queue its user's stop paused, or TURN_DUE_MS. The
-     queue's own word that the message left it may come before that turnStart, and does not end the wait. */
+     queue's own word that the message left it may come before that turnStart, and does not end the wait. The wait
+     begins with what can begin one (a turn's end, the queue, a message held), not again with every event of a queue
+     that no turn takes. */
+  const DUE_FROM = new Set(['turnEnd', 'queue', 'userMessage']);
   function noteDue(rec, ev) {
     if (keepsPrograms(rec.engine)) return;
     if (ev.type === 'turnStart' || (ev.type === 'queue' && rec.queuePaused)) { endDue(rec); return; }
-    if (rec.dueUntil > now() || !turnOver(rec.conv) || !waitsToStart(rec)) return;
+    if (!DUE_FROM.has(ev.type) || rec.dueUntil > now() || !turnOver(rec.conv) || !waitsToStart(rec)) return;
     rec.dueUntil = now() + turnDueMs;
     if (rec.dueTimer) clearTimeout(rec.dueTimer);
     rec.dueTimer = setTimeout(() => {
       rec.dueTimer = null;
       if (records.get(rec.key) !== rec || !(rec.dueUntil > 0)) return;
       rec.dueUntil = 0;
-      log(`${rec.key}: no turn started within ${Math.round(turnDueMs / 1000)} s for the message(s) waiting in it; a hand-over no longer waits for one`);
+      if (handoff.wanted) log(`${rec.key}: no turn started within ${Math.round(turnDueMs / 1000)} s for the message(s) waiting in it; the hand-over no longer waits for one`);
       noteState(rec);
     }, turnDueMs + 1);
     if (typeof rec.dueTimer.unref === 'function') rec.dueTimer.unref();
