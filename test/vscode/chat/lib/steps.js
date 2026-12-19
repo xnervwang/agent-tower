@@ -656,6 +656,7 @@ const NEEDS = {
   'cx-scope-official': [],
   'side-plus-official': [],
   'cx-queue-reload-official': [],
+  'cx-dual-open-official': [],
   'cx-winsandbox-official': [],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],

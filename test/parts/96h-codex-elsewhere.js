@@ -249,6 +249,27 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const told = await until(() => events.some((ev) => ev.sessionId === H1 && ev.released === true));
       eq(told, true, 'once nothing else holds it, the engine tells its listeners the conversation is released');
     }
+    /* While another window has it, a turn there writes its rollout: each change is told, for a tab's history page. */
+    {
+      const H2 = '01a2eeee-0000-7000-8000-0000000000a6';
+      const rollout = path.join(tmp('eh-rollout'), `rollout-${H2}.jsonl`);
+      fs.writeFileSync(rollout, '{"type":"session_meta"}\n');
+      record({ pid: FP(4700), open: [H2] });
+      locks(lockLine(1, FP(4701), H2));
+      const e = use(make({ FAKE_CODEX_HELD: H2, FAKE_CODEX_PATHS: JSON.stringify({ [H2]: rollout }) }));
+      const events = [];
+      e.onDidChangeSessions((ev) => events.push(ev));
+      const refused = await e.session(H2, {}).then(() => null, (x) => x);
+      await until(() => count('thread/read', H2) > 0);
+      await wait(200);
+      const quiet = events.filter((ev) => ev.sessionId === H2).length;
+      fs.appendFileSync(rollout, '{"type":"response_item"}\n');
+      const told = await until(() => events.some((ev) => ev.sessionId === H2 && !ev.released));
+      eq([refused && refused.code, quiet, told, events.some((ev) => ev.sessionId === H2 && ev.released === true)], ['elsewhere', 0, true, false],
+        'while another window has a conversation, nothing is told while its rollout stays as it was, and a change to it there is told, not as released');
+      locks();
+      await until(() => events.some((ev) => ev.sessionId === H2 && ev.released === true));
+    }
     /* The windows share the entries of conversations started with no message, and one stays after its first message is
        sent in another window: Codex has a record of it then, so whoever holds it counts. */
     {
@@ -342,6 +363,31 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([refused && refused.code, refused && refused.retryable, refused && /which this system cannot name/.test(refused.message), count('thread/resume', H1) - before, Date.now() - t0 < 1200],
         ['elsewhere', true, true, 1, true],
         'with no lock list and no record explaining it, Codex\'s first refusal is taken at once, saying the holder cannot be named');
+      /* That holder, Codex's own panel say, is followed by the conversation's lock file: released once Codex removes it. */
+      const H3 = '01a2eeee-0000-7000-8000-0000000000a7';
+      const lockFile = path.join(home, 'thread-writer-locks', `${H3}.lock`);
+      fs.writeFileSync(lockFile, '');
+      const e4 = use(make({ FAKE_CODEX_HELD: H3 }, { proc: procOff, alive: () => false }));
+      const ev4 = [];
+      e4.onDidChangeSessions((ev) => ev4.push(ev));
+      const refused4 = await e4.session(H3, {}).then(() => null, (x) => x);
+      await until(() => lines.some((l) => l.includes(H3) && /followed by its lock file/.test(l)));
+      await wait(150);
+      const early = ev4.some((ev) => ev.sessionId === H3 && ev.released === true);
+      fs.unlinkSync(lockFile);
+      const freed = await until(() => ev4.some((ev) => ev.sessionId === H3 && ev.released === true));
+      eq([refused4 && refused4.code, early, freed], ['elsewhere', false, true],
+        'with no lock list, a holder nothing names is followed by the conversation\'s lock file: not released while it is there, released once Codex removes it');
+      /* One whose lock file is not there at the first look cannot be followed, and is not told released. */
+      const H4 = '01a2eeee-0000-7000-8000-0000000000a8';
+      const e5 = use(make({ FAKE_CODEX_HELD: H4 }, { proc: procOff, alive: () => false }));
+      const ev5 = [];
+      e5.onDidChangeSessions((ev) => ev5.push(ev));
+      await e5.session(H4, {}).catch(() => null);
+      const gaveUp = await until(() => lines.some((l) => l.includes(H4) && /cannot be followed on this system/.test(l)));
+      await wait(150);
+      eq([gaveUp, ev5.some((ev) => ev.sessionId === H4 && ev.released === true)], [true, false],
+        'and one with no lock file to follow is let be: not told released');
       const e2 = use(make({ FAKE_CODEX_HELD: H1, FAKE_CODEX_RELEASING: R1 }, { proc: procOff, alive: (pid) => pid === FP(4700) || pid === FP(4600) }));
       record({ pid: FP(4700), open: [H1] });
       record({ pid: FP(4600), open: [], closed: { [R1]: Date.now() } });

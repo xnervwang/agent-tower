@@ -6414,6 +6414,11 @@ async function main() {
     /* A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
        both on the codex of Codex's extension (lib/cx-queue-reload-official.js). */
     if (!real && step('cx-queue-reload-official')) await require('./lib/cx-queue-reload-official').run({ ...corpusT, page, call, win: w });
+    /* One Codex conversation open on Codex's own page and in a tab here at once, both on the codex of Codex's extension and
+       one Codex home: messages, Stop, goals and plans from either side, and the conversation read back
+       (lib/cx-dual-open-official.js). */
+    if (!real && step('cx-dual-open-official')) await require('./lib/cx-dual-open-official').run({ ...corpusT, page, call, ext, win: w,
+      codexGuard: { program: (prog, o) => codexNetGuard.guardProgram(prog, netGuard, { env, ...o }), env: () => (WIN ? netGuard.env() : {}) } });
     /* Windows only: Codex's Windows sandbox not set up, on Codex's own page and on Agent Tower's, both on the codex of
        Codex's extension (lib/cx-winsandbox-official.js). */
     if (!real && step('cx-winsandbox-official')) await require('./lib/cx-winsandbox-official').run({ ...corpusT, page, call,
