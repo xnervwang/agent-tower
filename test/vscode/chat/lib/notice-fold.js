@@ -163,7 +163,7 @@ async function run(t) {
           check(!!r && !r.handoff.open && r.handoff.lineShown && /^Handoff from "Release checks": The docs need the new flag/.test(r.handoff.line) && !r.handoff.bodyShown,
             `${what('the hand-off another conversation passed on')}, ${tag}: folded, its line names the hand-off and what it is about`, r && r.handoff);
           check(!!r && !r.handed.folded && r.handed.bubbles === 1 && r.handed.words === HANDED,
-            `${what('the hand-off the supervisor got')}, ${tag}: the words its conversation wrote in one bubble, with no line folded over them`, r && r.handed);
+            `${what('the hand-off the supervisor got')}, ${tag}: it shows the words its conversation wrote, in one bubble, with no folded line over them`, r && r.handed);
           await chat.evaluate(click, { which: 'tower' });
           const tower = (await when((v) => v.tower.open && v.tower.bodyShown)) || await read();
           openChecks(check, tower && tower.tower, what("Agent Tower's notice"), NOTICE, tag);
@@ -177,7 +177,7 @@ async function run(t) {
           const peer = (await when((v) => v.peer.open && !!v.peer.words)) || await read();
           check(!!peer && peer.peer.open && peer.peer.label === 'Message from Build helper' && peer.peer.preview === ''
             && PEER.split('\n').every((l) => peer.peer.words.includes(l)),
-            `${what("another conversation's message")}, ${tag}: opened, its line says who sent it, without its first words again over the whole message`, peer && peer.peer);
+            `${what("another conversation's message")}, ${tag}: opened, its line says who sent it, without repeating its first words above the whole message`, peer && peer.peer);
           if (tag === 'dark' || p.engine === 'claude') {
             await page.mouse.move(2, 450);
             await picture(p.engine, tag, { features: ['notice-fold'], part: EDITOR,

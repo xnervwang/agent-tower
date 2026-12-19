@@ -163,7 +163,7 @@ async function run(t) {
       /* Read within a few seconds of the command, before the line is due. */
       if (first && Date.now() - fired < 2500) check(first.why === '', `${label}: at first no line under it`, first.why);
       const late = first ? await splashWhen('tab', id, (s) => /^(Waiting for .+|Taking longer than usual)$/.test(s.why), 10000) : null;
-      check(!!late, `${label}: after a few seconds a line under it says what the opening waits for`, late && late.why);
+      check(!!late, `${label}: after a few seconds a line under it says what the opening is waiting for`, late && late.why);
       if (late) {
         const o = { part: EDITOR, features: ['opening block'], settle: 300,
           expect: `A chat tab in a dark theme whose page is the opening block alone, on the editor's dark background: in the middle ${{ claude: "Claude Code's orange starburst logo", codex: "Codex's logo, a knot of interlaced loops, in white", opencode: "OpenCode's logo, an upright rectangular frame, near white" }[agent]}, 40px, a little faded or not as it breathes; under it "${NAMES[agent]}", then "Opening…" in a quieter grey, then "${late.why}" in the same grey, slightly smaller. No spinner, no other part of the page.` };

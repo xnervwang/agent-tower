@@ -201,8 +201,8 @@ async function run(t) {
     check(!!back, 'Codex: the approval answered, the message box and the ring are back', back || await read(f));
   };
 
-  /* The Codex page: the approval that takes the message box's place (covered), then a question of Codex's own over the
-     box, which stays. */
+  /* The Codex page: the approval that takes the message box's place (covered), then one of Codex's own questions over
+     the box, which stays. */
   await part('Codex', async () => {
     const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
     const wasMeter = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.contextMeter").globalValue;');
