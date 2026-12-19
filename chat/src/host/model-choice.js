@@ -175,6 +175,7 @@ function withModelChoice(inner, deps) {
     'answerHeldMessage',
     'answerQuestions',
     'approveDenied',
+    'authStatus',
     'autoMode',
     'backgroundWork',
     'chromeBrowsers',

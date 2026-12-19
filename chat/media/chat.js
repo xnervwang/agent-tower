@@ -18490,8 +18490,8 @@
     if (CSI && (m.type === 'homeCodex' || m.type === 'homeSignInState' || m.type === 'homeSignInKey')) { CSI.onMessage(m); return; }
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
-    if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
+    if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
     if (m.type === 'reset') {
