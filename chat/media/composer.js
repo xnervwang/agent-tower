@@ -250,10 +250,12 @@
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
-     /status does. */
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
+     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
+     does. */
   const AGENT_WORDS = Object.freeze({
-    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
+    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      export: Object.freeze({ description: 'Copy the session as Markdown or save it to a file', note: 'Copy or save as Markdown' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
   });

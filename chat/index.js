@@ -1131,6 +1131,10 @@ function start(context, log, gate, channel, core) {
     };
     /* /instructions: the folder the conversation works in, else the window's first. */
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
+    /* An OpenCode conversation's /export and its command menu's Export session open the page's dialog, as a Claude Code
+       page's do; the page writes the text from its rows (src/host/session-export.js). */
+    const ocExport = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
+      post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), note: (text) => chat.post({ type: 'note', text }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1243,7 +1247,8 @@ function start(context, log, gate, channel, core) {
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the last response to clipboard (/copy 2 for the one before)', icon: 'copy', args: true, over: true },
-          { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
+          { name: 'export', description: engine === 'opencode' ? 'Copy the session as Markdown or save it to a file'
+            : 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
         return list;
       },
       runPageCommand: (name, text) => {
@@ -1281,6 +1286,7 @@ function start(context, log, gate, channel, core) {
           const said = () => ((conv.engine || 'opencode') === 'claude' ? chat.dispatch(copiedLine(pick.notice)) : say(pick.notice));
           return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { said(); return true; });
         }
+        if (name === 'export' && ocExport) return ocExport.open(text);
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
       },
@@ -1339,6 +1345,7 @@ function start(context, log, gate, channel, core) {
       ideContext,
       codexComposer: cxComposer || undefined,
       claudeExtras: clExtras || undefined,
+      sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },

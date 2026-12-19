@@ -411,6 +411,7 @@ const NEEDS = {
   'claude-shell-frame': [],
   'opencode-request-escape': [],
   'opencode-request-escape-focus': [],
+  'opencode-export': [],
   'cx-replyimg': [],
   'replyimg-keys': [],
   'composer-image-view': [],

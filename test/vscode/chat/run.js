@@ -5468,6 +5468,10 @@ async function main() {
        released off it, a click on its box for other words) and from the keyboard on its first answer: the request is
        denied and its command not run, on the fake backend (lib/opencode-request-escape-focus.js). */
     if (!real && step('opencode-request-escape-focus')) await require('./lib/opencode-request-escape-focus').run({ page, call, check, shot, until });
+    /* An OpenCode page's Export session, opened as a Claude Code page's: its dialog, Copy to clipboard with the whole
+       conversation as OpenCode's own export writes it, Save to file and /export <name>, on the fake backend
+       (lib/opencode-export.js). */
+    if (!real && step('opencode-export')) await require('./lib/opencode-export').run({ page, call, check, shot, until, sleep, folder: p.folder });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
