@@ -75,7 +75,7 @@ test('a call on a file links its whole path, and calls without a file or on a no
   const h = H.head(step('Edit', { file_path: `${CWD}/src/a.js` }), D);
   assert.deepEqual([h.file, h.label, h.dir, h.words], [`${CWD}/src/a.js`, 'a.js', 'src', '']);
   const read = H.head(step('Read', null, { path: '/work/notes/README.md' }), D);
-  assert.deepEqual([read.file, read.label, read.dir], ['/work/notes/README.md', 'README.md', '/work/notes'], 'a Read whose step keeps only its path still links it');
+  assert.deepEqual([read.file, read.label, read.dir], ['/work/notes/README.md', 'README.md', '/work/notes'], 'a Read step with only its path still links the file');
   assert.equal(line(H.head(step('Edit', {}), D)), 'Edit file');
   assert.equal(line(H.head(step('Write', null), D)), 'Write file');
   assert.equal(line(H.head(step('Read', {}), D)), 'Read');

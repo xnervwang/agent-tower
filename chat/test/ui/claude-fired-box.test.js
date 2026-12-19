@@ -7,8 +7,7 @@
  * On a Claude Code page a scheduled prompt that fired looks as it does in Claude Code's panel: a box headed by a
  * clock and what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded
  * under Show more when long, and no badge. Its words, read back from the transcript once the prompt has fired, take
- * the place of the prompt's empty message. The Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's
- * list, and Edit prompt and retry, take the messages typed into the conversation that have words, as the panel's do.
+ * the place of the prompt's empty message. The Codex and OpenCode pages fold a wake-up's prompt to a line.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +28,7 @@ const WOKE = { kind: 'user', wakeup: true, fired: 'Scheduled task started', text
 test('on a Claude Code page a scheduled prompt with words keeps its box; the other pages fold it to a line', () => {
   assert.equal(LM.lineOf(WOKE, false, true), null, 'a Claude Code page (`mark`) draws its box');
   assert.equal(LM.lineOf(WOKE, true, true), null, 'in Chinese badges too');
-  assert.equal(LM.lineOf({ ...WOKE, fired: 'Loop woke up' }, false, true), null, 'a wake-up a ScheduleWakeup set as well');
+  assert.equal(LM.lineOf({ ...WOKE, fired: 'Loop woke up' }, false, true), null, 'a wake-up set by ScheduleWakeup too');
   const empty = LM.lineOf({ ...WOKE, text: '' }, false, true);
   assert.deepEqual([empty.label, empty.mark], ['Scheduled task started', true]);
   const other = LM.lineOf(WOKE);
@@ -106,7 +105,7 @@ test('/rewind lists the typed messages that have words, and Edit prompt and retr
     { id: 'n', text: '/review now', at: 14 },
   ];
   assert.deepEqual(X.typedMessages(list).map((m) => m.id), ['a', 'b', 'c', 'd', 'n'],
-    'a supervisor\'s and what Agent Tower passes on stay, as typed records; no scheduled prompt, no other conversation\'s, subagent\'s or task\'s, none empty, unsent or taken back');
+    'a supervisor\'s message and what Agent Tower passes on stay, as typed records; scheduled prompts, messages from other conversations, subagents and tasks, and empty, unsent or taken-back messages are left out');
   assert.deepEqual(X.typedMessages(null), []);
   assert.match(EXTRAS, /function drawRewind\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
   assert.match(EXTRAS, /function editLastPrompt\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);

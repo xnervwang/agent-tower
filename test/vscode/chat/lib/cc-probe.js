@@ -58,12 +58,12 @@
  *                 account cannot use (stand-in-profiles/cc-probe-more-models.js): its rows noted
  *                 (menuState()); More models opened; a locked row clicked, then lit and Enter
  *                 pressed; a folded row picked and the menu opened again
- *   ownrow        a model picked from a list that has it, then a second list without it (stand-in-        C3.02
- *                 profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its config again
- *                 (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use), or, when the
- *                 host sends no second list, the probe sends the page one itself; on Agent
- *                 Tower's page another conversation's program lists it; the menu noted with each
- *                 list, then after another model is picked
+ *   ownrow        a model picked from the first list, then a second list arrives without it             C3.02
+ *                 (stand-in-profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its
+ *                 config again (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use),
+ *                 or, when the host sends no second list, the probe sends the page one itself; on Agent
+ *                 Tower's page another conversation's program lists it; the menu noted with each list,
+ *                 then after another model is picked
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
  *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
  *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
@@ -206,8 +206,8 @@ function agentDescriptions(prep) {
   return out;
 }
 
-/* Marks with data-ccp-hit the control of the agent map's row that shows `desc`: inside Claude Code's map dialog or
-   Agent Tower's map list, not the log's row of the call. */
+/* Finds the agent map row that shows `desc`, in Claude Code's map dialog or Agent Tower's map list rather than the
+   call's row in the log, and marks its control with data-ccp-hit. */
 function markMapRow(desc) {
   for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -223,9 +223,9 @@ function markMapRow(desc) {
   return null;
 }
 
-/* The heads of the call rows the page shows, in order, each as one line: on Agent Tower's page a row's name, words,
-   lines and folder, and a subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel
-   the header of each row, the element its tool's name is in. */
+/* One line per call row the page shows, in order: on Agent Tower's page a row's name, words, lines and folder, and a
+   subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel the text of the element
+   that holds each row's tool name. */
 function rowHeads() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const parts = (e) => [...e.children].filter((c) => !c.hidden && c.getClientRects().length).map((c) => tidy(c.textContent)).filter(Boolean).join(' ');
@@ -311,7 +311,6 @@ function bgButtons() {
   return out;
 }
 
-/* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
 const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
 
 /* Opens the shown card's "Tool calls (N)" section if it is shut; returns { clicked, words }, or null when there is no
@@ -589,9 +588,6 @@ const SEL_FILE = (prep) => {
   return file;
 };
 const tabsNow = (t) => t.call('return vscode.window.tabGroups.all.map((g) => g.tabs.map((x) => ({ label: x.label, active: x.isActive, view: (x.input && x.input.viewType) || "", kind: x.input ? x.input.constructor.name : "" })));').catch((e) => String(e));
-/* The model menu's rows as a page shows them: each option's words, its tooltip (its title or data-tip, or that of an
-   element inside it), its aria-description, whether it is the lit one (the focused element's aria-activedescendant)
-   and whether it is checked; and the words of the tips open on the page. */
 const menuRows = (P) => P.frame.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const holder = document.activeElement;

@@ -7,7 +7,7 @@
    how a Claude Code page ends the row of a call the user did not refuse, and what the call's box says
    (lib/claude-row-ends.js). Each call's result comes after it as Claude Code 2.1.352 gives it, with the program's entry
    for it (tool_result_meta) and its account of the call (tool_use_result), and is kept in the transcript as the program
-   writes it there (toolDenialKind, permissionDecision, toolResultRemedy, toolResultForClaude, toolUseResult):
+   writes it there:
      stop     a Bash call whose permission request was cut off when the turn was stopped
      killed   a Bash command killed, its result "Exit code 137" alone
      slow     a Bash command that timeout(1) stopped, "Exit code 124" alone
@@ -43,7 +43,6 @@ const ROWS = Object.freeze({
   cancelOut: '<tool_use_error>Cancelled: parallel tool call Bash(npm run lint) errored</tool_use_error>',
   done: 'Each check ran once.',
 });
-/* What the program tells the model of the `stop` call. */
 const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 
 async function play(ctx) {
@@ -52,8 +51,6 @@ async function play(ctx) {
     ctx.answer([...(words ? [{ type: 'text', text: words }] : []), { type: 'tool_use', id, name, input }], 'tool_use');
     return id;
   };
-  /* The result of call `id` as the program sends it, with `meta` as its tool_result_meta entry, and as the program
-     keeps it in the transcript, with `kept` as the record's own fields. */
   const give = (id, content, isError, account, meta = null, kept = {}) => {
     const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] };
     ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, tool_result_meta: meta ? [{ id, ...meta }] : [] });

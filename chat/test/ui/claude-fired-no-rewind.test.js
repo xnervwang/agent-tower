@@ -26,8 +26,6 @@ function slice(from, to) {
 const SHOW = slice('  function showRewind(entry) {', '\n  /* The box in which Edit message changes the message');
 const ROWS = slice('  function msgMenuRows(entry) {', '\n  /* What the menu of `entry` offers, as one string to compare. */');
 
-/* The menu buttons of user messages `items` on the page of `agent`, drawn and shown by the page's showRewind:
-   for each, whether its Fork or rewind shows, the actions its menu offers, and Rewind to here and Fork from here. */
 function page(agent, items, { status = 'idle' } = {}) {
   const head = { status };
   const caps = agent === 'Codex'
@@ -76,5 +74,5 @@ test('the Codex and OpenCode pages show a wake-up\'s buttons', () => {
   const [, codex] = page('Codex', [MINE, { text: 'Check the build', wakeup: true }]);
   assert.deepEqual([codex.rewind, codex.fork], [true, true], 'a Codex page: Rewind to here and Fork from here');
   const [, open] = page('OpenCode', [MINE, { text: 'Check the build', wakeup: true }]);
-  assert.equal(open.menu, true, 'an OpenCode page: its Fork or rewind');
+  assert.equal(open.menu, true, 'an OpenCode page keeps the Fork or rewind button');
 });
