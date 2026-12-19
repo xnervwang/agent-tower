@@ -46,7 +46,9 @@
  *                            not change: what Codex reported when it opened the conversation (tierOpened) or when its
  *                            settings changed (thread/settings/updated), else what config.toml gave the first time its
  *                            speeds were asked for. setServiceTier gives the conversation named the speed with
- *                            thread/settings/update, for its next turns, and writes service_tier with config/batchWrite
+ *                            thread/settings/update, for its next turns (an app-server without it gets the speed with
+ *                            the conversation's next turn/start: conversation.js updateSettings, which also keeps it
+ *                            past the conversation until Codex takes it), and writes service_tier with config/batchWrite
  *                            as that page does ("default" for standard) when it is not the one saved there, for the
  *                            conversations started after it; the other open conversations keep theirs
  *   feedbackKinds(),         the kinds Codex's Share feedback dialog offers, and feedback/upload with the conversation's
@@ -355,6 +357,13 @@ function create(api) {
     while (threadTiers.size > 500) threadTiers.delete(threadTiers.keys().next().value);
   };
   const fire = (ev) => { for (const fn of [...listeners]) { try { fn(ev); } catch (e) { api.log(`settings listener: ${e.message}`); } } };
+  /* Whether open conversation `id` holds a speed picked that Codex has not taken, which what Codex reports does not
+     undo (conversation.js held). */
+  const heldSpeed = (id) => {
+    const conv = api.open && typeof api.open.get === 'function' ? api.open.get(String(id)) : null;
+    const h = conv && typeof conv._held === 'function' ? conv._held() : null;
+    return !!h && 'serviceTier' in h;
+  };
 
   /* The app-server, folder and thread for `o`. */
   async function where(o = {}) {
@@ -695,7 +704,8 @@ function create(api) {
         /* The thread/settings/updated this brings is not told again. */
         noteTier(conv.id, value);
         try {
-          await conv._server.request('thread/settings/update', { threadId: conv.id, serviceTier: value });
+          if (typeof conv._pickSpeed === 'function') await conv._pickSpeed(value);
+          else await conv._server.request('thread/settings/update', { threadId: conv.id, serviceTier: value });
           threads.push(conv.id);
         } catch (e) { api.log(`thread/settings/update of the speed for ${conv.id}: ${e.message}`); }
       }
@@ -747,7 +757,8 @@ function create(api) {
     tierOpened(id, tier) { if (id && tier !== undefined) noteTier(String(id), str(tier) || STANDARD_TIER); },
     onNotification(method, p, channel) {
       if (method === 'skills/changed') fire({ what: 'skills', channel: channel || '' });
-      else if (method === 'thread/settings/updated' && p && str(p.threadId) && p.threadSettings && 'serviceTier' in p.threadSettings) {
+      else if (method === 'thread/settings/updated' && p && str(p.threadId) && p.threadSettings && 'serviceTier' in p.threadSettings
+        && !heldSpeed(p.threadId)) {
         const tier = str(p.threadSettings.serviceTier) || STANDARD_TIER;
         const was = threadTiers.has(p.threadId) ? threadTiers.get(p.threadId) : undefined;
         noteTier(p.threadId, tier);

@@ -51,7 +51,15 @@
  * message's row has it (chat/src/ui/view-model.js): rewinding, editing and the bookmarks a tab opened again carries go by
  * it. A message Codex started from its queue comes with its record already.
  *
- * The model and effort chosen here go with the next turn/start. The approval modes are those of Codex's own panel (MODES),
+ * A model, effort, speed (serviceTier), plan mode or approval mode picked here goes to Codex's settings for the
+ * conversation at once with thread/settings/update, as Codex's panel sends it (updateSettings), also while a turn runs,
+ * for the turns after it; the model and effort go with each turn/start as well. An app-server without
+ * thread/settings/update has each pick go with the next turn/start instead, and is not asked again (noSettingsUpdates).
+ * Until Codex takes a pick it is held (held): what Codex reports of the conversation's settings meanwhile does not undo
+ * it, and the engine keeps it past this object (held-settings.js), so that a conversation the conversation host closed
+ * while no window showed it, opened again, shows the pick and its next turn/start carries it (heldAgain).
+ *
+ * The approval modes are those of Codex's own panel (MODES),
  * each a permission profile with an approval policy and a reviewer of approvals: a conversation is started in one
  * (index.js), a change of mode goes to Codex's settings for the conversation with thread/settings/update, which Codex
  * keeps with it, and a conversation opened again is in the mode its settings give (modeOf), as Codex reports them;
@@ -263,6 +271,9 @@ const SUBAGENT_PAGES = 5;
 /* An app-server that does not have a method answers with one of these. */
 const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
+/* The app-servers that answered they have no thread/settings/update, which no conversation opened in them asks again,
+   as Codex's panel remembers it for its connection (noSettingsUpdates). */
+const noSettingsUpdate = new WeakSet();
 /* The latest turns of Codex's record read for a message sent as an app-server exited (recordHolds). */
 const RECORD_TURNS = 5;
 /* What the turnEnd of a message whose request failed as `e` says of it beside the error: Codex has it all the same
@@ -432,7 +443,9 @@ function markAsks(events) {
  * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
  * started with no folder refuses each message with, '' for one that sends: no-folder.js); standby (true for one made
  * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
- * standsBy); picks and picksRead (Codex's requirements and permission profiles for its folder, where they were read
+ * standsBy); held (the picks Codex had not taken when the conversation was last closed, as heldNow gave them: heldAgain)
+ * and holdSettings(settings) (called with what is held each time it changes, {} once Codex has taken everything:
+ * held-settings.js); picks and picksRead (Codex's requirements and permission profiles for its folder, where they were read
  * before it was made: permission-picks.js readPicks); memories ({ useMemories,
  * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
  * first message, for the next new conversation); codexHome() (the CODEX_HOME of its app-server, under which a
@@ -798,9 +811,66 @@ function createConversation(opts) {
      backgroundWork, stopBackground, stopAllBackground and checkBackground take them in; abort() does not. */
   let family = null;
   /* Whether the app-server keeps a pick of model and effort in the conversation's own settings: false once it has
-     answered that it has no thread/settings/update, and for a conversation made for a page that waits for its first
-     message (opts.standby), which has no thread: its picks stay here. */
-  let settingsKept = opts.standby !== true;
+     answered that it has no thread/settings/update (noSettingsUpdate), and for a conversation made for a page that
+     waits for its first message (opts.standby), which has no thread: its picks stay here. */
+  let settingsKept = opts.standby !== true && !(server && typeof server === 'object' && noSettingsUpdate.has(server));
+  /* The app-server answered that it has no thread/settings/update: the picks go with the next turn/start, and neither
+     this conversation nor one opened in that app-server later asks it again. */
+  function noSettingsUpdates() {
+    settingsKept = false;
+    if (server && typeof server === 'object') noSettingsUpdate.add(server);
+  }
+  /*
+   * The picks made here that Codex has not taken yet, by field: model, effort, serviceTier, collaborationMode ('plan' or
+   * 'default') and mode ({ mode, settings }: a mode of MODES and the settings sent for it), each { value, n } with the
+   * number of the pick that set it. A thread/settings/update Codex answered takes its fields up to its pick's number,
+   * and a turn/start it answered the fields it carried picked before it was sent, Codex keeping a turn's settings for
+   * the turns after it. Until then what Codex reports (thread/settings/updated) does not undo them, and
+   * opts.holdSettings keeps them past this object (held-settings.js).
+   */
+  const held = new Map();
+  let picksMade = 0;
+  const heldNow = () => Object.fromEntries([...held].map(([k, h]) => [k, h.value]));
+  const tellHeld = () => {
+    if (typeof opts.holdSettings !== 'function') return;
+    try { opts.holdSettings(heldNow()); } catch (e) { log(`codex settings held for ${id}: ${e.message}`); }
+  };
+  function hold(fields) {
+    const n = ++picksMade;
+    for (const [k, v] of Object.entries(fields)) held.set(k, { value: v, n });
+    tellHeld();
+    return n;
+  }
+  /* Codex took fields `keys` as they were up to pick `n`; with `only`, of that pick alone (one that did not happen). */
+  function taken(keys, n, only = false) {
+    let gone = false;
+    for (const k of keys) {
+      const h = held.get(k);
+      if (h && (only ? h.n === n : h.n <= n)) { held.delete(k); gone = true; }
+    }
+    if (gone) tellHeld();
+  }
+  /*
+   * Gives Codex settings picked here for its next turns, at once, as Codex's panel does (its
+   * updateThreadSettingsForNextTurn), whether or not a turn runs: `fields` the pick as it is held (hold) and `params`
+   * the thread/settings/update fields that say it. Resolves with true once Codex took them, and false where the
+   * app-server has no thread/settings/update, the pick then going with the next turn/start. Any other refusal rejects;
+   * the pick stays held with `keepOnError` (the model and effort, which each turn/start carries anyway), and is dropped
+   * otherwise, as one that did not happen.
+   */
+  async function updateSettings(fields, params = fields, { keepOnError = false } = {}) {
+    const n = hold(fields);
+    if (!settingsKept || disposed) return false;
+    try {
+      await (await live()).request('thread/settings/update', { threadId: id, ...params });
+    } catch (e) {
+      if (unknownMethod(e)) { noSettingsUpdates(); return false; }
+      if (!keepOnError) taken(Object.keys(fields), n, true);
+      throw e;
+    }
+    taken(Object.keys(fields), n);
+    return true;
+  }
   let windowSent = Number(opts.windowSent) > 0 ? Number(opts.windowSent) : 0;
   /* The model the conversation ran with before the user changed it, until the next turn says so (modelChangeRow). */
   let modelBefore = null;
@@ -826,6 +896,49 @@ function createConversation(opts) {
     emit({ type: 'other', kind: 'modelChanged', id: `modelChanged:${randomUUID()}`, title: `Model changed from ${nameOf(from)} to ${nameOf(model)}.`,
       text: 'Switching models mid-chat may affect response quality and compact context', detail: { fromModel: from, toModel: model }, status: 'done', at: now() });
   }
+
+  /*
+   * Opened again with picks Codex had not taken when the conversation was last closed (opts.held, as heldNow gave
+   * them): they stand over what Codex reported as it opened the conversation, so that its page shows them, and its next
+   * turn/start carries them; a model picked so says it changed above the next message, as it would have without the
+   * close. They go to Codex's settings at once where its app-server takes thread/settings/update.
+   */
+  function heldAgain(h) {
+    if (!h || typeof h !== 'object') return;
+    const fields = {};
+    if (typeof h.model === 'string' && h.model) { const was = model; model = modelIdOf(h.model); notePick(was); fields.model = model; }
+    if (typeof h.effort === 'string' && h.effort) { effort = h.effort; fields.effort = effort; }
+    if (typeof h.serviceTier === 'string' || h.serviceTier === null) fields.serviceTier = h.serviceTier;
+    if (h.collaborationMode === 'plan' || h.collaborationMode === 'default') {
+      leftPlan = collab === 'plan' && h.collaborationMode === 'default';
+      collab = h.collaborationMode;
+      fields.collaborationMode = collab;
+    }
+    const m = h.mode && typeof h.mode === 'object' ? h.mode : null;
+    if (m && MODE_SETTINGS[m.mode] && m.settings && typeof m.settings === 'object') {
+      mode = m.mode;
+      policy = policyOfMode(m.mode);
+      turnSettings = { ...m.settings };
+      fields.mode = { mode: m.mode, settings: { ...m.settings } };
+    }
+    if (!Object.keys(fields).length) return;
+    const n = hold(fields);
+    const params = { ...(fields.model ? { model: fields.model } : {}), ...(fields.effort ? { effort: fields.effort } : {}),
+      ...('serviceTier' in fields ? { serviceTier: fields.serviceTier } : {}), ...(fields.collaborationMode ? { collaborationMode: collabOf(fields.collaborationMode) } : {}),
+      ...(fields.mode ? fields.mode.settings : {}) };
+    Promise.resolve().then(async () => {
+      if (!settingsKept || disposed || replaying) return;
+      try {
+        await (await live()).request('thread/settings/update', { threadId: id, ...params });
+      } catch (e) {
+        if (unknownMethod(e)) noSettingsUpdates(); else log(`codex thread/settings/update of ${id}, opened again: ${e.message}`);
+        return;
+      }
+      if (fields.mode && held.has('mode') && held.get('mode').n === n) turnSettings = null;
+      taken(Object.keys(fields), n);
+    });
+  }
+  heldAgain(opts.held);
 
   /* The slash commands offered now: /init only while no turn runs or is starting, as Codex's panel offers it. */
   const commandList = () => [...COMMANDS, ...(review.inRepository(thread.cwd) ? [REVIEW_COMMAND] : []),
@@ -891,13 +1004,10 @@ function createConversation(opts) {
     if (typeof opts.keepModel !== 'function' || disposed || opts.noFolder || !model || effort === 'persistent') return;
     Promise.resolve().then(() => opts.keepModel({ model, effort })).catch((e) => log(`codex model ${model} for new conversations: ${e.message}`));
   }
-  function keepSettings() {
-    if (!settingsKept || disposed || (!model && !effort)) return;
-    const params = { threadId: id, ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
-    Promise.resolve().then(live).then((s) => s.request('thread/settings/update', params)).catch((e) => {
-      if (unknownMethod(e)) settingsKept = false;
-      else log(`codex thread/settings/update of ${id}: ${e.message}`);
-    });
+  function keepSettings(fields) {
+    const some = Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
+    if (disposed || !Object.keys(some).length) return;
+    updateSettings(some, some, { keepOnError: true }).catch((e) => log(`codex thread/settings/update of ${id}: ${e.message}`));
   }
   const backgroundEvent = (c, st) => ({ type: 'background', id: c.id, kind: 'shell', title: c.title, status: st, at: st === 'running' ? c.startedMs : now(),
     ...(c.pid ? { pid: c.pid } : {}) });
@@ -1336,8 +1446,14 @@ function createConversation(opts) {
     /* Read only's settings while the Windows sandbox is not set up (sandboxReadOnly), in place of any mode's. */
     const readOnly = sandboxReadOnly(menu);
     const kept = readOnly ? '' : keptOver(menu);
+    /* A speed picked that Codex has not taken goes with the turn, which Codex keeps for the turns after it. */
+    const speed = held.has('serviceTier') ? { serviceTier: held.get('serviceTier').value } : {};
     const params = { threadId: id, input, ...(model && !(plan && collab === 'plan') ? { model } : {}), ...(effort && !(plan && collab === 'plan') ? { effort } : {}),
-      ...(turnSettings || {}), ...(readOnly ? SANDBOX_READ_ONLY : kept ? settingsOf(kept, menu) : {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
+      ...speed, ...(turnSettings || {}), ...(readOnly ? SANDBOX_READ_ONLY : kept ? settingsOf(kept, menu) : {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
+    /* What Codex has taken once it answers: the picks made before now that the turn carries. */
+    const sentPick = picksMade;
+    const carried = ['model', 'effort', ...(params.serviceTier !== undefined ? ['serviceTier'] : []), ...(plan ? ['collaborationMode'] : []),
+      ...(params.approvalPolicy ? ['mode'] : [])];
     const end = waitTurnEnd();
     starting++;
     asking++;
@@ -1381,6 +1497,7 @@ function createConversation(opts) {
       }
       starting--;
       persisted = true;
+      taken(carried, sentPick);
       if (readOnly) { policy = policyOfSettings(SANDBOX_READ_ONLY); mode = modeOf(policy); sandboxLeft = true; }
       else if (kept && keptOver(menuNow()) === kept) { policy = policyOfMode(kept); mode = kept; sandboxLeft = false; if (kept !== 'ask') nudgeOpen = false; }
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
@@ -1871,14 +1988,7 @@ function createConversation(opts) {
     const entry = (list && Array.isArray(list.data) ? list.data : []).find((m) => m && m.model === want);
     const picked = entry && asked && (entry.supportedReasoningEfforts || []).some((e) => e && e.reasoningEffort === asked) ? asked : 'low';
     if (tid !== turnId) {
-      if (settingsKept) {
-        try {
-          await s.request('thread/settings/update', { threadId: id, model: want, effort: picked });
-        } catch (e) {
-          if (!unknownMethod(e)) throw e;
-          settingsKept = false;
-        }
-      }
+      await updateSettings({ model: want, effort: picked });
       model = want; effort = picked;
       emit({ type: 'options', options: options() });
       return null;
@@ -2400,19 +2510,22 @@ function createConversation(opts) {
       mapper.handle(method, { ...p, tokenUsage: { ...p.tokenUsage, modelContextWindow: now || null } });
       return;
     }
-    /* Codex's own panel, or another client, or this conversation, changed the conversation's settings. */
+    /* Codex's own panel, or another client, or this conversation, changed the conversation's settings. A pick made here
+       that Codex has not taken yet stands over what it reports, as Codex's panel puts the settings it defers back over
+       the ones Codex reports: an update answered after a later pick was made, or the first of two picks made at once,
+       does not undo the later one. */
     if (method === 'thread/settings/updated') {
       const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
       if (typeof t.cwd === 'string' && t.cwd && t.cwd !== thread.cwd) { thread.cwd = t.cwd; loadPicks(); }
-      const m = typeof t.model === 'string' ? modelIdOf(t.model) : model;
-      const e = typeof t.effort === 'string' ? t.effort : effort;
+      const m = typeof t.model === 'string' && !held.has('model') ? modelIdOf(t.model) : model;
+      const e = typeof t.effort === 'string' && !held.has('effort') ? t.effort : effort;
       let changed = m !== model || e !== effort;
       const was = model;
       model = m; effort = e;
       notePick(was);
-      const cm = t.collaborationMode && typeof t.collaborationMode === 'object' ? (t.collaborationMode.mode === 'plan' ? 'plan' : 'default') : collab;
+      const cm = t.collaborationMode && typeof t.collaborationMode === 'object' && !held.has('collaborationMode') ? (t.collaborationMode.mode === 'plan' ? 'plan' : 'default') : collab;
       if (cm !== collab) { collab = cm; changed = true; }
-      if (t.approvalPolicy) {
+      if (t.approvalPolicy && !held.has('mode')) {
         const next = { approvalPolicy: t.approvalPolicy, sandbox: t.sandboxPolicy || (policy && policy.sandbox) || null,
           approvalsReviewer: t.approvalsReviewer || (policy && policy.approvalsReviewer) || 'user',
           ...(t.activePermissionProfile && t.activePermissionProfile.id ? { profile: String(t.activePermissionProfile.id) } : {}) };
@@ -2562,14 +2675,7 @@ function createConversation(opts) {
     if (m === collab) return false;
     /* Judged before the update, whose thread/settings/updated may come first. */
     const fromPlan = collab === 'plan';
-    if (settingsKept) {
-      try {
-        await (await live()).request('thread/settings/update', { threadId: id, collaborationMode: collabOf(m) });
-      } catch (e) {
-        if (!unknownMethod(e)) throw e;
-        settingsKept = false;
-      }
-    }
+    await updateSettings({ collaborationMode: m }, { collaborationMode: collabOf(m) });
     leftPlan = fromPlan && m === 'default';
     collab = m;
     return true;
@@ -2595,22 +2701,20 @@ function createConversation(opts) {
     const waits = settingsKept;
     if (waits) { modeAsks.waiting += 1; modeAsks.latest = m; }
     keep();
+    const pick = { mode: { mode: m, settings: { ...want } } };
     if (waits) {
       try {
-        const s = await live();
-        await s.request('thread/settings/update', { threadId: id, ...want });
-        if (turnId && reviewerChanged) {
-          await s.request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
+        if (await updateSettings(pick, want)) {
+          if (turnId && reviewerChanged) {
+            await (await live()).request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
+          }
+          if (n > modeAsks.answered) turnSettings = null;
         }
-        if (n > modeAsks.answered) turnSettings = null;
-      } catch (e) {
-        if (!unknownMethod(e)) throw e;
-        settingsKept = false;
       } finally {
         modeAsks.waiting -= 1;
         if (!modeAsks.waiting) modeAsks.latest = '';
       }
-    }
+    } else hold(pick);
     if (n < modeAsks.answered) return false;
     modeAsks.answered = n;
     if (!settingsKept) turnSettings = { ...want };
@@ -2631,7 +2735,7 @@ function createConversation(opts) {
         await (await live()).request('thread/settings/update', { threadId: id, permissions: pid });
       } catch (e) {
         if (!unknownMethod(e)) throw e;
-        settingsKept = false;
+        noSettingsUpdates();
         return false;
       }
     }
@@ -2655,7 +2759,7 @@ function createConversation(opts) {
         await (await live()).request('thread/settings/update', { threadId: id, approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox });
       } catch (e) {
         if (!unknownMethod(e)) throw e;
-        settingsKept = false;
+        noSettingsUpdates();
         return false;
       }
     }
@@ -2715,7 +2819,7 @@ function createConversation(opts) {
       return;
     } else if (optionId === 'effort') {
       effort = String(value || '');
-      keepSettings();
+      keepSettings({ model, effort });
       if (opts.standby) keepForNew();
     } else if (optionId === 'mode' && value === 'custom') {
       /* Custom picked from the menu, where config.toml's settings are offered; the conversation's own Custom, which
@@ -2764,7 +2868,7 @@ function createConversation(opts) {
       const entryOf = (id) => entries.find((x) => x.id === id || x.model === id) || null;
       const entry = entryOf(model);
       if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
-      keepSettings();
+      keepSettings({ model, effort });
       if (model !== was && !(how && how.forNew === false)) keepForNew();
       emit({ type: 'options', options: options() });
       const menu = menuNow();
@@ -2921,6 +3025,11 @@ function createConversation(opts) {
     /* For the engine (index.js, page-info.js): the effort this conversation runs with, also for a model whose options
        give none. */
     _effort: () => effort,
+    /* For the engine's settings part (settings.js setServiceTier): speed `tier` picked for this conversation, given to
+       Codex as updateSettings gives it: true once Codex took it, false when the next turn/start carries it. */
+    _pickSpeed: (tier) => updateSettings({ serviceTier: tier }),
+    /* For the engine: the picks Codex has not taken yet (heldNow). */
+    _held: () => heldNow(),
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
     queued: () => { const ev = queueEvent(); delete ev.type; return ev; },
