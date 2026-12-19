@@ -164,10 +164,12 @@ function verdict(check, label, name, m, { first = false } = {}) {
   }
 }
 
-/* The check of a window's reload, moment `m` of conversation `id`: the opening block shows in one tab only. */
+/* The check of a window's reload, moment `m` of the conversation of tab `id`: the window shows the opening block in one
+   tab only. Every tab's block counts, whatever conversation it names: the stand-in app-server gives a Codex
+   conversation another id once the window has reloaded, and a tab restored behind others gets no page to show one. */
 function oneOpening(t, label, name, id, m) {
-  const o = FW.openings(t.page, id, m.from - 500, m.to);
-  console.log(`  note  ${label}, ${name}: the tabs that showed the opening block: ${JSON.stringify(o)}`);
+  const o = FW.openings(t.page, '', m.from - 500, m.to);
+  console.log(`  note  ${label}, ${name}: the tabs that showed the opening block (conversation ${id} before the reload): ${JSON.stringify(o)}`);
   t.check(o.ok && o.tabs.length === 1, `${label}, ${name}: the opening block shows once, in the one tab that gets the conversation's page, not first in the restored tab and again in another (${o.tabs.length} tab(s))`, o);
 }
 
