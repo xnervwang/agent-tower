@@ -74,7 +74,7 @@ function make() {
   return { vscode, control, f, plan, wait, conv, page, pass, reloaded: () => reloading.resolve(), end };
 }
 
-test('a message sent while the first pass has not listed the hooks: its page says it waits for the plugin; once the pass lists them the pages ask to trust them as the line goes, and the message is sent without the answer', async () => {
+test('a message sent before the first pass lists the hooks: its page says it waits for the plugin, the pages ask for trust as the line goes, and the message goes without the answer', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1)];
   const c = t.conv('first');
@@ -137,7 +137,7 @@ test('a page made while its message waits for the pass is told at once and again
   assert.deepEqual(p.told(), ['checking'], 'told at once');
   p.posted.length = 0;
   p.say({ type: 'codexReady' });
-  assert.deepEqual(p.told(), ['checking', 'asked'], 'and again once it has loaded, the ask saying there is nothing to ask');
+  assert.deepEqual(p.told(), ['checking', 'asked'], 'and again once it has loaded, with nothing to ask');
   p.posted.length = 0;
   t.reloaded();
   t.pass.resolve();

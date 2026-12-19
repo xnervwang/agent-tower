@@ -5,13 +5,14 @@
 'use strict';
 /*
  * The cards and dialogs of a Codex conversation's page, matched to Codex's own:
- *   a question       Codex's question (request_user_input) with nothing picked is answered with its first answer on
- *                    Enter, from its card, the log, the page or the empty message box, as Codex's card starts on that
- *                    answer; a question that comes in takes the focus on its first answer by an approval's rule: from
- *                    what takes no typed text, and from the message box only while it is empty and the page has put the
- *                    focus back there; it counts down to Codex's own answer only when Codex gives the time
+ *   a question       Codex's question (request_user_input) with nothing picked is answered on Enter, from its card,
+ *                    the log, the page or the empty message box, with the answer that has the focus, else its first,
+ *                    as Codex's card starts on that answer; a question that comes in takes the focus on its first answer
+ *                    by an approval's rule: from what takes no typed text, and from the message box only while it is
+ *                    empty and the page has put the focus back there; it counts down to Codex's own answer only when
+ *                    Codex gives the time
  *   a subagent's     request is in Codex's words, naming the subagent (codex-request-cards.test.js holds them)
- *   the plan card    its box to say what to do instead is cut with an ellipsis where its row is too narrow
+ *   the plan card    its box for what to do instead shows an ellipsis where its row is too narrow
  *   a file's row     the file's name stays whole before its folder, which gives up its room first
  *   Full access      Shift+Tab in the message box asks in the page's own dialog, as the approval menu does
  *   Review hooks     the dialog keeps the focus inside it while it is open, as Codex's does
@@ -31,7 +32,7 @@ const CHROME = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf
 
 /* ---- a question ---- */
 
-test("a question Codex answers itself counts down only when Codex gives the time, and otherwise just says Codex will answer it", () => {
+test("a question that answers itself counts down only when Codex gives the time, and otherwise just says Codex will answer it", () => {
   const at = 1000000;
   const asked = (more) => ({ kind: 'question', blocking: false, at, ...more });
   assert.equal(A.selfAnswerLine(asked({ autoResolveMs: 30000 }), at + 1000, 'Codex'), 'Codex answers this itself in 29s if you do not.');
@@ -160,7 +161,7 @@ function fakeEl(tag, doc) {
     contains(x) { for (let p = x; p; p = p.parent) if (p === this) return true; return false; },
     /* focus() also fires the document's focusin listeners, as a browser does. */
     focus() { doc.activeElement = this; for (const fn of [...((doc.listeners && doc.listeners.focusin) || [])]) fn({ type: 'focusin', target: this }); },
-    /* The controls in it: the dialog's key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
+    /* Ignores its selector: the dialog's key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
     querySelectorAll() {
       const out = [];
       const walk = (n) => { for (const c of n.children) if (c && typeof c === 'object') { if (['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)) out.push(c); walk(c); } };

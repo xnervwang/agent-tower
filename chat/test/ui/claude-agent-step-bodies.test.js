@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * On a Claude Code page, a subagent's calls under its Agent call's row are drawn whole and open, as Claude Code's panel
- * draws them (media/claude-agent-steps.js bodyOf): a command's box with the command after its sign and its output, a
- * tool Claude Code does not have with its other fields and its result, a search's words at the right ("No matches
- * found"), a Read's lines read at the right where it read a part, and a call that failed with what came back. The steps
- * are made up.
+ * On a Claude Code page, the calls a subagent makes are drawn whole and open under its Agent call's row, as Claude
+ * Code's panel draws them (media/claude-agent-steps.js bodyOf): a command's box with the command after its sign and its
+ * output, a tool Claude Code does not have with its other fields and its result, a search's words at the right ("No
+ * matches found"), for a Read of part of a file the lines it read at the right, and a call that failed with what came
+ * back. The steps are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

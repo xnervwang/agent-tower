@@ -105,8 +105,8 @@ async function run(t) {
       else await shot('opencode-row-figures-02-light', opts);
     }
 
-    /* The page narrowed beside an empty group: the words' lines keep only the context share of their figures, and the
-       thinking row's line wraps between its figures. */
+    /* The page narrowed beside an empty group: the words' lines keep one figure, the context share, and the thinking
+       row's line wraps between its figures. */
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
     /* Laid out once the layout under the page is done (lib/editor-room.js). */

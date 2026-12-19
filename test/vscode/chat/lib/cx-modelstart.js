@@ -116,7 +116,7 @@ function readHome() {
 }
 /* In `f`, a home page or a conversation's page whose message box is `input` (a selector) and whose send button and form
    have the ids `send` and `box`: whether its body says Codex; its send button's fill and arrow colour as when there are
-   words to send (a conversation's page marks the button empty meanwhile); the form's edge with the focus put in the
+   words to send (while the box is empty, a conversation's page marks the button empty); the form's edge with the focus put in the
    box, '' when the focus does not reach it; and the theme's own button and focus colours, as the page's root draws them
    outside its body. `until` is the run's polling helper. */
 const readLook = async (until, f, input, send, box) => {
@@ -168,8 +168,8 @@ async function run(t) {
       .filter((r) => r.method === method).map((r) => r.params || {});
     return { sent, release: () => fs.writeFileSync(holdFile, '') };
   };
-  /* Waits for New Codex Conversation's page to name a model and an effort on its pill and returns it as { f, r }; null
-     if that takes over `ms`. */
+  /* Waits for New Codex Conversation's page to name a model and an effort on its pill and returns the page as { f, r };
+     null if that takes over `ms`. */
   const openNew = async (ms = 45000) => {
     await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     return until(async () => {
@@ -327,7 +327,7 @@ async function run(t) {
       const shown = await sentShown(words);
       const after = shown ? shown.r : null;
       check(!!went && !!after && after.box === '' && after.send && !after.send.reading && c.sent('thread/start').length === 1,
-        `cx-modelstart: held ${tag}: once Codex answers, the message goes by itself, its thread starts, and the box is empty`, { after, starts: c.sent('thread/start').length, turns: c.sent('turn/start').length });
+        `cx-modelstart: held ${tag}: once Codex answers, the message is sent with no further click, its thread starts, and the box is empty`, { after, starts: c.sent('thread/start').length, turns: c.sent('turn/start').length });
     }
 
     // N. config/read unanswered.
@@ -354,7 +354,7 @@ async function run(t) {
       const where = await ext('return api.test.sidebar();').catch(() => null);
       if (check(!!where && where.viewId === 'agentTower.chat.sidebarSecondary', 'cx-modelstart: home: the chat view is in the secondary side bar', where)) {
         const c = await useCase('home', { config: { model: LONG, model_provider: 'bedrock' }, account: 'apikey' }, ['config/read']);
-        /* The side bar's frame that has `selector`, found by its webview lying over the side bar. */
+        /* The side bar's frame that has `selector`, found by where its webview sits: over the side bar. */
         const inSide = (selector, ms) => until(async () => {
           const area = await page.locator(AUX).first().boundingBox().catch(() => null);
           if (!area) return null;
@@ -421,7 +421,7 @@ async function run(t) {
               'cx-modelstart: home: the long name is cut short at 200px with an ellipsis and followed by the effort, the button sits inside the message box, and the row keeps room for it', now);
             await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseenter')); }).catch(() => {});
             const tip = await until(async () => { const x = await home.evaluate(readHome).catch(() => null); return x && x.tip ? x.tip : null; }, 5000);
-            check(!!tip && tip.startsWith(LONG) && /Select (model|effort)/.test(tip), 'cx-modelstart: home: the button\'s hover shows the whole name above Codex\'s words', tip);
+            check(!!tip && tip.startsWith(LONG) && /Select (model|effort)/.test(tip), 'cx-modelstart: home: the button\'s hover starts with the whole name, followed by Codex\'s words', tip);
             await shot('cx-modelstart-3-home', { features: ['codex new chat model'], part: AUX, settle: 0,
               expect: `The secondary side bar shows Agent Tower Chat's home page, its Codex message box at the bottom with the placeholder "Do anything". On the box's toolbar the model button reads the start of "${LONG}" cut short with an ellipsis, then "Light" right after it, inside the box, not overlapping the buttons beside it or the round send button. Over or under the button a hover box gives the whole name, "${LONG}" (on one line, or broken after a hyphen), above Codex's "Select model" or "Select effort" with its key Ctrl+Shift+M.` });
             await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseleave')); }).catch(() => {});
@@ -431,9 +431,9 @@ async function run(t) {
               'cx-modelstart: home: the page New Codex Conversation opens then names the model with the words the home page\'s button has', { home: r && r.label, page: p && p.r });
             const pageLook = p ? await readLook(until, p.f, '#input', 'send', 'composer') : null;
             check(!!homeLook && !!pageLook && homeLook.agent === 'Codex' && homeLook.fill === pageLook.fill && homeLook.ink === pageLook.ink && homeLook.fill !== homeLook.themeFill,
-              'cx-modelstart: home: Codex\'s home page\'s send button has the fill and the arrow\'s colour of a Codex conversation\'s send button', { home: homeLook, page: pageLook });
+              'cx-modelstart: home: the send button on Codex\'s home page has the same fill and arrow colour as a Codex conversation\'s', { home: homeLook, page: pageLook });
             check(!!homeLook && !!pageLook && homeLook.edge !== '' && homeLook.edge === pageLook.edge && homeLook.edge !== homeLook.themeFocus,
-              'cx-modelstart: home: with the focus in it, Codex\'s home page\'s message box has the edge of a Codex conversation\'s message box', { home: homeLook, page: pageLook });
+              'cx-modelstart: home: with the focus in it, the message box on Codex\'s home page has the same edge as a Codex conversation\'s', { home: homeLook, page: pageLook });
           } finally {
             if (widthWas) await widthTo(widthWas);
           }
@@ -447,5 +447,5 @@ async function run(t) {
   }
 }
 
-/* Each tab it opens is checked closed however it ends, by the id it is named by (lib/own-tabs.js). */
+/* However the step ends, each tab it opens is closed by the id it is named by, and checked closed (lib/own-tabs.js). */
 module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readStart, readHome };

@@ -24,9 +24,9 @@
  * stays where it was, as the Claude Code panel puts the row of Copy and Bookmark in its spinner row's place and moves
  * nothing over it. Each page has at least one turn that ends with its log scrolled to its end. A page whose driver
  * fills its log first (the Codex page) plays turns before each page is read until its log reaches FILL_ROOM pixels past
- * its view and is scrolled to its end, and the step checks that the log can scroll and is at its end as the message is
- * sent: a log with room left under its last row moves that row down as anything over it grows, which is the page laid
- * out, not the row jumping. Then, still read on every frame, two elements are put past the page's right and bottom
+ * its view and is scrolled to its end, and the step checks both as the message is sent: a log with room left under its
+ * last row moves that row down as anything over it grows, which is the page laid out, not the row jumping. Then, still
+ * read on every frame, two elements are put past the page's right and bottom
  * edges, as a part that reaches past the frame for a while makes room to scroll, and scrolled into view with
  * scrollIntoView() and focus(); they are taken away again. The page holds still through that too: nothing past its
  * frame makes it narrower or scrolls it. From the message sent to a while after its turn the log stays at its end, and
@@ -315,10 +315,9 @@ function endsDuring(got, jw, j, pad = 50) {
 /* Checks what the jump watch `jw` read of a turn on page `label` against the rule above for the log's last row (within
    JW.BACK_MS), and prints each move that breaks it. A move counts once it is more than a screen pixel (JW.pixel): in a
    zoomed-out window the log's scroll offset is a whole number of screen pixels, so the last row of a log that follows
-   its end can sit up to one screen pixel from where it was as the rows above it grow. For the first two it also prints the
-   frames around it (JW.trace)
-   and the log's end on them from the readings `got`, and where `out` names the run's folder, keeps both records whole
-   in page-steady/ there. */
+   its end can sit up to one screen pixel from where it was as the rows above it grow. For the first two it also prints
+   the frames around it (JW.trace) and the log's end on them from the readings `got`, and where `out` names the run's
+   folder, keeps both records whole in page-steady/ there. */
 function lastRowStill(check, label, jw, got = null, out = '') {
   const js = jw ? JW.jumps(jw, { only: ['log.lastGap'], marks: [...TURN_PHASES], eps: JW.pixel(jw) }).filter((j) => j.kind === 'back' || j.kind === 'flicker') : [];
   if (jw) console.log(`  note  ${label}: from the message sent to a while after the turn, the log's last row against the bar under it and the log's distance from its end: ${JSON.stringify(JW.paths(jw, [...TURN_PHASES], { only: ['log.lastGap', 'log.fromEnd'] }))}`);
@@ -338,10 +337,10 @@ function lastRowStill(check, label, jw, got = null, out = '') {
     { read: !!jw, count: js.length, jumps: js.slice(0, 8).map(JW.say) });
 }
 
-/* Whether in reading `s` the log can scroll and is scrolled to its end, where a log that got shorter at its end moves
-   its rows and its last row is held against the bar under it. */
+/* Whether in reading `s` the log can scroll and is scrolled to its end. There, a log that got shorter at its end moves
+   its rows, and its last row is held against the bar under it. */
 const atEnd = (s) => !!s && s.lsh > s.lch + 1 && s.lsh - s.lsc - s.lch <= 2;
-/* The first reading of the sending phase in `got`, with whether the log could scroll and was at its end then
+/* The first reading of the sending phase in `got`, and whether the log could scroll and was at its end at that moment
    (`atEnd`). */
 function sentAtEnd(got) {
   const s = got && got.samples ? got.samples.find((x) => x.phase === 'sending') : null;

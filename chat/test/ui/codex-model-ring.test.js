@@ -6,7 +6,7 @@
 /*
  * The keyboard focus ring of the model button under a Codex page's message box (media/codex-composer.css): 2px, as
  * Codex's own model button has it, and drawn inside the button, since the pill around it (media/chat.css #tools
- * .model-pill) hides what is drawn outside it and the page's usual ring is 1px outside a button. The window step
+ * .model-pill) clips anything beyond its edge, and the page's usual ring sits 1px outside a button. The window step
  * cx-composer-menu focuses the button and reads its ring.
  */
 const test = require('node:test');

@@ -232,7 +232,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await changed();
     const dots = await h.wait((r) => [['green', green], ['greenRing', ring], ['red', permission], ['red', red], ['green', askRun]].every(([d, id]) => (h.find(r, id, 'ungrouped') || {}).dot === d)
       && [green, ring, permission, askRun].every((id) => (h.find(r, id, 'ungrouped') || {}).dim), 20000);
-    check(!!dots, 'the dot on each of the five OpenCode rows: green for a turn running, a plan question during a turn too, as the tab draws it, a green ring for background work only, and red for a permission waiting and for a plan question after the turn stopped',
+    check(!!dots, 'the dot on each of the five OpenCode rows: green for a running turn (and for a plan question during a turn, as the tab draws it), a green ring for background work only, and red for a waiting permission and for a plan question after the turn stopped',
       (dots || await h.rows()).filter((r) => made.includes(r.id)).map((r) => [r.title, r.dot, r.stripe, r.dim]));
     check(!!dots && [green, ring, permission, askRun].every((id) => h.find(dots, id, 'ungrouped').stripe === 'elsewhere') && !h.find(dots, red, 'ungrouped').dim,
       'the four open in the other VS Code window are dimmed with the outlined stripe, their dots kept; the one not open anywhere is not dimmed');

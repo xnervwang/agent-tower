@@ -25,8 +25,8 @@
  * page itself. The host's own try at a new chat is held meanwhile (the stand-in app-server does not answer while a file
  * of the step says so) and then fails, since the made-up turn is not in the conversation: the host says so in
  * Codex's words. The engine's once-a-day rule for the flags report and the host's new chat are covered by
- * chat/test/ui/codex-panel-safety.test.js and chat/test/ui/codex-panel-recourse.test.js. The page's tab closes by the id
- * it is named by (lib/own-tabs.js).
+ * chat/test/ui/codex-panel-safety.test.js and chat/test/ui/codex-panel-recourse.test.js. The page's tab closes by its
+ * id (lib/own-tabs.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -169,7 +169,7 @@ async function run(t) {
   fs.writeFileSync(path.join(dir, 'hold-read.js'), HOLD_MODULE);
   const hold = (on) => fs.writeFileSync(path.join(dir, 'hold'), on ? '1' : '0');
   hold(false);
-  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
   const had = await chatTabs(call);
   await setting('agentTower.chat.codex.channels', [{ name: 'Stand-in', program: process.execPath, args: [FAKE_SERVER],
     env: { FAKE_CODEX_EXTRA: [path.join(dir, 'hold-read.js'), FAKE_ACCOUNT].join(path.delimiter) } }]);

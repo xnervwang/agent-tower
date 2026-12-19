@@ -141,13 +141,13 @@ test('the suggestion of Approve for me answered, or turned off, lets the engine 
   const listeners = [];
   const memo = memoOf();
   const h = make({ memo, conv: { dismissNudge: (keep) => { kept.push(keep); }, on: (fn) => { listeners.push(fn); return () => {}; } } });
-  assert.deepEqual(kept, [], 'nothing is said to a conversation as it opens, while Keep manual approvals was never chosen');
+  assert.deepEqual(kept, [], 'a conversation that opens before Keep manual approvals is ever chosen is not told to stop counting');
   h.part.onMessage({ type: 'codexNudgeDismiss' });
   h.part.onMessage({ type: 'codexNudgeOff' });
   assert.deepEqual(kept, [false, true], 'Approve for me lets the conversation count for the next suggestion; Keep manual approvals ends its counting');
   await settle();
   listeners.forEach((fn) => fn({ type: 'other', kind: 'autoReviewNudge', id: 'n1' }));
-  assert.deepEqual(kept, [false, true, true], 'a suggestion that comes after it is turned off is dismissed at once');
+  assert.deepEqual(kept, [false, true, true], 'once Keep manual approvals is chosen, a new suggestion is dismissed at once');
   assert.deepEqual(h.last('codexNudge'), { type: 'codexNudge', off: true }, 'and its page draws no card for it');
   const later = [];
   make({ memo, conv: { id: 'another', dismissNudge: (keep) => { later.push(keep); } } });

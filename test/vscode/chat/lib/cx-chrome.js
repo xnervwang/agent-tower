@@ -456,15 +456,14 @@ async function runSignIn(t) {
     check(!!first && first.ways[0].main && first.ways[0].bg === first.primary && first.ways.slice(1).every((w) => !w.main && w.bg !== first.primary),
       'Sign in with ChatGPT is a card in the primary colour, the other two plain cards under it', first && { ways: first.ways, primary: first.primary });
     await shot('cxs1-codex-signin', { features: ['cx-chrome-signin'], part,
-      expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", then a card in the Codex page\'s green, "Sign in with ChatGPT" with "Use your ChatGPT plan and its rate limits" under it, and below it a framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
+      expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", then a card in the Codex page\'s green, "Sign in with ChatGPT" with "Use your ChatGPT plan and its rate limits" under it, then a framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
     /* While it shows, the view's title bar has no Session History and no New Session, as Codex's own view has none
        before a sign-in. */
     const titleButton = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`).count().catch(() => -1);
     const bare = await until(async () => ((await titleButton('Session History')) === 0 && (await titleButton('New Session')) === 0 ? true : null), 10000);
     check(!!bare, 'while the sidebar shows Codex\'s sign-in page its title bar has no Session History and no New Session',
       { history: await titleButton('Session History'), newSession: await titleButton('New Session') });
-    /* A new Codex conversation in an editor tab shows the same sign-in page in place of the conversation, as Codex's own
-       page in a tab does. */
+    /* In an editor tab a new Codex conversation shows the same sign-in page instead, as Codex's own page does. */
     const signInTab = () => until(async () => {
       const area = await page.locator('#workbench\\.parts\\.editor').first().boundingBox().catch(() => null);
       if (!area) return null;
@@ -487,8 +486,7 @@ async function runSignIn(t) {
     const boxShown = inTab ? await inTab.evaluate(() => { const i = document.getElementById('input'); return !!i && i.getClientRects().length > 0 && getComputedStyle(i).visibility !== 'hidden'; }).catch(() => null) : null;
     check(!!tabSign && tabSign.question === 'How do you want to sign in?' && tabSign.ways.map((w) => w.name).join(', ') === 'Sign in with ChatGPT, Use API Key, Use device code' && boxShown === false,
       'with Codex signed out, a new Codex conversation in an editor tab shows Codex\'s sign-in page with its three ways in, and no message box to type in', { tabSign, boxShown, asked: asked(log).slice(-12) });
-    /* One page in two places: the card in the primary colour has the same fill in the sidebar and in a tab, and
-       neither shows the theme's button colour while the other shows the page's own. */
+    /* The card in the primary colour has the same fill in the sidebar and in a tab. */
     check(!!first && !!tabSign && tabSign.ways[0].main && tabSign.ways[0].bg === tabSign.primary && first.ways[0].bg === tabSign.ways[0].bg,
       'Sign in with ChatGPT is filled with the same colour in the sidebar as in an editor tab', { sidebar: first && first.ways[0].bg, tab: tabSign && tabSign.ways[0].bg, tabPrimary: tabSign && tabSign.primary });
     if (inTab) {

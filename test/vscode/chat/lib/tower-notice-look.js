@@ -12,7 +12,7 @@
  * passed on and one another conversation sent. In Dark Modern and Light Modern each notice is drawn as another
  * conversation's message is: Agent Tower's mark (the extension's icon) at its left, the name Agent Tower and the time
  * over one line in a grey bubble saying which conversation and what happened, in the type of the other conversation's
- * message, with no dashed frame; a click opens that bubble in place to the whole notice. The theme and the tabs are put
+ * message, with no dashed frame; a click opens the whole notice in that bubble's place. The theme and the tabs are put
  * back as they were.
  */
 const path = require('path');
@@ -91,9 +91,9 @@ function toggleNotice(i) {
   return true;
 }
 
-/* A conversation's page for each agent, { engine, agent, open }: `open()` opens a new conversation's tab, a Claude Code
-   one on the stand-in claude program, a Codex one on the stand-in app-server and an OpenCode one, and gives
-   { id, done } for its tab, `done()` closing it, or null. */
+/* One entry per agent, { engine, agent, open }: `open()` opens a tab with a new conversation (Claude Code on the
+   stand-in claude program, Codex on the stand-in app-server, and OpenCode) and resolves to { id, done } for its tab,
+   where `done()` closes it, or to null. */
 function agentPages(t) {
   const { call, until } = t;
   const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")

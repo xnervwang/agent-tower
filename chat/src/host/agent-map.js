@@ -43,9 +43,9 @@
  *              and `parked` true while it has handed back its report and a command of its own still runs, when the
  *              snapshot says so (its `parked`); either has `transcript`, the file of its own transcript, when the engine
  *              names it, `model`, the model it runs on, when the engine names that, and `backgrounded`, whether its
- *              task runs in the background, once the engine says; a running one also has `progress`, what the engine's
- *              progress messages said of it ({ step, tool, summary, toolUses }, src/engines/claude/subagent-data.js),
- *              once they said something
+ *              task runs in the background, once the engine says; a running one also has `progress`, the latest the
+ *              engine's progress messages gave ({ step, tool, summary, toolUses },
+ *              src/engines/claude/subagent-data.js), once there is any
  *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it;
  *              one whose `command` is its description has `commandLine`, the command it runs, when the engine gives it;
  *              `outputFile`, the file its output goes to, when the snapshot names it (its `output`), which the page's
@@ -138,8 +138,9 @@ const subModelOf = (b) => { const m = str(b.model, 200); return m ? { model: m }
 /* A subagent's `backgrounded`, kept only once the engine has said where its task runs (session-manager.js
    placeOf()). */
 const subPlaceOf = (b) => (typeof b.backgrounded === 'boolean' ? { backgrounded: b.backgrounded } : {});
-/* A running subagent's `progress`, what the engine's progress messages said (Claude Code's: { step, tool, summary,
-   toolUses }), which its card, its call's row and its details word (media/claude-subagent-progress.js). */
+/* A running subagent's `progress`: what the engine's progress messages said of it (Claude Code's:
+   { step, tool, summary, toolUses }), which media/claude-subagent-progress.js turns into words for its card, its call's
+   row and its details. */
 const subProgressOf = (b) => {
   const p = b.progress && typeof b.progress === 'object' ? b.progress : null;
   if (!p) return {};
