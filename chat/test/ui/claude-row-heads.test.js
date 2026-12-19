@@ -8,7 +8,7 @@
  * page named them otherwise before:
  *
  *   - a Bash or PowerShell command with no description in the main conversation: the panel's words for what it does,
- *     or the tool's name alone, never the command (chat.js plainHead);
+ *     or the tool's name alone, never the command (chat.js rowPlainHead);
  *   - a call of a tool Claude Code does not have: its name and its subject, the first of the panel's fields that is one
  *     short line, or its name alone, and the rest of its input listed in its box;
  *   - a subagent's steps under its Agent call's row: the same head the agent map's details give each call
@@ -102,12 +102,12 @@ function fakeDoc() {
 }
 const elOf = (doc) => (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
-/* chat.js plainHead, run on a Claude Code page (`claude`) or another. */
+/* chat.js rowPlainHead, run on a Claude Code page (`claude`) or another. */
 function plainHeadOf(claude = true) {
   const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, P };
-  vmod.runInNewContext(`${cut("  /* On a Claude Code page, a row the panel heads by its call's input alone", '  /* The words of the call that started background task')}\nthis.plainHead = plainHead;`, ctx);
+  vmod.runInNewContext(`${cut("  /* On a Claude Code page, a row the panel heads by its call's input alone", '  /* The words of the call that started background task')}\nthis.rowPlainHead = rowPlainHead;`, ctx);
   /* As plain objects of this realm, which the assertions compare. */
-  return (item) => { const h = ctx.plainHead(item); return h ? JSON.parse(JSON.stringify(h)) : h; };
+  return (item) => { const h = ctx.rowPlainHead(item); return h ? JSON.parse(JSON.stringify(h)) : h; };
 }
 const call = (name, input) => ({ kind: 'tool', name, input: typeof input === 'string' ? input : JSON.stringify(input), summary: 'the summary' });
 
@@ -137,7 +137,7 @@ test('a command with no description has the panel\'s words for what it does afte
   assert.equal(plainHead(call('Bash', { command: 'ls src', description: 'List the sources' })), null, 'a command with a description keeps it');
   assert.equal(plainHead(call('Bash', '{"command":"ls -la sr", "description":"List the sour')), null, 'and so does one cut short that names one');
   assert.equal(plainHeadOf(false)(call('Bash', { command: 'ls -la src' })), null, 'on another agent\'s page the row keeps its own words');
-  assert.match(PAGE, /const plain = !asking \? plainHead\(item\) : null;\n(?:.*\n){0,2}\s*const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
+  assert.match(PAGE, /const plain = !asking \? rowPlainHead\(item\) : null;\n(?:.*\n){0,2}\s*const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
     'the row writes those words after its name');
 });
 
@@ -252,6 +252,15 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.match(PAGE, /const now = !e\.ended \? subActivity\(e, child\) : null;\n\s*if \(now\) out\.push\(now\);/, 'the details draw the line for a running subagent only');
   assert.match(MAP_CSS, /\.map-sub-call \.map-tool-file \{\s*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\);/, 'the line\'s file is a link as in the list of calls');
   assert.match(MAP_CSS, /\.map-sub-call :is\(\.map-tool-dir, \.map-tool-after\) \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/, 'its folder in the quiet ink');
+});
+
+test('chat.js declares each of its functions once, so that none of those cut out above is another\'s in the page', () => {
+  /* A second declaration of a name in the same scope takes the first one's place everywhere, unseen by a check that runs
+     the first one alone: the page then draws every call row with the other function. */
+  const names = [...PAGE.matchAll(/^ {2}function ([\w$]+)\(/gm)].map((m) => m[1]);
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  assert.deepEqual(twice, [], `functions declared twice in chat.js: ${twice.join(', ')}`);
+  for (const n of ['rowPlainHead', 'callHeadInto', 'subActivity']) assert.equal(names.filter((x) => x === n).length, 1, n);
 });
 
 test('the words given with a refusal are read back in either form the result holds them in: one space after the colon or two', () => {

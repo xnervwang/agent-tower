@@ -5796,7 +5796,7 @@
      for what it does, or none (CALLHEAD.shellHead); a call of a tool Claude Code does not have (`unknown`) has its
      subject, or none, and `fields`, the rest of its input, which its box lists (CALLHEAD.unknownCall). A command whose
      input came cut short and names no description has no words, as the panel writes none for a command too long. */
-  function plainHead(item) {
+  function rowPlainHead(item) {
     if (!CALLHEAD || !item || item.kind !== 'tool') return null;
     const name = String(item.name || '');
     let input = null;
@@ -9058,8 +9058,8 @@
         const askedMany = asking && NEW_LOOK && AGENT === 'Claude Code' && asked && asked.item ? (asked.item.fields || []).length : 0;
         if (askedMany > 1) entry.name.textContent = `${askedMany} questions`;
         /* On a Claude Code page a command with no description, and a call of a tool Claude Code does not have, have the
-           panel's words for them after the name (plainHead). */
-        const plain = !asking ? plainHead(item) : null;
+           panel's words for them after the name (rowPlainHead). */
+        const plain = !asking ? rowPlainHead(item) : null;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((plain ? plain.words : named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
@@ -9378,7 +9378,7 @@
         if (own && own.notebook) entry.inBox.hidden = true;
         if (own && own.worktree && !own.worktree.fields) entry.inBox.hidden = true;
         /* Nor a call of a tool Claude Code does not have whose input has no field but the one its row's words say
-           (plainHead), as the panel's has none then. */
+           (rowPlainHead), as the panel's has none then. */
         if (plain && plain.unknown && !plain.fields) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
@@ -9518,7 +9518,7 @@
             HD.fields(entry.inPre, own.says.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
           /* A call of a tool Claude Code does not have lists the fields of its input but its subject in its box, as the
-             panel's new look lists them (plainHead). */
+             panel's new look lists them (rowPlainHead). */
           if (HD && plain && plain.unknown && plain.fields && prompt == null) {
             if (!nameWidth) nameWidth = HD.nameWidth(document);
             HD.fields(entry.inPre, JSON.stringify(plain.fields), document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
