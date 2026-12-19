@@ -62,6 +62,10 @@
  * CLAUDE_STAND_IN_CHAIN=1 also has each record it keeps in the transcript under no uuid of its own get a random one, as
  * the program's records do (keptUuid()), rather than one numbered from the start of the process, which the next process
  * would give its own records again.
+ * CLAUDE_STAND_IN_CRON_LIST, when set, names a file: while it exists, the answer to initialize has what it holds (JSON)
+ * as work_in_flight.session_cron_list, the list Claude Code 2.1.351 and later give of the prompts of its session that a
+ * program took up as it started ([{ id, schedule, recurring, prompt, next_fire_at }]), whatever the transcript has
+ * (cronListField()). Without the file, as without the variable, the answer has no work_in_flight.
  *
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
@@ -159,6 +163,15 @@ function transcriptOf(sessionId, cwd, env = process.env) {
    that go on with one transcript never give two of its records the same uuid; else one made from `n`. */
 function keptUuid(n, env = process.env) {
   return env.CLAUDE_STAND_IN_CHAIN === '1' ? crypto.randomUUID() : `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+}
+/* The work_in_flight field of the answer to initialize, with CLAUDE_STAND_IN_CRON_LIST naming a file that exists: what
+   the file holds as its session_cron_list, beside the counts the program gives; {} otherwise. */
+function cronListField(env = process.env) {
+  const file = env.CLAUDE_STAND_IN_CRON_LIST || '';
+  if (!file) return {};
+  let list;
+  try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return {}; }
+  return { work_in_flight: { background_tasks: 0, session_crons: Array.isArray(list) ? list.length : 0, session_cron_list: list, busy: false } };
 }
 /* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
 const TURN = Object.freeze({
@@ -407,7 +420,7 @@ function main() {
   const defaults = (req) => {
     if (req.subtype === 'initialize') {
       return { commands: [], models: [{ value: 'default', resolvedModel: MODEL, displayName: 'Default', description: 'The stand-in model', supportsEffort: false }],
-        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid };
+        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid, ...cronListField() };
     }
     if (req.subtype === 'get_settings') return { effective: {}, sources: [], applied: { model: MODEL } };
     if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; return {}; }
