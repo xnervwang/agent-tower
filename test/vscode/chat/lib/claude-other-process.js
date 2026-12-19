@@ -22,7 +22,10 @@
  *   - Then a message in Release notes' tab, which would start Agent Tower's program while the terminal's claude still has
  *     the conversation open, waits: its line says so at once, and a couple of seconds later it is Claude Code's notice
  *     for a session open somewhere else, with the panel's caution and Open here anyway. The button starts Agent Tower's
- *     program anyway, the message goes and its turn plays, and the notice goes (conversation.js openHereAnyway()).
+ *     program anyway, the message goes and its turn plays, and the notice goes (conversation.js openHereAnyway()). The
+ *     message plays a turn of one word whose answer has an id of its own (stand-in-turns/claude-open-here-word.js): the
+ *     stand-in numbers its replies and calls from one again in each process it runs, so a full turn in the new process
+ *     would take the first turn's ids and the page would join the two.
  *
  * The window, its home and its processes are this step's own; the stand-ins for the other processes are small node
  * programs this step starts and stops.
@@ -255,10 +258,11 @@ async function run(t) {
       const x = document.querySelector('#queued .send-wait');
       return x ? { held: x.classList.contains('send-wait-held'), text: x.textContent.replace(/\s+/g, ' ').trim(), button: !!x.querySelector('.send-wait-open') } : null;
     }).catch(() => null);
-    const closings = () => cf.evaluate((closing) => document.getElementById('log').textContent.split(closing).length - 1, TURN.closing).catch(() => -1);
-    const before = await closings();
+    const { WORD } = require('../helper/stand-in-turns/claude-open-here-word');
+    const replied = () => cf.evaluate((w) => document.getElementById('log').textContent.split(w).length - 1, WORD).catch(() => -1);
+    const before = await replied();
     const sentAt = Date.now();
-    await cf.fill('#input', 'Draft the summary line.');
+    await cf.fill('#input', '[turn:claude-open-here-word] Draft the summary line.');
     await cf.press('#input', 'Enter');
     const plainLine = await until(waitLine, 10000, 50);
     const firstAfter = Date.now() - sentAt;
@@ -273,16 +277,16 @@ async function run(t) {
     'claude-other-process: after waiting as long as Claude Code\'s panel does, the line is its notice, with the panel\'s caution and Open here anyway, and no program has started', { line: heldLine, ms: heldAfter, programs: none })) return;
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-04-open-here', { on: w.page, features: ['claude open here anyway'],
-      expect: 'Release notes\' tab in front. At the end of the conversation, above the message "Draft the summary line." marked Queued, a block tinted amber with a thin amber border and round corners: "This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway." and under the words an "Open here anyway" button. The words are not cut off and do not run over the border.' });
+      expect: 'Release notes\' tab in front. At the end of the conversation, above the message "[turn:claude-open-here-word] Draft the summary line." marked Queued, a block tinted amber with a thin amber border and round corners: "This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway." and under the words an "Open here anyway" button. The words are not cut off and do not run over the border.' });
     await cf.click('#queued .send-wait-held .send-wait-open');
     const started = await until(() => { const p = programsOf(C).filter(alive); return p.length ? p : null; }, 30000, 100);
-    const played = await until(async () => ((await closings()) > before && !(await waitLine()) ? true : null), 60000, 250);
+    const played = await until(async () => ((await replied()) > before && !(await waitLine()) && (await cf.evaluate(() => document.body.dataset.status).catch(() => '')) === 'idle' ? true : null), 60000, 250);
     check(!!started && !!played && alive(term.pid),
       'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open, the message goes and its turn plays, and the notice goes',
       { started, played: !!played, line: await waitLine(), terminal: alive(term.pid) });
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-05-opened', { on: w.page, features: ['claude open here anyway'],
-      expect: 'Release notes\' tab in front, at the end of the conversation the message "Draft the summary line." as sent, not Queued, followed by the stand-in\'s reply. No amber notice and no "Open here anyway" button above the message box.' });
+      expect: 'Release notes\' tab in front. The first turn as before ("Show me the three calls.", its opening line, Bash, Read, Agent with the subagent\'s answer, "All three calls ran."), then the message "[turn:claude-open-here-word] Draft the summary line." as sent, not Queued, and the reply "DRAFTED". No amber notice and no "Open here anyway" button above the message box.' });
   } finally {
     if (w) await w.close().catch(() => {});
     for (const c of kids) if (c.exitCode === null) { try { c.kill('SIGTERM'); } catch (_) { /* gone */ } }

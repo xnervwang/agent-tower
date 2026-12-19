@@ -48,11 +48,15 @@ If you have the conversation open in Agent Tower in another VS Code window, the 
 
 If Claude Code's panel, a terminal running `claude`, or another program adds turns, you see them in your open chat tab. Agent Tower's running `claude` process doesn't know about them. It stops as soon as its own turn ends and nothing waits for your answer: no permission request, question or dialog. Your next message starts a new `claude` process that reads the whole conversation.
 
+If Agent Tower and another program run a turn of the same conversation at the same time, the transcript splits into two branches and Claude Code follows only one. When Agent Tower adds the other program's turn to your tab, a turn you were seeing on the branch Claude Code left behind disappears as Agent Tower redraws the tab from the transcript. In Claude Code's panel, adding turns from another process refreshes the whole page from the transcript.
+
 Scheduled prompts and background work don't delay the switch. The new process runs the session's scheduled prompts; a `/loop` wake-up ends with the old process. Background commands, monitors and subagents inside the old process stop with it. A conversation line names them, and Claude Code records that they stopped so the new process knows. `claude --bg` sessions and detached commands run outside the old process and keep running.
 
 Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Claude Code takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.` Select **Switch now** to end the turn and shut down the old process without waiting.
 
 If you have the conversation open elsewhere in Claude Code, the line tells you where to close it: `This conversation is open in Claude Code's panel. These messages go once you close it there.` Agent Tower checks every few seconds. Your messages stay `Queued` until it detects that you've closed the conversation there.
+
+After your message has waited two seconds, the line changes to the notice from Claude Code's panel, with an **Open here anyway** button underneath. If the conversation is open in Claude Code's panel, you see `This conversation is open in Claude Code's panel. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.` Selecting **Open here anyway** starts Agent Tower's `claude` process and sends your waiting messages with the conversation still open elsewhere; later messages start the process without waiting until Agent Tower next finds that no other process has the conversation open.
 
 To take back a message that waits like this, hover over it and select **Remove from queue**. It isn't sent.
 
