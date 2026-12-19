@@ -24,8 +24,9 @@
  *       of code that scrolls sideways; words that are not drawn, a screen reader's own among them, do not count.
  * Then with the list closed by a click in the log:
  *   RN5 the log's column is as it was before the list was opened, and the rail is not drawn again.
- * How far a line being read moves as the list opens, and as a click in the log closes it, the log's lines wrapping
- * again at the other width, is noted.
+ * And as the list opens from its handle, and as that click closes it, the log's lines wrapping again at the other width:
+ *   RN6 the row being read, the first of the log's rows that reaches below its top, starts as far under the log's top
+ *       as before, within a pixel. How far the first line of your message and of the block of code moved is noted.
  *
  * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations, the
  * stand-in's channel and the rail's setting as they were.
@@ -127,6 +128,25 @@ function topOf({ mark, within }) {
     r.setEnd(n, i + mark.length);
     const first = r.getClientRects()[0];
     return first ? Math.round((first.top - log.getBoundingClientRect().top) * 10) / 10 : null;
+  }
+  return null;
+}
+
+/* In the page: the row being read, the first of the log's rows that reaches below its top, as { id, offset }: its id
+   and how far under the log's top it starts; or, given such a reading, where that row starts now. A row is an item's,
+   its id with no "-" (not the row a call's or a turn's end adds under it), as the page reads it (chat.js readingAt). */
+function readingNow(was) {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const top = log.getBoundingClientRect().top;
+  if (was) {
+    const row = [...log.children].find((n) => n.dataset && n.dataset.id === was.id);
+    return row ? { id: was.id, offset: Math.round((row.getBoundingClientRect().top - top) * 10) / 10 } : null;
+  }
+  for (const n of log.children) {
+    if (!n.dataset || !n.dataset.id || n.dataset.id.includes('-') || !n.getClientRects().length) continue;
+    const r = n.getBoundingClientRect();
+    if (r.bottom - top > 0) return { id: n.dataset.id, offset: Math.round((r.top - top) * 10) / 10 };
   }
   return null;
 }
@@ -357,10 +377,15 @@ async function run(t) {
           await chat.evaluate(alignPart, PARTS_READ[0]).catch(() => false);
           await sleep(300);
           const readBefore = await chat.evaluate(topOf, PARTS_READ[0]).catch(() => null);
+          const rowBefore = await chat.evaluate(readingNow, null).catch(() => null);
           if (!check(!!(await listTo(true)), `${at}: the rail's handle opens the list of your messages`)) continue;
           await page.mouse.move(2, 450).catch(() => {});
           await sleep(300);
           const readOpen = await chat.evaluate(topOf, PARTS_READ[0]).catch(() => null);
+          const rowOpen = rowBefore && await chat.evaluate(readingNow, rowBefore).catch(() => null);
+          // RN6.
+          check(!!rowBefore && !!rowOpen && Math.abs(rowOpen.offset - rowBefore.offset) <= 1,
+            `${at}: as the list opens, the row being read starts as far under the log's top as before`, { before: rowBefore, after: rowOpen });
           for (const part of PARTS_READ) {
             const tag = `${at}, the list of your messages open, ${part.what} in the rail's height`;
             const aligned = await chat.evaluate(alignPart, { mark: part.mark, within: part.within }).catch(() => false);
@@ -386,10 +411,12 @@ async function run(t) {
           const before = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
           const last = PARTS_READ[PARTS_READ.length - 1];
           const readShut = await chat.evaluate(topOf, last).catch(() => null);
+          const rowShut = await chat.evaluate(readingNow, null).catch(() => null);
           await chat.locator('#log').click({ position: { x: 4, y: 200 }, timeout: 5000 }).catch(() => {});
           await page.mouse.move(2, 450).catch(() => {});
           await sleep(300);
           const readShutAfter = await chat.evaluate(topOf, last).catch(() => null);
+          const rowShutAfter = rowShut && await chat.evaluate(readingNow, rowShut).catch(() => null);
           const closed = await until(async () => { const x = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
             || await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
           // RN5.
@@ -397,6 +424,9 @@ async function run(t) {
             check(Math.abs(closed.column.left - rest.column.left) <= 0.5 && Math.abs(closed.column.right - rest.column.right) <= 0.5,
               `${at}: with the list closed again the log's column is as it was before the list was opened`, { before: rest.column, open: before && before.column, after: closed.column });
             check(!closed.drawn && !closed.clicks, `${at}: and the rail is not drawn and takes no clicks again`, { drawn: closed.drawn, clicks: closed.clicks });
+            // RN6.
+            check(!!rowShut && !!rowShutAfter && Math.abs(rowShutAfter.offset - rowShut.offset) <= 1,
+              `${at}: as the click in the log closes the list, the row being read starts as far under the log's top as before`, { before: rowShut, after: rowShutAfter });
           }
           console.log(`  note  ${at}: column with the list closed ${JSON.stringify(rest.column)}, open ${JSON.stringify(before && before.column)}, closed again ${JSON.stringify(closed && closed.column)}`);
           console.log(`  note  ${at}: the first line of ${PARTS_READ[0].what} ${readBefore}px under the log's top before the list opened and ${readOpen}px after; the first line of ${last.what} ${readShut}px before a click in the log closed the list and ${readShutAfter}px after`);
@@ -415,4 +445,4 @@ async function run(t) {
   })(t);
 }
 
-module.exports = { run, readRail, alignPart, topOf, viewFor, WIDTHS };
+module.exports = { run, readRail, alignPart, topOf, readingNow, viewFor, WIDTHS };

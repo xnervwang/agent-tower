@@ -239,6 +239,16 @@ test('on such a page with the list of your messages open, which keeps the rail d
   assert.deepEqual(laidOut(300, { nav: false, sb: 10, open: true }).column, [16, 284], 'with the rail off, no room for it');
 });
 
+test('as the list of your messages opens or closes, and a narrow page\'s log gains or gives back the rail\'s room so that its lines wrap again, chat.js keeps the row being read where it is, on a Claude Code or OpenCode page that is not following the log\'s end', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const at = js.indexOf("document.body.classList.toggle('outline-open'");
+  assert.ok(at > 0, 'chat.js marks the page while the list is open');
+  const around = js.slice(js.lastIndexOf('\n', js.lastIndexOf('if (', at)), js.indexOf('\n    }\n', at) + 6);
+  assert.match(around, /if \(document\.body\.classList\.contains\('outline-open'\) !== (\w+)\) \{/, 'only as the mark changes');
+  assert.match(around, /const reading = AGENT !== 'Codex' && !stick \? readingAt\(\) : null;\s*document\.body\.classList\.toggle\('outline-open', \w+\);/, 'the row being read, taken before the mark changes');
+  assert.match(around, /const entry = reading && nodes\.get\(reading\.id\);\s*if \(entry\) placeRow\(entry, reading\.offset\);/, 'and put back as far under the log\'s top after');
+});
+
 test('on such a page the rail is not drawn at rest and takes no clicks: it shows while rail-peek.js has rail-peek on it, while one of its buttons has the keyboard\'s focus and while its list is open', () => {
   const block = narrowBlock().replace(/\s+/g, ' ');
   assert.match(block, /body:not\(\[data-agent="Codex"\]\) #rail:not\(\.rail-peek, :focus-within, :has\(> #navBtn\[aria-pressed="true"\]\)\) \{ opacity: 0; pointer-events: none; transition: opacity 0\.2s; \}/);
