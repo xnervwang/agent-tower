@@ -1433,7 +1433,7 @@ const LABEL_MAX = 80;
 function placeOf(p, { drivenElsewhere = () => false, background = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now,
   hostPids = [], descends = descendsFrom, platform = process.platform } = {}) {
   const e = String(p.entrypoint || ''), k = String(p.kind || '');
-  const underHome = !!p.cwd && !!home && (platform === 'win32' ? inside(p.cwd, home, 'win32') : p.cwd === home || p.cwd.startsWith(home + path.sep));
+  const underHome = !!p.cwd && !!home && (platform === 'win32' ? inside(p.cwd, home, 'win32') : p.cwd === home || p.cwd.startsWith(`${home}/`));
   const folder = underHome ? `~${p.cwd.slice(home.length)}` : p.cwd;
   const ran = Number.isFinite(p.startedAt) && p.startedAt > 0 ? `, running for ${lasted(now() - p.startedAt)}` : '';
   const at = (kind, label, before = [], after = []) => ({ kind, label, detail: [...before, `pid ${p.pid}${ran}`, ...(folder ? [`in ${folder}`] : []), ...after],
