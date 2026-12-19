@@ -98,12 +98,13 @@ const CLEAR_GOAL = 'Clear goal';
 const GOAL_WORD = 'Goal';
 /* The information button's name, as on a conversation's page. */
 const INFO = require('../../media/composer.js').INFO_TITLE;
-/* The page files Codex's home page runs, embedded in the page: it loads no file of its own. */
+/* The page files Codex's home page runs, embedded in the page: it loads no file of its own. The message box's keys are
+   those of a conversation's page (composer.js, enter-keys.js, and codex-cmds.js for what Enter does on Codex's). */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
-    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js'].map((f) => {
+    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js'].map((f) => {
       try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { return ''; }
     });
   }
@@ -217,7 +218,14 @@ const ICONS = Object.freeze({
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
    Without it the page has no list of conversations, and says how to open one in the view instead. Once every part of
    the page listens, the page says homeReady { page } (`page` names this drawing of it). */
-function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0) {
+/* The settings of the home page's message box keys as a conversation's page has them, until the host says others
+   (homeKeys): Ctrl or Cmd with Enter to send (agentTower.chat.useCtrlEnterToSend), Ctrl+J as a new line
+   (agentTower.chat.ctrlJInsertsNewline), and what Enter does while the page is Codex's (codex-cmds.js enterBehavior). */
+const BOX_KEYS = Object.freeze({ ctrlEnter: false, ctrlJ: true, behavior: 'enter' });
+const boxKeysOf = (k) => ({ ctrlEnter: !!k && k.ctrlEnter === true, ctrlJ: !k || k.ctrlJ !== false,
+  behavior: k && ['enter', 'cmdIfMultiline', 'cmdAlways'].includes(k.behavior) ? k.behavior : BOX_KEYS.behavior });
+
+function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS) {
   const src = extra && extra.csp ? `${extra.csp} ` : '';
   const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -445,8 +453,24 @@ ${embeddedScripts().map((code) => `<script nonce="${nonce}">${code}</script>`).j
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 window.ChatVsCodeApi = () => vscode;
 const box = document.getElementById('homeInput');
+const C = window.ChatComposer, EK = window.EnterKeys;
+const MAC = /Mac/.test(navigator.platform || '');
+/* \`next\` in the box, the caret at \`caret\`, through the browser's editing so that Undo takes it back, as a conversation's
+   page puts in what its lists pick (media/chat.js putBox); false where the browser would not. */
+const putIn = (next, caret) => {
+  const edit = C && C.boxEdit(box.value, next);
+  let done = !edit;
+  if (edit) {
+    box.focus();
+    box.setSelectionRange(edit.start, edit.end);
+    try { done = document.execCommand(edit.insert ? 'insertText' : 'delete', false, edit.insert) === true; } catch (_) { done = false; }
+    if (box.value !== next) { box.value = next; done = false; }
+  }
+  box.setSelectionRange(caret, caret);
+  return done;
+};
 /* Codex's part of the page (media/codex-home.js): what it picked goes with the message. */
-const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit }) : null;
+const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, put: putIn, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit }) : null;
 const go = () => { vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}) }); box.value = ''; };
 window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
 /* Codex's prompt to reconnect an MCP server whose sign-in expired, as on a conversation's page (media/codex-mcp-reauth.js). */
@@ -459,7 +483,32 @@ window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type
   if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
   if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
-box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(CX && CX.menuOpen())) { e.preventDefault(); go(); } });
+/* The message box's keys, as a conversation's page has them (media/chat.js): Select All, Undo and Redo done in the box,
+   since VS Code gives Undo and Redo to the chat tab in front, when it is one, rather than to this view; Alt+Enter, and
+   Ctrl+J but on Codex's home page, a new line; Enter or Ctrl+Enter (Cmd+Enter on a Mac) sends by the settings, Codex's
+   own on its home page. While one of its lists is open, Codex's part takes the keys. */
+let boxKeys = ${JSON.stringify(boxKeysOf(keys))};
+window.addEventListener('message', (ev) => { const m = ev.data; if (m && m.type === 'homeKeys') boxKeys = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, behavior: String(m.behavior || 'enter') }; });
+let chordSecond = false;
+const chords = EK.chordWatch();
+document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
+box.addEventListener('keydown', (e) => {
+  const codex = document.body.dataset.agent === 'Codex';
+  if (C.selectAllKey(e, MAC)) { e.preventDefault(); e.stopPropagation(); box.select(); return; }
+  const history = C.historyKey(e, MAC, codex);
+  if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
+  const listed = !!(CX && CX.menuOpen());
+  if (EK.altEnterKey(e) && !listed) { e.preventDefault(); EK.newLineIn(box, document); return; }
+  if (EK.ctrlJKey(e) && EK.takesCtrlJ(codex ? 'Codex' : '', boxKeys.ctrlJ)) {
+    e.preventDefault();
+    if (!EK.ctrlJGoesOn(MAC, chordSecond)) e.stopPropagation();
+    EK.newLineIn(box, document);
+    return;
+  }
+  if (listed) return;
+  const ctrlEnter = codex && window.CodexCmds ? window.CodexCmds.sendsWithCtrl(boxKeys.behavior, box.value, boxKeys.ctrlEnter) : boxKeys.ctrlEnter;
+  if (C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing: e.isComposing || e.keyCode === 229, ctrlEnter }) === 'send') { e.preventDefault(); go(); }
+});
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
 all.addEventListener('click', () => { if (window.ChatHistory) window.ChatHistory.open('top'); });
 const homeChats = ${homeChats.toString()};
@@ -572,9 +621,11 @@ function viewPanel(vscode, view, show) {
  *                   starts, whose opening block the view shows while start() makes the conversation
  *   keys            optional: the extension's record of which of its pages has the keyboard (page-keys.js), told
  *                   when the home page takes the keyboard and lets it go
+ *   boxKeys()       optional: the settings of the home page's message box keys, { ctrlEnter, ctrlJ, behavior }
+ *                   (BOX_KEYS), drawn into the page; boxKeysChanged() tells the page shown the new ones
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -732,7 +783,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
     const shownNow = { page: ++homePages, said: null };
     homeShown = shownNow;
-    view.webview.html = emptyPage(undefined, extra, shownNow.page);
+    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow());
     const w = view.webview;
     /* What Codex's home page picked for its message: only while it is Codex's, and only files that are absolute paths. */
     const picked = (m) => {
@@ -787,6 +838,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (extra && history) blankHistory = history.attach(view.webview, { always: true });
     tellHome();
   }
+  /* The home page's message box key settings now (boxKeys()), BOX_KEYS where they cannot be read. */
+  const boxKeysNow = () => { try { return boxKeysOf(typeof boxKeys === 'function' ? boxKeys() : null); } catch (_) { return BOX_KEYS; } };
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
@@ -991,6 +1044,11 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (!view || holder || !homeInfo || !msg || typeof msg.type !== 'string') return false;
       Promise.resolve(view.webview.postMessage(msg)).catch(() => {});
       return true;
+    },
+    /* Tells the home page shown the message box key settings, once one of them changed. */
+    boxKeysChanged() {
+      if (!view || holder || !homeShown) return;
+      Promise.resolve(view.webview.postMessage({ type: 'homeKeys', ...boxKeysNow() })).catch(() => {});
     },
     /* Draws the home page anew from home(), as after Codex was signed in on it; where a new conversation's page is
        wanted now (standby.key()), the empty view is drawn again, which shows that page once one is made. */

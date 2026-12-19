@@ -17,7 +17,7 @@
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
- *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
+ *               { ctrlEnter, ctrlJ, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
@@ -2903,6 +2903,12 @@
   if (!shared && typeof acquireVsCodeApi !== 'function') return;
   const api = shared ? shared() : acquireVsCodeApi();
   const C = window.ChatComposer;
+  /* The keys that start a new line where Enter would send (media/enter-keys.js), and whether the key being pressed is the
+     second of one of VS Code's chords, from every key the page sees before any of it acts on the key. */
+  const EK = window.EnterKeys;
+  let chordSecond = false;
+  const chords = EK.chordWatch();
+  document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
   const P = window.ChatPage;
   const O = window.ChatOwn;
   const A = window.ChatAsks;
@@ -3262,7 +3268,7 @@
      (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
      words back over that name. */
   const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
-  let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
+  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
   const dropped = new Set();
@@ -17218,6 +17224,19 @@
        tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. */
     const history = C.historyKey(e, MAC_KEYS, AGENT === 'Codex');
     if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
+    /* Alt+Enter (Option+Enter on a Mac) starts a new line, as in Claude Code's panel and Codex's composer; on a Claude
+       Code or an OpenCode page with a list open too, as the panel's lists leave it to the box. It goes on to VS Code,
+       which binds nothing to it here (EnterKeys). */
+    if (EK.altEnterKey(e) && !(AGENT === 'Codex' && menu && menu.items.length)) { e.preventDefault(); EK.newLineIn(input, document); return; }
+    /* Ctrl+J starts a new line on a Claude Code or an OpenCode page while agentTower.chat.ctrlJInsertsNewline is on, as
+       in Claude Code's panel, a list open or not; off a Mac it goes no further, where VS Code would toggle its panel,
+       unless it ends one of VS Code's chords. */
+    if (EK.ctrlJKey(e) && EK.takesCtrlJ(AGENT, composerSet.ctrlJ)) {
+      e.preventDefault();
+      if (!EK.ctrlJGoesOn(MAC_KEYS, chordSecond)) e.stopPropagation();
+      EK.newLineIn(input, document);
+      return;
+    }
     /* Only Esc counts toward the two that open the list of /rewind (rewindsOnEsc). */
     if (e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
@@ -17294,7 +17313,8 @@
       submit({ reverse: true });
       return;
     }
-    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: CC ? CC.sendCtrl(composerSet.ctrlEnter, input.value) : composerSet.ctrlEnter });
+    /* Ctrl or Cmd with Enter takes the list's item on a Claude Code or an OpenCode page, as the panel's lists do. */
+    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: CC ? CC.sendCtrl(composerSet.ctrlEnter, input.value) : composerSet.ctrlEnter, modsPick: AGENT !== 'Codex' });
     if (act === 'accept') {
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
@@ -18334,7 +18354,7 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
-      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
+      composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
         hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);
