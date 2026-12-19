@@ -341,7 +341,7 @@ test("the first 'disabled' paints Focus view's rows again, so that they leave ou
   assert.equal(s.focusLineOf.painted, 1);
   s.hear(answer('toolu_card_p2', 'disabled'));
   assert.equal(s.focusLineOf.painted, 1, 'once: the session refuses already');
-  assert.match(PAGE, /refused: \(\) => bgRefused\(\),\n\s*\}\) : \{ place\(\) \{\}/, "the page hands Focus view the session's refusal");
+  assert.match(PAGE, /refused: \(\) => bgRefused\(\),\n\s*under: focusAgents \? \(key\) => focusAgents\.under\(key\) : null,\n\s*\}\) : \{ place\(\) \{\}/, "the page hands Focus view the session's refusal");
 });
 
 let fvN = 0;

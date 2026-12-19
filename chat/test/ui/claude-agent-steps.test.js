@@ -124,7 +124,8 @@ test('the sheet draws the steps on the log\'s line and hides them with the main 
   assert.ok(at('claude-agent-steps.css') > at('claude-running-rows.css'), 'after the sheet of the subagent\'s call row');
   assert.ok(at('claude-agent-steps.js') >= 0 && at('claude-agent-steps.js') < at('chat.js'), 'the script before chat.js');
   assert.ok(at('claude-tool-names.js') >= 0 && at('claude-tool-names.js') < at('chat.js'), 'and the names\' script');
-  assert.match(PAGE, /if \(CAS\) CAS\.paint\(entry, item, \{ doc: document, background: \(!!sub && sub\.backgrounded === true\) \|\| P\.inputField\(item && item\.input, 'run_in_background'\) === true,/,
+  assert.match(PAGE, /const away = \(!!sub && sub\.backgrounded === true\) \|\| P\.inputField\(item && item\.input, 'run_in_background'\) === true;/);
+  assert.match(PAGE, /if \(CAS\) CAS\.paint\(entry, item, \{ doc: document, background: away,/,
     'the subagent\'s call row draws them, unless the agent map or its call says it runs in the background');
 });
 

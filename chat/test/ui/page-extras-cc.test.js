@@ -87,7 +87,7 @@ test('the page places the line in Focus view and opens the turn on a click', () 
   assert.match(PAGE, /const focusing = view\.focus && \(subView === 'all' \|\| subView === 'main'\);/);
   assert.match(PAGE, /const out = focusing \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
   assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(focusRunOf\.get\(e\.item\.id\)\)/, "an opened run's rows show");
-  assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*if \(r\.bg\.previousElementSibling !== r\.el\) r\.bg\.before\(r\.el\);/);
+  assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*let at = r\.bg;[\s\S]{0,200}if \(at\.previousElementSibling !== r\.el\) at\.before\(r\.el\);/, 'the line, the page\'s own rows under it and Run in background, in front of the run');
   assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'turning Focus view off clears the list of opened runs');
   assert.doesNotMatch(PAGE, /tickFocusLines/, 'the line has no time to count up');
   assert.match(PAGE, /if \(view\.focus && prev && prev\.state !== item\.state\) scheduleSide\(\);/, 'a call that ends changes its line');
