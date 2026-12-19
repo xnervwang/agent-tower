@@ -23,6 +23,8 @@
  *   model      the model button clicked to open its popup, then Esc to close it
  *   attach     an image pasted into the box
  *
+ * In the open case of the long conversation and in the turn and tab cases, lib/flicker-watch.js reads the page too,
+ * with the window's screencast, kept in <out>/cx-jumps-compare/flicker/<side>-<case>/ and noted.
  * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, up to 40 a
  * case; at the end one note, kept as tally.json too, says how many of each kind each page had in each case. The checks
  * are that both pages opened and were read, that the file the tab case opened is closed again with the page as wide as
@@ -34,6 +36,7 @@
 const fs = require('fs');
 const path = require('path');
 const JW = require('./jump-watch');
+const FW = require('./flicker-watch');
 const compare = require('./cx-compare');
 
 const STEP = 'cx-jumps-compare';
@@ -167,6 +170,24 @@ async function run(t) {
     if (at < 0) return false;
     return !!(await until(() => frames(f).then((c) => (c >= at + n ? c : null)), Math.max(5000, n * 200), 100));
   };
+  /* lib/flicker-watch.js's record of a case, with the window's screencast: started before the case, judged after it
+     (from the first frame the page shows rows in, for a page that opens), and kept in flicker/<side>-<case>/. */
+  const fwStart = async (f, name) => {
+    if (f) await FW.begin(f, { log: 'auto', mark: name }).catch(() => {});
+    return { rec: await FW.screencast(page).catch(() => null), from: Date.now() };
+  };
+  const fwEnd = async (f, side, name, s, opening = false) => {
+    const to = Date.now();
+    const got = f ? await f.evaluate(FW.take, s.from - 1000).catch(() => null) : null;
+    let from = s.from;
+    if (opening && got) { const x = got.seen.find((y) => y.t >= s.from && y.vis > 0 && !y.hid); if (x) from = x.t; }
+    const j = FW.judge(got, from, to);
+    if (s.rec) await s.rec.stop();
+    let kept = { frames: 0, fps: 0 };
+    try { kept = FW.keep(path.join(keep, 'flicker', `${side}-${name}`), s.rec ? s.rec.frames : [], s.from, to, got, j); } catch (e) { console.log(`  note  ${STEP} ${side} ${name}: frames not kept: ${e.message}`); }
+    console.log(`  note  ${STEP} ${side} ${name} flicker: ${JSON.stringify(j.read ? { cls: j.cls, maxShift: j.maxShift, rebuilt: j.rebuilt.length, redrawn: j.redrawnAll, back: j.back.length,
+      behind: j.behind.length, shrunk: j.shrunk.length, blank: j.blank.length, end: j.end, frames: kept.frames, fps: kept.fps } : { read: false })}`);
+  };
   const opener = { official: (c) => compare.openOfficial(t, c.officialId, c.ready), tower: (c) => compare.openTower(t, c.towerId, c.ready) };
   const box = { official: '[data-jw-part="text"]', tower: '#input' };
   const pageWidth = async (f, w) => {
@@ -189,6 +210,8 @@ async function run(t) {
         for (const c of cases) {
           await compare.close(t);
           await JW.install(page, 1200000, 30000);
+          await FW.install(page, { log: 'auto' }).catch(() => {});
+          const fs0 = c.name === 'long' ? await fwStart(null, 'open') : null;
           const f = await opener[side](c);
           if (!check(!!f, `${STEP}: ${side}: the ${c.name} conversation opens`)) continue;
           await f.evaluate(JW.mark, 'shown').catch(() => {});
@@ -199,6 +222,7 @@ async function run(t) {
           console.log(`  note  ${STEP} ${side} open ${c.name}: shown from the watch's frame ${from} of ${raw ? raw.frames.length : 0}`);
           check(!!raw && raw.frames.length > 0, `${STEP}: ${side}: the watch reads the ${c.name} conversation's page from its first frames`);
           report(side, `open-${c.name}`, raw ? JW.unseenBefore(raw, from) : null);
+          if (fs0) await fwEnd(f, side, `open-${c.name}`, fs0, true);
           if (side === 'official' && c.name === 'long') await shot('cxjc1-official-long', { features: ['codex-jumps-compare'], part: EDITOR,
             expect: `Codex's own page in an editor tab as wide as the editor area, the long made-up conversation open at its end: the last reply's paragraphs, list and code block, and the message box at the bottom with its row of buttons (+, the approval mode, the model and its effort, IDE context, the send button).` });
         }
@@ -213,6 +237,7 @@ async function run(t) {
         const replyWas = prepared.model.state.reply;
         prepared.model.state.reply = () => turnReply();
         await f.evaluate(JW.mark, 'typing');
+        const fsTurn = await fwStart(f, 'turn');
         await f.click(box[side], { timeout: 10000 }).catch(() => {});
         await page.keyboard.type('Jump watch, a turn of every kind', { delay: 5 });
         await page.keyboard.press('Enter');
@@ -230,6 +255,7 @@ async function run(t) {
         await f.evaluate(JW.mark, 'after');
         await framesMore(f, 120);
         report(side, 'turn', await f.evaluate(JW.stop).catch(() => null));
+        await fwEnd(f, side, 'turn', fsTurn);
         prepared.model.state.reply = replyWas;
       }
       if (doing('typing')) {
@@ -274,6 +300,7 @@ async function run(t) {
       }
       if (doing('tab')) {
         await begin('before');
+        const fsTab = await fwStart(f, 'tab');
         await f.evaluate(JW.mark, 'away');
         const other = await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); const e = vscode.window.activeTextEditor; return e ? e.document.uri.toString() : "";').catch(() => '');
         await sleep(1500);
@@ -281,6 +308,7 @@ async function run(t) {
         await f.evaluate(JW.mark, 'back').catch(() => {});
         await framesMore(f, 120);
         report(side, 'tab', await f.evaluate(JW.stop).catch(() => null));
+        await fwEnd(f, side, 'tab', fsTab, true);
         /* That file closed again, unsaved, and the editor area one group again: the conversation's group is locked, so
            the file opened in a group beside it, and the cases after this one would have the page at half its width, with
            that file's editor where the keyboard's typing goes. */

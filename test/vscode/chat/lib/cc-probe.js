@@ -9,7 +9,8 @@
  * (with the window's whole picture and the page's text beside each), the page's controls and its focused element as
  * JSON, and for the probes that look for a layout that jumps, a recording of the window (every frame the screen drew,
  * from Chrome's screencast) with a trace of where the message box, the log's scroll and a piece of text were on each
- * animation frame of the page. The two pictures of each moment are joined side by side, as in cc-compare. They show
+ * animation frame of the page, and lib/flicker-watch.js's record of the page's layout shifts, the rows it took out and
+ * put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pictures of each moment are joined side by side, as in cc-compare. They show
  * what a picture of a state alone cannot: what a click, a key or a turn does on each page. The probes judge nothing;
  * their pictures are read by whoever judges the checklist they serve (each probe's `items` names its entries).
  *
@@ -33,6 +34,8 @@
  *   thinking      the thinking row opened and closed by clicking its word, recorded                 C1.12 C2.02
  *   folds         a Bash row and a subagent row opened and closed, recorded                         C2.02
  *   stream        a turn's start, its streamed reply and its calls, recorded from the message sent  C1.18 C2.01
+ *   flicker       the long conversation at its end taking a streamed reply, its tab shown again    —
+ *                 after a new file's, and the window reloaded, recorded
  *   slashes       slash commands that open a dialog or a menu, typed and run                        C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
  *   stop          a running turn stopped with the stop button, then another with Escape, with words  C1.26 C3.07 C6.02
  *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
@@ -152,6 +155,7 @@
 const fs = require('fs');
 const path = require('path');
 const cc = require('./cc-compare');
+const FW = require('./flicker-watch');
 const ccData = require('./cc-compare-data');
 const cx = require('./cx-compare');
 const shotPlace = require('./shot-place');
@@ -762,6 +766,8 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     const frames = [];
     cdp.on('Page.screencastFrame', (f) => { frames.push({ at: Date.now(), data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
     if (P.frame && !frameAfter) await P.frame.evaluate(sampler, anchor).catch(() => {});
+    await FW.install(t.page, { log: 'auto' }).catch(() => {});
+    if (P.frame) await FW.begin(P.frame, { log: 'auto', mark: label }).catch(() => {});
     const t0 = Date.now();
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 75, everyNthFrame: 1 });
     let err = '';
@@ -779,7 +785,14 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     /* Lists the frames' file names, for a reader that can open a file but cannot list a folder. */
     fs.writeFileSync(path.join(fdir, 'INDEX.txt'), `${names.join('\n')}\n`);
     fs.writeFileSync(path.join(dir, `${side}-${label}-trace.json`), JSON.stringify({ t0, error: err, frames: frames.map((f) => f.at - t0), region: P.region ? P.region.box : null, trace }, null, 0));
-    note('recorded', { label, frames: frames.length, samples: trace ? trace.length : 0, error: err });
+    /* What lib/flicker-watch.js read of the page through the recording, judged from the first frame it shows rows in
+       where the page was built again (a frame of its own after a reload or a tab shown again). */
+    const fwGot = P.frame ? await P.frame.evaluate(FW.take, t0 - 1000).catch(() => null) : null;
+    const seenAt = fwGot ? (fwGot.seen.find((x) => x.t >= t0 && x.vis > 0 && !x.hid) || {}).t : 0;
+    const fwJudge = FW.judge(fwGot, frameAfter && seenAt ? seenAt : t0, Date.now());
+    fs.writeFileSync(path.join(dir, `${side}-${label}-flicker.json`), JSON.stringify({ t0, judge: fwJudge, events: FW.events(fwJudge).map((e) => ({ ms: Math.round(e.at - t0), what: e.what })), record: fwGot }));
+    note('recorded', { label, frames: frames.length, samples: trace ? trace.length : 0, error: err,
+      flicker: fwJudge.read ? { cls: fwJudge.cls, rebuilt: fwJudge.rebuilt.length, redrawn: fwJudge.redrawnAll, back: fwJudge.back.length, behind: fwJudge.behind.length, shrunk: fwJudge.shrunk.length, blank: fwJudge.blank.length } : 'not read' });
     return { frames: frames.length, error: err };
   };
   /* Ends whatever the probe left running: the state's own turn, and a stoppable turn that was not stopped. */
@@ -1363,6 +1376,39 @@ const PROBES = {
     await P.record('calls', async () => { await P.send('[turn:cc-compare] calls'); }, { ms: 3500, anchor: '[turn:cc-compare] calls' });
     await P.record('calls-end', async () => { P.gate('calls'); }, { ms: 2500, anchor: '[turn:cc-compare] calls' });
     await P.snap('calls-end');
+  } },
+  flicker: { place: 'mid', items: [], run: async (P) => {
+    /* The moments lib/reply-flicker.js reads on Agent Tower's pages that the other probes do not record: a reply at the
+       end of a long log, the page's tab shown again after another, and the window reloaded. */
+    if (!(await P.open('long'))) return;
+    const toEnd = () => P.frame.evaluate(() => {
+      const own = document.getElementById('log');
+      let best = own, h = 0;
+      if (!best) for (const e of document.querySelectorAll('div, main, section')) { if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.clientHeight > h) { best = e; h = e.clientHeight; } }
+      if (best) best.scrollTop = best.scrollHeight;
+      return !!best;
+    }).catch(() => false);
+    await P.settle(3000);
+    await toEnd();
+    await sleep(800);
+    await P.box();
+    await P.record('long-reply', async () => { await P.send('[turn:cc-probe] stream'); }, { ms: 7000, anchor: '[turn:cc-probe] stream' });
+    await P.settle(3000);
+    await P.record('tab', async () => {
+      await exec(P.t, 'workbench.action.files.newUntitledFile');
+      await sleep(1500);
+      await exec(P.t, 'workbench.action.openPreviousRecentlyUsedEditor');
+      await sleep(600);
+      await P.refind('', 8000);
+    }, { ms: 4500, frameAfter: true });
+    await exec(P.t, 'workbench.action.closeOtherEditors').catch(() => {});
+    if (P.t.reload) {
+      await P.record('reload', async () => {
+        await P.t.reload().catch((e) => P.note('reload failed', { error: e.message }));
+        await until(() => P.t.call('return !!vscode.extensions.getExtension("xnervwang.agent-tower");').catch(() => false), 30000, 500);
+        await P.open('long');
+      }, { ms: 6000, frameAfter: true });
+    }
   } },
   slashes: { place: 'mid', items: ['C1.19', 'C3.05', 'C7.05', 'C7.06', 'C7.07', 'C7.08', 'C7.18'], run: async (P) => {
     for (const cmd of ['status', 'usage', 'sandbox', 'mcp', 'output-style', 'model', 'export', 'tasks', 'agents']) {

@@ -6299,6 +6299,15 @@ async function main() {
     if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep, out: OUT });
+    /* No chat page flickers as replies come in: recorded frame by frame while a reply streams, a turn ends, a card comes
+       in and is opened, a long log takes a reply at its end, another tab is shown over the page and the page is built
+       again, no drawn row is built anew, the layout shifts stay small and a log at its end stays there, on a Claude
+       Code, a Codex and an OpenCode page in a tab and an OpenCode page in the side bar (lib/reply-flicker.js,
+       lib/flicker-watch.js). The OpenCode one reloads the window, so it comes last. */
+    if (!real && step('claude-reply-flicker')) await require('./lib/reply-flicker').runClaude({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('cx-reply-flicker')) await require('./lib/reply-flicker').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('side-reply-flicker')) await require('./lib/reply-flicker').runSide({ page, call, ext, check, shot, until, sleep, out: OUT });
+    if (!real && step('opencode-reply-flicker')) await require('./lib/reply-flicker').runOpenCode({ page, call, ext, check, shot, until, sleep, reload: w.reload, out: OUT });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
