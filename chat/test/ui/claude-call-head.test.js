@@ -122,9 +122,9 @@ test("a Claude Code subagent's step keeps its call's short input fields, another
 });
 
 test('only a Claude Code page names its calls so, with the folder and the lines after the name in the quiet ink', () => {
-  assert.match(CHAT, /const CH = AGENT === 'Claude Code' && TN && window\.ClaudeCallHead \? window\.ClaudeCallHead : null;/);
+  assert.match(CHAT, /const CALLHEAD = AGENT === 'Claude Code' && TN && window\.ClaudeCallHead \? window\.ClaudeCallHead : null;/);
   const card = CHAT.slice(CHAT.indexOf("const words = el('span', 'map-tool-words');"));
-  assert.ok(card.indexOf('CH.head(t, callHeadOf)') >= 0 && card.indexOf('CH.head(t, callHeadOf)') < card.indexOf('ML.callName(t.name)'),
+  assert.ok(card.indexOf('CALLHEAD.head(t, callHeadOf)') >= 0 && card.indexOf('CALLHEAD.head(t, callHeadOf)') < card.indexOf('ML.callName(t.name)'),
     'the details try the panel\'s head first, and keep their own names on another page');
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.map-calls :is\(\.map-tool-dir, \.map-tool-after\) \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);\s*font-weight: 400;/);
 });
