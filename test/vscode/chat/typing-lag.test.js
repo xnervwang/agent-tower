@@ -9,11 +9,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const L = require('./lib/typing-lag');
 
-/* Records of `n` keys, each drawn `ms(i)` after its keydown, the parts in a fixed share of it. */
-function keys(n, ms) {
+/* Records of `n` keys, each drawn `ms(i)` after its keydown, the parts in a fixed share of it: the input listeners
+   `input` of it, the frame's style and layout half of the frame's work. */
+function keys(n, ms, input = 0.2) {
   return Array.from({ length: n }, (_, i) => {
     const kd = i * 40, d = ms(i);
-    return { key: 'a', ts: kd, kd, in: kd + d * 0.1, end: kd + d * 0.3, raf: kd + d * 0.6, done: kd + d };
+    return { key: 'a', ts: kd, kd, in: kd + d * 0.1, end: kd + d * (0.1 + input), raf: kd + d * 0.6, laid: kd + d * 0.8, done: kd + d };
   });
 }
 
@@ -34,8 +35,9 @@ test('a case comes to each key\'s time from keydown to drawn and its parts, and 
   assert.strictEqual(c.drawn.median, 20);
   assert.strictEqual(c.frame.median, 10);
   assert.deepStrictEqual([c.parts.keydown.median, c.parts.input.median, c.parts.wait.median, c.parts.paint.median], [2, 4, 6, 8]);
+  assert.deepStrictEqual([c.parts.layout.median, c.parts.rest.median], [4, 4], 'the frame\'s work as its style and layout and the rest');
   assert.deepStrictEqual(c.chrome, { keys16: 1, n: 1, median: 24, p95: 24, max: 24 });
-  assert.deepStrictEqual(c.messages.map((m) => [m.type, m.count, m.total, m.max]), [['conversations', 2, 8, 5], ['planBar', 1, 1, 1]]);
+  assert.deepStrictEqual(c.messages, [{ type: 'conversations', count: 2 }, { type: 'planBar', count: 1 }]);
   assert.strictEqual(L.summarize(rec, { text: L.TYPED.slice(0, 60) }).landed, false);
   assert.strictEqual(L.summarize(rec, { text: `${L.TYPED}\nTry "add tests"` }).landed, true, 'a suggestion drawn after the words in the same field');
   assert.strictEqual(L.summarize(null).keys, 0);
@@ -65,15 +67,17 @@ test('a profile is read into busy and idle time, and the functions with the most
 });
 
 test('a page breaks a ceiling when a short draft is slow, or a long draft or the host\'s posts make it several times slower', () => {
-  const caseOf = (ms) => L.summarize({ keys: keys(120, () => ms) });
+  const caseOf = (ms, input = 0.02) => L.summarize({ keys: keys(120, () => ms, input) });
   const lim = L.LIMITS;
   assert.deepStrictEqual(L.overLimits({ short: caseOf(12), long: caseOf(20), push: caseOf(30) }), []);
   assert.match(L.overLimits({ short: caseOf(lim.shortMedian + 5), long: caseOf(lim.shortMedian + 5), push: caseOf(lim.shortMedian + 5) }).join('\n'), /short draft's median/);
   assert.match(L.overLimits({ short: caseOf(12), long: caseOf(12 + lim.longPlus + 1), push: caseOf(12) }).join('\n'), /the long case's median/);
   assert.match(L.overLimits({ short: caseOf(30), long: caseOf(30), push: caseOf(30 * lim.pushTimes + 1) }).join('\n'), /the push case's median/);
-  const spiky = L.summarize({ keys: keys(120, (i) => (i % 10 === 0 ? lim.shortP95 + 50 : 10)) });
+  const spiky = L.summarize({ keys: keys(120, (i) => (i % 10 === 0 ? lim.shortP95 + 50 : 10), 0.02) });
   assert.match(L.overLimits({ short: spiky, long: caseOf(10), push: caseOf(10) }).join('\n'), /95th percentile/);
   assert.deepStrictEqual(L.overLimits({ short: L.summarize(null), long: caseOf(10), push: caseOf(10) }), ['the short draft has no figures']);
+  const busy = caseOf(lim.inputMedian * 5 + 5, 0.2);
+  assert.match(L.overLimits({ short: caseOf(5), long: busy, push: caseOf(5) }).join('\n'), /in the long case the page's input listeners take/);
 });
 
 test('the words typed are letters and spaces only, so that no menu of the box opens, and the long draft is thousands of characters', () => {

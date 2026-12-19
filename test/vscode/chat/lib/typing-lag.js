@@ -9,10 +9,12 @@
  * done with it, the next animation frame, and the end of that frame's work (a message posted from the frame's callback,
  * which runs once the frame's style, layout and paint are done). From those come, per case, the median, the 95th
  * percentile and the longest of: input to the next frame (`frame`), and key down to the end of that frame (`drawn`),
- * with its parts: the key's own listeners, the input listeners, the wait for the frame and the frame's work. Chrome's
- * own event timing (keys of 16 ms or more, from the key's hardware time to the frame it was presented in) and its
- * long animation frames (50 ms or more, with the scripts that ran in them) are kept beside them, and so is how long
- * the page took over each message from the host.
+ * with its parts: the key's own listeners, the input listeners, the wait for the frame, and the frame's work, split
+ * into its style and layout (forced at the start of the frame's callback, where the frame would do them next) and the
+ * rest (paint and the frame's other callbacks). Chrome's own event timing (keys of 16 ms or more, from the key's
+ * hardware time to the frame it was presented in) and its long animation frames (50 ms or more, with the scripts that
+ * ran in them) are kept beside them, and how many messages the host posted the page meanwhile; what those cost the
+ * page is in the profile, since the page takes them up after their event.
  *
  * The cases, each typing TYPED (120 keys, DELAY ms apart):
  *   short   into an empty box
@@ -81,14 +83,18 @@ const LOG_ROWS = 600;
 const OFFICIAL_STATES = ['history', 'long'];
 
 /*
- * The ceilings of step typing-lag, in milliseconds of key down to the end of the frame that draws it. Far above what
- * any page measured (test/vscode/chat/typing-lag.test.js names the measurements they were set from), so that a slow
- * or busy test machine does not trip them, and low enough that a page doing a long draft's or a list's work on each key
- * again does.
+ * The ceilings of step typing-lag, in milliseconds of key down to the end of the frame that draws it, and of the input
+ * listeners alone. Far above what the pages measured on a Linux test machine (8 cores, software rendering) with a log
+ * of 600 rows: a median of 4 to 6 ms key down to drawn and under 20 ms at the 95th percentile, the input listeners 0.1 ms
+ * or less; so that a slow or busy machine does not trip them, while a page whose listeners do the page-wide work again
+ * that each key once had them do (3.5 to 4.5 ms a key there) does.
  */
 const LIMITS = Object.freeze({
-  shortMedian: 50,
-  shortP95: 150,
+  shortMedian: 40,
+  shortP95: 100,
+  /* The page's own listeners of a key's input event, the median: what a key costs the page's scripts, whatever the
+     machine's frames take. */
+  inputMedian: 2,
   /* A long draft's median may be this many times a short draft's, or this much more, whichever is larger. */
   longTimes: 3,
   longPlus: 25,
@@ -110,11 +116,13 @@ function startLag() {
   const onDown = (e) => { if (e.isTrusted) down = { key: e.key, ts: e.timeStamp, kd: now() }; };
   const onInput = (e) => {
     if (!e.isTrusted) return;
-    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, done: null };
+    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, laid: null, done: null };
     down = null;
     rec.keys.push(k);
     requestAnimationFrame(() => {
       k.raf = now();
+      void document.body.offsetHeight;
+      k.laid = now();
       const ch = new MessageChannel();
       ch.port1.onmessage = () => { k.done = now(); ch.port1.close(); };
       ch.port2.postMessage(0);
@@ -258,14 +266,8 @@ function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
   const num = (x) => (typeof x === 'number' ? x : NaN);
   const events = ((rec && rec.events) || []).filter((e) => e.name === 'keydown');
   const byType = new Map();
-  for (const m of (rec && rec.messages) || []) {
-    const e = byType.get(m.type) || { type: m.type, count: 0, ms: [] };
-    e.count++;
-    e.ms.push(m.ms);
-    byType.set(m.type, e);
-  }
-  const messages = [...byType.values()].map((e) => ({ type: e.type, count: e.count, total: Math.round(e.ms.reduce((a, b) => a + b, 0) * 10) / 10, ...stats(e.ms) }))
-    .sort((a, b) => b.total - a.total);
+  for (const m of (rec && rec.messages) || []) byType.set(m.type, (byType.get(m.type) || 0) + 1);
+  const messages = [...byType.entries()].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
   const frames = ((rec && rec.frames) || []).slice().sort((a, b) => b.duration - a.duration);
   return {
     keys: keys.length,
@@ -280,6 +282,8 @@ function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
       input: of((k) => num(k.end) - num(k.in)),
       wait: of((k) => num(k.raf) - num(k.end)),
       paint: of((k) => num(k.done) - num(k.raf)),
+      layout: of((k) => num(k.laid) - num(k.raf)),
+      rest: of((k) => num(k.done) - num(k.laid)),
     },
     chrome: { keys16: events.length, ...stats(events.map((e) => e.duration)) },
     longFrames: { count: frames.length, top: frames.slice(0, 3) },
@@ -331,6 +335,10 @@ function overLimits(r, limits = LIMITS) {
   if (!s || s.median === null) return ['the short draft has no figures'];
   if (s.median > limits.shortMedian) out.push(`a short draft's median key down to drawn is ${s.median} ms, over ${limits.shortMedian}`);
   if (s.p95 > limits.shortP95) out.push(`a short draft's 95th percentile is ${s.p95} ms, over ${limits.shortP95}`);
+  for (const name of ['short', 'long', 'push']) {
+    const i = r[name] && r[name].parts && r[name].parts.input;
+    if (i && i.median !== null && i.median > limits.inputMedian) out.push(`in the ${name} case the page's input listeners take ${i.median} ms a key (median), over ${limits.inputMedian}`);
+  }
   for (const [name, times, plus] of [['long', limits.longTimes, limits.longPlus], ['push', limits.pushTimes, limits.pushPlus]]) {
     const c = r[name] && r[name].drawn;
     if (!c || c.median === null) { out.push(`the ${name} case has no figures`); continue; }
@@ -344,7 +352,7 @@ function overLimits(r, limits = LIMITS) {
 function line(who, name, c) {
   const d = c.drawn, f = c.frame, p = c.parts;
   return `${who} ${name}: ${c.keys} keys, drawn median ${d.median} p95 ${d.p95} max ${d.max} ms; input to frame median ${f.median} p95 ${f.p95}; `
-    + `parts (median) keydown ${p.keydown.median}, input ${p.input.median}, wait ${p.wait.median}, frame work ${p.paint.median}; `
+    + `parts (median) keydown ${p.keydown.median}, input ${p.input.median}, wait ${p.wait.median}, frame work ${p.paint.median} (style and layout ${p.layout.median}, the rest ${p.rest.median}); `
     + `Chrome keys over 16 ms ${c.chrome.keys16}${c.chrome.max !== null ? ` (max ${c.chrome.max})` : ''}; long frames ${c.longFrames.count}`;
 }
 
@@ -581,7 +589,7 @@ async function runOwn(t) {
       check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box and the box holds the words`,
         CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
       const over = overLimits(r);
-      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; a long draft and the host's posts at most ${LIMITS.longTimes} times slower)`, over);
+      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower)`, over);
       await o.f.evaluate((w) => { const b = document.getElementById('input'); if (b) { b.value = w; b.dispatchEvent(new Event('input')); } }, TYPED).catch(() => {});
       await sleep(400);
       if (agent === 'Codex') await shot('typing-lag-01-codex', { features: ['typing-lag'], part: EDITOR,
