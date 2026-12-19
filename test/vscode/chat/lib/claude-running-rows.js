@@ -212,7 +212,7 @@ async function run(t) {
     // that end and no line saying the agent began the turn that handles the notice; the command's row loses its pill.
     fs.writeFileSync(path.join(gates, RUN.commandEnd), 'completed');
     const done = await until(async () => { const x = await read(); return x.bash && !x.bash.runs && x.log.includes(RUN.noted) && x.status === 'idle' ? x : null; }, 30000, 200);
-    if (check(!!done, 'once the command\'s task ended the program answers its notice in a turn of its own', done || await read())) {
+    if (check(!!done, 'once the command\'s task has ended, the program answers the task notice in a turn it starts itself', done || await read())) {
       check(!done.end && !done.own, 'the conversation has no "Command … Finished" line and no line saying the agent began that turn', { end: done.end || null, own: done.own });
       check(!done.bash.pill.shown && done.bash.line === 'Started in the background' && done.bash.dot === done.bash.success,
         'the command\'s row no longer says Running, its box keeps its line, and its dot is the success mark', done.bash);

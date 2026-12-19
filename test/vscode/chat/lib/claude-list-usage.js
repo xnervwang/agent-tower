@@ -31,7 +31,7 @@ const SL = require('./session-list');
 const TAG = '[turn:claude-list-usage]';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 
-/* In the session list's page: Account & usage, its Claude Code block and the other blocks, as they show. */
+/* In the session list's page: what Account & usage shows in its Claude Code block and in its other blocks. */
 function accountState() {
   const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
@@ -125,7 +125,7 @@ async function run(t) {
       && s.claude.rows === 0 && s.others.every((o) => !o.shown),
     'past the warning threshold, the folded section shows only the 5-hour bar, under the Claude Code head with View details', s);
     check(!!high && high.weight >= 600 && !high.orange && (!s.dark || high.fill.join() === '229,165,75'),
-      'the bar is in a Claude Code page\'s warning colour, its share in bold', high);
+      'the bar is in a Claude Code page\'s warning colour, its percentage in bold', high);
     await h.away();
     await shot('claude-list-usage-02-near', { features: ['claude-list-usage'], part: SIDEBAR,
       expect: 'The Conversations side bar with the ACCOUNT & USAGE band folded (its chevron pointing right), and under it only the Claude Code head (orange logo, name, View details) and one bar: "5-hour limit" with "86%" in bold amber, a long amber fill, and when it resets under it. No other row or block of that section, and the sections below come right after it.' });
@@ -164,10 +164,10 @@ async function run(t) {
     'the dialog\'s bars carry the names of the panel\'s new look, and each shows its reset time (with the day for the weekly one) and the time left', s && s.dialogBars);
     const dRed = d5 ? d5.fill : [];
     check(!!d5 && d5.level === 'full' && d5.weight >= 600 && dRed[0] > dRed[1] + 60 && dRed[0] > dRed[2] + 60 && !!dWeek && !dWeek.level && dWeek.weight < 600,
-      'the bar at its limit is in the error colour with its share in bold, the weekly one in the ordinary colour', s && s.dialogBars);
+      'the bar at its limit is in the error colour with its percentage in bold, the weekly one in the ordinary colour', s && s.dialogBars);
     const credits = s ? s.dialogBars.find((b) => b.credits) : null;
     check(!!credits && credits === s.dialogBars[s.dialogBars.length - 1] && credits.text === 'Usage credits 24% $12.34 / $50.00 spent' && !credits.level && credits.weight < 600,
-      'under the bars, the usage credits row: its share of the monthly limit over a bar in the ordinary colour, and how much of it is spent', s && s.dialogBars);
+      'under the bars, the usage credits row: its percentage of the monthly limit over a bar in the ordinary colour, and how much of it is spent', s && s.dialogBars);
     check(!!s && s.dialogGaps.length === 2 && s.dialogGaps.every((g) => g >= 14 && g <= 18), 'the dialog\'s bars and the credits row stand 16px apart, as the panel\'s dialog spaces them', s && s.dialogGaps);
     await shot('claude-list-usage-04-details', { features: ['claude-list-usage'], part: SIDEBAR,
       expect: 'The Conversations side bar with the Account and usage dialog open over the list: its title and close button, the account lines, a "5-hour limit" bar at 100% with the percent in bold red and a red fill, a "Weekly limit" bar at 12% in the ordinary colour, and a "Usage credits" bar at 24% with "$12.34 / $50.00 spent" under it; under each window\'s bar "Resets at <time>" (the weekly one with its day), a dot and "in 2h 10m", "in 2d 23h" or so; the three a clear line apart, none crowding the next. Not: "Session (5hr)", "Weekly (7 day)", "Loading usage data…".' });

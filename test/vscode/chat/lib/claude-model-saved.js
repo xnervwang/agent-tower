@@ -13,8 +13,8 @@
  * agentTower.chat.rememberModelPerConversation says: it is written as the file's `model` (picking Default removes
  * `model`), the link, its permission bits and the file's other keys stay as they were, and the next new conversation
  * starts on it.
- *   The setting at its default, on: Sonnet picked is kept for its conversation too (the engine keeps it for the
- *     conversation) and is the file's `model`; the next conversation is on Sonnet and its list checks Sonnet.
+ *   on (the default): picking Sonnet also keeps it for the conversation (the engine keeps it there) and makes it
+ *     the file's `model`; the next conversation is on Sonnet and its list checks Sonnet.
  *   off: nothing is kept for the conversation; Haiku picked is the file's `model`, then Default picked takes it out;
  *     the next conversation runs the model Default resolves to and its list checks Default, not the Opus row of that
  *     model.
@@ -154,7 +154,8 @@ async function run(t) {
     await c.close();
     c = null;
 
-    // MS2. Picks not kept per conversation: each is saved as the user settings' model all the same, and nothing is kept.
+    // MS2. rememberModelPerConversation off: each pick is still saved as the user settings' model, but not for the
+    // conversation.
     await setting('agentTower.chat.rememberModelPerConversation', false);
     check(!!await reads(KEY, false), 'agentTower.chat.rememberModelPerConversation is turned off', null);
     await theme(LIGHT);

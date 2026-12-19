@@ -9,7 +9,7 @@
  * helper/stand-in-turns/claude-limit-words.js and a claude.ai account (helper/stand-in-profiles/claude-limit-words.js):
  *   offer       a window reached with a credit offer: its label, in green, before Get more usage
  *   grace       a grace period at the limit: "Usage limit reached · wrapping up" with Learn more while the turn runs,
- *               the window it holds to once it is over, and × closes it
+ *               then the window it is limited to once the turn is over, and × closes the banner
  *   reset       a window reached that resets while the conversation is quiet: "Your 5-hour limit has reset", in the
  *               quiet tint with a done sign, and × takes it away
  *   Fable       the Fable limit's warning, shown while Fable is picked, hides when Opus is picked and returns with
@@ -51,7 +51,7 @@ function press(words) {
   x.click();
   return true;
 }
-/* In the workbench: the words of the notifications shown. */
+/* In the workbench: the text of the visible notifications. */
 function toasts() {
   return [...document.querySelectorAll('.notifications-toasts .notification-toast')].filter((e) => e.getClientRects().length > 0)
     .map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim());
@@ -88,7 +88,7 @@ async function run(t) {
     let s = await seen((x) => !!x.banner && x.banner.text.includes(OFFER_LABEL));
     check(!!s && /^You've hit your 5-hour limit \u00b7 resets (at |soon)/.test(s.banner.text) && s.banner.text.endsWith(`\u00b7 ${OFFER_LABEL} \u00b7 Get more usage \u00b7 View usage`)
       && s.banner.pill === OFFER_LABEL && s.banner.pillColor !== s.banner.ink && s.banner.inForm,
-      'a window reached with a credit offer says the offer\'s label, in its own colour, before Get more usage', s && s.banner);
+      'with a credit offer, the banner at the limit shows the offer\'s label, in its own colour, before Get more usage', s && s.banner);
     await shot('claude-limit-words-01-offer', { features: ['claude-limit-words'], part: common.EDITOR,
       expect: `A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: a warning sign, "You've hit your 5-hour limit · resets at <time> · ${OFFER_LABEL} · Get more usage · View usage", "${OFFER_LABEL}" in green and bold, the two actions underlined, × at the right. Not: the words cut or running over ×.` });
 

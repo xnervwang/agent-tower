@@ -19,10 +19,10 @@
  *   CS3  another process's turn appears on the page;
  *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled and a command running
  *        in the background, and a line says that command was stopped along with the old program;
- *   CS5  the program has started a turn of its own (for a message another conversation sent it) when another process
- *        adds a turn; a message sent then waits for that turn: its row says Queued and a line above it says what it
- *        waits for. A second queued message has Remove from queue but no Send now; Remove takes it off and it is never
- *        sent. Switch now stops the old program and has a new one answer the first;
+ *   CS5  while the program runs a turn for a message another conversation sent it, another process adds a turn; a
+ *        message sent then waits for that turn: its row says Queued and a line above it says what it waits for. A
+ *        second queued message has Remove from queue but no Send now; Remove takes it off and it is never sent. Switch
+ *        now stops the old program and has a new one answer the first;
  *   CS6  another process (Claude Code's panel, by its session record) adds a turn and keeps the conversation open; a
  *        message waits, with a line saying why and what to do. The row and the line survive closing and reopening the
  *        tab and reloading the window, and once that process lets the conversation go, its turn shows and the

@@ -117,7 +117,7 @@ async function run(t) {
       expect: `Focus view off: the Bash row, then the Agent rows "${TITLES.join('", "')}". "${TITLES[0]}" has a filled orange dot and nothing at its right; "${TITLES[1]}" a hollow orange ring, "${SUBROWS.summary}" and a scroll icon at its right; the last three green dots and nothing at their right.` });
     await toggle();
 
-    // S5. The turn ends with the background subagent running on: its row is left, and the run's dot is a ring.
+    // S5. The turn ends while the background subagent runs on.
     c.open(SUBROWS.gates[1]);
     const after = await until(async () => { const v = await read(); return v.on && v.status === 'idle' && v.log.includes(SUBROWS.closing) && v.subs.length === 1 ? v : null; }, 30000, 200);
     const v5 = after || await read();
@@ -131,7 +131,7 @@ async function run(t) {
     // S6. The background subagent ends.
     c.open(SUBROWS.gates[2]);
     const none = await until(async () => { const v = await read(); return v.subs.length === 0 ? v : null; }, 30000, 200);
-    check(!!none && kit.filled(none.line.dot), 'once it has ended no subagent row is left, and the run\'s dot is filled again', none || await read());
+    check(!!none && kit.filled(none.line.dot), 'after the background subagent ends, no subagent rows remain and the run\'s dot is filled again', none || await read());
     await kit.clean(t, c, 'focus agents');
   } finally {
     await setting('agentTower.chat.focusView', was).catch(() => {});

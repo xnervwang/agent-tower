@@ -154,7 +154,7 @@ async function steps(t, reloaded) {
     const idle = await when((x) => x.typedMenu === true, 15000);
     check(!!idle && idle.boxes.length >= 2 && idle.boxes.every((b) => !b.menu) && idle.marks.every((m) => !m.menu),
       'no scheduled prompt, box or line, has a Fork or rewind button, and the typed message has one', idle || (await read()));
-    /* Null when the row is not there; the checks above have already reported that. */
+    /* Null when the row is missing, which the checks above report. */
     const hoverOn = async (sel, has) => {
       const row = c.f.locator(sel).filter({ hasText: has }).first();
       if (!(await row.count())) return null;

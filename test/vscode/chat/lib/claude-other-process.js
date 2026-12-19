@@ -274,7 +274,7 @@ async function run(t) {
     const none = programsOf(C).filter(alive);
     if (!check(!!heldLine && heldAfter >= 2000 && none.length === 0
       && heldLine.text === 'This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.Open here anyway',
-    'claude-other-process: after waiting as long as Claude Code\'s panel does, the line is its notice, with the panel\'s caution and Open here anyway, and no program has started', { line: heldLine, ms: heldAfter, programs: none })) return;
+    'claude-other-process: after waiting as long as Claude Code\'s panel does, the line becomes the panel\'s notice, with its caution and Open here anyway, and no program has started', { line: heldLine, ms: heldAfter, programs: none })) return;
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-04-open-here', { on: w.page, features: ['claude open here anyway'],
       expect: 'Release notes\' tab in front. At the end of the conversation, above the message "[turn:claude-open-here-word] Draft the summary line." marked Queued, a block tinted amber with a thin amber border and round corners: "This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway." and under the words an "Open here anyway" button. The words are not cut off and do not run over the border.' });

@@ -15,7 +15,7 @@
  *               usage, which opens Account and usage. Until the program answers get_usage (held,
  *               CLAUDE_STAND_IN_HOLD) the dialog shows the account and "Loading usage data…" after a ring in Claude's
  *               orange, with no bars, as the panel's chat dialog does. Then it shows the bar "5-hour limit", the name
- *               the panel's new look uses, in the warning colour past the program's warning share, with the reset
+ *               the panel's new look uses, in the warning colour past the program's warning threshold, with the reset
  *               time and the time left until it; under it, the usage credits row of the Max plan that get_usage
  *               returns: its bar at its limit in the error colour, "$50 / $50 spent", and "You've hit your monthly
  *               spend limit" after a warning sign, in the strong ink. While open, the dialog follows the next event's
@@ -171,7 +171,7 @@ async function run(t) {
     check(!!five && /^5-hour limit 82% Resets (at \d{1,2}:\d{2} [AP]M in (3h|2h \d{1,2}m)|soon)$/.test(five.text) && !/Session \(5hr\)|Weekly \(7 day\)/.test(s.usage),
       'View usage opens Account and usage, whose "5-hour limit" bar shows the usage, the reset time and the time left until then', s && s.usageBars);
     check(!!five && five.level === 'high' && five.weight >= 600 && (!s.dark || five.fill.join() === '229,165,75'),
-      'past the program\'s warning share, the bar is in a Claude Code page\'s warning colour, its share in bold', five);
+      'past the program\'s warning threshold, the bar is in a Claude Code page\'s warning colour, its percentage in bold', five);
     const credits = s && s.usageBars[s.usageBars.length - 1];
     const red = credits ? credits.fill : [];
     check(!!credits && credits.credits && credits.text === 'Usage credits 100% $50 / $50 spent You\u2019ve hit your monthly spend limit' && credits.level === 'full' && credits.weight >= 600
@@ -197,7 +197,7 @@ async function run(t) {
     s = await seen((x) => x.log.includes(WORDS.partial), 20000);
     check(!!s, 'the first answer shows as it comes', s && s.log.slice(-300));
     s = await seen((x) => !!x.band && x.log.includes(WORDS.fallbackReply) && x.status === 'idle', 30000);
-    check(!!s && !s.log.includes(WORDS.partial), 'the answer the program took back leaves the log', s && s.log.slice(-400));
+    check(!!s && !s.log.includes(WORDS.partial), 'the program\'s withdrawn answer is removed from the log', s && s.log.slice(-400));
     check(!!s && s.warningLines.some((l) => l.includes(WORDS.fallbackSaid)), 'the program\'s words stay in the turn as a warning line', s && s.warningLines);
     check(!!s && s.band.text.startsWith('Switched to Sonnet 5.5') && s.band.why === 'Why?' && s.band.expanded === 'false',
       'a band over the message box says which model answers, with Why?', s && s.band);
