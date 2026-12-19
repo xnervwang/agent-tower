@@ -7,9 +7,14 @@
  * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-fired-words]`, used by the window test of
  * a Claude Code page's scheduled prompts (lib/claude-fired-box.js). It answers LINES.done; then, while the conversation
  * runs, three schedules set before the program started fire one after another, each as a command_lifecycle message
- * with a wakeup_source and no prompt, as the program sends them, and each is answered with one line. The first's record
+ * with a wakeup_source and no prompt, as the program sends them. Each is answered with one line. The first's record
  * (a long prompt) goes into the transcript just after the program says it fired, under the command's id; the second's
  * (a short one, of a ScheduleWakeup) just before, under an id of its own; the third has none.
+ *
+ * Each answer of a fired prompt is printed under the uuid its transcript record then has, and the record is written
+ * after what the turn printed, as the program writes its transcript in batches after its output. A record written
+ * before the conversation has read that output, under a uuid it never heard, would be one another process added
+ * (conversation.js catchUp()): the conversation would stop the program before the next prompt fires.
  */
 const LINES = Object.freeze({
   done: 'Noted.',
@@ -32,9 +37,23 @@ function play(ctx) {
     promptSource: 'system', turnOrigin: 'scheduled', rowSource: 'recorded', ...(uuid ? { uuid } : {}) });
   const started = (uuid, source) => ctx.out({ type: 'command_lifecycle', command_uuid: uuid, state: 'started', wakeup_source: source, session_id: own().session_id,
     written_at: new Date().toISOString() });
+  let answers = 0;
   const finish = (text) => {
-    ctx.answer([{ type: 'text', text }], 'end_turn');
+    const msgId = ctx.id('msg');
+    const uuid = `00000000-0000-4000-a000-0000000000a${++answers}`;
+    const message = { model: ctx.model, id: msgId, type: 'message', role: 'assistant' };
+    const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
+    stream({ type: 'message_start', message: { ...message, content: [], usage: ctx.usage } });
+    stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+    stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } });
+    ctx.out({ type: 'assistant', message: { ...message, content: [{ type: 'text', text }] }, parent_tool_use_id: null, ...ctx.base(), uuid });
+    stream({ type: 'content_block_stop', index: 0 });
+    stream({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: ctx.usage });
+    stream({ type: 'message_stop' });
     ctx.out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', num_turns: 1, result: text, ...ctx.base() });
+    /* Once the output above has gone out. */
+    process.stdout.write('', () => ctx.keep({ type: 'assistant', uuid,
+      message: { ...message, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: ctx.usage } }));
   };
   const first = '00000000-0000-4000-a000-0000000000f1';
   setTimeout(() => {

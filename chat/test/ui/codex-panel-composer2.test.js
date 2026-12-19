@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Two things a Codex conversation's page does as the panels it follows do:
- *   /status      the card of Codex's /status, over the message box where Codex shows its cards, not over the page:
+ *   /status      Codex's /status card, in the dock over the message box where Codex shows its cards:
  *                Status with Close at its right, then label and value rows holding what Codex's /status shows
  *                (media/codex-composer.js), the context row giving the last call's whole count; Close and Esc close it
- *   "/" + Enter  Enter on a command typed in part takes the row the menu lights, as in Codex's composer
+ *   "/" + Enter  Enter on a partly typed command picks the menu's highlighted row, as in Codex's composer
  *                (media/composer.js slashEnter), the rule of every page's menu
  */
 const test = require('node:test');
@@ -125,7 +125,7 @@ test("/status opens Codex's card in the dock right before the message box, not a
   const head = byClass(card, 'cx-status-head');
   assert.equal(byClass(head, 'cx-status-title').textContent, 'Status');
   const close = byClass(head, 'cx-status-close');
-  assert.deepEqual([close.tagName, close.textContent], ['BUTTON', 'Close'], 'a Close button, as Codex labels it');
+  assert.deepEqual([close.tagName, close.textContent], ['BUTTON', 'Close'], 'a Close button');
 });
 
 test("the card's rows are what Codex's /status shows, each label with its colon: the chat, the context, then each limit", () => {
@@ -146,7 +146,7 @@ test('before a conversation has its first message, /status has no Session/Chat r
   assert.deepEqual(CX.statusRows({ ...empty, sessionId: 'thread-1' }).map((r) => r.label), ['Session/Chat:', 'Rate limit:'], 'the row back once there is a conversation');
 });
 
-test('without limits the card says Unavailable, with its reason on hover and an Alert after a gap, and it lists five subagents, then +N', () => {
+test('the card without limits: Unavailable with its reason on hover, then an Alert after a gap; five subagents, then +N', () => {
   const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null, limits: [],
     why: 'Codex reads rate limits only for a ChatGPT sign-in', alert: { remainingPercent: 7, window: 'Weekly limit' } } });

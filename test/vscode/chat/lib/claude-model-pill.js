@@ -159,7 +159,7 @@ async function run(t) {
         if (name === 'hc') check(open.outline.style === 'dashed' && near(open.outline.offset, -1) && same(open.outline.color, want.accent), 'hc: and the dashed ring of the focus colour', open.outline);
         else check(open.outline.style === 'none', `${name}: and no ring`, open.outline);
         check(near(open.menu.x, open.btn.x), `${name}: the menu's left edge is on the button's`, { menu: open.menu, btn: open.btn });
-        check(open.named === 'Default' && open.checked.join() === 'Default', `${name}: the program runs the model its Default resolves to: the button names Default and the menu checks Default, as the panel's`,
+        check(open.named === 'Default' && open.checked.join() === 'Default', `${name}: when the program runs the model Default resolves to, the button says Default and the menu checks Default, as on the panel`,
           { named: open.named, checked: open.checked });
       }
       if (name === 'dark') await shot('claude-model-pill-02-open-dark', { features: ['claude-model-pill'], part: EDITOR,

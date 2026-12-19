@@ -169,7 +169,6 @@ for (const host of [true, false]) {
       assert.equal(w.button() && w.button().title, 'Review hooks · 1 needs approval', 'before the trust the page has the button with one hook waiting');
       const reads = w.posted.length;
 
-      /* The work plan's trust: a separate app-server of the window lists the waiting hooks and trusts them. */
       const trusted = await plugin.withAppServer({ program: process.execPath, args: [FAKE, 'app-server'], env: { ...process.env, ...w.env }, home: w.base },
         async (s) => {
           const st = await plugin.hookStatus({ server: s, cwds: ['/w'] });

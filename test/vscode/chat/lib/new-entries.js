@@ -4,24 +4,25 @@
 
 'use strict';
 /*
- * Step new-entries: every way of starting a conversation that names no agent starts the agent the session list's New
- * bar shows, in that way's own place. Before any agent is picked on the bar, the bar shows the one the settings pick:
- * agentTower.chat.engine at auto here, with an OpenCode model in agentTower.chat.model, which picks no agent, so Claude
- * Code, the first agent found. Setting agentTower.chat.engine to Codex then puts Codex on the bar, and every way starts
- * Codex. Then, with each of Claude Code, Codex and OpenCode picked on the bar, each way is used once:
+ * Step new-entries: each way of starting a conversation without naming an agent starts the agent shown on the session
+ * list's New bar, in that way's own place. Until an agent is picked on the bar, the bar shows the agent the settings
+ * choose. Here agentTower.chat.engine is auto and agentTower.chat.model holds an OpenCode model, which chooses no
+ * agent, so the bar shows Claude Code, the first agent found. Setting agentTower.chat.engine to Codex then puts Codex
+ * on the bar, and every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on the bar, each
+ * way is used once:
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
- *   NE2  the list's + run while the list is hidden, which the host starts itself
- *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), Ctrl+Shift+Esc's
- *        command with no chat tab, Open in Primary Editor, and with no chat tab the editor title bar's Open and the
- *        status bar's (clicks), Add to Conversation of a file and Insert @-Mention: these four start a conversation in a
- *        tab, also while the empty Agent Tower Chat view holds a page for a new conversation (with Claude Code or Codex
- *        on the bar), which stays as it was
+ *   NE2  the list's + command run while the list is hidden, which starts the conversation in a tab
+ *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), the command bound
+ *        to Ctrl+Shift+Esc (New Conversation with the Agent Shown) with no chat tab, and Open in Primary Editor; then,
+ *        with no chat tab, the editor title bar's Open and the status bar's (clicks), Add to Conversation of a file
+ *        and Insert @-Mention, each of which starts a conversation in a tab, also while the empty Agent Tower Chat
+ *        view holds a page for a new conversation (with Claude Code or Codex on the bar), and that page stays as it was
  *   NE4  the empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats
  *
- * and a command that names its agent still starts that one. Last, the list's + run right after a reload, with the list
- * in front and hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code and Codex as
- * their channels (lib/agent-logos.js settings) and the fake OpenCode backend.
+ * and a command that names its agent still starts that agent. Last, the list's + run right after a reload, with the
+ * list in front and with it hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code
+ * and Codex as their channels (the settings lib/agent-logos.js gives) and the fake OpenCode backend.
  */
 const fs = require('fs');
 const path = require('path');
@@ -109,7 +110,7 @@ async function run(t) {
     await exec(command)();
     return 'command';
   };
-  /* A function that clicks the + of `part` that runs `command`. */
+  /* Returns a function that clicks the + in `part` that runs `command`. */
   const viaUi = (command, part) => () => titlePlus(part, command);
   const chatSide = async () => {
     const side = await sidebarNow();
@@ -155,9 +156,10 @@ async function run(t) {
   };
   /* The side bar the Agent Tower Chat view is in, once it has been shown. */
   let plusPart = AUX;
-  /* Uses `act`, one of the entries that with no chat tab open start a conversation in a tab: also while the empty Agent
-     Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or Codex on
-     the bar once it has made it. That page stays: the same conversation, still waiting for its first message. */
+  /* Uses `act`, one of the entries that start a conversation in a tab when no chat tab is open: also while the empty
+     Agent Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or
+     Codex on the bar once the view has made that page. That page stays: the same conversation, still waiting for its
+     first message. */
   const noStandby = async (name, ctx, act, { agent }) => {
     const standby = agent === 'opencode' ? '' : await until(async () => (await sidebarNow()).standby || null, 15000, 300);
     if (!standby) return tryEntry(name, ctx, act, { agent, where: 'tab' });
@@ -191,7 +193,7 @@ async function run(t) {
   const emptyView = async (ctx, agent) => {
     await closeSide();
     await showChatView();
-    /* Codex's page for a new conversation is its home page until Codex has started a conversation for the view. */
+    /* Until Codex starts a conversation for the view, the Codex page for a new conversation is Codex's home page. */
     const fits = (x) => (agent === 'opencode' ? x.home && !/^(Claude|Codex)/.test(x.agent)
       : agent === 'codex' ? agentOfName(x.agent) === 'codex' : agentOfName(x.agent) === agent && !x.home);
     const want = (fr) => fr.filter((y) => y.place === 'sidebar' || (y.home && !y.conversation)).find(fits) || null;
@@ -203,12 +205,12 @@ async function run(t) {
   const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
     return { trusted: t.trusted };`, folder).catch((e) => ({ error: String((e && e.message) || e) }));
-  check(!!trust && trust.trusted === true, 'new entries: the folder is trusted for Claude Code, so that no dialog stands in the way', trust);
+  check(!!trust && trust.trusted === true, 'new entries: the folder is trusted for Claude Code, so no trust dialog opens', trust);
   await closeAll();
   if (!check(!!(await showList()), 'new entries: the session list shows')) return;
 
   // NE0. Nothing picked on the bar: the settings' agent, which the model setting does not change.
-  check(!!(await barShows('claude')), "new entries: with no agent picked, the New bar shows the agent the settings pick, Claude Code, though the model setting names an OpenCode model",
+  check(!!(await barShows('claude')), "new entries: with no agent picked, the New bar shows Claude Code, the settings' agent, even though the model setting names an OpenCode model",
     await bar());
   const first = { bar: 'nothing picked' };
   await tryEntry('the list\'s + (click)', first, viaUi('agentTower.newSession', SIDEBAR), { agent: 'claude', where: 'tab' });
@@ -234,7 +236,7 @@ async function run(t) {
 
   for (const agent of ['claude', 'codex', 'opencode']) {
     const ctx = { bar: `${NAMES[agent]} picked` };
-    check(!!(await chooseAgent(agent)), `new entries: ${NAMES[agent]} picked in the New bar's menu is on the bar`, await bar());
+    check(!!(await chooseAgent(agent)), `new entries: picking ${NAMES[agent]} in the New bar's menu puts it on the bar`, await bar());
     // NE1. The bar's halves, and the list's + after each.
     await closeAll();
     for (const where of ['sidebar', 'tab']) {
@@ -247,7 +249,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
     await sleep(800);
     await tryEntry("the list's + with the list hidden", ctx, exec('agentTower.newSession'), { agent, where: 'tab' });
-    // NE3. The ways the chat pages have.
+    // NE3. The entries outside the session list: commands, the chat view's +, the editor's and the status bar's Open.
     await closeAll();
     await tryEntry('New Conversation', ctx, exec('agentTower.chat.newConversation'), { agent, where: 'tab' });
     await tryEntry('New Conversation in the Sidebar', ctx, exec('agentTower.chat.newConversationInSidebar'), { agent, where: 'sidebar' });
@@ -258,7 +260,7 @@ async function run(t) {
     await closeAll();
     await tryEntry('Open in Primary Editor', ctx, exec('agentTower.chat.newConversationInPrimaryEditor'), { agent, where: 'tab' });
     await closeAll();
-    /* The editor title bar's Open, over a file's editor, which hands it the file's resource. */
+    /* The editor title bar's Open on a file's editor; VS Code passes the command the file's resource. */
     await noStandby("the editor title bar's Open with no chat tab", ctx, async () => {
       await call('await vscode.window.showTextDocument(vscode.Uri.file(arg)); return true;', file);
       await sleep(500);
@@ -284,7 +286,8 @@ async function run(t) {
   await tryEntry('New Claude Code Conversation', { bar: 'OpenCode picked' }, exec('agentTower.chat.newClaudeConversation'), { agent: 'claude', where: 'tab' });
   await closeAll();
 
-  // NE5. The list's + right after a reload, with the list in front and hidden: the bar's agent, OpenCode.
+  // NE5. The list's + right after a reload, with the list in front and with it hidden, starts the bar's agent,
+  // OpenCode.
   for (const mode of ['list in front', 'list hidden']) {
     await call(mode === 'list in front' ? 'await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;'
       : 'await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
@@ -305,7 +308,7 @@ function prepare(dir) {
   return { folder: dir, file };
 }
 
-/* The secondary side bar left shown or closed as the step found it (lib/editor-room.js), which reads the window's page
-   and call at the top of `t`. */
+/* The secondary side bar left as the step found it (lib/editor-room.js). sideLeftAsFound reads `page` and `call` at the
+   top of `t`, so they are passed from t.window. */
 const left = sideLeftAsFound(run);
 module.exports = { run: (t) => left({ ...t, page: t.window.page, call: t.window.call }), prepare };

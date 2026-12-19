@@ -7,14 +7,15 @@
  * On a Claude Code page, a running subagent's words come from the program's progress messages, as Claude Code's panel
  * takes them (media/claude-subagent-progress.js, the agent map's `progress` of the subagent):
  *
- *   - its row on the agent map's list says its summary, else its latest step in the panel's words ("Bash · …" for a
- *     command), never a listed subagent's description, with a path after a verb in a bdi (chat.js subStep, subStepNode);
- *   - the right of its Agent call's row says that step, a verb then a file's name alone, or nothing before any came,
- *     and nothing for a subagent in the foreground, running or ended (claude-running-rows.js agentEnd with `step` and
- *     `fore`);
- *   - its details say Last only once as many calls have come as the progress has counted, and with no call to name
+ *   - the subagent's row in the agent map's list shows its summary, or else its latest step in the panel's words
+ *     ("Bash · …" for a command), never a listed subagent's description, with a path after a verb in a bdi (chat.js
+ *     subStep, subStepNode);
+ *   - the right of its Agent call's row says that step, a verb then a file's name alone, or nothing before any step
+ *     came; and it says nothing for a subagent in the foreground, running or ended (claude-running-rows.js agentEnd
+ *     with `step` and `fore`);
+ *   - its details say Last only once every call the progress has counted has come, and with no call to name
  *     they say its latest step (chat.js subActivity);
- *   - the agent map's list of its calls heads each call without its folder (chat.js subDetail).
+ *   - the agent map lists the subagent's calls, each headed without its folder (chat.js subDetail).
  *
  * The page's own code is cut from chat.js and run alone; the steps are made up.
  */
@@ -59,7 +60,7 @@ test('a step is worded as the panel keeps it among a subagent\'s recent tools', 
   assert.equal(SP.recent(null, TN), '');
 });
 
-test('the agent map\'s list row says the summary or the latest step, its first line, a path after a verb apart', () => {
+test('the agent map\'s list row says the summary or the latest step, its first line only, with a path after a verb set apart', () => {
   assert.deepEqual(SP.listStep(p('Reading src/a.js', 'Read'), ['Survey the sources'], TN), { text: 'Reading src/a.js', verb: 'Reading ', path: 'src/a.js' });
   assert.deepEqual(SP.listStep(p('Running Run the tests', 'Bash'), [], TN), { text: 'Bash \u00b7 Run the tests', verb: 'Bash \u00b7 Run the tests', path: '' });
   assert.deepEqual(SP.listStep(p('Reading src/a.js', 'Read', { summary: 'Listing the files' }), [], TN).text, 'Listing the files', 'its summary first');
@@ -82,14 +83,14 @@ test('the right of the Agent call\'s row says the step, a verb then a file\'s na
   assert.deepEqual(SP.rowEnd(null, 'Survey', TN), { verb: '', words: '', tip: '' }, 'and nothing before any progress came');
   const long = SP.rowEnd(p(`Running ${'y '.repeat(100)}`, 'Read'), '', TN).words;
   assert.deepEqual([Array.from(long).length, long.endsWith('\u2026')], [SP.ROW_MOST, true], '119 characters and an ellipsis');
-  assert.equal(SP.rowEnd(p(`Running ${'y'.repeat(200)}`, 'Read'), '', TN).verb, 'Running ', 'a long one word after the verb still apart');
+  assert.equal(SP.rowEnd(p(`Running ${'y'.repeat(200)}`, 'Read'), '', TN).verb, 'Running ', 'a single long word after the verb is still set apart');
 
   const running = { status: 'running', entries: [{ kind: 'tool', name: 'Bash', summary: 'old words' }] };
   assert.deepEqual(CLR.agentEnd(running, false, false, '', { verb: 'Reading ', words: 'a.js', tip: 'Reading src/a.js' }),
     { words: 'a.js', verb: 'Reading ', pill: false, failed: false, tip: 'Reading src/a.js' }, 'the row takes the step it is given');
-  assert.deepEqual(CLR.agentEnd(running, false, false, '', { verb: '', words: '', tip: '' }), { words: '', verb: '', pill: false, failed: false, tip: '' }, 'and says nothing for none, its place kept');
+  assert.deepEqual(CLR.agentEnd(running, false, false, '', { verb: '', words: '', tip: '' }), { words: '', verb: '', pill: false, failed: false, tip: '' }, 'and says nothing when there is no step, keeping its place');
   assert.equal(CLR.agentEnd(running, true, false, '', { verb: '', words: 'x', tip: 'x' }).words, 'Needs input', 'Needs input still first');
-  assert.equal(CLR.agentEnd(running).words, 'Bash \u00b7 old words', 'without a step, as before: its last call');
+  assert.equal(CLR.agentEnd(running).words, 'Bash \u00b7 old words', 'without a step: its last call');
   const step = { verb: 'Reading ', words: 'a.js', tip: 'Reading src/a.js' };
   assert.equal(CLR.agentEnd(running, false, false, '', step, true), null, 'nothing for a subagent in the foreground while it runs');
   assert.equal(CLR.agentEnd(running, true, false, '', step, true), null, 'not even Needs input, as the panel\'s row says nothing at its right then');
@@ -120,15 +121,15 @@ function activityOf() {
   return (e, child) => { const line = ctx.subActivity(e, child); return line ? line.textContent : null; };
 }
 
-test('the details say Last only once every call counted has come, and else the latest step of the progress', () => {
+test('the details say Last only once every call the progress counted has come, and otherwise the progress\'s latest step', () => {
   const at = activityOf();
   const read = { kind: 'tool', id: 'r', name: 'Read', state: 'done', result: '', head: { file_path: '/w/proj/src/a.js' } };
   const plain = { kind: 'tool', id: 'b', name: 'Bash', state: 'done', result: '', head: { command: 'git status' } };
   const child = (entries, dropped = 0) => ({ childId: 'c1', entries, dropped, last: 'Its own words.' });
   const sub = (progress) => ({ id: 'c1', ended: false, ...(progress ? { progress } : {}) });
   assert.equal(at(sub({ step: 'Reading src/a.js', tool: 'Read', toolUses: 1 }), child([read])), 'LastRead a.js', 'as many calls as counted: Last');
-  assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read])), 'Searching for TODO', 'one more counted than come: its latest step');
-  assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read], 1)), 'LastRead a.js', 'a step dropped from the list counts as come');
+  assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read])), 'Searching for TODO', 'one call counted that has not come yet: its latest step');
+  assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read], 1)), 'LastRead a.js', 'a call dropped from the list counts as having come');
   assert.equal(at(sub({ step: 'Running git status', tool: 'Bash', toolUses: 2 }), child([read, plain])), 'Bash \u00b7 git status', 'a last call of a command with no description: the step');
   assert.equal(at(sub(null), child([{ kind: 'text', text: 'Looking.' }])), null, 'before any progress, nothing, not its words');
   assert.equal(at(sub({ summary: 'Looking around' }), child([])), null, 'nor a summary');

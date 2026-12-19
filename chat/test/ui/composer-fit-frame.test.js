@@ -11,9 +11,14 @@
  * new width, as the page resizes with its tab or the side bar, is fitted in the resize event's frame: the event
  * requests an animation frame callback, which runs before that frame is laid out, while the box's ResizeObserver
  * reports the width only after the frame was laid out with the old one; the observer then fits nothing more for that
- * width. A width the observer reports that the row was not fitted at, as when the resize event comes a frame late, is
- * fitted at once in the observer, before the frame is drawn. The window steps narrow-row-frames and cx-jumps read the
- * row on every frame.
+ * width. When the observer reports a width the row has not been fitted at, as when the resize event comes a frame
+ * late, the row is fitted at once in the observer, before the frame is drawn, only if the page's root, which the
+ * observer also watches, took a new width with it: the root is told of in the frame's first round, shallower than
+ * anything else, so what the fitting resizes still reaches its observers in that frame. A width only the box took is
+ * fitted on the next animation frame, never in the observer: fitted there, the row would resize the bottom bar and the
+ * log under the box after their observers were told of them, which the browser leaves to the next frame and reports as
+ * "ResizeObserver loop completed with undelivered notifications". The window steps narrow-row-frames and cx-jumps read
+ * the row on every frame, and narrow-row-frames narrows the box alone and checks it is not fitted in its observer.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -52,9 +57,10 @@ function page(agent, { parts = [], narrow = false } = {}) {
   };
   window.window = window;
   window.self = window;
-  class ResizeObserver { constructor(cb) { this.cb = cb; resizes.push(this); } observe() {} }
+  class ResizeObserver { constructor(cb) { this.cb = cb; this.targets = []; resizes.push(this); } observe(t) { this.targets.push(t); } }
   class MutationObserver { constructor(cb) { this.cb = cb; mutations.push(this); } observe() {} }
-  const document = { getElementById: (id) => byId[id] || null, body: { dataset: { agent } }, documentElement: {}, fonts: null, activeElement: null,
+  const root = { id: 'root' };
+  const document = { getElementById: (id) => byId[id] || null, body: { dataset: { agent } }, documentElement: root, fonts: null, activeElement: null,
     createElement: () => el('') };
   /* The box is wider than the narrow box (no break before the buttons' line), so fitting the row only removes its marks. */
   const getComputedStyle = () => ({ content: narrow ? '""' : 'none', columnGap: '0px', paddingRight: '0px', borderRightWidth: '0px', fontSize: '12px', order: '0',
@@ -65,8 +71,11 @@ function page(agent, { parts = [], narrow = false } = {}) {
   let clock = 0;
   const performanceNow = () => (clock += 16);
   run();
-  return { tools, composer, frames, run, resize: () => resized.forEach((fn) => fn()), sized: () => resizes[0].cb([]), changed: () => mutations[0].cb([]),
-    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, resized, mutations, made, F: window.ComposerFit };
+  /* The box's observer told of the box alone, or with the page's root (`withPage`), as the browser gives it the
+     entries of the round it is told in. */
+  const sized = (withPage = false) => resizes[0].cb(withPage ? [{ target: root }, { target: composer }] : [{ target: composer }]);
+  return { tools, composer, root, frames, run, resize: () => resized.forEach((fn) => fn()), sized, changed: () => mutations[0].cb([]),
+    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, mutations, made, F: window.ComposerFit };
 }
 
 test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
@@ -100,34 +109,66 @@ test('a new width is fitted in the resize event\'s frame, and the box\'s observe
   assert.equal(p.frames.length, 0, 'a resize that keeps the box\'s width asks for none either');
   p.composer.clientWidth = 300;
   p.composer.dataset.fit = 'probe';
-  p.sized();
-  assert.equal(p.composer.dataset.fit, undefined, 'a width the observer reports first is fitted at once, before its frame is drawn');
+  p.sized(true);
+  assert.equal(p.composer.dataset.fit, undefined, 'a width of the page\'s that the observer reports first is fitted at once');
   assert.equal(p.frames.length, 0, 'and not again on the next frame');
 });
 
-test('a width the box is laid out at with no fitting for it is fitted at once in the box\'s observer, before the frame is drawn', () => {
+test('a new width of the page\'s laid out before any fitting for it is fitted at once in the box\'s observer, before the frame is drawn', () => {
   /* A page dragged in a side bar now and then has a new width laid out with no fitting for it on that frame, as when its
      resize event comes a frame late: the box's observer is then the first to hear of it, after the frame was laid out
-     with the old width's steps. */
+     with the old width's steps, and hears of the page's root with it. */
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const p = page(agent);
     p.composer.clientWidth = 266;
     p.composer.dataset.fit = 'probe';
-    p.sized();
+    p.sized(true);
     assert.equal(p.composer.dataset.fit, undefined, `${agent}: fitted in the observer's callback`);
     assert.equal(p.frames.length, 0, `${agent}: not on the next frame`);
     p.composer.dataset.fit = 'probe';
     p.resize();
-    assert.equal(p.frames.length, 0, `${agent}: a resize event that then comes for that width asks for no fitting of it`);
-    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: and fits nothing more`);
+    assert.equal(p.frames.length, 0, `${agent}: a resize event that then comes for that width asks for no fitting`);
+    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: and the row is not fitted again`);
     p.composer.clientWidth = 228;
     p.resize();
-    assert.equal(p.frames.length, 1, `${agent}: a width its resize event gives in time is fitted on that frame`);
+    assert.equal(p.frames.length, 1, `${agent}: a width whose resize event comes in time is fitted on that frame`);
     p.run();
     p.composer.dataset.fit = 'probe';
-    p.sized();
-    assert.equal(p.frames.length, 0, `${agent}: and the observer then fits nothing more for it`);
+    p.sized(true);
+    assert.equal(p.frames.length, 0, `${agent}: and the observer then does not fit it again`);
     assert.equal(p.composer.dataset.fit, 'probe', `${agent}: not even at once`);
+  }
+});
+
+test('a width only the box took is fitted on the next animation frame, never in the box\'s observer', () => {
+  /* The box's width changes with the page's root unchanged, as when a scrollbar or a part beside the box takes room.
+     Fitted in the observer, the row would change the box's height, and the bottom bar's and the log's under it, after
+     their observers were told of them for the frame: the browser leaves those to the next frame and reports
+     "ResizeObserver loop completed with undelivered notifications" (the window steps claude-long-word-marks,
+     claude-out-lines and others fail on it). */
+  for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
+    const p = page(agent);
+    assert.deepEqual(p.watched(), [p.composer, p.root], `${agent}: the observer watches the box and the page's root`);
+    for (const w of [266, 300, 228]) {
+      p.composer.clientWidth = w;
+      p.composer.dataset.fit = 'probe';
+      const was = p.fits();
+      p.sized();
+      assert.equal(p.composer.dataset.fit, 'probe', `${agent} ${w}px: not fitted in the observer`);
+      assert.equal(p.frames.length, 1, `${agent} ${w}px: an animation frame is asked for`);
+      assert.equal(p.fits(), was + 1, `${agent} ${w}px: one fitting counted`);
+      p.run();
+      assert.equal(p.composer.dataset.fit, undefined, `${agent} ${w}px: fitted on that frame`);
+      p.composer.dataset.fit = 'probe';
+      p.sized();
+      assert.equal(p.frames.length, 0, `${agent} ${w}px: told of again at the width it was fitted at, it asks for no more frames`);
+      assert.equal(p.composer.dataset.fit, 'probe', `${agent} ${w}px: and fits nothing`);
+    }
+    /* The page's root alone, its height changed, the box's width as it was: nothing to fit. */
+    const was = p.fits();
+    p.sized(true);
+    assert.equal(p.fits(), was, `${agent}: the page's height alone fits nothing`);
+    assert.equal(p.frames.length, 0);
   }
 });
 

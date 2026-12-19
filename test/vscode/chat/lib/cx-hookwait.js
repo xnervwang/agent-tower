@@ -13,7 +13,8 @@
  * plan hooks" and leaves the card; Not now puts it away, nothing trusted, Review hooks still counting the hooks; and a
  * third message goes with nothing asked. The window's first pass, which a message also waits for and the page names
  * while it runs, is not made here: the unit check chat/test/ui/codex-panel-hookwait.test.js holds it. The page's tab
- * closes by the id it is named by (lib/own-tabs.js), and the channel goes back to its default. On a machine with no Python 3 nothing waits for trust, and the step says so and stops
+ * closes by its id (lib/own-tabs.js), and the channel goes back to its default. On a machine with no Python 3 nothing
+ * waits for trust, and the step says so and stops
  * (cx-trustask.js installAsk).
  */
 const fs = require('fs');
@@ -52,7 +53,7 @@ async function run(t) {
     return until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.users.length > before.users.length && r.idle && r.replies > before.replies ? r : null; }, 30000);
   };
   const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((b) => b.label);').then((x) => x || [], () => []);
-  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
   const had = await chatTabs(call);
   /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
   await setting('agentTower.chat.codex.channels', [{ name: 'Hooks wait stand-in', program: process.execPath, args: [FAKE],
@@ -66,7 +67,7 @@ async function run(t) {
     await start.press('#input', 'Enter');
     const chat = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000);
     const ok = chat && await until(() => chat.evaluate((r) => document.getElementById('log').textContent.includes(r) && document.getElementById('status').hidden, REPLY), 30000);
-    if (!check(!!ok, 'the first message, sent from a Codex conversation\'s page on the stand-in app-server, is answered')) return;
+    if (!check(!!ok, 'a Codex conversation on the stand-in app-server answers the first message sent from its page')) return;
     const id = await chat.evaluate(() => document.body.dataset.conversation || '');
 
     await call(`vscode.commands.executeCommand(${JSON.stringify(INSTALL)}); return true;`);
@@ -78,10 +79,10 @@ async function run(t) {
     check(await until(async () => !(await dialogOf(page)), 10000), 'that dialog closes unanswered');
     const early = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.shield || null; }, 15000);
     const n = Number((/· (\d+) needs? approval$/.exec(early || '') || [])[1] || 0);
-    check(n > 0 && !(await chat.evaluate(readPage, REPLY)).card, 'before any message, the page that was already open shows Review hooks by its box and no card', { shield: early });
+    check(n > 0 && !(await chat.evaluate(readPage, REPLY)).card, 'before any message, the page already open shows Review hooks and no card', { shield: early });
 
     const declined = await sendFromBox(chat, SECOND);
-    check(!!declined && declined.users[declined.users.length - 1].includes(SECOND), 'the second message, sent from the page, shows in the log with its answer',
+    check(!!declined && declined.users[declined.users.length - 1].includes(SECOND), 'the page\'s second message and its answer show in the log',
       declined || await chat.evaluate(readPage, REPLY));
     const asked = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.card && r.card.shown ? r : null; }, 15000);
     if (!check(!!asked, 'and the page asks to trust the hooks over its message box', await chat.evaluate(readPage, REPLY))) return;
@@ -91,7 +92,7 @@ async function run(t) {
     check(!outside, 'no dialog or notification asks', outside);
     await clear();
     await shot('cxhw1-page-ask', { features: ['codex hooks wait'], part: EDITOR,
-      expect: `A Codex conversation with no dialog over the window: the log shows the user's messages "${FIRST}" and "${SECOND}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card with a yellow shield, "${CARD_TITLE}" in bold, grey text that says how many work plan hooks need your trust and ends in an underlined "Show the hooks", and at its right "Not now" and "Trust them" filled in the theme's button colour. The message box is empty, and the shield button in the row under it shows a small yellow dot. An Agent Tower notification at the bottom right may list the stand-in's own conversation "Parser fix" as waiting for approval.` });
+      expect: `A Codex conversation with no dialog over the window: the log shows the user's messages "${FIRST}" and "${SECOND}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top is a rounded card with a yellow shield, "${CARD_TITLE}" in bold, grey text that says how many work plan hooks need your trust and ends in an underlined "Show the hooks", and at its right "Not now" and "Trust them" filled in the theme's button colour. The message box is empty, and the shield button in the row under it shows a small yellow dot. An Agent Tower notification at the bottom right may list the stand-in's own conversation "Parser fix" as waiting for approval.` });
 
     await chat.click('.cx-trust-ask-show');
     const listed = await until(async () => ((await tabs()).includes(HOOKS_TITLE) ? true : null), 15000);

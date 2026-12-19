@@ -161,8 +161,8 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-sum {
   color: var(--cc-primary);
   font-weight: 500;
 }
-/* On a Claude Code page, a call's folder after its file's name, and what follows the name (a Read's lines), in the quiet
-   ink and the weight of the call's name, as the panel's new look writes them in a subagent's details. */
+/* On a Claude Code page, a call's folder after its file's name, and what follows the name (a Read's lines), in the
+   quiet ink and the weight of the call's name, as in a subagent's details in the panel's new look. */
 body[data-agent="Claude Code"] .map-calls :is(.map-tool-dir, .map-tool-after) {
   color: var(--cc-dialog-quiet, var(--cc-quiet));
   font-weight: 400;
@@ -187,11 +187,11 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-file:is(:hover, :focus-visib
 body.vscode-high-contrast:not([data-agent="Codex"]) .map-calls .map-tool-file {
   text-decoration: underline;
 }
-/* The line of a running subagent's details that says what it is at names its call as its list of calls does: the
-   name in the quiet ink, the call's words in the strong ink and the medium weight, a file's name a link, and what
-   follows the name (a Read's lines) in the quiet ink (chat.js subActivity). */
-/* An MCP call's server and its tool's words have a dot between them, as the panel's new look writes them in the list of
-   calls and in that line; a screen reader reads it as a colon. */
+/* In a running subagent's details, the line that says what it is doing: the tool's name in the quiet ink, the call's
+   words in the strong ink at medium weight, a file's name as a link, and what follows that name (a Read's lines) in
+   the quiet ink (chat.js subActivity). */
+/* A dot separates an MCP call's server from its tool's words in the list of calls and in that line, as in the panel's
+   new look; a screen reader reads it as a colon. */
 body[data-agent="Claude Code"] :is(.map-calls, .map-sub-call) .map-tool-name.map-tool-mcp::after {
   content: '\00a0\00b7' / ':';
 }

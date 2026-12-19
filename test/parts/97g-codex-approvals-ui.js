@@ -110,7 +110,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('the suggestion of Approve for me', async () => {
-      /* The stand-in reports Codex's default mode: Codex's panel counts approvals in no other mode. */
+      /* The stand-in runs in Codex's default mode, the only mode where its panel counts approvals. */
       const auto = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extras, FAKE_CODEX_LOG: log, FAKE_CODEX_MODE: 'auto' } }], env: process.env });
       try {
         const t = await tab(auto);
@@ -124,7 +124,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         const nudge = t.items().find((it) => it.kind === 'other' && it.otherKind === 'autoReviewNudge');
         eq(nudge && [nudge.title, CX.nudgeText(nudge.text)], ['Want fewer approval prompts?', 'Codex can automatically approve eligible actions while it works. This may use more credits.'],
           'the third approval by hand brings the suggestion\'s row, with the card\'s title and text');
-        eq(t.last('codexNudge'), { type: 'codexNudge', off: false }, 'the page is told the suggestion is still on');
+        eq(t.last('codexNudge'), { type: 'codexNudge', off: false }, 'the page gets codexNudge with off: false');
         await t.conv.setOption('mode', 'auto-review');
         eq((t.conv.options().find((o) => o.id === 'mode') || {}).value, 'auto-review', 'Approve for me puts the conversation in that mode');
         t.part.onMessage({ type: 'codexNudgeOff' });

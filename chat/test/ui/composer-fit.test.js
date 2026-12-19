@@ -105,7 +105,7 @@ test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask 
   assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 197, 'the model\'s name whole');
-  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, since the model's line has no room for its least width, 52px (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, since the model's line has no room for its minimum width, 52px (${w.pill} of ${row.pillNeed(steps)})`);
   assert.equal(row.look(steps).modeCut, 0, 'Ask before edits whole');
 });
 

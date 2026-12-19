@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The files dropped or pasted into a Codex conversation's message box, which go with its message (send's
- * extra.documents, contract.js DocumentAttachment).
+ * The files dropped or pasted into a Codex conversation's message box (send's extra.documents, contract.js
+ * DocumentAttachment).
  *
  * Codex takes no file's content with a message: its UserInput is text, an image, a sound, a skill or a mention. Codex's
  * own panel sends a file the user picks with its "+", of any type, by its path alone, in the message's text under
@@ -16,11 +16,11 @@
  * id>/<its file name (fileNameOf)>, and named by its own name and that path in the message, after the
  * files the message names. A long paste is kept the same way, under attachments/ (chat/src/host/codex-files.js);
  * documents/ keeps the two apart. The page sends a text file as kind 'text' and a file of any other type, a PDF among
- * them, as kind 'file' (attachments() gives `text` and `anyFile`); a 'pdf', which is for an agent that reads a PDF's
+ * them, as kind 'file' (attachments() gives `text` and `anyFile`). A 'pdf', which is for an agent that reads a PDF's
  * content, is not taken.
  *
- * For a 'file' document the file holds its bytes as they came; for a text document it holds the words as UTF-8,
- * decoded as Claude Code's panel decodes a text file it attaches:
+ * A 'file' document is stored as the bytes that came; a text document as UTF-8 text, decoded as Claude Code's panel
+ * decodes a text file it attaches:
  * UTF-16 big- or little-endian by its byte-order mark, otherwise UTF-8, or windows-1252 when the bytes read as a
  * single-byte encoding (more high bytes outside UTF-8 sequences than such sequences, and none of the bytes or runs
  * that windows-1252 text does not have); bytes that do not decode become U+FFFD, as there.
@@ -142,7 +142,7 @@ function madeFolder(dir, codexHome) {
   return !codexHome || scratch === path.resolve(codexHome, 'scratch');
 }
 
-/* How much of a document's file documentOf() reads to tell whether it is text; write() stores text as UTF-8. */
+/* How much of a document's file documentOf() reads to tell whether it is text. */
 const SNIFF_BYTES = 4096;
 function documentOf(file) {
   const f = typeof file === 'string' ? file : '';

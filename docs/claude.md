@@ -36,13 +36,25 @@ When no window has shown a conversation for five minutes and its `claude` proces
 
 In the Command Palette, choose **New Claude Code Conversation** to open a new chat tab. If the page asks how you want to sign in, or Claude Code refuses your first turn because you haven't signed in, see [Sign in](#sign-in).
 
-To use Claude Code with **New Conversation**, pick Claude Code on the **New** bar in the **Conversations** sidebar or set `agentTower.chat.engine` to `claude`. With the default `auto` setting and no agent picked, Agent Tower checks for Claude Code's program (`claude`) first. See [Start a conversation](chat.md#start-a-conversation).
+To use Claude Code with **New Conversation**, pick it on the **New** bar in the **Conversations** sidebar or set `agentTower.chat.engine` to `claude`. If you leave the setting at `auto` (the default) and haven't picked an agent, Agent Tower checks for the `claude` command first. See [Start a conversation](chat.md#start-a-conversation).
 
-Set `agentTower.chat.model` to `claude/<model>`, such as `claude/sonnet`, to use that model in new Claude Code conversations. To select both Claude Code and its model, pick a Claude Code model with **Choose Model for New Conversations**.
+For new Claude Code conversations, set `agentTower.chat.model` to `claude/<model>`, such as `claude/sonnet`. When you pick a Claude Code model with **Choose Model for New Conversations**, the command also selects Claude Code on the **New** bar.
 
 To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**.
 
 If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, select the conversation again from a list or use **Open Conversation**.
+
+### When another program adds turns to an open conversation
+
+If Claude Code's panel, a terminal running `claude`, or another program adds turns, you see them in your open chat tab. Agent Tower's running `claude` process doesn't know about them. It stops as soon as its own turn ends and nothing waits for your answer: no permission request, question or dialog. Your next message starts a new `claude` process that reads the whole conversation.
+
+Scheduled prompts and background work don't delay the switch. The new process runs the session's scheduled prompts. Background commands, monitors and subagents inside the old process stop with it. A conversation line names them, and Claude Code records that they stopped so the new process knows. `claude --bg` sessions and detached commands run outside the old process and keep running.
+
+Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Claude Code takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.` Select **Switch now** to end the turn and shut down the old process without waiting.
+
+If you have the conversation open elsewhere in Claude Code, the line tells you where to close it: `This conversation is open in Claude Code's panel. These messages go once you close it there.` Agent Tower checks every few seconds. Your messages stay `Queued` until it detects that you've closed the conversation there.
+
+When your conversation runs in [Agent Tower's background process](background.md) (the default), closing the tab or reloading the window preserves both the queued messages and the line above them. When you reopen the conversation, Agent Tower sends each message that didn't reach its background process exactly once.
 
 ### Before your first message
 
@@ -76,7 +88,13 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. Without one, the row shows Claude Code's words for what the command does, such as `List src` or `Run tests`, or only `Bash`. It starts open, with the command and its output. You'll find the file name in a `Read` row. For a tool Claude Code doesn't have, the row shows the tool's name and, if the call has one, a short field such as its description. Once the call ends, the row opens on the other fields and the result. For an `Agent` call, look in the row for the subagent's name. While a background subagent works, the right end of the row shows the step Claude Code last reported, such as `Reading a.js`; a subagent the turn waits for shows nothing there, even after it finishes. While the turn waits for the subagent, its messages and calls appear under that row, each call drawn open as its own row would be: a command with its output, a tool's fields with its result, and a search that finds nothing with `No matches found` at the right. A background subagent's row doesn't show its messages or calls, and when you reopen the conversation, no subagent's row shows its messages or calls.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. Without a description, the row shows Claude Code's label for the command, such as `List src` or `Run tests`, or just `Bash`. It starts open, with the command and its output.
+
+You'll find the file name in a `Read` row. For a tool that is not one of Claude Code's built-in tools, the row shows the tool's name and, if the call has one, a short field such as its description. Once the call ends, the row opens on the other fields and the result.
+
+For an `Agent` call, look in the row for the subagent's name. While a background subagent works, the right end of the row shows the step Claude Code last reported, such as `Reading a.js`; a subagent the turn waits for shows nothing there, even after it finishes.
+
+While the turn waits for the subagent, you see its messages and calls under that row. Each call appears open, just as it would in its own row. You see the command and its output or the tool's fields and result. If a search finds nothing, `No matches found` appears at the right. A background subagent's row doesn't show its messages or calls, and when you reopen the conversation, no subagent's row shows its messages or calls.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -148,6 +166,8 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 
 **Rewind code to here** is offered only if Claude Code has a checkpoint for the message and at least one file differs from it.
 
+Scheduled prompts don't have the **Fork or rewind** button.
+
 Each reply also has **Fork from here**, which starts a copy of the conversation with everything up to that reply. To fork the active chat tab's conversation, choose **Fork Conversation** in the Command Palette.
 
 ### Side questions and suggestions
@@ -190,8 +210,8 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | **Held message from another session** over the message box | A message from another session that Claude Code holds for your review. **Deliver** sends it and **Deny** drops it; the two **Always deliver** answers stop holding such messages, in this session or on this computer |
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
 | **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
-| **Blocked** or **Not run** on a call's row, with `Deny rule:`, `Hook:`, `Don’t ask mode:`, `Safety check:` or `Claude Code:` in its box | A rule in your settings, a hook, Don't ask mode, the delete safety check or Claude Code itself refused the call without asking. Click the line with an arrow to see Claude Code's own words |
-| **Interrupted** or **Stopped** on a refused call's row | **Interrupted**: Claude Code recorded no answer of yours on this page and does not say whether the call ran, as in a conversation an older Claude Code saved. **Stopped**: the call was cancelled with another call of the same reply |
+| **Blocked** or **Not run** on a call's row, with `Deny rule:`, `Hook:`, `Don’t ask mode:`, `Safety check:` or `Claude Code:` in its box | A rule in your settings, a hook, Don't ask mode, Claude Code's safety check for deletes or Claude Code itself refused the call without asking. Click the line with an arrow to see Claude Code's own words |
+| **Interrupted** or **Stopped** on a refused call's row | **Interrupted**: Claude Code has no record of an answer from you on this page and does not say whether the call ran. You may see this in a conversation saved by an older version of Claude Code. **Stopped**: Claude Code cancelled the call because another call of the same reply failed |
 
 ## Permission requests and questions
 
@@ -205,9 +225,7 @@ When Claude Code suggests a rule, you see it in the second answer, which might r
 
 With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
 
-A background subagent can send you a permission request after its starting turn ends, even several turns later.
-
-If you stop a turn while one of its requests waits, the card closes once Claude Code withdraws the request. A request Claude Code still needs, such as a background subagent's, stays open.
+A background subagent can send you a permission request after its starting turn ends, even several turns later. If you stop a turn while one of the turn's requests waits, the card closes once Claude Code withdraws the request. A request Claude Code still needs, such as a background subagent's, stays open.
 
 If a call can move to the background, **Run in background** appears at the right end of a command card's header, or as a button under a subagent card's header. See [Background work](#background-work).
 
@@ -360,7 +378,7 @@ When a call leaves a command running in the background, the call's dot is a holl
 
 A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
-If `claude --bg` or `claude -p` stops because Claude Code has not trusted the folder, click **Trust Folder** in the notification. This saves your choice in `.claude.json`, the same file Claude Code uses when you answer its folder trust prompt: the one in the Claude Code configuration folder of the conversation's channel (`CLAUDE_CONFIG_DIR`), under the repository root if the folder is in a Git repository. Agent Tower sends Claude a message in your conversation saying it can start the command again.
+If `claude --bg` or `claude -p` stops because Claude Code has not trusted the folder, click **Trust Folder** in the notification. This saves your choice in `.claude.json`, the same file Claude Code uses when you answer its folder trust prompt. The file is in the Claude Code configuration folder for the conversation's channel (`CLAUDE_CONFIG_DIR`). If the folder you trust is in a Git repository, your choice is recorded under the repository root. Agent Tower sends Claude a message in your conversation saying it can start the command again.
 
 With `agentTower.chat.detachedCommands` on, the map lists running commands that your conversation has detached. It also lists `claude --bg` sessions and `claude -p` workers started by the conversation if `agentTower.chat.backgroundSessions` is on. Both settings are on by default. The background pill counts the commands, sessions and workers you see in the map.
 
@@ -489,7 +507,7 @@ Choose **View details** in the block to open Claude Code's `Account and usage` d
 
 ### Switch account and sign out
 
-If you use an Anthropic account or sign in through a process wrapper, open the conversation's `/` menu. In the `Account` section, look below **Account and usage** for **Switch account** and **Sign out**. Once you type after the slash, `/login` and `/logout` are listed beside them too. The sign-in page opens over your conversation when you choose **Switch account** or `/login`, or type `/login` in full. To return, press Esc or choose **Cancel**.
+If you use an Anthropic account or sign in through a process wrapper, open the conversation's `/` menu. In the `Account` section, look below **Account and usage** for **Switch account** and **Sign out**. Once you type after the slash, `/login` and `/logout` are listed beside them too. Choose **Switch account** or `/login` to open the sign-in page over your conversation. You can also type `/login` in full. To return, press Esc or choose **Cancel**.
 
 On Amazon Bedrock, the menu omits **Switch account** and **Sign out**. If you type `/logout` in full, you see `/logout isn't available in this environment.` under the message box for 8 seconds.
 

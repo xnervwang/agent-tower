@@ -387,11 +387,11 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.equal(P.keysAnswer({ tagName: 'INPUT' }, box, Infinity, false), false, 'another text field, such as the list filter, keeps them');
   assert.equal(P.TYPING_MS, 1500);
   assert.match(PAGE, /P\.keysAnswer\(document\.activeElement, input, performance\.now\(\) - typedAt, !!menu\)\)\)? \{\n\s*const entry = openPermission\(\);/, 'the number keys');
-  assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/, 'typing in the box sets typedAt');
+  assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/, 'typing in the box sets typedAt');
   const note = /function noteAsks\(here\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question' \|\| e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
-  assert.match(note, /setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n\s*refocusBox\(\);\n\s*\}, 100\);/, 'a moment later (at once for an approval answered on a Codex page, codex-track-focus.test.js)');
+  assert.match(note, /setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n\s*refocusBox\(\);\n\s*\}, 100\);/, '100 ms later (at once after a Codex page\'s approval, codex-track-focus.test.js)');
   assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n(\s*refocusedAt = performance\.now\(\);\n)?\s*\}/,
     'and not out of another text field, an open list or box, or a page without the focus (a Codex page notes when, codex-track-focus.test.js)');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);\n(\s*\/\*[^*]*\*\/\n)?(\s*if \(CH && entry\.item\) fill\(entry, entry\.item\);\n)?\s*noteAsks\(true\);/, 'a click or a number key');

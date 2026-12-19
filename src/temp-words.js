@@ -14,9 +14,9 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /* The notification of the window that closed it, with Keep, Delete Now and Open. */
 const closedNotice = (title, minutes, work) => `Temporary conversation "${title}" was closed. It will be deleted in ${plural(minutes, 'minute', 'minutes')}.`
   + (work > 0 ? ` Deleting it will also stop ${plural(work, 'running background command or sub-agent', 'running background commands or sub-agents')}.` : '');
-/* The line above the Conversations list for one counting down, with Keep, Delete Now and Open. */
+/* The line above the Conversations list for a conversation counting down, with the same three buttons. */
 const countdownLine = (title, minutes) => `"${title}" will be deleted in ${plural(minutes, 'minute', 'minutes')}.`;
-/* A button of an earlier notification, or of a line, pressed once that no longer applies. */
+/* What a button of an earlier notification or of a countdown line says when it is pressed after it stopped applying. */
 const goneAlready = (title) => `"${title}" has already been deleted.`;
 const keptAlready = (title) => `"${title}" is no longer temporary.`;
 const openAgain = (title) => `"${title}" is open again and was not deleted. Close it to restart the countdown.`;

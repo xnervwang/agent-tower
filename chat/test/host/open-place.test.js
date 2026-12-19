@@ -41,10 +41,10 @@ test('both are commands of the Command Palette, once the workspace is trusted, t
     assert.deepEqual([cmd.title, cmd.category], [title, 'Agent Tower']);
     assert.ok(c.menus.commandPalette.some((m) => m.command === `agentTower.chat.${id}` && m.when === 'isWorkspaceTrusted'));
   }
-  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInNewWindow`, \(\) => newConversationId\(\{ where: 'window', waits: true \}\)\.then\(\(id\) => !!id\)\)/);
-  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInPrimaryEditor`, \(\) => newConversationId\(\{ where: 'primary', waits: true \}\)\.then\(\(id\) => !!id\)\)/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInNewWindow`, \(\) => newConversationId\(\{ where: 'window', waits: true, user: true \}\)\.then\(\(id\) => !!id\)\)/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.newConversationInPrimaryEditor`, \(\) => newConversationId\(\{ where: 'primary', waits: true, user: true \}\)\.then\(\(id\) => !!id\)\)/);
 });
 
-test('the tab opens in its place, its conversation opened before it moves, and a new window takes it with its group locked as the setting says', () => {
+test('the tab opens in its place, its conversation is opened before the tab moves, and a new window takes the tab with its group locked as the setting says', () => {
   assert.match(INDEX, /if \(!tab && \(where === 'primary' \|\| where === 'window'\)\) \{\n\s*await vscode\.commands\.executeCommand\('vscode\.openWith', ap\.uriOf\(id, titleOf\(id\)\), ap\.VIEW_TYPE,\n\s*\{ preview: false, viewColumn: where === 'primary' \? primaryColumn\(vscode, ap\.isChatTab\) : vscode\.ViewColumn\.Active \}\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*await editor\.settled\(id\);\n\s*if \(where === 'window'\) \{\n\s*await vscode\.commands\.executeCommand\('workbench\.action\.moveEditorToNewWindow'\);\n\s*if \(cfg\.get\('lockEditorGroups', true\) !== false\) await lockChatGroup\(id\);\n\s*\}\n\s*editor\.reopen\(id\);\n\s*return true;/);
 });

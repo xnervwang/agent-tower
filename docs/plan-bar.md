@@ -51,7 +51,7 @@ Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is 
 
 Click the link to go to that conversation, just as you would with the arrow on its row in the [Conversations view](conversations-panel.md#the-conversations-view). The window showing the conversation comes to the front.
 
-When you follow a plan bar link, Agent Tower brings the window showing the conversation to the front or looks for its project's window if no window shows it. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
+When you follow a link to a conversation, Agent Tower brings the window showing the conversation to the front. If no window shows it, Agent Tower looks for its project's window. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 ### Rows that wait for another row
 

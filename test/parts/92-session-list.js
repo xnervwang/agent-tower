@@ -564,7 +564,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the hover names the worktree of a conversation in one, and only of such a conversation');
     list.dispose();
   }
-  /* ── A conversation of another project open in this window, which its source lists with that project's name ── */
+  /* ── A conversation of another project, open in this window and listed by its source under that project ── */
   {
     const t = setup();
     t.entries.push({ id: 'codex', source: source('codex', [conv('away', { title: 'Of another project', cwd: '/elsewhere/tools', project: 'tools' }), conv('own', { title: 'Of this one' })]) });
@@ -573,7 +573,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const rows = list.model().sections.flatMap((x) => x.rows);
     const row = (title) => rows.find((r) => r.title === title);
     eq([row('Of another project').project, row('Of another project').hover.split('\n').includes('Project: tools'), row('Of this one').project, /Project:/.test(row('Of this one').hover)],
-      ['tools', true, '', false], "a row of another project's conversation carries that project's name, and its hover says it; a row of this project's does not");
+      ['tools', true, '', false], "a row from another project carries that project's name, also in its hover; a row from this project has neither");
     list.dispose();
   }
   {
@@ -1156,7 +1156,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     dl.onDidChangeNewAgent((id) => told.push(id));
     await dl.refresh();
     eq([dl.model().newSource, dl.newAgent(), told], ['codex', 'codex', ['codex']],
-      'with no agent picked in the bar, it shows the agent the settings pick, which every new conversation naming none starts, and says so once');
+      'with no agent picked in the bar, the bar and new conversations use the agent the settings pick, announced once');
     given = 'opencode';
     dl.newDefaultChanged();
     await dl.refresh();
@@ -1170,14 +1170,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([dl.newAgent(), told[told.length - 1]], ['claude-code', 'claude-code'], 'an agent picked in the bar is the one at once, before it is saved');
     await dl.refresh();
     eq([dl.model().newSource, dl.model().newWhere, d.host.globalMemento.get(L.LAST_NEW_KEY)], ['claude-code', 'tab', { where: 'tab', agent: 'claude-code' }],
-      'and stays the one over the default; picked with no half named, it keeps the half used last');
+      'and is still used over the default, keeping the half used last when the pick names none');
     await d.host.globalMemento.update(L.LAST_NEW_KEY, { where: 'sidebar', agent: 'codex' });
     eq(dl.newAgent(), 'codex', 'an agent picked in another window is this window\'s as soon as the shared state has it');
     await dl.refresh();
-    eq([dl.model().newSource, dl.model().newWhere, told[told.length - 1]], ['codex', 'sidebar', 'codex'], 'and the bar shows it after the next refresh, which tells the change');
+    eq([dl.model().newSource, dl.model().newWhere, told[told.length - 1]], ['codex', 'sidebar', 'codex'], 'and the bar shows it after the next refresh, which fires the change event');
     dl.chooseNew('opencode-plus');
     await dl.refresh();
-    eq(d.host.globalMemento.get(L.LAST_NEW_KEY), { where: 'sidebar', agent: 'opencode-plus' }, 'the half used last stays when no half is named');
+    eq(d.host.globalMemento.get(L.LAST_NEW_KEY), { where: 'sidebar', agent: 'opencode-plus' }, 'picking OpenCode then keeps the sidebar, the half used last');
     const n = told.length;
     await dl.refresh();
     eq(told.length, n, 'a refresh that changes nothing tells nothing');
