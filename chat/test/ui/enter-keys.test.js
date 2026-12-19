@@ -30,7 +30,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const PAGE = read('chat', 'media', 'chat.js');
 
-/* A keydown event, Enter with no modifier unless `o` says otherwise, that records what was done with it. */
+/* A keydown event that records what was done with it: Enter with no modifier, with the fields of `o` over it. */
 function key(o = {}) {
   const e = { key: 'Enter', keyCode: 13, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false, timeStamp: 0,
     prevented: false, stopped: false, ...o };
@@ -217,7 +217,7 @@ test('the ctrlJInsertsNewline setting is on by default and reaches every page; e
   assert.match(read('chat', 'src', 'ui', 'chat-panel.js'), /type: 'composer', ctrlEnter: c\.ctrlEnter === true, ctrlJ: c\.ctrlJ !== false,/);
   const files = require('../../src/ui/page-files.js');
   const list = files.SCRIPTS.map((f) => f[1]);
-  /* It needs none of the other page scripts; chat.js reads window.EnterKeys, so it loads before chat.js. */
+  /* It needs none of the other page scripts; chat.js reads window.EnterKeys. */
   assert.ok(list.indexOf('enter-keys.js') > 0 && list.indexOf('enter-keys.js') < list.indexOf('chat.js'), list.join(' '));
 });
 
@@ -290,7 +290,7 @@ test('Codex\'s home page sends by Codex\'s Enter setting', () => {
   const always = home({ codex: true, keys: { behavior: 'cmdAlways' } });
   always.press(key());
   assert.equal(always.sent(), 0);
-  /* Off Codex's home page the Codex setting is not read. */
+  /* Other home pages ignore the Codex setting. */
   const oc = home({ keys: { behavior: 'cmdAlways' } });
   oc.press(key());
   assert.equal(oc.sent(), 1);
@@ -320,7 +320,7 @@ test('the home page embeds the keys\' files before Codex\'s part, and Codex\'s p
   assert.ok(pos('root.ChatComposer = api') > 0 && pos('root.EnterKeys = api') > 0 && pos('root.CodexCmds = api') > 0);
   assert.ok(pos('root.EnterKeys = api') < pos('const putIn = '), 'before the page\'s own script');
   assert.match(html, /window\.CodexHome\.create\(\{ api: vscode, box, put: putIn, icons: .*, kit: \(\) => window\.agentTowerKit \}\)/);
-  /* putIn: the change between the words, through the browser's editing. */
+  /* putIn applies the difference between the old and new words through the browser's editing. */
   const at = html.indexOf('const putIn = ');
   const end = html.indexOf('\n/* Codex\'s part of the page', at);
   const b = box('@READ');

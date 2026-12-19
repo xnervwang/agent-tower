@@ -9,7 +9,7 @@
  *   "tempmark retitle <title>"   the conversation renames itself from its shell, as Codex conversations do: a command
  *                                that runs the work plan plugin's retitle.py with the title on standard input and the
  *                                thread's id in CODEX_THREAD_ID; the window that has it open sees the command, takes
- *                                the request and renames it, and the turn ends with what retitle.py printed
+ *                                the request and renames the conversation; the turn ends with what retitle.py printed
  */
 const path = require('path');
 const { spawn } = require('child_process');

@@ -101,7 +101,7 @@ test('a new width is fitted in the resize event\'s frame, and the box\'s observe
   p.composer.clientWidth = 300;
   p.composer.dataset.fit = 'probe';
   p.sized();
-  assert.equal(p.composer.dataset.fit, undefined, 'a width the observer reports first is fitted at once, before its frame is drawn');
+  assert.equal(p.composer.dataset.fit, undefined, 'a width the observer reports first is fitted at once');
   assert.equal(p.frames.length, 0, 'and not again on the next frame');
 });
 

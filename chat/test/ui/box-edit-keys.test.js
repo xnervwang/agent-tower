@@ -133,10 +133,10 @@ test('Ctrl+Z or Cmd+Z takes the last Pasted text card off before VS Code undoes 
 test('Undo and Redo run in the page with document.execCommand and are kept from VS Code, after a Pasted text card is taken off', () => {
   const keys = boxKeys();
   assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, AGENT === 'Codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
-  assert.ok(keys.indexOf('C.undoPasteKey(e) && undoPaste()') < keys.indexOf('C.historyKey('), 'a card goes before the box undoes');
+  assert.ok(keys.indexOf('C.undoPasteKey(e) && undoPaste()') < keys.indexOf('C.historyKey('), 'the card check comes before the history keys');
 });
 
-test('a pick from the box\'s menus goes in through the browser\'s editing, which Undo takes back', () => {
+test('putBox puts a pick from the menus into the box with document.execCommand', () => {
   const put = fn('putBox');
   assert.match(put, /const edit = C\.boxEdit\(input\.value, next\);/);
   assert.match(put, /input\.setSelectionRange\(edit\.start, edit\.end\);/);

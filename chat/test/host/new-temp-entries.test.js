@@ -32,7 +32,7 @@ test.after(() => extension.deactivate());
 const SOURCE = 'opencode';
 const listeners = new Set();
 /* Agent Tower with its feature 'temporary' and the New bar's side of newAgent; `armed` is the hourglass, which
-   takeTemporary takes for OpenCode alone, as only that agent runs here. */
+   takeTemporary gives up only for OpenCode, the one agent that runs here. */
 const core = {
   version: '1.20.0',
   features: ['temporary'],
@@ -83,7 +83,7 @@ test("with the hourglass on, each New Conversation entry of the chat pages takes
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(String(uri)); return true; };
   const before = new Set(Object.keys(fakeDb().sessions || {}));
-  /* The conversation `go` started, by the fake backend's record. */
+  /* The id of the conversation `go` started, looked up in the fake backend's record. */
   const startedBy = async (go) => {
     const had = new Set(Object.keys((fakeDb().sessions) || {}));
     await go();

@@ -69,7 +69,7 @@ test("a running subagent's progress reaches its card on the agent map, and a lat
   done();
 });
 
-test('a progress that changes nothing else still changes the snapshot, so that the map is sent again', async () => {
+test('a change of progress alone still changes the snapshot, so that the map is sent again', async () => {
   const { manager, c, done } = await opened();
   c.fire({ type: 'turnStart', turnId: 't1', at: 100000 });
   c.fire({ type: 'subagent', childId: 'a2', title: 'Check', status: 'running', startedAt: 101000, at: 110000, progress: { step: 'Searching for TODO', tool: 'Grep', toolUses: 1 } });

@@ -75,7 +75,7 @@ test('the context key agentTower.chat.newEngine follows the agent New Conversati
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode', 'a Codex model does not change it');
   control.setConfig('agentTower.chat.model', 'claude/sonnet');
   control.setConfig('agentTower.chat.engine', 'codex');
-  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'the engine setting does, whatever the model');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'the engine setting changes it');
   control.setConfig('agentTower.chat.model', '');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex');
 });

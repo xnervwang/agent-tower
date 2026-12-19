@@ -37,7 +37,7 @@ test('with no chat tab open, Open and the commands that add to a conversation do
   const at = INDEX.indexOf('const usedChat = () => {');
   const body = INDEX.slice(at, INDEX.indexOf('\n  };', at));
   assert.ok(at > 0, 'usedChat is there');
-  assert.match(body, /const c = frontChat\(\);\n\s*if \(!c \|\| !c\.conversation \|\| !sidebar\.isSidebar\(c\.panel\)\) return c;/, 'a page that is not the sidebar\'s is the one used');
+  assert.match(body, /const c = frontChat\(\);\n\s*if \(!c \|\| !c\.conversation \|\| !sidebar\.isSidebar\(c\.panel\)\) return c;/, 'any page other than the sidebar\'s is returned as it is');
   assert.match(body, /standby = sidebar\.standbyOne\(\);/);
   assert.match(body, /if \(!standby \|\| c\.conversation\.id !== standby\) return c;\n\s*return vscode\.window\.tabGroups\.all\.flatMap\(\(g\) => g\.tabs\)\.some\(\(t\) => ap\.isChatTab\(t\)\) \? c : null;/,
     'the sidebar\'s page for a new conversation counts only while a chat tab is open; with none, a conversation starts in a tab');

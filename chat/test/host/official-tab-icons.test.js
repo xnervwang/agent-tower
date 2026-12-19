@@ -167,7 +167,7 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\) \}\);/);
   assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*if \(!set\) return undefined;\n/);
   /* Every conversation's tab takes its state's icon; an unread reply or a conversation marked unread changes only its
-     title, whose envelope the window adds for every agent alike (label). */
+     title, where the window adds the envelope for every agent alike (label). */
   assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*return set\[dotOf\(activity, planAsks\.asks\(s\)\)\];\n\s*\};/);
   assert.doesNotMatch(INDEX, /set\.done|\? 'done'/);
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);

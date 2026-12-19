@@ -18,7 +18,7 @@ const path = require('path');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
-/* The text of the page's function `name`, from its line to the line that closes it at the same indent. */
+/* The text of the page's function `name`, up to the closing brace at its indent. */
 function pageFn(name) {
   const at = PAGE.indexOf(`\n  function ${name}(`);
   assert.ok(at > 0, `the page has ${name}()`);
@@ -52,7 +52,7 @@ test('on each agent\'s page, typing that changes nothing writes neither button\'
     input.value = '';
     paint();
     assert.deepEqual([stopBtn.hidden, sendBtn.hidden], [false, true], `${agent}: a turn running with the box empty, Stop shows in Send's place`);
-    assert.deepEqual([stopBtn.writes, sendBtn.writes], [was[0] + 1, was[1] + 1], `${agent}: written once each`);
+    assert.deepEqual([stopBtn.writes, sendBtn.writes], [was[0] + 1, was[1] + 1], `${agent}`);
   }
 });
 
@@ -79,7 +79,7 @@ test('a Claude Code page\'s "Esc to stop" is written only as it shows or hides',
   const doc = { hasFocus: () => true, activeElement: input };
   const paint = make('Claude Code', input, () => false, () => true, { dots, word: { textContent: 'Working…' } }, statusEl, () => true, () => ({}), doc, state);
   for (const v of ['', '']) { input.value = v; paint(); }
-  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], [0, 0], 'the box empty: both stay hidden and unwritten');
+  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], [0, 0], 'the box empty: neither is shown or written');
   input.value = 'a';
   paint();
   assert.deepEqual([state.stopSaid.hidden, state.stopHint.hidden], [false, false], 'words in the box while the turn runs: it shows');

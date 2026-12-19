@@ -73,7 +73,7 @@ test("its colours are the theme's and its background the page's; the logo fades 
   assert.match(css, /body\.vscode-reduce-motion #atSplash \.at-splash-logo \{ animation: none; \}/);
   assert.doesNotMatch(css, /rotate|transform|spin/, 'no spinner');
   assert.match(css, /body\.vscode-dark #atSplash \.at-splash-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) #atSplash \.at-splash-light,\s*body:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) #atSplash \.at-splash-dark, body\.vscode-high-contrast-light #atSplash \.at-splash-dark \{ display: none; \}/,
-    'the logo of the theme: the dark one in dark and high contrast themes, the light one in light ones');
+    'the dark logo in dark and high-contrast themes, the light logo in light themes');
   assert.match(css, new RegExp(`#atSplash \\.at-splash-why\\[data-late\\] \\{ opacity: 0; animation: at-splash-late 0s linear ${splash.LATE_MS}ms forwards; \\}`), "a chat page's line shows after a while, motion reduced or not");
   const page = splash.page({ engine: 'codex', place: 'sidebar', nonce: 'N1' });
   assert.match(page, /^<!DOCTYPE html><html lang="en" data-place="sidebar">/);
@@ -89,7 +89,7 @@ function htmlOf(engine, extra = {}) {
   try { return panel.webview.html; } finally { chat.dispose(); }
 }
 
-test("the chat page has the block first in its body, styled before the page's style sheets, shown while the body is hidden", () => {
+test("the chat page has the block first in its body, styled before the page's style sheets", () => {
   for (const engine of ['claude', 'codex', 'opencode']) {
     const html = htmlOf(engine, { openingTitle: () => 'Fix the parser' });
     const names = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
@@ -108,7 +108,8 @@ test("the chat page has the block first in its body, styled before the page's st
   try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash"/, "in the sidebar, on its background"); } finally { chat.dispose(); }
 });
 
-/* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves (as page-opening.test.js). */
+/* chat.js's `opening` block, run on a body with `parts` held, with a setTimeout the test fires by hand (as
+   page-opening.test.js). */
 function openingBlock(parts) {
   const start = PAGE.indexOf('\n  const OPENING_MS = ');
   const end = PAGE.indexOf('OPENING_MS);\n', start) + 'OPENING_MS);\n'.length;
@@ -120,7 +121,7 @@ function openingBlock(parts) {
   return { ...sandbox, body, timers };
 }
 
-test('the page takes the block away as it first shows the conversation as a whole, not before', () => {
+test('the page removes the block when the whole conversation first shows', () => {
   const p = openingBlock('tools');
   let gone = 0;
   p.onWhole.push(() => gone++);

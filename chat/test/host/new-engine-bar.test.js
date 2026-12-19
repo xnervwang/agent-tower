@@ -83,7 +83,7 @@ test("a new conversation that names no agent starts the New bar's agent, and the
     "OpenCode's earlier source id is OpenCode");
   bar.agent = 'other';
   tell();
-  assert.strictEqual(await started('agentTower.chat.newConversation'), 'opencode', "an agent these pages do not run on the bar leaves it to the engine setting");
+  assert.strictEqual(await started('agentTower.chat.newConversation'), 'opencode', "with an agent on the bar that these pages cannot run, the engine setting decides");
   bar.agent = '';
   control.setConfig('agentTower.chat.engine', 'codex');
   assert.strictEqual(await started('agentTower.chat.newConversation'), 'codex', 'with no bar, the engine setting');

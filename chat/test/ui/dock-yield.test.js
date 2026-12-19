@@ -220,7 +220,7 @@ test('an attribute rewritten with the value it had is not a change, and the dock
     fire([{ type: 'attributes', target: button, attributeName: 'hidden', oldValue: '' }, { type: 'attributes', target: el({ class: 'x' }), attributeName: 'class', oldValue: 'x' }]);
     assert.equal(looks, 0, 'a key that set hidden again on a hidden button: no lookup');
     fire([{ type: 'attributes', target: button, attributeName: 'hidden', oldValue: '' }, { type: 'childList', target: el({}) }]);
-    assert.ok(looks > 0, 'with a row added among them, the page is looked at');
+    assert.ok(looks > 0, 'with a row added among them, there is a lookup');
   } finally {
     done();
   }

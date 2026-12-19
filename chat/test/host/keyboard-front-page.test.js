@@ -80,7 +80,7 @@ test('Cmd+Esc from the editor and Add to chat go to the page that took the keybo
   const sideId = api.test.sidebar().current;
   assert.notStrictEqual(sideId, uri.path.slice(1).split('/')[0]);
 
-  // The tab comes to the front after the sidebar showed; then the sidebar's page is clicked into.
+  // The tab comes to the front after the sidebar showed; then the user clicks into the sidebar's page.
   tab.setActive(true);
   await settle();
   side.fromPage({ type: 'pageFocused' });

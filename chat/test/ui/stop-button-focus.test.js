@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Once the stop button under the message box has stopped the turn, it puts the focus back in the box, on every
- * agent's page, as a click on the Claude Code panel's Stop does: the button hides when the turn ends (paintSend), and
- * the focus it held would otherwise go to the page's body. Words selected in the log stay selected, as on the panel,
+ * agent's page, as a click on the Claude Code panel's Stop does. Otherwise the focus would go to the page's body when
+ * the button hides at the end of the turn (paintSend). Words selected in the log stay selected, as on the panel,
  * which leaves the focus alone then. The page's handler is run on stand-ins.
  */
 const test = require('node:test');

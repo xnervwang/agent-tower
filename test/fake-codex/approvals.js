@@ -27,7 +27,7 @@ const fs = require('fs');
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
 const HOLD_MS = 120000;
 
-/* Resolves once `file` exists, deleting it so that the next turn waits for it again, or after HOLD_MS. */
+/* Resolves when `file` appears or HOLD_MS passes; the file is deleted, so the next turn waits for it again. */
 function whenThere(file) {
   return new Promise((resolve) => {
     const end = Date.now() + HOLD_MS;
