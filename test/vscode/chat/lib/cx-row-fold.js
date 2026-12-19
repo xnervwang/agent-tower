@@ -29,15 +29,16 @@
  * (lib/cx-timeline-rows.js), is pressed the same way; Codex's page draws that row as it draws a command (its exec row,
  * with a shield and the reviewer's words in the card), so it is held to what Codex's page did for the command.
  *
- * Each press starts from the same place on both pages: the row put a third of the way down the log, so that a click reaches
- * it, and the pointer on the page's own margin, so that no hover popup (a change card's preview of its diff on
+ * Each press starts from the same place on both pages: the row put a third of the way down the log, so that a click
+ * reaches it, and the pointer on the page's own margin, so that no hover popup (a change card's preview of its diff on
  * Agent Tower's page) stands over the row; the secondary side bar is closed first, because an earlier step may leave a
  * page in it and the pages must be as wide on every run.
  *
  * The readings go to <out>/cx-row-fold/<mode>-<side>.json and are logged as notes. The checks: both pages draw the
  * conversation; on each page every click lands on the row it targets, with nothing over the page before
- * it; for each mode, kind and action, Agent Tower's page opens and folds the row as Codex's page did, and keeps its
- * head in place wherever Codex's page does (within 2 pixels). Last, in the default mode, each page sends a
+ * it; for each mode, kind and action other than the two read only ones, Agent Tower's page opens and folds the row as
+ * Codex's page did, opens no editor tab where Codex's opens none, and keeps the row's head in place where Codex's page
+ * does (within 2 pixels) while the log is not at its end. Last, in the default mode, each page sends a
  * message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that command is
  * pressed the same way once the reply shows. A run takes the step only when its steps name it, as it installs Codex's
  * own extension from the marketplace. Agent Tower's tabs close by the ids they are named by however the step ends

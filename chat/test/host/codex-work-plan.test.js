@@ -235,7 +235,7 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   t.plan.dispose();
 });
 
-test('before a turn the pages ask to trust the hooks waiting for trust, and the turn does not wait for the answer; only what the ask named is trusted, and a list that changed is asked about again', async () => {
+test('as a message starts a turn, the pages ask to trust the hooks waiting for trust, and the turn does not wait for the answer; only what the ask named is trusted, and a list that changed is asked about again', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
@@ -301,7 +301,7 @@ test('with this copy already in Codex the same: nothing is asked until a turn, w
   t.plan.dispose();
 });
 
-test('before a turn, the pass under way lists the hooks first, and the turn goes on with the pages asking', async () => {
+test('as a message starts a turn, the pass under way lists the hooks first, and the turn goes on with the pages asking', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1)];
   const checks = [];

@@ -526,7 +526,7 @@ function compareSides(check, o, w) {
       const p = x.typingAfter, q = y.typingAfter;
       if (p && q) {
         check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
-        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are ${words(p)} in the box then, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
+        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are then ${words(p)}, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
       }
     }
     const shows = r.typingEsc && o[r.key].typingCut ? 0 : r.keys.length;
@@ -574,7 +574,7 @@ function compareSides(check, o, w) {
       if (check(!!x.escAfter === !!y.escAfter, `${STEP}: ${r.key}: the second Esc is pressed on both pages`, { official: !!x.escAfter, tower: !!y.escAfter }) && x.escAfter) {
         const p = x.escAfter, q = y.escAfter;
         check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
-        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are ${words(p)} in the box then, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
+        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are then ${words(p)}, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
         if (p.boxShown && p.caret && p.inBox) {
           check(!!q.caret && q.caret.start === p.caret.start && q.caret.end === p.caret.end, `${STEP}: ${r.key}: and the caret is where Codex's own page has it (${p.caret.start})`, { official: p.caret, tower: q.caret });
         }

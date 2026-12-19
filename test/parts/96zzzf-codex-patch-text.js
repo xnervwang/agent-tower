@@ -14,7 +14,7 @@ module.exports = async ({ eq, bad, root }) => {
   const mapper = require(path.join(root, 'src', 'engines', 'codex', 'mapper.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
-  /* What the page's state machine counts for a fileChange item replayed in a turn: [added, removed] for each change. */
+  /* What the page's state machine counts for a fileChange item replayed in a turn: [added, removed] for the item, or null. */
   const counted = (changes) => {
     const evs = mapper.historyEvents({ id: 'th', cwd: '/w', turns: [{ id: 't1', status: 'completed', items: [
       { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Tidy up.' }] },

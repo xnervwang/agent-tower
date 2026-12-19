@@ -70,7 +70,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     } finally { await engine.dispose(); }
   });
 
-  await section('text files sent with a message, live', async () => {
+  await section('files sent with a message, live', async () => {
     const engine = engineWith();
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });

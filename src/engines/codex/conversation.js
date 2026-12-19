@@ -1607,7 +1607,7 @@ function createConversation(opts) {
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
     /* The documents go as files in the conversation's own folder (documents.js), named in the message's list of files
        after the files it names; the message is not sent when one cannot be written. A message with none goes on at
-       once, as before; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
+       once; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
     let docs = [];
     const kept = keptDocumentsOf(extra);
     if (kept.length) {

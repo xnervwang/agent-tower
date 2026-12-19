@@ -246,9 +246,9 @@ function cases({ cwd, now }) {
 
 /*
  * What Agent Tower's page has to show of each case (lib/cx-compare.js checksAt): each check names what it holds, `at`
- * the picture it is made at ('start' by default), `has` and `hasNot` words of the log as it reads, `count` the rows on
- * screen, `title` words the header must not show. The comparison's table, whose rows are named by what they show, says
- * which check covers which row.
+ * the picture it is made at ('start' by default), `has` and `hasNot` words of the log as it reads, `count` how many
+ * elements of each selector the log shows, `title` words the header must not show. The comparison's table, whose rows
+ * are named by what they show, says which check covers which row.
  */
 const USER = '#log .msg.user';
 const CARD = `${USER} .att-card`;

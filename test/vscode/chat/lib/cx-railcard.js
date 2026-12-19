@@ -336,11 +336,11 @@ async function run(t) {
     }
     if (where === 'tab' && asked === TAB_WIDTHS[0] && c.name === 'edit') {
       await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
-        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and at the foot of the page, over Work locally, in place of the hidden message box, the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
+        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and at the foot of the page, right above Work locally, the message box hidden while it waits, the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
     }
     if (where === 'side' && asked === SIDE_WIDTHS[1] && c.name === 'command') {
       await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
-        expect: 'The secondary side bar, narrow, with a Codex conversation: at the foot of the page, over Work locally, in place of the hidden message box, the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
+        expect: 'The secondary side bar, narrow, with a Codex conversation: at the foot of the page, right above Work locally, the message box hidden while it waits, the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
     }
     if (where === 'side short' && asked === SIDE_WIDTHS[1] && c.name === 'edit') {
       await shot('cx-railcard-3-edit-side-short', { features: ['codex rail clear of a request'], part: AUX,

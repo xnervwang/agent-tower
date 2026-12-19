@@ -379,7 +379,7 @@ async function run(t) {
       'a subagent\'s command request asks "Do you want Test runner to run this command?", as Codex words it, with no "#from subagent" tag after it', sub);
     await cx.pointerAway(c2);
     await shot('cx-cards-subagent', { features: ['codex-subagent-ask-words'], part: EDITOR,
-      expect: 'At the foot of the page, over Work locally, in place of the hidden message box, the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
+      expect: 'At the foot of the page, right above Work locally, the message box hidden while it waits, the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
 
     await post(cx.viewOf([...start,
       { type: 'toolCall', id: 'cc-edit-1', name: 'apply_patch', input: { patchText: `*** Begin Patch\n*** Add File: ${FILE}\n+Notes kept beside the project.\n*** End Patch`, path: FILE }, at: at(2) },

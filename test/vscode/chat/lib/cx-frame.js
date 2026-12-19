@@ -157,7 +157,7 @@ async function run(t) {
       'with the keyboard on the log, the request takes the focus on its first answer, Allow once', onOne);
     await CTR.pointerAway(chat);
     await shot('cx-frame-allow-focus', { features: ['codex-approval-focus', 'codex-box-placeholder'], part: EDITOR,
-      expect: `A Codex conversation with the message "four". At the foot of the page, over Work locally, in the place of the message box, the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The message box and its row of buttons are not shown while the request waits.` });
+      expect: `A Codex conversation with the message "four". At the foot of the page, right above Work locally, the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The message box and its row of buttons are not shown while the request waits.` });
     /* Enter on it allows it. With no request left waiting the page puts the focus back in the message box 100 ms on, and
        the next request, let come only once that is seen, takes it from the empty box on its Allow once, as each of
        Codex's takes it: Enter allows one request after another. */

@@ -107,7 +107,6 @@ async function installAsk(page, until, call) {
 /* Says on the run's log that the rest of `step` cannot run on this machine. */
 const noPythonNote = (step) => console.log(`  note  ${step}: this machine has no Python 3, so the work plan plugin goes into Codex without its hooks and none `
   + 'waits for trust; the rest of the step is not run here');
-/* How many hooks the card's words say wait for trust, or 0. */
 /* In the page: its width, and the lines the card's question and its words take, a line being each run of the text's
    boxes that start within 4px of each other from the top; Show the hooks, a button, is one box. */
 function readCardLines() {

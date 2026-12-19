@@ -109,7 +109,7 @@ async function run(t) {
       if (width === 262) {
         await cx.pointerAway(chat);
         await shot('cx-cardfold-01-262', { features: ['codex own rows'], part: EDITOR,
-          expect: 'A Codex conversation in a narrow tab at the left of the editor area. At the foot of the page, over Work locally, in place of the hidden message box, the open request "Allow this command?" in bold, with the fold arrow at the right end of that line; under it "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers "Allow once", "Deny" and "Deny and stop the turn".' });
+          expect: 'A Codex conversation in a narrow tab at the left of the editor area. At the foot of the page, right above Work locally, the message box hidden while it waits, the open request "Allow this command?" in bold, with the fold arrow at the right end of that line; under it "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers "Allow once", "Deny" and "Deny and stop the turn".' });
       }
       console.log(`    measured ${at}: ${JSON.stringify({ card: Math.round(got.card.height * 10) / 10, title: got.title.height, line: got.line, lines: got.lineCount, foldTop: Math.round((got.fold.top - got.title.top) * 10) / 10, foldRightGap: Math.round((got.title.right - got.fold.right) * 10) / 10 })}`);
     }
