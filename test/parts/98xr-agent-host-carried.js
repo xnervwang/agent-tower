@@ -8,7 +8,7 @@
  * (src/agent-host/carried.js), with the fake engine of test/fake-host-queue.js acting as Codex's (no suspend(), a queue
  * its program starts by itself), in this process:
  *
- *   - fateOf() reads what a conversation's record says became of a carried message: answered, cut off before it
+ *   - fateOf() reads from a conversation's record what happened to a carried message: answered, cut off before it
  *     answered, cut off after it began to answer, failed, followed by another message, in the queue, missing, or not
  *     known for a queue that could not be read; an earlier message of the same words is not taken for it;
  *   - a host whose queued message's turn does not start within turnDueMs hands over and carries the message; the next

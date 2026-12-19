@@ -51,7 +51,7 @@ test("in the menu they take their places as on a Claude Code page, and an OpenCo
   const by = (label) => all.find((c) => c.label === label);
   assert.equal(by('Bookmarks').section, 'Session');
   assert.equal(by('Mention file from this project').section, 'Context');
-  assert.ok(all.some((c) => c.name === 'effort' && c.page && c.section === 'Slash Commands'), "/effort among the slash commands: the Effort row with its levels is a Claude Code page's");
+  assert.ok(all.some((c) => c.name === 'effort' && c.page && c.section === 'Slash Commands'), "/effort among the slash commands: the Effort row with its levels belongs to Claude Code pages");
   assert.ok(!all.some((c) => c.name === 'help'), '/help shows once words are typed');
   assert.ok(C.slashItems(OPENCODE, OWN, 'help', how).some((c) => c.name === 'help' && c.page), 'and then it does');
   assert.ok(['compact', 'init', 'review'].every((n) => all.some((c) => c.name === n && !c.page)), "OpenCode's own are listed beside them");

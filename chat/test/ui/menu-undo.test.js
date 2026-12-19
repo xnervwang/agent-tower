@@ -8,9 +8,9 @@
  * media/edit-history.js). VS Code gives the undo and redo commands to the active custom editor's own history ahead of
  * the focused webview, and a chat tab's history holds nothing; so while one is in front the extension's own commands
  * undo and redo go first, pass the command to the pages shown, and run VS Code's own command too (default:undo,
- * default:redo). The page the focus is in, or comes to as the menu or the palette closes, carries the command out as VS
- * Code does in a webview with the focus; when the focus stays in the VS Code frame around the page, the page does
- * nothing. The chat tab stays a read-only custom editor, which VS Code never shows with unsaved changes.
+ * default:redo). The command is carried out by the page that has the focus, or gets it as the menu or the palette
+ * closes, as VS Code does in a webview with the focus; when the focus stays in the VS Code frame around the page, the
+ * page does nothing. The chat tab stays a read-only custom editor, which VS Code never shows with unsaved changes.
  * The window step menu-undo runs Undo and Redo from the Command Palette and the Edit menu on a Claude Code, a Codex and
  * an OpenCode page.
  */
@@ -332,7 +332,7 @@ test('every chat page loads edit-history.js before chat.js, which attaches it', 
   const at = names.indexOf('media/edit-history.js');
   assert.ok(at >= 0, 'listed');
   assert.ok(at < names.indexOf('media/chat.js'), 'before chat.js');
-  assert.ok(at < names.indexOf('media/kit.js'), 'out of the run from kit.js to chat.js, which other checks read as one');
+  assert.ok(at < names.indexOf('media/kit.js'), 'outside the files from kit.js to chat.js, which other checks read as one run');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(page, /if \(window\.EditHistory\) window\.EditHistory\.attach\(\{ win: window, doc: document \}\);/);
 });

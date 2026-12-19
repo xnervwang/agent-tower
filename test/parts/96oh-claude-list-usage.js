@@ -29,9 +29,9 @@
  *             spent after a warning sign, on the chat page and over the list alike
  *   waiting   opened over the list, the dialog shows at once the meter's 5-hour and weekly windows with Loading usage
  *             data… at its foot, as the panel's dialog draws its known windows while get_usage is awaited (account.js
- *             knownLimitsOf(), claude-extras.js waitingUsageView()), and its figures then fill it in place: the view
- *             command asked with `waiting`, the list's accountWaiting(), the view's two messages and the page's
- *             usageDialog()
+ *             knownLimitsOf(), claude-extras.js waitingUsageView()), and the figures then fill the dialog in place:
+ *             the view command asked with `waiting`, the list's accountWaiting(), the view's two messages and the
+ *             page's usageDialog()
  *   spacing   drawn over the list, the dialog's bars are 16px apart, as in the panel's dialog
  *   opening   on the chat page, while get_usage is awaited, the dialog shows the account the engine already knows and
  *             Loading usage data… after a turning ring, as Claude Code 2.1.352's chat panel draws its Account section
@@ -269,7 +269,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq(A.limitsOf({ five_hour: { utilization: 99.5, resets_at: iso(1) }, seven_day: { utilization: 100, resets_at: iso(9) } }, 'pro').map((l) => l.level), ['normal', 'full'],
       'dialog: with no warning share from the program, only a window at its limit is graded');
     eq(['pro', undefined, null, 'team', 'max'].map((p) => A.limitsOf({ seven_day_sonnet: { utilization: 3, resets_at: null } }, p).length), [0, 0, 1, 1, 1],
-      'dialog: the weekly Sonnet window is listed for a Max or Team plan and for an answer that names no plan, as the panel lists it');
+      'dialog: the weekly Sonnet window is listed for a Max or Team plan and for an answer that names no plan, as in the panel');
     const names = typeof A.meterBars === 'function' ? A.meterBars({ five_hour: { utilization: 0.1, resetsAt: sec(2) }, seven_day: { utilization: 0.1, resetsAt: sec(9) } }, NOW).map((b) => b.label) : [];
     eq([listed.slice(0, 2).map((l) => l.label), A.LIMIT_NAMES && A.LIMIT_NAMES.seven_day_overage_included], [names, 'Fable limit'], 'dialog: the dialog and the meter name the windows from one table');
     const acct = fs.readFileSync(path.join(root, 'src', 'engines', 'claude', 'account.js'), 'utf8');
