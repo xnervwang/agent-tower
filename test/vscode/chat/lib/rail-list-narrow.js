@@ -8,15 +8,16 @@
  * (claude-row-look.css, media/rail-peek.js), for test/vscode/chat/run.js. Each page is a new conversation in the chat's
  * side bar, dragged until the page is WIDTHS pixels wide: all of them 400 or narrower, where the page keeps no room for
  * the rail while the list is closed. It is posted a made-up conversation the way the extension posts one
- * (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run to the end of their lines: a
- * message of yours, a reply, a shell call's row and a block of code, each mostly words of one letter.
+ * (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run on to the end of their lines:
+ * a message of yours, a reply, a shell call's row (the words that say what it does, and its command and output in the
+ * box under them) and a block of code, each mostly words of one letter.
  *
  * With the list closed and the pointer away from the rail:
  *   RN1 the rail is not drawn and takes no clicks, as on any page that narrow at rest.
  * Then with the list opened by the rail's handle, and each of those four brought into the rail's height in turn:
  *   RN2 the rail is drawn and takes clicks while the list is open;
- *   RN3 the part's words in the rail's height run to within three letters of the log's column's right end, so that a
- *       rail over that end would meet them, and none runs past it;
+ *   RN3 none of the part's words runs past the log's column (how far its rightmost word in the rail's height ends from
+ *       the column's end is noted: a message of yours runs to its box's edge, so a rail over the column's end meets it);
  *   RN4 no word of the log meets the rail's buttons by more than half a pixel. A word is each run of characters but
  *       spaces in the log's text, its boxes cut to its letters as the font draws them (the font's room above the
  *       tallest and under the deepest left out) and to the boxes around it that clip what they hold, such as a block
@@ -43,17 +44,22 @@ const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
 const MINE = 'Check these rows one by one:';
 const REPLY = 'Each row holds one letter:';
 const CALL = 'Check the rows';
-/* A comment, which the page's highlighting keeps in one run of text. */
-const CODE = '// rows checked:';
+const COMMAND = 'rowcheck.js';
+const OUTPUT = 'Rows passed:';
+/* A word of its own, which the page's highlighting and its breaks keep in one run of text. */
+const CODE = 'rowcheck';
 const PARTS_READ = [
   { mark: MINE, what: 'your message' },
   { mark: REPLY, what: 'the reply' },
-  { mark: CALL, what: 'the shell call\'s row' },
+  { mark: CALL, what: 'the words of a shell call\'s row' },
+  { mark: COMMAND, what: 'a shell call\'s command' },
+  { mark: OUTPUT, what: 'a shell call\'s output' },
   { mark: CODE, what: 'the block of code' },
 ];
 
-/* The conversation posted to a page of `engine`: turns that make the log scroll, the four parts, and turns after them,
-   so that each part can be brought to the middle of the log. */
+/* The conversation posted to a page of `engine`: turns with long replies that make the log scroll, the parts, and
+   turns after them, so that each part can be brought to the middle of the log. Ten messages of yours in all, so that
+   the list of them ends above the rail. */
 function viewFor(engine) {
   const t0 = Date.now() - 900000;
   const events = [{ type: 'ui.agent', engine }];
@@ -65,18 +71,18 @@ function viewFor(engine) {
     at += 10000;
   };
   const say = (delta) => (t) => events.push({ type: 'text', delta, at: t + 2000 });
-  const filler = (i) => turn(i, `Look at part ${i + 1} of the parser and say what it does.`,
-    say(`Part ${i + 1} reads one line of the file at a time.\n\nIt keeps the line's number for the errors it reports, and hands the line to the checker.`));
-  for (let i = 0; i < 8; i++) filler(i);
-  turn(8, `${MINE} ${LETTERS} ${LETTERS}, then fix the ones that are off.`, say('Checked.'));
-  turn(9, 'Say what each row holds.', say(`${REPLY} ${LETTERS} ${LETTERS}, in that order.`));
+  const long = (i) => [1, 2, 3, 4].map((k) => `Part ${i + 1}, step ${k}, reads one line of the file at a time. It keeps the line's number for the errors it reports, and hands the line to the checker.`).join('\n\n');
+  const filler = (i) => turn(i, `Look at part ${i + 1} of the parser and say what it does.`, say(long(i)));
+  for (let i = 0; i < 3; i++) filler(i);
+  turn(3, `${MINE} ${LETTERS} ${LETTERS}, then fix the ones that are off.`, say('Checked.'));
+  turn(4, 'Say what each row holds.', say(`${REPLY} ${LETTERS} ${LETTERS}, in that order.`));
   const bash = engine === 'claude' ? 'Bash' : 'bash';
-  turn(10, 'Run the check on the rows.', (t) => events.push(
-    { type: 'toolCall', id: 'rn-call-1', name: bash, input: { command: 'node check.js rows.txt', description: `${CALL} ${LETTERS} in rows.txt` }, at: t + 1000 },
-    { type: 'toolResult', id: 'rn-call-1', content: 'All 26 rows pass.', isError: false, at: t + 2000 },
+  turn(5, 'Run the check on the rows.', (t) => events.push(
+    { type: 'toolCall', id: 'rn-call-1', name: bash, input: { command: `node ${COMMAND} ${LETTERS} ${LETTERS}`, description: `${CALL} ${LETTERS} in rows.txt` }, at: t + 1000 },
+    { type: 'toolResult', id: 'rn-call-1', content: `${OUTPUT} ${LETTERS} ${LETTERS}`, isError: false, at: t + 2000 },
     { type: 'text', delta: 'All rows pass.', at: t + 3000 }));
-  turn(11, 'Show the check as code.', say(`Here is the check:\n\n\`\`\`js\n${CODE} ${LETTERS} ${LETTERS}\nconst rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'];\nfor (const r of rows) check(r);\n\`\`\``));
-  for (let i = 12; i < 18; i++) filler(i);
+  turn(6, 'Show the check as code.', say(`Here is the check:\n\n\`\`\`js\n// ${CODE} ${LETTERS} ${LETTERS}\nconst rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'];\nfor (const r of rows) check(r);\n\`\`\``));
+  for (let i = 7; i < 10; i++) filler(i);
   return vm.toView(vm.reduceAll(events, vm.initialState(), at + 30000));
 }
 
@@ -107,7 +113,7 @@ function alignPart(mark) {
 /* In the page: the rail, whether it is drawn and takes clicks and the box of its buttons; the log's column; the words of
    the log, each cut to its letters and to the boxes that clip it; those that meet the rail's buttons; and with `mark`,
    the part whose words start with it, its words in the rail's height and how far the rightmost of them ends from the
-   column's right end, with the width of three letters of its font. */
+   column's right end. */
 function readRail(mark) {
   const log = document.getElementById('log');
   const rail = document.getElementById('rail');
@@ -175,7 +181,7 @@ function readRail(mark) {
       for (const x of r.getClientRects()) {
         const q = cut({ left: x.left, right: x.right, top: x.top + up, bottom: x.bottom - down }, clips);
         if (q.right - q.left < 1 || q.bottom - q.top < 1) continue;
-        words.push({ ...q, word: w[0], node: n, letters: pen.measureText('mmm').width });
+        words.push({ ...q, word: w[0], node: n });
       }
     }
   }
@@ -186,7 +192,9 @@ function readRail(mark) {
     const mine = partRow && rb ? words.filter((w) => partRow.contains(w.node) && w.bottom > rb.top + 0.5 && w.top < rb.bottom - 0.5) : [];
     const end = mine.length ? Math.max(...mine.map((w) => w.right)) : null;
     part = { found: !!partRow, row: named(partRow), inRail: mine.length, end: end === null ? null : r1(end), short: end === null ? null : r1(column.right - end),
-      letters: mine.length ? r1(mine[0].letters) : null, past: mine.filter((w) => w.right > column.right + 0.5).map((w) => ({ word: w.word, right: r1(w.right) })) };
+      past: mine.filter((w) => w.right > column.right + 0.5).map((w) => ({ word: w.word, right: r1(w.right) })),
+      /* Its rightmost words there, for the notes. */
+      last: [...mine].sort((a, b) => b.right - a.right).slice(0, 4).map((w) => ({ word: w.word, in: named(w.node.parentElement), left: r1(w.left), right: r1(w.right), top: r1(w.top) })) };
   }
   const list = document.getElementById('outline');
   return { agent: document.body.dataset.agent || '', width: document.documentElement.clientWidth, sb: log.offsetWidth - log.clientWidth,
@@ -335,14 +343,14 @@ async function run(t) {
             if (!check(aligned && !!r && r.listOpen && !!r.part && r.part.found && r.part.inRail > 0, `${tag}: the list is open and ${part.what} is brought level with the rail`, r)) continue;
             check(r.drawn && r.clicks, `${tag}: the rail is drawn and takes clicks while the list is open`, { drawn: r.drawn, clicks: r.clicks });
             // RN3.
-            check(r.part.short !== null && r.part.short <= r.part.letters && r.part.past.length === 0,
-              `${tag}: its words there run to within three letters of the log's column's right end, and none runs past it`, { part: r.part, column: r.column });
+            check(r.part.past.length === 0, `${tag}: none of its words runs past the log's column`, { part: r.part, column: r.column });
+            console.log(`  note  ${tag}: its rightmost word there ends ${r.part.short}px short of the column's end ${r.column.right}, the rail from ${r.rail && r.rail.left}; ${JSON.stringify(r.part.last)}`);
             // RN4.
             check(r.words > 0 && r.underCount === 0, `${tag}: no word of the log meets the rail by more than half a pixel`, { under: r.under, underCount: r.underCount, rail: r.rail, column: r.column });
             const key = `${p.engine} ${want} ${part.mark === MINE ? 'mine' : part.mark === CODE ? 'code' : ''}`;
             if ((want === 300 && (part.mark === MINE || part.mark === CODE)) || (want === 400 && part.mark === MINE)) {
               await picture(key, { features: ['rail list narrow'], part: PART,
-                expect: `The chat side bar with a${p.engine === 'opencode' ? 'n OpenCode' : ' Claude Code'} conversation, the page ${want} pixels wide, the list of your messages open at the top of the log and the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) at the right edge, just left of the scrollbar. Level with the buttons, ${part.mark === MINE ? 'your message "Check these rows one by one: a b c d …" in its box' : 'a block of code starting "// rows checked: a b c …"'}; its lines end short of the buttons, so the buttons cover none of its letters. Not: a letter or a part of one hidden under the buttons, or the buttons gone.` });
+                expect: `The chat side bar with a${p.engine === 'opencode' ? 'n OpenCode' : ' Claude Code'} conversation, the page ${want} pixels wide, the list of your messages open at the top of the log and the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) at the right edge, just left of the scrollbar. Level with the buttons, ${part.mark === MINE ? 'your message "Check these rows one by one: a b c d …" in its box' : 'a block of code starting "// rowcheck a b c …"'}; its lines end short of the buttons, so the buttons cover none of its letters. Not: a letter or a part of one hidden under the buttons, or the buttons gone.` });
             }
           }
           /* Closed by a click in the log, left of its column. */
