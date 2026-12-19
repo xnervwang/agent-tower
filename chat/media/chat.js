@@ -7506,7 +7506,7 @@
     if (AGENT === 'Codex') {
       if (entry.body.firstChild !== entry.wake) entry.body.prepend(entry.wake);
     } else if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
-    entry.wake.title = tip;
+    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
   }
   /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole

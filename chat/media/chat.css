@@ -8911,6 +8911,22 @@ details.reasoning.aside > summary .label {
   font-size: var(--small);
   color: var(--vscode-descriptionForeground);
 }
+/* Its box on a Claude Code page (chat.js paintWakeup), as the Claude Code panel's new look draws a prompt nobody typed:
+   the page's own colour inside a hairline of the text colour at 19% all round, with no bar, the words 12px in; in a
+   high contrast theme the theme's border colour all round. Under #log, so that claude-own-message.css, which comes
+   later and draws your message's box, does not undo it. */
+body[data-agent="Claude Code"] #log .msg.user.fired {
+  --own-bg: var(--page-bg);
+}
+body:not(.vscode-high-contrast)[data-agent="Claude Code"] #log .msg.user.fired .user-box {
+  border: 1px solid color-mix(in srgb, var(--at-fg) 19%, transparent);
+  padding-left: 11px;
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-box {
+  border-width: 1px;
+  border-left-color: var(--vscode-contrastBorder, var(--own));
+  padding-left: 11px;
+}
 /* The badge on a message a scheduled wake-up sent. */
 .wake-badge {
   display: inline-block;

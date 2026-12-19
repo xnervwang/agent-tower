@@ -304,18 +304,3 @@ body[data-agent] .msg.user .fold-more:focus-visible,
 body[data-agent] .msg.user .fold-less:focus-visible {
   outline-offset: -2px;
 }
-/* A scheduled prompt's box on a Claude Code page (chat.js paintWakeup), as the Claude Code panel's new look draws a
-   prompt nobody typed: the page's own colour inside a hairline of the text colour at 19% all round, with no bar, the
-   words 12px in; in a high contrast theme the theme's border colour all round. */
-body[data-agent="Claude Code"] #log .msg.user.fired {
-  --own-bg: var(--page-bg);
-}
-body:not(.vscode-high-contrast)[data-agent="Claude Code"] #log .msg.user.fired .user-box {
-  border: 1px solid color-mix(in srgb, var(--at-fg) 19%, transparent);
-  padding-left: 11px;
-}
-body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-box {
-  border-width: 1px;
-  border-left-color: var(--vscode-contrastBorder, var(--own));
-  padding-left: 11px;
-}

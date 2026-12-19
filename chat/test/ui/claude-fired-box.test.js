@@ -23,7 +23,7 @@ const { fakeEl, fakeDocument } = require('./codex-fake-page');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
-const OWN_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-own-message.css'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
 const WOKE = { kind: 'user', wakeup: true, fired: 'Scheduled task started', text: 'Post the count of passing tests.' };
 
@@ -53,9 +53,9 @@ test('a row whose line went, as a prompt\'s does once its words come, has no lin
 
 test('its box is the panel\'s box of a prompt nobody typed: the page\'s colour inside a hairline all round, no bar', () => {
   const rule = (sel) => {
-    const at = OWN_CSS.indexOf(`${sel} {`);
+    const at = CSS.indexOf(`${sel} {`);
     assert.ok(at >= 0, `no rule for ${sel}`);
-    return OWN_CSS.slice(at, OWN_CSS.indexOf('}', at));
+    return CSS.slice(at, CSS.indexOf('}', at));
   };
   assert.match(rule('body[data-agent="Claude Code"] #log .msg.user.fired'), /--own-bg: var\(--page-bg\);/);
   const box = rule('body:not(.vscode-high-contrast)[data-agent="Claude Code"] #log .msg.user.fired .user-box');
