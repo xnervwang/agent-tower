@@ -336,6 +336,7 @@ test('every chat page loads edit-history.js before chat.js, which attaches it', 
   const at = names.indexOf('media/edit-history.js');
   assert.ok(at >= 0, 'listed');
   assert.ok(at < names.indexOf('media/chat.js'), 'before chat.js');
+  assert.ok(at < names.indexOf('media/kit.js'), 'out of the run from kit.js to chat.js, which other checks read as one');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(page, /if \(window\.EditHistory\) window\.EditHistory\.attach\(\{ win: window, doc: document \}\);/);
 });

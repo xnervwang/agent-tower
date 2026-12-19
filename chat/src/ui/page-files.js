@@ -696,6 +696,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-command-note.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
+  /* Undo and Redo from VS Code's Edit menu and the Command Palette, which chat.js attaches as window.EditHistory; it uses
+     no other page script, so it stays out of the run from kit.js to chat.js. */
+  ['media', 'edit-history.js'],
   ['highlight', 'highlight.min.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
@@ -704,8 +707,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
-  /* Undo and Redo from VS Code's Edit menu and the Command Palette, which chat.js attaches as window.EditHistory. */
-  ['media', 'edit-history.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
   ['media', 'chat.js'],
