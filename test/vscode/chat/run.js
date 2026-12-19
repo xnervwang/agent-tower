@@ -5926,7 +5926,7 @@ async function main() {
     if (!real && step('cx-elsewhere-window')) await require('./lib/cx-elsewhere-window').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, openWindow: w.openWindow, folder: p.folder, root });
     /* A conversation of another project, opened from this window, opens in the window of its project, or asks where with
        no such window; with the conversation host off and on (lib/window-route.js). */
-    const routeArgs = { page, call, check, shot, until, sleep, openWindow: w.openWindow, reload: w.reload, browser: w.browser, folder: p.folder, root, exe, user: p.user };
+    const routeArgs = { page, call, check, shot, until, sleep, openWindow: w.openWindow, reload: w.reload, browser: w.browser, folder: p.folder, root, exe, user: p.user, control: p.control };
     if (!real && step('window-route')) await require('./lib/window-route').run({ ...routeArgs, host: false });
     if (!real && step('window-route-host')) await require('./lib/window-route').run({ ...routeArgs, host: true });
     /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
