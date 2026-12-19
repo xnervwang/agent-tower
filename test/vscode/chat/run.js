@@ -3928,6 +3928,10 @@ async function main() {
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
     /* A release's host with work going when the package under test is installed over it (lib/host-mix.js). */
     if (!real && step('host-mix')) await require('./lib/host-mix').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
+    /* An older release's host with work going when the package under test is installed over it, the window reloaded
+       only: no turn is cut off, and the host hands over to the new build (lib/host-handover.js). */
+    if (!real && step('host-handover')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
+    if (!real && step('host-handover-mix')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT }, { mix: true });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
@@ -5540,6 +5544,9 @@ async function main() {
        subagent failed, Declined alone on the declined call's row, while the conversation runs and once its tab is
        opened again from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
     if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A reply its program records in the transcript after the turn ended is the conversation's own, not another
+       process's turn: the program goes on (lib/claude-late-record.js). */
+    if (!real && step('claude-late-record')) await require('./lib/claude-late-record').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* How a Claude Code page ends the row of a call the user's answer did not end and what its box says, as the panel
        words them by what the program says of the call (Stopped, Killed · exit 137, Tests failed, No matches found, Not
        run, Blocked with the refuser's sentence), while the conversation runs and once its tab is opened again from the
