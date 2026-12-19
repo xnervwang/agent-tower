@@ -536,6 +536,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
   ['media', 'claude-export.js'],
+  /* An OpenCode page's Export session, after claude-signs.js, whose marks its dialog draws (window.SessionExport). */
+  ['media', 'session-export.js'],
   ['media', 'claude-review-offer.js'],
   ['media', 'signin-page.js'],
   ['media', 'claude-signin.js'],

@@ -34,10 +34,11 @@ const FIT = fs.readFileSync(path.join(ROOT, 'media', 'composer-fit.js'), 'utf8')
 /* ---- the scrollbar ---- */
 
 test("on a Codex page the log's scrollbar track stops above the bottom bar", () => {
-  assert.equal(CH.trackFootRule(142), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 142px; }');
-  assert.equal(CH.trackFootRule(141.6), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
-  assert.equal(CH.trackFootRule(-3), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 0px; }');
-  assert.equal(CH.trackFootRule(undefined), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(142), 'body[data-agent="Codex"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }');
+  assert.equal(CH.trackFootRule(141.6), 'body[data-agent="Codex"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
+  assert.equal(CH.trackFootRule(-3), 'body[data-agent="Codex"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(undefined), 'body[data-agent="Codex"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(5000), 'body[data-agent="Codex"] #log[data-cx-foot="2000"]::-webkit-scrollbar-track { margin-bottom: 2000px; }', 'at most 2000px');
   /* chat.css, shared by every page, lets the log run behind the bar and styles its scrollbar, which the track's margin
      needs. */
   assert.match(SHARED_CSS, /#log \{\n\s*flex: 1 1 auto;[\s\S]*?padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
@@ -45,7 +46,7 @@ test("on a Codex page the log's scrollbar track stops above the bottom bar", () 
   assert.match(SHARED_CSS, /#log::-webkit-scrollbar \{\n\s*width: 10px;/);
 });
 
-test('chat.js passes the bar\'s height to a Codex page each time it lays the bar out, and the page writes it into one adopted style sheet', () => {
+test('chat.js passes the bar\'s height to a Codex page each time it lays the bar out, and the page names its rule in one adopted style sheet written once', () => {
   assert.match(PAGE, /if \(log\.style\.paddingBottom !== h\) \{ log\.style\.paddingBottom = h; log\.style\.scrollPaddingBottom = h; \}\n\s*\/\*[^*]*\*\/\n\s*if \(CH\) CH\.trackFoot\(bottom\.offsetHeight\);/,
     'in floatH, beside the log\'s padding under its last row');
   assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
@@ -58,17 +59,21 @@ test('chat.js passes the bar\'s height to a Codex page each time it lays the bar
   assert.ok(i > 0 && j > i, 'trackFoot between its two markers in codex-chrome.js');
   try {
     global.CSSStyleSheet = Sheet;
-    global.document = { adoptedStyleSheets: [] };
+    const log = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; this.writes = (this.writes || 0) + 1; } };
+    global.document = { adoptedStyleSheets: [], getElementById: (id) => (id === 'log' ? log : null) };
     // eslint-disable-next-line no-new-func
-    const trackFoot = new Function('trackFootRule', `${OWN.slice(i, j)}\nreturn trackFoot;`)(CH.trackFootRule);
+    const trackFoot = new Function('trackFootRule', 'trackFootRules', 'trackPx', `${OWN.slice(i, j)}\nreturn trackFoot;`)(CH.trackFootRule, CH.trackFootRules, CH.trackPx);
     trackFoot(130);
     assert.equal(document.adoptedStyleSheets.length, 1);
-    assert.equal(sheets[0].text, CH.trackFootRule(130));
+    assert.equal(sheets[0].sets, 1, 'the sheet is written once');
+    assert.ok(sheets[0].text.includes(CH.trackFootRule(130)) && sheets[0].text.includes(CH.trackFootRule(176)) && sheets[0].text.includes(CH.trackFootRule(0)), 'with the rule for each height');
+    assert.equal(log.attrs['data-cx-foot'], '130');
     trackFoot(130);
-    assert.equal(sheets[0].sets, 1, 'the same height writes nothing');
+    assert.equal(log.writes, 1, 'the same height writes nothing');
     trackFoot(176);
     assert.equal(document.adoptedStyleSheets.length, 1, 'still one sheet');
-    assert.equal(sheets[0].text, CH.trackFootRule(176));
+    assert.equal(sheets[0].sets, 1, 'not written again');
+    assert.equal(log.attrs['data-cx-foot'], '176');
   } finally { Object.assign(global, saved); }
 });
 

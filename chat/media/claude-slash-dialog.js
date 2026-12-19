@@ -134,6 +134,9 @@
    * takes the one picked; `before()` runs as it opens (to close the page's other boxes), `after()` once it closed.
    */
   function create({ el, icon, post, commands, pick, before = () => {}, after = () => {} }) {
+    /* `n` marked as working: Loading skills… while the skills are on their way, which a Claude Code page writes after a
+       turning ring (media/claude-look.css), as the panel's new look writes it. */
+    const working = (n) => { n.setAttribute('data-working', ''); return n; };
     let seq = SEQ_FROM;
     let d = null;
     /* The state changes asked for and not answered yet, by their seq. */
@@ -243,7 +246,7 @@
           out.push(list);
         }
       }
-      if (d.loading) out.push(el('p', 'cl-help', LOADING));
+      if (d.loading) out.push(working(el('p', 'cl-help', LOADING)));
       const top = d.content.scrollTop;
       d.content.replaceChildren(...out);
       d.content.scrollTop = top;

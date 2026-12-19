@@ -1132,6 +1132,10 @@ function start(context, log, gate, channel, core) {
     };
     /* /instructions: the folder the conversation works in, else the window's first. */
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
+    /* An OpenCode conversation's /export and its command menu's Export session open the page's dialog, as a Claude Code
+       page's do; the page writes the text from its rows (src/host/session-export.js). */
+    const ocExport = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
+      post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), note: (text) => chat.post({ type: 'note', text }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1246,7 +1250,8 @@ function start(context, log, gate, channel, core) {
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the last response to clipboard (/copy 2 for the one before)', icon: 'copy', args: true, over: true },
-          { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
+          { name: 'export', description: engine === 'opencode' ? 'Copy the session as Markdown or save it to a file'
+            : 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
         return list;
       },
       runPageCommand: (name, text) => {
@@ -1284,6 +1289,7 @@ function start(context, log, gate, channel, core) {
           const said = () => ((conv.engine || 'opencode') === 'claude' ? chat.dispatch(copiedLine(pick.notice)) : say(pick.notice));
           return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { said(); return true; });
         }
+        if (name === 'export' && ocExport) return ocExport.open(text);
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
       },
@@ -1343,6 +1349,7 @@ function start(context, log, gate, channel, core) {
       codexComposer: cxComposer || undefined,
       claudeExtras: clExtras || undefined,
       recentPicks: ocRecent || undefined,
+      sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
@@ -2027,23 +2034,22 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
   }
 
-  /* The information box's rows (src/host/info-rows.js): its six, and for OpenCode the version running. */
+  /* The information box's rows (src/host/info-rows.js): its five, and for OpenCode the version running. */
   async function infoRows(id) {
     const e = manager.get(id);
     const engine = backend.engineOf(id) || 'opencode';
     const cwd = e ? e.cwd : '';
-    const mode = tokenMode.labelOf(tokenMode.modeNow(vscode)) || '';
     if (engine !== 'opencode') {
       /* What the engine knows of the program running it (its process, where it keeps the conversation), when it says. */
       let own = [];
       try { const c = e && e.conversation; own = c && typeof c.info === 'function' ? await c.info() : []; } catch (err) { own = [{ label: 'Details', value: `unknown: ${(err && err.message) || err}` }]; }
-      return infoBoxRows.engineRows({ id, cwd, own, mode });
+      return infoBoxRows.engineRows({ id, cwd, own });
     }
     const info = backend.info();
     let db = '';
     try { db = (await backend.dataPaths()).db || 'not named by OpenCode'; } catch (err) { db = `unknown: ${(err && err.message) || err}`; }
     const version = info && info.version ? info.version.text || `${info.version.major}.${info.version.minor}.${info.version.patch}` : '';
-    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db, mode });
+    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db });
   }
 
   /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is

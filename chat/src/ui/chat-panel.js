@@ -1030,6 +1030,8 @@ class ChatPanel {
     /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
        picked on the page once it is set, and given the page's 'recentModels'. */
     this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
+    /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
+    this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -3788,6 +3790,7 @@ ${files.scripts}
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);
         if (this.recentPicks) this.recentPicks.onMessage(msg);
+        if (this.sessionExport) this.sessionExport.onMessage(msg);
         break;
     }
   }
