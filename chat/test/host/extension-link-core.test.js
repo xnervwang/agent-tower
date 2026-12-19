@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend and Agent Tower's core: a click on a link to an OpenCode
- * conversation this window has no page of goes to the core's agentTower.openConversation, which opens it in the window
- * of its project (src/views.js openAnywhere), rather than opening it here; one this window has a page of comes to the
+ * conversation that has no page in this window goes to the core's agentTower.openConversation, which opens it in the
+ * window of its project (src/views.js openAnywhere), rather than opening it here; one that has a page here comes to the
  * front here.
  */
 const test = require('node:test');

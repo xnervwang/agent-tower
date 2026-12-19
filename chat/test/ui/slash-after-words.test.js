@@ -160,7 +160,7 @@ function pickAfterWords(agent, { box, item, tab = false, caps = {}, exportRow = 
     const acceptReview = () => {}, startMention = () => {}, openReviewMenu = () => {};
     const setGoalMode = (on) => { env.goal = on; };
     const effortShown = () => '', takeEffort = () => {};
-    /* The page's putBox, which puts the words in through the browser's editing, as setting them. */
+    /* A stand-in for the page's putBox that sets the words and the caret directly. */
     const putBox = (next, caret) => { input.value = next; input.setSelectionRange(typeof caret === 'number' ? caret : next.length, typeof caret === 'number' ? caret : next.length); return false; };
     ${fnSrc('sendPicked')}
     let pickByTab = false;
