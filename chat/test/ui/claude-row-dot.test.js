@@ -20,6 +20,7 @@ const { STYLES } = require('../../src/ui/page-files');
 const vm = require('../../src/ui/view-model');
 const M = require('../../../src/engines/claude/mapper');
 const P = require('../../media/chat.js');
+const CEW = require('../../media/claude-end-words.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -75,45 +76,49 @@ test('the ring is on the rows whose words are a pill, by the same conditions', (
 });
 
 /* The rows of a turn as its page holds them, each call's result as the program gives it, read by the Claude engine
-   (mapper.resultOutcome): a declined command, a plan kept, a plan approved, a command stopped while it ran, one the
-   program says was interrupted, one that failed, one that went through, and one the turn left running. */
+   (mapper.resultOutcome): a declined command, a plan kept, a plan approved, a command stopped while it ran (both with
+   the program's kind for a refusal), one whose result is only the program's line for a stop with nothing said of why,
+   one that failed, one that went through, one refused that may have run (the engine's `cut`, mapper.ranOutcome), and
+   one the turn left running. */
 function rows() {
   const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
+  const REFUSED = { non_execution_kind: 'user-rejected' };
   const calls = [
-    ['c1', 'Bash', DECLINED, true],
+    ['c1', 'Bash', DECLINED, true, REFUSED],
     ['c2', 'ExitPlanMode', 'User chose to stay in plan mode. Keep planning.', true],
     ['c3', 'ExitPlanMode', 'User has approved your plan. You can now start coding.', false],
-    ['c4', 'Bash', `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`, true],
+    ['c4', 'Bash', `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`, true, REFUSED],
     ['c5', 'Bash', '[Request interrupted by user for tool use]', true],
     ['c6', 'Bash', 'Exit code 1\nno such file', true],
     ['c7', 'Bash', 'hello', false],
   ];
   const events = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'go', at: 1 }];
   let at = 2;
-  for (const [id, name, content, isError] of calls) {
+  for (const [id, name, content, isError, entry] of calls) {
     events.push({ type: 'toolCall', id, name, input: {}, at: at++ });
-    events.push({ type: 'toolResult', id, content, isError, ...(M.resultOutcome(content, { isError, tool: name }) || {}), at: at++ });
+    events.push({ type: 'toolResult', id, content, isError, ...(M.resultOutcome(content, { isError, tool: name, entry }) || {}), at: at++ });
   }
+  events.push({ type: 'toolCall', id: 'c9', name: 'Bash', input: {}, at: at++ });
+  events.push({ type: 'toolResult', id: 'c9', content: `${DECLINED} STOP what you are doing and wait for the user to tell you how to proceed.`, isError: true, outcome: 'interrupted', cut: true, at: at++ });
   events.push({ type: 'toolCall', id: 'c8', name: 'Bash', input: { command: 'sleep 90' }, at: at++ });
   events.push({ type: 'turnEnd', turnId: 't1', reason: 'aborted', at: at++ });
   return vm.reduceAll(events, vm.initialState(), at).items.filter((it) => it.kind === 'tool');
 }
 
-test('a declined, kept, stopped or interrupted call and one the turn left get the ring; a failed, a done and an approved one do not', () => {
-  /* The classes the row draws its dot by (chat.js): its state, and declined on its words once it has an outcome. */
-  const ring = (it) => {
-    const out = P.outcomeOf('Claude Code', it);
-    const declined = !!out && !!out.label;
-    return (it.state !== 'done' && declined) || it.state === 'aborted';
-  };
-  assert.deepEqual(rows().map((it) => [it.toolId, it.state, (P.outcomeOf('Claude Code', it) || {}).label || null, ring(it)]), [
+test('a declined, kept, stopped or interrupted call and one the turn left get the ring; a failed, a done and an approved one do not, nor one whose result is only the line for a stop', () => {
+  /* The classes the row draws its dot by (chat.js): its state, and declined on its words once it has an outcome, which
+     draw the ring where they are not empty (claude-end-words.js declinedWord). */
+  const words = (it) => { const out = P.outcomeOf('Claude Code', it); return out ? CEW.declinedWord(it, out.label) : null; };
+  const ring = (it) => (it.state !== 'done' && !!words(it)) || it.state === 'aborted';
+  assert.deepEqual(rows().map((it) => [it.toolId, it.state, words(it), ring(it)]), [
     ['c1', 'error', 'Declined', true],
     ['c2', 'error', 'Stayed in plan mode', true],
     ['c3', 'done', 'Approved', false],
     ['c4', 'error', 'Stopped', true],
-    ['c5', 'error', 'Interrupted', true],
+    ['c5', 'error', '', false],
     ['c6', 'error', null, false],
     ['c7', 'done', null, false],
+    ['c9', 'error', 'Interrupted', true],
     ['c8', 'aborted', null, true],
   ]);
   assert.ok(PAGE.includes("entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}"), "a call's row has its state as a class");

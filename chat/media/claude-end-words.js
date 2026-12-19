@@ -8,11 +8,13 @@
  * program says of the call, where media/chat.js would otherwise write others:
  *
  * - A call declined where the program did not say why it did not run (`unrecorded`: src/engines/claude/mapper.js
- *   resultOutcome, as in a transcript an older program wrote): the panel reads its result as an error it has no word
- *   for (declinedWord). An Edit's, a Write's and a NotebookEdit's row says Not applied, in the pill of a declined call,
- *   before the arrow that folds its change; an MCP call's says Failed, as one that failed; a question's and a plan's
- *   rows keep their own words; any other call's row says nothing, its dot that of a call that failed. A call the
- *   program says was declined says Declined, as the panel's does.
+ *   resultOutcome, as in a transcript an older program wrote), or whose result is, with nothing said of why, another of
+ *   the program's sentences for a call that did not end on its own (its stop line among them): the panel reads its
+ *   result as an error it has no word for (declinedWord). An Edit's, a Write's and a NotebookEdit's row says Not
+ *   applied, or Stopped where the result is the stop line or the program's correction that the change was stopped while
+ *   it ran (STOP_LEADS), in the pill of a declined call, before the arrow that folds its change; an MCP call's says
+ *   Failed, as one that failed; a question's and a plan's rows keep their own words; any other call's row says nothing,
+ *   its dot that of a call that failed. A call the program says was declined says Declined, as the panel's does.
  * - A call that ended in an error the user's answer did not end says the word the engine gives (heldWord, the
  *   engine's `endWord`: mapper.js rowEndOf): Blocked, drawn as a call auto mode refused; Not run, Withheld, or Stopped
  *   for one cancelled with a call made beside it, in the pill of a declined call.
@@ -70,13 +72,18 @@
   const TO_GREP = /\|\s*(?=(?:[ef]?grep|rg)\s)/;
   const TURNED = /[\s"']-[A-Za-z\d]*[vL]|--inv|--files-without/;
 
+  /* How the program's sentence begins for a change the user's stop ended while it ran or before it ran, which a change's
+     row says Stopped for. */
+  const STOP_LEADS = Object.freeze(['[Request interrupted by user for tool use]',
+    'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written.']);
+
   /* What the row of call `item` says at its end for how the user's answer ended it, `label` the page's word for that
      (chat.js outcomeOf): Declined only where the program said why the call did not run. */
   function declinedWord(item, label) {
     const it = item && typeof item === 'object' ? item : {};
     if (label !== DECLINED || it.unrecorded !== true) return label;
     const name = String(it.name || '');
-    if (CHANGE_TOOLS.has(name)) return NOT_APPLIED;
+    if (CHANGE_TOOLS.has(name)) return STOP_LEADS.some((l) => String(it.result || '').startsWith(l)) ? STOPPED : NOT_APPLIED;
     if (name.startsWith('mcp__')) return FAILED;
     return OWN_ROWS.has(name) ? label : '';
   }

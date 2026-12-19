@@ -1784,12 +1784,12 @@
   }
   /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
      `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. The row
-     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped, one stopped while its request
-     waited (`beforeRun`) Interrupted. */
+     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped; one that may have run when it
+     was stopped or refused (Claude Code's `cut`), or was stopped while its request waited (`beforeRun`), Interrupted. */
   const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
   function outcomeOf(agent, item) {
     const it = item && typeof item === 'object' ? item : {};
-    if (it.outcome === 'interrupted' && it.beforeRun === true) return { label: 'Interrupted', reason: '' };
+    if (it.outcome === 'interrupted' && (it.cut === true || it.beforeRun === true)) return { label: 'Interrupted', reason: '' };
     if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
     return declineOf(agent, it.state, it.result || '');
   }

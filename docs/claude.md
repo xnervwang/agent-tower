@@ -191,6 +191,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
 | **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
 | **Blocked** or **Not run** on a call's row, with `Deny rule:`, `Hook:`, `Don’t ask mode:`, `Safety check:` or `Claude Code:` in its box | A rule in your settings, a hook, Don't ask mode, the delete safety check or Claude Code itself refused the call without asking. Click the line with an arrow to see Claude Code's own words |
+| **Interrupted** or **Stopped** on a refused call's row | **Interrupted**: Claude Code recorded no answer of yours on this page and does not say whether the call ran, as in a conversation an older Claude Code saved. **Stopped**: the call was cancelled with another call of the same reply |
 
 ## Permission requests and questions
 

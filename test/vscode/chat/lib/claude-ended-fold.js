@@ -8,8 +8,9 @@
  * the stand-in claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-ended-fold.js), as the Claude Code
  * panel's new look draws that row (chat/media/claude-ended-fold.js, claude-ended-fold.css), in Dark 2026, Light 2026 and
  * the two high contrast themes:
- *   a declined Edit, an interrupted Write, an Edit left running when the turn ended
- *              the pill (Declined, Interrupted, Stopped) and after it the new look's caret, one button named
+ *   a declined Edit, a Write whose result is only the program's line for a stop, an Edit left running when the turn
+ *   ended
+ *              the pill (Declined, Stopped, Stopped) and after it the new look's caret, one button named
  *              "Declined, diff" (and so on), expanded, in the tab order; the caret the panel's small icon (12px at the
  *              chat's 13px), 3px after the pill, its right edge 2px past the words' column, on the pill's middle, in the
  *              row's quiet ink, pointing down; the row's own arrow not drawn, nor one before the pill under the pointer
@@ -98,7 +99,7 @@ async function run(t) {
   try {
     await c.send('[turn:claude-ended-fold]');
     const ended = await c.ended(END);
-    check(!!ended, 'the turn of a declined edit, an interrupted write, an edit that went through, a declined command and an edit left running ends', ended && ended.log.slice(-400));
+    check(!!ended, 'the turn of a declined edit, a write stopped by the user, an edit that went through, a declined command and an edit left running ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their words');
     const near = (a, b) => SP.near(a, b, PX, NEAR);
     const away = async () => {
@@ -118,7 +119,7 @@ async function run(t) {
       const row = (summary) => got.rows.find((r) => r.summary === summary) || null;
       const icon = Math.min(24, Math.max(10, Math.floor((got.chat - 1) / 2) * 2));
 
-      for (const [e, words] of [[DECLINED, 'Declined'], [CUT, 'Interrupted'], [LEFT, 'Stopped']]) {
+      for (const [e, words] of [[DECLINED, 'Declined'], [CUT, 'Stopped'], [LEFT, 'Stopped']]) {
         const r = row(name(e));
         const what = `${themeName}: the ${r && r.tool} of ${name(e)} that ended ${words}`;
         check(!!r && r.words === words && r.folds && r.role === 'button' && r.label === `${words}, diff` && r.tab === '0' && r.expanded === 'true' && r.open,
@@ -139,7 +140,7 @@ async function run(t) {
       check(!!bash && bash.words === 'Declined' && !bash.folds && bash.role !== 'button' && bash.carets === 0, `${themeName}: the declined command's pill has no caret: it has no change to fold`, bash);
 
       const opts = { features: ['claude-ended-fold'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${themeName}. The rows "Edit ${name(DECLINED)}" with "Declined", "Write ${name(CUT)}" with "Interrupted" and "Edit ${name(LEFT)}" with "Stopped" each end in a small rounded pill ${tag.startsWith('high-contrast') ? "outlined in the theme's border colour" : 'on a faint fill'} with a thin ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} caret after it pointing down, the caret's right end a little past the column, and their lines under them. "Edit ${name(DONE)}" has its counts with an arrow after them. "Bash ${BASH.description}" has "Declined" in a pill with nothing after it. Not: an arrow before a pill, two arrows on one row, a pill with nothing after it on an Edit or a Write row.` };
+        expect: `A Claude Code conversation in ${themeName}. The rows "Edit ${name(DECLINED)}" with "Declined", "Write ${name(CUT)}" with "Stopped" and "Edit ${name(LEFT)}" with "Stopped" each end in a small rounded pill ${tag.startsWith('high-contrast') ? "outlined in the theme's border colour" : 'on a faint fill'} with a thin ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} caret after it pointing down, the caret's right end a little past the column, and their lines under them. "Edit ${name(DONE)}" has its counts with an arrow after them. "Bash ${BASH.description}" has "Declined" in a pill with nothing after it. Not: an arrow before a pill, two arrows on one row, a pill with nothing after it on an Edit or a Write row.` };
       if (tag === 'dark') await shot('claude-ended-fold-01-dark', opts);
       else if (tag === 'light') await shot('claude-ended-fold-04-light', opts);
       else if (tag === 'high-contrast') await shot('claude-ended-fold-05-high-contrast', opts);
@@ -172,7 +173,7 @@ async function run(t) {
         await blur();
         await away();
         await shot('claude-ended-fold-02-folded-dark', { features: ['claude-ended-fold'], part: common.EDITOR,
-          expect: `A Claude Code conversation in Dark 2026. The row "Edit ${name(DECLINED)}" ends in a small rounded "Declined" pill with a thin grey caret after it pointing right, and no lines under the row. The rows "Write ${name(CUT)}" with "Interrupted" and "Edit ${name(LEFT)}" with "Stopped" each have the same pill with a caret pointing down and their lines under them. "Edit ${name(DONE)}" has its green and red counts with an arrow after them. "Bash ${BASH.description}" has "Declined" alone. Not: an arrow before any pill, two arrows on a row, a pill flush with the column's right edge.` });
+          expect: `A Claude Code conversation in Dark 2026. The row "Edit ${name(DECLINED)}" ends in a small rounded "Declined" pill with a thin grey caret after it pointing right, and no lines under the row. The rows "Write ${name(CUT)}" and "Edit ${name(LEFT)}", each with "Stopped", have the same pill with a caret pointing down and their lines under them. "Edit ${name(DONE)}" has its green and red counts with an arrow after them. "Bash ${BASH.description}" has "Declined" alone. Not: an arrow before any pill, two arrows on a row, a pill flush with the column's right edge.` });
 
         await button.focus();
         await page.keyboard.press('Enter');

@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * A call whose permission request was still waiting when the user stopped the turn ends interrupted before it ran, not
- * declined, though the program words its result as it words a refusal: the conversation's mapper
- * (src/engines/claude/mapper.js resultOutcome) tells the two apart by the program's tool_result_meta (call_ended
- * stopped_before_run). A conversation opened again ends it declined, as Claude Code's panel does there: the transcript
- * says the call never ran (toolDenialBeforeRun, before_run by transcriptResultMeta, history.js). A real refusal, a call
- * stopped while it ran, a plan kept and a subagent's call keep what they were. The program's output is shaped like
- * Claude Code 2.1.347 run with stream-json; the ids are made up.
+ * A call whose permission request was still waiting when the user stopped the turn ends Interrupted, not declined,
+ * though the program words its result as it words a refusal: nothing says whether it ran, and the user did not say no
+ * to it on the page (src/engines/claude/mapper.js ranOutcome, `cut`); `beforeRun` marks the program's call_ended
+ * stopped_before_run. One the user said no to on the page (the mapper's declinedHere()) is declined. A conversation
+ * opened again ends it declined, as Claude Code's panel does there: the transcript says the call never ran
+ * (toolDenialBeforeRun, before_run by transcriptResultMeta, history.js). A refusal with words, a call stopped while it
+ * ran, a plan kept and a subagent's call keep what they were. The program's output is shaped like Claude Code 2.1.347
+ * run with stream-json; the ids are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +39,7 @@ module.exports = async ({ eq, root, tmp }) => {
     ['tu-stop', 'Edit', edit, NO, STOPPED],
     ['tu-no', 'Edit', edit, NO, REFUSED],
     ['tu-refused', 'Edit', edit, NO, { non_execution_kind: 'user-rejected', call_ended: 'refused' }],
+    ['tu-elsewhere', 'Edit', edit, NO, { non_execution_kind: 'user-rejected', call_ended: 'refused' }],
     ['tu-why', 'Edit', edit, WHY, REFUSED],
     ['tu-ran', 'Bash', { command: 'make' }, RAN, { non_execution_kind: 'user-rejected', call_ended: 'stopped_during_run' }],
     ['tu-plan', 'ExitPlanMode', { plan: '# Plan' }, NO, STOPPED],
@@ -46,24 +48,31 @@ module.exports = async ({ eq, root, tmp }) => {
   ];
   const how = (evs, id) => {
     const r = evs.find((e) => e.type === 'toolResult' && e.id === id);
-    return r ? [r.outcome, r.beforeRun === true, r.reason || ''] : null;
+    return r ? [r.outcome, r.beforeRun === true, r.reason || '', r.cut === true] : null;
   };
+  /* The calls the user said no to on the page, before their results came. */
+  const SAID_NO = new Set(['tu-no', 'tu-refused']);
   const WANT = [
-    ['tu-stop', ['interrupted', true, '']],
-    ['tu-no', ['declined', false, '']],
-    ['tu-refused', ['declined', false, '']],
-    ['tu-why', ['declined', false, 'keep the old name']],
-    ['tu-ran', ['interrupted', false, '']],
-    ['tu-plan', ['kept', false, '']],
-    ['tu-other', ['declined', false, '']],
-    ['tu-bare', ['declined', false, '']],
+    ['tu-stop', ['interrupted', true, '', true]],
+    ['tu-no', ['declined', false, '', false]],
+    ['tu-refused', ['declined', false, '', false]],
+    ['tu-elsewhere', ['interrupted', false, '', true]],
+    ['tu-why', ['declined', false, 'keep the old name', false]],
+    ['tu-ran', ['interrupted', false, '', false]],
+    ['tu-plan', ['kept', false, '', false]],
+    ['tu-other', ['declined', false, '', false]],
+    ['tu-bare', ['declined', false, '', false]],
   ];
   {
     const m = mapper();
     m.startTurn('t1');
-    const evs = feedAll(m, cases.flatMap(([id, name, input, text, meta]) => [call(id, name, input), result(id, text, meta)]));
+    const evs = cases.flatMap(([id, name, input, text, meta]) => {
+      const asked = feedAll(m, [call(id, name, input)]);
+      if (SAID_NO.has(id)) m.declinedHere(id);
+      return [...asked, ...feedAll(m, [result(id, text, meta)])];
+    });
     eq(cases.map(([id]) => [id, how(evs, id)]), WANT,
-      'a call stopped while its request waited is interrupted before it ran; a refusal, with or without words or marked refused, stays declined, a call stopped while it ran is interrupted, a plan is kept, and an entry of another kind or none changes nothing');
+      'a call stopped while its request waited, and one refused where the page did not say no, may have run (Interrupted); one the page said no to, or refused with words, stays declined, a call stopped while it ran is interrupted, a plan is kept, and an entry of another kind or none changes nothing');
   }
 
   /* The same stop on a subagent's call gives no outcome, as no subagent's result does. */
@@ -87,8 +96,8 @@ module.exports = async ({ eq, root, tmp }) => {
         message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-a', content: NO, is_error: true },
           { type: 'tool_result', tool_use_id: 'tu-b', content: NO, is_error: true }] } },
     ]);
-    eq([how(evs, 'tu-a'), how(evs, 'tu-b')], [['declined', false, ''], ['interrupted', true, '']],
-      'of two results in one message, the one the program says was stopped is interrupted and the other declined');
+    eq([how(evs, 'tu-a'), how(evs, 'tu-b')], [['interrupted', false, '', true], ['interrupted', false, '', false]],
+      'of two calls of one reply refused in one message, neither said no to on the page, the first may have run (Interrupted) and the second, an edit, was cancelled with it (Stopped)');
   }
 
   /* What the transcript keeps of them. */

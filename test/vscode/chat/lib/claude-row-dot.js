@@ -8,12 +8,13 @@
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-row-dot.js), as the Claude Code panel's new look draws the dot
  * of a row whose secondary line says how the call ended (chat/media/claude-row-look.css), in Dark 2026, Light 2026 and
  * the two high contrast themes:
- *   Declined, Stopped, Interrupted, and Stopped on a call the turn left running
+ *   Declined, Stopped, Interrupted (a refusal with nothing said of whether the call ran), and Stopped on a call the
+ *   turn left running
  *                        a ring 1.5px wide in the panel's quiet ink with nothing inside it, the dot's own 7px circle,
  *                        where every row's dot is
- *   a command that went through, one that failed
+ *   a command that went through, one that failed, and one whose result is only the program's line for a stop
  *                        the panel's green dot (--cc-success-mark) and its red one (--cc-error-mark; in a light high contrast
- *                        theme the error text's colour), filled, with no ring
+ *                        theme the error text's colour), filled, with no ring; the last with no word at its end
  * Each colour is compared with what the theme's variables give on the page, and each dot is read with the log at its
  * top, where your message is not pinned over the rows, and checked to be drawn where nothing covers it. The theme and
  * the tab are put back as they were.
@@ -59,7 +60,7 @@ async function run(t) {
   try {
     await c.send('[turn:claude-row-dot]');
     const ended = await c.ended(ROWS.done);
-    check(!!ended, 'the turn of a silent, a failed, a declined, a stopped and an interrupted command, and one left running, ends', ended && ended.log.slice(-400));
+    check(!!ended, 'the turn of a silent, a failed, a declined, a stopped, a cut and an interrupted command, and one left running, ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their dots');
     const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
     const NONE = 'rgba(0, 0, 0, 0)';
@@ -70,17 +71,17 @@ async function run(t) {
       /* The log at its top, until your message is no longer pinned over it. */
       await c.f.evaluate(() => { document.getElementById('log').scrollTop = 0; });
       await until(() => c.f.evaluate(() => document.getElementById('log').scrollTop === 0 && (document.getElementById('pinned') || {}).hidden !== false), 5000, 100);
-      const got = await until(async () => { const v = await c.f.evaluate(readDots); return v.theme === tag && v.rows.length >= 6 ? v : null; }, 20000, 300)
+      const got = await until(async () => { const v = await c.f.evaluate(readDots); return v.theme === tag && v.rows.length >= 7 ? v : null; }, 20000, 300)
         || await c.f.evaluate(readDots);
       check(got.theme === tag, `${name}: the page is in the theme`, got.theme);
       const row = (summary) => got.rows.find((r) => r.summary === summary) || null;
       const silent = row(ROWS.silent.description);
       const at = silent && silent.dot;
       check(!!at && near(at.width, 7) && near(at.height, 7) && at.radius === '50%', `${name}: a row's dot is a 7px circle`, at);
-      check(got.rows.length >= 6 && got.rows.every((r) => r.dot.shown), `${name}: every row's dot is drawn with nothing over it`, got.rows.map((r) => [r.summary, r.dot.shown]));
+      check(got.rows.length >= 7 && got.rows.every((r) => r.dot.shown), `${name}: every row's dot is drawn with nothing over it`, got.rows.map((r) => [r.summary, r.dot.shown]));
 
       for (const [r, words, what] of [[row(ROWS.declined.description), 'Declined', 'the declined command'], [row(ROWS.stopped.description), 'Stopped', 'the command stopped while it ran'],
-        [row(ROWS.interrupted.description), 'Interrupted', 'the interrupted command'], [row(ROWS.left.description), 'Stopped', 'the command the turn left running']]) {
+        [row(ROWS.cut.description), 'Interrupted', 'the command refused with nothing said of whether it ran'], [row(ROWS.left.description), 'Stopped', 'the command the turn left running']]) {
         const d = r && r.dot;
         check(!!r && r.words === words, `${name}: ${what} says "${words}"`, r && { words: r.words, classes: r.classes });
         check(!!d && d.sizing === 'border-box' && d.sides.every((s) => s.style === 'solid' && near(s.width, got.ink.ring) && s.color === got.ink.quiet),
@@ -89,15 +90,18 @@ async function run(t) {
         check(!!d && !!at && near(d.width, 7) && near(d.height, 7) && d.radius === '50%' && near(d.left, at.left) && near(d.top, at.top),
           `${name}: ${what}'s ring is the dot's own 7px circle, where the other rows' dots are`, { dot: d, at });
       }
-      for (const [r, fill, what] of [[silent, got.ink.ok, 'the command that went through'], [row(ROWS.failed.description), got.ink.fail, 'the command that failed']]) {
+      for (const [r, fill, what] of [[silent, got.ink.ok, 'the command that went through'], [row(ROWS.failed.description), got.ink.fail, 'the command that failed'],
+        [row(ROWS.interrupted.description), got.ink.fail, 'the command whose result is only the line for a stop']]) {
         const d = r && r.dot;
         check(!!d && d.bg === fill && d.sides.every((s) => s.width === 0), `${name}: ${what} keeps its filled dot, ${fill === got.ink.ok ? 'green' : 'red'}, with no ring`,
           { dot: d, fill });
       }
+      const stopLine = row(ROWS.interrupted.description);
+      check(!!stopLine && stopLine.words === '', `${name}: the command whose result is only the line for a stop says nothing at its end`, stopLine && { words: stopLine.words, classes: stopLine.classes });
 
       const hc = tag.startsWith('high-contrast');
       const opts = { features: ['claude-row-dot'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log, six call rows, each with a small dot at its left on the line down the rows: "Bash ${ROWS.silent.description}" with "No output" at its right end and a filled green dot; "Bash ${ROWS.failed.description}" with a filled red dot; "Bash ${ROWS.declined.description}" with "Declined" in a small pill at its right end, "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill, "Bash ${ROWS.interrupted.description}" with "Interrupted" in it and "Bash ${ROWS.left.description}" with "Stopped" in it, each of these four with a hollow ring for its dot, a thin ${hc ? 'dim' : 'grey'} circle the size of the other dots with the page showing through it; then the reply "${ROWS.done}". Not: a filled red or grey dot on the declined, stopped, interrupted or left rows, a ring on the green or red rows, nor a ring bigger or smaller than the other dots or off their line.` };
+        expect: `A Claude Code conversation in ${name}. In the log, seven call rows, each with a small dot at its left on the line down the rows: "Bash ${ROWS.silent.description}" with "No output" at its right end and a filled green dot; "Bash ${ROWS.failed.description}" with a filled red dot; "Bash ${ROWS.declined.description}" with "Declined" in a small pill at its right end, "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill, "Bash ${ROWS.cut.description}" with "Interrupted" in it, each of these three with a hollow ring for its dot, a thin ${hc ? 'dim' : 'grey'} circle the size of the other dots with the page showing through it; "Bash ${ROWS.interrupted.description}" with nothing at its right end and a filled red dot; "Bash ${ROWS.left.description}" with "Stopped" in the pill and a ring; then the reply "${ROWS.done}". Not: a filled red or grey dot on the declined, stopped, refused or left rows, a ring on the green or red rows, a word at the end of the "${ROWS.interrupted.description}" row, nor a ring bigger or smaller than the other dots or off their line.` };
       if (tag === 'dark') await shot('claude-row-dot-01-dark', opts);
       else if (tag === 'light') await shot('claude-row-dot-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-row-dot-03-high-contrast', opts);
