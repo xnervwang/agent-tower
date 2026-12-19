@@ -41,7 +41,6 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const IDLE = 'setInterval(() => {}, 1e9);';
 
-/* In the page: its status, the text of its log, the rows of its queued messages and the line above them. */
 function readPage() {
   const log = document.getElementById('log');
   const wait = document.querySelector('.send-wait');
