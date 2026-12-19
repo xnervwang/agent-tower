@@ -229,7 +229,10 @@ async function run(t) {
           const ordinary = kept && await until(async () => ((await isTemp(A.src, n.id)) === false ? true : null), 6000, 200);
           const k0 = Date.now();
           await sleep(3000);
-          const row = await until(async () => listed(A.src, n.id, k0), 60000, 500);
+          /* Keep changes nothing a source lists, so the next listing can be the session list's own: it refreshes every
+             30 seconds (src/session-list-host.js) and reads a source again there once a minute has passed since it last
+             did (RELIST_MS, src/session-list.js), up to 90 seconds after a listing that came just before Keep. */
+          const row = await until(async () => listed(A.src, n.id, k0), 100000, 500);
           check(!!ordinary && !!row && row[1] !== 'working', `${A.label}: Keep makes it ordinary, and nothing starts running in it`, { kept, ordinary: !!ordinary, row, tab: (await tabIds()).includes(n.id) });
           const again = await core('return a.deliver({ sourceId: arg[0], sessionId: arg[1], text: "x" });', [A.src, n.id]).catch(() => null);
           check(!again || !/closed and waiting to be deleted/.test(again.reason || ''), `${A.label}: once kept, a message for it is no longer refused as closed`, again);
