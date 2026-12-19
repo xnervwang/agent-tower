@@ -131,9 +131,11 @@ function writeRollout(home, id, lines) {
  * the queue was filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that
  * gives the model tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each
  * request is kept in `seen` with the conversation it was for, whether it gave tools and what it took, which
- * index.json lists as `model`. { write(res, sse, { id, body }) } answers the request itself, with sse(type, payload)
- * writing one event; { hold: true } keeps that one request waiting until release(), then answers it with the next.
- * Anything else gets 404, so that Codex goes without a model list.
+ * index.json lists as `model`, marked `dropped` when the client closed its connection before it was answered, as the
+ * codex program does with the request it waits on when its turn is stopped; dropped() counts those. { write(res, sse,
+ * { id, body }) } answers the request itself, with sse(type, payload) writing one event; { hold: true } keeps that one
+ * request waiting until release(), then answers it with the next. Anything else gets 404, so that Codex goes without a
+ * model list.
  */
 function startModel() {
   let held = null;
@@ -214,6 +216,7 @@ function startModel() {
     if (next && typeof next === 'object' && next.cut) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       sse(res, 'response.created', { response: { id } });
+      res.cutHere = true;
       res.socket.destroy();
       return;
     }
@@ -232,7 +235,9 @@ function startModel() {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
-      seen.push({ method: req.method, url: req.url, bytes: body.length });
+      const one = { method: req.method, url: req.url, bytes: body.length };
+      seen.push(one);
+      res.on('close', () => { if (!res.writableEnded && !res.cutHere) one.dropped = true; });
       if (req.method !== 'POST' || !/\/responses$/.test(req.url.replace(/\?.*/, ''))) {
         res.writeHead(404, { 'Content-Type': 'application/json' });
         res.end('{"error":{"message":"not served here"}}');
@@ -245,7 +250,8 @@ function startModel() {
     server.unref();
     resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, seen, state,
       hold: () => { held = true; }, release: () => { held = null; while (waiting.length) waiting.shift()(); },
-      turns: () => seen.filter((s) => s.method === 'POST' && /\/responses/.test(s.url)).length, close: () => server.close() });
+      turns: () => seen.filter((s) => s.method === 'POST' && /\/responses/.test(s.url)).length, dropped: () => seen.filter((s) => s.dropped).length,
+      close: () => server.close() });
   }));
 }
 
