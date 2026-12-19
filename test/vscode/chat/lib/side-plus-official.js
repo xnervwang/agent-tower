@@ -9,7 +9,10 @@
  * can be held against them. Each runs in a VS Code of its own with only that extension, its view in the secondary side
  * bar about 320px wide:
  *   Claude Code   anthropic.claude-code at CLAUDE (AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another), on the stand-in claude
- *                 program through its process wrapper (lib/cc-compare.js writeWrapper()); the + in its view's title bar
+ *                 program through its process wrapper (lib/cc-compare.js writeWrapper()); the + in its view's title bar,
+ *                 Claude Code: New Session from the Command Palette, its new conversation key (with
+ *                 claudeCode.enableNewConversationShortcut on), and the + once the permission mode was moved on with
+ *                 Shift+Tab and once another model was picked, each time noting the model and the mode its buttons show
  *   Codex         openai.chatgpt at the version the comparisons pin (lib/cx-compare.js official()), its codex given a model
  *                 provider that needs no sign-in (lib/cx-scope-official.js CONFIG); the New chat button on its page, and
  *                 Ctrl+N (Cmd+N on macOS), its New Chat key, with the keyboard in its box
@@ -57,6 +60,9 @@ function readPage(mark) {
     box: box ? (box.tagName === 'TEXTAREA' ? box.value : box.innerText).replace(/\u200b/g, '').trim() : null,
     keyboard: !document.hasFocus() ? 'not this page' : box && (a === box || box.contains(a)) ? 'its box' : `its page (${a ? (a.getAttribute('aria-label') || a.id || a.tagName.toLowerCase()) : ''})`,
     head: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').trim().slice(0, 160),
+    /* Claude Code's model and permission mode buttons, by the words on them. */
+    model: (([...document.querySelectorAll('button')].find((b) => /Switch model/.test(b.getAttribute('title') || b.getAttribute('aria-label') || '')) || {}).innerText || '').trim(),
+    mode: (([...document.querySelectorAll('button')].find((b) => /Shift\+Tab/.test(b.getAttribute('title') || '')) || {}).innerText || '').trim(),
   };
 }
 
@@ -95,7 +101,7 @@ async function run(t) {
 
   /* One round on extension `extId`'s page in VS Code `v`: `typed` words in the box first or none, then `press()`;
      resolves to what was seen, or null when there was no page to use. */
-  const round = async (v, name, extId, n, typed, press, extra = async () => ({})) => {
+  const round = async (v, name, extId, n, typed, press, extra = async () => ({}), prep = null) => {
     const f = await until(() => sideFrame(v.page, extId), 60000, 300);
     if (!f) {
       /* What the VS Code showed instead: its picture and every frame's address and first words. */
@@ -110,9 +116,11 @@ async function run(t) {
     const mark = n;
     await f.evaluate(markPage, mark).catch(() => false);
     await f.locator(`[data-side-plus="${mark}"]`).first().click({ timeout: 8000 }).catch(() => {});
+    const prepped = prep ? await prep(f, mark) : null;
+    if (prep) await f.locator(`[data-side-plus="${mark}"]`).first().click({ timeout: 8000 }).catch(() => {});
     if (typed) await v.page.keyboard.type(typed).catch(() => {});
     await sleep(400);
-    const before = { ...(await f.evaluate(readPage, mark).catch((e) => ({ error: e.message }))), ...(await extra()) };
+    const before = { ...(await f.evaluate(readPage, mark).catch((e) => ({ error: e.message }))), ...(await extra()), ...(prepped ? { prepped } : {}) };
     const buttons = await f.evaluate(buttonsOf).catch(() => []);
     await v.page.locator(SIDE).first().screenshot({ path: path.join(dir, `${name}-${n}-before.png`) }).catch(() => {});
     const how = await press(f);
@@ -150,7 +158,7 @@ async function run(t) {
     claude.trusted = trusted;
     v = await instance('side-plus-official-claude', { install: [claudeOfficial()], tower: false, settings: {
       'claudeCode.claudeProcessWrapper': made.wrapper, 'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,
-      'claudeCode.initialPermissionMode': 'default', 'claudeCode.preferredLocation': 'sidebar' } });
+      'claudeCode.initialPermissionMode': 'default', 'claudeCode.preferredLocation': 'sidebar', 'claudeCode.enableNewConversationShortcut': true } });
     claude.version = await v.call('const x = vscode.extensions.getExtension("anthropic.claude-code"); return x ? x.packageJSON.version : "";').catch(() => '');
     await v.call('await vscode.commands.executeCommand("claude-vscode.sidebar.open"); return true;').catch(() => {});
     await cc.internals.sideWidth(v, 320).catch(() => {});
@@ -163,11 +171,47 @@ async function run(t) {
       await v.call('await vscode.commands.executeCommand("claude-vscode.sideBar.newSession"); return true;').catch(() => {});
       return 'claude-vscode.sideBar.newSession';
     };
-    const extra = async () => ({ sessionsStarted: sessions() });
-    for (const [n, typed] of [[1, ''], [2, WORDS]]) {
-      const r = await round(v, 'claude', 'anthropic.claude-code', n, typed, plus, extra);
+    const tabs = () => v.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")).length;').catch(() => -1);
+    const extra = async () => ({ sessionsStarted: sessions(), tabs: await tabs() });
+    /* Claude Code: New Session from the Command Palette, as a user picks it there. */
+    const palette = async () => {
+      await v.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+p' : 'Control+Shift+p').catch(() => {});
+      await sleep(700);
+      await v.page.keyboard.type('Claude Code: New Session').catch(() => {});
+      await sleep(900);
+      const row = await v.page.evaluate(() => { const r = document.querySelector('.quick-input-widget .monaco-list-row.focused'); return r ? r.innerText.replace(/\s+/g, ' ').trim() : ''; }).catch(() => '');
+      await v.page.keyboard.press('Enter').catch(() => {});
+      return `the Command Palette's "${row}"`;
+    };
+    /* Claude Code's new conversation key, with the keyboard in the box (claudeCode.enableNewConversationShortcut on). */
+    const newKey = async () => { await v.page.keyboard.press(process.platform === 'darwin' ? 'Meta+n' : 'Control+n').catch(() => {}); return 'its new conversation key'; };
+    /* The permission mode moved on with Shift+Tab in the box, and another model picked in the model menu. */
+    const nextMode = async (f, mark) => {
+      const was = (await f.evaluate(readPage, mark).catch(() => ({}))).mode;
+      await v.page.keyboard.press('Shift+Tab').catch(() => {});
+      await sleep(600);
+      return { mode: [was, (await f.evaluate(readPage, mark).catch(() => ({}))).mode] };
+    };
+    const otherModel = async (f, mark) => {
+      const was = (await f.evaluate(readPage, mark).catch(() => ({}))).model;
+      await f.locator('button[title="Switch model"], button[aria-label="Switch model"]').first().click({ timeout: 8000 }).catch(() => {});
+      await sleep(800);
+      const items = await f.evaluate(() => [...document.querySelectorAll('[role="option"], [role="menuitem"], [role="menuitemradio"]')].filter((e) => e.getClientRects().length)
+        .map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim())).catch(() => []);
+      const pick = items.find((x) => x && !/^default/i.test(x) && !x.startsWith(was || '\u0000')) || '';
+      if (pick) await f.locator('[role="option"], [role="menuitem"], [role="menuitemradio"]').filter({ hasText: pick.slice(0, 20) }).first().click({ timeout: 8000 }).catch(() => {});
+      else await v.page.keyboard.press('Escape').catch(() => {});
+      await sleep(800);
+      return { items, pick, model: [was, (await f.evaluate(readPage, mark).catch(() => ({}))).model] };
+    };
+    for (const [n, typed, press, prep] of [[1, '', plus], [2, WORDS, plus], [3, WORDS, palette], [4, WORDS, newKey], [5, WORDS, plus, nextMode], [6, WORDS, plus, otherModel]]) {
+      const r = await round(v, 'claude', 'anthropic.claude-code', n, typed, press, extra, prep || null);
       check(!!r, `side-plus-official: Claude Code's side bar shows a new conversation's page for round ${n}`, r ? undefined : 'no page with a message box in 60 s');
       if (r) claude.rounds.push(r);
+      /* A round that opened Claude Code in a tab leaves it to the side bar again. */
+      if (r && (await tabs()) > 0) {
+        await v.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("claude-vscode.sidebar.open"); return true;').catch(() => {});
+      }
     }
     await shot('side-plus-official-01-claude', { on: v.page, part: SIDE, features: ['side-plus-official'],
       expect: "Claude Code's own view in the secondary side bar, in a VS Code where only Claude Code is installed, after its + was clicked on a new conversation with words typed in the box." });
