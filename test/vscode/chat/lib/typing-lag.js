@@ -273,7 +273,9 @@ function summarize(rec, { text = '', typed = TYPED, typedMs = 0 } = {}) {
     keys: keys.length,
     /* The words typed, in the box; Claude Code's panel may draw a suggestion after them in the same field. */
     landed: String(text || '').replace(/\s+/g, ' ').includes(typed.replace(/\s+/g, ' ').trim()),
+    head: String(text || '').slice(0, 80),
     tail: String(text || '').slice(-80),
+    length: String(text || '').length,
     perSecond: typedMs > 0 ? Math.round((keys.length / typedMs) * 10000) / 10 : null,
     frame: of((k) => num(k.raf) - num(k.in)),
     drawn: of((k) => num(k.done) - num(k.kd)),
