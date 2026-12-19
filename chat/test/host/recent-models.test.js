@@ -1,0 +1,221 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for Recent models on an OpenCode page beside a Codex page's (src/host/recent-models.js, media/recent-models.js):
+ * each kind of conversation keeps a list of its own, and an OpenCode entry names its provider; the rows leave out a
+ * model no longer listed and an effort the model in use does not take, and the entries stay; an OpenCode page's list is
+ * written only once a pick made on the page is set and nothing else has been picked for a moment, never as the page
+ * asks for it or lists its models (src/ui/chat-panel.js setModel, setOption, chat/index.js).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const R = require('../../media/recent-models.js');
+const recent = require('../../src/host/recent-models');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
+const { createFakeConversation } = require('../ui/fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const OC_KEY = 'agentTower.chat.openCodeRecentModels';
+const CX_KEY = 'agentTower.chat.codexRecentModels';
+const drained = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+
+const US = 'amazon-bedrock/us.anthropic.claude-haiku-4-5';
+const DIRECT = 'anthropic/claude-haiku-4-5';
+const PICKLE = 'opencode/big-pickle';
+/* OpenCode's models as its model option lists them (src/opencode/mapper.js modelsFromConfig): one model of two
+   providers, and a third. */
+const OC_MODELS = Object.freeze([
+  { id: US, name: 'Claude Haiku 4.5 (US)', vendor: 'amazon-bedrock', providerId: 'amazon-bedrock' },
+  { id: DIRECT, name: 'Claude Haiku 4.5', vendor: 'anthropic', providerId: 'anthropic' },
+  { id: PICKLE, name: 'Big Pickle', vendor: 'opencode', providerId: 'opencode' },
+].map(Object.freeze));
+
+/* The extension's global state, with each write it took. */
+function memoOf(init = {}) {
+  const store = { ...init };
+  const writes = [];
+  return { store, writes, get: (k, d) => (k in store ? store[k] : d), update: async (k, v) => { writes.push([k, v]); store[k] = v; } };
+}
+/* Timers of the test's: run() fires those still set. */
+function timersOf() {
+  const set = [];
+  return {
+    set,
+    setTimer: (fn, ms) => { const t = { fn, ms, on: true }; set.push(t); return t; },
+    clearTimer: (t) => { if (t) t.on = false; },
+    run: () => { for (const t of set.filter((x) => x.on)) { t.on = false; t.fn(); } },
+  };
+}
+
+test("Codex's and OpenCode's lists are kept apart, and an OpenCode entry is its model with its provider", () => {
+  assert.equal(recent.RECENT_KEYS.codex, CX_KEY);
+  assert.equal(recent.RECENT_KEYS.opencode, OC_KEY);
+  assert.deepEqual(R.withRecent([], { model: 'codex/gpt-5.5', effort: 'high' }), [{ model: 'gpt-5.5', effort: 'high', tier: null }], "a Codex entry, without Codex's prefix, as before");
+  let list = R.withRecent([], { model: US, effort: 'high' }, 'opencode');
+  list = R.withRecent(list, { model: DIRECT, effort: 'high' }, 'opencode');
+  list = R.withRecent(list, { model: US, effort: 'default' }, 'opencode');
+  assert.deepEqual(list, [{ model: US, effort: '' }, { model: DIRECT, effort: 'high' }, { model: US, effort: 'high' }],
+    "one model of two providers is two entries, with no speed, and OpenCode's default effort is kept as ''");
+  assert.deepEqual(R.withRecent(list, { model: DIRECT, effort: 'high' }, 'opencode'), [{ model: DIRECT, effort: 'high' }, { model: US, effort: '' }, { model: US, effort: 'high' }],
+    'a combination picked again goes first, once');
+  assert.equal(R.withRecent(Array.from({ length: 40 }, (_, i) => ({ model: `p/m${i}`, effort: '' })), { model: 'p/new' }, 'opencode').length, R.MAX_RECENT);
+});
+
+test("an OpenCode page's rows leave out a model no longer listed and an effort the model in use does not take, and the entries stay", () => {
+  const kept = [
+    { model: 'opencode/gone', effort: 'high' },
+    { model: US, effort: 'max' },
+    { model: DIRECT, effort: 'max' },
+    { model: US, effort: 'high' },
+    { model: US, effort: '' },
+    { model: PICKLE, effort: '' },
+  ];
+  const before = JSON.stringify(kept);
+  const at = (o) => R.recentRows({ kind: 'opencode', recent: kept, models: OC_MODELS, current: { model: US, effort: 'high' }, efforts: ['default', 'low', 'medium', 'high'], ...o });
+  assert.deepEqual(at(), [
+    { model: DIRECT, name: 'Claude Haiku 4.5', effort: 'max', provider: 'anthropic' },
+    { model: US, name: 'Claude Haiku 4.5 (US)', effort: 'high', provider: 'amazon-bedrock' },
+    { model: US, name: 'Claude Haiku 4.5 (US)', effort: '', provider: 'amazon-bedrock' },
+  ], "three at most, the latest first: none for a model gone from the list, none for an effort the model in use does not take; another model's efforts OpenCode does not name, so its row stays");
+  assert.equal(JSON.stringify(kept), before, 'the entries left out are kept');
+  assert.equal(at({ models: [...OC_MODELS, { id: 'opencode/gone', name: 'Gone', vendor: 'opencode' }] })[0].model, 'opencode/gone', 'and show again once the list has their model');
+  assert.deepEqual(at({ current: { model: DIRECT, effort: '' }, efforts: ['default', 'low'] }).map((r) => `${r.model}:${r.effort}`),
+    [`${US}:max`, `${US}:high`, `${US}:`], "the efforts weighed are the model in use's");
+  assert.deepEqual(R.recentRows({ kind: 'opencode', recent: [{ model: PICKLE, effort: 'high' }, { model: PICKLE, effort: '' }], models: OC_MODELS,
+    current: { model: PICKLE, effort: '' }, efforts: [] }).map((r) => r.effort), [''], 'a model in use that takes no effort keeps its row of none');
+  assert.equal(at({ efforts: null }).length, 3, 'while the efforts are not known, no effort is left out');
+  assert.deepEqual(R.recentRows({ kind: 'opencode', recent: [], models: OC_MODELS, current: { model: US, effort: 'high' }, efforts: ['high'] }), [],
+    'with nothing picked there are no rows: no model in use and no other model of the list stands in');
+});
+
+test("an OpenCode page's list is written once a pick is set and nothing else has been picked for a moment, and never as the page asks for it", async () => {
+  const codex = [{ model: 'gpt-5.5', effort: 'high', tier: null }];
+  const memo = memoOf({ [CX_KEY]: codex });
+  const t = timersOf();
+  let model = US;
+  let effort = 'default';
+  const conversation = { getModel: () => model, options: () => [{ id: 'mode', value: 'build' }, { id: 'effort', value: effort }] };
+  const posts = [];
+  const p = recent.createRecentPicks({ memo, conversation, post: (m) => posts.push(m), setTimer: t.setTimer, clearTimer: t.clearTimer });
+  assert.equal(p.onMessage({ type: 'recentModels' }), true, 'it takes the page asking');
+  assert.deepEqual(posts.pop(), { type: 'recentModels', entries: [] });
+  assert.equal(p.onMessage({ type: 'cxChromeRecent', seq: 1 }), false, "and no other page's message");
+  assert.deepEqual(memo.writes, [], 'asked, it writes nothing');
+
+  /* A drag across the effort slider: one pick a level, and one entry, the level it ends on. */
+  for (const e of ['low', 'medium', 'high']) { effort = e; p.picked({ effort: e }); }
+  assert.deepEqual(memo.writes, [], 'nothing while the picks follow each other');
+  assert.equal(t.set.filter((x) => x.on).length, 1, 'one timer waits');
+  assert.equal(t.set[t.set.length - 1].ms, recent.PICK_QUIET_MS);
+  t.run();
+  assert.deepEqual(memo.writes, [[OC_KEY, [{ model: US, effort: 'high' }]]]);
+  assert.deepEqual(posts.pop(), { type: 'recentModels', entries: [{ model: US, effort: 'high' }] }, 'the page is told the entries once one is kept');
+
+  /* A model, then its effort. */
+  model = DIRECT;
+  p.picked({ model: DIRECT });
+  effort = 'low';
+  p.picked({ effort: 'low' });
+  t.run();
+  /* A model alone: the effort the conversation has for it once nothing has been picked for a while. */
+  model = PICKLE;
+  effort = 'high';
+  p.picked({ model: PICKLE });
+  effort = 'default';
+  t.run();
+  /* A row of Recent models names its effort, whatever the conversation reports meanwhile. */
+  model = US;
+  p.picked({ model: US, effort: 'high' });
+  t.run();
+  assert.deepEqual(memo.store[OC_KEY], [{ model: US, effort: 'high' }, { model: PICKLE, effort: '' }, { model: DIRECT, effort: 'low' }]);
+  assert.equal(memo.writes.length, 4, 'one write for each pick kept');
+  assert.equal(memo.store[CX_KEY], codex, "Codex's list is left as it was");
+  assert.ok(memo.writes.every(([k]) => k === OC_KEY), "and nothing but OpenCode's is written");
+
+  p.onMessage({ type: 'recentModels' });
+  assert.equal(memo.writes.length, 4, 'asking again writes nothing');
+  t.run();
+  assert.equal(memo.writes.length, 4, 'nor does a timer with no pick');
+
+  p.picked({ effort: 'low' });
+  const told = posts.length;
+  p.dispose();
+  assert.equal(memo.writes.length, 5, 'a pick still waiting is kept as the page goes');
+  assert.deepEqual(memo.writes[4][1][0], { model: US, effort: 'low' });
+  assert.equal(posts.length, told, 'and nothing more is said to it');
+  p.picked({ effort: 'high' });
+  t.run();
+  assert.equal(memo.writes.length, 5, 'a page gone picks nothing');
+
+  const none = recent.createRecentPicks({ memo: null, conversation, setTimer: t.setTimer, clearTimer: t.clearTimer });
+  none.picked({ effort: 'high' });
+  t.run();
+  none.dispose();
+});
+
+/* An OpenCode conversation with its page, the page's Recent models a part that records what it is told. */
+async function oc() {
+  const vscode = createFakeVscode();
+  vscode.workspace.textDocuments = [];
+  vscode.window.tabGroups = { all: [], close: async () => {} };
+  const panel = createFakePanel();
+  const c = createFakeConversation();
+  c.engine = 'opencode';
+  c.id = 'ses_recent';
+  c.cwd = '/w';
+  const calls = [];
+  const s = { model: US, effort: 'default', fail: false };
+  c.getModel = () => s.model;
+  c.setModel = async (m) => { calls.push(['setModel', m.id]); if (s.fail) throw new Error('refused'); s.model = m.id; };
+  c.preferEffort = (v) => calls.push(['preferEffort', v]);
+  c.options = () => [{ id: 'mode', name: 'Mode', value: 'build', values: [{ value: 'build' }, { value: 'plan' }] },
+    { id: 'effort', name: 'Effort', value: s.effort, values: ['default', 'low', 'high'].map((value) => ({ value })) }];
+  c.setOption = async (id, v) => { calls.push(['setOption', id, v]); if (id === 'effort') s.effort = v; };
+  const told = [];
+  const recentPicks = { picked: (x) => told.push(x), onMessage: (m) => { if (m && m.type === 'recentModels') { told.push('asked'); return true; } return false; } };
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: c, listModels: async () => OC_MODELS.map((m) => ({ ...m })), respond() {}, recentPicks });
+  chat.onMessage({ type: 'ready' });
+  await drained();
+  return { c, s, chat, calls, told, panel };
+}
+
+test("an OpenCode page's picks of a model and an effort reach Recent models once set, a row's effort before its model, and the page loading picks nothing", async () => {
+  const { s, chat, calls, told, panel } = await oc();
+  assert.ok(panel.posted.some((m) => m.type === 'models'), 'the page has its list of models');
+  assert.deepEqual(told, [], 'the page loading and its models listed are no pick');
+  chat.onMessage({ type: 'recentModels' });
+  chat.onMessage({ type: 'setModel', id: DIRECT });
+  await drained();
+  chat.onMessage({ type: 'setOption', id: 'effort', value: 'high' });
+  chat.onMessage({ type: 'setOption', id: 'mode', value: 'plan' });
+  await drained();
+  chat.onMessage({ type: 'setModel', id: US, effort: 'low' });
+  await drained();
+  assert.deepEqual(told, ['asked', { model: DIRECT }, { effort: 'high' }, { model: US, effort: 'low' }], 'a model, an effort and a row of Recent models; the mode is none of them');
+  assert.deepEqual(calls, [['setModel', DIRECT], ['setOption', 'effort', 'high'], ['setOption', 'mode', 'plan'], ['preferEffort', 'low'], ['setModel', US]],
+    "a row's effort is given before its model is set, for OpenCode to set once the model is");
+  s.fail = true;
+  chat.onMessage({ type: 'setModel', id: PICKLE });
+  await drained();
+  chat.onMessage({ type: 'setOption', id: 'effort', value: 'nonsense' });
+  await drained();
+  assert.equal(told.length, 4, 'a pick that fails, and an effort the conversation does not offer, are none');
+});
+
+test('the page loads media/recent-models.js before chat.js, and an OpenCode page alone has Recent models in its model menu', () => {
+  const files = require('../../src/ui/page-files');
+  const at = (name) => files.SCRIPTS.findIndex((e) => e[0] === 'media' && e[1] === name);
+  assert.ok(at('recent-models.js') >= 0 && at('recent-models.js') < at('chat.js'), 'window.RecentModels is there when chat.js starts');
+  const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(INDEX, /const ocRecent = \(conv\.engine \|\| 'opencode'\) === 'opencode' \? createRecentPicks\(\{ memo, conversation: conv,/);
+  assert.match(INDEX, /recentPicks: ocRecent \|\| undefined,/);
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /const RM = AGENT === 'OpenCode' && window\.RecentModels \? window\.RecentModels : null;/);
+  assert.match(PAGE, /RM\.recentRows\(\{ kind: 'opencode', recent: recentKept, models: models\.list,/, 'its rows from the models the page lists');
+});

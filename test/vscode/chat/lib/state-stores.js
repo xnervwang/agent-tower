@@ -20,14 +20,14 @@ const GLOBAL = Object.freeze([
   /^agentTower\.timeZone$/, /^agentTower\.chat\.timeZone$/, /^agentTower\.chat\.sound$/, /^claude\.(thinkingLevel|lastPermissionMode)$/,
   /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.peerOrder:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/, /^agentTower\.chat\.conversationViews$/,
   /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart)$/,
-  /^agentTower\.chat\.(plusSettingsTaken|openCodeWanted|chromeExtensionNoticeDismissed)$/,
+  /^agentTower\.chat\.(plusSettingsTaken|renamedSettingsTaken|openCodeWanted|openCodeRecentModels|chromeExtensionNoticeDismissed)$/,
   /^agentTower\.chat\.(codexRecentModels|codexPromptHistory|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
   /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory)$/,
 ]);
 /* Kept for this workspace. */
 const WORKSPACE = Object.freeze([
   /^agentTower\.sessions\.(closed|closedCarried)$/, /^agentTower\.chat\.autoEdit$/, /^agentTower\.chat\.unseenReplies$/,
-  /^agentTower\.chat\.(sidebarConversation|sidebarStandby|tabHeirs|window|windowSession|toldWorkPlanNeedsOpenCode2|plusSettingsTakenHere)$/,
+  /^agentTower\.chat\.(sidebarConversation|sidebarStandby|tabHeirs|window|windowSession|toldWorkPlanNeedsOpenCode2|plusSettingsTakenHere|renamedSettingsTakenHere)$/,
   /^chat\.knownCommands\./, /^officialTabs\.(offered|oldExtensionsSeen|keptBy|pending)$/,
 ]);
 const SECRET = 'agentTower.chat.bedrock.apiKey';

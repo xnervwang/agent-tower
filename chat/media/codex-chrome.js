@@ -602,7 +602,12 @@
   }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
      message box: the log runs down behind the bar (chat.css #log), so its track keeps clear of the bar's height. */
-  const trackFootRule = (h) => `body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: ${Math.max(0, Math.round(Number(h) || 0))}px; }`;
+  /* The log's scrollbar track's room under it, in whole pixels, for a bottom bar up to TRACK_MAX px high. */
+  const TRACK_MAX = 2000;
+  const trackPx = (h) => Math.min(TRACK_MAX, Math.max(0, Math.round(Number(h) || 0)));
+  const trackFootRule = (h) => `body[data-agent="Codex"] #log[data-cx-foot="${trackPx(h)}"]::-webkit-scrollbar-track { margin-bottom: ${trackPx(h)}px; }`;
+  /* The rule for every height, written once: trackFoot then names the one that applies with an attribute of the log. */
+  const trackFootRules = () => Array.from({ length: TRACK_MAX + 1 }, (_, k) => trackFootRule(k)).join('\n');
   /* The host's latest 'codexAgents' message about the conversation's sub-agents, which the background agents panel also
      gets; null until one arrives. */
   let hostAgents = null;
@@ -867,7 +872,7 @@
   }
   /*
    * The rows of Model's Recent models, from the host's 'cxChromeRecent' { rows: [{ model, name, effort, tier, tierName }] }
-   * (src/host/codex-recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
+   * (media/recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
    * and, as Codex's numbers its first three, the key that picks it.
    */
   function recentMenuRows(rows) {
@@ -2216,20 +2221,25 @@
     }
 
     /* The log's scrollbar ends over the bottom bar (trackFootRule), given the bar's height each time chat.js lays the bar
-       out (floatH): a change of the height redraws only the log's scrollbar; a custom property set on the log would be
-       inherited by every row and redraw them all. */
+       out (floatH): one adopted sheet holds the rule for each height, written once, and each change of the height
+       changes an attribute of the log alone, which redraws only its scrollbar. Writing the sheet again for each
+       height had the browser match it against the whole page, about 100 ms on a log of ten thousand rows; a custom
+       property set on the log would be inherited by every row and restyle them all. */
     let trackSheet = null;
     let trackH = -1;
     function trackFoot(h) {
-      const px = Math.max(0, Math.round(Number(h) || 0));
+      const px = trackPx(h);
       if (px === trackH) return;
       try {
+        const log = document.getElementById('log');
+        if (!log) return;
         if (!trackSheet) {
           if (typeof CSSStyleSheet !== 'function' || !Array.isArray(document.adoptedStyleSheets)) return;
           trackSheet = new CSSStyleSheet();
+          trackSheet.replaceSync(trackFootRules());
           document.adoptedStyleSheets = [...document.adoptedStyleSheets, trackSheet];
         }
-        trackSheet.replaceSync(trackFootRule(px));
+        log.setAttribute('data-cx-foot', String(px));
         trackH = px;
       } catch (_) { /* a page that cannot adopt a sheet keeps the scrollbar the length of the log */ }
     }
@@ -3655,7 +3665,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

@@ -1227,6 +1227,9 @@
     hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…', usage: 'Loading usage data\u2026',
     tags: 'Loading tags…',
     outputStyle: 'Loading output styles…' });
+  /* The dialogs whose loading words the panel's new look writes after its turning ring (data-working,
+     media/claude-look.css); its tags dialog writes Loading tags… alone. */
+  const RINGED = new Set(['status', 'sandbox', 'plugins', 'hooks', 'permissions', 'memory']);
   const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
     hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '', usage: 'Couldn’t load usage data:',
     tags: TAG_WORDS.loadFailed,
@@ -1742,6 +1745,14 @@
     const { el, icon, api } = deps;
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
+    /* `n` marked as working: a dialog's words while what it waits for is on its way, which the page writes after a
+       turning ring (media/claude-look.css). */
+    const working = (n) => { n.setAttribute('data-working', ''); return n; };
+    /* The words dialog `kind` shows until its data comes, those of its MCP servers page with `mcp`. */
+    const loadingLine = (kind, mcp) => {
+      const p = el('p', 'cl-dialog-message', mcp ? MCP_LOADING : LOADING[kind]);
+      return mcp || RINGED.has(kind) ? working(p) : p;
+    };
 
     /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
        title; on a page with no header, it goes among the message box's right-hand buttons, after the subagent filter's
@@ -2404,7 +2415,7 @@
       const slot = el('span', 'cl-dialog-head-slot');
       head.append(step, titleEl, slot, x);
       const content = el('div', 'cl-dialog-content');
-      content.append(el('p', 'cl-dialog-message', kind === 'status' && page === 'mcp' ? MCP_LOADING : LOADING[kind]));
+      content.append(loadingLine(kind, kind === 'status' && page === 'mcp'));
       box.append(head, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
@@ -2893,7 +2904,7 @@
       if (v.server && !open && servers.length) Object.assign(v, { server: null, signingIn: null, pasteBox: false, confirm: false });
       mcpSchedule(d, v);
       const out = [];
-      if (v.retrying) out.push(el('p', 'cl-dialog-message', 'Trying again…'));
+      if (v.retrying) out.push(working(el('p', 'cl-dialog-message', 'Trying again…')));
       else if (v.loadError) out.push(mcpLoadFailed(v.loadError));
       if (open) out.push(...drawMcpServer(d, v, open));
       else {
@@ -3683,7 +3694,7 @@
         e.append(button('cl-text-btn', editing ? 'Reload and keep my edits' : 'Reload', () => { const keep = m.editing; m.error = ''; readMemory(m, m.row); m.editing = keep; paintDialog(); }));
         out.push(e);
       }
-      if (m.file === null && !m.error) out.push(el('p', 'cl-help', 'Loading…'));
+      if (m.file === null && !m.error) out.push(working(el('p', 'cl-help', 'Loading…')));
       if (editing) {
         const area = el('textarea', 'cl-input cl-memory-text');
         area.value = m.editing;
@@ -4666,7 +4677,7 @@
         out.push(inst);
         if (t.counts.builtin && !(dialog && dialog.query)) out.push(button('cl-text-btn', `All ${t.counts.builtin} built-in ${t.counts.builtin === 1 ? 'plugin' : 'plugins'} ›`, () => { if (dialog) { dialog.tab = 'builtin'; paintDialog(); } }));
         const avail = section('Available');
-        if (dialog && dialog.loadingMore) avail.append(el('p', 'cl-help', 'Loading available plugins…'));
+        if (dialog && dialog.loadingMore) avail.append(working(el('p', 'cl-help', 'Loading available plugins…')));
         else if (d && d.availableError) avail.append(el('p', 'cl-help warn', `Couldn’t list the available plugins: ${d.availableError}`));
         else if (t.available.length) avail.append(list(t.available, availableRow));
         else avail.append(el('p', 'cl-help', 'No other plugins in your marketplaces'));
@@ -5217,7 +5228,7 @@
       } else if (error && dialog.mcp) parts = drawMcpUnread(error);
       else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
       else if (kind === 'usage' && dialog.waiting) parts = drawUsage(data, true);
-      else if (!data) parts = dialog.mcp ? [el('p', 'cl-dialog-message', MCP_LOADING), mcpFoot()] : [el('p', 'cl-dialog-message', LOADING[kind])];
+      else if (!data) parts = dialog.mcp ? [loadingLine(kind, true), mcpFoot()] : [loadingLine(kind, false)];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
       else if (kind === 'permissions') parts = drawPermissions(data);

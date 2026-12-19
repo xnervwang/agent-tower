@@ -25,9 +25,9 @@
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
- * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record,
- * as a program that resumes the session goes on from it, and a message read is kept under the uuid it was written
- * with, as the program keeps it.
+ * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record
+ * that has a uuid, whatever key it begins with (chainEnd()), as a program that resumes the session goes on from it,
+ * and a message read is kept under the uuid it was written with, as the program keeps it.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -62,6 +62,10 @@
  * CLAUDE_STAND_IN_CHAIN=1 also has each record it keeps in the transcript under no uuid of its own get a random one, as
  * the program's records do (keptUuid()), rather than one numbered from the start of the process, which the next process
  * would give its own records again.
+ * CLAUDE_STAND_IN_CRON_LIST, when set, names a file: while it exists, the answer to initialize has what it holds (JSON)
+ * as work_in_flight.session_cron_list, the list Claude Code 2.1.351 and later give of the prompts of its session that a
+ * program took up as it started ([{ id, schedule, recurring, prompt, next_fire_at }]), whatever the transcript has
+ * (cronListField()). Without the file, as without the variable, the answer has no work_in_flight.
  *
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
@@ -154,11 +158,34 @@ function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 }
+/* The uuid of the record of transcript `text` that a program resuming the session goes on from: the last record that
+   has a uuid, whatever key it begins with, as Claude Code 2.1.352 goes on from a copy the engine writes
+   (src/engines/claude/fork.js), whose last records (a session_cron_carry attachment, a plan-mode one) begin with their
+   type; a record with none (a title, a summary) is passed over. Null when no record has one. */
+function chainEnd(text) {
+  const lines = String(text).split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].trim()) continue;
+    let r = null;
+    try { r = JSON.parse(lines[i]); } catch (_) { continue; }
+    if (r && typeof r.uuid === 'string' && r.uuid) return r.uuid;
+  }
+  return null;
+}
 /* The uuid of the record numbered `n` that a process keeps in the transcript (`n` counted from its start), for one that
    has none of its own: with CLAUDE_STAND_IN_CHAIN=1 a random one, as the program gives each record, so that the processes
    that go on with one transcript never give two of its records the same uuid; else one made from `n`. */
 function keptUuid(n, env = process.env) {
   return env.CLAUDE_STAND_IN_CHAIN === '1' ? crypto.randomUUID() : `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+}
+/* The work_in_flight field of the answer to initialize, with CLAUDE_STAND_IN_CRON_LIST naming a file that exists: what
+   the file holds as its session_cron_list, beside the counts the program gives; {} otherwise. */
+function cronListField(env = process.env) {
+  const file = env.CLAUDE_STAND_IN_CRON_LIST || '';
+  if (!file) return {};
+  let list;
+  try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return {}; }
+  return { work_in_flight: { background_tasks: 0, session_crons: Array.isArray(list) ? list.length : 0, session_cron_list: list, busy: false } };
 }
 /* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
 const TURN = Object.freeze({
@@ -232,10 +259,7 @@ function main() {
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
   if (transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1') {
-    try {
-      const last = fs.readFileSync(transcript, 'utf8').split('\n').filter((l) => l.startsWith('{"parentUuid"')).pop();
-      if (last) parentUuid = JSON.parse(last).uuid || null;
-    } catch (_) { /* a new transcript */ }
+    try { parentUuid = chainEnd(fs.readFileSync(transcript, 'utf8')); } catch (_) { /* a new transcript */ }
   }
   const keep = (given) => {
     if (!transcript) return;
@@ -407,7 +431,7 @@ function main() {
   const defaults = (req) => {
     if (req.subtype === 'initialize') {
       return { commands: [], models: [{ value: 'default', resolvedModel: MODEL, displayName: 'Default', description: 'The stand-in model', supportsEffort: false }],
-        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid };
+        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid, ...cronListField() };
     }
     if (req.subtype === 'get_settings') return { effective: {}, sources: [], applied: { model: MODEL } };
     if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; return {}; }

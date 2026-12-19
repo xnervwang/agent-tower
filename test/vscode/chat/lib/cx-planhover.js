@@ -9,7 +9,7 @@
  * with test/fake-codex/planhover.js giving the thread a rollout file that holds one work plan note: after a turn, the
  * line under Total in the box reads "Work plan: injected 1 time since the conversation began: N characters, about M
  * tokens, P% of the 120 in context", on each of three hovers more than 15 seconds apart;
- * and the information box (ℹ) keeps its six rows, none of them the work plan's. The channel setting goes back as it
+ * and the information box (ℹ) keeps its five rows, none of them the work plan's. The channel setting goes back as it
  * was, and the tab closes by the id it is named by (lib/own-tabs.js).
  */
 const fs = require('fs');
@@ -23,7 +23,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const PLAN_ROLLOUT = path.join(ROOT, 'test', 'fake-codex', 'planhover.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
-const SIX = ['Session', 'Process', 'Project', 'Transcripts', 'On disk', 'Token mode'];
+const FIVE = ['Session', 'Process', 'Project', 'Transcripts', 'On disk'];
 /* The work plan's note as the plugin's hook puts it into the context, and the turn's tokens in context (the stand-in's). */
 const NOTE = "This conversation's work plan (rows not done):\n- [doing] Fix the parser\n- [todo] Add a check for empty rows";
 const IN_CONTEXT = 120;
@@ -119,7 +119,7 @@ async function run(t) {
     await chat.evaluate(() => document.getElementById('infoBtn').click());
     const info = await until(() => chat.evaluate(readInfo).catch(() => null), 10000, 200);
     const labels = (info || []).map((r) => r[0]);
-    check(JSON.stringify(labels) === JSON.stringify(SIX), 'the information box keeps its six rows: Session, Process, Project, Transcripts, On disk and Token mode', info);
+    check(JSON.stringify(labels) === JSON.stringify(FIVE), 'the information box keeps its five rows: Session, Process, Project, Transcripts and On disk', info);
     check(!labels.includes('Work plan'), 'the work plan is not a row of the information box', info);
     await chat.evaluate(() => { const b = document.getElementById('infoBox'); if (b && !b.hidden) document.getElementById('infoBtn').click(); }).catch(() => {});
   } finally {

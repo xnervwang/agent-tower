@@ -20,8 +20,13 @@
  * be delivered again. A turn then schedules one more session-only prompt, and the next deletes it and schedules
  * another; Rewind session to here on that next message goes on in a copy, whose map has the first session-only prompt
  * only: the copy ends as Claude Code's panel ends it, its next claude taking up what was scheduled before the message
- * less what was deleted after it. The settings go back as they were and the window reloads with the host off.
+ * less what was deleted after it. Until then the stand-in's answer to initialize lists no prompts, as an older Claude
+ * Code's does, and each claude's are read from the transcript. The copy's claude then exits, and the next one lists in
+ * its answer to initialize a prompt that the transcript does not have, and not the one it has (the stand-in's
+ * CLAUDE_STAND_IN_CRON_LIST): the copy's map has the listed one, to be delivered, and not the other, and a turn of that
+ * claude that schedules one more adds it. The settings go back as they were and the window reloads with the host off.
  */
+const fs = require('fs');
 const path = require('path');
 const { TIMERS } = require('../helper/stand-in-turns/claude-stopped-timers');
 
@@ -60,11 +65,14 @@ async function run(t) {
 
   const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
   const standInLog = path.join(root, 'claude-stopped-timers-stand-in.jsonl');
+  /* The list the stand-in's answer to initialize gives once this file exists (ST6), a new name for each run. */
+  const cronList = path.join(root, `claude-stopped-timers-cron-list-${Date.now()}.json`);
   let id = '';
   let copyId = '';
   try {
     // ST1. The stand-in's channel, the folder trusted for Claude Code, and the conversation host on.
-    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_CHAIN: '1' } }]);
+    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_CHAIN: '1', CLAUDE_STAND_IN_CRON_LIST: cronList } }]);
     await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder);
     await setting('agentTower.chat.runInBackground', true);
@@ -196,6 +204,30 @@ async function run(t) {
     const kept = await until(async () => { const s = await scheduled(copyId); return s && same(ofSession(s), [TIMERS.session.id]) ? s : null; }, 30000, 250);
     check(!!kept, 'the copy\'s Agent map has the session-only prompt scheduled before the message, and neither the one deleted after it nor the one scheduled after it',
       { want: [TIMERS.session.id], got: await scheduled(copyId) });
+
+    // ST5b. A message starts the copy's claude, which exits by itself; the next one, which another message starts, goes
+    //       on from the copy's last record, the carry the copy ends with, as Claude Code 2.1.352 does: once it has
+    //       answered, the copy's map still has the session-only prompt scheduled before the message only, to be
+    //       delivered. That claude exits by itself too, so that the map below is read with no claude running the copy.
+    const ownOfCopy = async () => (await scheduled(copyId) || []).filter((x) => sessionOnly.includes(x[0])).sort();
+    /* How many times the copy's page shows `words`. */
+    const copyShows = (words) => h.evaluate((w) => ((document.querySelector('#log') || {}).innerText || '').split(w).length - 1, words).catch(() => -1);
+    /* Sends the exit turn in the copy: true once its claude has exited and its session-only prompt waits for the next one. */
+    const copyExit = async (why) => {
+      const was = await copyShows(TIMERS.leaving);
+      await h.fill('#input', '[turn:claude-stopped-timers] exit');
+      await h.press('#input', 'Enter');
+      const done = await until(async () => ((await copyShows(TIMERS.leaving)) > was && same(await ownOfCopy(), [[TIMERS.session.id, false]]) ? true : null), 60000, 250);
+      return check(!!done, why, await ownOfCopy());
+    };
+    if (!await copyExit('a message starts the copy\'s claude, which exits by itself: the copy\'s session-only prompt waits for the next one')) return;
+    await h.fill('#input', 'Say the single word timerscopied');
+    await h.press('#input', 'Enter');
+    const answered = await until(async () => ((await copyShows('timerscopied')) >= 2 ? true : null), 60000, 250);
+    const goneOn = answered && await until(async () => { const s = await ownOfCopy(); return same(s, [[TIMERS.session.id, true]]) ? s : null; }, 15000, 250);
+    if (!check(!!goneOn, 'the next claude, which another message starts, goes on from the copy\'s carry: once it has answered, the copy\'s map has the session-only prompt scheduled before the message only, to be delivered',
+      { answered: !!answered, want: [[TIMERS.session.id, true]], got: await ownOfCopy() })) return;
+    if (!await copyExit('and that claude exits by itself too')) return;
     const copyCards = () => h.evaluate(readCards).catch(() => null);
     await h.fill('#input', '/tasks');
     await h.press('#input', 'Enter');
@@ -208,6 +240,44 @@ async function run(t) {
     await shot('cst2-rewound-timers', { features: ['claude-stopped-timers'], part: EDITOR,
       expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there is a scheduled prompt "${TIMERS.session.prompt}"; there is no "${TIMERS.extra.prompt}" and no "${TIMERS.later.prompt}".` });
     await h.click('#background .map-close').catch(() => {});
+
+    // ST6. The copy's claude exits by itself; the next one, which a message starts, lists in its answer to initialize a
+    //      prompt of its session that the transcript does not have, and not the one the transcript has: the copy's map
+    //      has the listed one, to be delivered, and not the other. A turn of that claude that schedules one more adds it.
+    const ofAll = (s) => (s || []).filter((x) => [...sessionOnly, TIMERS.listed.id].includes(x[0])).sort();
+    /* How many times the copy's page shows the exit turn's reply: the claude that played it has exited once one more
+       shows and the session-only prompt is no longer to be delivered. */
+    const leavings = () => h.evaluate((w) => ((document.querySelector('#log') || {}).innerText || '').split(w).length - 1, TIMERS.leaving).catch(() => -1);
+    const leftBefore = await leavings();
+    await h.fill('#input', '[turn:claude-stopped-timers] exit');
+    await h.press('#input', 'Enter');
+    const exited = await until(async () => {
+      if ((await leavings()) <= leftBefore) return null;
+      const s = await scheduled(copyId);
+      return s && same(ofAll(s), [[TIMERS.session.id, false]]) ? s : null;
+    }, 60000, 250);
+    if (!check(!!exited, 'the copy\'s claude exits by itself: its session-only prompt waits for the next one', await scheduled(copyId))) return;
+    fs.writeFileSync(cronList, JSON.stringify([{ id: TIMERS.listed.id, schedule: '*/20 * * * *', recurring: true, prompt: TIMERS.listed.prompt, next_fire_at: Date.now() + 15 * 60000 }]));
+    await h.fill('#input', 'Say the single word timerslisted');
+    await h.press('#input', 'Enter');
+    const fromList = await until(async () => { const s = await scheduled(copyId); return same(ofAll(s), [[TIMERS.listed.id, true]]) ? s : null; }, 60000, 500);
+    check(!!fromList, 'the next claude lists a prompt of its session in its answer to initialize: the copy\'s map has that one, to be delivered, and not the one the transcript has',
+      { want: [[TIMERS.listed.id, true]], got: await scheduled(copyId) });
+    await h.fill('#input', '/tasks');
+    await h.press('#input', 'Enter');
+    const listedCards = await until(async () => {
+      const c = await copyCards();
+      const one = byPrompt(c, TIMERS.listed.prompt);
+      return one && one[1] === 'timer' && !byPrompt(c, TIMERS.session.prompt) ? c : null;
+    }, 15000, 250);
+    check(!!listedCards, `the copy's open map lists "${TIMERS.listed.prompt}" with the orange timer dot, and not "${TIMERS.session.prompt}"`, await copyCards());
+    await shot('cst3-listed-timers', { features: ['claude-stopped-timers'], part: EDITOR,
+      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there is a scheduled prompt "${TIMERS.listed.prompt}" with an orange dot; there is no "${TIMERS.session.prompt}".` });
+    await h.click('#background .map-close').catch(() => {});
+    await h.fill('#input', '[turn:claude-stopped-timers] more');
+    await h.press('#input', 'Enter');
+    const added = await until(async () => { const s = await scheduled(copyId); return same(ofAll(s), [[TIMERS.extra.id, true], [TIMERS.listed.id, true]]) ? s : null; }, 30000, 250);
+    check(!!added, 'a turn of that claude that schedules one more prompt adds it beside the listed one, both to be delivered', { got: await scheduled(copyId) });
   } finally {
     if (copyId) await closeTab(copyId);
     if (id) await closeTab(id);

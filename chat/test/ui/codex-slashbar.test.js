@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Codex conversation's slash menu and toolbar as Codex's own page has them (media/codex-chrome.js, media/codex-turn.js
- * and their host's side, src/host/codex-chrome.js, src/host/codex-composer.js, src/host/codex-recent-models.js):
+ * and their host's side, src/host/codex-chrome.js, src/host/codex-composer.js, src/host/recent-models.js):
  *   the slash menu   Codex's titles (New chat, Code review, Reasoning, Model) and words (Branch this chat, Show MCP
  *                    server status, Turn plan mode on/off), Compact's share as Codex counts it, MCP's list as the
  *                    home page's, Model's Recent models and Reasoning's efforts where Codex's composer lists them
@@ -275,10 +275,10 @@ test('Model is Codex\'s own row there: no description, and Recent models with it
 }));
 
 test('the host keeps the combinations turns start with, the latest first, and Recent models picks three as Codex\'s composer does', async () => {
-  const recent = require('../../src/host/codex-recent-models');
+  const recent = require('../../src/host/recent-models');
   let kept = [];
-  const memo = { get: (k, d) => (k === recent.RECENT_KEY ? kept : d), update: async (k, v) => { if (k === recent.RECENT_KEY) kept = v; } };
-  assert.equal(recent.RECENT_KEY, 'agentTower.chat.codexRecentModels');
+  const memo = { get: (k, d) => (k === recent.RECENT_KEYS.codex ? kept : d), update: async (k, v) => { if (k === recent.RECENT_KEYS.codex) kept = v; } };
+  assert.equal(recent.RECENT_KEYS.codex, 'agentTower.chat.codexRecentModels');
   let model = 'codex/gpt-5.5';
   let effort = 'medium';
   const listeners = new Set();
