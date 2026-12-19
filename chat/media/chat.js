@@ -3078,6 +3078,19 @@
   const sendBtn = $('send');
   const statusEl = $('status');
   const queuedEl = $('queued');
+  /* Each row of the log is marked data-drawn two frames after it comes, once a frame has drawn it and recorded its
+     height (chat.css #log > *): from then on it is skipped while out of sight and keeps that height. */
+  if (log && typeof MutationObserver === 'function' && typeof requestAnimationFrame === 'function') {
+    const fresh = new Set();
+    let marking = 0;
+    const mark = () => { marking = 0; for (const e of fresh) if (e.isConnected) e.setAttribute('data-drawn', ''); fresh.clear(); };
+    const take = (nodes) => {
+      for (const n of nodes) if (n.nodeType === 1 && !n.hasAttribute('data-drawn')) fresh.add(n);
+      if (fresh.size && !marking) marking = requestAnimationFrame(() => { marking = requestAnimationFrame(mark); });
+    };
+    new MutationObserver((list) => { for (const m of list) take(m.addedNodes); }).observe(log, { childList: true });
+    take(log.children);
+  }
   const menuEl = $('menu');
   const attachEl = $('attachments');
   const noteEl = $('note');
