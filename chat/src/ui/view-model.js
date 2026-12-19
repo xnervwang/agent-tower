@@ -1026,6 +1026,24 @@ const END_NOTICES = {
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
 const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
+/* The words Claude Code's engine gives for the end of a call's row beyond the user's answer (toolResult `endWord`). */
+const CLAUDE_END_WORDS = Object.freeze(['Not run', 'Blocked', 'Withheld', 'Stopped']);
+/* The fields of a Claude Code toolResult `ev` that say what its row writes at its end beyond the user's answer
+   (src/engines/claude/mapper.js rowEndOf), those of the expected types and lengths only. */
+function claudeRowEnd(ev) {
+  const word = (v, most) => typeof v === 'string' && v.length > 0 && v.length <= most;
+  return {
+    ...(CLAUDE_END_WORDS.includes(ev.endWord) ? { endWord: ev.endWord } : {}),
+    ...(ev.turnedDown === true ? { turnedDown: true } : {}),
+    ...(ev.longSleep === true ? { longSleep: true } : {}),
+    ...(word(ev.checkFailure, 40) ? { checkFailure: ev.checkFailure } : {}),
+    ...(word(ev.removalRisk, 40) ? { removalRisk: ev.removalRisk } : {}),
+    ...(word(ev.ruleTool, 128) ? { ruleTool: ev.ruleTool } : {}),
+    ...(ev.rewritten === true ? { rewritten: true } : {}),
+    ...(word(ev.runFailure, 500) ? { runFailure: ev.runFailure } : {}),
+    ...(word(ev.exitWords, 500) ? { exitWords: ev.exitWords, ...(word(ev.exitMeaning, 500) ? { exitMeaning: ev.exitMeaning } : {}) } : {}),
+  };
+}
 /* What can refuse a call without asking the user, as Claude Code's engine names it (toolResult `refusedBy`). */
 const REFUSERS = Object.freeze(['rule', 'hook', 'auto_mode', 'dont_ask']);
 
@@ -1482,7 +1500,9 @@ function dropAchieved(s) {
 }
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
-   says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
+   says its command still runs, which marked the row stopped, and so does a live turn whose command the engine learns
+   runs on only once the turn is over (a Codex command not of its unified exec, which Codex lists then); it runs again
+   until its result comes, with what it printed so far, since a stopped row's result is only that. One that ends with
    no result coming, as when the agent's program exits, is drawn as ended. The row keeps how its command ended
    (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs again. */
 function leftRunning(s, id, status, at, outcome) {
@@ -1491,7 +1511,7 @@ function leftRunning(s, id, status, at, outcome) {
   if (!item || item.kind !== 'tool') return s;
   const ended = status === 'running' ? (item.backgroundOutcome ? { backgroundOutcome: undefined } : {})
     : outcome && outcome !== item.backgroundOutcome ? { backgroundOutcome: outcome } : {};
-  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
+  if (status === 'running' && item.state === 'aborted') return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
   if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at, ...ended });
   return Object.keys(ended).length ? replace(s, itemId, ended) : s;
 }
@@ -2356,6 +2376,9 @@ function onOther(s, ev, at) {
   if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   /* A note the page's host writes itself rather than the program (the line /copy leaves, host/transcript.js). */
   if (ev.panelNote === true) patch.panelNote = true;
+  /* A row the engine took back (Codex's suggestion of Approve for me once answered or withdrawn), kept on the item so
+     that a page drawn again from it draws no card for it. */
+  if (ev.withdrawn === true) patch.withdrawn = true;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows, false, s.engine);
@@ -2792,6 +2815,9 @@ function reduce(s, ev, now) {
       /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
          Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
       if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
+      /* What a Claude Code call's row says at its end beyond the user's answer (src/engines/claude/mapper.js rowEndOf),
+         which media/claude-end-words.js and media/claude-refusal-words.js write. */
+      if (s.engine === 'claude') Object.assign(patch, claudeRowEnd(ev));
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);

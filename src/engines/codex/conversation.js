@@ -69,13 +69,16 @@
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
  * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
- * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once
+ * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does
  * (nudgeCounts); the requests of its sub-agents are not counted, nor those allowed in Codex's Read only or granular
  * mode, which Ask for approval also stands for, such as those of a conversation that runs in Read only while the
- * Windows sandbox is not set up. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
- * panel defers its automatic turns, until the mode changes, the user sends a message, or dismissNudge() says the
- * suggestion was answered. A notice (sendNotice) and a wake-up (wakeup.js) go at their time all the same: neither is the
- * user's message, and neither needs the suggestion answered.
+ * Windows sandbox is not set up. None is counted while the suggestion stands. Once dismissNudge() says it was answered,
+ * or it is withdrawn as the conversation goes on in another app-server (serverChanged), its row comes again marked
+ * `withdrawn`, for the page to take its card away, the count starts again, and the third approval after it brings
+ * another row; dismissNudge(true), Keep manual approvals, ends the counting. While that
+ * suggestion stands, holdsAutomaticTurns() says so, as Codex's panel defers its automatic turns, until the mode
+ * changes, the user sends a message, or the suggestion is answered or withdrawn. A notice (sendNotice) and a wake-up
+ * (wakeup.js) go at their time all the same: neither is the user's message, and neither needs the suggestion answered.
  *
  * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
  * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
@@ -460,6 +463,19 @@ function createConversation(opts) {
     && String((thread && thread.modelProvider) || '') === 'openai' });
   /* Whether the suggestion of Approve for me stands. */
   let nudgeOpen = false;
+  /* The row of the suggestion that stands, until it is answered or withdrawn. */
+  let nudgeRow = null;
+  /* The suggestion taken away, answered or withdrawn: its row comes again, with its id, marked `withdrawn`, so that the
+     page takes its card away and a page drawn again from the log draws none for it. */
+  const withdrawNudge = () => {
+    const row = nudgeRow;
+    nudgeRow = null;
+    if (row) emit({ type: 'other', ...row, withdrawn: true, at: now() });
+  };
+  /* The conversation goes on in another app-server (relaunchNow, live, a change of channel): a suggestion of Approve
+     for me that stands is withdrawn and its count starts again, as Codex's panel withdraws its suggestion when its
+     connection to Codex changes. */
+  const serverChanged = () => { if (nudge.dismiss()) { nudgeOpen = false; withdrawNudge(); } };
   /* Whether the last turn can be resumed with an empty turn (resumableOf), until another starts. */
   let resumable = false;
   /* The turn/completed Codex sent last, read before the mapper turns it into a turnEnd: { id, resumable }. */
@@ -500,6 +516,10 @@ function createConversation(opts) {
      what starts a turn waits for them (windows-sandbox.js gate). */
   const sandboxReadOnly = (menu = menuNow()) => sandboxWants && picksSettled && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
   const readOnlyNow = () => codexModeOf(policy) === 'read-only';
+  /* The approval mode picks on their way to Codex (setMode): `picks` numbers them, `waiting` counts those Codex has yet
+     to answer, `latest` is the last one picked while any waits ('' when none does), and `answered` the number of the
+     latest whose answer put the conversation in its mode. */
+  const modeAsks = { picks: 0, waiting: 0, latest: '', answered: 0 };
   /*
    * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
    * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
@@ -530,7 +550,9 @@ function createConversation(opts) {
     if (sandboxReadOnly(menu)) return menu && !menu.defaultOk ? 'custom' : 'ask';
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return `profile:${prof}`;
-    const m = keptOver(menu) || mode || '';
+    /* A mode picked and not yet answered by Codex is the one shown, as Codex's composer shows a mode from the moment it is
+       picked (setMode). */
+    const m = modeAsks.latest || keptOver(menu) || mode || '';
     return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
   }
   /* The mode Codex's composer has the conversation in, by Codex's own names (codexModeOf): Read only while the Windows
@@ -1167,7 +1189,7 @@ function createConversation(opts) {
     const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
     moving = move;
     let moved = false;
-    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); } },
+    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); serverChanged(); } },
       (e) => { if (!disposed) relaunching = true; log(`codex conversation ${id} could not go on in the app-server its channel starts now: ${(e && e.message) || e}`); })
       /* The channels changed again while it moved: it moves on at once, and after a move that failed with the next
          request only. */
@@ -1194,6 +1216,7 @@ function createConversation(opts) {
     server = await opts.reattach();
     settleLeft();
     childRunning.clear();
+    serverChanged();
     return server;
   }
 
@@ -2152,7 +2175,10 @@ function createConversation(opts) {
     const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, nudgeCounts());
     if (suggest) {
       nudgeOpen = true;
-      emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
+      /* A row of its own for each suggestion, with the time it came, rather than one the page keeps as answered. */
+      const at = now();
+      nudgeRow = { ...suggest, id: `${suggest.kind}:${id}:${at}`, status: 'done' };
+      emit({ type: 'other', ...nudgeRow, at });
     }
     return true;
   }
@@ -2329,29 +2355,42 @@ function createConversation(opts) {
 
   /* Puts the conversation in mode `m` of MODES: Codex's settings for it, and with a turn running, its reviewer for that
      turn too. The mode is kept as the one picked last on this machine (opts.keepMode), which Codex's composer gives the
-     conversations started after it and shows in other conversations in place of theirs (keptOver). */
+     conversations started after it and shows in other conversations in place of theirs (keptOver). A mode picked while
+     an earlier pick waits for Codex's answer, as Shift+Tab pressed again on the page picks it, goes to Codex even when
+     it is the mode the conversation still has, and the answer to an earlier pick that comes after a later one's does
+     not undo it (modeAsks). */
   async function setMode(m) {
     const menu = menuNow();
     const want = settingsOf(m, menu);
     if (!want) return false;
     const target = policyOfMode(m);
-    if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
-    if (mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) return false;
+    const keep = () => { if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } } };
+    if (!modeAsks.waiting && mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) { keep(); return false; }
+    const n = ++modeAsks.picks;
     /* Judged before the update: Codex's thread/settings/updated for it may come before its answer is read. */
     const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
-    if (settingsKept) {
+    /* The pick is the one shown from here on, the options the kept mode's change sends included. */
+    const waits = settingsKept;
+    if (waits) { modeAsks.waiting += 1; modeAsks.latest = m; }
+    keep();
+    if (waits) {
       try {
         const s = await live();
         await s.request('thread/settings/update', { threadId: id, ...want });
         if (turnId && reviewerChanged) {
           await s.request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
         }
-        turnSettings = null;
+        if (n > modeAsks.answered) turnSettings = null;
       } catch (e) {
         if (!unknownMethod(e)) throw e;
         settingsKept = false;
+      } finally {
+        modeAsks.waiting -= 1;
+        if (!modeAsks.waiting) modeAsks.latest = '';
       }
     }
+    if (n < modeAsks.answered) return false;
+    modeAsks.answered = n;
     if (!settingsKept) turnSettings = { ...want };
     policy = target;
     mode = m;
@@ -2443,6 +2482,7 @@ function createConversation(opts) {
       try {
         server = await move;
         channel = String(value);
+        serverChanged();
       } finally {
         if (moving === move) moving = null;
       }
@@ -2681,8 +2721,9 @@ function createConversation(opts) {
     setMemoryMode,
     /* Whether the turns this extension starts on its own wait, while the suggestion of Approve for me stands. */
     holdsAutomaticTurns: () => nudgeOpen,
-    /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on. */
-    dismissNudge: () => { nudgeOpen = false; },
+    /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on, and its row is marked
+       withdrawn. */
+    dismissNudge: (keep) => { const stood = nudge.dismiss(keep === true); nudgeOpen = false; if (stood) withdrawNudge(); },
     /* For the engine (index.js): starts the review it made this conversation for. */
     _startReview: startReview,
     dispose() {

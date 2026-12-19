@@ -565,6 +565,19 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
+/* While an approval waits with its card open it takes the message box's place, as on Codex's own page (chat.js coverBox
+   marks the bar, codex-chrome.js approvalCovers): the box and its row of buttons are out of the page, what is written
+   in it, its files and its caret kept for when the approval is answered or its card folded. Work locally stays, on its
+   own under the card, its foot no longer running under a box. */
+body[data-agent="Codex"] #bottom[data-cx-approval] #composer {
+  display: none;
+}
+body[data-agent="Codex"] #bottom[data-cx-approval] .cx-where {
+  margin-bottom: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid transparent;
+  border-radius: 16px;
+}
 /* Work locally shows only its icon where Codex's composer footer would be no wider than 300px, the width at which Codex
    hides the labels of its smallest controls. Codex's footer is 48px narrower than its page, so that is a page no wider
    than 348px. */

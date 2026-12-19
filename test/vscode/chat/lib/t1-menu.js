@@ -12,8 +12,9 @@
  * once the page is up.
  *
  * The menu, opened with "/": its sections in the order of Claude Code's panel, the program's commands under Slash
- * commands. Model has Switch model with the model's name alone at its right, then Effort with the level in use in
- * brackets and the levels as a slider at its right; a level of the slider clicked is taken, the menu staying open with
+ * commands. Model has Switch model with the model menu's name for the model alone at its right (the stand-in's one
+ * row, Default, as Claude Code's panel's menu names it, where the button names the model it runs), then Effort with the
+ * level in use in brackets and the levels as a slider at its right; a level of the slider clicked is taken, the menu staying open with
  * the keyboard in the box and the model button under the box naming the level, and the row clicked moves to the next
  * level. Settings opens with Extension settings, nothing at its right, which /general finds too. Account has Switch
  * account and Sign out after Account and usage, nothing at their right. The menu is as high as the panel's new look draws
@@ -249,9 +250,9 @@ async function run(t) {
     check(['/init', '/pr-comments'].every((n) => rowOf(m, 'Slash commands', n)) && !titles.includes('Slash Commands'),
       'the program\'s /init and /pr-comments are under Slash commands', sectionOf(m, 'Slash commands'));
     const model = sectionOf(m, 'Model');
-    check(!!model[0] && model[0].name === 'Switch model' && !!model[0].trail && model[0].trail === m.pill.name
+    check(!!model[0] && model[0].name === 'Switch model' && model[0].trail === 'Default'
       && !Object.values(EFFORT_NAMES).some((w) => model[0].trail.includes(w)),
-    'Model opens with Switch model, the model\'s name alone at its right, as the model button under the box names it, with no effort', { row: model[0], pill: m.pill });
+    'Model opens with Switch model, the model menu\'s name for the model alone at its right, Default, as Claude Code\'s panel\'s menu names it, with no effort', { row: model[0], pill: m.pill });
     check(!!model[1] && model[1].name === 'Effort' && model[1].effort === `(${EFFORT_NAMES[PICKS.FIRST]})`
       && JSON.stringify(model[1].steps.map((s) => s.value)) === JSON.stringify(PICKS.LEVELS) && model[1].steps.filter((s) => s.current).map((s) => s.value).join() === PICKS.FIRST,
     'its second row is Effort with the level in use in brackets and the five levels as a slider at its right, the one in use lit', model[1]);
@@ -268,7 +269,7 @@ async function run(t) {
     check(Math.abs(max - want) <= 1 && max > 260 && m.scrolls && m.height >= max - 1 && m.height <= max + 12,
       `the menu is as high as Claude Code's panel draws it: min(max(24em, 50vh), 32em, 100vh - 180px), ${Math.round(want)}px on this page, and scrolls`, { maxHeight: m.maxHeight, height: m.height, em, view, scrolls: m.scrolls });
     await shot('t1-menu-01-panel', { features: ['claude-menu-model'], part: EDITOR,
-      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the model\'s name, "claude-stand-in-1", in grey at the right end of the row, the same name the model button under the box shows before "Medium"; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, blue up to its knob on the second dot; then "Thinking" with a switch, then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
+      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the word "Default" in grey at the right end of the row, the model menu\'s name for the model, not the model button\'s "claude-stand-in-1"; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, blue up to its knob on the second dot; then "Thinking" with a switch, then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
 
     // TM2. A level of the slider is taken; the row clicked moves to the next level; the menu stays open.
     const steps = f.locator('#menu .menu-item.menu-effort .effort-step[data-effort="high"]');

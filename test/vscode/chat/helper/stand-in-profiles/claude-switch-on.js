@@ -5,8 +5,8 @@
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-switch-on.js: the
    program lists MODELS, each taking the three usual efforts, Medium applied, and each able to turn thinking off, so
-   that the conversation offers Thinking, on; get_settings says Ultracode is available and on. The model menu and the
-   command menu then each have two switches that are on, Thinking's and Ultracode's. */
+   that the conversation offers Thinking, on; get_settings says Ultracode is available and on. The command menu then
+   has two switches that are on, Thinking's and Ultracode's, and the model menu Ultracode's alone. */
 const LEVELS = Object.freeze(['low', 'medium', 'high']);
 const MODELS = Object.freeze([['default', 'Default', 'Use the default model (currently Stand-in 1)'], ['stand-in-2', 'Stand-in 2', 'Stand-in model number 2']]);
 

@@ -1355,14 +1355,16 @@ function start(context, log, gate, channel, core) {
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
     /* The page holds the keyboard from its focus to its blur (src/host/page-keys.js). Taking it, it is the chat used
-       last, which Claude Code's panel then gives way to; a Claude Code page, the sidebar's too, is then the one Cmd+Esc
-       from the editor goes back to, as Claude Code's panel goes back to the chat it was used in last. */
+       last, which Claude Code's panel then gives way to; every agent's page, the sidebar's too, is then the one Cmd+Esc
+       from the editor goes back to and the editor's commands add to, as Claude Code's panel goes back to the chat it was
+       used in last. */
     const offKeys = panel.webview.onDidReceiveMessage((m) => {
       if (!m || (m.type !== 'pageFocused' && m.type !== 'pageBlurred')) return;
       if (m.type === 'pageBlurred') { pageKeys.left(chat); return; }
       pageKeys.took(chat);
       otherChatLast(false);
-      if (conv.engine === 'claude') { frontId = entry.id; noteAddTarget(); }
+      frontId = entry.id;
+      noteAddTarget();
     });
     panel.onDidDispose(() => { offKeys.dispose(); pageKeys.left(chat); });
     /* A chat tab coming forward puts the sidebar behind it, and a page taking the focus puts its own in front
@@ -2605,10 +2607,8 @@ function start(context, log, gate, channel, core) {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
     if (!set) return undefined;
-    const dot = dotOf(activity, planAsks.asks(s));
-    /* As on the Claude Code panel, a Claude Code tab whose conversation stopped with a reply nobody has read is badged
-       done. */
-    return set[dot === 'stopped' && set.done && id && (s.unseen || unreadMarks.has(id)) ? 'done' : dot];
+    /* A reply nobody has read changes the tab's title (label), not its icon. */
+    return set[dotOf(activity, planAsks.asks(s))];
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';

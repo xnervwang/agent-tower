@@ -9,8 +9,8 @@
  * it too, only once words are typed after the slash, the window and the page keeping the host's `filterOnly` for it
  * (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Either row picked with Enter or a click opens
  * the box at once, as the panel runs them (media/page-extras.js runsWhenPicked). Thinking is a
- * switch of the Model section whenever the conversation offers it; the page's model menu draws it only where the
- * conversation marks it `modelMenu` (src/engines/claude/conversation.js options()). An OpenCode page keeps one row.
+ * switch of the Model section whenever the conversation offers it (src/engines/claude/conversation.js options()); the
+ * page's model menu draws none, as the panel's has none. An OpenCode page keeps one row.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,10 +54,9 @@ test('an OpenCode page keeps a single /feedback row', () => {
   assert.equal(rows('', 'OpenCode').filter((r) => r.endsWith('/feedback')).length, 1);
 });
 
-test("the page keeps the host's filterOnly on a command, and the model menu draws Thinking only where it is marked for it", () => {
+test("the page keeps the host's filterOnly on a command, and the model menu draws no Thinking", () => {
   assert.match(PAGE, /\.\.\.\(c\.filterOnly === true \? \{ filterOnly: true \} : \{\}\)/, "pageCommands() keeps the host's filterOnly");
-  assert.match(PAGE, /switchesNow\(\)\.filter\(\(o\) => MENU_SWITCH_IDS\.includes\(o\.id\) && \(o\.id !== 'thinking' \|\| o\.modelMenu === true\)\)/,
-    'renderSwitches() draws Thinking where the option says modelMenu');
+  assert.match(PAGE, /const MENU_SWITCH_IDS = Object\.freeze\(\['ultracode'\]\);/, 'the model menu draws Ultracode alone, as the Claude Code panel\'s has no Thinking');
 });
 
 test("the window hands the page a command's filterOnly as the host gives it, and nothing else of that name", () => {

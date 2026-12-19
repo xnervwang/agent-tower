@@ -238,7 +238,8 @@ test('/feedback and /bug are offered while Claude Code lists Report a problem, a
   const off = extras({ conv: { feedback: () => ({ offered: false }), submitFeedback: async () => ({}) } });
   assert.equal(off.x.runs('feedback'), true, 'listed while the program says nothing of reports too, to say so when picked');
   const org = extras({ conv: { feedback: () => ({ offered: false, turnedOff: true, productDisabled: true }), submitFeedback: async () => ({}) } });
-  assert.equal(org.x.runs('feedback'), false, 'once a turn said the organization refuses feedback, /feedback goes to the program');
+  assert.deepEqual([org.x.runs('feedback'), org.x.runs('bug')], [true, true],
+    'once a turn said the organization refuses feedback, /feedback and /bug are still the panel\'s, which says so when they are picked');
   assert.equal(extras({ conv: { feedback: () => box } }).x.runs('feedback'), false, 'nor without the engine\'s call');
 });
 

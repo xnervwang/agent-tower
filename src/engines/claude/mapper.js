@@ -120,7 +120,7 @@ const { searchCountOf } = require('./search-count');
 const { webSearchOf } = require('./web-search-hits');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
-const { callEnd, agentStopped } = require('./call-end');
+const { callEnd, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf, ROW_BLOCKED } = require('./call-end');
 const { resumeFailure } = require('./channel-pin');
 
 const PROVIDER = 'claude';
@@ -155,6 +155,19 @@ const STOPPED_BEFORE_RUN = 'stopped_before_run';
 /* How ExitPlanMode's result begins once the plan is accepted, and once the user keeps the model planning. */
 const PLAN_APPROVED = 'User has approved your plan';
 const PLAN_KEPT = 'User chose to stay in plan mode';
+/* The result of a call whose request was withdrawn before anyone answered it. */
+const ABORTED = 'Aborted';
+/* Whether `t` is one of the program's sentences for a refusal of a permission rule's request that count it declined:
+   the user said no, alone, with the note after it or with the words they gave; a subagent's call refused; the user
+   kept planning; a call rejected on another surface. */
+const REFUSED_LEAD = `${DECLINED_HEAD} The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). `;
+const STOP_AND_WAIT = `${REFUSED_LEAD}STOP what you are doing and wait for the user to tell you how to proceed.`;
+const SUBAGENT_REFUSED = 'Permission for this tool use was denied. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). Try a different approach or report the limitation to complete your task.';
+const ELSEWHERE_REFUSED = /^(?:Denied by user|User rejected (?:the tool call|[\w-]{1,200})\. Please acknowledge this and suggest alternative approaches\.)$/;
+function ruleDeclined(t) {
+  return t === STOP_AND_WAIT || t === STOP_AND_WAIT + DECLINED_NOTE || t === SUBAGENT_REFUSED || t.startsWith(REFUSED_LEAD + DECLINED_REASON)
+    || t.startsWith(REFUSED_LEAD + DECLINED_SAID) || t.startsWith(PLAN_KEPT) || ELSEWHERE_REFUSED.test(t);
+}
 const PLAN_TOOL = 'ExitPlanMode';
 /* How many ended subagents keep their titles, for messages of theirs that come after they ended. */
 const ENDED_TITLES = 200;
@@ -245,24 +258,48 @@ function fetchedOf(text, meta, resultMeta) {
  * A declined call whose entry does not say why it did not run (no non_execution_kind: a transcript an older program
  * wrote, or a transcript record that holds several results) is also `unrecorded`: Claude Code's panel then reads the
  * result as an error it has no word for, and does not say Declined at the row's end.
+ * By the kind of why a call other than ExitPlanMode did not run (call-end.js rowKind()), as the panel says Stopped,
+ * Declined or Blocked whatever its result's words: interrupted, cancelled or left unanswered is { outcome:
+ * 'interrupted' }; a refusal of a permission rule's request that the user withdrew (result Aborted) is that too, one
+ * the user answered no to (permission_decision source user_reject, no reason_type) or whose result is one of the
+ * program's sentences for a refusal (ruleDeclined()) is declined; one the settings or auto mode turned down is null,
+ * its row saying Blocked (call-end.js heldWord()).
  */
 function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
   if (tool === PLAN_TOOL && !isError && t.startsWith(PLAN_APPROVED)) return { outcome: 'approved' };
   if (tool === PLAN_TOOL && t.startsWith(PLAN_KEPT)) return { outcome: 'kept' };
-  if (!isError || !(meta === REJECTED || t.startsWith(DECLINED_HEAD))) return null;
-  if (t.includes(STOPPED_RUNNING)) return { outcome: 'interrupted' };
+  if (!isError) return null;
   const e = entry && typeof entry === 'object' ? entry : {};
+  const kind = tool === PLAN_TOOL ? '' : rowKind(e);
+  if (kind === 'interrupted' || kind === 'unanswered') return { outcome: 'interrupted' };
+  if (kind === 'permission-rule') {
+    const d = e.permission_decision && typeof e.permission_decision === 'object' ? e.permission_decision : {};
+    const byUser = d.source === 'user_reject' && !d.reason_type;
+    if (t === ABORTED || (byUser && t.startsWith(ABORTED))) return { outcome: 'interrupted' };
+    if (!byUser && !ruleDeclined(t)) return null;
+    return { outcome: 'declined', ...declinedReason(t) };
+  }
+  if (ROW_BLOCKED.has(kind)) return null;
+  if (!(meta === REJECTED || t.startsWith(DECLINED_HEAD))) return null;
+  if (t.includes(STOPPED_RUNNING)) return { outcome: 'interrupted' };
   const ended = typeof e.call_ended === 'string' ? e.call_ended : '';
   if (tool !== PLAN_TOOL && e.non_execution_kind === 'user-rejected' && e.before_run !== true && ended.startsWith(STOPPED_PREFIX)) {
     return { outcome: 'interrupted', ...(ended === STOPPED_BEFORE_RUN ? { beforeRun: true } : {}) };
   }
+  const said = declinedReason(t);
+  if (tool === PLAN_TOOL) return { outcome: 'kept', ...said };
+  return { outcome: 'declined', ...said, ...(e.non_execution_kind ? {} : { unrecorded: true }) };
+}
+
+/* The words the user gave with a refusal whose result is `t`, as { reason }, in either form a result gives them in and
+   without the note the program adds after them; {} for none. */
+function declinedReason(t) {
   const i = t.indexOf(DECLINED_REASON);
   const j = i >= 0 ? -1 : t.indexOf(DECLINED_SAID);
   const said = i >= 0 ? t.slice(i + DECLINED_REASON.length) : j >= 0 ? t.slice(j + DECLINED_SAID.length) : '';
   const reason = (said.endsWith(DECLINED_NOTE) ? said.slice(0, -DECLINED_NOTE.length) : said).trim();
-  if (tool === PLAN_TOOL) return { outcome: 'kept', ...(reason ? { reason } : {}) };
-  return { outcome: 'declined', ...(reason ? { reason } : {}), ...(e.non_execution_kind ? {} : { unrecorded: true }) };
+  return reason ? { reason } : {};
 }
 
 /* The shell tools, whose advice to the model is a failure of their own unless the call's input was invalid. */
@@ -280,15 +317,23 @@ function resultMetaOf(list, id) {
  * (before_run, as Claude Code's panel reads it from the transcript), how it ended as toolCallEnded, the remedy as
  * toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
  * rewrite as toolResultRewritten and what changed the input the call ran with as executedInput (inputChangedOf()), and
- * what refused the call as the program says it live (refused_by, refusedByOf()). null when the record says none of these.
+ * what refused the call as the program says it live (refused_by, refusedByOf()); a refusal the program decided
+ * (permissionDecision with decision reject) as permission_decision { decision, source, reason_type }, the parts of a
+ * result written for the model alone as toolResultForClaude (for_claude, forClaudeTextsOf()), and the kind of a call
+ * whose request got no answer as unanswered (unansweredEntry()). null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
   const rewritten = !!rec.toolResultRewritten;
   const remedy = !rewritten && rec.toolResultRemedy && typeof rec.toolResultRemedy === 'object' ? rec.toolResultRemedy : null;
   const refusal = !rewritten && rec.toolResultFileRefusal && typeof rec.toolResultFileRefusal === 'object' ? rec.toolResultFileRefusal : null;
+  const decided = rec.permissionDecision && typeof rec.permissionDecision === 'object' && rec.permissionDecision.decision === 'reject' ? rec.permissionDecision : null;
+  const forModel = rewritten ? null : forClaudeTextsOf(rec.toolResultForClaude);
   const entry = {
     ...(typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { non_execution_kind: rec.toolDenialKind } : {}),
+    ...(decided ? { permission_decision: { decision: 'reject', ...(typeof decided.source === 'string' ? { source: decided.source } : {}),
+      ...(typeof decided.reasonType === 'string' ? { reason_type: decided.reasonType } : {}) } } : {}),
+    ...(forModel ? { for_claude: forModel } : {}),
     ...(rec.toolDenialBeforeRun === true && typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { before_run: true } : {}),
     ...(typeof rec.toolCallEnded === 'string' && rec.toolCallEnded ? { call_ended: rec.toolCallEnded } : {}),
     ...(remedy ? { remedy } : {}),
@@ -298,7 +343,15 @@ function transcriptResultMeta(r) {
     ...(inputChangedOf(rec.executedInput) ? { input_changed: true } : {}),
     ...(refusedByOf(rec) ? { refused_by: refusedByOf(rec) } : {}),
   };
-  return Object.keys(entry).length ? entry : null;
+  return Object.keys(entry).length ? unansweredEntry(entry, rec) : null;
+}
+
+/* The parts of a result written for the model alone as a transcript keeps them (toolResultForClaude), as the panel
+   takes them: one to FOR_CLAUDE_MOST texts, each of one to FOR_CLAUDE_CHARS characters; null for anything else. */
+const FOR_CLAUDE_MOST = 16;
+const FOR_CLAUDE_CHARS = 2000;
+function forClaudeTextsOf(v) {
+  return Array.isArray(v) && v.length > 0 && v.length <= FOR_CLAUDE_MOST && v.every((p) => typeof p === 'string' && p !== '' && p.length <= FOR_CLAUDE_CHARS) ? v.slice() : null;
 }
 
 /* The sources executedInput can name in a transcript that change the input a call runs with: a mod, a hook of the
@@ -352,6 +405,64 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
   const advice = !!e.remedy && typeof e.remedy === 'object' && e.remedy.kind === 'advice_to_claude' && (invalid || !SHELL_TOOLS.has(tool));
   if (!advice && !invalid) return null;
   return { ...(advice ? { forClaude: true } : {}), ...(invalid ? { invalidInput: true } : {}) };
+}
+
+/*
+ * What the row of a call of the conversation itself says at its end beyond the user's answer, as Claude Code's panel
+ * writes it, from the program's entry for its result (`entry`) and its account of the call (`account`, tool_use_result,
+ * null where that may have been rewritten), for a page to write (media/claude-end-words.js, claude-refusal-words.js):
+ *   endWord       Not run, Blocked, Withheld or Stopped for an error the user's answer did not end (`decided` false:
+ *                 call-end.js heldWord())
+ *   turnedDown    the settings or auto mode turned the call down, which the row may say in its refuser's sentence
+ *                 (call-end.js turnedDown())
+ *   longSleep     a shell call refused as a long wait (remedy long_sleep)
+ *   checkFailure  why auto mode could not check a call that did not run (call-end.js checkFailureOf())
+ *   removalRisk   what a delete the safety check refused could have done (call-end.js removalRiskOf())
+ *   ruleTool      the tool a permission rule would let run a call auto mode refused (call-end.js ruleToolOf())
+ *   rewritten     a plugin rewrote the failed call's result (rewritten_by_plugin)
+ *   runFailure    the program's word for a Bash call that ended without an error but failed (hiddenRunFailure: 'tests'
+ *                 for tests that failed)
+ *   exitWords, exitMeaning  what the program makes of the exit code of a Bash call that is not an error
+ *                 (returnCodeInterpretation, and the exitMeaning that goes with it), not for one moved to the
+ *                 background with nothing printed
+ * {} for none of these.
+ */
+function rowEndOf({ tool = '', text = '', isError = false, entry = null, account = null, decided = false } = {}) {
+  const out = {};
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const remedy = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
+  if (isError) {
+    const kind = rowKind(e);
+    const word = decided ? '' : heldWord({ tool, text, isError, entry: e, kind });
+    if (word) out.endWord = word;
+    if (!decided && turnedDown({ tool, text, kind })) out.turnedDown = true;
+    if (SHELL_TOOLS.has(tool) && remedy.long_sleep === true) out.longSleep = true;
+    if (word === 'Not run' && checkFailureOf(e)) out.checkFailure = checkFailureOf(e);
+    if (removalRiskOf(e)) out.removalRisk = removalRiskOf(e);
+    if (ruleToolOf(e)) out.ruleTool = ruleToolOf(e);
+    if (e.rewritten_by_plugin === true) out.rewritten = true;
+    return out;
+  }
+  const a = tool === 'Bash' && account && typeof account === 'object' && account.mayBeRewritten !== true ? account : null;
+  if (!a) return out;
+  const said = (v) => (typeof v === 'string' && v.length > 0 && v.length <= ACCOUNT_WORDS_MOST ? v : '');
+  if (said(a.hiddenRunFailure)) out.runFailure = said(a.hiddenRunFailure);
+  const quiet = typeof a.backgroundTaskId === 'string' && !!a.backgroundTaskId && a.stdout === '' && a.stderr === '';
+  if (!quiet && said(a.returnCodeInterpretation)) {
+    out.exitWords = said(a.returnCodeInterpretation);
+    if (said(a.exitMeaning)) out.exitMeaning = said(a.exitMeaning);
+  }
+  return out;
+}
+/* The longest of the program's words in its account of a call that rowEndOf() reads. */
+const ACCOUNT_WORDS_MOST = 500;
+
+/* The program's entry for a result (`entry`) as the panel reads it for a message or transcript record `m` that says the
+   request of its calls got no answer (call-end.js unansweredOf()): its kind 'unanswered', where it has a kind. */
+function unansweredEntry(entry, m) {
+  const e = entry && typeof entry === 'object' ? entry : null;
+  const kind = e && (e.non_execution_kind || e.stop_kind === 'user-rejected');
+  return kind && unansweredOf(m) ? { ...e, non_execution_kind: 'unanswered' } : e;
 }
 
 /* The parts of a failed shell call's result that the program marks as written for the model alone (for_claude in its
@@ -1467,12 +1578,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
+      /* The program's entry for the result, its kind unanswered where the message says the request got no answer. */
+      const entry = unansweredEntry(resultMetaOf(msg.tool_result_meta, id), msg);
       if (!msg.parent_tool_use_id) {
-        const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry: resultMetaOf(msg.tool_result_meta, id) });
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry });
         if (how) Object.assign(ev, how);
+        /* What its row says at its end beyond the user's answer (rowEndOf()). */
+        Object.assign(ev, rowEndOf({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry, account: meta, decided: !!how }));
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
-      const entry = resultMetaOf(msg.tool_result_meta, id);
       /* What a WebSearch's result says beyond its words (web-search-hits.js): that the search failed though the result
          is not an error (its row is then drawn as failed), the pages its row lists, and the query the result's first
          line names. */
@@ -1890,4 +2004,5 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };
+  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
+  rowEndOf, unansweredEntry };

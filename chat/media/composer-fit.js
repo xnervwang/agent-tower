@@ -630,9 +630,17 @@
       set(F.lower(look));
     }
   }
+  /* On a Codex page the box is out of the page while an approval takes its place (codex-chrome.css): of no width, its
+     row is not fitted meanwhile, which would leave it fitted for no room at all and drawn so for a frame as the box
+     comes back. It keeps its steps, right again as it comes back at the same width; a change it missed meanwhile
+     (`missed`) is fitted as it comes back, before that frame is drawn. */
+  const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
+  let missed = false;
   /* Fits the row starting with the pill off the model's line, then, on a Codex page in the narrow box, raises the pill
      where that line has room for it. */
   function fitRow() {
+    if (outOfPage()) { queued = false; missed = true; return; }
+    missed = false;
     const box = !!map && narrow();
     if (map) mapUp(false);
     if (box) { mapOff(false); turnOff(false); }
@@ -671,7 +679,11 @@
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(() => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } }).observe(composer);
+    new ResizeObserver(() => {
+      if (outOfPage() || (composer.clientWidth === width && !missed)) return;
+      width = composer.clientWidth;
+      if (missed) now(); else later();
+    }).observe(composer);
     sizes = new ResizeObserver(later);
   }
   /* When the page is resized (its tab or the side bar changed width), the row is fitted to the new width in the same

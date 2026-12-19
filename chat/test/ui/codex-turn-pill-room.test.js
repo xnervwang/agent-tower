@@ -68,7 +68,7 @@ test('codex-chrome.css: the data-map-off mark takes the pill out of the row at a
 });
 
 test('composer-fit.js: in the narrow box a passing pill that does not go up is left out of the row', () => {
-  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) \{ mapOff\(false\); turnOff\(false\); \}\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*menuAfterFit\(\);\n\s*\}/,
+  assert.match(FIT, /function fitRow\(\) \{\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}\n\s*missed = false;\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) \{ mapOff\(false\); turnOff\(false\); \}\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*menuAfterFit\(\);\n\s*\}/,
     'the marks cleared before the row is fitted, in the narrow box only, where this file keeps them');
   const lift = body(FIT, 'function liftMap() {');
   assert.match(lift, /m\.free\)\) return false;/, 'not up where the model\'s line has no room for it');

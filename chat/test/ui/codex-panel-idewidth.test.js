@@ -130,7 +130,7 @@ test('codex-chrome.js: the row is fitted again from none whenever its width or i
   assert.match(OWN, /if \(cutBy\(e\) > 0\) return false;/, 'a part with its words cut short does not fit');
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');
   assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
-  assert.match(OWN, /new ResizeObserver\(\(\) => \{ if \(row\.clientWidth !== width\) \{ width = row\.clientWidth; later\(\); \} \}\)\.observe\(row\);/);
+  assert.match(OWN, /new ResizeObserver\(\(\) => \{\n\s*if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);\n\s*\}\)\.observe\(row\);/);
   assert.match(OWN, /new MutationObserver\(fitWords\)\.observe\(row, \{ subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: \['hidden', 'class', 'style'\] \}\);/,
     'at once, in the observer\'s microtask; not on data-cx-icons, which it sets');
 });

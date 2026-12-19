@@ -531,16 +531,26 @@
 
   /*
    * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
-   * sender ("Agent Tower notice: ", "Supervisor notice from Agent Tower: ", "Codex Plus notice: " for one Codex Plus
-   * left in the conversation) and its lines, a hook's feedback its lines alone, each line without a list's mark, the
-   * empty ones left out, the sessions' keys in brackets taken out, joined by " · ". Every notice is folded the same
-   * way, so that two kinds of them do not look different on one page. null for an aside folded otherwise.
+   * sender ("Agent Tower notice: ", "Codex Plus notice: " for one Codex Plus left in the conversation) and its lines, a
+   * hook's feedback its lines alone, each line without a list's mark, the empty ones left out, the sessions' keys in
+   * brackets taken out, joined by " · ". Every notice of these is folded the same way, so that two kinds of them do not
+   * look different on one page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor
+   * (towerNotice), which every agent's page draws as another conversation's message is drawn.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, by ChatPage.TOWER_NOTICE): a
+     line of the program's with that label. The tests require chat.js; the page loads it after this file, so it is read
+     when an aside is drawn. */
+  function towerNotice(item) {
+    const P = typeof module === 'object' && module.exports ? require('./chat.js')
+      : typeof self !== 'undefined' && self.ChatPage ? self.ChatPage : null;
+    return !!item && item.system === true && !!P && P.TOWER_NOTICE instanceof RegExp && P.TOWER_NOTICE.test(String(item.label || ''));
+  }
   function asideFold(item) {
     const label = String((item && item.label) || '');
+    if (towerNotice(item)) return null;
     const notice = NOTICE_LABELS.test(label);
     if (label !== 'Hook feedback' && !notice) return null;
     const kept = String((item && item.text) || '').replace(SESSION_KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean);

@@ -33,6 +33,8 @@ function block(from) {
 }
 const CARD = block('  function mapModelName() {');
 const LISTED = (/\n {2}const listedName = [^\n]+\n/.exec(PAGE) || [''])[0];
+/* The newest reply's model as the button reads it (servedNow). */
+const SERVED = (/\n {2}const servedNow = [^\n]+\n/.exec(PAGE) || [''])[0];
 /* The model button's lines that name the model, up to where it reads the effort (paintModelBtn). */
 const PILL = (() => {
   const from = '  function paintModelBtn(loading) {';
@@ -45,13 +47,13 @@ const PILL = (() => {
 /* What a page of agent `agent` names model `id` on the map's card and on the model button, with the model list `list`.
    The page puts the model of the head on the button (applyModels). */
 function names({ agent = 'Claude Code', list, id }) {
-  assert.ok(LISTED, 'chat.js has listedName');
+  assert.ok(LISTED && SERVED, 'chat.js has listedName and servedNow');
   const ctx = {
     AGENT: agent, C, P, MN: agent === 'Claude Code' ? N : null, SP: null, models: { list, error: '' },
     head: id ? { model: { id } } : null, modelSel: { dataset: { current: id || '' } },
   };
   vm.createContext(ctx);
-  vm.runInContext(`${LISTED}\n${CARD}\nfunction buttonName(loading) {${PILL}\nreturn name;\n}`, ctx);
+  vm.runInContext(`${LISTED}\n${SERVED}\n${CARD}\nfunction buttonName(loading) {${PILL}\nreturn name;\n}`, ctx);
   return { card: ctx.mapModelName(), button: ctx.buttonName(false) };
 }
 

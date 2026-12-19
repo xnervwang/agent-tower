@@ -62,7 +62,7 @@ test('a call stopped while it ran shows its result in its box unless it is the p
   assert.ok(PAGE.includes("!(declined && !result && !feedback)) setOpen(entry, true);"), 'a failed row with words to show opens on them');
   assert.ok(PAGE.includes("(waiting || (!!declined && !result))"), 'an MCP row with nothing to show draws no box');
   /* Those words are not drawn as a failure's: the call did not fail. */
-  assert.ok(PAGE.includes("const ended = !!P.outcomeOf(AGENT, it);\n    const FO = AGENT !== 'Codex' && it.state === 'error' && !ended && window.ClaudeFailedOut"), 'not by ClaudeFailedOut');
+  assert.ok(PAGE.includes("const ended = !!P.outcomeOf(AGENT, it) || (typeof CEW !== 'undefined' && !!CEW && !!CEW.heldWord(it));\n    const FO = AGENT !== 'Codex' && it.state === 'error' && !ended && window.ClaudeFailedOut"), 'not by ClaudeFailedOut');
   assert.ok(PAGE.includes("shell && it.state === 'error' && !ended && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure"), 'nor by ClaudeShellFailure');
   const at = (f) => SCRIPTS.findIndex((e) => e[1] === f);
   assert.ok(at('claude-ended-words.js') >= 0 && at('claude-ended-words.js') < at('chat.js'), 'the page loads it before chat.js');

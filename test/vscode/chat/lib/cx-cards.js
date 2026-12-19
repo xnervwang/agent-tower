@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cx = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 const FA = require('./cx-cx101menu');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
@@ -378,7 +379,7 @@ async function run(t) {
       'a subagent\'s command request asks "Do you want Test runner to run this command?", as Codex words it, with no "#from subagent" tag after it', sub);
     await cx.pointerAway(c2);
     await shot('cx-cards-subagent', { features: ['codex-subagent-ask-words'], part: EDITOR,
-      expect: 'Right above the message box the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
+      expect: 'At the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
 
     await post(cx.viewOf([...start,
       { type: 'toolCall', id: 'cc-edit-1', name: 'apply_patch', input: { patchText: `*** Begin Patch\n*** Add File: ${FILE}\n+Notes kept beside the project.\n*** End Patch`, path: FILE }, at: at(2) },
@@ -390,7 +391,7 @@ async function run(t) {
       'the row of the change names the file whole, "outside-notes.txt", and only its long folder is cut', row);
     await cx.pointerAway(c2);
     await shot('cx-cards-file-row', { features: ['codex-file-row-name'], part: EDITOR,
-      expect: 'In the log a row "Edit outside-notes.txt" with the file\'s name whole, then its long folder in grey cut with an ellipsis at the row\'s end; right above the message box the request "Make this edit to outside-notes.txt?".' });
+      expect: 'In the log a row "Edit outside-notes.txt" with the file\'s name whole, then its long folder in grey cut with an ellipsis at the row\'s end; at the foot of the page, over Work locally, the request "Make this edit to outside-notes.txt?", the message box not shown while it waits.' });
 
     await otherDialogs(t, c2, post, at, now);
 
@@ -426,8 +427,8 @@ async function run(t) {
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, second.uri);
+    await cx.closeTab(call, opened.uri);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
@@ -435,4 +436,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+/* Its two tabs are closed however the step ends, by the ids they are named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run) };

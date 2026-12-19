@@ -13,6 +13,7 @@
  */
 const cx = require('./cx-timeline-rows');
 const { sideBarAway } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTHS = [262, 400];
@@ -108,12 +109,12 @@ async function run(t) {
       if (width === 262) {
         await cx.pointerAway(chat);
         await shot('cx-cardfold-01-262', { features: ['codex own rows'], part: EDITOR,
-          expect: 'A Codex conversation in a narrow tab at the left of the editor area: right above the message box the open request "Allow this command?" in bold, the fold arrow at the right end of that line, not under it; under it "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers Allow once, Deny and Deny and stop the turn.' });
+          expect: 'A Codex conversation in a narrow tab at the left of the editor area: at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the open request "Allow this command?" in bold, the fold arrow at the right end of that line, not under it; under it "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers Allow once, Deny and Deny and stop the turn.' });
       }
       console.log(`    measured ${at}: ${JSON.stringify({ card: Math.round(got.card.height * 10) / 10, title: got.title.height, line: got.line, lines: got.lineCount, foldTop: Math.round((got.fold.top - got.title.top) * 10) / 10, foldRightGap: Math.round((got.title.right - got.fold.right) * 10) / 10 })}`);
     }
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, opened.uri);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
@@ -121,4 +122,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf, readCard };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run), viewOf, readCard };

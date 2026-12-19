@@ -439,19 +439,18 @@ test('the Effort row picked moves to the next level, round to the lowest, and le
 
 /* ---------- Switch model ---------- */
 
-test("Switch model has the model alone at its right on a Claude Code page, the pill's words on an OpenCode one", () => {
+test("Switch model has the model as the panel's menu names it at its right on a Claude Code page, the pill's words on an OpenCode one", () => {
   const src = partOf("    if (AGENT !== 'Codex') {\n      const model = list.find((c) => c.name === 'model');", "\n    /* A section's commands come last");
-  const trail = (agent, ultra) => {
+  const trail = (agent) => {
     const modelSel = el('button', '');
-    modelSel.append(el('span', 'model-name', 'Opus 5.5'), el('span', 'model-effort', ' Medium'), ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
+    modelSel.append(el('span', 'model-name', 'Opus 5.5'), el('span', 'model-effort', ' Medium'), el('span', 'model-ultracode', ' · Ultracode'));
     const list = [{ name: 'model' }, { name: 'focus' }];
     // eslint-disable-next-line no-new-func
-    new Function('AGENT', 'list', 'modelSel', 'view', src)(agent, list, modelSel, { focus: false });
+    new Function('AGENT', 'list', 'modelSel', 'view', 'MN', 'switchModelTrail', src)(agent, list, modelSel, { focus: false }, agent === 'Claude Code' ? {} : null, () => 'Default');
     return list[0].trail;
   };
-  assert.equal(trail('Claude Code'), 'Opus 5.5', 'the model, its effort being the Effort row');
-  assert.equal(trail('Claude Code', true), 'Opus 5.5', 'nor Ultracode, which has its own row');
-  assert.equal(trail('OpenCode'), 'Opus 5.5 Medium', 'an OpenCode page, which has no Effort row, as before');
+  assert.equal(trail('Claude Code'), 'Default', "the name of the row the model menu checks (switchModelTrail), not the button's words");
+  assert.equal(trail('OpenCode'), 'Opus 5.5 Medium · Ultracode', 'an OpenCode page, which has no Effort row, as before');
 });
 
 /* ---------- Settings ---------- */

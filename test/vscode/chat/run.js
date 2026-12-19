@@ -48,7 +48,8 @@
  * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
- * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
+ * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
+ * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: Claude Code's and
  * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
  * official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
@@ -5347,6 +5348,13 @@ async function main() {
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
     if (!real && step('claude-ring-empty')) await require('./lib/claude-ring-empty').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The box over the context ring kept off a request waiting for its answer, on a Claude Code, a Codex and an OpenCode
+       page, and closed at once as the keyboard's focus moves on (lib/ring-box-asks.js). */
+    if (!real && step('ring-box-asks')) await require('./lib/ring-box-asks').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* Select All in the message box kept from VS Code, so that no select all of its own comes back and takes in the next
+       key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
+       (lib/box-select-all.js). */
+    if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
@@ -5473,6 +5481,10 @@ async function main() {
        reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
        program (lib/claude-y6-misc.js). */
     if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The stop button leaving the keyboard in the message box on a Claude Code, an OpenCode and a Codex page, and Cmd+Esc
+       on an OpenCode and a Codex conversation with a chat tab and the chat sidebar both open going back to the page
+       that took the keyboard last (lib/page-focus-keys.js). */
+    if (!real && step('page-focus-keys')) await require('./lib/page-focus-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
@@ -5529,6 +5541,11 @@ async function main() {
        subagent failed, Declined alone on the declined call's row, while the conversation runs and once its tab is
        opened again from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
     if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* How a Claude Code page ends the row of a call the user's answer did not end and what its box says, as the panel
+       words them by what the program says of the call (Stopped, Killed · exit 137, Tests failed, No matches found, Not
+       run, Blocked with the refuser's sentence), while the conversation runs and once its tab is opened again from the
+       transcript, on the stand-in claude program (lib/claude-row-ends.js). */
+    if (!real && step('claude-row-ends')) await require('./lib/claude-row-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5539,7 +5556,7 @@ async function main() {
        566; at the right end of the model's line at 346 and 393; and on a line of its own under the buttons at 262.
        Then the goal is cleared, once its button's fill under the pointer has been read, so that a later step starts
        without a goal (lib/cx-goalpill.js). */
-    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
@@ -5675,7 +5692,7 @@ async function main() {
     if (!real && step('claude-panel-icons')) await require('./lib/claude-panel-icons').run({ page, call, check, shot, until, folder: p.folder, root });
     /* More icons a Claude Code page takes from the Claude Code panel's own drawings: the slash on the commands button,
        the send arrows, the mode icons, the @ list's file and folder icons, Open in editor, a turn error's Copy and the
-       tab's done badge. On the stand-in claude program (lib/claude-official-glyphs.js). */
+       tab's envelope once it is marked unread. On the stand-in claude program (lib/claude-official-glyphs.js). */
     if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root, proc: w.proc });
     /* The tooltips the page draws for anything with a title, styled as in the Claude Code panel's new look: on the
        buttons under the message box, Copy code, a Monitor's name, a request card's fold button and place, the effort
@@ -6071,8 +6088,9 @@ async function main() {
        into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
     if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
-       <out>/compare (lib/cx-compare.js). */
-    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+       <out>/compare (lib/cx-compare.js): cx-compare those as written, cx-compare-work-items the work items. */
+    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare');
+    if (!real && step('cx-compare-work-items')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare-work-items');
     /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
        conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). After cx-compare: its live cases
        send turns into the long conversation, which cx-compare pictures as it was written. */
@@ -6082,7 +6100,7 @@ async function main() {
     if (!real && step('cx-row-fold')) await rowFold.run({ page, call, check, shot, until, sleep, frameWith, out: OUT, prepared: compared, user: p.user });
     /* Where the keyboard goes when an approval comes in while the user types in the box, and what Enter does then, on
        Codex's own page and on Agent Tower's (lib/cx-approval-typed.js). */
-    if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, ext, check, shot, until, sleep, out: OUT, prepared: compared });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
     const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared, stepsBefore: () => stepsStarted - 1 };
