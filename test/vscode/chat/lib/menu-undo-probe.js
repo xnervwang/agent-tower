@@ -232,4 +232,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, watch, markBox, boxText };
+module.exports = { run, watch, takeWatch, markBox, boxText };

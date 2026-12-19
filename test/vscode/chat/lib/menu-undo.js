@@ -31,6 +31,7 @@ const claude = require('./t6-asks-claude');
 const opencode = require('./opencode-turns');
 const { keysOf, pressRaw } = require('./box-edit-keys');
 const { front } = require('./window-front');
+const probe = require('./menu-undo-probe');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -148,13 +149,22 @@ async function run(t) {
          program's window can take it on a test machine. */
       const raised = (await focused()) === true ? '' : await front(page, null, focused, 5000);
       await f.evaluate(watch).catch(() => false);
+      /* The focus's time line in the window (W), the frame that holds the page (H) and the page (P), as
+         lib/menu-undo-probe.js keeps it, with the editing commands the page ran. */
+      const t0 = Date.now();
+      const layers = [[page.mainFrame(), 'W'], [f.parentFrame(), 'H'], [f, 'P']].filter(([fr]) => !!fr);
+      for (const [fr, l] of layers) await fr.evaluate(probe.watch, [t0, l]).catch(() => {});
       const failed = await how();
       if (stays) await sleep(1500);
       const { r, held } = await settle(f, want);
       const w = await page.evaluate(windowNow).catch(() => ({}));
       const events = await f.evaluate(() => (window.__menuUndoWatch || {}).events || []).catch(() => []);
       const system = await focused();
-      console.log(`  note  menu-undo: ${name}: ${what}: ${events.join(' ') || 'nothing heard'}${raised ? ` (the window put in front first: ${raised})` : ''}`);
+      const all = [];
+      for (const [fr] of layers) all.push(...(await fr.evaluate(probe.takeWatch).catch(() => [])));
+      all.sort((a, b) => a[0] - b[0]);
+      const timeline = all.map(([ms, l, x]) => `${l}:${x}@${ms}`).join(' ');
+      console.log(`  note  menu-undo: ${name}: ${what}: ${events.join(' ') || 'nothing heard'}${raised ? ` (the window put in front first: ${raised})` : ''}; ${timeline}`);
       check(!failed && held && !w.dirty, `${name}: ${what}`, { failed, box: r, window: w, events, system, raised });
       return r;
     };
