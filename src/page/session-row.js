@@ -51,11 +51,11 @@
   const awayWords = (row) => (row.away === 'panel' && row.awayWhere ? `Open in ${row.awayWhere}` : AWAY_WORDS[row.away] || '');
   /* The row's name for a screen reader, in the Claude Code panel's order: what it is doing (Needs input for one waiting
      for the user, else Working and where, Unread for a reply not read, or where it is open while idle; nothing for a
-     closed idle one), its title, the worktree it is in and its time, joined by commas. */
+     closed idle one), its title, the worktree it is in, the other project it belongs to and its time, joined by commas. */
   function rowName(row) {
     const place = placeOf(row);
     const doing = row.needs ? 'Needs input' : row.runs ? (place ? `Working in ${place}` : 'Working') : row.unread ? 'Unread' : place ? `Open in ${place}` : '';
-    return [doing, row.title, row.worktree, row.time].filter(Boolean).join(', ');
+    return [doing, row.title, row.worktree, row.project ? `in ${row.project}` : '', row.time].filter(Boolean).join(', ');
   }
 
   /* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
@@ -177,6 +177,7 @@
       if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
       for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
       if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
+      if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {
         if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(el('span', 'sl-unread-dot')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }

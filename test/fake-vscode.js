@@ -88,7 +88,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
   const state = {
     commands: [], context: {}, extensions: [], clipboard: '', views: {}, webviews: {}, status: [], log: [], handlers: {},
     said: [], answers: [], watchers: [], config: {}, trusted, configWrites: [], quickPicks: [], external: [],
-    documents: {}, shown: [], decorations: [],
+    documents: {}, shown: [], decorations: [], statusMessages: [],
   };
   /* An open document over `state.documents[uri.path]`; edits applied to it change that text and leave it unsaved. */
   const documentOf = (uri) => ({
@@ -156,7 +156,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
       showInformationMessage: answer('info'),
       showWarningMessage: answer('warning'),
       showErrorMessage: answer('error'),
-      setStatusBarMessage: () => new Disposable(() => {}),
+      setStatusBarMessage: (text, ms) => { state.statusMessages.push([text, ms]); return new Disposable(() => {}); },
       createQuickPick: () => {
         const accepted = new EventEmitter(), hidden = new EventEmitter(), typed = new EventEmitter();
         const qp = { items: [], activeItems: [], selectedItems: [], title: '', placeholder: '', matchOnDetail: false, hidden: false, value: '',

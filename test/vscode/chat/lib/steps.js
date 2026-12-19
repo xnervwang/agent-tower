@@ -531,6 +531,8 @@ const NEEDS = {
   'cx-judge': [],
   'cx-elsewhere-idle': [],
   'cx-elsewhere-window': [],
+  'window-route': [],
+  'window-route-host': [],
   'claude-exit-stderr': [],
   'claude-copy-nbsp': [],
   'claude-bars-flip': [],

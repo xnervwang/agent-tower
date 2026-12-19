@@ -238,7 +238,10 @@ test('a conversation this window had open is listed from what it knew until Open
   const clock = { at: 10000 };
   const { source } = setup({ records, here, withIds: true, hosted: async () => host, clock });
   const ids = async () => (await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId).sort();
-  assert.deepEqual(await ids(), ['ses_new', 'ses_old'], 'open here and not in the records yet, it is listed');
+  const first = (await source.listSessions({ folders: ['/w/p'] })).sessions;
+  assert.deepEqual(first.map((x) => x.sessionId).sort(), ['ses_far', 'ses_new', 'ses_old'], 'open here and not in the records yet, it is listed, also one of another project');
+  assert.deepEqual(first.map((x) => [x.sessionId, x.project || '']).sort(), [['ses_far', 'other'], ['ses_new', ''], ['ses_old', '']],
+    'the one of another project carries the name of its project');
   delete here.ses_new;
   delete here.ses_far;
   source.touched('ses_new');
@@ -246,7 +249,7 @@ test('a conversation this window had open is listed from what it knew until Open
   let by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
   assert.deepEqual([by.ses_new.title, by.ses_new.activity, by.ses_new.running, by.ses_new.kind], ['Sleep test', 'working', true, 'user'],
     'its tab closed: the row keeps the title it had and the host\'s state');
-  assert.equal(by.ses_far, undefined, 'one outside the folders is not listed');
+  assert.equal(by.ses_far, undefined, 'one outside the folders is not listed once its tab is closed');
   host = [{ id: 'ses_new', state: 'stopped', lastReplyAt: 1500 }];
   by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
   assert.deepEqual([by.ses_new.activity, by.ses_new.lastReplyAt], ['stopped', 1500], 'its turn over, the host\'s reply time comes before the records have it');

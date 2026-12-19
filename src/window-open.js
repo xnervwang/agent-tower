@@ -20,6 +20,12 @@
  * conversation, which closes it and writes the outcome in <id>.done. A request with a kind has a format of its own,
  * KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build that
  * reads KINDED also checks the kind.
+ *
+ * A request of kind 'show' (showElsewhere) goes to the window a conversation belongs in, whose session list has it,
+ * though no window shows it: that window opens it, comes to the front and says in <id>.done whether it is shown. It
+ * names the process id of that window in `to` when the asker picked one; a window that shows the conversation takes
+ * it too. One left for a window that is still starting (leaveShow) carries `until`, the time it may be taken by, and
+ * nobody waits for it.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -29,7 +35,7 @@ const { writeAtomic, sharedHome } = require('./files');
 const OPEN_DIR = 'open';
 const FORMAT = 1;
 const KINDED = 2;
-const KINDS = ['answer', 'close', 'model'];
+const KINDS = ['answer', 'close', 'model', 'show'];
 /* How long an asking window waits for another to take its request. */
 const WAIT_MS = 5000;
 const READY_MS = 120000;
@@ -40,6 +46,12 @@ const CLOSE_MS = 25000;
 /* The same wait for a model change, counted from when the request had to be taken: the source's 12 seconds
    (src/set-model.js SOURCE_MS) and 2 more, so that setModel() settles within about 20 seconds. */
 const MODEL_MS = 14000;
+/* How long the asking window waits for <id>.done once a window has taken a show request: the session list opening the
+   conversation in that window (src/session-list.js opening()), with time to spare. */
+const SHOW_MS = 15000;
+/* How long a show request left for a window that is still starting can be taken: VS Code opening a new window, the
+   extensions starting in it and its session list being built. */
+const LATER_MS = 180000;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
 const NAME = /^[0-9a-z]+-[0-9a-f]{8}$/;
@@ -57,10 +69,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * whether this window shows that conversation and can close it, and `close(sourceId, sessionId, confirmed)` resolves
  * the { outcome, reason } of closeConversation() in src/views.js. For a model change, `canModel(sourceId,
  * sessionId)` says whether this window shows that conversation, and `model(sourceId, sessionId, { model, effort, by })`
- * resolves the result of setModel() (src/set-model.js).
+ * resolves the result of setModel() (src/set-model.js). For showing a conversation in the window it belongs in,
+ * `canShow(sourceId, sessionId)` says whether this window can open it here, and `show(sourceId, sessionId, row)`
+ * opens it here, resolving to true once it is shown. `pid` is this window's process id, which a show request names.
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
-  waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false,
+  waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false, pid = process.pid,
+  canShow = () => false, show = async () => false, showMs = SHOW_MS, laterMs = LATER_MS,
   prepare = async () => ({ ready: false, reason: 'this window cannot open conversations for answers' }), readyMs = READY_MS,
   canClose = () => false, close = async () => ({ outcome: 'failed', reason: 'this window cannot close conversations' }), closeMs = CLOSE_MS,
   canModel = () => false, model = async () => ({ outcome: 'failed', reason: 'this window cannot change models' }), modelMs = MODEL_MS }) {
@@ -155,6 +170,29 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
         : `the window that took it did not answer within ${Math.round(modelMs / 1000)} seconds; the model may have changed` }));
   }
 
+  const showFields = (target, extra) => Object.assign({ sourceId: target.sourceId, sessionId: target.sessionId,
+    title: String(target.title || ''), cwd: String(target.cwd || '') }, Number.isInteger(target.to) && target.to > 0 ? { to: target.to } : {}, extra);
+  /* Asks the window the conversation belongs in to open it and come to the front: the window of process `target.to`
+     when given, else any window that can. Resolves { taken: false } when no window took it, else { taken: true,
+     shown, reason }. */
+  function showElsewhere(target) {
+    return ask('show', showFields(target), showMs,
+      (d) => ({ taken: true, shown: d.shown === true, reason: reasonIn(d) }),
+      (gone) => ({ taken: true, shown: false, reason: gone ? 'this window closed before the window that took the request answered'
+        : `the window that took it did not answer within ${Math.round(showMs / 1000)} seconds` }));
+  }
+  /* Leaves a show request for a window that is still starting, as one VS Code opens on the conversation's folder; it
+     can be taken for laterMs. Returns whether it was written. */
+  function leaveShow(target) {
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const at = now();
+      writeAtomic(path.join(dir, fresh() + '.json'), JSON.stringify(Object.assign({ format: KINDED, kind: 'show', at, from: windowId },
+        showFields(target, { until: at + laterMs }))) + '\n', 0o600);
+      return true;
+    } catch (e) { log('open: writing the request: ' + ((e && e.message) || e)); return false; }
+  }
+
   /* For a request this window has taken: the work is done in the background, so that the requests after it are not
      held up meanwhile, and `<id>.done` gets what `run` resolves, or `failed(reason)` when it throws. */
   function carry(id, run, failed) {
@@ -173,6 +211,16 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     const c = await close(r.sourceId, r.sessionId, r.confirmed === true);
     return { outcome: c && typeof c.outcome === 'string' ? c.outcome : 'failed', reason: c && typeof c.reason === 'string' ? c.reason : '' };
   }, (reason) => ({ outcome: 'failed', reason }));
+
+  /* Opened here, or brought to the front where this window shows it already, and this window comes to the front. */
+  const showTaken = (id, r) => carry(id, async () => {
+    const row = { title: String(r.title || ''), cwd: String(r.cwd || '') };
+    let shown = false;
+    if (here(r.sourceId, r.sessionId) === true) shown = (await reveal(r.sourceId, r.sessionId, row)) === true;
+    if (!shown) shown = (await show(r.sourceId, r.sessionId, row)) === true;
+    if (shown) { try { front(); } catch (e) { log('open: bringing this window to the front: ' + ((e && e.message) || e)); } }
+    return { shown, reason: shown ? '' : 'it could not be opened in that window' };
+  }, (reason) => ({ shown: false, reason }));
 
   const modelTaken = (id, r) => carry(id, async () => {
     const text = (v) => (typeof v === 'string' ? v : '');
@@ -200,14 +248,19 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
       const r = readJson(full);
       const kind = !!r && r.format === KINDED && KINDS.includes(r.kind) ? r.kind : '';
       if (!r || (r.format !== FORMAT && !kind) || r.from === windowId || typeof r.sourceId !== 'string' || typeof r.sessionId !== 'string') continue;
-      if (now() - r.at > waitMs) continue;
+      /* A show request left for a window that is still starting can be taken until its `until`, at most laterMs. */
+      const until = kind === 'show' && Number.isFinite(r.until) ? Math.min(r.until, r.at + laterMs) : r.at + waitMs;
+      if (now() > until) continue;
       let mine = false;
       try {
         mine = (kind === 'answer' ? canPrepare(r.sourceId, r.sessionId) : kind === 'close' ? canClose(r.sourceId, r.sessionId)
-          : kind === 'model' ? canModel(r.sourceId, r.sessionId) : here(r.sourceId, r.sessionId)) === true;
+          : kind === 'model' ? canModel(r.sourceId, r.sessionId)
+            : kind === 'show' ? here(r.sourceId, r.sessionId) === true || ((!Number.isInteger(r.to) || r.to === pid) && canShow(r.sourceId, r.sessionId) === true)
+              : here(r.sourceId, r.sessionId)) === true;
       } catch (_) { mine = false; }
       if (!mine) continue;
       try { fs.renameSync(full, path.join(dir, id + '.taken')); } catch (_) { continue; }
+      if (kind === 'show') { showTaken(id, r); taken++; continue; }
       if (kind === 'answer') { prepareTaken(id, r); taken++; continue; }
       if (kind === 'close') { closeTaken(id, r); taken++; continue; }
       if (kind === 'model') { modelTaken(id, r); taken++; continue; }
@@ -220,15 +273,27 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     return taken;
   }
 
-  return { open, prepareElsewhere, closeElsewhere, modelElsewhere, take, dispose() { closed = true; } };
+  return { open, prepareElsewhere, closeElsewhere, modelElsewhere, showElsewhere, leaveShow, take, dispose() { closed = true; } };
 }
 
 /*
  * Brings this window to the front. VS Code gives an extension no call for that, but its command line opening the
  * window's own folder or workspace file focuses the window that has it open. In a remote window the command line is
  * the one the remote server provides, which asks the local VS Code to do the same.
+ *
+ * The desktop command line finds the running VS Code by its user data folder, which is not the default one when VS
+ * Code was started with --user-data-dir; it would then start another VS Code. That folder holds User/globalStorage,
+ * where `storage` (the extension's globalStorageUri) is, so it is passed on; VS Code can give that as a file: or a
+ * vscode-userdata: address of the same path. The remote one is not given it.
  */
-function bringToFront(vscode, log = () => {}, platform = process.platform) {
+function userDataDirOf(storage) {
+  if (!storage || !['file', 'vscode-userdata'].includes(storage.scheme) || !storage.fsPath) return '';
+  let dir = storage.fsPath;
+  while (path.dirname(dir) !== dir && path.basename(dir) !== 'User') dir = path.dirname(dir);
+  return path.basename(dir) === 'User' ? path.dirname(dir) : '';
+}
+
+function bringToFront(vscode, log = () => {}, platform = process.platform, storage = null, run = null) {
   const cp = require('child_process');
   const ws = vscode.workspace.workspaceFile;
   const folder = (vscode.workspace.workspaceFolders || [])[0];
@@ -239,16 +304,21 @@ function bringToFront(vscode, log = () => {}, platform = process.platform) {
   /* A remote server keeps it in its root, the macOS app under appRoot, and the Linux desktop build two levels up,
      beside resources/app. The Windows desktop build keeps resources/app in a folder named for its commit, beside
      Code.exe and bin, so there it is three levels up. */
-  const cli = [path.join(root, 'bin', 'remote-cli', name), path.join(root, 'bin', name), path.join(root, '..', '..', 'bin', name),
+  const remote = path.join(root, 'bin', 'remote-cli', name);
+  const cli = [remote, path.join(root, 'bin', name), path.join(root, '..', '..', 'bin', name),
     ...(platform === 'win32' ? [path.join(root, '..', '..', '..', 'bin', name)] : [])]
     .find((p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } });
   if (!cli) { log('open: no command line found to bring this window to the front'); return false; }
   /* On Windows a .cmd runs only through the shell, which takes the command as one line: each path is quoted, so that a
      space in it, as in the folder Microsoft VS Code is installed in, does not split it. */
   const quoted = (p) => (platform === 'win32' ? `"${p}"` : p);
-  cp.execFile(quoted(cli), [quoted(target.fsPath)], { timeout: 15000, shell: platform === 'win32', windowsHide: true },
+  const data = cli === remote ? '' : userDataDirOf(storage);
+  if (cli !== remote && !data) log(`open: no user data folder above ${storage ? String(storage) : 'no storage folder'}; the command line is not given one`);
+  const args = [...(data ? ['--user-data-dir', quoted(data)] : []), quoted(target.fsPath)];
+  log(`open: bringing this window to the front: ${path.basename(cli)} ${args.join(' ')}`);
+  (run || cp.execFile)(quoted(cli), args, { timeout: 15000, shell: platform === 'win32', windowsHide: true },
     (e) => { if (e) log('open: bringing this window to the front: ' + e.message); });
   return true;
 }
 
-module.exports = { createWindowOpen, bringToFront, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, MODEL_MS, FORMAT, KINDED };
+module.exports = { createWindowOpen, bringToFront, userDataDirOf, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, MODEL_MS, SHOW_MS, LATER_MS, FORMAT, KINDED };

@@ -854,12 +854,17 @@ function createEngineSource(agent, deps) {
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
         official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex' }); });
-    /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
+    /* A conversation open here that the engine's list does not have yet, such as a new one before its first message, and
+       one of another project whose page is in this window: the list has it with that project's name (`project`), so
+       that a tab open here is found in it. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
-      if (folders.length && !folders.some((f) => within(s.cwd, f))) continue;
-      sessions.push(toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row,
-        steward: stewardOf(s.sessionId) }));
+      const outside = folders.length > 0 && !folders.some((f) => within(s.cwd, f));
+      if (outside && !s.cwd) continue;
+      const row = toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row,
+        steward: stewardOf(s.sessionId) });
+      if (outside) row.project = path.basename(s.cwd) || s.cwd;
+      sessions.push(row);
     }
     return { sessions, cursor: null };
   }
@@ -1097,8 +1102,27 @@ function createEngineSource(agent, deps) {
       if (!source.shows(sessionId)) return '';
       try { return deps.shownIn ? deps.shownIn(sessionId) : 'tab'; } catch (_) { return ''; }
     },
-    openHere(sessionId) {
-      if (!trusted() || !mine(sessionId)) return Promise.resolve(false);
+    /* { title, cwd } of conversation `sessionId` where no list here has it, for Agent Tower to tell its project and its
+       title, as for a link: for Claude Code, from its transcript in any project folder of Claude Code's configuration
+       folder (src/engines/claude/sessions.js), its folder the one a program goes on in it from. null when not known. */
+    rowOf(sessionId) {
+      if (agent.engine !== 'claude' || !SESSION_ID.test(String(sessionId || ''))) return null;
+      try {
+        const claude = require('../../../src/engines/claude/sessions');
+        const file = claude.transcriptOf(String(sessionId), { env });
+        if (!file) return null;
+        const s = claude.summarize(file) || {};
+        const hints = [s.startCwd, s.cwd].filter((h) => typeof h === 'string' && h);
+        const cwd = claude.startFolderOf(file, { hints }) || '';
+        const title = claude.userTitleOf(file) || claude.sidecarTitleOf(file) || (typeof s.title === 'string' ? s.title : '');
+        return cwd || title ? { title, cwd } : null;
+      } catch (e) { log(`the row of ${sessionId}: ${(e && e.message) || e}`); return null; }
+    },
+    /* With `asked` (the user picked Open Here in Agent Tower's notice that no window of its project is open), one the
+       backend has not listed or opened opens too: the backend finds which agent's it is as it opens it. */
+    openHere(sessionId, _row, how) {
+      const asked = !!how && how.asked === true && SESSION_ID.test(String(sessionId || ''));
+      if (!trusted() || (!mine(sessionId) && !asked)) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)),

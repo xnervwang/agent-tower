@@ -169,6 +169,8 @@ function sessionOf(raw) {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
+    /* The project of a conversation of another project that its source lists because it is open in this window. */
+    project: str(g('project'), 120),
     /* Its first message from the user, when the title is another, which the chat pages' history list matches a search
        against (src/session-history.js); '' when the source does not give it. */
     prompt: str(g('prompt'), 300).trim(),
@@ -757,11 +759,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
   /* project key -> Set of row keys; `labels`: project key -> name; `pids`: row key -> the process ids of the windows
-     whose list has it. */
+     whose list has it; `windows`: process id -> { project, label } of that window's list. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
     out.pids = new Map();
+    out.windows = new Map();
     const dir = path.dirname(shownFile());
     const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
@@ -781,6 +784,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
       if (!out.has(d.project)) out.set(d.project, new Set());
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
+      out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
         /* Another window may list OpenCode's conversations under its other id. */
@@ -1289,6 +1293,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
       return heldOutside(r, out.label, quiet);
     }
+    /* A row of another worktree of this window's repository whose own window lists it too opens in that window, as a
+       link to it does (src/views.js sendHome): that is the window it belongs in. When that window does not take it, it
+       opens here as before. */
+    if (!quiet && typeof host.sendHome === 'function') {
+      let sent = false;
+      try { sent = (await host.sendHome({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd })) === true; }
+      catch (err) { say(`session list: sending "${r.title || r.sessionId}" to its window: ${(err && err.message) || err}`); }
+      if (sent) return { outcome: 'sent', reason: '' };
+    }
     const caps = capsOf(e.source);
     const closedWhere = (closedList().find((c) => c.k === key) || {}).where;
     const at = caps.open.includes(where) ? where : !caps.openAsSet && caps.open.includes(closedWhere) ? closedWhere : caps.open[0];
@@ -1712,13 +1725,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '', ...processesSaid(r, src.label),
+      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
+      r.project ? `Project: ${r.project}` : '', ...processesSaid(r, src.label),
       ...r.badges.map((b) => b.tooltip || b.text), ...r.hover].filter(Boolean);
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
-      badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
+      badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
@@ -2076,6 +2090,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     listingWindows: (sourceId, sessionId) => {
       if (host.trusted && !host.trusted()) return [];
       return (shownElsewhere().pids.get(keyOf(sourceId, sessionId)) || []).slice();
+    },
+    /* The same windows with the project of each one's list: [{ pid, project, label }]. */
+    listingProjects: (sourceId, sessionId) => {
+      if (host.trusted && !host.trusted()) return [];
+      const others = shownElsewhere();
+      return (others.pids.get(keyOf(sourceId, sessionId)) || []).map((p) => Object.assign({ pid: p }, others.windows.get(p) || { project: '', label: '' }));
     },
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,

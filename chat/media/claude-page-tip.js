@@ -18,7 +18,9 @@
  *   none      where the element's own words already say it and show whole; where it has no place, the element gets its
  *             title back for the browser.
  *   keys      Tab onto a button with no words of its own, or none that show whole, shows its tip the same way, without
- *             the parts of it (between " · ") that tell how to click or drag, for ten seconds or until a key.
+ *             the parts of it (between " · ") that tell how to click or drag, for ten seconds or until a key; so does
+ *             Up or Down lighting a list's option that keeps its tip for the keys (data-tip-on-keys), the one the
+ *             focused element names (aria-activedescendant).
  *   where     (spot) 6px under the element, centred on it, at least 8px inside the page, or over it where the page has
  *             no room under it; an element wider than 120px has it start 8px left of the pointer; a part of a button
  *             has it under the button, from where the part starts; an element in a narrow row as a last resort left of
@@ -375,6 +377,16 @@
       const text = String(el.innerText == null ? el.textContent || '' : el.innerText);
       const wordless = !String(el.textContent || '').trim();
       if (wordless || (el.matches(KEYED) && (!/\p{L}/u.test(text) || (keyWords(words) === words && !whole(el, el, doc, win))))) schedule(el, true);
+    });
+    /* Up or Down lighting a list's option that the focused element names (aria-activedescendant), as in the model menu,
+       shows the tip that option keeps for the keys (data-tip-on-keys), as the panel shows a model's address then. */
+    doc.addEventListener('keyup', (e) => {
+      if (!e || e.isComposing || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      const holder = doc.activeElement;
+      const id = holder && typeof holder.getAttribute === 'function' ? holder.getAttribute('aria-activedescendant') : null;
+      const lit = id && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
+      if (!lit || lit === holder || typeof lit.matches !== 'function' || !lit.matches('[data-tip-on-keys]') || !allowed(lit)) return;
+      if (keyWords(wordsOf(lit))) schedule(lit, true);
     });
     doc.addEventListener('scroll', () => {
       const el = pending || shown;
