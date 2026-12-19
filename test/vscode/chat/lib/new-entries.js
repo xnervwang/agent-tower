@@ -13,13 +13,16 @@
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
  *   NE2  the list's + command run while the list is hidden, which starts the conversation in a tab
- *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click; on the empty view's
- *        own page for a new Claude Code or Codex conversation it keeps that page), the command bound
+ *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), the command bound
  *        to Ctrl+Shift+Esc (New Conversation with the Agent Shown) with no chat tab, and Open in Primary Editor; then,
  *        with no chat tab, the editor title bar's Open and the status bar's (clicks), Add to Conversation of a file
  *        and Insert @-Mention, each of which starts a conversation in a tab, also while the empty Agent Tower Chat
  *        view holds a page for a new conversation (with Claude Code or Codex on the bar), and that page stays as it was
  *   NE4  the empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats
+ *
+ * The entries that start a conversation in the Agent Tower Chat view (the bar's New in sidebar and the list's + after
+ * it, New Conversation in the Sidebar, the view's +) keep the empty view's own page for a new Claude Code or Codex
+ * conversation, its box given the keyboard, while the view shows that page; the step waits for it first.
  *
  * and a command that names its agent still starts that agent. Last, the list's + run right after a reload, with the
  * list in front and with it hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code
@@ -181,18 +184,19 @@ async function run(t) {
     await sleep(400);
     return null;
   };
-  /* The Agent Tower Chat view's +: with Claude Code or Codex on the bar the empty view holds its own page for a new
-     conversation of that agent once it has made one, and the + keeps that page (lib/side-plus.js): the same
-     conversation, no tab, its box given the keyboard. Otherwise it starts the bar's agent in the view. */
-  const viewPlus = async (ctx, agent) => {
-    const name = "the Agent Tower Chat view's +";
+  /* An entry that starts a conversation in the Agent Tower Chat view, `act` (by default the view's +): with Claude Code
+     or Codex on the bar the empty view holds its own page for a new conversation of that agent once it has made one,
+     and the entry keeps that page (lib/side-plus.js): the same conversation, no tab, its box given the keyboard.
+     Otherwise it starts the bar's agent in the view. */
+  const viewPlus = async (ctx, agent, name = "the Agent Tower Chat view's +", act = null) => {
+    const go = act || viaUi('agentTower.chat.sidebarNewSession', plusPart);
     const own = agent === 'opencode' ? '' : (await until(async () => { const s = await sidebarNow(); return s && s.standby && s.current === s.standby ? s.standby : null; }, 15000, 300)) || '';
-    if (!own) return tryEntry(name, ctx, viaUi('agentTower.chat.sidebarNewSession', plusPart), { agent, where: 'sidebar' });
+    if (!own) return tryEntry(name, ctx, go, { agent, where: 'sidebar' });
     await dismiss();
     await clearToasts();
     const beforeTabs = (await tabIds()).length;
     let how = '', err = '';
-    try { how = (await viaUi('agentTower.chat.sidebarNewSession', plusPart)()) || ''; } catch (e) { err = String((e && e.message) || e).slice(0, 200); }
+    try { how = (await go()) || ''; } catch (e) { err = String((e && e.message) || e).slice(0, 200); }
     /* Done once the page's box has the keyboard, which the + gives it. */
     const boxed = await until(async () => {
       for (const f of page.frames()) {
@@ -272,9 +276,11 @@ async function run(t) {
     await closeAll();
     for (const where of ['sidebar', 'tab']) {
       await showList();
-      await tryEntry(`New in ${where}`, ctx, () => press(`.sl-new-half[data-where="${where}"]`), { agent, where });
+      if (where === 'sidebar') await viewPlus(ctx, agent, 'New in sidebar', () => press('.sl-new-half[data-where="sidebar"]'));
+      else await tryEntry(`New in ${where}`, ctx, () => press(`.sl-new-half[data-where="${where}"]`), { agent, where });
       await showList();
-      await tryEntry(`the list's + after New in ${where} (click)`, ctx, viaUi('agentTower.newSession', SIDEBAR), { agent, where });
+      if (where === 'sidebar') await viewPlus(ctx, agent, "the list's + after New in sidebar (click)", viaUi('agentTower.newSession', SIDEBAR));
+      else await tryEntry(`the list's + after New in ${where} (click)`, ctx, viaUi('agentTower.newSession', SIDEBAR), { agent, where });
     }
     // NE2. The list hidden.
     await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
@@ -283,7 +289,7 @@ async function run(t) {
     // NE3. The entries outside the session list: commands, the chat view's +, the editor's and the status bar's Open.
     await closeAll();
     await tryEntry('New Conversation', ctx, exec('agentTower.chat.newConversation'), { agent, where: 'tab' });
-    await tryEntry('New Conversation in the Sidebar', ctx, exec('agentTower.chat.newConversationInSidebar'), { agent, where: 'sidebar' });
+    await viewPlus(ctx, agent, 'New Conversation in the Sidebar', exec('agentTower.chat.newConversationInSidebar'));
     await showChatView();
     await viewPlus(ctx, agent);
     await closeAll();

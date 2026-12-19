@@ -30,6 +30,7 @@
  * (screen-px.js); colours a channel off by one at most. The side bar's width, the theme, the engine for
  * new conversations and the channel setting are put back as they were.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -279,7 +280,7 @@ async function run(t) {
     /* A new conversation in the side bar: its id and the frame of its page. */
     const newInSide = async () => {
       const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
-      await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+      await call(NEW_IN_SIDEBAR);
       const id = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
       return { id, f: id ? await inSide(id, 30000) : null };
     };

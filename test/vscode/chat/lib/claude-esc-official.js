@@ -27,6 +27,7 @@
  * With AGENT_TOWER_CHAT_ESC_CONTEXT=1 the step also notes which of a few context keys hold while each page's box has
  * the keyboard, through keys of its own written into the window's keybindings.json for the time (CONTEXT_KEYS).
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const cc = require('./cc-compare');
@@ -120,7 +121,7 @@ async function towerTab(t) {
   return I.shown(t, 'tower', await I.regionOf(t, I.PLACES.mid), '', 60000);
 }
 async function towerSide(t) {
-  await t.call('await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;').catch(() => {});
+  await t.call(NEW_IN_SIDEBAR).catch(() => {});
   return I.shown(t, 'tower', await I.regionOf(t, I.PLACES.side), '', 60000);
 }
 

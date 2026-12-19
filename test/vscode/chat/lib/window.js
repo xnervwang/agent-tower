@@ -32,6 +32,10 @@ const HELPER = path.join(__dirname, '..', 'helper');
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();'
   + ' const api = ex && ex.chat;'
   + ' if (!api) throw new Error("Agent Tower\'s exports have no chat test handle: is AGENT_TOWER_CHAT_TEST_CONTROL set in the window?");';
+/* For the body of a call(): a new conversation in the chat sidebar, made whatever the sidebar shows (chat/index.js
+   api.test.newInSidebar), as New Conversation in the Sidebar made one before it kept the sidebar's own page for a new
+   conversation; resolves to its id, or ''. For the steps that need a conversation of their own there. */
+const NEW_IN_SIDEBAR = `${CHAT} return api.test.newInSidebar();`;
 /* With AGENT_TOWER_UI_PROXY_SERVER set, VS Code's own network goes through that proxy (../../lib/proxy-flags.js). */
 const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes',
   '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : []),
@@ -316,4 +320,4 @@ function fitZoom(width, height) {
   return -Math.round(Math.log(short) / Math.log(1.2)) || 0;
 }
 
-module.exports = { open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT, FLAGS };
+module.exports = { NEW_IN_SIDEBAR, open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT, FLAGS };

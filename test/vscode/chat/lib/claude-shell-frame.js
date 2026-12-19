@@ -36,6 +36,7 @@
  * before it; that page stays the one the side bar built for it while its turn runs. The theme, the engine, the tab and
  * the side bar are put back.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
@@ -328,7 +329,7 @@ async function run(t) {
     const plain = (xs) => xs.map(({ fr, ...x }) => x);
     const before = plain(await sidePages());
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+    await call(NEW_IN_SIDEBAR).catch(() => {});
     /* The conversation the command started, which the side bar holds once the command is done, and its page; not a page
        the side bar showed before it, such as that of a conversation it made to wait for a first message while the
        agent for new conversations changed, whose frame goes once the started one takes its place. */

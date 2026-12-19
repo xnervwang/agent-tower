@@ -32,6 +32,7 @@
  *   - the Claude Code conversation shows up for the first words of its first message too.
  * What was read is written to <out>/corpus-history.json.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const corpusHome = require('../../lib/corpus');
@@ -147,7 +148,7 @@ async function run(t) {
     if (!listed) return;
 
     /* A new Codex conversation in the sidebar, then Session History over it. */
-    await w.call('await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;').catch(() => false);
+    await w.call(NEW_IN_SIDEBAR).catch(() => false);
     await sleep(3000);
     await w.call('await vscode.commands.executeCommand("agentTower.chat.showHistory"); return true;').catch(() => false);
     const frame = await until(async () => {

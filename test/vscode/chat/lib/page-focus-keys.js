@@ -14,12 +14,13 @@
  *     sidebar showed: pressed in the sidebar's message box once it is clicked into, the key goes to the file editor,
  *     and pressed there it goes back to the sidebar's message box, the page that took the keyboard last; then the same
  *     from the tab's box and back to it. No conversation opens on the way. With Codex the empty sidebar first shows a
- *     page of its own for a new conversation, which New Conversation in Sidebar replaces with the page of the
- *     conversation it starts: the step finds the sidebar's page by the id of the conversation it holds and clicks into
- *     it.
+ *     page of its own for a new conversation, which the conversation the step makes in the sidebar (window.js
+ *     NEW_IN_SIDEBAR, as New Conversation in the Sidebar made one before it kept that page) replaces with its own page:
+ *     the step finds the sidebar's page by the id of the conversation it holds and clicks into it.
  * agentTower.chat.claude.channels, the engine setting, the editors and the sidebar's conversation are put back; the
  * secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const oc = require('./opencode-turns');
@@ -143,11 +144,11 @@ async function run(t) {
       if (!check(!!own, `${agent}: with ${agent} set for new conversations, the empty chat sidebar shows its own new-conversation page`, empty || await sidebarNow())) return null;
     }
     const before = ((await sidebarNow()) || {}).current || '';
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+    await call(NEW_IN_SIDEBAR).catch(() => {});
     const held = await until(async () => { const s = await sidebarNow(); return s && s.current && s.current !== before && s.current !== s.standby ? s.current : null; }, 30000, 200);
     const side = held ? await until(() => pageIn(agent, SIDE, held), 30000, 300) : null;
     if (!check(!!side, `${agent}: a conversation of ${agent} shows in the chat sidebar beside the chat tab`, { before, held, sidebar: await sidebarNow() })) return null;
-    if (own) check(await until(() => own.isDetached() || null, 10000, 100) === true, `${agent}: New Conversation in Sidebar replaces the empty sidebar's page with its conversation's page`, { before, held });
+    if (own) check(await until(() => own.isDetached() || null, 10000, 100) === true, `${agent}: a new conversation made in the sidebar replaces the empty sidebar's page with its own page`, { before, held });
     /* The tab comes to the front again after the sidebar showed: the file's group, then the tab's. */
     await call('await vscode.commands.executeCommand("workbench.action.focusSecondEditorGroup"); await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
     await sleep(800);

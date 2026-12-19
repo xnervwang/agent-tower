@@ -63,7 +63,7 @@ const MESSAGE = `Message from "Release checks" (codex:${CX}), not from the user:
 
 test("the Command Palette's New commands start conversations through newConversationId(), and every page comes from show() with the trust gate", () => {
   for (const [command, call] of [['newConversation', 'newConversation()'],
-    ['newClaudeConversation', "newConversationId({ engine: 'claude', user: true })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar', waits: true, user: true })"]]) {
+    ['newClaudeConversation', "newConversationId({ engine: 'claude', user: true })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true })"]]) {
     const line = INDEX.split('\n').find((l) => l.includes(`registerCommand(\`\${brand.prefix}.${command}\``));
     assert.ok(line && line.includes(call), `${command} calls ${call}`);
   }
@@ -82,7 +82,7 @@ test("the Conversations list's New starts the conversation through the window's 
   await t.cc.runSessionAction('create', [], { where: 'tab' });
   assert.deepEqual(t.created.pop(), ['claude', 'tab']);
   t.dispose();
-  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where \}\)/, 'the window\'s create is newConversationId()');
+  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true \}\)/, 'the window\'s create is newConversationId()');
 });
 
 test('New Conversation in Sidebar shows the conversation through the chat editor, so its page comes from show() as a tab\'s does', () => {

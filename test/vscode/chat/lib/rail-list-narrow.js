@@ -31,6 +31,7 @@
  * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations, the
  * stand-in's channel and the rail's setting as they were.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -319,7 +320,7 @@ async function run(t) {
         await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
           return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder).catch(() => false);
         await setting('agentTower.chat.engine', 'claude');
-        await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+        await call('await vscode.commands.executeCommand("notifications.clearAll"); ' + NEW_IN_SIDEBAR).catch(() => {});
       } },
     { engine: 'opencode', agent: 'OpenCode', name: 'OpenCode',
       open: async () => {

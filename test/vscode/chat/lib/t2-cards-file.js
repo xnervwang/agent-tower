@@ -37,6 +37,7 @@
  * empty one, so that only the changed lines are marked; on the first Write's row, whose change was partly rejected,
  * it shows what was written, as Claude Code's panel shows the change a call made.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 const C = require('./t2-cards');
 const { sideLeftAsFound } = require('./editor-room');
@@ -121,7 +122,7 @@ async function sideBar(t) {
     await setting('agentTower.chat.engine', 'claude');
     await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in side bar cards', program: process.execPath, args: [C.STAND_IN], env: { CLAUDE_STAND_IN_LOG: log } }]);
     await call('await vscode.commands.executeCommand("agentTower.chat.sidebarSecondary.focus"); return true;').catch(() => {});
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    await call(NEW_IN_SIDEBAR);
     const f = await inSide();
     if (!check(!!f, 'New Conversation in Side Bar shows a Claude Code conversation in the secondary side bar', !!f)) return;
     await C.send(f, '[turn:claude-card-diff] Raise the version and count the items.');
