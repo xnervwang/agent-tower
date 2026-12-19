@@ -19,7 +19,7 @@
 const path = require('path');
 const fs = require('fs');
 const { readSignIn } = require('./cx-chrome');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -124,6 +124,7 @@ async function run(t) {
     await shot('cxsbs1-host-signin', { on: w.page, features: ['codex-host-sidebar-signin'], part,
       expect: 'A window whose chat sidebar shows only Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", a card filled with Codex\'s green, "Sign in with ChatGPT", and under it a framed list of two cards, "Use API Key" and "Use device code".' });
   } finally {
+    await stopHostFirstOnWindows({ askHost, d, base, until });
     if (w) await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);

@@ -376,4 +376,15 @@ async function run(t) {
   check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');
 }
 
-module.exports = { run, hostProcesses, processesWith };
+/* For a step that stops the conversation host after closing its window: on Windows that close ends VS Code's process
+   tree (window.js close()), the host with it, which leaves the host's lock for the next step's host to wait out
+   (its log says the lock "is stale; taking it"). There the host is stopped, and its exit waited for, before the window
+   closes. Elsewhere the host outlives the window as it does when the user quits VS Code, and the step stops it once no
+   window is left: an open window starts it again for a user's action after the stop, such as a send it retries. */
+async function stopHostFirstOnWindows({ askHost, d, base, until }) {
+  if (process.platform !== 'win32') return;
+  await askHost('stop', { d }).catch(() => null);
+  await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+}
+
+module.exports = { run, hostProcesses, processesWith, stopHostFirstOnWindows };
