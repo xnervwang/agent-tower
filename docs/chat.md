@@ -146,7 +146,7 @@ Use these commands from the message box:
 | `/extension-settings` | Opens Agent Tower's settings |
 | `/docs` | Opens this handbook |
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
-| `/export <file name>` | In OpenCode and Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
+| `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session**, which is also under **Session** in the `/` menu: **Copy to clipboard**, or **Save to file**, which asks where. The Markdown is written as OpenCode's own export writes a session, with each tool call's input and output or error, and with the attachments, permission requests and errors that the page shows. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
 | `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
