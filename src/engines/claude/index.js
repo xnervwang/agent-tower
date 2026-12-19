@@ -1643,8 +1643,9 @@ function createEngine(ctx = {}) {
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
       /* A program let go of while a permission prompt or an MCP server's form waited, in its turn or a background
          subagent's, is killed once it has refused the call or given a call its result (conversation.js stopAsked()),
-         moments after: the engine waits for that, so that the window it goes with does not go first and leave the
-         program to go on without anyone to answer it. */
+         moments after, and one let go of with work going and no turn to finish, such as a subagent in the background,
+         once the wait for it to exit has passed: the engine waits for that, so that the window it goes with does not go
+         first and leave the program to go on without anyone to answer it or to see what it does. */
       const ending = [...open.values()].map((c) => { try { return typeof c.stopping === 'function' ? c.stopping() : null; } catch (_) { return null; } });
       open.clear();
       listeners.clear();
