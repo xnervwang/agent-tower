@@ -226,10 +226,10 @@ In Claude Code and OpenCode conversations, the map shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
-- Subagent rows follow the conversation's row without a section heading.
+- Subagent rows follow the conversation's row without a section heading. In Claude Code, a working subagent's row shows the step Claude Code last reported, such as `Reading src/a.js` or `Bash · Run the tests`.
 - In Claude Code, background tasks come next under a line that shows their count, such as `1 background task`; other kinds of work left running after the turn have their own sections.
 
-Click the conversation's row to replace the list with its details: whether the main agent is working or idle, its model, its context use, and the number of subagents in each state. Click a subagent's row to replace the list with that subagent's details. In Claude Code, a working subagent's details show `Now` and the call it is running, or `Last` and its most recent call; while one of its requests waits, they say so instead. From either view, press Esc or click the back button to return to the list.
+Click the conversation's row to replace the list with its details: whether the main agent is working or idle, its model, its context use, and the number of subagents in each state. Click a subagent's row to replace the list with that subagent's details. In Claude Code, a working subagent's details show `Now` and the call it is running, or `Last` and its most recent call, or else the step Claude Code last reported; while one of its requests waits, they say so instead. In the list of its tool calls, a file's call shows the file name without its folder. From either view, press Esc or click the back button to return to the list.
 
 In Codex conversations, the map shows the conversation's own card, a section for subagents, and sections for work left running. The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. An envelope marks a subagent with a reply you haven't read.
 

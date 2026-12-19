@@ -682,6 +682,9 @@ const SCRIPTS = Object.freeze([
   /* How a Claude Code page names a subagent's call in the agent map's details, which chat.js reads as
      window.ClaudeCallHead. */
   ['media', 'claude-call-head.js'],
+  /* The words a running subagent's progress gives its agent map row, its call's row and its details, which chat.js
+     reads as window.ClaudeSubagentProgress. */
+  ['media', 'claude-subagent-progress.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude

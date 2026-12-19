@@ -151,3 +151,60 @@ body[data-agent="Claude Code"] #log .agent-steps .step-out {
   font-size: var(--small);
   line-height: 1.5;
 }
+/* A call's row drawn whole, as the panel's new look draws a subagent's calls (claude-agent-steps.js bodyOf): its head,
+   what it says at its right in the quiet ink, and its box open under it, in the code font on the code block's fill: a
+   command after its sign with its output under it, a tool's fields (name in the quiet ink, value beside it) and its
+   result under a thin line. */
+body[data-agent="Claude Code"] #log .agent-steps > .step-whole > .step-head {
+  cursor: default;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-said {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  white-space: nowrap;
+  color: var(--cc-quiet, var(--muted));
+  font-size: var(--small);
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box {
+  margin: 6px 0 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box > :is(.step-cmd, .step-fields, .step-out) {
+  margin: 0;
+  padding: 6px 10px;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box > .step-cmd:not(:last-child) {
+  padding-bottom: 0;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-box > .step-out:not(:first-child):not(.step-out-shell) {
+  border-top: 1px solid var(--line);
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-sign {
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-field {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-field-name {
+  flex: none;
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-field-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
