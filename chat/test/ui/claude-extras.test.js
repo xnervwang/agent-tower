@@ -592,7 +592,12 @@ test('a plugin is switched through the host; a session that cannot load its plug
   const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'wp@cc');
   byClass(row, 'cl-switch').fire('click');
   assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'pluginEnable', id: 'wp@cc', enabled: false }], 'from the row without a scope, as the panel asks');
-  assert.equal(byClass(p.box(), 'cl-plugin-busy').textContent, 'Working…');
+  const ring = byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'wp@cc'), 'cl-plugin-dot');
+  assert.equal(ring.getAttribute('data-busy'), '', 'its status dot after the name is the turning ring');
+  assert.equal(ring.getAttribute('role'), 'img');
+  assert.equal(ring.getAttribute('aria-label'), 'Working…', 'named for what is done');
+  assert.equal(ring.title, 'Working…');
+  assert.equal(byClass(p.box(), 'cl-plugin-busy'), null, 'with no words after it');
   p.answer({ ok: true, data: { ...PLUGINS, installed: PLUGINS.installed.map((x) => (x.id === 'wp@cc' ? { ...x, enabled: false } : x)), reload: { told: 1, failed: 1 } } });
   await settle();
   assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Reload plugins');

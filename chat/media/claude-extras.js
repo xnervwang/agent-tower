@@ -1230,6 +1230,10 @@
   /* The dialogs whose loading words the panel's new look writes after its turning ring (data-working,
      media/claude-look.css); its tags dialog writes Loading tags… alone. */
   const RINGED = new Set(['status', 'sandbox', 'plugins', 'hooks', 'permissions', 'memory']);
+  /* The dialogs whose loading words the panel's new look centres in the dialog, 16px above and under them (cl-loading),
+     and the one that writes them in the quiet ink (cl-loading-quiet). */
+  const CENTRED_LOADING = new Set(['sandbox', 'memory']);
+  const QUIET_LOADING = new Set(['status']);
   /* The words a dialog shows while what it loads is on its way: what it marks as working other than a button or a mark
      (a switch's label, the place of a check mark), and Account and usage's Loading usage data…. */
   const LOADING_LINE = ':not(button, span)[data-working], .cl-usage-loading';
@@ -1791,9 +1795,11 @@
       return b;
     };
     if (typeof window !== 'undefined') settleDialogs(document, window);
-    /* The words dialog `kind` shows until its data comes, those of its MCP servers page with `mcp`. */
+    /* The words dialog `kind` shows until its data comes, those of its MCP servers page with `mcp`, drawn as the
+       panel's new look draws that dialog's (media/claude-look.css). */
     const loadingLine = (kind, mcp) => {
-      const p = el('p', 'cl-dialog-message', mcp ? MCP_LOADING : LOADING[kind]);
+      const look = mcp ? '' : CENTRED_LOADING.has(kind) ? ' cl-loading' : QUIET_LOADING.has(kind) ? ' cl-loading-quiet' : '';
+      const p = el('p', `cl-dialog-message${look}`, mcp ? MCP_LOADING : LOADING[kind]);
       return mcp || RINGED.has(kind) ? working(p) : p;
     };
 
@@ -4582,14 +4588,17 @@
         const top = el('div', 'cl-plugin-top');
         const busy = p.busy.get(r.id);
         const name = el('span', `cl-plugin-name${r.enabled ? '' : ' off'}`, r.name);
-        if (r.dot) {
+        /* While the plugin is worked on, its status dot after the name is the turning ring (data-busy), named for what is
+           done (Working…, Uninstalling…, Updating…), as the panel's new look draws it, with no words beside it. */
+        if (r.dot || busy) {
           const dot = el('span', `cl-plugin-dot ${r.state}`);
+          const said = busy || r.statusText;
           dot.setAttribute('role', 'img');
-          dot.setAttribute('aria-label', r.statusText);
-          dot.title = r.statusText;
+          dot.setAttribute('aria-label', said);
+          dot.title = said;
+          if (busy) dot.setAttribute('data-busy', '');
           name.append(dot);
         }
-        if (busy) { const w = el('span', 'cl-plugin-busy', busy); w.setAttribute('role', 'status'); name.append(w); }
         const acts = el('span', 'cl-plugin-actions');
         acts.append(switchOf({ on: r.enabled, label: `Enable ${r.name}`, locked: r.lockText, busy: busyAny,
           onToggle: (want) => (!want && r.projectEnabled ? teamOff(r) : toggle(r, want)) }));

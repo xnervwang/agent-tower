@@ -1452,6 +1452,23 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-w
     border-top-color: Canvas !important;
   }
 }
+/* A dialog's button that cannot be pressed, as the panel's new look draws its dialogs' (.actionButton:disabled): on the
+   fill of one that cannot be used, in the words of one, with no edge, not bold; dashed with no fill in a high contrast
+   theme. One that works keeps its words in the text colour after the ring (below). */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button.cl-action:disabled {
+  border-color: transparent;
+  background: var(--cc-disabled-fill);
+  color: var(--cc-disabled-text);
+  opacity: 1;
+  cursor: default;
+  font-weight: 400;
+}
+body.vscode-high-contrast[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button.cl-action:disabled {
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder);
+  background: transparent;
+  color: var(--cc-quiet);
+}
 /* While a dialog of a Claude Code page works on a change, as the panel's new look draws it there: the button that
    works, off until it is done, is no fainter for being off, its words in the text colour after the ring (a red button's
    in its error label, the agent map's Stop in a quiet button's words), a dialog's button on the fill of one that cannot
@@ -1577,6 +1594,74 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal
 }
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal="true"]:has(:not(button, span, [data-foot])[data-working]) {
   opacity: var(--cl-while-opening);
+}
+/* A dialog's loading words as the panel's new look sets them: at the chat's size; Status's and Context usage's in the
+   quiet ink, the others in the text colour; Sandbox's and Memory's centred with 16px above and under them; Slash
+   commands' Loading skills… (data-foot) centred at the foot of the list, kept in sight on the raised surface with its
+   shadow over the rows above (a hairline in a high contrast theme). */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] :not(button, span)[data-working] {
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box :is(.cl-dialog-message, .cl-help)[data-working] {
+  color: var(--cc-primary);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box .cl-dialog-message.cl-loading-quiet[data-working],
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cu-message[data-working] {
+  color: var(--cc-quiet);
+  opacity: 1;
+  font-style: normal;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-dialog-content > .cl-loading[data-working] {
+  margin-block: 0;
+  padding-block: 16px;
+  text-align: center;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content > [data-foot][data-working] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-block: 8px 0;
+  padding-block: 4px 0;
+  background: var(--at-raised);
+  box-shadow: 0 -4px 4px var(--at-raised);
+  text-align: center;
+}
+body.vscode-high-contrast[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content > [data-foot][data-working] {
+  box-shadow: 0 -1px var(--at-hairline);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-slash-box .cl-skill-list:has(+ [data-foot]) .cl-skill {
+  scroll-margin-bottom: calc(1lh + 12px);
+}
+/* While a plugin is worked on, its status dot after its name is the turning ring, 6px after the name and centred on
+   its first line, as the panel's new look draws it (.pluginName > [data-busy][role]). */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-plugin-name > .cl-plugin-dot[data-busy] {
+  --cl-busy-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
+  box-sizing: border-box;
+  width: var(--cl-busy-ring);
+  height: var(--cl-busy-ring);
+  margin-left: 6px;
+  vertical-align: calc(.5cap - var(--cl-busy-ring) / 2);
+  border: 1.5px solid #d97757;
+  border-top-color: transparent;
+  border-radius: 50%;
+  background: none;
+  opacity: 1;
+  animation: cl-working-turn 1s linear infinite;
+}
+body.vscode-light[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-plugin-name > .cl-plugin-dot[data-busy],
+body.vscode-high-contrast-light[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-plugin-name > .cl-plugin-dot[data-busy] {
+  border-color: #c6613f;
+  border-top-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-plugin-name > .cl-plugin-dot[data-busy] {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-plugin-name > .cl-plugin-dot[data-busy] {
+    border-top-color: Canvas !important;
+  }
 }
 /* Status's facts 6px apart, as the panel's. */
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
