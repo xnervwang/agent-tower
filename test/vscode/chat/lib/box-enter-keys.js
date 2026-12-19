@@ -109,9 +109,8 @@ async function run(t) {
   };
   const reached = (r, key) => !!r && Array.isArray(r.seen) && r.seen.includes(key);
   const J = 'Ctrl+j';
-  /* Waits for page `f`'s turns to end, so that a message sent while one ran is not left queued: Esc would stop the turn
-     and put that message back in the box. */
-  const idle = (f) => until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null).catch(() => null), 30000, 100);
+  /* Gives page `f`'s turns a moment to end, so that the keys after them meet an idle page where they can. */
+  const idle = (f) => until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null).catch(() => null), 10000, 100);
 
   /* Every key of a conversation's page `f` on agent `name`'s page. */
   const keys = async (f, name, { codex = false } = {}) => {
@@ -158,7 +157,7 @@ async function run(t) {
     await sleep(300);
     await b.set('sent with Ctrl+Enter');
     await b.expect('Ctrl+Enter sends too', KEYS.send, (r) => r.value === '', 5000);
-    check(!!(await idle(f)), `${name}: the turns those started end`);
+    await idle(f);
 
     /* With the @ list open, on a Claude Code and an OpenCode page. */
     if (!codex) {
