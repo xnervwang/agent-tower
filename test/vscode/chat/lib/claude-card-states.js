@@ -27,6 +27,11 @@
  *       answer, the box saying Shift+Tab goes to it; opened with its fold button it stands in the box's place, no group,
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
  * Beside the first request over the empty box the stop button, alone at the end of the box's row, keeps 32px before it.
+ * Then, the turn sent again in a tab 262px wide, where the row under the box takes steps to fit (composer-fit.js), the
+ * mode with the longest name picked: its first request opened in the box's place, folded to its title over the box, opened again and answered, the box comes
+ * back each time with its row in the shape it then keeps, from the box's first frame back (lib/frame-rows.js), the
+ * row's steps those it takes fitted from none; the next opened there, the tab made 300px wide while the box is out of
+ * the page, and folded, the same at 300px.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
  * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the edges and the blocks are laid on
@@ -36,6 +41,8 @@ const fs = require('fs');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const FR = require('./frame-rows');
+const { widthTo } = require('./editor-room');
 const { STATES } = require('../helper/stand-in-turns/claude-card-states');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -46,6 +53,10 @@ const PANEL_JUMP = 28 - 2;
 const FOLDED_HEIGHT = 39;
 const OPENED_FOOT = 16;
 const DRAFT = 'a draft left in the box';
+/* The tab's widths for the box coming back: the first where the row takes steps to fit, the second another such. */
+const NARROW = Object.freeze([262, 300]);
+/* The frames read once the box is back. */
+const BACK_FRAMES = 30;
 
 /* In the page: the request card waiting, the message box, the bar under the log and where the focus is. */
 function readStates() {
@@ -90,6 +101,7 @@ const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const overView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
 const wholeView = (x) => Math.max(0, Math.min(x.log + 35, x.page));
 const round = (v) => Math.round(v * 100) / 100;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
@@ -318,7 +330,88 @@ async function run(t) {
     const end = await once((y) => !y.card && y.box.shown && y.status === 'idle', 30000);
     check(!end.card && end.box.shown && end.box.value === '' && end.status === 'idle',
       'Esc in the empty box declines the request as Esc on its card does: the box stays empty and the turn goes on to its end', { box: end.box, status: end.status });
+
+    /* In a narrow tab, the box coming back from under a request opened in its place: its row is drawn as it settles
+       from the box's first frame back, not first as fitted while the box was out of the page. It comes back as the
+       request is folded to its title over it and as the request is answered. The turn sent again asks for the first
+       request at once and for the next only once STATES.go is made again. */
+    for (const name of [STATES.go, STATES.again, STATES.ask, STATES.last]) fs.rmSync(path.join(folder, name), { force: true });
+    const narrowAt = await widthTo({ page, call, until }, f, NARROW[0]);
+    check(!!narrowAt.width && Math.abs(narrowAt.width - NARROW[0]) <= 2, `the tab is made ${NARROW[0]}px wide`, narrowAt);
+    /* The mode with the longest name, so that its picker keeps no room beside it (pick-room.js): the room it keeps is
+       none while the box is out of the page, and a room that changes as the box comes back would have the row fitted
+       again then, whatever else does. */
+    const MODE = '#tools .send-group .mode-pick select';
+    const modeWas = await f.evaluate((sel) => { const s = document.querySelector(sel); return s ? s.value : ''; }, MODE).catch(() => '');
+    const widest = await f.evaluate((sel) => {
+      const s = document.querySelector(sel);
+      if (!s) return '';
+      const c = document.createElement('canvas').getContext('2d');
+      const cs = getComputedStyle(s);
+      c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const opts = [...s.options].filter((o) => !o.hidden);
+      return opts.reduce((a, o) => (!a || c.measureText(o.text).width > c.measureText(a.text).width ? o : a), null).value;
+    }, MODE).catch(() => '');
+    if (widest) await f.selectOption(MODE, widest).catch(() => {});
+    const roomNow = await until(() => f.evaluate(([sel, v]) => { const s = document.querySelector(sel); return s && s.value === v ? s.parentElement.style.getPropertyValue('--pick-room') || '0px' : null; }, [MODE, widest]).catch(() => null), 5000, 100);
+    check(!!widest && roomNow === '0px', 'the mode with the longest name is picked, its picker keeping no room beside it', { widest, room: roomNow });
+    const again = await k.send(f, log, `${TURN} once more`);
+    check(again, 'the turn is sent again from the empty box', sentIn(log));
+    const foldBtn = () => f.locator('.permission:not(.settled) button.perm-fold').first();
+    /* Opens the request waiting with its fold button, folded first where it comes in over the box. */
+    const openIt = async (words) => {
+      const y = await once((x) => !!x.card && x.card.words.includes(words) && !!x.card.state, 30000);
+      for (let i = 0; i < 3 && y.card && ((await read()).card || {}).state !== 'opened'; i++) {
+        await foldBtn().click();
+        await sleep(300);
+      }
+      return once((x) => !!x.card && x.card.words.includes(words) && x.card.state === 'opened' && !x.box.shown);
+    };
+    /* The row read on every frame while `act` brings the box back and for BACK_FRAMES frames after; the readings with
+       the box shown. */
+    const backWith = async (act, done) => {
+      await f.evaluate(FR.startRows);
+      await act();
+      const y = await once(done);
+      const from = await f.evaluate(FR.rowsCount).catch(() => -1);
+      await until(async () => ((await f.evaluate(FR.rowsCount).catch(() => -1)) >= from + BACK_FRAMES ? true : null), 10000, 100);
+      const samples = (await f.evaluate(FR.rowsStop).catch(() => null)) || [];
+      return { y, shown: samples.filter((x) => x.box > 0) };
+    };
+    const folds = () => backWith(() => foldBtn().click(), (y) => !!y.card && y.card.state === 'folded' && y.box.shown);
+    const answers = () => backWith(() => f.locator('.permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click(),
+      (y) => !y.card && y.box.shown && !y.bar.covered);
+    /* The row's steps once it is fitted again from none at the page's width, as a change to its parts makes it. */
+    const fittedAgain = () => f.evaluate(async () => {
+      const model = document.querySelector('#tools .model-pill');
+      if (model) { model.classList.add('cc-refit'); model.classList.remove('cc-refit'); }
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return document.getElementById('tools').dataset.lowered || '';
+    }).catch(() => null);
+    const sameFromFirst = async (got, width, how) => {
+      const breaks = FR.shapeBreaks(got.shown);
+      const first = got.shown[0], last = got.shown[got.shown.length - 1];
+      const fresh = await fittedAgain();
+      check(!!last && !!last.lowered && last.lowered === fresh, `${how}, at ${width}px the row under the box takes the steps it takes fitted from none at that width`,
+        { kept: last && FR.shapeOf(last), fresh });
+      check(!!first && !breaks.length && FR.shapeOf(first) === FR.shapeOf(last),
+        `${how}, the box is back with its row in the shape it keeps, from the box's first frame back`,
+        { first: first && FR.shapeOf(first), last: last && FR.shapeOf(last), breaks: breaks.slice(0, 10), frames: got.shown.length });
+    };
+    const firstOpen = await openIt(STATES.first);
+    check(!!firstOpen.card && firstOpen.card.state === 'opened' && !firstOpen.box.shown, `at ${NARROW[0]}px the request is opened in the box's place, the box out of the page`, firstOpen.card);
+    await sameFromFirst(await folds(), NARROW[0], 'folded to its title at the width the box left at');
+    await openIt(STATES.first);
+    await sameFromFirst(await answers(), NARROW[0], 'answered at the width the box left at');
+    fs.writeFileSync(path.join(folder, STATES.go), '');
+    const nextOpen = await openIt(STATES.second);
+    check(!!nextOpen.card && nextOpen.card.state === 'opened' && !nextOpen.box.shown, 'the next request is opened in the box\'s place', nextOpen.card);
+    const widened = await widthTo({ page, call, until }, f, NARROW[1]);
+    check(!!widened.width && Math.abs(widened.width - NARROW[1]) <= 2, `the tab is made ${NARROW[1]}px wide while the box is out of the page`, widened);
+    await sameFromFirst(await folds(), NARROW[1], `folded to its title after the tab was made ${NARROW[1]}px wide meanwhile`);
+    if (modeWas) await f.selectOption(MODE, modeWas).catch(() => {});
   } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) {
       await k.close(id);
