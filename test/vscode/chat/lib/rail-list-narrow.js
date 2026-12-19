@@ -1,0 +1,376 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * rail-list-narrow: the rail of a narrow Claude Code and OpenCode page while the list of your messages is open
+ * (claude-row-look.css, media/rail-peek.js), for test/vscode/chat/run.js. Each page is a new conversation in the chat's
+ * side bar, dragged until the page is WIDTHS pixels wide: all of them 400 or narrower, where the page keeps no room for
+ * the rail while the list is closed. It is posted a made-up conversation the way the extension posts one
+ * (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run to the end of their lines: a
+ * message of yours, a reply, a shell call's row and a block of code, each mostly words of one letter.
+ *
+ * With the list closed and the pointer away from the rail:
+ *   RN1 the rail is not drawn and takes no clicks, as on any page that narrow at rest.
+ * Then with the list opened by the rail's handle, and each of those four brought into the rail's height in turn:
+ *   RN2 the rail is drawn and takes clicks while the list is open;
+ *   RN3 the part's words in the rail's height run to within three letters of the log's column's right end, so that a
+ *       rail over that end would meet them, and none runs past it;
+ *   RN4 no word of the log meets the rail's buttons by more than half a pixel. A word is each run of characters but
+ *       spaces in the log's text, its boxes cut to its letters as the font draws them (the font's room above the
+ *       tallest and under the deepest left out) and to the boxes around it that clip what they hold, such as a block
+ *       of code that scrolls sideways; words that are not drawn, a screen reader's own among them, do not count.
+ * Then with the list closed by a click in the log:
+ *   RN5 the log's column is as it was before the list was opened, and the rail is not drawn again.
+ *
+ * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations, the
+ * stand-in's channel and the rail's setting as they were.
+ */
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+const { sideLeftAsFound } = require('./editor-room');
+
+const STAND_IN = path.join(ROOT, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js');
+const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
+/* The pages' widths: the side bar's usual width and narrower, and the widest a page can be and keep no room for the
+   rail (rail-peek.js RAIL_NARROW) and a pixel short of it. */
+const WIDTHS = [300, 360, 399, 400];
+const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
+/* The four parts, each found by the words it starts with. */
+const MINE = 'Check these rows one by one:';
+const REPLY = 'Each row holds one letter:';
+const CALL = 'Check the rows';
+/* A comment, which the page's highlighting keeps in one run of text. */
+const CODE = '// rows checked:';
+const PARTS_READ = [
+  { mark: MINE, what: 'your message' },
+  { mark: REPLY, what: 'the reply' },
+  { mark: CALL, what: 'the shell call\'s row' },
+  { mark: CODE, what: 'the block of code' },
+];
+
+/* The conversation posted to a page of `engine`: turns that make the log scroll, the four parts, and turns after them,
+   so that each part can be brought to the middle of the log. */
+function viewFor(engine) {
+  const t0 = Date.now() - 900000;
+  const events = [{ type: 'ui.agent', engine }];
+  let at = t0;
+  const turn = (i, text, body) => {
+    events.push({ type: 'userMessage', text, at }, { type: 'turnStart', turnId: `rn${i}`, at });
+    body(at);
+    events.push({ type: 'turnEnd', turnId: `rn${i}`, reason: 'endTurn', at: at + 4000 });
+    at += 10000;
+  };
+  const say = (delta) => (t) => events.push({ type: 'text', delta, at: t + 2000 });
+  const filler = (i) => turn(i, `Look at part ${i + 1} of the parser and say what it does.`,
+    say(`Part ${i + 1} reads one line of the file at a time.\n\nIt keeps the line's number for the errors it reports, and hands the line to the checker.`));
+  for (let i = 0; i < 8; i++) filler(i);
+  turn(8, `${MINE} ${LETTERS} ${LETTERS}, then fix the ones that are off.`, say('Checked.'));
+  turn(9, 'Say what each row holds.', say(`${REPLY} ${LETTERS} ${LETTERS}, in that order.`));
+  const bash = engine === 'claude' ? 'Bash' : 'bash';
+  turn(10, 'Run the check on the rows.', (t) => events.push(
+    { type: 'toolCall', id: 'rn-call-1', name: bash, input: { command: 'node check.js rows.txt', description: `${CALL} ${LETTERS} in rows.txt` }, at: t + 1000 },
+    { type: 'toolResult', id: 'rn-call-1', content: 'All 26 rows pass.', isError: false, at: t + 2000 },
+    { type: 'text', delta: 'All rows pass.', at: t + 3000 }));
+  turn(11, 'Show the check as code.', say(`Here is the check:\n\n\`\`\`js\n${CODE} ${LETTERS} ${LETTERS}\nconst rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'];\nfor (const r of rows) check(r);\n\`\`\``));
+  for (let i = 12; i < 18; i++) filler(i);
+  return vm.toView(vm.reduceAll(events, vm.initialState(), at + 30000));
+}
+
+/* In the page: the log scrolled so that the first line of the part whose words start with `mark` is a few pixels under
+   the top of the rail's buttons, measured the same way as readRail(). Returns whether the part was found. */
+function alignPart(mark) {
+  const log = document.getElementById('log');
+  const rail = document.getElementById('rail');
+  if (!log || !rail) return false;
+  const btns = [...rail.querySelectorAll('.rail-btn')].filter((b) => !b.hidden && b.getClientRects().length > 0);
+  if (!btns.length) return false;
+  const top = Math.min(...btns.map((b) => b.getBoundingClientRect().top));
+  const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const i = n.data.indexOf(mark);
+    if (i < 0) continue;
+    const r = document.createRange();
+    r.setStart(n, i);
+    r.setEnd(n, i + mark.length);
+    const first = r.getClientRects()[0];
+    if (!first) continue;
+    log.scrollTop += first.top - (top + 6);
+    return true;
+  }
+  return false;
+}
+
+/* In the page: the rail, whether it is drawn and takes clicks and the box of its buttons; the log's column; the words of
+   the log, each cut to its letters and to the boxes that clip it; those that meet the rail's buttons; and with `mark`,
+   the part whose words start with it, its words in the rail's height and how far the rightmost of them ends from the
+   column's right end, with the width of three letters of its font. */
+function readRail(mark) {
+  const log = document.getElementById('log');
+  const rail = document.getElementById('rail');
+  if (!log || !rail) return null;
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const R = (b) => ({ left: r1(b.left), right: r1(b.right), top: r1(b.top), bottom: r1(b.bottom) });
+  const cs = (e) => getComputedStyle(e);
+  const laid = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && cs(e).display !== 'none';
+  const railOn = laid(rail) && cs(rail).visibility !== 'hidden';
+  const drawn = railOn && parseFloat(cs(rail).opacity) > 0.99;
+  const clicks = railOn && cs(rail).pointerEvents !== 'none';
+  const btns = railOn ? [...rail.querySelectorAll('.rail-btn')].filter(laid).map((b) => b.getBoundingClientRect()) : [];
+  const rb = btns.length ? { left: Math.min(...btns.map((b) => b.left)), right: Math.max(...btns.map((b) => b.right)),
+    top: Math.min(...btns.map((b) => b.top)), bottom: Math.max(...btns.map((b) => b.bottom)) } : null;
+  const lb = log.getBoundingClientRect();
+  const ls = cs(log);
+  const column = { left: r1(lb.left + parseFloat(ls.paddingLeft)), right: r1(lb.left + log.clientLeft + log.clientWidth - parseFloat(ls.paddingRight)) };
+  /* The box `e` clips what it holds to, where it clips: inside its borders. */
+  const clipOf = (e) => {
+    const s = cs(e);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible' && s.clip === 'auto') return null;
+    const b = e.getBoundingClientRect();
+    const left = b.left + e.clientLeft, top = b.top + e.clientTop;
+    return { left, top, right: left + e.clientWidth, bottom: top + e.clientHeight };
+  };
+  /* The boxes that clip `host`'s words, up to the log's own, or null where they are not drawn at all. */
+  const clipsOf = (host) => {
+    const out = [];
+    for (let e = host; e; e = e.parentElement) {
+      const s = cs(e);
+      if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0 || /inset\(50%/.test(s.clipPath)) return null;
+      const c = clipOf(e);
+      if (c) out.push(c);
+      if (e === log) return out;
+    }
+    return null;
+  };
+  const cut = (x, clips) => clips.reduce((a, c) => ({ left: Math.max(a.left, c.left), right: Math.min(a.right, c.right), top: Math.max(a.top, c.top), bottom: Math.min(a.bottom, c.bottom) }), x);
+  const meets = (a, b) => !!a && !!b && a.right > b.left + 0.5 && a.left < b.right - 0.5 && a.bottom > b.top + 0.5 && a.top < b.bottom - 0.5;
+  const pen = document.createElement('canvas').getContext('2d');
+  /* The part's first text node holding `mark`, and its row of the log. */
+  let partRow = null;
+  const words = [];
+  const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const host = n.parentElement;
+    if (!host || !n.data.trim()) continue;
+    if (mark && !partRow && n.data.includes(mark)) {
+      let row = host;
+      while (row && row.parentElement && row.parentElement !== log) row = row.parentElement;
+      partRow = row && row.parentElement === log ? row : null;
+    }
+    const clips = clipsOf(host);
+    if (!clips) continue;
+    const hb = host.getBoundingClientRect();
+    if (hb.width <= 1 || hb.height <= 1) continue;
+    const s = cs(host);
+    pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    for (const w of n.data.matchAll(/\S+/g)) {
+      const mt = pen.measureText(w[0]);
+      const up = Math.max(0, mt.fontBoundingBoxAscent - mt.actualBoundingBoxAscent), down = Math.max(0, mt.fontBoundingBoxDescent - mt.actualBoundingBoxDescent);
+      const r = document.createRange();
+      r.setStart(n, w.index);
+      r.setEnd(n, w.index + w[0].length);
+      for (const x of r.getClientRects()) {
+        const q = cut({ left: x.left, right: x.right, top: x.top + up, bottom: x.bottom - down }, clips);
+        if (q.right - q.left < 1 || q.bottom - q.top < 1) continue;
+        words.push({ ...q, word: w[0], node: n, letters: pen.measureText('mmm').width });
+      }
+    }
+  }
+  const under = rb ? words.filter((w) => meets(w, rb)) : [];
+  const named = (e) => (e ? `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/).join('.')}` : ''}` : null);
+  let part = null;
+  if (mark) {
+    const mine = partRow && rb ? words.filter((w) => partRow.contains(w.node) && w.bottom > rb.top + 0.5 && w.top < rb.bottom - 0.5) : [];
+    const end = mine.length ? Math.max(...mine.map((w) => w.right)) : null;
+    part = { found: !!partRow, row: named(partRow), inRail: mine.length, end: end === null ? null : r1(end), short: end === null ? null : r1(column.right - end),
+      letters: mine.length ? r1(mine[0].letters) : null, past: mine.filter((w) => w.right > column.right + 0.5).map((w) => ({ word: w.word, right: r1(w.right) })) };
+  }
+  const list = document.getElementById('outline');
+  return { agent: document.body.dataset.agent || '', width: document.documentElement.clientWidth, sb: log.offsetWidth - log.clientWidth,
+    listOpen: document.body.classList.contains('outline-open') && laid(list), list: laid(list) ? R(list.getBoundingClientRect()) : null,
+    railOn, drawn, clicks, rail: rb ? R(rb) : null, column, words: words.length, part,
+    under: under.slice(0, 8).map((w) => ({ word: w.word, in: named(w.node.parentElement), left: r1(w.left), right: r1(w.right), top: r1(w.top) })), underCount: under.length };
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep, folder, root } = t;
+  const where = await ext('return api.test.sidebar();').catch(() => null);
+  const PART = where && PARTS[where.viewId];
+  if (!check(!!PART, 'rail list narrow: the chat has its view in a side bar', where)) return;
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const was = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key).catch(() => undefined);
+  const engineWas = await was('agentTower.chat.engine');
+  const claudeWas = await was('agentTower.chat.claude.channels');
+  const navWas = await was('agentTower.chat.conversationNavigation');
+  const bar = PART.includes('auxiliarybar') ? 'auxiliarybar' : 'sidebar';
+  const barWidth = () => page.evaluate((id) => { const e = document.getElementById(`workbench.parts.${id}`); return e ? Math.round(e.getBoundingClientRect().width) : 0; }, bar);
+  /* The side bar's width, dragged by its inner edge until it is `want` pixels wide. */
+  const barTo = async (want) => {
+    for (let i = 0; i < 4; i++) {
+      const edge = await page.evaluate((id) => {
+        const e = document.getElementById(`workbench.parts.${id}`);
+        if (!e) return null;
+        const b = e.getBoundingClientRect();
+        const inner = id === 'auxiliarybar' ? b.left : b.right;
+        const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((x) => x.getBoundingClientRect())
+          .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - inner) < 4);
+        return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width, sign: id === 'auxiliarybar' ? -1 : 1 };
+      }, bar);
+      if (!edge) return 0;
+      if (Math.abs(edge.width - want) < 1) break;
+      await page.mouse.move(edge.x, edge.y);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + edge.sign * (want - edge.width), edge.y, { steps: 10 });
+      await page.mouse.up();
+      await sleep(600);
+    }
+    return barWidth();
+  };
+  /* The frame of `agent`'s page whose webview lies over the side bar. */
+  const inSide = (agent, ms) => until(async () => {
+    const area = await page.locator(PART).first().boundingBox().catch(() => null);
+    if (!area) return null;
+    for (const fr of page.frames()) {
+      try {
+        if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== agent) continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+      } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms);
+  /* The page's width once two reads 300 ms apart agree. */
+  const pageWidth = async (fr) => {
+    let last = 0;
+    return await until(async () => { const v = await fr.evaluate(() => document.documentElement.clientWidth).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 10000, 300) || last;
+  };
+  const closeSide = () => call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => false);
+  const picture = (key, opts) => {
+    switch (key) {
+      case 'claude 300 mine': return shot('rail-list-01-claude-300-message', opts);
+      case 'claude 300 code': return shot('rail-list-02-claude-300-code', opts);
+      case 'claude 400 mine': return shot('rail-list-03-claude-400-message', opts);
+      case 'opencode 300 mine': return shot('rail-list-04-opencode-300-message', opts);
+      case 'opencode 300 code': return shot('rail-list-05-opencode-300-code', opts);
+      default: return shot('rail-list-06-opencode-400-message', opts);
+    }
+  };
+
+  const pages = [
+    { engine: 'claude', agent: 'Claude Code', name: 'Claude Code',
+      open: async () => {
+        await setting('agentTower.chat.claude.channels', [{ name: 'Rail list stand-in', program: process.execPath, args: [STAND_IN],
+          env: { CLAUDE_STAND_IN_LOG: path.join(root, 'rail-list-stand-in.jsonl') } }]);
+        await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+          return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder).catch(() => false);
+        await setting('agentTower.chat.engine', 'claude');
+        await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+      } },
+    { engine: 'opencode', agent: 'OpenCode', name: 'OpenCode',
+      open: async () => {
+        await setting('agentTower.chat.engine', 'opencode');
+        await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+      } },
+  ];
+
+  const readings = [];
+  const widthBefore = await barWidth();
+  await sideLeftAsFound(async () => {
+    try {
+      await setting('agentTower.chat.conversationNavigation', true);
+      for (const p of pages) {
+        await closeSide();
+        await p.open();
+        let chat = await inSide(p.agent, 45000);
+        if (!check(!!chat, `rail list narrow: a new ${p.name} conversation shows in the side bar`, where)) continue;
+        const signIn = chat.locator('.signin-root:visible');
+        if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
+        let posted = false;
+        for (const want of WIDTHS) {
+          /* The side bar dragged until the page is `want` pixels wide: the frame is narrower than the side bar by as
+             much at every width. */
+          let got = await pageWidth(chat);
+          for (let i = 0; i < 4 && got !== want; i++) {
+            const b = await barWidth();
+            await barTo(b + want - got);
+            chat = (await inSide(p.agent, 10000)) || chat;
+            got = await pageWidth(chat);
+          }
+          const at = `rail list narrow, ${p.name} page ${want}px wide`;
+          if (!check(got === want, `${at}: the side bar is dragged until the page is ${want} pixels wide`, { got, bar: await barWidth() })) continue;
+          if (!posted) {
+            await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
+            posted = true;
+          }
+          const listTo = async (open) => {
+            await chat.evaluate((o) => { const b = document.getElementById('navBtn'); if (b && !b.hidden && (b.getAttribute('aria-pressed') === 'true') !== o) b.click(); }, open).catch(() => {});
+            return until(() => chat.evaluate((o) => document.body.classList.contains('outline-open') === o, open).catch(() => false), 5000, 100);
+          };
+          if (!check(!!(await until(async () => (await chat.evaluate(() => { const b = document.getElementById('navBtn'); return !!b && !b.hidden; }).catch(() => false)) || null, 10000)),
+            `${at}: the conversation is drawn, with the rail's handle`)) continue;
+          await listTo(false);
+          await page.mouse.move(2, 450).catch(() => {});
+          // RN1.
+          const rest = await until(async () => { const x = await chat.evaluate(readRail, MINE).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
+            || await chat.evaluate(readRail, MINE).catch(() => null);
+          if (!check(!!rest && !rest.listOpen && rest.railOn, `${at}: with the list closed the page lays out its rail`, rest)) continue;
+          check(!rest.drawn && !rest.clicks, `${at}: with the list closed and the pointer away, the rail is not drawn and takes no clicks`, { drawn: rest.drawn, clicks: rest.clicks, rail: rest.rail });
+          // RN2.
+          if (!check(!!(await listTo(true)), `${at}: the rail's handle opens the list of your messages`)) continue;
+          await page.mouse.move(2, 450).catch(() => {});
+          for (const part of PARTS_READ) {
+            const tag = `${at}, the list of your messages open, ${part.what} in the rail's height`;
+            const aligned = await chat.evaluate(alignPart, part.mark).catch(() => false);
+            await sleep(300);
+            const r = await until(async () => { const x = await chat.evaluate(readRail, part.mark).catch(() => null); return x && x.listOpen && x.drawn && x.part && x.part.inRail > 0 ? x : null; }, 5000, 200)
+              || await chat.evaluate(readRail, part.mark).catch(() => null);
+            readings.push({ page: p.name, want, part: part.what, r: r && { width: r.width, sb: r.sb, rail: r.rail, column: r.column, list: r.list, part: r.part, under: r.under, underCount: r.underCount } });
+            if (!check(aligned && !!r && r.listOpen && !!r.part && r.part.found && r.part.inRail > 0, `${tag}: the list is open and ${part.what} is brought level with the rail`, r)) continue;
+            check(r.drawn && r.clicks, `${tag}: the rail is drawn and takes clicks while the list is open`, { drawn: r.drawn, clicks: r.clicks });
+            // RN3.
+            check(r.part.short !== null && r.part.short <= r.part.letters && r.part.past.length === 0,
+              `${tag}: its words there run to within three letters of the log's column's right end, and none runs past it`, { part: r.part, column: r.column });
+            // RN4.
+            check(r.words > 0 && r.underCount === 0, `${tag}: no word of the log meets the rail by more than half a pixel`, { under: r.under, underCount: r.underCount, rail: r.rail, column: r.column });
+            const key = `${p.engine} ${want} ${part.mark === MINE ? 'mine' : part.mark === CODE ? 'code' : ''}`;
+            if ((want === 300 && (part.mark === MINE || part.mark === CODE)) || (want === 400 && part.mark === MINE)) {
+              await picture(key, { features: ['rail list narrow'], part: PART,
+                expect: `The chat side bar with a${p.engine === 'opencode' ? 'n OpenCode' : ' Claude Code'} conversation, the page ${want} pixels wide, the list of your messages open at the top of the log and the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) at the right edge, just left of the scrollbar. Level with the buttons, ${part.mark === MINE ? 'your message "Check these rows one by one: a b c d …" in its box' : 'a block of code starting "// rows checked: a b c …"'}; its lines end short of the buttons, so the buttons cover none of its letters. Not: a letter or a part of one hidden under the buttons, or the buttons gone.` });
+            }
+          }
+          /* Closed by a click in the log, left of its column. */
+          const before = await chat.evaluate(readRail, MINE).catch(() => null);
+          await chat.locator('#log').click({ position: { x: 4, y: 200 }, timeout: 5000 }).catch(() => {});
+          await page.mouse.move(2, 450).catch(() => {});
+          const closed = await until(async () => { const x = await chat.evaluate(readRail, MINE).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
+            || await chat.evaluate(readRail, MINE).catch(() => null);
+          // RN5.
+          if (check(!!closed && !closed.listOpen, `${at}: a click in the log closes the list`, closed && { listOpen: closed.listOpen })) {
+            check(Math.abs(closed.column.left - rest.column.left) <= 0.5 && Math.abs(closed.column.right - rest.column.right) <= 0.5,
+              `${at}: with the list closed again the log's column is as it was before the list was opened`, { before: rest.column, open: before && before.column, after: closed.column });
+            check(!closed.drawn && !closed.clicks, `${at}: and the rail is not drawn and takes no clicks again`, { drawn: closed.drawn, clicks: closed.clicks });
+          }
+          console.log(`  note  ${at}: column with the list closed ${JSON.stringify(rest.column)}, open ${JSON.stringify(before && before.column)}, closed again ${JSON.stringify(closed && closed.column)}`);
+        }
+        await chat.evaluate(() => { const b = document.getElementById('navBtn'); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); }).catch(() => {});
+      }
+      console.log(`  note  rail-list-narrow readings ${JSON.stringify(readings)}`);
+    } finally {
+      await page.mouse.move(2, 450).catch(() => {});
+      await closeSide();
+      if (widthBefore) await barTo(widthBefore);
+      await setting('agentTower.chat.engine', engineWas).catch(() => {});
+      await setting('agentTower.chat.claude.channels', claudeWas).catch(() => {});
+      await setting('agentTower.chat.conversationNavigation', navWas).catch(() => {});
+    }
+  })(t);
+}
+
+module.exports = { run, readRail, alignPart, viewFor, WIDTHS };

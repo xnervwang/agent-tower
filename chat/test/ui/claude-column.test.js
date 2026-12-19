@@ -11,8 +11,9 @@
  * beside the scrollbar, except on a page 400px wide or narrower (media/rail-peek.js RAIL_NARROW), whose column has the
  * panel's margins. The rail stands at the scrollbar's left and 4px over the topmost open request; where it has no room
  * there it is hidden while the request waits. On the narrow page it stands over the column's right end and is drawn
- * only while it is in use. The declarations are worked out here for pages of the widths the panel was measured
- * at and held against its readings.
+ * only while it is in use; while the list of your messages is open, which keeps it drawn, the column keeps the rail's
+ * room again. The declarations are worked out here for pages of the widths the panel was measured at and held against
+ * its readings.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -79,13 +80,22 @@ function length(value, pct, vars) {
   return Function(`return (${js});`)();
 }
 
+/* The selectors a rule of the narrow block may give the page's room for the rail by: every Claude Code or OpenCode
+   page, or those whose list of your messages is closed. Whether such a selector applies to a page whose list is open
+   (`open`) or closed. */
+const NARROW_ROOM_SELECTORS = [PAGE, `${PAGE}:not(.outline-open)`];
+const narrowApplies = (sel, open) => sel === PAGE || (sel === `${PAGE}:not(.outline-open)` && !open);
+
 /* The page's custom properties for the column, as the sheets set them: navigation on or off, the scrollbar `sb` wide,
-   on a page `W` wide (the narrow block's room for the rail on a page of RAIL_NARROW). */
-function varsOf({ nav, sb }, W) {
+   the list of your messages open or not (`open`), on a page `W` wide (the narrow block's room for the rail on a page of
+   RAIL_NARROW). */
+function varsOf({ nav, sb, open = false }, W) {
   const dock = CHAT_CSS.match(/\nbody \{\n\s*--dock: (\d+px);/);
   assert.ok(dock, "chat.css sets every agent's page's --dock");
   const page = decls(PAGE);
-  const narrow = W <= NARROW_W ? (NARROW_RULES.find((x) => x.selectors.includes(PAGE)) || { decls: {} }).decls : {};
+  const roomRules = NARROW_RULES.filter((x) => x.decls['--rail-room'] !== undefined);
+  assert.deepEqual(roomRules.flatMap((x) => x.selectors).filter((sel) => !NARROW_ROOM_SELECTORS.includes(sel)), [], 'the narrow block gives the room by a selector worked out here');
+  const narrow = W <= NARROW_W ? (roomRules.find((x) => x.selectors.some((sel) => narrowApplies(sel, open))) || { decls: {} }).decls : {};
   const room = !nav ? decls(OFF)['--rail-room'] : narrow['--rail-room'] || page['--rail-room'];
   return { '--dock': dock[1], '--chat-edge': page['--chat-edge'], '--rail-room': room, '--sb': `${sb}px` };
 }
@@ -212,6 +222,21 @@ test('a page 400px wide or narrower keeps no room for the rail, as the Claude Co
   }
   assert.deepEqual(laidOut(401, { nav: true, sb: 10 }).column, [16, 401 - RAIL_ROOM - 10], 'a page a pixel wider keeps the rail\'s room');
   assert.deepEqual(laidOut(300, { nav: false, sb: 10 }).column, [16, 284], 'and with the rail off the same column');
+});
+
+test('on such a page with the list of your messages open, which keeps the rail drawn, the log\'s column, the pinned message and the find bar keep the rail\'s room again and end 8px short of the rail, as on a wider page, so that it stands over none of their words; an open request is still as wide as the message box, and with the list closed the column is the panel\'s', () => {
+  for (const W of [280, 297, 300, 360, 399, 400]) {
+    for (const sb of [10, 0]) {
+      const v = laidOut(W, { nav: true, sb, open: true });
+      const railLeft = W - sb - RAIL_W;
+      assert.equal(railLeft - v.column[1], 8, `${W}px, a scrollbar ${sb}px wide, the list open: the column ends 8px short of the rail`);
+      assert.deepEqual(v.pinned, v.column, 'the pinned message');
+      assert.deepEqual(v.find, v.column, 'the find bar');
+      assert.deepEqual(v.card, [16, W - 16], 'an open request as wide as the message box');
+      assert.deepEqual(laidOut(W, { nav: true, sb }).column, [16, W - 16], 'the list closed: the panel\'s column');
+    }
+  }
+  assert.deepEqual(laidOut(300, { nav: false, sb: 10, open: true }).column, [16, 284], 'with the rail off, no room for it');
 });
 
 test('on such a page the rail is not drawn at rest and takes no clicks: it shows while rail-peek.js has rail-peek on it, while one of its buttons has the keyboard\'s focus and while its list is open', () => {
