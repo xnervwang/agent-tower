@@ -13255,8 +13255,10 @@
   }
   /* Card `c`'s hover text written again from what its lines say now, as mapCard and asRow first write it: its title,
      note and second line, then the numbers at its right where it has them (.map-nums). Its second line ticks, and the
-     hover text says the same time. */
+     hover text says the same time. Not a card that writes a hover text of its own (data-own-hover, scheduledItem),
+     which says nothing of those times and is kept as it was written. */
   function tipAgain(c) {
+    if (c.dataset.ownHover !== undefined) return;
     const lines = [...c.children].filter((x) => x.classList.contains('map-meta'));
     const meta = lines.find((x) => !x.classList.contains('map-nums'));
     const nums = lines.find((x) => x.classList.contains('map-nums'));
@@ -13888,6 +13890,9 @@
     const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago), x.key,
       String(x.prompt || ''));
     const card = d.querySelector('.map-card');
+    /* Its hover text stays as written here while its second line ticks (tipAgain): why it will not be delivered, where
+       it will not, then its schedule and id. */
+    card.dataset.ownHover = '';
     card.title = [x.armed ? '' : x.durable ? 'Will not be delivered: no Claude Code runs in this project to deliver it.'
       : 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.', [x.cron, x.id].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     return d;

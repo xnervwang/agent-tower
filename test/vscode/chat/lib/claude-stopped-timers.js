@@ -10,14 +10,14 @@
  * schedules a session-only prompt and a durable one, followed in the transcript by more than 8 MB, and its Agent map has
  * both, to be delivered. When its claude then exits by itself, the open map keeps the session-only prompt, with a grey
  * dot and "Not delivered while no Claude Code process runs this conversation: its next process takes it up again." over
- * it, and a message sent then starts a claude that takes it up from the transcript, to be delivered again. After Stop,
- * with the host and its claude gone and no other session of the project holding its scheduler lock, the open page's map
- * has both as not to be delivered, each with a grey dot: the session-only prompt with that hover text, and the durable
- * one with "Will not be delivered: no Claude Code runs in this project to deliver it.". The map, opened with /tasks
- * before, stays open and is read in the page. After the window reloads, with no claude running the conversation, its
- * map has the session-only prompt again, from the transcript. A message sent then starts the host and a claude again,
- * and the session-only prompt is to be delivered again. The settings go back as they were and the window
- * reloads with the host off.
+ * it, which stays its hover text as the map's times tick on, and a message sent then starts a claude that takes it up
+ * from the transcript, to be delivered again. After Stop, with the host and its claude gone and no other session of the
+ * project holding its scheduler lock, the open page's map has both as not to be delivered, each with a grey dot: the
+ * session-only prompt with that hover text, and the durable one with "Will not be delivered: no Claude Code runs in this
+ * project to deliver it.", each kept as the times tick on. The map, opened with /tasks before, stays open and is read in
+ * the page. After the window reloads, with no claude running the conversation, its map has the session-only prompt
+ * again, from the transcript. A message sent then starts the host and a claude again, and the session-only prompt is to
+ * be delivered again. The settings go back as they were and the window reloads with the host off.
  */
 const path = require('path');
 const { TIMERS } = require('../helper/stand-in-turns/claude-stopped-timers');
@@ -27,6 +27,8 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOT_DELIVERED = 'Will not be delivered: no Claude Code runs in this project to deliver it.';
 const NOT_NOW = 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.';
+/* Longer than the agent map takes to tick its times on once (media/chat.js MAP_TICK_MS). */
+const TICKED = 2500;
 
 /* In the page: the scheduled prompts' cards of the open Agent map, as [title, dot, hover]. */
 function readCards() {
@@ -91,6 +93,9 @@ async function run(t) {
     check(!!waiting, 'once its claude has exited by itself, the session-only prompt is still on the Agent map, not to be delivered', await scheduled(id));
     const grey = await until(async () => { const se = byPrompt(await cards(), TIMERS.session.prompt); return se && se[1] === 'idle' && se[2].startsWith(NOT_NOW) ? se : null; }, 15000, 250);
     check(!!grey, 'and the open map draws it with the grey dot and says the next claude takes it up', await cards());
+    await sleep(TICKED);
+    const still = byPrompt(await cards(), TIMERS.session.prompt);
+    check(!!grey && !!still && still[2].startsWith(NOT_NOW), 'and its hover text says so still once the map\'s times have ticked on', await cards());
     await f.fill('#input', 'Say the single word timersagain');
     await f.press('#input', 'Enter');
     const again = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === true) ? s : null; }, 60000, 500);
@@ -116,6 +121,10 @@ async function run(t) {
       return c && c.length === 2 && se && du && se[1] === 'idle' && du[1] === 'idle' && se[2].startsWith(NOT_NOW) && du[2].startsWith(NOT_DELIVERED) ? c : null;
     }, 15000, 250);
     check(!!drawn, 'and the open map draws them so: each with the grey dot, the session-only one saying no process delivers it now and the next one takes it up', await cards());
+    await sleep(TICKED);
+    const later = await cards();
+    const se2 = byPrompt(later, TIMERS.session.prompt), du2 = byPrompt(later, TIMERS.durable.prompt);
+    check(!!drawn && !!se2 && !!du2 && se2[2].startsWith(NOT_NOW) && du2[2].startsWith(NOT_DELIVERED), 'and each one\'s hover text says so still once the map\'s times have ticked on', later);
     await shot('cst1-stopped-timers', { features: ['claude-stopped-timers'], part: EDITOR,
       expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it.` });
     await f.click('#background .map-close').catch(() => {});
