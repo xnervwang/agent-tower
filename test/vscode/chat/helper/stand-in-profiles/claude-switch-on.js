@@ -6,7 +6,7 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-switch-on.js: the
    program lists MODELS, each taking the three usual efforts, Medium applied, and each able to turn thinking off, so
    that the conversation offers Thinking, on; get_settings says Ultracode is available and on. The command menu then
-   has two switches that are on, Thinking's and Ultracode's, and the model menu Ultracode's alone. */
+   has two switches that are on, for Thinking and for Ultracode, and the model menu has only the Ultracode one. */
 /* The model the stand-in runs and reports. Default resolves to it, so the menu checks Default as it does with the
    real program. */
 const OWN = 'claude-stand-in-1';

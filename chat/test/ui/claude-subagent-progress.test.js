@@ -15,7 +15,7 @@
  *     (claude-running-rows.js agentEnd with `step` and `held`);
  *   - its details say Last only once as many calls have come as the progress has counted, and with no call to name
  *     they say its latest step (chat.js subActivity);
- *   - the agent map's list of its calls heads each call without its folder (chat.js subDetail).
+ *   - the agent map lists the subagent's calls, each headed without its folder (chat.js subDetail).
  *
  * The page's own code is cut from chat.js and run alone; the steps are made up.
  */
@@ -128,7 +128,7 @@ test('the details say Last only once every call the progress counted has come, a
   const sub = (progress) => ({ id: 'c1', ended: false, ...(progress ? { progress } : {}) });
   assert.equal(at(sub({ step: 'Reading src/a.js', tool: 'Read', toolUses: 1 }), child([read])), 'LastRead a.js', 'as many calls as counted: Last');
   assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read])), 'Searching for TODO', 'one more counted than come: its latest step');
-  assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read], 1)), 'LastRead a.js', 'a step dropped from the list counts as come');
+  assert.equal(at(sub({ step: 'Searching for TODO', tool: 'Grep', toolUses: 2 }), child([read], 1)), 'LastRead a.js', 'a call dropped from the list counts as having come');
   assert.equal(at(sub({ step: 'Running git status', tool: 'Bash', toolUses: 2 }), child([read, plain])), 'Bash \u00b7 git status', 'a last call of a command with no description: the step');
   assert.equal(at(sub(null), child([{ kind: 'text', text: 'Looking.' }])), null, 'before any progress, nothing, not its words');
   assert.equal(at(sub({ summary: 'Looking around' }), child([])), null, 'nor a summary');

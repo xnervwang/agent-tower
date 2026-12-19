@@ -25,7 +25,7 @@ const { RUN } = require('../helper/stand-in-turns/claude-sub-deny');
 
 const MESSAGE = '[turn:claude-sub-deny] Tidy the build.';
 const BOX = '#log .permission:not(.settled) input.perm-deny';
-/* What Claude Code's panel tells the program of a subagent's request the user turned down without words. */
+/* What Claude Code's panel sends the program when the user turns down a subagent's request without giving a reason. */
 const REFUSED = 'Permission for this tool use was denied. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). Try a different approach or report the limitation to complete your task.';
 
 /* In the page: its status, the waiting cards' titles, the Interrupted rows, the end of the log, and the agent map's
@@ -56,7 +56,7 @@ async function run(t) {
   try {
     check(await c.send(MESSAGE), 'the message goes to the stand-in program', await now());
 
-    // SD1. No on the card of the subagent's command: the subagent goes on, and its edit's card comes.
+    // SD1. No on the card of the subagent's command: the subagent carries on to its edit, which gets a card of its own.
     const bash = await when((r) => r.cards.length === 1, 30000);
     if (!check(!!bash, 'the subagent asks to run its command, with a card', await now())) return;
     await C.tap(c.f, '#log .permission:not(.settled) button[data-decision="deny"]');
@@ -90,7 +90,7 @@ async function run(t) {
        description. */
     const names = m ? m.calls.map((x) => x.words) : [];
     const want = [`Read ${path.basename(RUN.read)}`, `Bash ${RUN.bash.description}`, `Edit ${path.basename(RUN.edit.file)}`];
-    check(JSON.stringify(names) === JSON.stringify(want), `the calls are named as the panel names them: ${want.map((w) => `"${w}"`).join(', ')}, not by their whole paths nor with their folders`, names);
+    check(JSON.stringify(names) === JSON.stringify(want), `the calls are named as the panel names them: ${want.map((w) => `"${w}"`).join(', ')}, not by their whole paths or with their folders`, names);
     await shot('claude-sub-deny-02-map', { features: ['claude-sub-deny'], part: kit.EDITOR,
       expect: `A Claude Code chat tab with the Agent map showing the details of "${RUN.agent.description}": "Tool calls (3)" with "Read notes.md sub-deny", "Bash ${RUN.bash.description}" ending in a "Declined" pill and "Edit config.js sub-deny" ending in a "Declined" pill, each file's name in the link colour and its folder "sub-deny" after it in grey. Not: "Failed" or "Stopped" on any line, a file's whole path.` });
     await c.f.click('#background .map-close').catch(() => {});

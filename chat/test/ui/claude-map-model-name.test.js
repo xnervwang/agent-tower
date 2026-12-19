@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The model the Agent map's card of a conversation names after "Main agent" (media/chat.js mapModelName), as the Claude
- * Code panel's card names it: by the name the model button gives the row. A Claude Code page's Default, picked from the
+ * Code panel's card does: by the name the model button gives the row. A Claude Code page's Default, picked from the
  * menu or run with no model picked, is named by the model the program resolves it to ("Opus 5.5", not "Default"), and
  * so is a model listed by its family alone; any other model keeps the name the button gives it, and a model the list
  * has no row for gets no name on the card, as on the panel's. The card's function and the button's lines are taken from

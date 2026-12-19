@@ -337,8 +337,8 @@ function lastRowStill(check, label, jw, got = null, out = '') {
     { read: !!jw, count: js.length, jumps: js.slice(0, 8).map(JW.say) });
 }
 
-/* Whether in reading `s` the log can scroll and is scrolled to its end, where a log that got shorter at its end moves
-   its rows and its last row is held against the bar under it. */
+/* Whether in reading `s` the log can scroll and is scrolled to its end. There, a log that got shorter at its end moves
+   its rows, and its last row is held against the bar under it. */
 const atEnd = (s) => !!s && s.lsh > s.lch + 1 && s.lsh - s.lsc - s.lch <= 2;
 /* The first reading of the sending phase in `got`, and whether the log could scroll and was at its end at that moment
    (`atEnd`). */

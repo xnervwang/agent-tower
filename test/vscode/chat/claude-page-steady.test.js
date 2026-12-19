@@ -172,7 +172,7 @@ test('in a zoomed-out window the last row of a log at its end may be off by one 
   assert.deepEqual(flat.map(([ok]) => ok), [false], 'where a screen pixel is a page pixel, 1.31px is a move');
 });
 
-test('a turn must start with its log at its end: only there is its last row held in place', () => {
+test('a turn must start with its log at its end', () => {
   const room = codexTurn(false);
   assert.deepEqual(PS.sentAtEnd(room.got), { read: true, at: 0, lsc: 0, lsh: 800, lch: 800, atEnd: false });
   const said = [];

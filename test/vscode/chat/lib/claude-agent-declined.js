@@ -75,7 +75,7 @@ async function run(t) {
       `${tag}: the declined call's row says Declined and nothing else at its right, whole, not Declined and Failed side by side, and has no icon for a transcript`, declined);
     const stopped = rowOf(r, RUN.stopping);
     check(JSON.stringify(stopped.words) === JSON.stringify([]) && stopped.icon && stopped.iconAtEnd,
-      `${tag}: the stopped call's row, its result only the line for a stop, shows only its icon at the row's right, with no word`, stopped);
+      `${tag}: the stopped call's row shows only its icon at the row's right, with no word`, stopped);
     await c.f.evaluate((d) => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].find((x) => x.textContent.includes(d)); if (r && !r.classList.contains('open')) r.querySelector('.tool-summary').click(); }, RUN.declined.description);
     const opened = await when((x) => { const d = rowOf(x, RUN.declined); return !!d && d.open; }, 3000) || await now();
     const d2 = rowOf(opened, RUN.declined);

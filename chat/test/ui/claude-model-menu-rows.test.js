@@ -194,7 +194,7 @@ test('Up or Down lighting a profile\'s row shows its model in full, as the panel
   assert.equal(p.tip().hidden, true, 'the next key puts it away');
   p.button.setAttribute('aria-activedescendant', 'row-0');
   p.fire('keyup', { key: 'ArrowUp' });
-  assert.equal(p.run(), undefined, 'a row that keeps no tip for the keys: none');
+  assert.equal(p.run(), undefined, 'a row with no tip for the keys shows none');
   p.button.setAttribute('aria-activedescendant', 'row-1');
   p.fire('keyup', { key: 'ArrowLeft' });
   p.fire('keyup', { key: 'ArrowDown', isComposing: true });

@@ -89,7 +89,7 @@ async function run(t) {
     check(!!lint && lint.exit === 'Exit code 2' && !r.log.includes('run the linter with --fix'), `${tag}: the note written for the model alone is not in a failed command's output`, lint);
     const hook = rowOf(r, ROWS.hook.file_path, 'Read');
     const rule = row('rule');
-    check(!!hook && hook.end === 'Blocked' && hook.rowClasses.includes('auto-blocked'), `${tag}: a Read a hook refused says Blocked, as a call auto mode refused`, hook);
+    check(!!hook && hook.end === 'Blocked' && hook.rowClasses.includes('auto-blocked'), `${tag}: a Read refused by a hook says Blocked, like a call refused by auto mode`, hook);
     check(!!hook && hook.lead === 'Hook:' && Number(hook.leadWeight) >= 600 && hook.out.startsWith('Hook: Reading the secrets file is not allowed.') && hook.foot === 'PreToolUse \u00b7 /w/hooks/guard.sh' && hook.footBelow && hook.folds && hook.arrow && hook.said === '',
       `${tag}: its box says "Hook: Reading the secrets file is not allowed.", the label in bold, an arrow after it, the hook's event and script under it, the program's words folded`, hook);
     check(!!hook && !!rule && !/mono/i.test(hook.font) && hook.font === rule.font, `${tag}: the sentence is in the page's font, not the code's`, { hook: hook && hook.font, rule: rule && rule.font });

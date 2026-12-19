@@ -21,16 +21,15 @@ const data = require('./cc-compare-data');
 const kit = require('./t7-bg-kit');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-/* The three conversations, opened in this order. */
 const IDS = Object.freeze(['4d1c7a2e-5b3f-4c6d-8e9a-0b1c2d3e4f5a', '4d1c7a2e-5b3f-4c6d-8e9a-0b1c2d3e4f5b', '4d1c7a2e-5b3f-4c6d-8e9a-0b1c2d3e4f5c']);
 const TURNS = 300;
-/* How long the page may take to show the conversation's last reply after the command, by the system it runs on. The
-   quickest of the three opens took 1.2 s on the Linux test machine (c7a.2xlarge) and 1.4 s on the Windows one (Windows
-   Server 2025 on an m7a.2xlarge), where one open alone had taken up to 1.8 and 3.1 s; each limit is under twice its
-   machine's quickest, so that a page that opens a long conversation twice as slowly fails on either. An arm64 Linux
-   machine (r7g.2xlarge) is slower still: its quickest took 1.95 s. Claude Code's panel, which shows such a conversation
-   in about a second, is not timed beside it: a window has Claude Code's extension only in a run of the cc-compare steps
-   (run.js), and this step never runs in the same batch as those. */
+/* How long the page may take, on each system, to show the conversation's last reply after the command. The quickest of
+   the three opens took 1.2 s on the Linux test machine (c7a.2xlarge) and 1.4 s on the Windows one (Windows Server 2025
+   on an m7a.2xlarge), where one open alone had taken up to 1.8 and 3.1 s; each limit is under twice its machine's
+   quickest, so a page twice as slow fails on either machine. An arm64 Linux machine (r7g.2xlarge) is slower still: its
+   quickest took 1.95 s. Claude Code's panel, which shows such a conversation in about a second, is not timed beside it:
+   a window has Claude Code's extension only in a run of the cc-compare steps (run.js), and this step never runs in the
+   same batch as those. */
 const OPEN_MS_ON = Object.freeze({ win32: 2500 });
 const openMs = (platform = process.platform) => OPEN_MS_ON[platform] || 2000;
 const OPEN_MS = openMs();

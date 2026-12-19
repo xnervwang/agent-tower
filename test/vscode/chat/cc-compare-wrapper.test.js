@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Claude Code's process wrapper of the cc-compare steps (lib/cc-compare.js writeWrapper), outside a window. Claude
- * Code's extension starts it with no shell, so on Windows it is an .exe (helper/claude-wrapper.cs, compiled there) that
- * reads claude-wrapper.conf, never a .cmd, which Node cannot start that way (EINVAL); elsewhere a shell script. For a
- * session (arguments holding --input-format) both start the session program with its environment; for anything else
- * they start the bundled program, which is the first argument. Each call adds a line to the calls file.
+ * Tests, outside a window, of the process wrapper the cc-compare steps give Claude Code (lib/cc-compare.js
+ * writeWrapper). Claude Code's extension starts it with no shell, so on Windows it is an .exe
+ * (helper/claude-wrapper.cs, compiled there) that reads claude-wrapper.conf, never a .cmd, which Node cannot start that
+ * way (EINVAL); elsewhere a shell script. For a session (arguments holding --input-format) both start the session
+ * program with its environment; for anything else they start the bundled program, which is the first argument.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -52,7 +52,7 @@ test('aliases go after the other models and the models the account cannot use af
   assert.deepEqual(MM.menuOrder([row('x', 'X', 'an alias', { unavailable: true }), row('y', 'Y', '')]).map((m) => m.name), ['Y', 'X'], 'a locked alias stays with the locked rows');
 });
 
-test('the rows marked overflow fold while each side keeps two rows not disabled, the checked and the saved ones kept out', () => {
+test('the rows marked overflow fold only if each side then has at least two rows not disabled; the checked and the saved rows never fold', () => {
   const rows = MM.menuOrder(LIST);
   assert.deepEqual([...MM.foldOf(rows, ['claude/default', 'claude/default'])], ['claude/claude-opus-4-1', 'claude/claude-sonnet-4-6', 'claude/claude-haiku-4-5', 'claude/claude-opus-4']);
   assert.deepEqual([...MM.foldOf(rows, ['claude/claude-sonnet-4-6', 'claude/default'])], ['claude/claude-opus-4-1', 'claude/claude-haiku-4-5', 'claude/claude-opus-4'],
@@ -138,13 +138,13 @@ test('the page lists the rows in the panel\'s order, folds the rows marked overf
   assert.equal(p.draw().some((r) => r.more), false, 'no fold is worked out while the menu is shut');
 });
 
-test('the row checked and the row the settings name are not folded; nothing folds while too few would', () => {
+test('the checked row and the row the settings name never fold, and nothing folds when too few rows would', () => {
   const picked = page(LIST, 'claude/claude-sonnet-4-6', { selection: 'claude/claude-sonnet-4-6', saved: 'claude/claude-opus-4-1' }).draw();
   assert.deepEqual(picked.map((r) => r.name || r.more), ['Default (recommended)', 'Opus 5.5', 'Sonnet 5.5', 'Opus 4.1', 'Sonnet 4.6', 'Haiku 4.5', 'Opus Plan Mode', 'Fable 5.2', 'Opus 4'],
     'two of the four are kept and one of the other two is disabled, so none folds');
   const one = page(LIST, 'claude/claude-sonnet-4-6', { selection: 'claude/claude-sonnet-4-6' }).draw();
   assert.deepEqual(one.map((r) => r.name || r.more), ['Default (recommended)', 'Opus 5.5', 'Sonnet 5.5', 'Sonnet 4.6', 'Opus Plan Mode', 'Fable 5.2', 'More models'],
-    'the checked row stays in its place, checked, while Opus 4.1, Haiku 4.5 and Opus 4 fold');
+    'the checked row keeps its place and its check, while Opus 4.1, Haiku 4.5 and Opus 4 fold');
   assert.equal(one.find((r) => r.name === 'Sonnet 4.6').checked, true);
 });
 
@@ -166,7 +166,7 @@ test('the keys stop on the More models row and on a locked row; picking More mod
   assert.match(PAGE, /const MM = MN && window\.ClaudeModelMore \? window\.ClaudeModelMore : null;/, 'on a Claude Code page only');
 });
 
-test('the page loads the module and its sheet; the sheet draws the More models row and the locked rows as the panel', () => {
+test('the page loads the module and its sheet; the sheet draws the More models row and the locked rows as the panel draws them', () => {
   assert.ok(FILES.indexOf("['media', 'claude-model-more.js']") > FILES.indexOf("['media', 'claude-model-name.js']"));
   assert.ok(FILES.indexOf("['media', 'claude-model-more.css']") > FILES.indexOf("['media', 'claude-menu-inks.css']"));
   assert.match(SHEET, /\.menu-item\.model-more:not\(\.active\) \{\n\s*color: var\(--cc-menu-quiet\);/);

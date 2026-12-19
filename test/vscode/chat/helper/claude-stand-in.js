@@ -186,9 +186,8 @@ function main() {
   const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
-  /* The subagents' tasks, { taskId, description, uses }, by the id of the call that started each: the task a turn's
-     task_started names, else one named after the Agent call with the call's description; `uses` counts the subagent's
-     calls so far. */
+  /* The subagents' tasks, { taskId, description, uses }, by the id of the call that started each; `uses` counts the
+     subagent's calls so far. */
   const tasks = new Map();
   const agentCalls = new Map();
   const out = (m) => {

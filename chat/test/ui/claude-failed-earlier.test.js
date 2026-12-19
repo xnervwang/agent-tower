@@ -26,7 +26,7 @@ test('the hover starts with the subagents that failed earlier once none is runni
   assert.equal(S.failedEarlier(map({ ended: true, status: 'done' }, { ended: true, status: 'stopped' }), IDLE), IDLE, 'none failed: the hover alone');
 });
 
-test('not while a subagent runs, nor once one failed since your last message', () => {
+test('not while a subagent is running, and not once one has failed since your last message', () => {
   assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }, { ended: false, status: 'running' }), 'Agents are working · Click to open the agent map'),
     'Agents are working · Click to open the agent map');
   assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }), 'An agent failed · Click to open the agent map', 1), 'An agent failed · Click to open the agent map');

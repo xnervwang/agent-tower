@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Tests for messages that wait to be written at all (src/engines/claude/conversation.js waitToWrite()): the agent's
- * sendWait event says why, head().sendWait carries it until one with no reason clears it, and the page draws it as a
+ * sendWait event says why, head().sendWait keeps it until an event with no reason clears it, and the page draws it as a
  * line over the held rows, with Switch now while the old program's turn keeps them, which the panel takes to the
  * agent's switchNow(). And the panel's send: it saves the edited files first for a limited time, and a conversation
  * that keeps its sends (the conversation host's) is given the message's operation id and the save to run once it has
@@ -39,7 +39,7 @@ test('a sendWait event is kept in head().sendWait until one with no reason clear
   assert.equal(vm.head(s).sendWait, null, 'an unknown reason says nothing');
 });
 
-test('the page draws the line over the held rows in the queue-paused line\'s style, with Switch now only while the agent can switch', () => {
+test('the page draws the line over the held rows in the queue-paused line\'s style', () => {
   const at = PAGE.indexOf('function sendWaitLine(w)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));

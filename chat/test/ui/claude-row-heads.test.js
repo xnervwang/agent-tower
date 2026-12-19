@@ -149,7 +149,7 @@ test('a tool Claude Code does not have is named with its subject, or alone, and 
     { words: 'Fetch the rows', fields: { table: 'items', limit: 3 }, unknown: true }, 'the description is the subject');
   assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool Claude Code has keeps its own row');
   assert.deepEqual(plainHead(call('Notify', { subject: 'Build done', summary: 'All green' })), { words: 'Build done', fields: { summary: 'All green' }, unknown: true },
-    'one named as the panel names a tool it has is (its row is "[Notify]", TN.rowName)');
+    'a tool called by the panel\'s name for one of its own (Notify, for PushNotification) is still one it does not have (its row is "[Notify]", TN.rowName)');
   assert.deepEqual(plainHead(call('Ping', { message: 'hello' })), { words: 'hello', fields: null, unknown: true }, 'nothing left for its box');
   assert.equal(plainHead(call('Ping', { reason: 'a\nb', name: 'second' })).words, 'second', 'a field of more than one line is passed over');
   assert.equal(plainHead(call('Ping', { subject: 'x'.repeat(81) })).words, '', 'and so is one longer than the panel shows');
@@ -189,7 +189,7 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
   const box = row.lastElementChild;
   const heads = box.children.map((r) => r.children[0]);
   assert.deepEqual(heads.map((h) => h.textContent), ['Readc.js (lines 10-14)src/lib/deep', 'Edita.jssrc', 'BashList src', 'Bash', 'Importer MCPimport details', 'LS',
-    'Grep"TODO" (in\u00a0src)', 'Web fetchhttps://example.com/docs'], 'each step is headed as the panel heads the call\'s row, with no raw words');
+    'Grep"TODO" (in\u00a0src)', 'Web fetchhttps://example.com/docs'], 'each step has the head the panel gives the call\'s row, with no raw words');
   const file = heads[0].children[1];
   assert.ok(file.classes.has('file-link') && file.classes.has('step-file'), 'a file\'s name is a link the log opens');
   assert.equal(file.dataset.path, `${CWD}/src/lib/deep/c.js`, 'to the whole path');
@@ -218,7 +218,7 @@ function activityOf(claude, asks = []) {
   };
 }
 
-test('a running subagent\'s details say Now and its running call, else Last and its last call, as the panel\'s say it', () => {
+test('a running subagent\'s details show Now and its running call, or else Last and its last call, as the panel\'s do', () => {
   const at = activityOf(true);
   const sub = { id: 'c1', ended: false };
   const tool = (name, head, state = 'done') => ({ kind: 'tool', id: name, name, summary: 'raw', state, result: '', head });
@@ -227,7 +227,7 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.deepEqual(at(sub, child([read, tool('Bash', { command: 'npm test', description: 'Run the tests' }, 'running')])).text, 'NowBash Run the tests', 'Now: the call with no result yet');
   assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have none');
   const last = at(sub, child([{ kind: 'text', text: 'Reading.' }, read]));
-  assert.equal(last.text, 'LastRead a.js', 'Last: its last call, once none runs, a file without its folder, which the panel\'s rows draw apart from the head');
+  assert.equal(last.text, 'LastRead a.js', 'Last: its last call once none runs, a file named without its folder, which the panel\'s rows draw apart from the head');
   assert.equal(at(sub, child([tool('Read', { file_path: `${CWD}/src/lib/c.js`, offset: 10, limit: 5 })])).text, 'LastRead c.js (lines 10-14)', 'and with the lines read');
   assert.ok(last.cls.includes('map-sub-call'));
   const link = last.line.querySelector('.map-tool-file');
@@ -241,7 +241,7 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.match(MAP_CSS, /:is\(\.map-calls, \.map-sub-call\) \.map-tool-name\.map-tool-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'in the line and in the list of calls');
   assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')), null, 'before any call, nothing: the panel says its latest step from the program\'s progress, and there is none yet');
   assert.equal(at({ ...sub, progress: { step: 'Reading src/a.js', tool: 'Read', toolUses: 1 } }, child([{ kind: 'text', text: 'Looking.' }])).text, 'Reading src/a.js',
-    'with the progress\'s step, that step, with no label');
+    'with a step from the progress, that step alone, with no label');
   assert.equal(at(sub, child([], '')), null, 'and nothing before it says anything');
   assert.equal(at(sub, null), null);
 
@@ -260,7 +260,7 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.match(MAP_CSS, /\.map-sub-call \.map-tool-after \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/, 'the lines after the name in the quiet ink');
 });
 
-test('chat.js declares each of its functions once, so the functions cut out above are the ones the page runs', () => {
+test('chat.js declares each of its functions once', () => {
   /* A second declaration of a name in the same scope takes the first one's place everywhere, unseen by a check that runs
      the first one alone: the page then draws every call row with the other function. */
   const names = [...PAGE.matchAll(/^ {2}function ([\w$]+)\(/gm)].map((m) => m[1]);
