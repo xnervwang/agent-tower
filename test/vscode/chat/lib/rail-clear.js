@@ -371,7 +371,7 @@ async function run(t) {
               await sleep(800);
               for (const where of ['end', 'up']) {
                 const tag = `${kind}, ${ask} with a message queued after it, ${vw}px wide, the log ${where === 'end' ? 'at its end' : 'scrolled up 120px from its end'}`;
-                /* Scrolled there first and read a moment later: the rail is measured again in the frame after a scroll. */
+                /* Scrolled there first and read a moment later: the rail is measured again in the animation frame after a scroll. */
                 await f.evaluate((up) => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight - l.clientHeight - up; }, where === 'up' ? 120 : 0);
                 await sleep(400);
                 const r = await f.evaluate(readClear, { where: null, peek: true }).catch(() => null);

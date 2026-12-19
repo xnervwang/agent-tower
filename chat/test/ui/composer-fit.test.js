@@ -79,7 +79,7 @@ test('289 pixels wide with lines selected the ring and the information button go
   assert.equal(w.model, 105, 'the model\'s name whole');
 });
 
-test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up so the mode shows in full, and the pill, with no room left on that line, gets a line of its own above them, also in full', () => {
+test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up so the mode shows in full, and the pill, with no room left on their line, gets a line of its own above them, also in full', () => {
   const row = rowOf({ width: SIDE, pill: 135, warm: false, cold: true });
   /* With the panel's own steps alone the mode is still cut short. */
   const panel = row.look(['readings', 'word']);
@@ -96,7 +96,7 @@ test('289 pixels wide with the cache cold and lines selected, the ring, the watc
   assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
 });
 
-test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks; the ring frees less room than the mode needs, so the information button goes up next and the mode shows in full', () => {
+test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word is left out, as the panel picks; the ring frees less room than the mode needs, so the information button goes up next and the mode shows in full', () => {
   const row = rowOf({ width: 302, model: 197, pill: 135, warm: false, cold: false, mode: 121.3 });
   const first = row.look([]);
   assert.ok(first.readings < first.modeCut, `leaving the pill's word out first is not picked: the ring's ${first.readings}px is less than the mode's ${first.modeCut}px cut`);
@@ -105,7 +105,7 @@ test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask 
   assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 197, 'the model\'s name whole');
-  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, since the model's line has no room for its 52px (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, since the model's line has no room for its least width, 52px (${w.pill} of ${row.pillNeed(steps)})`);
   assert.equal(row.look(steps).modeCut, 0, 'Ask before edits whole');
 });
 

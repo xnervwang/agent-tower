@@ -3466,7 +3466,7 @@ function head(s) {
      turnStart), and the message belongs to that turn (loose): its page is busy from the moment the message comes back,
      as a Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
      update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
-     given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
+     given as a message (Sent as goal) is not such a message: Codex starts the goal's turn by itself or not at all. */
   const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
     ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending && !it.goal) || null : null;
   const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;

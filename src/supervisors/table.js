@@ -235,7 +235,7 @@ function snapshot(dir) {
   const hit = snapshots.get(dir);
   if (hit && hit.key === seen) return hit;
   const d = parse(dir);
-  /* The key the snapshot is kept under: the file's key for a file that parsed, NO_FILE for no file. '' keeps nothing: a
+  /* The key stored with the snapshot: `seen` for a file that parsed, NO_FILE for no file. '' keeps nothing: a
      file that did not parse, or one that came between the stat and the read, is read again next time. */
   const key = st ? (d ? seen : '') : d ? '' : NO_FILE;
   const table = deepFreeze(versioned(settle(entriesOf(d)), d));

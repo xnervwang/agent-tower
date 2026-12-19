@@ -5132,7 +5132,7 @@ async function main() {
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while
        three blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark
-       at its row's right end show under the pointer, are reached at their centres and bookmark the block in the
+       at its row's right end show under the pointer and are reached at their centres, and Bookmark puts the block in the
        Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
     if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
@@ -5641,8 +5641,8 @@ async function main() {
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
     /* What a Codex conversation's page has around its log and message box, matching Codex's own page: the message box's
-       placeholder in a new conversation's tab, during a turn and in a new one in the side bar; an approval that comes in
-       taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
+       placeholder in a new conversation's tab, during a turn and in a new chat in the side bar; an approval that comes in
+       taking the focus on Allow once, but not from the Find in session bar, where Enter allows it; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
     if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* The cards and dialogs of a Codex conversation's page, matching Codex's own page: a question with no countdown

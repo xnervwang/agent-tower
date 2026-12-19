@@ -47,7 +47,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(pick({ config: { model: 'gpt-test', model_provider: 'local' } }), ['gpt-test', 'low', false],
       'new-choice: a custom provider keeps config.toml\'s model the list does not have, at the default model\'s default effort');
     eq(pick({ config: { model: BEDROCK, model_provider: 'bedrock', model_reasoning_effort: 'high' } }), [BEDROCK, 'high', false], 'new-choice: and at config.toml\'s effort where it sets one');
-    eq(pick({ config: { model: 'gpt-test', model_provider: 'openai' } }), ['gpt-test', 'low', false], 'new-choice: the openai provider with an API key keeps it too');
+    eq(pick({ config: { model: 'gpt-test', model_provider: 'openai' } }), ['gpt-test', 'low', false], 'new-choice: the openai provider with an API key keeps that model too');
     eq(pick({ config: { model: 'gpt-test' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: a ChatGPT sign-in on the openai provider takes the list\'s default and its default effort');
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'high' }, chatgpt: true }), ['gpt-astra', 'high', true], 'new-choice: with config.toml\'s effort where the default takes it');
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'xhigh' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: else the default\'s own');
@@ -172,7 +172,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         const conv = await making;
         eq(h.sent('thread/start').length, 1, 'once Codex answers, the thread starts');
         const settled = await until(() => !page.holdsFirstMessage() && events.some((e) => e.type === 'options'));
-        eq(!!settled, true, 'and the page stops holding the message back, with its options sent again to show it');
+        eq(!!settled, true, 'and the page stops holding the message back, with its options sent again to say so');
         conv.dispose();
         page.dispose();
       });
@@ -264,7 +264,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     });
 
     await section('the Windows sandbox not set up', async () => {
-      /* A separate conversation that runs in a workspace sandbox, opened again. */
+      /* A conversation that runs in a workspace sandbox, opened again. */
       const WORKSPACE = { approvalPolicy: 'on-request', approvalsReviewer: 'user',
         sandbox: { type: 'workspaceWrite', writableRoots: ['/w'], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false } };
       const opened = async (name, requirements) => {

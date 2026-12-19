@@ -479,10 +479,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
        seconds after it shows, buttons or not. So both are watched for from the start, the one about being alone for 15
        seconds and the token mode's for 30. */
     const quiet = noToast(ALONE, 15000).catch((e) => e);
-    /* Its chat pages put the work plan plugin in their agents, so a first install still has a token mode to pick. It is
-       asked for on the chat pages, once one sends its first message (the chat window test's token-ask), and never in a
-       notification: not as the window opens on the extension just installed, nor after a reload. The main window below
-       has the same profile, and does not ask either. */
+    /* Agent Tower's chat pages put the work plan plugin in their agents, so a first install still has a token mode to
+       pick. It is asked for on the chat pages, once one sends its first message (the chat window test's token-ask), and
+       never in a notification: not as the window opens on the extension just installed, nor after a reload. The main
+       window below has the same profile, and does not ask either. */
     const noAsk = await noToast(ASK_TOKEN, 30000).catch((e) => e);
     check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
     const owed = await tokenAskNow();

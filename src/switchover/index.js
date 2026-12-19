@@ -358,8 +358,8 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
 
   /*
    * With none of the old extensions here to ask about, what came over (`last`, the newest gather that copied anything)
-   * and where the backup is are said in a notice of their own, once on this machine (the record's `told`), as the
-   * question says them when there is one, with an OK button (OK above). The notice is not waited for.
+   * and where the backup is are said in a notice of their own with an OK button (OK above), once on this machine (the
+   * record's `told`), as the question says them when there is one. The notice is not waited for.
    */
   function tellMoved(last) {
     let first = false;

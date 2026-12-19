@@ -381,7 +381,7 @@ async function run(t) {
   await select();
   const r2 = (await row((r) => pillWhole(r) && r.clockLine < 0 && r.modeCut === 0 && ordered(r))) || await f.evaluate(rowNow);
   check(pillWhole(r2) && r2.clockLine < 0 && r2.modeCut === 0 && ordered(r2),
-    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), its words whole, and below them the buttons with the whole mode and the send button at their end; or, where the model's line has no room for the pill's words, the pill whole on a line above it`, r2);
+    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), its words whole, and below them the buttons with the whole mode and the send button at their end; or, where the model's line has no room for the pill's words, a third line above it with the pill whole`, r2);
   const look2 = await f.evaluate(pillLookNow).catch(() => null);
   check(chipLook(look2), "on a Claude Code page the selection's pill is drawn as the panel's selection chip: a fill 20px high with corners of 6px, its lines mark 12px 7px in and 4px before the words, and a 24px × holding a 12px cross", look2);
   const gap2 = await f.evaluate(pillGapNow).catch(() => null);

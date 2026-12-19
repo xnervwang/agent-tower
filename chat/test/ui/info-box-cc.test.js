@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The ℹ and ♪ buttons under the message box and the information box, on every page: the buttons' words and how a muted
- * ♪ looks; the box, 400 pixels wide and 6 pixels above ℹ, with a line for each row and Copy all under them on an
+ * The ℹ and ♪ buttons under the message box, and the information box, on every page: the buttons' words and how a muted
+ * ♪ looks; the box, 400 pixels wide and 6 pixels above ℹ, with a line for each row, and Copy all under them on an
  * OpenCode page only, copying each row as a "<label>: <value>" line, and a value or Copy all that shows Copied for a
  * moment after a click copies it.
  *

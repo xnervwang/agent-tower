@@ -9,8 +9,8 @@
  * VS Code 1.106, where a tab shows only the name its resource carries, a conversation's tab is opened again under its
  * title (chat/index.js retitleTab), and the page of the new tab starts with nothing saved; it takes what the one before
  * it kept instead (ChatPanel's data-views). So does the page of a tab VS Code restored after a reload that is put under
- * a resource carrying its conversation's title before it has a page (src/host/restored-front.js): it gets what the
- * restored tab's saved state held for the conversation.
+ * a resource carrying the tab's conversation title before the tab has a page (src/host/restored-front.js): the page
+ * gets what the restored tab's saved state held for the conversation.
  *
  *   clean(views)       the views a page reported, as an object of at most MAX_BYTES once written, else null
  *   hold(id, views)    keeps them for the page of conversation `id` that opens next

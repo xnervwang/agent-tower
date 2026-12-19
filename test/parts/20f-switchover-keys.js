@@ -100,5 +100,5 @@ module.exports = async ({ eq, tmp, root }) => {
   S.update((d) => { d.done = 'then'; d.keys = 'then'; d.answer = { pick: 'uninstall', at: 'then', ids: [] }; d.gathers.push({ at: 'then', stamp: '', counts: { claude: 1 }, problems: 0 }); }, local);
   await watch(l.vscode, local).check();
   eq([localSaid(a.control).map((s) => [s.kind, s.buttons]), localSaid(b.control).length, localSaid(l.control).length], [[['info', [X.KEYS_OPEN]]], 0, 0],
-    'a remote window tells the user once per machine how to rename Agent Plus\'s commands in the key bindings of the computer showing the window, with a button that opens keybindings.json; a local window does not');
+    'a remote window tells the user once per remote machine how to rename Agent Plus\'s commands in the key bindings of the computer showing the window, with a button that opens keybindings.json; a local window does not');
 };

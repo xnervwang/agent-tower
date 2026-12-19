@@ -76,7 +76,7 @@
  * the narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with
  * the steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them but the
  * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A box wider than the width
- * at which the row last took those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than
+ * at which the row last needed those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than
  * that, as the narrow box's lines are kept until the box is that much wider than 400 pixels: dragged to and fro over
  * the width where the row fits on one line, it changes its lines once each way rather than back and forth (stays()). A
  * file's pill, unlike a selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto

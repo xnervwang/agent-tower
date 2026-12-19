@@ -784,7 +784,7 @@ function commandOfInput(input) {
 
 /* The prompt that call `item` shows alone in its box on a page of `engine`, whole, from the call's input: a Claude Code
    Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view keeps of
-   another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
+   another agent's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
 function promptOfCall(item, engine) {
   const claude = engine === 'claude';
   if (!item || (claude ? !/^(Agent|Task)$/.test(String(item.name || '')) : typeof item.prompt !== 'string')) return '';
