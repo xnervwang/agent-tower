@@ -106,9 +106,11 @@
  *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run;
  *                 again once three have ended, one has failed and one was stopped, folded and not; then
  *                 once the turn has ended with the background one still running, and once that one has
- *                 ended and the program has answered the notice of its end, folded and not. At each, Focus
- *                 view's rows of the subagents (subRows()) and its folded rows (foldRows()), each Agent
- *                 call's row (agentCards()) and the working line (workingLine()) measured
+ *                 ended and the program has answered the notice of its end, folded and not, and its row in
+ *                 view. At each, Focus view's rows of the subagents (subRows()) and its folded rows
+ *                 (foldRows()), each Agent call's row (agentCards()) and the working line (workingLine())
+ *                 measured; with three ended, what each Agent call's row shows below its head (agentOpen()),
+ *                 then again with one that finished and the one stopped opened by their titles
  *   fired        a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -377,6 +379,32 @@ function agentCards(descs) {
     return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: [...row.querySelectorAll('a[title="Open transcript"]')].some(shown), bgLine: bgLine ? tidy(bgLine.innerText) : '',
       head: tidy(hit.parentElement ? hit.parentElement.innerText : hit.innerText).slice(0, 120), dot: dotOf(row), cls: String(row.className).slice(0, 120) };
   });
+}
+
+/* What each page shows of the Agent call titled `desc` below its head: the lines of its row's text after the head's,
+   on Agent Tower's page also the lines of the subagent's box (.child) where it shows; null where the row is not drawn. */
+function agentOpen(desc) {
+  const tidy = (t) => String(t || '').replace(/[ \t]+/g, ' ').trim();
+  const lines = (t) => String(t || '').split('\n').map(tidy).filter(Boolean);
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const t = [...document.querySelectorAll('#log .tool.agent-row')].find((r) => shown(r) && tidy((r.querySelector('.tool-summary') || {}).textContent) === desc);
+  if (t) {
+    const head = t.querySelector(':scope > .tool-head');
+    const child = t.querySelector(':scope > .child');
+    const all = lines(t.innerText);
+    return { open: t.classList.contains('open'), lines: all.slice(lines(head ? head.innerText : '').length), child: shown(child) ? lines(child.innerText) : null };
+  }
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let hit = null;
+  for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+    const p = n.parentElement;
+    if (n.nodeValue.trim() === desc && p && p.getClientRects().length && !p.closest('[data-testid^="focus-subagent"], #log .focus-sub, [role="dialog"]')) hit = p;
+  }
+  const row = hit && hit.closest('[class*="timelineMessage"]');
+  if (!row) return null;
+  const all = lines(row.innerText);
+  const at = all.findIndex((l) => l.includes(desc));
+  return { open: all.length > at + 2, lines: all.slice(at + 1), child: null };
 }
 
 /* The page's working line under the log, as each page writes it, and on Agent Tower's page the parts at its right that
@@ -1126,6 +1154,20 @@ const PROBES = {
       await look('folded-two');
       await focusKey(false);
       await look('two');
+      /* The rows of a subagent in the foreground opened: the one that failed opens of itself; one that finished and
+         the one the user stopped are opened by their titles, then shut again. */
+      const opened = async (label) => {
+        const rows = {};
+        for (const d of descs) rows[d] = await P.frame.evaluate(agentOpen, d).catch((e) => e.message);
+        P.note('agent open', { label, rows });
+      };
+      await opened('two');
+      const pick = [R.agents[2].description, R.endings[1].description];
+      for (const d of pick) { await P.clickText({ text: d }); await sleep(900); }
+      await opened('two-open');
+      await P.scrollTo(R.agents[2].description);
+      await P.snap('two-open');
+      for (const d of pick) { await P.clickText({ text: d }); await sleep(600); }
       P.gate(R.gates[1]);
       if (!(await P.waitText(R.closing, 20000))) P.note('no closing', {});
       await look('turn-ended');
@@ -1136,6 +1178,9 @@ const PROBES = {
       await look('all-ended-folded');
       await focusKey(false);
       await look('all-ended');
+      /* The background one's row once it has ended, in view. */
+      await P.scrollTo(R.agents[1].description);
+      await look('all-ended-card');
     } finally {
       if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
       for (const g of R.gates) P.gate(g);

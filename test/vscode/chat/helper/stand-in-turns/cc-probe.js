@@ -33,13 +33,15 @@
  *              foreground; the first reads SUBROWS.read, and progress messages give the first, second and fourth
  *              their tokens (SUBROWS.usage) and the second its summary. Once gate `subrows-0` opens the last three
  *              end; once `subrows-1` opens the command and the first end and the turn ends with SUBROWS.closing while
- *              the second runs on; it ends once `subrows-2` opens. `[turn:cc-probe] subrows ends` starts the two of
- *              SUBROWS.endings in the foreground after the five: the first runs a command (SUBROWS.lint) that fails
- *              once `subrows-0` opens, and then its call fails of itself (SUBROWS.failed); the user stops the second
- *              then (its task killed, its call ended with the program's line for a stop, SUBROWS.stopped). Once the
- *              background one has ended, the program takes up the notice of its end in a turn of its own, as it does
- *              between turns: the notice replayed as a message nobody typed (origin task-notification), then the
- *              model's answer SUBROWS.takenUp
+ *              the second runs on; it ends once `subrows-2` opens, the notice of its end giving its usage
+ *              (SUBROWS.awayUsage). `[turn:cc-probe] subrows ends` starts the two of SUBROWS.endings in the foreground
+ *              after the five: the first runs a command (SUBROWS.lint) that fails once `subrows-0` opens, and then
+ *              its call fails of itself (SUBROWS.failed); the second runs a command (SUBROWS.rebuild) and the user
+ *              stops it then, as Claude Code 2.1.351 ends a subagent stopped alone: its task killed, its command
+ *              declined, its call ended with the program's line for a stop (SUBROWS.stopped) marked interrupted.
+ *              Once the background one has ended, the program takes up the notice of its end in a turn of its own,
+ *              as it does between turns: it starts again and the model answers SUBROWS.takenUp, with no message for
+ *              the notice on its output and the notice kept in its transcript
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const crypto = require('crypto');
@@ -136,13 +138,19 @@ const SUBROWS = Object.freeze({
   lint: Object.freeze({ command: 'npm run lint:docs', description: 'Lint the docs' }),
   lintOutput: 'Exit code 1\ndocs/guide.md: 3 warnings',
   failed: 'Agent stopped: the subagent ran out of turns',
+  /* The command the subagent the user stops runs until then. */
+  rebuild: Object.freeze({ command: 'npm run build:index', description: 'Rebuild the index' }),
   stopped: '[Request interrupted by user for tool use]',
+  /* What the program says the background subagent used, on the notice of its end. */
+  awayUsage: Object.freeze({ total_tokens: 22400, tool_uses: 3, duration_ms: 3400 }),
   takenUp: 'The changelog check is done: every tag is named.',
 });
 /* The notice the program gives the model once subagent `title` that ran in the background (task `taskId`, call
-   `toolId`) has finished with `report`, as its transcript writes it. */
-const agentNotice = (taskId, toolId, title, report) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
-  '<status>completed</status>', `<summary>Agent "${title}" finished</summary>`, `<result>${report}</result>`, '</task-notification>'].join('\n');
+   `toolId`) has finished with `report`, having used `usage`, as its transcript writes it. */
+const agentNotice = (taskId, toolId, title, report, usage) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
+  '<status>completed</status>', `<summary>Agent "${title}" finished</summary>`, `<result>${report}</result>`,
+  `<usage><subagent_tokens>${usage.total_tokens}</subagent_tokens><tool_uses>${usage.tool_uses}</tool_uses><duration_ms>${usage.duration_ms}</duration_ms></usage>`,
+  '</task-notification>'].join('\n');
 
 /* stopNow: whether an interrupt request came since the stoppable turn began; wake: what lets that turn go on. */
 let stopNow = false;
@@ -278,11 +286,12 @@ async function play(ctx, words) {
       ctx.result(calls[i], [{ type: 'text', text }], { status: 'completed', prompt: agents[i].prompt, agentId: tasks[i], content: [{ type: 'text', text }],
         totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 1 });
     };
-    /* Call `i` of the turn's own ends with error `text`, as the program sends it and keeps it. */
-    const failedCall = (i, text) => {
+    /* Call `i` of the turn's own ends with error `text`, as the program sends it and keeps it; `meta` its
+       tool_result_meta entry, `kept` what the transcript keeps of that. */
+    const failedCall = (i, text, meta = null, kept = {}) => {
       const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: calls[i], content: text, is_error: true }] };
-      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${text}` });
-      ctx.keep({ type: 'user', message, toolUseResult: `Error: ${text}` });
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${text}`, ...(meta ? { tool_result_meta: [{ id: calls[i], ...meta }] } : {}) });
+      ctx.keep({ type: 'user', message, toolUseResult: `Error: ${text}`, ...kept });
     };
     ctx.answer([{ type: 'text', text: R.opening }, { type: 'tool_use', id: bash, name: 'Bash', input: R.command },
       ...agents.map((a, i) => ({ type: 'tool_use', id: calls[i], name: 'Agent', input: a }))], 'tool_use');
@@ -299,18 +308,30 @@ async function play(ctx, words) {
       parent_tool_use_id: calls[0], ...ctx.base() });
     kit.sys(ctx, 'task_progress', { task_id: tasks[away], tool_use_id: calls[away], description: R.agents[away].description, summary: R.summary, last_tool_name: 'Bash', usage: R.usage[away] });
     kit.sys(ctx, 'task_progress', { task_id: tasks[3], tool_use_id: calls[3], description: R.agents[3].description, usage: R.usage[3] });
-    /* The subagent whose call is to fail runs a command, which runs until the first gate. */
+    /* The subagent whose call is to fail runs a command, and so does the one the user stops; both run until the
+       first gate. */
     const lint = ctx.id('toolu');
-    if (ends) ctx.answer([{ type: 'tool_use', id: lint, name: 'Bash', input: R.lint }], 'tool_use', calls[5]);
+    const rebuild = ctx.id('toolu');
+    if (ends) {
+      ctx.answer([{ type: 'tool_use', id: lint, name: 'Bash', input: R.lint }], 'tool_use', calls[5]);
+      ctx.answer([{ type: 'tool_use', id: rebuild, name: 'Bash', input: R.rebuild }], 'tool_use', calls[6]);
+    }
     await kit.gate(R.gates[0]);
     for (const i of [2, 3, 4]) ended(i, R.report);
     if (ends) {
       ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: lint, content: R.lintOutput, is_error: true }] },
-        parent_tool_use_id: calls[5], ...ctx.base() });
+        parent_tool_use_id: calls[5], ...ctx.base(), tool_use_result: `Error: ${R.lintOutput}` });
       kit.sys(ctx, 'task_updated', { task_id: tasks[5], patch: { status: 'failed', end_time: Date.now() } });
       failedCall(5, R.failed);
+      /* The user stops the second subagent alone (stop_task), as Claude Code 2.1.351 ends it: its task killed, the
+         command it ran declined, and its call ended with the program's line for a stop and the mark that it was
+         interrupted; the turn goes on. */
       kit.sys(ctx, 'task_updated', { task_id: tasks[6], patch: { status: 'killed', end_time: Date.now() } });
-      failedCall(6, R.stopped);
+      kit.sys(ctx, 'task_notification', { task_id: tasks[6], tool_use_id: calls[6], status: 'stopped', summary: agents[6].description });
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: rebuild, content: DECLINED, is_error: true }] },
+        parent_tool_use_id: calls[6], ...ctx.base(), tool_use_result: 'User rejected tool use' });
+      failedCall(6, R.stopped, { non_execution_kind: 'interrupted', permission_decision: { decision: 'accept', source: 'config' } },
+        { toolDenialKind: 'interrupted', permissionDecision: { decision: 'accept', source: 'config' }, toolDenialAfterRun: true });
     }
     await kit.gate(R.gates[1]);
     ctx.result(bash, R.output, { stdout: R.output, stderr: '', interrupted: false, isImage: false });
@@ -322,15 +343,19 @@ async function play(ctx, words) {
     kit.gate(R.gates[2]).then((words) => {
       if (words === null) return;
       ctx.answer([{ type: 'text', text: R.awayReport }], 'end_turn', calls[away]);
-      kit.sys(ctx, 'task_notification', { task_id: tasks[away], tool_use_id: calls[away], status: 'completed', summary: R.awayReport });
+      kit.sys(ctx, 'task_updated', { task_id: tasks[away], patch: { status: 'completed', end_time: Date.now() } });
+      kit.sys(ctx, 'task_notification', { task_id: tasks[away], tool_use_id: calls[away], status: 'completed', summary: R.awayReport, summary_is_report: true,
+        usage: R.awayUsage });
       kit.sys(ctx, 'background_tasks_changed', { tasks: [] });
       if (!ends) return;
-      const notice = agentNotice(tasks[away], calls[away], agents[away].description, R.awayReport);
+      /* The program takes up the notice in a turn of its own, as Claude Code 2.1.351 does: it starts again (its init)
+         and answers, with no message for the notice on its output; its transcript keeps the notice as a record nobody
+         typed, made by the task. */
+      const notice = agentNotice(tasks[away], calls[away], agents[away].description, R.awayReport, R.awayUsage);
       const recordedAt = new Date().toISOString();
-      const uuid = crypto.randomUUID();
-      ctx.out({ type: 'user', message: { role: 'user', content: notice }, parent_tool_use_id: null, ...ctx.base(), uuid, timestamp: recordedAt, isReplay: true,
-        isSynthetic: true, origin: { kind: 'task-notification' } });
-      ctx.keep({ type: 'user', uuid, timestamp: recordedAt, isSynthetic: true, origin: { kind: 'task-notification' }, message: { role: 'user', content: notice } });
+      ctx.keep({ type: 'user', uuid: crypto.randomUUID(), timestamp: recordedAt, origin: { kind: 'task-notification', producer: 'session-task' }, promptSource: 'system',
+        turnOrigin: 'task_notification', message: { role: 'user', content: notice } });
+      ctx.out({ type: 'system', subtype: 'init', model: ctx.model, tools: ['Bash', 'Read', 'Agent'], cwd: ctx.cwd, ...ctx.base() });
       ctx.answer([{ type: 'text', text: R.takenUp }], 'end_turn');
       ctx.out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0,
         usage: ctx.usage, num_turns: 1, result: R.takenUp, ...ctx.base() });
