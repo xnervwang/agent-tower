@@ -6,8 +6,9 @@
 /*
  * On a Claude Code page, the steps of a subagent are drawn under the row of the Agent call that started it while the
  * turn that waits for it runs, as the Claude Code panel's new look draws a subagent's own messages. Each step is a row
- * on the log's line: a message in the reply's look with a grey dot, a call under the panel's name for it with a dot for
- * its state (claude-agent-steps.css). The steps are not shown:
+ * on the log's line: a message in the reply's look with a grey dot, a call with a dot for its state, headed as the panel
+ * heads the call's row (claude-call-head.js: a file's name as a link, then what follows it and its folder in grey, or the
+ * call's words) (claude-agent-steps.css). The steps are not shown:
  *
  *   - for a subagent that runs in the background, whose messages the panel shows only in the subagent's details on the
  *     agent map;
@@ -21,8 +22,10 @@
  *   steps(child, background)   the steps to draw: { entries, dropped }, or null for none.
  *   paint(entry, item, d)      draws them in a box at the end of call row `entry` (the box made the first time, kept
  *                              after that), `item` the call's view item with its `child`; `d`: { doc, background,
- *                              render(target, text) the page's markdown, name(tool, step) the name a call row shows for
- *                              tool `tool`, `step` the step }. A step that has not changed since the last draw keeps
+ *                              render(target, text) the page's markdown, head(step) the head of a call's row as the
+ *                              panel heads it ({ name, file, label, after, dir, words }, claude-call-head.js head()), or
+ *                              without it name(tool, step) the name a call row shows for tool `tool`, `step` the step,
+ *                              before the step's own words }. A step that has not changed since the last draw keeps
  *                              its row; a step's call row that was open stays open when drawn again. The log's line
  *                              runs from the call's dot to the last step's (lineInto()), measured once the box is laid
  *                              out and again as its size changes.
@@ -57,16 +60,34 @@
   }
 
   /* The key of a step's row: the row is drawn again when its key changes. */
-  const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '']);
+  const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '', e.head || null, e.path || '']);
+
+  /* Writes the head of call row `head` from `h`, the head d.head gives the call (claude-call-head.js head()): its name,
+     then a file's name as a link that opens the file, what follows the name and its folder, or else the call's words. */
+  function headInto(head, h, make) {
+    head.append(make('span', 'step-name', h.name));
+    if (h.file) {
+      const link = make('span', 'step-words step-file file-link', h.label);
+      link.dataset.path = h.file;
+      link.title = h.file;
+      head.append(link);
+      if (h.after) head.append(make('span', 'step-after', h.after));
+      if (h.dir) head.append(make('span', 'step-dir', h.dir));
+    } else if (h.words) head.append(make('span', 'step-words', h.words));
+  }
 
   function stepRow(doc, e, d, open) {
     const make = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
     if (e.kind === 'tool') {
       const row = make('details', `agent-step step-call state-${e.state === 'error' ? 'error' : e.state === 'running' ? 'running' : 'done'}`);
       const head = make('summary', 'step-head');
-      const name = typeof d.name === 'function' ? d.name(String(e.name || ''), e) : '';
-      head.append(make('span', 'step-name', name || String(e.name || 'Tool')));
-      if (e.summary) head.append(make('span', 'step-words', String(e.summary)));
+      const h = typeof d.head === 'function' ? d.head(e) : null;
+      if (h) headInto(head, h, make);
+      else {
+        const name = typeof d.name === 'function' ? d.name(String(e.name || ''), e) : '';
+        head.append(make('span', 'step-name', name || String(e.name || 'Tool')));
+        if (e.summary) head.append(make('span', 'step-words', String(e.summary)));
+      }
       if (e.state === 'error' && e.end) head.append(make('span', 'step-end', String(e.end)));
       row.append(head);
       const result = String(e.result || '').trimEnd();

@@ -3674,6 +3674,22 @@
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
+  /* How a Claude Code page names a call by the head of its row, as the panel does (claude-call-head.js): a subagent's
+     calls in its details and in its steps under its Agent call's row, and the words of the main conversation's rows
+     of a command with no description and of a tool Claude Code does not have; with what that needs of the page: the
+     names its rows give tools, the conversation's folder and the heads of the calls of MCP tools, notebooks and
+     reads. */
+  const CALLHEAD = AGENT === 'Claude Code' && TN && window.ClaudeCallHead ? window.ClaudeCallHead : null;
+  const callHeadOf = CALLHEAD ? {
+    name: (tool, step) => TN.stepName(tool, null, step),
+    relative: (p) => inFolder(p),
+    cwd: (p) => inFolder(`${String(p).replace(/[\\/]+$/, '')}/`) === '',
+    parts: (p) => P.pathParts(p),
+    mcpHead: (n, input) => O.mcpHead(n, input),
+    notebookHead: (input) => (NBR ? NBR.head(input) : null),
+    readWords: (item) => (RL ? RL.headWords(item) : ''),
+    known: (tool) => TN.TOOLS.includes(tool) || TN.toolName(tool) !== tool || TN.OWN_ROWS.has(tool) || Object.prototype.hasOwnProperty.call(TN.CALLED, tool),
+  } : null;
   /* A Claude Code Read's row or an OpenCode read's, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
   const RR = AGENT !== 'Codex' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
   /* A Claude Code Agent call's row opens to its prompt alone (claude-agent-prompt.js). */
@@ -5774,6 +5790,24 @@
     /* Any other call of a tool the panel names in words of its own: "Send message", "Create task" (TN.rowName). */
     const named = TN ? TN.rowName(item.name) : '';
     return named ? { name: named, summary: String(item.summary || '') } : null;
+  }
+  /* On a Claude Code page, a row the panel heads by its call's input alone (CALLHEAD), as { words, fields, unknown }, or
+     null for a row whose words are its summary: a Bash or PowerShell command with no description has the panel's words
+     for what it does, or none (CALLHEAD.shellHead); a call of a tool Claude Code does not have (`unknown`) has its
+     subject, or none, and `fields`, the rest of its input, which its box lists (CALLHEAD.unknownCall). A command whose
+     input came cut short and names no description has no words, as the panel writes none for a command too long. */
+  function plainHead(item) {
+    if (!CALLHEAD || !item || item.kind !== 'tool') return null;
+    const name = String(item.name || '');
+    let input = null;
+    try { input = typeof item.input === 'string' ? JSON.parse(item.input) : item.input; } catch (_) { input = null; }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      return (name === 'Bash' || name === 'PowerShell') && !P.inputField(item.input, 'description') ? { words: '', fields: null, unknown: false } : null;
+    }
+    const shell = CALLHEAD.shellHead(name, input);
+    if (shell !== undefined) return { words: shell, fields: null, unknown: false };
+    const unknown = CALLHEAD.unknownCall(name, input, callHeadOf);
+    return unknown ? { ...unknown, unknown: true } : null;
   }
   /* The words of the call that started background task `id`, which a TaskStop's row names: a command's or a monitor's
      whose result gave that id; '' for none on the page. */
@@ -9023,8 +9057,11 @@
         /* Several questions waiting are "N questions" on the row, as the Claude Code panel's new look names them. */
         const askedMany = asking && NEW_LOOK && AGENT === 'Claude Code' && asked && asked.item ? (asked.item.fields || []).length : 0;
         if (askedMany > 1) entry.name.textContent = `${askedMany} questions`;
+        /* On a Claude Code page a command with no description, and a call of a tool Claude Code does not have, have the
+           panel's words for them after the name (plainHead). */
+        const plain = !asking ? plainHead(item) : null;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
-        const said = inFolder((named ? named.summary : item.summary) || '');
+        const said = inFolder((plain ? plain.words : named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
         const parts = where && !search && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         put(entry.summary, parts ? parts.name + parts.rest : said);
@@ -9340,6 +9377,9 @@
         /* Nor a NotebookEdit's: its row already shows the cell its input writes; the panel's has no input box. */
         if (own && own.notebook) entry.inBox.hidden = true;
         if (own && own.worktree && !own.worktree.fields) entry.inBox.hidden = true;
+        /* Nor a call of a tool Claude Code does not have whose input has no field but the one its row's words say
+           (plainHead), as the panel's has none then. */
+        if (plain && plain.unknown && !plain.fields) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
         const listsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined;
@@ -9476,6 +9516,12 @@
           }
           if (HD && own && own.says && own.says.fields && prompt == null) {
             HD.fields(entry.inPre, own.says.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
+          }
+          /* A call of a tool Claude Code does not have lists the fields of its input but its subject in its box, as the
+             panel's new look lists them (plainHead). */
+          if (HD && plain && plain.unknown && plain.fields && prompt == null) {
+            if (!nameWidth) nameWidth = HD.nameWidth(document);
+            HD.fields(entry.inPre, JSON.stringify(plain.fields), document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
           if (recordsOut) CSAY.paintRecords(entry.outPre, recordsOut, { doc: document, fields: (pre, json) => HD.fields(pre, json, document, { measure: nameWidth, visible: FR && FR.visible }) });
           else if (fieldsOut) HD.fields(entry.outPre, fieldsOut, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'output' }) });
@@ -12488,20 +12534,6 @@
   /* A Claude Code or OpenCode conversation's pill, subagent rows and subagent details as the Claude Code panel's new
      look draws them (claude-map-look.js). */
   const ML = AGENT !== 'Codex' ? window.ClaudeMapLook || null : null;
-  /* How a Claude Code page names a subagent's call in its details, as the panel names the call's row (claude-call-head.js),
-     with what that needs of the page: the names its rows give tools, the conversation's folder and the heads of the
-     calls of MCP tools, notebooks and reads. */
-  const CALLHEAD = AGENT === 'Claude Code' && TN && window.ClaudeCallHead ? window.ClaudeCallHead : null;
-  const callHeadOf = CALLHEAD ? {
-    name: (tool, step) => TN.stepName(tool, null, step),
-    relative: (p) => inFolder(p),
-    cwd: (p) => inFolder(`${String(p).replace(/[\\/]+$/, '')}/`) === '',
-    parts: (p) => P.pathParts(p),
-    mcpHead: (n, input) => O.mcpHead(n, input),
-    notebookHead: (input) => (NBR ? NBR.head(input) : null),
-    readWords: (item) => (RL ? RL.headWords(item) : ''),
-    known: (tool) => TN.TOOLS.includes(tool) || TN.toolName(tool) !== tool || TN.OWN_ROWS.has(tool) || Object.prototype.hasOwnProperty.call(TN.CALLED, tool),
-  } : null;
   /* The keys of the background tasks whose Stop failed, which their details say until the entry is gone or Stop is
      clicked again; the keys of those whose Output is shut; and whether the output shown was scrolled to its end. */
   const stopFailed = new Set();
@@ -12817,9 +12849,10 @@
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
     });
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
-       of its calls named as the panel names that call's row (TN.stepName). */
+       of its calls headed as the panel heads that call's row (CALLHEAD.head), else named as it names it (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
-      render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool) });
+      render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool),
+      head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -12855,6 +12888,45 @@
     if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
   }
+  /* Writes call head `h` (CALLHEAD.head) into `words`, as a subagent's details write a call: its name, then a file's
+     name as a link that opens it (the map's click on .map-tool-file), what follows the name and its folder, or else
+     the call's words. */
+  function callHeadInto(words, h) {
+    words.append(el('span', 'map-tool-name', h.name));
+    if (h.file) {
+      const link = el('a', 'map-tool-sum map-tool-file', h.label);
+      link.href = '#';
+      link.dataset.path = h.file;
+      link.title = h.file;
+      words.append(' ', link);
+      if (h.after) words.append(el('span', 'map-tool-after', h.after));
+      if (h.dir) words.append(' ', el('span', 'map-tool-dir', h.dir));
+    } else if (h.words) words.append(' ', el('span', 'map-tool-sum', h.words));
+    return words;
+  }
+  /*
+   * The line of a running subagent's details that says what it is at, or null for none. On a Claude Code page, as the
+   * panel's details say it: while a request of its own waits, that it waits for the user's permission to run the
+   * request's tool and how to answer, or that the request is queued behind another; else "Now" and the head of its call
+   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf); else, before it made any call,
+   * its last line of text. Elsewhere "Now" and its last step's words (view-model childStep `last`).
+   */
+  function subActivity(e, child) {
+    const line = (cls, ...parts) => { const d = el('div', `map-sub-now${cls ? ` ${cls}` : ''}`); d.append(...parts); return d; };
+    if (!CALLHEAD) return child && child.last ? line('', el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last)) : null;
+    const asks = [...nodes.values()].map((n) => n.item).filter((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision);
+    const own = asks.find((it) => it.subagent && it.subagent.childId === e.id);
+    if (own) {
+      const tool = own.kind === 'question' ? 'AskUserQuestion' : String((own.request && own.request.tool) || '');
+      return line('map-sub-waits', `Waiting for your permission${tool ? ` to run ${tool}` : ''}. ${own !== asks[0] ? 'Its request is queued.' : 'Close the agent map to answer.'}`);
+    }
+    const steps = child && Array.isArray(child.entries) ? child.entries : [];
+    const at = CALLHEAD.activityOf(steps);
+    const h = at ? CALLHEAD.head(at.step, callHeadOf) : null;
+    if (h) return line('map-sub-call', el('span', 'map-sub-label', at.label), callHeadInto(el('span', 'map-sub-step'), h));
+    if (steps.some((s) => s && s.kind === 'tool')) return null;
+    return child && child.last ? line('', el('span', 'map-sub-step', child.last)) : null;
+  }
   /* The kinds of subagent the Claude Code panel's details leave unnamed. */
   const SUB_DEFAULT_KINDS = Object.freeze(['general-purpose', 'worker']);
   /* Field `name` of the input of the call a subagent was started by (P.inputField). */
@@ -12884,11 +12956,8 @@
       metaParts(meta, kind);
       out.push(meta);
     }
-    if (!e.ended && child && child.last) {
-      const now = el('div', 'map-sub-now');
-      now.append(el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last));
-      out.push(now);
-    }
+    const now = !e.ended ? subActivity(e, child) : null;
+    if (now) out.push(now);
     /* On a Claude Code or OpenCode page its report is formatted under Show as written, as the Claude Code panel's new
        look shows it; the way it is shown is kept across redraws (claude-report-view.js). With claude-map-look.js, as
        the panel's new look shows them: the prompt shut until it is opened, and each tool call after a dot of how it
@@ -12914,17 +12983,7 @@
              that opens it, what follows the name, and its folder in grey; or the call's words. */
           const h = CALLHEAD ? CALLHEAD.head(t, callHeadOf) : null;
           if (h) {
-            words.append(el('span', 'map-tool-name', h.name));
-            if (h.file) {
-              const link = el('a', 'map-tool-sum map-tool-file', h.label);
-              link.href = '#';
-              link.dataset.path = h.file;
-              link.title = h.file;
-              words.append(' ', link);
-              if (h.after) words.append(el('span', 'map-tool-after', h.after));
-              if (h.dir) words.append(' ', el('span', 'map-tool-dir', h.dir));
-            } else if (h.words) words.append(' ', el('span', 'map-tool-sum', h.words));
-            li.append(el('span', 'map-tool-dot'), words);
+            li.append(el('span', 'map-tool-dot'), callHeadInto(words, h));
             if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
             list.append(li);
             continue;

@@ -187,6 +187,33 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-file:is(:hover, :focus-visib
 body.vscode-high-contrast:not([data-agent="Codex"]) .map-calls .map-tool-file {
   text-decoration: underline;
 }
+/* The line of a running subagent's details that says what it is at names its call as its list of calls does: the
+   name in the quiet ink, the call's words in the strong ink and the medium weight, a file's name a link, and the
+   folder and what follows the name in the quiet ink (chat.js subActivity). */
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-name {
+  color: var(--cc-dialog-quiet, var(--cc-quiet));
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-sum {
+  color: var(--cc-primary);
+  font-weight: 500;
+}
+body[data-agent="Claude Code"] .map-sub-call :is(.map-tool-dir, .map-tool-after) {
+  color: var(--cc-dialog-quiet, var(--cc-quiet));
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-file {
+  color: var(--cm-link, var(--vscode-textLink-foreground));
+  text-decoration: none;
+  cursor: pointer;
+}
+body.vscode-dark:not(.vscode-high-contrast):not([data-agent="Codex"]) .map-sub-call .map-tool-file {
+  color: oklab(from var(--cm-link, var(--vscode-textLink-foreground)) max(l, .76) a b / 1);
+}
+body:not([data-agent="Codex"]) .map-sub-call .map-tool-file:is(:hover, :focus-visible),
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-sub-call .map-tool-file {
+  text-decoration: underline;
+}
 /* A call that did not end Done gets the panel's pill at the line's end, saying how it ended: the reading ink on 17% of
    itself (the strong ink on 15% in a light theme); a failed one's in the error mark on 24% of itself, a blocked or
    undelivered one's in the warning mark; in a high contrast theme the theme's contrast border instead of the fill. */

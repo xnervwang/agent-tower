@@ -4,8 +4,10 @@
 
 'use strict';
 /*
- * On a Claude Code page, how a subagent's call is named in the agent map's details, as the Claude Code panel's new look
- * names each call there: by the head of the call's row, the tool's name and then what it worked on.
+ * On a Claude Code page, how a call is named by the head of its row, as the Claude Code panel's new look names it: the
+ * tool's name and then what it worked on. The agent map's details name a subagent's calls so, and so do the subagent's
+ * steps under its Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a
+ * command with no description and of a tool Claude Code does not have from here.
  *
  *   head(step, d)   { name, file, label, after, dir, words } for step `step` of a subagent's calls (view-model
  *                   childStep: `name`, `summary`, `path`, and `head`, the short fields of the call's input):
@@ -17,8 +19,8 @@
  *                       command (commandWords), or nothing; a search's pattern in quotes, with the folder searched
  *                       when it is not the conversation's; a web fetch's address, a web search's query, a skill's
  *                       name, an MCP call's tool in words; a todo list's update and a subagent's report are named
- *                       alone, and so is a tool Claude Code does not have, whose input the panel draws under the row
- *                       instead; any other tool's call has the step's own words;
+ *                       alone; a tool Claude Code does not have has its subject (unknownCall), its other fields
+ *                       drawn under the row instead; any other tool's call has the step's own words;
  *                   or null for a step that is not a call. `d`: { name(tool, step) the name a call row shows for the
  *                   tool, relative(path) the path relative to the conversation's folder (as the row's words have it),
  *                   cwd(path) whether a path is the conversation's folder itself, parts(path) { name, dir },
@@ -31,6 +33,18 @@
  *                   commas and a count; '' for a command of parts that say nothing (cd into a plain folder, echo,
  *                   pwd), undefined for one the panel does not put in words. `shell` 'powershell' reads a PowerShell
  *                   command, as the panel names a PowerShell call's row.
+ *   shellHead(name, input)
+ *                   the words after the name of the row of a Bash or PowerShell call with no description, in the
+ *                   main conversation as among a subagent's calls: commandWords', '' for none; undefined for a call
+ *                   with a description, or for any other call.
+ *   unknownCall(name, input, d)
+ *                   the row of a call of a tool Claude Code does not have (d.known): { words, fields }, its subject
+ *                   (subjectOf: the first of SUBJECT_KEYS whose value is one short line) after the name, and its
+ *                   other fields, which the row's box lists; null for a tool it has and for an MCP tool.
+ *   activityOf(entries)
+ *                   what the details of a running subagent say it is at, by its steps: { label: 'Now', step } for a
+ *                   call that has no result yet, { label: 'Last', step } for its last call but one that ran a
+ *                   command it gave no description of, or null.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeCallHead before chat.js.
@@ -197,6 +211,50 @@
   }
   const commandWords = (command, shell) => (shell === 'powershell' ? powershellWords(command) : bashWords(command));
 
+  /* The words after the name of a Bash or PowerShell call's row that has no description, as the panel writes them
+     (commandWords), '' where it writes none; undefined for a call that has a description or is no command. */
+  function shellHead(name, input) {
+    if ((name !== 'Bash' && name !== 'PowerShell') || !input || typeof input !== 'object' || typeof input.command !== 'string') return undefined;
+    if (typeof input.description === 'string' && input.description.trim()) return undefined;
+    return commandWords(input.command, name === 'PowerShell' ? 'powershell' : 'bash') || '';
+  }
+
+  /* The fields the panel looks in, in order, for the words after the name of a call of a tool it has no row of its
+     own for, and the most characters they may have: the first of them that is one line, not blank, and that short. */
+  const SUBJECT_KEYS = Object.freeze(['subject', 'summary', 'reason', 'description', 'name', 'operation', 'action', 'prompt', 'message']);
+  const SUBJECT_MOST = 80;
+  function subjectOf(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+    const key = SUBJECT_KEYS.find((k) => typeof input[k] === 'string' && input[k].trim() !== '' && !input[k].includes('\n') && input[k].length <= SUBJECT_MOST);
+    return key ? { key, words: input[key] } : null;
+  }
+  /* A call of a tool Claude Code does not have, as the panel's new look heads its row and fills its box: { words,
+     fields }, `words` its subject (subjectOf) or '', `fields` its input without the subject's field, which the row's
+     box lists, null where none is left; null for a call of a tool it has (d.known) or of an MCP tool. */
+  function unknownCall(name, input, d = {}) {
+    const tool = String(name || '');
+    if (!tool || /^mcp__/.test(tool) || (typeof d.known === 'function' ? d.known(tool) : true)) return null;
+    const subject = subjectOf(input);
+    const rest = input && typeof input === 'object' && !Array.isArray(input) ? Object.entries(input).filter(([k]) => !subject || k !== subject.key) : [];
+    return { words: subject ? subject.words : '', fields: rest.length ? Object.fromEntries(rest) : null };
+  }
+
+  /*
+   * What the details of a running subagent say it is at, as the panel's details say it: `entries` its steps (view-model
+   * childStep). { label: 'Now', step } for its last call that has no result yet; else { label: 'Last', step } for its
+   * last call, unless that call ran a command and gave no description of it; else null, where the details say in words
+   * what it is at, or nothing.
+   */
+  function activityOf(entries) {
+    const calls = (Array.isArray(entries) ? entries : []).filter((e) => e && typeof e === 'object' && e.kind === 'tool');
+    const running = calls.filter((c) => c.state === 'running').pop();
+    if (running) return { label: 'Now', step: running };
+    const last = calls[calls.length - 1];
+    if (!last) return null;
+    const input = last.head && typeof last.head === 'object' ? last.head : {};
+    return input.command && !input.description ? null : { label: 'Last', step: last };
+  }
+
   /* The calls that work on a file, by the field that names it. */
   const FILE_FIELDS = Object.freeze({ Read: 'file_path', Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' });
   /* Where Claude Code keeps a plan, whose file the panel names "plan" on the row that writes it. */
@@ -259,9 +317,9 @@
       case 'SubagentHandback': return out;
       default: break;
     }
-    const known = typeof d.known === 'function' ? d.known(tool) : true;
-    return known ? { ...out, words: String(step.summary || '') } : out;
+    const unknown = unknownCall(tool, input, d);
+    return unknown ? { ...out, words: unknown.words } : { ...out, words: String(step.summary || '') };
   }
 
-  return { head, commandWords };
+  return { head, commandWords, shellHead, subjectOf, unknownCall, activityOf, SUBJECT_KEYS };
 }));
