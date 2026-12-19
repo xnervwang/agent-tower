@@ -17,6 +17,7 @@ const cx = require('./cx-compare');
 const { keysOf, pressRaw } = require('./box-edit-keys');
 const { MENU_BAR } = require('./menu-undo');
 const { until, sleep } = require('./window');
+const { front } = require('./window-front');
 
 const I = cc.internals;
 const KEYS = keysOf(process.platform);
@@ -89,7 +90,10 @@ async function run(t) {
       await page.keyboard.press('Enter');
       return '';
     };
+    /* Each way is tried with the window holding the system's focus, as lib/menu-undo.js tries Agent Tower's pages. */
+    const focused = () => call('return vscode.window.state.focused === true;').catch(() => null);
     const tryIt = async (what, how) => {
+      if ((await focused()) !== true) await front(page, null, focused, 5000);
       const before = await typed();
       const failed = await how();
       await sleep(1500);

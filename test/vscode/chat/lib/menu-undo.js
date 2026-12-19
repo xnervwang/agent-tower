@@ -9,7 +9,8 @@
  * the stand-in app-server and an OpenCode page (src/host/menu-undo.js, media/edit-history.js). VS Code gives the undo
  * and redo commands to a chat tab's own history, which holds nothing, ahead of its page. On each page, words typed in
  * the message box and then:
- *   the palette    its Undo takes the words back and its Redo brings them back
+ *   the palette    its Undo takes the words back (some or all of them, as the browser groups typing) and its Redo
+ *                  brings them back
  *   the Edit menu  from the window's own menu bar on Linux and Windows, opened with a click and its item taken with
  *                  the arrow keys and Enter: as in Claude Code's own panel, the box keeps its words, since the menu
  *                  bar takes the focus out of the page and VS Code leaves it on the window as the menu closes; a
@@ -21,13 +22,15 @@
  *                  the box's words back, the box taking the focus again, as VS Code does in a webview
  *   elsewhere      with the focus in the Quick Open box, Undo there takes back what was typed there and leaves the
  *                  message box as it is
- * The tab never shows unsaved changes. A note after each says what the page heard and when: the host telling it of
- * the command, and its focus coming and going. The channel settings are put back as they were.
+ * The tab never shows unsaved changes. Each is tried with the window holding the system's focus (lib/window-front.js),
+ * which another program's window can take on a test machine. A note after each says what the page heard and when:
+ * the host telling it of the command, and its focus coming and going. The channel settings are put back as they were.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
 const opencode = require('./opencode-turns');
 const { keysOf, pressRaw } = require('./box-edit-keys');
+const { front } = require('./window-front');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -35,6 +38,9 @@ const KEYS = keysOf(process.platform);
 /* Where the window has a menu bar of its own to click: not on a Mac, whose menu bar is the system's. */
 const MENU_BAR = process.platform !== 'darwin';
 const WORDS = 'one two';
+/* Whether box reading `r` holds the words typed with some of them taken back: how much one Undo takes back is the
+   browser's, which on a Mac can end a run of typing at a space or a pause. */
+const takenBack = (r) => typeof r.value === 'string' && r.value.length < WORDS.length && WORDS.startsWith(r.value);
 
 /* In the page: the box's words, whether it has the page's focus, and where the focus is. */
 function boxNow() {
@@ -73,7 +79,7 @@ function putIn(words) {
 function windowNow() {
   const a = document.activeElement;
   const tab = document.querySelector('.editor-group-container.active .tab.active');
-  return { active: a ? `${a.tagName}.${String(a.className || '').split(' ').slice(0, 2).join('.')}` : '',
+  return { active: a ? `${a.tagName}.${String(a.className || '').split(' ').slice(0, 2).join('.')}` : '', top: document.hasFocus(),
     dirty: !!tab && tab.classList.contains('dirty'), tab: tab ? tab.getAttribute('aria-label') || '' : '' };
 }
 
@@ -81,6 +87,8 @@ function windowNow() {
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, out } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  /* Whether VS Code says its window has the system's focus. */
+  const focused = () => call('return vscode.window.state.focused === true;').catch(() => null);
   const cdp = KEYS.mac ? await page.context().newCDPSession(page) : null;
   const press = async (combo) => { if (cdp && KEYS.raw.includes(combo)) await pressRaw(cdp, combo); else await page.keyboard.press(combo); };
   const read = (f) => f.evaluate(boxNow).catch((e) => ({ error: e.message }));
@@ -132,14 +140,18 @@ async function run(t) {
   const history = async (f, name, { more = false } = {}) => {
     /* With `stays`, `want` has to hold of the box once the page has had longer than it waits for the focus. */
     const expect = async (what, how, want, { stays = false } = {}) => {
+      /* The window has the system's focus, without which no page of it has the focus to give back: another
+         program's window can take it on a test machine. */
+      const raised = (await focused()) === true ? '' : await front(page, null, focused, 5000);
       await f.evaluate(watch).catch(() => false);
       const failed = await how();
       if (stays) await sleep(1500);
       const { r, held } = await settle(f, want);
       const w = await page.evaluate(windowNow).catch(() => ({}));
       const events = await f.evaluate(() => (window.__menuUndoWatch || {}).events || []).catch(() => []);
-      console.log(`  note  menu-undo: ${name}: ${what}: ${events.join(' ') || 'nothing heard'}`);
-      check(!failed && held && !w.dirty, `${name}: ${what}`, { failed, box: r, window: w, events });
+      const system = await focused();
+      console.log(`  note  menu-undo: ${name}: ${what}: ${events.join(' ') || 'nothing heard'}${raised ? ` (the window put in front first: ${raised})` : ''}`);
+      check(!failed && held && !w.dirty, `${name}: ${what}`, { failed, box: r, window: w, events, system, raised });
       return r;
     };
     const typed = async () => {
@@ -150,7 +162,7 @@ async function run(t) {
       return (await settle(f, (r) => r.value === WORDS)).held;
     };
     if (!check(await typed(), `${name}: the words go in the box`, await read(f))) return;
-    await expect('the Command Palette\'s Undo takes back the words typed in the box', () => palette('Undo'), (r) => r.value === '');
+    await expect('the Command Palette\'s Undo takes back the words typed in the box', () => palette('Undo'), takenBack);
     await expect('and its Redo brings them back', () => palette('Redo'), (r) => r.value === WORDS);
     if (name === 'Claude Code') {
       await shot('mu1-claude-palette-redo', { features: ['Undo and Redo from the menus'], part: '#workbench\\.parts\\.editor',
@@ -164,7 +176,7 @@ async function run(t) {
       await expect('and so does its Redo', () => menu('Redo'), (r) => r.value === WORDS, { stays: true });
     }
     await f.click('#input');
-    await expect('undo run as an extension runs it, the focus in the box, takes them back', () => command('undo'), (r) => r.value === '' && r.focused);
+    await expect('undo run as an extension runs it, the focus in the box, takes them back', () => command('undo'), (r) => takenBack(r) && r.focused);
     await expect('and redo brings them back', () => command('redo'), (r) => r.value === WORDS && r.focused);
     if (!more) return;
 
@@ -174,7 +186,7 @@ async function run(t) {
     const off = await read(f);
     check(off.active === 'BODY' && off.frame, `${name}: the box's focus taken off it, nothing on the page has it`, off);
     await expect('with nothing on the page focused, the Command Palette\'s Undo takes back the box\'s words, the box taking the focus again',
-      () => palette('Undo'), (r) => r.value === '' && r.focused);
+      () => palette('Undo'), (r) => takenBack(r) && r.focused);
 
     /* The focus elsewhere in VS Code: Undo is that box's, as VS Code has it. */
     await f.click('#input');
