@@ -14,7 +14,7 @@
  *                 not take it
  *   a list open   Ctrl or Cmd with Enter takes the list's row on a Claude Code or an OpenCode page, as Enter does
  *   the home page its box sends by agentTower.chat.useCtrlEnterToSend, or Codex's Enter setting on Codex's home page,
- *                 and has the same new lines; it does Select All, Undo and Redo itself
+ *                 and has the new lines of a conversation's page; it does Select All, Undo and Redo itself
  * The window step box-enter-keys presses them on each page.
  */
 const test = require('node:test');
@@ -30,7 +30,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const PAGE = read('chat', 'media', 'chat.js');
 
-/* A keydown event, Enter with no modifier by default, that records what was done with it. */
+/* A keydown event, Enter with no modifier by default, that records whether it was prevented and stopped. */
 function key(o = {}) {
   const e = { key: 'Enter', keyCode: 13, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false, timeStamp: 0,
     prevented: false, stopped: false, ...o };
@@ -41,13 +41,13 @@ function key(o = {}) {
 const ctrlJ = (o = {}) => key({ key: 'j', keyCode: 74, ctrlKey: true, ...o });
 const altEnter = (o = {}) => key({ altKey: true, ...o });
 
-/* A textarea holding `value` with the caret at its end, and a document whose execCommand edits it as a browser's
-   does; execCommand fails for the commands in `refuse`. */
+/* A textarea holding `value` with the caret at its end. */
 function box(value = 'one') {
   const b = { value, selectionStart: value.length, selectionEnd: value.length, scrollHeight: 40, scrollTop: 0, inputs: 0, selected: false,
     setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; }, dispatchEvent() { this.inputs += 1; return true; }, focus() {}, select() { this.selected = true; } };
   return b;
 }
+/* A document whose execCommand edits `b` as a browser's does; execCommand fails for the commands in `refuse`. */
 function doc(b, refuse = []) {
   return {
     cmds: [],
@@ -147,8 +147,9 @@ test('with a list open, Ctrl or Cmd with Enter takes its row when the page passe
   assert.equal(C.enterAction({ key: 'Enter', ctrlKey: true, modsPick: true }), 'send', 'no list: it sends');
 });
 
-/* The chat page's handling of Alt+Enter and Ctrl+J in its box: the part of the box's keydown handler between the
-   editing keys and Esc, run on `e` with the page's state; 'on' when it left the key to the rest of the handler. */
+/* The chat page's handling of Alt+Enter and Ctrl+J in its box: the part of the box's keydown handler from the Alt+Enter
+   check up to the Esc check, run on `e` with the page's state; `left` is true when it left the key to the rest of the
+   handler. */
 function pageKeys(e, { agent = 'Claude Code', menu = null, ctrlJOn = true, mac = false, second = false, value = 'one' } = {}) {
   const at = PAGE.indexOf('    if (EK.altEnterKey(e)');
   const end = PAGE.indexOf('    /* Only Esc counts toward the two', at);
