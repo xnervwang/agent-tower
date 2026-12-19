@@ -25,6 +25,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { sideLeftAsFound } = require('./editor-room');
 
 const VIEW = 'agentTower.chat.chat';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
@@ -304,4 +305,7 @@ function prepare(dir) {
   return { folder: dir, file };
 }
 
-module.exports = { run, prepare };
+/* The secondary side bar left shown or closed as the step found it (lib/editor-room.js), which reads the window's page
+   and call at the top of `t`. */
+const left = sideLeftAsFound(run);
+module.exports = { run: (t) => left({ ...t, page: t.window.page, call: t.window.call }), prepare };
