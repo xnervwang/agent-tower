@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * A conversation of another project, opened from a window that does not show it (src/views.js openAnywhere, homeOf):
- * where another window's session list has it, that window is asked to open it, the one whose folders hold the
- * conversation's folder most closely, and the status bar here says where it opened; where none has it, a notification
- * names its project and offers Open Here and Open Its Folder in a New Window, which leaves a request for the new window;
- * nothing opens here unasked. The session list's Open on a row of another worktree goes to that worktree's window the
- * same way (src/session-list.js opening).
+ * A conversation of another project, opened from a window that does not show it (src/views.js openAnywhere, homeOf): if
+ * another window's session list has the conversation, the window whose folders hold its folder most closely is asked to
+ * open it, and the status bar here says where it opened; if none has it, a notification names its project and offers
+ * Open Here and Open Its Folder in a New Window, which leaves a request for the new window; nothing opens here unasked.
+ * The session list's Open on a row of another worktree goes to that worktree's window the same way (src/session-list.js
+ * opening).
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +39,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       fs.mkdirSync(path.join(plan, 'windows'), { recursive: true });
       fs.writeFileSync(path.join(plan, 'windows', `${pid}.json`), JSON.stringify({ pid, at: Date.now(), name: label, folders, sessions: [] }));
     };
-    /* Takes the show request as the window of process `pid` would, answering `shown`. */
+    /* Takes the show request in place of the window of process `pid` and answers `shown`. */
     const answer = async (pid, shown) => {
       const dir = path.join(b.home, 'open');
       const name = await until(() => { try { return fs.readdirSync(dir).find((n) => n.endsWith('.json') && JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')).to === pid); } catch (_) { return undefined; } });
@@ -62,11 +62,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await w.open({ cwd: other });
     await until(() => w.notices().length);
     eq([w.notices(), w.opened, w.requests()], [[[text.noWindow('Galaxy', path.basename(other)), [text.OPEN_HERE, text.OPEN_NEW]]], [], []],
-      'a conversation of a project with no window open is not opened here: a notification names its project and offers the two buttons');
+      'a conversation whose project has no window is not opened here; a notification asks instead');
     w.b.control.answer(text.noWindow('Galaxy', path.basename(other)), text.OPEN_HERE);
     await w.open({ cwd: other });
     await until(() => w.opened.length);
-    eq(w.opened, [[S, 'Galaxy', true]], 'Open Here opens it in this window, its source told the user asked for it here');
+    eq(w.opened, [[S, 'Galaxy', true]], 'Open Here opens it in this window and tells its source that the user asked for it');
     w.b.control.state.answers.length = 0;
     w.b.control.answer(text.noWindow('Galaxy', path.basename(other)), text.OPEN_NEW);
     await w.open({ cwd: other });
@@ -75,7 +75,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const left = w.requests().filter((r) => r.kind === 'show');
     eq([folderOpened().map((c) => [c[1].fsPath, c[2]]), left.map((r) => [r.sessionId, r.cwd, r.until - r.at >= 60000]), w.opened.length],
       [[[other, { forceNewWindow: true }]], [[S, other, true]], 1],
-      'Open Its Folder in a New Window opens the folder in a new window and leaves a show request it can take for minutes');
+      'Open Its Folder in a New Window leaves a show request the new window can take');
     w.b.close();
   }
   {
@@ -86,10 +86,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await w.open({ cwd: path.join(tmp('gone-parent'), 'gone') });
     await until(() => w.notices().length > 1);
     eq([w.notices(), w.opened], [[[text.noProject('Galaxy'), [text.OPEN_HERE]], [text.noWindow('Galaxy', 'gone'), [text.OPEN_HERE]]], []],
-      'one whose folder is not known gets only Open Here, and so does one whose folder is gone');
+      'a conversation with no known folder, or whose folder is gone, gets only Open Here');
     await w.open({ cwd: path.join(tmp('lead-parent'), 'lead'), onlyOpen: true });
     await until(() => w.notices().length > 2);
-    eq([w.notices()[2][0], w.opened], [text.noWindow('Galaxy', 'lead'), []], "a supervisor's badge for one of a project with no window gets the same notification");
+    eq([w.notices()[2][0], w.opened], [text.noWindow('Galaxy', 'lead'), []], "a supervisor's badge for a conversation whose project has no window gets the same notification");
     w.b.close();
   }
 
@@ -107,7 +107,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
 
-  /* ── Restricted Mode: no session list writes what it lists, so the source opens it here when it can, as before ── */
+  /* ── Restricted Mode: no window writes out what its session list shows ── */
   {
     const b = boot(root, tmp, { viewOptions, trusted: false });
     const opened = [];
@@ -127,10 +127,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(60);
     w.listing(process.ppid, 'Other project', [other]);
     const asked = w.open({ cwd: other });
-    eq(await w.answer(process.ppid, true), true, 'the window whose session list has it is asked to show it, by its process id');
+    eq(await w.answer(process.ppid, true), true, 'the window whose session list has it is asked, by its process id, to show it');
     await asked;
     eq([w.b.control.state.statusMessages, w.notices(), w.opened], [[[text.openedIn('Other project'), text.STATUS_MS]], [], []],
-      'once that window shows it, the status bar here says where it opened, with no notification and nothing opened here');
+      'once that window shows it, the status bar here says where it opened');
     const again = w.open({ cwd: '' });
     eq(await w.answer(process.ppid, true), true, 'a link that gives no folder goes there too, the only window whose list has it');
     await again;
@@ -156,24 +156,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.listing(process.ppid, 'repo', [repo]);
     w.listing(1, 'fix', [tree]);
     const asked = w.open({ cwd: tree });
-    eq(await w.answer(1, true), true, 'of the windows whose list has it, the one whose folder holds its folder most closely is asked');
+    eq(await w.answer(1, true), true, 'of two windows that list it, the one whose folder holds the conversation\'s folder most closely is asked');
     await asked;
     eq(w.b.control.state.statusMessages.map((m) => m[0]), [text.openedIn('fix')], 'and the status bar names that window\'s project');
     w.b.close();
   }
   {
-    /* This window's folder holds it as closely as the other window's: it opens here. */
+    /* This window's folder is as close a match as the other window's: it opens here. */
     const both = tmp('same-project');
     const w = start(both);
     await wait(60);
     w.listing(process.ppid, 'same', [both]);
     await w.open({ cwd: both });
     await until(() => w.opened.length);
-    eq([w.opened, w.requests(), w.notices()], [[[S, 'Galaxy', false]], [], []], "one of this window's own folder opens here, though another window's list has it too");
+    eq([w.opened, w.requests(), w.notices()], [[[S, 'Galaxy', false]], [], []], "a conversation in this window's own folder opens here, though another window's list has it too");
     w.b.close();
   }
 
-  /* ── Its agent goes on in the conversation host with no window showing it ── */
+  /* ── A conversation the host keeps running while no window shows it ── */
   {
     const { dirs } = require(path.join(root, 'src', 'agent-host', 'dirs.js'));
     const base = tmp('route-host');
@@ -190,7 +190,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await w.open({ cwd: other });
       await until(() => w.notices().length);
       eq([w.opened, w.notices().map((n) => n[0])], [[], [text.noWindow('Galaxy', path.basename(other))]],
-        'one the host holds that belongs to a project with no window open is not opened here at once: the notification is shown');
+        'a conversation the host holds whose project has no window open is not opened here at once; the notification is shown');
       w.listing(process.ppid, 'Other project', [other]);
       const asked = w.open({ cwd: other });
       eq(await w.answer(process.ppid, true), true, 'with that project\'s window open, that window is asked to show it');
@@ -224,7 +224,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const second = await list.open(key);
     const quiet = await list.openFor('codex', S);
     eq([first, second, quiet.outcome, sent, ran], ['sent', 'done', 'done', [[S, '/w-tree'], [S, '/w-tree']], ['open', 'open']],
-      "a row's Open goes to the window it belongs in when that window takes it, opens here when it does not, and opening for another window's request does not ask");
+      "a row's Open goes to the window it belongs in when that window takes it and opens here when it does not; opening a row for another window's request asks no question");
     list.dispose();
   }
 };

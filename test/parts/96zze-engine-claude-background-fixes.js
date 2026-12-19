@@ -301,7 +301,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
   }
 
-  /* ── The notice about a copy of the plugin no installed extension keeps ── */
+  /* ── A copy of the work plan plugin that no installed extension keeps up to date ── */
   {
     const fake = require(path.join(root, 'test', 'fake-vscode.js'));
     const cw = require(path.join(root, 'chat', 'src', 'claude-workplan'));
@@ -319,9 +319,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await plan.sync();
       const said = control.state.said.filter((m) => /work plan plugin/.test(m.message));
       eq(said.map((m) => [m.message.replace(/^\[[^\]]*\] /, ''), m.buttons]), [[strayText(['agent-work-plan@claude-code-plus']), [STRAY_OK]]],
-        'the window says once that it disabled the copy, with a button, so that VS Code shows the notification whole rather than as one line cut at its width');
+        'the window says once that it disabled the copy, in a notice with a button so VS Code does not cut it to one line');
       eq(strayText(['a@x', 'b@y']).includes('a@x and b@y in Claude Code, since no installed extension keeps those work plan plugins up to date'), true,
-        'two copies are named together, in the plural');
+        'two copies are named in one plural sentence');
     } finally {
       Object.assign(cw, kept);
       plan.dispose();

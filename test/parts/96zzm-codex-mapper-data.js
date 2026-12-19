@@ -26,7 +26,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   await section('a turn\'s error as Codex\'s page words it', async () => {
     const json = '{"error":{"message":"Invalid value for \'reasoning.effort\'.","type":"invalid_request_error","code":"invalid_value"}}';
     eq(mapper.errorOf({ message: json, codexErrorInfo: 'badRequest' }), { kind: 'badRequest', message: 'Invalid value for \'reasoning.effort\'.' },
-      'when Codex passes on a provider\'s JSON answer whole, only its message is shown, as on Codex\'s page');
+      'when Codex passes on a provider\'s whole JSON answer, only its message is shown, as on Codex\'s page');
     eq(mapper.errorOf({ message: 'unexpected status 400 Bad Request: {"message":"Nope."}', codexErrorInfo: 'badRequest' }).message, 'unexpected status 400 Bad Request: Nope.',
       'and the text before the JSON is kept');
     eq(mapper.errorOf({ message: 'stream disconnected: {not json}', codexErrorInfo: 'other' }).message, 'stream disconnected: {not json}', 'and any other message as it is');
@@ -39,7 +39,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       + 'that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user\'s own words in that '
       + 'conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\nThe docs need the new flag.\nSecond line.';
     const row = (preview) => mapper.sessionInfoOf({ id: 't1', preview, cwd: '/w', createdAt: 1797000000, status: { type: 'notLoaded' } }).title;
-    eq(row(handoff('"Release checks"')), 'The docs need the new flag.', 'the text the other conversation handed over, as the chat page draws the hand-off, without the line that names it and its key');
+    eq(row(handoff('"Release checks"')), 'The docs need the new flag.', 'the title is the handed-over text, without the line that names the other conversation and its key, as the chat page draws a hand-off');
     eq(row(handoff('a conversation you lead')), 'The docs need the new flag.', 'from a conversation that has no title');
     eq(row('Handoff from me: hi'), 'Handoff from me: hi', 'a message that only starts like a hand-off stays the user\'s own words');
   });

@@ -5,15 +5,15 @@
 'use strict';
 /*
  * The keys the Claude Code engine reads and writes a folder's trust under (src/engines/claude/trust.js keysOf(),
- * startedKey()). On Windows Claude Code's program 2.1.353 reads the folder it was started in as it was started there,
- * the drive letter's case and each name's included, its links and junctions resolved; VS Code gives a folder with a
- * lower-case drive letter, and the folder's real path has an upper-case one. So on Windows a folder is recorded under
- * its real path and as it was given, each with either case of the drive letter, and any of them recorded counts;
- * elsewhere the real path alone is its key, as before. The Windows folders are a made-up file system of this check
- * (windowsFs()); the program keys in the first table are the ones the Windows program was seen to read for such
- * folders. On Windows itself the same is checked on the real file system with a junction. And the list of a
- * conversation's processes (sessions.js placeOf()) shortens a program's folder under the home folder on Windows
- * whatever the case of its drive letter, as a program VS Code starts has a lower-case one.
+ * startedKey()). On Windows Claude Code's program 2.1.353 reads the folder it was started in with the spelling it was
+ * given, the case of the drive letter and of each name included, with its links and junctions resolved; VS Code gives a
+ * folder with a lower-case drive letter, and the folder's real path has an upper-case one. So on Windows a folder is
+ * recorded under its real path and under the path as given, each with an upper- and a lower-case drive letter, and any
+ * one of them counts; elsewhere the real path alone is its key. The Windows folders live in a file system this check
+ * makes up (windowsFs()); the keys in the first table are those the Windows program was seen to read for such folders.
+ * On Windows itself the same is checked on the real file system with a junction. And the list of a conversation's
+ * processes (sessions.js placeOf()) shortens a program's folder under the home folder on Windows with either case of
+ * the drive letter.
  */
 const fs = require('fs');
 const os = require('os');
@@ -25,7 +25,7 @@ const W = path.win32;
  * A Windows file system: `dirs` and `files` ({ path: text }) by their own spelling, `links` ({ link: target }) the
  * junctions, `short` ({ 8.3 name: long name }). Names are found whatever their case, as on NTFS. native() gives the
  * real path, as fs.realpathSync.native does: links and 8.3 names resolved, each name as it is spelled on disk.
- * started() gives the path as fs.realpathSync does: links resolved, the rest as given.
+ * started() resolves links only and keeps the rest as given, as fs.realpathSync does.
  */
 function windowsFs({ dirs = [], files = {}, links = {}, short = {} }) {
   const fold = (p) => p.toLowerCase();
@@ -87,10 +87,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     ['C:\\w\\wt', 'C:/w/main'], ['c:\\w\\wt', 'c:/w/main'], ['C:\\W\\WT', 'C:/W/WT'],
   ];
   eq(started.map(([cwd]) => [cwd, T.startedKey(cwd, win, W)]), started,
-    'on Windows the program\'s key is the folder it starts in, links and junctions resolved and the rest as given, the drive letter\'s case too, up to its repository; a linked work tree\'s repository takes the start\'s drive letter, and one spelled otherwise than its git records is its own');
+    'on Windows the program\'s key is its start folder with links and junctions resolved but otherwise spelled as given, drive letter included, cut back to its repository; a linked work tree\'s repository takes the start folder\'s drive letter, and a work tree spelled differently from git\'s record is its own key');
   const lower = windowsFs({ ...LAYOUT, files: { ...LAYOUT.files, 'C:\\w\\wt\\.git': 'gitdir: c:/w/main/.git/worktrees/wt\n' } });
   eq([T.startedKey('C:\\w\\wt', lower, W), T.startedKey('c:\\w\\wt', lower, W)], ['C:/w/main', 'c:/w/main'],
-    'the drive letter of a linked work tree\'s repository is the start\'s, whichever case its .git names it in');
+    'a linked work tree\'s repository takes the start folder\'s drive letter, whatever case its .git file uses');
 
   /* ---------- the keys a folder is read and written under ---------- */
   eq([T.keysOf('c:\\w\\proj', 'C:/w/proj', 'win32', win, W), T.keysOf('C:\\w\\LONGFO~1', 'C:/w/longfoldername', 'win32', win, W)],
@@ -103,16 +103,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const c = config('as-vscode');
     const t = T.trustFolder('c:\\w\\proj', on({ env: c.env }));
     eq([t.written, t.trusted, t.key, Object.keys(projectsOf(c.file))], [true, true, 'C:/w/proj', ['C:/w/proj', 'c:/w/proj']],
-      'trusting a folder VS Code gives as c:\\w\\proj records it as C:/w/proj, its real path, and as c:/w/proj, where VS Code\'s and the engine\'s programs read it');
+      'trusting c:\\w\\proj as VS Code gives it records both its real path and the given path, the keys VS Code\'s and the engine\'s programs read');
     eq(['C:\\w\\proj', 'c:\\w\\proj', 'c:\\w\\jx', 'C:\\w\\jx'].map((cwd) => !!projectsOf(c.file)[T.startedKey(cwd, win, W)]), [true, true, true, true],
       'a program started in the folder by either drive letter, or through a junction to it, finds its key recorded');
     eq([T.trustFolder('C:\\w\\proj', on({ env: c.env })).written, T.folderTrust('C:\\w\\jx', on({ env: c.env })).trusted], [false, true],
-      'a folder recorded under all its keys is not written again, and a junction to it is trusted');
+      'nothing is written for a folder already recorded under all its keys, and a junction to it is trusted');
   }
   {
     const c = config('old-record', { 'C:/w/proj': { ...yes, allowedTools: ['Read'] } });
     const t = T.folderTrust('c:\\w\\proj', on({ env: c.env }));
-    eq([t.trusted, t.missing], [true, ['c:/w/proj']], 'a folder recorded under its real path alone, as before, is trusted, the program\'s key missing');
+    eq([t.trusted, t.missing], [true, ['c:/w/proj']], 'a folder recorded under its real path alone, as older versions record it, is trusted, with the program\'s key reported missing');
     const w = T.trustFolder('c:\\w\\proj', on({ env: c.env }));
     const data = JSON.parse(fs.readFileSync(c.file, 'utf8'));
     eq([w.written, data.numStartups, data.projects['C:/w/proj'], data.projects['c:/w/proj']], [true, 3, { ...yes, allowedTools: ['Read'] }, yes],
@@ -121,7 +121,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const c = config('panel-record', { 'c:/w/proj': yes });
     eq([T.folderTrust('C:\\w\\proj', on({ env: c.env })).trusted, T.folderTrust('C:\\w\\proj', on({ env: c.env })).missing], [true, ['C:/w/proj']],
-      'a folder Claude Code\'s panel recorded as VS Code gives it is trusted from its real path too');
+      'a folder that Claude Code\'s panel recorded in VS Code\'s spelling is trusted from its real path too');
   }
   {
     const c = config('repo');
@@ -137,7 +137,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const d = config('worktree-spelled');
     T.trustFolder('C:\\W\\WT', on({ env: d.env }));
     eq(Object.keys(projectsOf(d.file)), ['C:/w/main', 'c:/w/main', 'C:/W/WT', 'c:/W/WT'],
-      'a work tree started spelled otherwise than its git records is recorded as the folder itself too, the key the program reads then');
+      'a work tree started under a spelling that differs from git\'s is also recorded under that spelling, which is the key the program then reads');
   }
   {
     const c = config('home');
@@ -154,7 +154,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const s = g.startOf(conv);
     eq([s.sources, Object.keys(projectsOf(c.file)), said.length, /recorded trusted as C:\/w\/proj, so it is recorded as c:\/w\/proj too/.test(said[0] || '')],
       [T.SOURCES.trusted, ['C:/w/proj', 'c:/w/proj'], 1, true],
-      'a program started in a folder trusted under another of its keys has its own key recorded first');
+      'a program started in a folder that is trusted under another key gets its own key recorded first');
     const text = fs.readFileSync(c.file, 'utf8');
     g.startOf(conv);
     eq([fs.readFileSync(c.file, 'utf8') === text, said.length], [true, 1], 'the next start writes nothing');
@@ -165,10 +165,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const t = await g.engine.trustFolder('c:\\Users\\u');
     const s = g.startOf({ id: 'conv-trust-2', cwd: 'c:\\Users\\u', channel: () => '' });
     eq([t.accepted, s.workspaceTrust], [true, { accepted: true, directory: 'c:\\Users\\u' }],
-      'initialize names the home folder a page trusted as the program spells the folder it starts in');
+      'initialize names the home folder a page trusted, spelled the way the program spells its start folder');
   }
 
-  /* ---------- a program's folder in the list of its processes ---------- */
+  /* ---------- the folder shown in a conversation's process list ---------- */
   {
     const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
     const shown = (cwd, home, platform) => S.placeOf({ pid: 4242, cwd, status: 'idle', entrypoint: 'cli' }, { home, platform, tty: () => '', terminal: () => ({}) })
@@ -176,21 +176,21 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([shown('c:\\Users\\u\\proj', 'C:\\Users\\u', 'win32'), shown('C:\\Users\\u', 'C:\\Users\\u', 'win32'), shown('c:\\Users\\uv', 'C:\\Users\\u', 'win32'),
       shown('/home/U/proj', '/home/u', 'linux'), shown('/home/u/proj', '/home/u', 'linux')],
     [['in ~\\proj'], ['in ~'], ['in c:\\Users\\uv'], ['in /home/U/proj'], ['in ~/proj']],
-    'a program\'s folder under the home folder is shown from ~, on Windows whatever the case of the drive letter, elsewhere as before');
+    'a program\'s folder under the home folder is shown from ~, on Windows whatever the case of the drive letter, elsewhere only with the same case');
   }
 
-  /* ---------- Linux and macOS, and Windows itself, on the real file system ---------- */
+  /* ---------- on the real file system of this machine (Linux, macOS or Windows) ---------- */
   if (process.platform !== 'win32') {
     const home = fs.realpathSync(tmp('trust-win-real-home'));
     const dir = fs.realpathSync(tmp('trust-win-real'));
     const cfg = tmp('trust-win-real-config');
     const env = { HOME: home, CLAUDE_CONFIG_DIR: cfg };
-    /* The folder's key is its repository's when the check's folders are in one. */
+    /* When the check's folders are inside a repository, the folder's key is the repository's. */
     const want = T.repositoryRoot(dir) || dir;
     {
       const t = T.trustFolder(dir, { env });
       eq([t.key, t.keys, Object.keys(projectsOf(path.join(cfg, '.claude.json')))], [want, [want], [want]],
-        `on ${process.platform} a folder is recorded under its real path alone, as before`);
+        `on ${process.platform} a folder is recorded under its real path alone`);
       const said = [];
       const g = T.create({ env, log: (l) => said.push(l) });
       const text = fs.readFileSync(path.join(cfg, '.claude.json'), 'utf8');
