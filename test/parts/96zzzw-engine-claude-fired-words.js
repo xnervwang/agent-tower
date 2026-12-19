@@ -77,6 +77,18 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(said(feed(m, say(62000, 'More.'))), [], 'once');
   }
 
+  /* The record and the reply both come before the engine reads that the prompt fired. */
+  {
+    const t = transcript();
+    t.add(typed(1000, 'Fix the loader.'));
+    t.add(replyRec(2000, 'Fixed.'));
+    t.add(fired(60000, 'Look at the deploy again.', { wakeupSource: 'loop_wakeup' }));
+    t.add(replyRec(60000, 'The deploy is done.'));
+    const m = mapper(t.file);
+    eq(said(feed(m, start(60000, 'cmd-11', 'loop_wakeup'))), [['Look at the deploy again.', 'cmd-11', 'scheduled', 'loop_wakeup']],
+      'a record whose reply the transcript holds already, written as the prompt fired, is still this prompt\'s');
+  }
+
   /* A record an earlier prompt left is not this one's. */
   {
     const t = transcript();

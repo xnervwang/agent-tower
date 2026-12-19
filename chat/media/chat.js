@@ -6218,7 +6218,16 @@
       blank += k;
       if (getComputedStyle(n).display === 'none') hidden += k;
     }
-    return { line: parseFloat(getComputedStyle(entry.body).lineHeight) || 19.5, height: entry.clip.scrollHeight, blank, hidden };
+    return { line: parseFloat(getComputedStyle(entry.body).lineHeight) || 19.5, height: entry.clip.scrollHeight, blank, hidden, head: firedRoom(entry) };
+  }
+  /* The height a Claude Code scheduled prompt's head takes above its words in the fold (chat.css .msg.user.fired .meta),
+     0 for any other message: such a prompt folds as the Claude Code panel folds it, past 60px of its words (FIRED_WORDS),
+     not by agentTower.chat.foldedMessageLines, which is for the messages you send. */
+  const FIRED_WORDS = 60;
+  function firedRoom(entry) {
+    if (AGENT !== 'Claude Code' || !entry.el.classList.contains('fired')) return 0;
+    const cs = getComputedStyle(entry.meta);
+    return entry.meta.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
   }
   function paintFold(entry) {
     const m = measureFold(entry);
@@ -6232,16 +6241,17 @@
   /* A message is long by all its lines, counting the blank ones its fold hides, so that hiding them does not unfold it,
      as the Claude Code panel's new look counts them; folded, one whose words all show without its blank lines does not
      fade out (`all-shown`). */
-  function applyFold(entry, { line, height, blank = 0, hidden = 0 }) {
+  function applyFold(entry, { line, height, blank = 0, hidden = 0, head = 0 }) {
     const full = height + hidden * line;
-    const long = P.folds(full, line, foldAt, line / 2);
+    const over = (h) => (head ? h - head > FIRED_WORDS + 1 : P.folds(h, line, foldAt, line / 2));
+    const long = over(full);
     const folded = long && !entry.unfolded;
     /* An opened fold first drops what it was scrolled by: the browser keeps it while the fold is open and gives it back
        when it folds again, where the message would then open again by itself (openScrolledFold). */
     if (!folded && entry.clip.classList.contains('folded') && entry.clip.scrollTop) entry.clip.scrollTop = 0;
     entry.clip.classList.toggle('folded', folded);
-    entry.clip.classList.toggle('all-shown', folded && blank > 0 && !P.folds(full - blank * line, line, foldAt, line / 2));
-    const max = folded ? `${foldAt * line}px` : '';
+    entry.clip.classList.toggle('all-shown', folded && blank > 0 && !over(full - blank * line));
+    const max = folded ? `${head ? Math.round(head + FIRED_WORDS) : foldAt * line}px` : '';
     if (entry.clip.style.maxHeight !== max) entry.clip.style.maxHeight = max;
     entry.more.hidden = !folded;
     entry.less.hidden = !(long && entry.unfolded);

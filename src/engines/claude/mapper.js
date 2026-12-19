@@ -856,9 +856,10 @@ function firedWords(rec) {
  * when the transcript was `from` bytes long, in `buf`, the transcript's bytes from `start` on: a meta user record of the
  * conversation's own (no origin, not a subagent's) that marks a scheduled prompt (syntheticOrigin()) and says what the
  * program kept of it (`wakeupText`), as the Claude Code panel's host takes such a record up. The one under `uuid` (the
- * command's) when it is there; else one written before `from` that nothing answered yet, as the program writes the
- * record as it starts on the prompt; else the first written after `from` of `source`. One in `taken` (shown for an
- * earlier prompt) or written more than a minute before `at` is none. null when none.
+ * command's) when it is there; else one written before `from` that nothing answered before the prompt fired at `at`,
+ * as the program writes the record as it starts on the prompt, its reply possibly before the engine reads that it
+ * fired; else the first written after `from` of `source`. One in `taken` (shown for an earlier prompt) or written more
+ * than a minute before `at` is none. null when none.
  */
 function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
   let before = null;
@@ -878,7 +879,8 @@ function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
     if (fired && uuid && r.uuid === uuid) return r;
     if (here < from) {
       /* A record answered, or followed by a message of the user's, before the prompt fired is an earlier prompt's. */
-      if (r.type === 'assistant' || (r.type === 'user' && !r.isMeta && !syntheticOrigin(r))) before = null;
+      const when = Date.parse(r.timestamp || '');
+      if ((r.type === 'assistant' || (r.type === 'user' && !r.isMeta && !syntheticOrigin(r))) && !(when >= at)) before = null;
       if (!fired) continue;
     } else if (!fired || after) continue;
     if (taken.has(String(r.uuid || '')) || (source && r.wakeupSource && r.wakeupSource !== source)) continue;

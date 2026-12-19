@@ -64,6 +64,13 @@ test('its box is the panel\'s box of a prompt nobody typed: the page\'s colour i
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-box'), /border-width: 1px;/);
 });
 
+test('its words fold as the panel folds a scheduled prompt\'s, past 60px under its head, not by the lines a message you send folds at', () => {
+  assert.match(PAGE, /const FIRED_WORDS = 60;\n\s*function firedRoom\(entry\) \{\n\s*if \(AGENT !== 'Claude Code' \|\| !entry\.el\.classList\.contains\('fired'\)\) return 0;/,
+    'only a Claude Code page\'s scheduled prompt');
+  assert.match(PAGE, /return entry\.meta\.getBoundingClientRect\(\)\.height \+ \(parseFloat\(cs\.marginTop\) \|\| 0\) \+ \(parseFloat\(cs\.marginBottom\) \|\| 0\);/, 'its head, with its margins');
+  assert.match(PAGE, /const max = folded \? `\$\{head \? Math\.round\(head \+ FIRED_WORDS\) : foldAt \* line\}px` : '';/, 'folded, the head and 60px of its words show');
+});
+
 const claude = (engine, events) => VM.reduceAll([{ type: 'ui.agent', engine }, ...events], null, 1000);
 const fire = (text, more = {}) => ({ type: 'userMessage', text, at: 2000, synthetic: true, origin: 'scheduled', wakeup: 'schedule_wakeup', messageId: 'fire-1', ...more });
 

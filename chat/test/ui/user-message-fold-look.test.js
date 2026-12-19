@@ -42,7 +42,7 @@ test('a message folds when it is more than its slack taller than its lines', () 
 });
 
 test('on every agent\'s page a message folds with half a line of slack, its first line made taller by the time', () => {
-  assert.match(PAGE, /const long = P\.folds\(full, line, foldAt, line \/ 2\);/);
+  assert.match(PAGE, /const over = \(h\) => \(head \? h - head > FIRED_WORDS \+ 1 : P\.folds\(h, line, foldAt, line \/ 2\)\);\n\s*const long = over\(full\);/);
 });
 
 test('blankRuns finds the runs of blank lines a folded message hides the way the panel does', () => {
@@ -66,10 +66,11 @@ test('on a Claude Code or OpenCode page the blank lines of your message go in sp
   assert.match(apart, /run\.dataset\.emptyLines = '';/);
   const measure = /function measureFold\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(measure, /if \(getComputedStyle\(n\)\.display === 'none'\) hidden \+= k;/);
-  assert.match(measure, /return \{ line: [^\n]*, height: entry\.clip\.scrollHeight, blank, hidden \};/);
-  const apply = /function applyFold\(entry, \{ line, height, blank = 0, hidden = 0 \}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(measure, /return \{ line: [^\n]*, height: entry\.clip\.scrollHeight, blank, hidden, head: firedRoom\(entry\) \};/);
+  const apply = /function applyFold\(entry, \{ line, height, blank = 0, hidden = 0, head = 0 \}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(apply, /const full = height \+ hidden \* line;/, 'the hidden ones counted in');
-  assert.match(apply, /entry\.clip\.classList\.toggle\('all-shown', folded && blank > 0 && !P\.folds\(full - blank \* line, line, foldAt, line \/ 2\)\);/);
+  assert.match(apply, /const over = \(h\) => \(head \? h - head > FIRED_WORDS \+ 1 : P\.folds\(h, line, foldAt, line \/ 2\)\);/);
+  assert.match(apply, /entry\.clip\.classList\.toggle\('all-shown', folded && blank > 0 && !over\(full - blank \* line\)\);/);
   assert.ok(CSS.includes('.msg.user .fold-clip.folded [data-empty-lines]:not([data-copied]) {\n  display: none;\n}'));
   const shown = block('body .msg.user .fold-clip.folded.all-shown');
   assert.match(shown, /-webkit-mask-image: none;\n\s*mask-image: none;/);
