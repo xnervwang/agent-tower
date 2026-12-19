@@ -326,6 +326,9 @@ const ASKED_EXIT_MS = 1000;
 /* While the conversation is open in another process, how often a waiting message checks again whether it still is,
    besides each time the processes that have conversations open change (catchUp()). */
 const ELSEWHERE_LOOK_MS = 3000;
+/* How long a message waits for another process to let the conversation go before the line over it offers Open here
+   anyway (openHereAnyway()), as Claude Code's panel waits that long for it before it shows its notice. */
+const HELD_NOTICE_MS = 2000;
 /* How long Switch now (switchNow()) waits for the stale program to end the turn it stopped; after that the program
    goes whatever it is doing. */
 const SWITCH_WAIT_MS = 5000;
@@ -750,6 +753,8 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *   switchWaitMs     for checks: how long switchNow() gives a stale program to end its turn, else SWITCH_WAIT_MS
  *   elsewhereLookMs  for checks: how often a message that waits for another process to let the conversation go looks
  *                    again, else ELSEWHERE_LOOK_MS
+ *   heldNoticeMs     for checks: how long such a message waits before its line offers Open here anyway, else
+ *                    HELD_NOTICE_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
@@ -760,6 +765,7 @@ function createConversation(opts) {
   const relaunchSettleMs = opts.relaunchSettleMs > 0 ? opts.relaunchSettleMs : RELAUNCH_SETTLE_MS;
   const switchWait = opts.switchWaitMs > 0 ? opts.switchWaitMs : SWITCH_WAIT_MS;
   const elsewhereLook = opts.elsewhereLookMs > 0 ? opts.elsewhereLookMs : ELSEWHERE_LOOK_MS;
+  const heldNotice = opts.heldNoticeMs > 0 ? opts.heldNoticeMs : HELD_NOTICE_MS;
   const toldProcess = () => { try { if (typeof opts.onProcess === 'function') opts.onProcess(); } catch (_) { /* the engine's own */ } };
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
@@ -1837,7 +1843,7 @@ function createConversation(opts) {
       if (waited && !current && !leftTurn && conv.status === 'working') setStatus('idle');
       if (still.length) {
         throw Object.assign(new Error(`A Claude Code process that an earlier window started (pid ${still.join(', ')}) is still running this conversation's turn; it goes on there, and this tab can continue the conversation once it ends.`),
-          { code: 'elsewhere', where: 'a Claude Code process an earlier window started' });
+          { code: 'elsewhere', where: 'a Claude Code process an earlier window started', left: true });
       }
     }
     /* The channel it starts on (channel-pin.js startOn): one with a transcript, on a channel whose folder has it. */
@@ -1849,10 +1855,11 @@ function createConversation(opts) {
     if (channel) keep(ch);
     ranChannel = ch;
     const other = elsewhere(id);
-    if (other) {
+    if (!other) openedHere = false;
+    else if (!openedHere) {
       const where = whereOf(other);
       throw Object.assign(new Error(`This conversation is open in ${where}; close it there to continue it here.`), { code: 'elsewhere', where });
-    }
+    } else say(`${id}: its program starts here though the conversation is open in ${whereOf(other)}: the user chose Open here anyway`);
     const own = ch.program ? '' : await program();
     const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : { id };
     goesOnFromRewind = filed && !!rewound;
@@ -2057,14 +2064,15 @@ function createConversation(opts) {
    * that does not know the whole transcript has to go first, with `waitsFor` 'turn', 'answer' (a
    * prompt or question waits for the user) or '' (the program is already on its way out), and `canSwitch` while
    * switchNow() can let it go at once; reason 'elsewhere' while the conversation is open in another process, `where`
-   * naming it, until it is closed there; reason '' once none waits. Each change is given once; whole histories end with
-   * the one in force (heldTail()).
+   * naming it, until it is closed there, with `openHere` once a message has waited HELD_NOTICE_MS for that, while
+   * openHereAnyway() can start the program here anyway; reason '' once none waits. Each change is given once; whole
+   * histories end with the one in force (heldTail()).
    */
   function waitNow() {
     const list = [...waiting].filter((e) => !e.withdrawn && !e.shown);
     if (!list.length || suspended) return { type: 'sendWait', reason: '' };
     const away = list.find((e) => e.away);
-    if (away) return { type: 'sendWait', reason: 'elsewhere', where: away.away };
+    if (away) return { type: 'sendWait', reason: 'elsewhere', where: away.away, ...(list.some((e) => e.away && e.awaySince > 0 && now() - e.awaySince >= heldNotice) ? { openHere: true } : {}) };
     const busy = current ? 'turn' : pendingAsks.size || otherWaits.size || sideAsks ? 'answer' : '';
     return { type: 'sendWait', reason: 'stale', waitsFor: busy, canSwitch: !!stale && !!proc && proc !== ending && !!busy };
   }
@@ -2090,6 +2098,19 @@ function createConversation(opts) {
     lookers.add(done);
     e.wake = done;
   });
+  /* Set once the user chose Open here anyway (openHereAnyway()): the program starts here while another process has the
+     conversation open, as Claude Code's panel opens a session held elsewhere once its user chooses so, until a start
+     finds no other process has it open. */
+  let openedHere = false;
+  /* Message `e` waits for another process `where`: from the first time, after HELD_NOTICE_MS the line over it offers
+     Open here anyway, but for a program an earlier window left (`offer` false). */
+  const awayFrom = (e, where, offer = true) => {
+    if (e.away !== where) { e.away = where; noteWait(); }
+    if (!offer || e.awaySince > 0) return;
+    e.awaySince = now();
+    const t = setTimeout(() => { if (e.away && !e.withdrawn && !e.shown) noteWait(); }, heldNotice);
+    if (t.unref) t.unref();
+  };
   /* Puts message `e` among the waiting ones, so that a page that attaches later shows it at the end of its log; the
      queue names it from then on, for its Remove from queue. */
   const hold = (e) => {
@@ -2118,8 +2139,9 @@ function createConversation(opts) {
    * Waits while message `e` cannot be written: while a stale program has not gone (staleQuiet()), and, when no program
    * runs here, while another process has the conversation open, which would refuse the program's start. A program that
    * runs here goes stale once that process writes to the transcript (catchUp()), even while it keeps the conversation
-   * open, so the two never both write it. Once that process has let it go, the turns it added are given before the
-   * message goes. False when, meanwhile, the message was withdrawn or the conversation was closed or suspended.
+   * open, so the two never both write it. Once that process has let it go, or the user chose Open here anyway
+   * (openHereAnyway()), the turns it added are given before the message goes. False when, meanwhile, the message was
+   * withdrawn or the conversation was closed or suspended.
    */
   const waitToWrite = async (e) => {
     let away = false;
@@ -2128,8 +2150,9 @@ function createConversation(opts) {
       /* Its program's start was refused for another process: it waits for the next look (lookAgain()) before it tries
          again. */
       if (e.refused) {
-        e.away = e.refused;
+        const where = e.refused;
         e.refused = '';
+        awayFrom(e, where, !e.refusedLeft);
         hold(e);
         away = true;
         await lookAgain(e);
@@ -2147,9 +2170,9 @@ function createConversation(opts) {
       const starts = !proc || proc === ending || !proto || proto.closed;
       let other = null;
       if (starts) { try { other = elsewhere(id); } catch (_) { other = null; } }
-      if (other) {
-        const where = whereOf(other);
-        if (e.away !== where) { e.away = where; noteWait(); }
+      if (starts && !other) openedHere = false;
+      if (other && !openedHere) {
+        awayFrom(e, whereOf(other));
         hold(e);
         away = true;
         await lookAgain(e);
@@ -2158,6 +2181,7 @@ function createConversation(opts) {
       if (away) {
         away = false;
         e.away = null;
+        e.awaySince = 0;
         noteWait();
         try { await conv.catchUp(); } catch (_) { /* given with the next look */ }
         continue;
@@ -2326,6 +2350,8 @@ function createConversation(opts) {
           if (c.announce) { c.announce = null; clearTimeout(timer); setStatus('idle'); } else emit({ type: 'turnEnd', turnId, reason: 'aborted', at: now() });
           say(`${id}: a message waits again: ${err.message}`);
           e.refused = String(err.where || 'another Claude Code process');
+          /* A program an earlier window left is this extension's own, which Open here anyway does not start past. */
+          e.refusedLeft = err.left === true;
           deliver(e);
           return;
         }
@@ -3128,8 +3154,9 @@ function createConversation(opts) {
         }
       }
       /* While that process still has the conversation open, the turns it added are given only after it lets the
-         conversation go, and messages sent meanwhile wait until then (waitToWrite()). */
-      if (elsewhere(id)) return 0;
+         conversation go, and messages sent meanwhile wait until then (waitToWrite()), unless the user chose Open here
+         anyway. */
+      if (!openedHere && elsewhere(id)) return 0;
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
       const dropped = new Set();
@@ -3396,7 +3423,21 @@ function createConversation(opts) {
     if (proc && proc !== ending && proto && !proto.closed) return null;
     let other = null;
     try { other = elsewhere(id); } catch (_) { other = null; }
-    return other ? { reason: 'elsewhere', where: whereOf(other) } : null;
+    return other && !openedHere ? { reason: 'elsewhere', where: whereOf(other) } : null;
+  };
+  /*
+   * Open here anyway, on the line over messages that wait while another process has the conversation open (sendWait's
+   * `openHere`): the program starts here anyway and the messages go, as Claude Code's panel starts its program for a
+   * session held elsewhere once its user chooses Open here anyway. Both programs then have the conversation open, as
+   * they do there. False when no message waits for another process.
+   */
+  conv.openHereAnyway = () => {
+    const list = [...waiting].filter((e) => e.away && e.awaySince > 0 && !e.withdrawn && !e.shown);
+    if (!list.length || suspended || disposed) return false;
+    openedHere = true;
+    say(`${id}: Open here anyway: ${list.length} message(s) go though the conversation is open in ${list[0].away}`);
+    for (const e of list) if (typeof e.wake === 'function') e.wake();
+    return true;
   };
   /* The program stopped as stale (`pid`) has exited: the background commands, monitors and subagents that ran in it ended
      with it, which the next program reads from the transcript; the page gets a line that names them. */

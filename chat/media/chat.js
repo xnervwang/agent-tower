@@ -12793,16 +12793,29 @@
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
      and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
-     once. */
+     once. While another process has the conversation open, once the messages have waited as long as Claude Code's
+     panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
+     Open here anyway, which has the agent start its program here anyway. */
   const SEND_WAIT = Object.freeze({
     turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
     answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
     going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
+    held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
+    openHere: 'Open here anyway',
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
   });
   function sendWaitLine(w) {
+    if (w.reason === 'elsewhere' && w.openHere === true) {
+      const notice = el('div', 'send-wait send-wait-held');
+      notice.setAttribute('role', 'status');
+      const b = el('button', 'secondary send-wait-open', SEND_WAIT.openHere);
+      b.type = 'button';
+      b.addEventListener('click', () => { b.disabled = true; api.postMessage({ type: 'openHereAnyway' }); });
+      notice.append(el('p', 'send-wait-text', SEND_WAIT.held(w.where || 'another process')), b);
+      return notice;
+    }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
     const words = w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
