@@ -21,7 +21,8 @@
  * record removed; a window that changes it later writes a record holding only the change.
  *
  * A temporary conversation (docs/protocol.md, Temporary conversations) has the field `t`: { by, addedAt, closedAt,
- * deleteAt }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open.
+ * deleteAt, title }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open; `title` is the
+ * one it had when it closed, for the list's countdown lines once its source no longer lists it.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -96,7 +97,8 @@ const TEMP_BY = ['user', 'source', 'supervisor', 'convert'];
 function tempOf(v) {
   if (!v || typeof v !== 'object') return null;
   const ms = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);
-  return { by: TEMP_BY.includes(v.by) ? v.by : 'user', addedAt: ms(v.addedAt), closedAt: ms(v.closedAt), deleteAt: ms(v.deleteAt) };
+  const title = typeof v.title === 'string' ? cleanName(v.title) : '';
+  return { by: TEMP_BY.includes(v.by) ? v.by : 'user', addedAt: ms(v.addedAt), closedAt: ms(v.closedAt), deleteAt: ms(v.deleteAt), ...(title ? { title } : {}) };
 }
 
 /* Fields are [value, at], and the later change wins. */
@@ -382,4 +384,36 @@ function archivedIn(dir = path.join(sharedHome(), STORE_DIR)) {
   return new Set([...latest].filter(([, v]) => v.on).map(([k]) => k));
 }
 
-module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
+/*
+ * The temporary records of every project's record under `dir`, as a Map from storeKey() to { temp, project }: `project`
+ * is the project key of the record that has it, which is the project where the conversation became temporary. A
+ * conversation temporary in one project's record and made ordinary in another's keeps the later change. A file is
+ * parsed again only when it changes. So that a window on the same folder in another project (a workspace file, a
+ * multi-root workspace) leaves it out of its list too.
+ */
+const tempFiles = new Map();
+function tempsIn(dir = path.join(sharedHome(), STORE_DIR)) {
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => STORE_FILE.test(n)); } catch (_) { names = []; }
+  const latest = new Map(), seen = new Set();
+  for (const n of names) {
+    const file = path.join(dir, n);
+    let sig = '';
+    try { const st = fs.statSync(file); sig = `${st.ino}:${st.size}:${st.mtimeMs}:${sourceIds.opencodeId()}`; } catch (_) { continue; }
+    seen.add(file);
+    let got = tempFiles.get(file);
+    if (!got || got.sig !== sig) {
+      const s = readFile(file).s, marks = [];
+      for (const k of Object.keys(s)) if (Array.isArray(s[k].t)) marks.push([k, tempOf(s[k].t[0]), +s[k].t[s[k].t.length - 1] || 0]);
+      got = { sig, marks, project: n.slice(0, -5) };
+      tempFiles.set(file, got);
+    }
+    for (const [k, temp, at] of got.marks) { const had = latest.get(k); if (!had || !(had.at > at)) latest.set(k, { temp, at, project: got.project }); }
+  }
+  for (const file of [...tempFiles.keys()]) if (file.startsWith(dir + path.sep) && !seen.has(file)) tempFiles.delete(file);
+  const out = new Map();
+  for (const [k, v] of latest) if (v.temp) out.set(k, { temp: v.temp, project: v.project });
+  return out;
+}
+
+module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, tempsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };

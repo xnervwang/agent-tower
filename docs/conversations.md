@@ -24,7 +24,7 @@ The list keeps groups, archive marks, pins, title colours and read marks for eac
 
 VS Code windows on this machine that have the same project open share these records. Changes you make in one window show up in the others at once.
 
-[Temporary conversations](temporary-conversations.md) stay out of the list. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
+[Temporary conversations](temporary-conversations.md) stay out of the list; one you closed has [a line at the top of the list](temporary-conversations.md#at-the-top-of-the-conversations-list) until it is deleted. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
 
 An empty list shows `No conversations yet`.
 

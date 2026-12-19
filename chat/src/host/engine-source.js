@@ -159,6 +159,7 @@ const { noteClaudeTitles } = require('./claude-titles');
 const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const { outcomeOf } = require('../../../src/delivery-receipt');
+const { backgroundCount } = require('./background-count');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -386,6 +387,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   /* What one not open here left running: commands it detached and codex exec runs it started. */
   const left = leftOf(row.leftRunning);
   if (left) out.leftRunning = left;
+  /* For one open here, how many background commands and sub-agents it runs, which deleting it stops. */
+  const work = backgroundCount(here);
+  if (work) out.backgroundCount = work;
   const marks = goalMarks(goal || row.goal);
   if (marks) out.badges = [marks.badge];
   const actions = [...(fork ? [FORK_OWN.id] : []), ...(marks ? marks.actions : [])];

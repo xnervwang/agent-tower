@@ -185,6 +185,9 @@ const ANSWERS_WAIT_MS = 3000;
 /* How long a host stopped by stop() waits for the turns and the background commands it stopped to end before it
    closes. */
 const STOP_TURNS_MS = 5000;
+/* How long the host waits for a temporary conversation's turn and the work it left running to stop before it lets go
+   of the conversation for its engine to delete it (letGoToDelete). */
+const TEMP_STOP_MS = 10000;
 /* How long a closing host waits for the programs its runners run to exit, each exit releasing its runner. A runner
    reports its program's exit within 2 s of it (runner.js), and one whose exit comes later leaves by itself. */
 const RUNNERS_STOP_MS = 3000;
@@ -1045,7 +1048,7 @@ function createHost(deps) {
         throw new HostError('unsupported', `The ${String((p && p.engine) || '')} engine has no ${name}() for windows.`);
       }
       /* A temporary conversation no window shows any more is let go of before it is deleted (unshown.js). */
-      if (name === 'deleteTemporary') for (const rec of familyToLetGo(records, String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0], busy)) { log(`closing ${rec.key}: it is being deleted and no window shows it`); closeRecord(rec, { why: 'the conversation was deleted' }); }
+      if (name === 'deleteTemporary') await letGoToDelete(String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0]);
       const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
       return r === undefined ? null : r;
     },
@@ -1628,6 +1631,25 @@ function createHost(deps) {
       .then(() => { commandsDone = true; });
     const until = now() + STOP_TURNS_MS;
     while (!closing && (!commandsDone || running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv))) && now() < until) await new Promise((r) => setTimeout(r, 50));
+  }
+  /* Before engine `engine` deletes temporary conversation `id`: the conversation and its sub-agents' conversations
+     open here, when no window shows any of them, are let go of (unshown.js). Deleting it is the end of all it does, so
+     a turn each runs is stopped first, a permission or a question it waits on declined, and then the commands and
+     sub-agents it left running (stopLeftOf), for at most TEMP_STOP_MS each (docs/temporary-conversations.md, What is
+     deleted). */
+  async function letGoToDelete(engine, id) {
+    for (const rec of familyToLetGo(records, engine, id, () => false)) {
+      if (records.get(rec.key) !== rec) continue;
+      log(`closing ${rec.key}: it is being deleted and no window shows it`);
+      const stopping = (async () => {
+        if (busy(rec)) { try { await rec.conv.abort(); } catch (_) { /* stopped already */ } }
+        await stopLeftOf(rec).catch((e) => log(`stopping what ${rec.key} left running: ${(e && e.message) || e}`));
+      })();
+      let timer = null;
+      await Promise.race([stopping, new Promise((r) => { timer = setTimeout(r, TEMP_STOP_MS); if (timer.unref) timer.unref(); })]);
+      clearTimeout(timer);
+      closeRecord(rec, { why: 'the conversation was deleted' });
+    }
   }
   /* The commands `rec`'s conversation left running: all at once where its engine's conversation can
      (stopAllLeftRunning(): Codex's, which stops the commands that left Codex too; else stopAllBackground(): OpenCode's),

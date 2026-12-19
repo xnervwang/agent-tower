@@ -4283,6 +4283,43 @@ async function main() {
       await require('./lib/host-autostop-reload').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeR, folder: p.folder, env: qEnv, log: standInLog,
         termLog: path.join(root, 'autostop-reload-terminal.jsonl'), out: OUT });
     }
+    if (!real && step('temp-close')) {
+      /* A window of its own for lib/temp-close.js: its conversations in the conversation host, a home, a chat home and
+         a Codex home of its own, Claude Code on the stand-in claude program and Codex on the stand-in app-server,
+         OpenCode on the fake backend with no demo turns. */
+      const q = { exts: path.join(root, 'exts-tempclose'), user: path.join(root, 'user-tempclose'), folder: p.folder, control: path.join(root, 'ctl-tempclose') };
+      const homeT = path.join(root, 'home-tempclose');
+      const homes = cleanEnv(homeT, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-tempclose'), CODEX_HOME: path.join(root, 'codex-home-tempclose'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'tempclose-stand-in.jsonl');
+      const codexLog = path.join(root, 'tempclose-codex.jsonl');
+      const extras = [path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js'), path.join(ROOT, 'test', 'fake-codex', 'tempclose.js')].join(path.delimiter);
+      let installed = false, last = null;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the temp-close window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_PROFILE: 'tempclose' } }],
+            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-tempclose-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/temp-close').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-tempclose'), { recursive: true }); } catch (e) { console.log(`  note  the temp-close window's logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
+    }
     /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
        marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });

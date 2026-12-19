@@ -56,6 +56,8 @@ const COPIED = Object.freeze([
   'src/title-marks.js',
   /* The title colors a Codex conversation's earlier ones take (src/engines/codex/earlier-colors.js). */
   'src/session-store.js',
+  /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
+  'src/temp-words.js',
   /* Whether the work plan runs in Codex, for the Codex source's 'supervise' (checks.js). */
   'src/codex-plan-on.js',
   'src/envelope.js',
@@ -72,6 +74,8 @@ const COPIED = Object.freeze([
   'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
+  /* What engine-source.js requires for a row's count of the background work it runs. */
+  'chat/src/host/background-count.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */
   'chat/src/host/peer-inbound.js',
   /* What engine-source.js and module-api.js require for a rename's record of who set the title. */

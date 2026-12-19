@@ -2,7 +2,7 @@
 
 Use a temporary conversation in Claude Code, Codex or OpenCode for work you don't need to keep. By default, Agent Tower deletes it 10 minutes after you close it.
 
-While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. **Agent Tower: Find Conversation by Title or ID...** leaves it out, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
+While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. This applies in every VS Code window on this machine, even if you opened the same folder as a different project through a workspace file or in a multi-root workspace. It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. **Agent Tower: Find Conversation by Title or ID...** leaves it out, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
 
 ## Start a temporary conversation
 
@@ -30,18 +30,31 @@ The dialog asks `Make "<title>" temporary?` and says `It leaves the Conversation
 
 ## After you close it
 
-The window where the conversation was open shows `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` You have two choices:
+If you opened it in the sidebar with Codex or OpenCode, showing another conversation there counts as closing it. Hiding the sidebar does not. When no tab or sidebar in that window shows the conversation any more, Agent Tower stops any turn the conversation is running, including one that is waiting for your permission or your answer.
 
-- **Keep**: Make it an ordinary conversation again and return it to the list. A conversation you made temporary with **Make Temporary...** returns to its group with its pin and title colour. One you started as temporary returns to `Ungrouped`.
+If you close the conversation before you send it a message, Agent Tower deletes it at once without a notification.
+
+Otherwise, the countdown to its deletion starts and the notification appears as soon as you close the conversation. If another VS Code window still shows it, or a terminal or another program has it open, the countdown and the notification wait until they all close it. Background commands and sub-agents the conversation left running don't delay the countdown.
+
+The last VS Code window that showed the conversation shows `Temporary conversation "<title>" was closed. It will be deleted in <n> minutes.` If the conversation left background commands or sub-agents running, the notification adds `Deleting it will also stop <m> running background commands or sub-agents.` You have three choices:
+
+- **Keep**: Make it an ordinary conversation again and return it to the list. A conversation you made temporary with **Make Temporary...** returns to its group with its pin and title colour. One you started as temporary returns to `Ungrouped`. Choosing **Keep** doesn't start a new turn or send the conversation a message. Background commands it left running go on. To continue, open it from the list and send a message.
 - **Delete Now**: Delete the conversation without waiting.
+- **Open**: Reopening the conversation from the notification or anywhere else in VS Code or a terminal cancels the countdown. It's still temporary. Closing it again starts a new countdown.
 
-The wait starts once no VS Code window shows the conversation, no terminal or other program has it open, and nothing is running or waiting in it. Reopening the conversation anywhere or having it start running cancels the wait.
+While the countdown runs, the conversation refuses messages from a [supervisor](supervisor.md), a scheduled wake-up or another conversation. Agent Tower tells the sender that the conversation is closed and waiting to be deleted. After **Keep**, it accepts messages again.
 
 Agent Tower deletes the conversation once those `<n>` minutes have passed. For a temporary conversation from another extension, that extension deletes it when the wait ends.
 
+### At the top of the Conversations list
+
+The top of the **Conversations** list shows a line for each temporary conversation in the project whose countdown is running: `"<title>" will be deleted in <n> minutes.`, where `<n>` is the minutes left. The line has the same three choices. It stays there after you reload the window and after the notification moves to the notification center.
+
+If the conversation has been deleted, any choice on an old notification or list line tells you so and changes nothing. Choosing **Keep** for a conversation you've already kept, or **Delete Now** while it's open again, also tells you so and changes nothing.
+
 ### What is deleted
 
-Agent Tower deletes only what belongs to the conversation. Your repository files and worktrees stay in place. Agent Tower doesn't stop commands the conversation left running or delete Claude Code background sessions started with `claude --bg`.
+Agent Tower deletes only what belongs to the conversation. Your repository files and worktrees stay in place. When Agent Tower deletes the conversation, it also stops the background commands and sub-agents the conversation left running. It doesn't delete Claude Code background sessions started with `claude --bg`.
 
 For Claude Code, Agent Tower stops the `claude` program the conversation ran in, then deletes the transcript and the folder beside it, which contains sub-agents' transcripts and saved tool output. It also deletes the conversation's file checkpoints, session environment, todo lists, debug log and work plan.
 
@@ -53,7 +66,7 @@ For OpenCode, Agent Tower deletes the conversation's session, which also deletes
 
 Agent Tower saves the deletion time on disk with the records for the project where the conversation became temporary. If that time passes while VS Code is closed, deletion happens the next time you open the same project in a trusted VS Code window. Changing the number of minutes affects only conversations you close afterward.
 
-If VS Code closes with a temporary conversation still open and its tab doesn't return when you reopen the project, the wait starts about a minute after the window starts. You won't get a notification or a chance to choose **Keep**. In Restricted Mode, you can't make a conversation temporary. The wait doesn't run either, so Agent Tower deletes nothing.
+If VS Code closes with a temporary conversation still open and its tab doesn't return when you reopen the project, the wait starts about a minute after the window starts. You won't get a notification, but you can choose **Keep** at the top of the **Conversations** list while the countdown runs. In Restricted Mode, you can't make a conversation temporary. The wait doesn't run either, so Agent Tower deletes nothing.
 
 ## Settings
 
