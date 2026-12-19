@@ -33,13 +33,17 @@
  * one ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and
  * that the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn,
  * its 95th percentile, the input listeners' median, how far a long draft and the host's posts may slow the median
- * compared with a short draft's, and the grow case's median.
+ * compared with a short draft's, and the grow case's median, with no request open and with one.
  * Then the box grows by a line and back (the grow case, growCase()): GROW times Shift+Enter, which puts a new line in
  * the box and so makes the bottom bar a line higher, and Backspace, which takes it out, GROW_GAP ms apart, each key
  * timed as above; its figures are those of the keys after which the bar's height changed. The case is typed a second
  * time under a trace of the browser (devtools.timeline), which gives the page's Layout and style (UpdateLayoutTree)
  * events, from the renderer that spent the most time laying out. After the cases each page measures several ways of
- * making room under its log (relayoutCosts()), as the box growing by a line does.
+ * making room under its log (relayoutCosts()), as the box growing by a line does. Then a Claude Code or OpenCode page
+ * is given the long conversation again with a turn at its end that waits on a request to run a command
+ * (withRequest()), whose card stands open over the message box as an engine's permission request does, and the grow
+ * case is typed again (`open`), held to the same ceiling. A Codex page has no such case: an approval's card takes the
+ * message box's place until it is answered (media/chat.js coverBox()), so there is no box to type in.
  *
  * Step typing-lag-official: Claude Code's own panel and Agent Tower's Claude Code page, on the stand-in claude
  * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of the
@@ -119,7 +123,10 @@ const LIMITS = Object.freeze({
      to 129, Claude Code 173 to 176 and OpenCode 236 to 239 ms on Linux test machines (c7a.2xlarge), 91 to 99, 108 to
      134 and 132 to 164 ms on a macOS virtual machine (6 cores), 150, 204 and 281 ms on a Windows test machine (8
      cores). Without it (chat.css #middle) the same machine measured 23.5, 19.5 and 20.5 ms on Linux. The ceilings are
-     about four times those and under what any machine measured with the whole log laid out again. */
+     about four times those and under what any machine measured with the whole log laid out again. They hold the grow
+     case with a request open too, which the same Linux machine measured at a median of 44 ms on Claude Code's page and
+     38 ms on OpenCode's, its longest layout 5 to 6 ms: the card's box for other words measures a container of its own
+     (claude-look.css .perm-deny-row), and when it measured the page's middle the figures were the same. */
   growMedian: Object.freeze({ Codex: 80, 'Claude Code': 85, OpenCode: 90 }),
 });
 
@@ -453,8 +460,8 @@ function traceLayouts(events) {
 }
 
 /* Which of LIMITS a page's three cases break, as a list of sentences, empty when none; `r` is { short, long, push },
-   each summarize()'s figures, and with them the grow case's (growCase()) when it was typed, held to the ceiling of
-   page `agent`. */
+   each summarize()'s figures, and with them the grow case's (growCase()) when it was typed, `grow` with no request
+   open and `open` with one, both held to the ceiling of page `agent`. */
 function overLimits(r, limits = LIMITS, agent = '') {
   const out = [];
   const s = r.short && r.short.drawn;
@@ -471,11 +478,12 @@ function overLimits(r, limits = LIMITS, agent = '') {
     const most = Math.max(s.median * times, s.median + plus);
     if (c.median > most) out.push(`the ${name} case's median is ${c.median} ms, over ${Math.round(most * 10) / 10} (${times} times the short draft's ${s.median} ms, or ${plus} ms more)`);
   }
-  if (r.grow) {
-    const g = r.grow.drawn;
-    const most = (limits.growMedian || {})[agent] || Math.max(...Object.values(limits.growMedian || { any: Infinity }));
-    if (!g || g.median === null) out.push('the grow case has no figures');
-    else if (g.median > most) out.push(`the grow case's median, over the keys that changed the bottom bar's height, is ${g.median} ms, over ${most}`);
+  const most = (limits.growMedian || {})[agent] || Math.max(...Object.values(limits.growMedian || { any: Infinity }));
+  for (const [name, said] of [['grow', ''], ['open', 'with a request open, ']]) {
+    if (!r[name]) continue;
+    const g = r[name].drawn;
+    if (!g || g.median === null) out.push(`${said}the grow case has no figures`);
+    else if (g.median > most) out.push(`${said}the grow case's median, over the keys that changed the bottom bar's height, is ${g.median} ms, over ${most}`);
   }
   return out;
 }
@@ -739,11 +747,32 @@ async function open(t, agent, { codexEnv = {} } = {}) {
   return { f, id: await idOf(f), close };
 }
 
+/* A conversation's events `events`, of `engine`, with a turn after them that waits on a request to run a command, as
+   an engine's permission request (Claude Code, OpenCode) or approval (Codex) does: the request's card stands open over
+   the message box. */
+function withRequest(events, engine) {
+  const last = events.reduce((m, e) => Math.max(m, typeof e.at === 'number' ? e.at : 0), 0);
+  const at = (last || Date.now()) + 1000;
+  return [...events,
+    { type: 'turnStart', turnId: 'typing-lag-request', at },
+    { type: 'userMessage', text: 'Run the tests once more.', at },
+    { type: 'permission', requestId: 'typing-lag-request-1', at: at + 500,
+      request: { kind: 'command', tool: engine === 'claude' ? 'Bash' : 'bash', summary: 'npm test', command: 'npm test' } }];
+}
+
+/* In a page: whether a request's card stands open in the log, and whether its box for other words is shown. */
+function openCard() {
+  const card = document.querySelector('#log > .permission:not(.settled)');
+  const row = card && card.querySelector('.perm-deny-row');
+  return { open: !!card, denyRow: !!row && row.getClientRects().length > 0 };
+}
+
 /* Gives page `o` of `agent` a long conversation's rows, LOG_ROWS of them (lib/big-history-events.js), as the host gives a
-   page the view of a long one ('reset'), and waits until they are in its log; resolves to whether they came. */
-async function longLog(t, o, agent) {
+   page the view of a long one ('reset'), and waits until they are in its log; with `request`, the conversation ends in
+   a turn waiting on a request (withRequest()). Resolves to whether they came. */
+async function longLog(t, o, agent, { request = false } = {}) {
   const engine = { Codex: 'codex', 'Claude Code': 'claude', OpenCode: 'opencode' }[agent];
-  const events = history(engine, { rows: LOG_ROWS });
+  const events = request ? withRequest(history(engine, { rows: LOG_ROWS }), engine) : history(engine, { rows: LOG_ROWS });
   const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
   const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
   /* Waits until the log, which groups a turn's calls together, has more than a hundred rows and three reads in a row
@@ -755,7 +784,7 @@ async function longLog(t, o, agent) {
     last = n;
     return n > 100 && same >= 2 ? n : null;
   }, 30000, 300);
-  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws the ${view.items.length}-item long conversation the host sends it`, { sent, rows: rows || last });
+  t.check(sent === true && !!rows, `typing-lag, ${agent}: the page draws the ${view.items.length}-item long conversation the host sends it${request ? ', ending in a request' : ''}`, { sent, rows: rows || last });
   if (rows) console.log(`  note  typing-lag: ${agent}: ${view.items.length} items drawn as ${rows} rows of the log`);
   await t.sleep(1500);
   return sent === true && !!rows;
@@ -783,14 +812,26 @@ async function runOwn(t) {
     try {
       if (!(await longLog(t, o, agent))) continue;
       const r = await cases(t, o.f, agent, CASES, { id: o.id, dir, grow: true });
-      all.pages[agent] = lean(r);
       check(!!r.grow && r.grow.grew === 2 * GROW && r.grow.text, `typing-lag, ${agent}: each Shift+Enter makes the bottom bar higher and each Backspace takes it back, and the box holds "${GROW_WORD}" after`,
         r.grow && { keys: r.grow.keys, grew: r.grow.grew, heights: r.grow.heights, text: r.grow.text });
+      /* The grow case again with a request's card open over the message box, where the box stays. */
+      if (agent !== 'Codex' && await longLog(t, o, agent, { request: true })) {
+        const card = await t.until(async () => { const x = await o.f.evaluate(openCard).catch(() => null); return x && x.open ? x : null; }, 15000, 200);
+        if (check(!!card, `typing-lag, ${agent}: the request's card stands open at the log's end`, card)) {
+          const q = await cases(t, o.f, `${agent} with a request open`, [], { id: o.id, dir, grow: true });
+          r.open = q.grow;
+          r.openCard = card;
+          if (q.room) r.openRoom = q.room;
+          check(!!r.open && r.open.grew === 2 * GROW && r.open.text, `typing-lag, ${agent}: with the request open, each Shift+Enter makes the bottom bar higher and each Backspace takes it back`,
+            r.open && { keys: r.open.keys, grew: r.open.grew, heights: r.open.heights, text: r.open.text });
+        }
+      }
+      all.pages[agent] = lean(r);
       const landed = CASES.filter((c) => r[c] && r[c].keys >= TYPED.length && r[c].landed);
       check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box, which ends up holding the words`,
         CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
       const over = overLimits(r, LIMITS, agent);
-      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower; a key that makes the box a line higher or lower ${LIMITS.growMedian[agent]} ms, median)`, over);
+      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower; a key that makes the box a line higher or lower ${LIMITS.growMedian[agent]} ms, median${agent === 'Codex' ? '' : ', with no request open and with one'})`, over);
       await o.f.evaluate((w) => { const b = document.getElementById('input'); if (b) { b.value = w; b.dispatchEvent(new Event('input')); } }, TYPED).catch(() => {});
       await sleep(400);
       if (agent === 'Codex') await shot('typing-lag-01-codex', { features: ['typing-lag'], part: EDITOR,
@@ -862,4 +903,4 @@ async function runOfficial(t) {
 /* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */
 const run = (t) => (t && t.official ? runOfficial(t) : runOwn(t));
 
-module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, roomCosts, openPage: open, LIMITS, TYPED, LONG, CASES, GROW };
+module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, roomCosts, withRequest, openPage: open, LIMITS, TYPED, LONG, CASES, GROW };
