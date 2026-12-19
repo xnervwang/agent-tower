@@ -186,6 +186,7 @@ const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
 const { pageUri } = require('../../../src/page-mark');
+const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
@@ -1003,6 +1004,10 @@ class ChatPanel {
       if (own) this.readOnly = { ...own, child: true };
     }
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
+    /* `openingTitle`: the conversation's title as the window knows it before the page has drawn it, a string or a
+       function giving one, for the block the page shows while it opens (src/ui/opening-splash.js); the title its view
+       has otherwise. */
+    this.openingTitle = typeof opts.openingTitle === 'function' ? opts.openingTitle : () => String(opts.openingTitle || '');
     this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
     this.branch = typeof opts.branch === 'function' ? opts.branch : null;
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
@@ -1220,6 +1225,12 @@ class ChatPanel {
        locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
        host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
+    /* Until it has drawn the conversation the host sends it first, the page shows the block of src/ui/opening-splash.js
+       over itself, the first thing in its body, which shows while the body is still hidden: the agent's logo, its name
+       with the conversation's title, and Opening…. media/chat.js takes it away then. */
+    let splashTitle = '';
+    try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
+    if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1228,11 +1239,12 @@ class ChatPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 <style>body { visibility: hidden; }</style>
+<style>${openingSplash.style()}</style>
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
-${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>

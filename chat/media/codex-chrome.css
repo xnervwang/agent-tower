@@ -1828,7 +1828,8 @@ body[data-agent="Codex"] #log {
 }
 /* Opening a conversation that has messages, the page holds itself back until they are drawn and the message box's row
    with them (src/ui/chat-panel.js data-opening "rows", media/chat.js opened): Codex's mark in its middle meanwhile, as
-   Codex's page opens one, and then the whole page at once. Kept from sight, not from layout or the focus. */
+   Codex's page opens one, and then the whole page at once. Kept from sight, not from layout or the focus. The block the
+   page shows over itself until it has drawn the conversation (#atSplash, src/ui/opening-splash.js) stays in sight. */
 #cxOpening {
   display: none;
 }
@@ -1847,7 +1848,7 @@ body[data-agent="Codex"][data-opening~="rows"] > #cxOpening svg {
   width: 40px;
   height: 40px;
 }
-body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening) {
+body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening, #atSplash) {
   opacity: 0;
 }
 body[data-agent="Codex"] #pinned {

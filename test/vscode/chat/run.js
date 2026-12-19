@@ -448,6 +448,8 @@ async function main() {
      this run's folder. */
   const env = cleanEnv(p.home, {
     AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
+    /* While this file is there the window holds each conversation's opening (lib/opening-splash.js); no step leaves it. */
+    AGENT_TOWER_CHAT_TEST_HOLD_OPEN: path.join(root, 'hold-open'),
     ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),
     ...(real ? {} : { AGENT_TOWER_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
     /* What OpenCode 2 offers (modes, efforts, commands, attachments, rewinding), for the steps the fake run shares with
@@ -3926,6 +3928,9 @@ async function main() {
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('old-links')) await withStandIns(() => require('./lib/old-links').run({ page, call, check, shot, until, sleep, frameWith, home: p.agentHome, closeChat }));
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
+    /* The block a chat tab shows while its conversation opens, of each agent, in a tab and the sidebar, and after a reload
+       (lib/opening-splash.js). */
+    if (!real && step('opening-splash')) await require('./lib/opening-splash').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, hold: path.join(root, 'hold-open') });
     /* A release's host with work going when the package under test is installed over it (lib/host-mix.js). */
     if (!real && step('host-mix')) await require('./lib/host-mix').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });

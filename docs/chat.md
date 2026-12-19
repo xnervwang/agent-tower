@@ -36,6 +36,12 @@ With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a ne
 
 Turn on `agentTower.chat.openSessionsInActiveGroup` to open a conversation you pick in the **Conversations** sidebar or the history list in your active editor group. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
+### While a conversation opens
+
+From the time a chat tab opens until the page displays your conversation, you see the tab's agent logo in the middle of the page. Below it you see the agent's name and the conversation title, such as **Claude Code · Fix the parser**, followed by **Opening…** on its own line. A new conversation shows only the agent's name above **Opening…**. The placeholder uses your VS Code theme colors in light, dark and high contrast themes. The logo slowly fades in and out unless you turn on reduced motion in your operating system or VS Code, in which case it stays still.
+
+You see the placeholder for Claude Code, Codex and OpenCode when you start a conversation, pick one from a list, follow a link or reload the window and VS Code restores a tab. The **Agent Tower Chat** view in the sidebar shows it too. After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** log names the conversation and says what the tab is waiting for. It repeats this every 30 seconds until the conversation opens, then reports how long opening took.
+
 ### A conversation open somewhere else
 
 A chat tab can't run a Claude Code or Codex conversation while it's open in the agent's own panel, a terminal running the agent, `codex exec` or another VS Code window. You can read the conversation history below a banner in the tab.

@@ -42,8 +42,8 @@ function pageOf(engine) {
 
 test('a Claude Code page in a tab has the panel\'s header: the title button, then Bookmarks alone', () => {
   const html = pageOf('claude');
-  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit" viewBox="0 0 16 16"[^>]*>/,
-    'first on the page, the title a button, "Untitled" before the conversation has a title');
+  assert.match(html, /<body [^>]*>\n<div id="atSplash"[\s\S]*?<\/div><\/div><header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit" viewBox="0 0 16 16"[^>]*>/,
+    'first on the page after the opening block (src/ui/opening-splash.js), the title a button, "Untitled" before the conversation has a title');
   const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)" aria-label="([^"]+)"><svg class="head-mark" viewBox="([^"]+)"/g)].map((m) => [m[1], m[2], m[3], m[4]]);
   assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'Bookmarks', '2 2 16 16']], 'no Session history or New session: the conversation list and the tab\'s title bar have those');
   assert.doesNotMatch(html, /id="headHistory"|id="headNew"|title="Session history"|title="New session"/);
@@ -60,8 +60,8 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
 test('an OpenCode page in a tab has the Claude Code page\'s header: the title button that renames the conversation, the same buttons and marks', () => {
   const html = pageOf('opencode');
   const header = (h) => h.slice(h.indexOf('<header'), h.indexOf('</header>') + '</header>'.length);
-  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/,
-    'first on the page, the title a button, "Untitled" before the conversation has a title');
+  assert.match(html, /<body [^>]*>\n<div id="atSplash"[\s\S]*?<\/div><\/div><header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/,
+    'first on the page after the opening block (src/ui/opening-splash.js), the title a button, "Untitled" before the conversation has a title');
   assert.equal(header(html), header(pageOf('claude')), 'the title button, the buttons, their words and marks as on a Claude Code page');
   assert.doesNotMatch(header(html), /codicon|Open another conversation|page-title/);
 });

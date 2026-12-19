@@ -3130,9 +3130,16 @@
   const showing = new Set();
   /* Set once the conversation's first rows have been drawn (rowsDrawn). */
   let rowsIn = false;
+  /* Called once, as the page first shows the conversation: its first rows drawn, and no longer held back as a whole
+     ('rows'). The opening block of its HTML goes then (dropSplash). */
+  const onWhole = [];
+  function wholeNow() {
+    if (rowsIn && !opening.has('rows')) for (const f of onWhole.splice(0)) f();
+  }
   function rowsDrawn() {
     rowsIn = true;
     opened('rows');
+    wholeNow();
   }
   function opened(part, late = false) {
     if (!opening.has(part) || showing.has(part)) return;
@@ -3142,6 +3149,7 @@
       if (opening.size) document.body.dataset.opening = [...opening].join(' ');
       else delete document.body.dataset.opening;
       if (part === 'tools' && rowsIn) opened('rows');
+      if (part === 'rows') wholeNow();
     };
     /* On a Codex page the page as a whole ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and
        the message box's row with them, or `late`, when OPENING_MS have passed whatever came. */
@@ -3155,6 +3163,16 @@
   const OPENING_WORKTREE_MS = 6000;
   if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
   if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part, true); }, OPENING_MS);
+  /* The block the page shows over itself while it opens (src/ui/opening-splash.js), the first thing in its body: it goes
+     as the page first shows the conversation, in the same task as its rows go into the log, so that no frame shows
+     neither. Its line for a page that takes a while says from now on that the conversation is being drawn: the page's
+     files have come. */
+  const splashEl = document.getElementById('atSplash');
+  if (splashEl) {
+    const late = splashEl.querySelector('.at-splash-why[data-late]');
+    if (late && late.dataset.drawing) late.textContent = late.dataset.drawing;
+    onWhole.push(function dropSplash() { splashEl.remove(); });
+  }
   /* The second answer on the Claude Code panel when the request names nothing to grant. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;

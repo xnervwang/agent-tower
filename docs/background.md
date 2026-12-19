@@ -20,7 +20,7 @@ Run **Agent Tower: Stop Background Conversations** to see which conversations ar
 
 Reload the window to let the background process hand its conversations over to the new version of Agent Tower. The status bar tells you whether the conversations now run on this version or will move to it once none of them is busy. Until they move, your chat tabs work as usual through the earlier background process.
 
-If a tab takes more than a few seconds to open its conversation, it shows **Opening this conversation here…**, and the **Agent Tower Chat** log says which conversation it is waiting for and why.
+If a conversation takes more than 3 seconds to open, the tab tells you what it's waiting for below **Opening…**, and the **Agent Tower Chat** log names the conversation and what the tab is waiting for. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
 Agent Tower postpones the move while a Codex conversation is busy, which includes waiting for your answer and having a subagent still working. Agent Tower also waits while an OpenCode conversation has a message queued behind its turn.
 
