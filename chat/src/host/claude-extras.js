@@ -1302,7 +1302,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const method = signInMethod();
         if (!CLOUD_SIGN_INS.has(method)) {
           const closed = limitsClosed();
-          say({ type: 'claudeLimit', info: plainOf(ev.info, RESULT_MAX) || null, windows: plainOf(ev.windows, RESULT_MAX) || null, signIn: method || '', plan: planNow(), ...(closed ? { closed } : {}) });
+          say({ type: 'claudeLimit', info: plainOf(ev.info, RESULT_MAX) || null, windows: plainOf(ev.windows, RESULT_MAX) || null, signIn: method || '', plan: planNow(),
+            ...(typeof ev.busy === 'boolean' ? { busy: ev.busy } : {}), ...(closed ? { closed } : {}) });
         }
         if (ev.windows) followUsage();
       }

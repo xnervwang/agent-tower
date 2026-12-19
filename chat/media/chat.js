@@ -3405,10 +3405,10 @@
     closeWarning: (key) => api.postMessage({ type: 'claudeLimitClosed', key }), askAdmin: () => api.postMessage({ type: 'claudeLimitAsk' }),
     busy: () => !!head && head.status !== 'idle', family: () => pickedFamily(),
     quiet: () => (!head || (head.status === 'idle' && !(Array.isArray(head.queued) && head.queued.length))) && !openPermission() && !(menu && menu.items && menu.items.length) }) : null;
-  /* The family of the model a Claude Code page's menu checks ('fable', 'opus'...): of the model its row resolves to,
-     else of its name, as the Claude Code panel tells the model picked; '' for none. */
+  /* The family of the model picked on a Claude Code page ('fable', 'opus'...), as the Claude Code panel tells it from
+     the session's model selection: of the model its row resolves to, else of its name; Default's with none picked. */
   function pickedFamily() {
-    const id = menuCurrent();
+    const id = models.selection || 'claude/default';
     const row = models.list.find((r) => r && r.id === id);
     const of = (v) => ['opus', 'sonnet', 'haiku', 'fable'].find((f) => String(v || '').toLowerCase().includes(f)) || '';
     return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
@@ -12470,8 +12470,8 @@
     head = h;
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
-    if (BN) BN.statusChanged();
     if (thinking.size) paintThinking(hostNow());
+    if (BN) BN.statusChanged();
     thoughtWithHead(h);
     document.title = h.title || 'New conversation';
     paintPageHead();
@@ -15077,7 +15077,6 @@
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
     renderModelMenu();
-    if (BN) BN.modelChanged();
     /* The lines on a switch of model drawn before the list came, as a reloaded page draws its log before it, are named
        by its rows as the ones drawn after it are. */
     if (AGENT !== 'Codex') for (const x of nodes.values()) if (x.line === 'switch' && x.item) fillOther(x, x.item);
@@ -18614,6 +18613,8 @@
     } else if (m.type === 'models') {
       lastModels = m;
       applyModels(m);
+      /* The Fable limit's warning follows the model the list checks (claude-banners.js). */
+      if (BN) BN.modelChanged();
       opened('tools');
     } else if (m.type === 'conversations') {
       applyConversations(m);

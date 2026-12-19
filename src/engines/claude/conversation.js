@@ -1202,8 +1202,10 @@ function createConversation(opts) {
     /* A notice of the program's queue that Claude Code's panel acts on: what it does, then the notification it shows
        (`notify`). */
     if (ev.type === 'programNotice') { if (!replaying && !muted) actOnNotice(ev); return; }
-    /* Usage credits paying for Fable, said once in a notification (`notify`), the usage event going on to the page. */
+    /* Usage credits paying for Fable, said once in a notification (`notify`), the usage event going on to the page with
+       whether a turn was in progress when it came (`busy`), which a grace period at the limit is worded by. */
     if (ev.type === 'rateLimit' && !replaying && !muted) noteFableCredits(ev);
+    if (ev.type === 'rateLimit') ev.busy = !!current;
     /* What the program tells the user (`notice`, mapper.js) goes to the log, and its line, when it has one, to the page. */
     if (ev.type === 'notice') {
       try { if (ctx.log && !muted) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ }

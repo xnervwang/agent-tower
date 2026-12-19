@@ -120,6 +120,16 @@ async function run(t) {
     s = await seen((x) => !x.banner, 5000);
     check(!!s, '× takes that line away', (await state() || {}).banner);
 
+    /* ── a warning closed ──
+       Before the turns that say usage credits are on: once the program said so, a warning in this conversation is not
+       one kept closed for the others, as in the panel. */
+    await c.send(`${TAG} warn`);
+    s = await seen((x) => !!x.banner && x.banner.text.startsWith("You've used 85% of your 5-hour limit"));
+    check(!!s && s.banner.close === 'Dismiss warning', 'a warning of the 5-hour window shows, with Dismiss warning', s && s.banner);
+    await c.f.evaluate(press, 'Dismiss warning');
+    s = await seen((x) => !x.banner, 5000);
+    check(!!s, '× closes it', (await state() || {}).banner);
+
     /* ── Fable ── */
     await pickModel(c.f, 'claude/claude-fable-5-2');
     s = await seen((x) => x.model.includes('Fable'), 15000);
@@ -146,13 +156,6 @@ async function run(t) {
     check(again.length === 0, 'and only once', again);
     await pickModel(c.f, 'claude/claude-opus-5-5');
 
-    /* ── a warning closed ── */
-    await c.send(`${TAG} warn`);
-    s = await seen((x) => !!x.banner && x.banner.text.startsWith("You've used 85% of your 5-hour limit"));
-    check(!!s && s.banner.close === 'Dismiss warning', 'a warning of the 5-hour window shows, with Dismiss warning', s && s.banner);
-    await c.f.evaluate(press, 'Dismiss warning');
-    s = await seen((x) => !x.banner, 5000);
-    check(!!s, '× closes it', (await state() || {}).banner);
     common.drewCleanly(check, await c.state(), 'the usage banner in a conversation of a Pro plan');
   });
 

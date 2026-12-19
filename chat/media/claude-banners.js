@@ -12,7 +12,7 @@
  *     spinner, "Authenticating…", the command's output as it comes and its error with Troubleshooting, from 300 ms after
  *     the program says it started on it until it says it stopped; one that stopped with an error leaves a box that says
  *     "Sign-in command failed: <error>" until the model streams again;
- *   - a usage window near or at its limit, claudeLimit { info, windows, signIn, plan, closed }: a banner on top of the
+ *   - a usage window near or at its limit, claudeLimit { info, windows, signIn, plan, busy, closed }: a banner on top of the
  *     message box (createLimit(), limitView()), "You've used 82% of your 5-hour limit · resets at 3:00 PM · View usage"
  *     in a warning tint. A claude.ai plan its usage credits do not cover has Get more usage, after the label of a credit
  *     offer the program makes; a window reached where the organization's admin can give more has the program's offer to
@@ -586,8 +586,10 @@
       if (limitPass(st, { now: now(), family: family(), quiet: ask('quiet', true) !== false && !onBanner })) { paintLimit(); return; }
       if (limitPassAt(st, { family: family() }) !== undefined) passTimer = setTimeout(look, RESET_LINE_EVERY_MS);
     }
+    /* Whether a turn runs as the event comes: as the engine says it came (`busy`), the page's status otherwise, which
+       can lag behind the event. */
     function takeLimit(m) {
-      limitTake(st, m, { now: now(), busy: ask('busy', false) === true, family: family() });
+      limitTake(st, m, { now: now(), busy: typeof m.busy === 'boolean' ? m.busy : ask('busy', false) === true, family: family() });
       paintLimit();
     }
 

@@ -140,7 +140,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const two = make('conv-two', 'a@example.invalid');
     const anon = make('conv-anon', '');
     const info = { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.85, resetsAt: Math.floor(Date.now() / 1000) + 4 * 3600, overageEnabled: false };
-    one.x.onEvent({ type: 'rateLimit', info, windows: null });
+    one.x.onEvent({ type: 'rateLimit', info, windows: null, busy: true });
     one.x.onMessage({ type: 'claudeLimitClosed', key: `five_hour:${info.resetsAt}:early` });
     one.x.onMessage({ type: 'claudeLimitClosed', key: 'not a key' });
     two.x.onEvent({ type: 'rateLimit', info, windows: null });
@@ -149,8 +149,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     one.x.onMessage({ type: 'claudeLimitAsk' });
     await wait(10);
     const limits = (h) => h.posted.filter((m) => m.type === 'claudeLimit').map((m) => m.closed);
-    eq([limits(one), limits(two), limits(anon), one.asked, anon.asked], [[[]], [[`five_hour:${info.resetsAt}:early`]], [undefined], ['conv-one'], ['conv-anon']],
-      'host: each usage warning carries the warnings closed for the account (none without one), one the page closed is kept, and the admin offer taken asks the conversation');
+    const busy = (h) => h.posted.filter((m) => m.type === 'claudeLimit').map((m) => m.busy);
+    eq([limits(one), limits(two), limits(anon), busy(one), busy(two), one.asked, anon.asked], [[[]], [[`five_hour:${info.resetsAt}:early`]], [undefined], [true], [undefined], ['conv-one'], ['conv-anon']],
+      'host: each usage warning carries the warnings closed for the account (none without one) and whether a turn ran as it came, one the page closed is kept, and the admin offer taken asks the conversation');
     for (const h of [one, two, anon]) h.x.dispose();
   });
 
@@ -272,14 +273,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       bn.onMessage({ type: 'claudeLimit', info: { status: 'allowed', rateLimitType: 'five_hour', resetsAt: at(2) }, windows: null, signIn: 'claudeAi', plan: 'pro' });
       bn.onMessage({ type: 'claudeLimit', info: { status: 'allowed', rateLimitType: 'five_hour', resetsAt: at(2), rateLimitGraceActive: true }, windows: { five_hour: { utilization: 1, resetsAt: at(2) } },
-        signIn: 'claudeAi', plan: 'pro' });
+        signIn: 'claudeAi', plan: 'pro', busy: true });
+      const running = flat();
+      bn.statusChanged();
       const graced = [flat()];
       press('Learn more');
       graced.push(out.links.pop());
       press('Dismiss warning');
       graced.push(flat());
-      eq(graced, [`Usage limit reached \u00b7 5-hour limit resets ${reset(at(2), false, NOW)} \u00b7 Get more usage \u00b7 View usage \u00b7 Learn more`, B.WRAP_UP, null],
-        'page: a grace period after its turn says the window it holds to, with Learn more, and × closes it');
+      eq([running, ...graced], ['Usage limit reached \u00b7 wrapping up \u00b7 Get more usage \u00b7 View usage \u00b7 Learn more',
+        `Usage limit reached \u00b7 5-hour limit resets ${reset(at(2), false, NOW)} \u00b7 Get more usage \u00b7 View usage \u00b7 Learn more`, B.WRAP_UP, null],
+        'page: a grace period that came in a turn (as the engine says, before the page\'s own status does) is wrapping up, once the page is idle says the window it holds to, with Learn more, and × closes it');
 
       const warnAt = at(3);
       bn.onMessage({ type: 'claudeLimit', info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.85, resetsAt: warnAt, overageEnabled: false }, windows: null, signIn: 'claudeAi', plan: 'pro', closed: [] });
@@ -300,6 +304,15 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       global.setTimeout = saved.setTimeout;
       global.clearTimeout = saved.clearTimeout;
     }
+  });
+
+  /* ── the page tells the model picked by its selection ── */
+  await block('the page tells the model picked by its selection', async () => {
+    const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+    const at = page.indexOf('  function pickedFamily() {');
+    const body = at < 0 ? '' : page.slice(at, page.indexOf('\n  }\n', at));
+    eq([at > 0, /const id = models\.selection \|\| 'claude\/default';/.test(body), /family: \(\) => pickedFamily\(\)/.test(page), /applyModels\(m\);\n\s*\/\*[^*]*\*\/\n\s*if \(BN\) BN\.modelChanged\(\);/.test(page)],
+      [true, true, true, true], 'page: the Fable limit\'s warning follows the model the conversation\'s selection names, which a pick sets at once, and is drawn again when the list comes');
   });
 
   /* ── a conversation on the stand-in program ── */
@@ -324,8 +337,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const offer = since(n).find((e) => e.type === 'rateLimit');
       if (typeof c.requestAdminLimitIncrease === 'function') c.requestAdminLimitIncrease();
       const asks = await until(() => { try { const l = fs.readFileSync(askLog, 'utf8').trim().split('\n').filter(Boolean).map((x) => JSON.parse(x)); return l.length ? l : null; } catch (_) { return null; } });
-      eq([offer && offer.info.adminRequestOffer ? offer.info.adminRequestOffer.state : null, asks], ['can_ask', [{ server: 'claude-vscode', method: 'admin_limit_request' }]],
-        'conversation: the admin offer comes with the window reached, and taking it sends the program admin_limit_request from the editor\'s MCP server');
+      eq([offer && offer.info.adminRequestOffer ? offer.info.adminRequestOffer.state : null, offer && offer.busy, asks], ['can_ask', true, [{ server: 'claude-vscode', method: 'admin_limit_request' }]],
+        'conversation: the admin offer comes with the window reached, in the turn it came in, and taking it sends the program admin_limit_request from the editor\'s MCP server');
 
       n = events.length;
       await c.send(`${TAG} credits`);
