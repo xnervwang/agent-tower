@@ -277,6 +277,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
+  /* source -> the ids last given to its sessionsInView, one string, so that it is told only of a change. */
+  const toldInView = new WeakMap();
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
   let needList = Object.freeze([]);
   let quietList = Object.freeze([]);
@@ -2108,6 +2110,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const ids = keys.map((k) => rows.get(k)).filter((r) => r && r.sourceId === e.id && !r.detail).map((r) => r.sessionId);
         const fn = sources.get(e.source, 'wantSessionDetail');
         if (ids.length && typeof fn === 'function') { try { fn.call(e.source, ids.slice(0, 200)); } catch (_) { /* the rows keep no dot */ } }
+      }
+    },
+    /* The rows inside the page's scrolled view now (`keys`, none while the page is hidden): each source with
+       sessionsInView is told its own, in no particular order, when they differ from what it was told last. */
+    inView(keys) {
+      for (const e of entries()) {
+        const fn = sources.get(e.source, 'sessionsInView');
+        if (typeof fn !== 'function') continue;
+        const ids = [...new Set(keys.map((k) => rows.get(k)).filter((r) => r && r.sourceId === e.id).map((r) => r.sessionId))].sort().slice(0, 200);
+        const sig = ids.join('\n');
+        if (toldInView.get(e.source) === sig) continue;
+        toldInView.set(e.source, sig);
+        try { fn.call(e.source, ids); } catch (_) { /* what it reads for those rows stays unread */ }
       }
     },
     /* The conversation closed last in a window of this project, or else in any other window, of those Recently closed
