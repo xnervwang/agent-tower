@@ -845,6 +845,15 @@ function createConversation(opts) {
      (`pending`, until fast mode is on again), whether its notification and the one of a failure were shown, and whether
      the program has said its fast mode is off since. */
   const fastOff = { pending: false, noticeShown: false, failureShown: false, offSeen: false };
+  /* Whether the notification that usage credits pay for Fable was shown: once for the conversation, the first time the
+     program says credits are in use (a rate_limit_event's overageInUse) while it runs on a Fable model, as Claude
+     Code's panel shows it once for a session. */
+  let fableCreditsSaid = false;
+  const noteFableCredits = (ev) => {
+    if (fableCreditsSaid || !ev.info || ev.info.overageInUse !== true || !notes.onFable(pickNow())) return;
+    fableCreditsSaid = true;
+    emit({ type: 'notify', level: 'warning', text: notes.FABLE_CREDITS, id: `fable-credits:${conv.id}` });
+  };
   const ranOnNow = (m) => {
     const next = typeof m === 'string' ? m.trim() : '';
     if (!next || next === ranOn) return;
@@ -1193,6 +1202,8 @@ function createConversation(opts) {
     /* A notice of the program's queue that Claude Code's panel acts on: what it does, then the notification it shows
        (`notify`). */
     if (ev.type === 'programNotice') { if (!replaying && !muted) actOnNotice(ev); return; }
+    /* Usage credits paying for Fable, said once in a notification (`notify`), the usage event going on to the page. */
+    if (ev.type === 'rateLimit' && !replaying && !muted) noteFableCredits(ev);
     /* What the program tells the user (`notice`, mapper.js) goes to the log, and its line, when it has one, to the page. */
     if (ev.type === 'notice') {
       try { if (ctx.log && !muted) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ }

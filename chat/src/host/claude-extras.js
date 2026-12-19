@@ -191,6 +191,8 @@ const { COMMANDS: ACCOUNT_COMMANDS, accountActionsOffered, signInSkipped } = req
 const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = require('./official-env');
 /* The auto mode lines closed on this computer. */
 const modeLineKept = require('./claude-mode-line-kept');
+/* The usage warnings closed on this computer, for each account. */
+const limitKept = require('./claude-limit-kept');
 /* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
 const UNAVAILABLE = "isn't available in this environment.";
 /* The ways of signing in the sign-in page asks that command for by name: Anthropic Console's, which is not the default. */
@@ -380,12 +382,14 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * env           for checks: the environment the extension runs in
  * modeLineFile  for checks: the file the closed auto mode lines are kept in (claude-mode-line-kept.js fileOf())
+ * limitFile     for checks: the file the closed usage warnings are kept in (claude-limit-kept.js fileOf())
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), signInUp(), dispose() },
  * or null for a conversation whose engine gives none of this; signInUp() is whether the page shows its sign-in page over
  * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf() }) {
+  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf(),
+  limitFile = limitKept.fileOf() }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -1023,6 +1027,20 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }, () => {});
     }, 0);
   }
+  /* The account the usage warnings closed are kept for (claude-limit-kept.js accountOf()): the email and organization
+     the program names for this conversation on this computer, '' while it names no email. */
+  function limitAccount() {
+    const info = accountNow();
+    const a = info && info.details && info.details.account && typeof info.details.account === 'object' ? info.details.account : null;
+    const machine = vscode && vscode.env && typeof vscode.env.machineId === 'string' ? vscode.env.machineId : '';
+    return a ? limitKept.accountOf(a.email, a.organization, machine) : '';
+  }
+  /* The usage warnings closed for that account whose window has not reset, or null with no account to keep them for. */
+  function limitsClosed() {
+    const account = limitAccount();
+    if (!account) return null;
+    try { return limitKept.closedFor(limitFile, account, Date.now()); } catch (_) { return []; }
+  }
   /* The plan the engine says the account has for this conversation ('pro', 'max'...), '' while it says none. */
   function planNow() {
     const info = accountNow();
@@ -1277,11 +1295,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         say({ type: 'claudeAuth', status });
       }
       /* The plan's usage window the program warns of, for the banner over the message box, but where the program signs
-         in through a cloud provider, whose limits are not a plan's (as Claude Code's panel shows it only then); an
-         Account and usage dialog open on the conversation follows the windows. */
+         in through a cloud provider, whose limits are not a plan's (as Claude Code's panel shows it only then), with
+         the warnings closed for the account in any conversation (`closed`, absent with no account to keep them for);
+         an Account and usage dialog open on the conversation follows the windows. */
       else if (ev.type === 'rateLimit') {
         const method = signInMethod();
-        if (!CLOUD_SIGN_INS.has(method)) say({ type: 'claudeLimit', info: plainOf(ev.info, RESULT_MAX) || null, windows: plainOf(ev.windows, RESULT_MAX) || null, signIn: method || '', plan: planNow() });
+        if (!CLOUD_SIGN_INS.has(method)) {
+          const closed = limitsClosed();
+          say({ type: 'claudeLimit', info: plainOf(ev.info, RESULT_MAX) || null, windows: plainOf(ev.windows, RESULT_MAX) || null, signIn: method || '', plan: planNow(), ...(closed ? { closed } : {}) });
+        }
         if (ev.windows) followUsage();
       }
       /* The model refused and the program answers on a fallback model: the band over the message box. */
@@ -1334,6 +1356,21 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (!choice || !has('answerAutoDefault')) return true;
         Promise.resolve().then(() => conv.answerAutoDefault(choice)).catch((e) => say({ type: 'note', text: `Auto mode could not be set as the default: ${messageOf(e)}` }))
           .then(() => { const { key, msg: m } = autoNow(); lastAuto = key; say({ ...m, answered: true }); });
+        return true;
+      }
+      /* The page closed a usage warning: kept closed for the account, which the next usage event of every conversation
+         says to its page (`closed`). */
+      if (msg.type === 'claudeLimitClosed') {
+        const account = limitAccount();
+        const key = typeof msg.key === 'string' ? msg.key.slice(0, 80) : '';
+        if (account && limitKept.KEY.test(key)) {
+          try { limitKept.close(limitFile, account, key); } catch (e) { log(`the closed usage warning could not be kept: ${messageOf(e)}`); }
+        }
+        return true;
+      }
+      /* The usage banner's offer to ask the organization's admin for more usage was taken. */
+      if (msg.type === 'claudeLimitAsk') {
+        if (has('requestAdminLimitIncrease')) Promise.resolve().then(() => conv.requestAdminLimitIncrease()).catch((e) => log(`asking the admin for more usage failed: ${messageOf(e)}`));
         return true;
       }
       /* The page closed one of its auto mode lines: kept closed for this user, for the pages that open later. */

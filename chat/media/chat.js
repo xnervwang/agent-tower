@@ -3400,7 +3400,19 @@
      answers after a refusal, over the message box (claude-banners.js). */
   const BN = AGENT === 'Claude Code' && window.ClaudeBanners ? window.ClaudeBanners.create({ el, icon, dock, form, now: () => hostNow(),
     render: (target, text) => renderMarkdown(target, text), openLink: (href) => api.postMessage({ type: 'openLink', href }),
-    openUsage: () => { if (CL && typeof CL.openUsage === 'function') CL.openUsage(); } }) : null;
+    openUsage: () => { if (CL && typeof CL.openUsage === 'function') CL.openUsage(); },
+    /* A usage warning closed, kept closed for the account's other conversations; the offer to ask the admin taken. */
+    closeWarning: (key) => api.postMessage({ type: 'claudeLimitClosed', key }), askAdmin: () => api.postMessage({ type: 'claudeLimitAsk' }),
+    busy: () => !!head && head.status !== 'idle', family: () => pickedFamily(),
+    quiet: () => (!head || (head.status === 'idle' && !(Array.isArray(head.queued) && head.queued.length))) && !openPermission() && !(menu && menu.items && menu.items.length) }) : null;
+  /* The family of the model a Claude Code page's menu checks ('fable', 'opus'...): of the model its row resolves to,
+     else of its name, as the Claude Code panel tells the model picked; '' for none. */
+  function pickedFamily() {
+    const id = menuCurrent();
+    const row = models.list.find((r) => r && r.id === id);
+    const of = (v) => ['opus', 'sonnet', 'haiku', 'fable'].find((f) => String(v || '').toLowerCase().includes(f)) || '';
+    return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
+  }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
   const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
@@ -12458,6 +12470,7 @@
     head = h;
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
+    if (BN) BN.statusChanged();
     if (thinking.size) paintThinking(hostNow());
     thoughtWithHead(h);
     document.title = h.title || 'New conversation';
@@ -15064,6 +15077,7 @@
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
     renderModelMenu();
+    if (BN) BN.modelChanged();
     /* The lines on a switch of model drawn before the list came, as a reloaded page draws its log before it, are named
        by its rows as the ones drawn after it are. */
     if (AGENT !== 'Codex') for (const x of nodes.values()) if (x.line === 'switch' && x.item) fillOther(x, x.item);

@@ -244,6 +244,7 @@ function withModelChoice(inner, deps) {
     'removeMarketplace',
     'removePermissionRule',
     'removeWakeup',
+    'requestAdminLimitIncrease',
     'respondDialog',
     'restartProgram',
     'resumable',

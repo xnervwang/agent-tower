@@ -12,8 +12,9 @@
  *                      while the command runs and, once it failed, the error until the model next streams. While it
  *                      runs, the time the program has to answer initialize does not count (createStartClock()).
  *   rate_limit_event   the plan's usage windows changed: the window the program warns of (rateLimitOf()), which the
- *                      panel words over the message box as one nears or reaches its limit, and the windows
- *                      themselves (`unifiedWindows`, not in the Agent SDK's types), which the panel's usage view follows.
+ *                      panel words over the message box as one nears or reaches its limit, with the offers it makes
+ *                      then (more usage credits, asking the admin, adminAskRequest()), and the windows themselves
+ *                      (`unifiedWindows`, not in the Agent SDK's types), which the panel's usage view follows.
  *   system notification   a notice of the program's notification queue, of which the panel acts on three keys
  *                      (noticeOf()): a model pick the program undid, fast mode refused for want of usage credits, and a
  *                      change of the hybrid connection; it leaves the others alone.
@@ -118,9 +119,37 @@ function windowsOf(w) {
   return Object.keys(out).length ? out : null;
 }
 
+/* The program's words with their bidirectional controls written out as escapes, as Claude Code's panel shows them, so
+   that none can reorder what the banner says around it. */
+const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+const plainWords = (v, max) => str(v, max).replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+
+/* The usage credit offer of a window that reached its limit (usageCreditOffer): { kind, label }, `label` what the
+   banner shows before Get more usage; null for none. */
+function creditOfferOf(o) {
+  if (!obj(o)) return null;
+  const label = plainWords(o.label, 200).trim();
+  const kind = typeof o.kind === 'string' ? o.kind.slice(0, 60) : '';
+  return label || kind ? { kind, label } : null;
+}
+
+/* The offer to ask the organization's admin for more usage of a window that reached its limit (adminRequestOffer):
+   { state, label, doneLabel, confirm, confirmPrompt, lastFileFailed, revision }, as the program gives them, `state`
+   'can_ask', 'sending', 'sent' or 'pending'; null for none. */
+function adminOfferOf(o) {
+  if (!obj(o)) return null;
+  const out = { state: typeof o.state === 'string' ? o.state.slice(0, 40) : '' };
+  for (const k of ['label', 'doneLabel', 'confirmPrompt']) if (typeof o[k] === 'string') out[k] = plainWords(o[k], 300);
+  for (const k of ['confirm', 'lastFileFailed']) if (typeof o[k] === 'boolean') out[k] = o[k];
+  if (finite(o.revision)) out.revision = o.revision;
+  else if (typeof o.revision === 'string') out.revision = o.revision.slice(0, 80);
+  return out;
+}
+
 /*
  * What a rate_limit_event says, { info, windows }, or null for any other message: `info` the fields of its
- * rate_limit_info the panel's banner reads (status, rateLimitType, resetsAt and utilization, the overage fields), and
+ * rate_limit_info the panel's banner reads (status, rateLimitType, resetsAt and utilization, the overage and grace
+ * fields, and for a window that reached its limit the usage credit offer and the offer to ask the admin), and
  * `windows` windowsOf() its unifiedWindows.
  */
 function rateLimitOf(msg) {
@@ -133,8 +162,27 @@ function rateLimitOf(msg) {
   if (LIMIT_STATUSES.includes(r.overageStatus)) info.overageStatus = r.overageStatus;
   for (const k of ['overageEnabled', 'isUsingOverage', 'overageInUse', 'rateLimitGraceActive', 'dailyCapPaused']) if (typeof r[k] === 'boolean') info[k] = r[k];
   for (const k of ['overageDisabledReason', 'errorCode']) if (typeof r[k] === 'string' && r[k]) info[k] = r[k].slice(0, 80);
+  if (r.status === 'rejected') {
+    const credit = creditOfferOf(r.usageCreditOffer);
+    if (credit) info.usageCreditOffer = credit;
+    const admin = adminOfferOf(r.adminRequestOffer);
+    if (admin) info.adminRequestOffer = admin;
+  }
   return { info, windows: windowsOf(r.unifiedWindows) };
 }
+
+/* What asks the organization's admin for more usage, as Claude Code's panel asks it: a notification of method
+   admin_limit_request from the editor's MCP server (ide-tools.js), which reaches the program as the Agent SDK sends a
+   server's own message, a control request mcp_message that it does not wait on. The program's next rate_limit_event
+   says how the request stands. */
+const ADMIN_ASK = Object.freeze({ server: require('./ide-tools').SERVER, method: 'admin_limit_request' });
+const adminAskRequest = (id) => ({ type: 'control_request', request_id: String(id),
+  request: { subtype: 'mcp_message', server_name: ADMIN_ASK.server, message: { jsonrpc: '2.0', method: ADMIN_ASK.method, params: {} } } });
+
+/* What Claude Code's panel says in a warning notification, once for a session, when usage credits start paying for
+   Fable: the program says credits are in use while the session runs on a Fable model. */
+const FABLE_CREDITS = 'Now using usage credits for Fable';
+const onFable = (model) => /fable/i.test(String(model || ''));
 
 /*
  * get_usage's `rate_limits` ({ five_hour: { utilization, resets_at }, ... }, utilization in percent, resets_at an ISO
@@ -259,4 +307,4 @@ function refusalWords(r, models = []) {
 }
 
 module.exports = { NO_AUTH, SIGN_IN_FAILED, TROUBLESHOOTING, authStatusOf, sameAuth, createStartClock, rateLimitOf, windowsOf, withWindows, WINDOWS, LIMIT_TYPES,
-  NOTICE_KEYS, noticeOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
+  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
