@@ -24,15 +24,15 @@ Reload the window to let the background process hand its conversations over to t
 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
-Agent Tower postpones the move while a Codex conversation is busy. The conversation stays busy while it waits for your answer or answers a message you queued behind its turn. It's also busy while one of its subagents is still working. Agent Tower also waits while an OpenCode conversation has a message queued behind its turn and OpenCode hasn't started on that message yet.
+Agent Tower postpones the move while an OpenCode conversation has a message queued behind its turn and OpenCode hasn't started on that message yet.
 
-To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a Codex turn or a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code and OpenCode turns keep running.
+To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex and OpenCode turns keep running.
 
 ## If the background process stops
 
-The next window that needs the background process starts a new one. Any Claude Code or Codex turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
+The next window that needs the background process starts a new one. Any Claude Code turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
 
-In an OpenCode tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. A message you queued behind the turn is lost, so send it again.
+In an OpenCode or Codex tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. A message you queued behind an OpenCode turn is lost, so send it again.
 
 ## Settings
 

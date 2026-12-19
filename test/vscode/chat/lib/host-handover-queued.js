@@ -13,11 +13,11 @@
  * In its host a Codex conversation runs a turn held until the step releases it, and a second message, sent while it
  * runs, waits in Codex's queue. The package under test is then installed over that build with --force, in the same
  * extensions and user data folders, and the window is only reloaded: the package under test is the newer build, and
- * the older host waits for the Codex turn, which it cannot leave to the next host. The step releases the turn. Codex
- * starts the queued message as a turn of its own a moment after the turn before it has completed; that completion is
- * the first moment the host could hand over. The queued turn is held too, and the step releases it a few seconds
- * later. The queued message has to be answered once, on its page and in Codex's record (the stand-in's saved state),
- * and the host has to run the newer build.
+ * the older host hands over to it with the Codex turn still running, leaving its app-server to the next host. The step
+ * releases the turn under the newer host. Codex starts the queued message as a turn of its own a moment after the turn
+ * before it has completed; that turn too is held, and the step releases it a few seconds later. The queued message has
+ * to be answered once, on its page and in Codex's record (the stand-in's saved state), by the app-server that ran from
+ * the start.
  *
  * The step takes the picture hq1-after-handover of the Codex page once the host runs the newer build.
  *
@@ -26,7 +26,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, processesWith } = require('./agent-host');
 const { hostLines, handover } = require('./host-handover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -38,7 +38,7 @@ const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
 const FIRST = 'hold';
 const QUEUED = 'hold the queued words';
 const REPLY = `Done: ${QUEUED}`;
-/* How long the host may take to hand over once nothing holds it. */
+/* How long the host may take to hand over once asked. */
 const HANDOVER_MS = 120000;
 /* How long the queued message's turn runs before the step releases it. */
 const QUEUED_RUNS_MS = 5000;
@@ -75,8 +75,11 @@ async function run(t) {
   const release = path.join(t.root, `${name}-release`);
   let released = 0;
   const releaseNow = () => { released += 1; fs.writeFileSync(release, String(released)); };
+  /* On the stand-in's command line, so that this step finds its own app-server among the machine's processes. */
+  const runMark = `--hq-run=${process.pid}-${Date.now()}`;
+  const appServers = () => processesWith(runMark).filter((p) => p.args.includes('fake-codex-app-server.js')).map((p) => p.pid).sort((a, b) => a - b);
   const w = await t.second({ 'agentTower.chat.runInBackground': true,
-    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX],
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX, runMark],
       env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: RELEASE_FILE, FAKE_CONV_STATE: state, FAKE_CODEX_RELEASE: release } }] }, name, { ownBuild: true });
   const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
@@ -128,9 +131,11 @@ async function run(t) {
     const first = hostProcesses(base);
     const oldBuild = buildOfProc(first[0]);
     check(first.length === 1 && !!oldBuild, `${label}: exactly one host runs, from the copy of the window's own build`, first);
+    const servers = appServers();
+    check(servers.length === 1, `${label}: one stand-in app-server runs the conversation`, servers);
 
-    // Q2. Install the package under test over it and only reload the window: the host now has a newer build to hand
-    // over to once the turn ends.
+    // Q2. Install the package under test over it and only reload the window: the host now has a newer build, which it
+    // hands over to with the turn running.
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the window's own build, in the same folders`, r1.out);
@@ -140,11 +145,14 @@ async function run(t) {
     /* The reloaded window claims its build once it has connected, a moment after it is up on a slower machine. */
     const claim = await until(() => { const c = readClaim(d); return c && c.build && c.build !== oldBuild ? c : null; }, 30000) || readClaim(d);
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
-    await sleep(3000);
-    const still = hostProcesses(base);
-    check(still.length === 1 && buildOfProc(still[0]) === oldBuild, `${label}: while the Codex turn runs, the older host keeps running`, still);
+    const newBuild = (claim && claim.build) || '';
+    const moved = await until(() => { const now = hostProcesses(base); return now.length === 1 && newBuild && buildOfProc(now[0]) === newBuild ? now : null; }, HANDOVER_MS);
+    mark(`the host runs the newer build ${!!moved}`);
+    check(!!moved, `${label}: with the Codex turn running, the host hands over to the newer build`, { newBuild, hosts: hostProcesses(base) });
+    const runningThere = !!(await until(async () => { const f = await t.frameWith(w.page, '#input', 2000, cx); return f ? f.evaluate(() => document.body.dataset.status === 'working' || null).catch(() => null) : null; }, 30000));
+    check(runningThere && JSON.stringify(appServers()) === JSON.stringify(servers), `${label}: the turn still runs there, in the same app-server`, { runningThere, before: servers, now: appServers() });
 
-    // Q3. The turn released: Codex starts the queued message at once, which the host has to wait for.
+    // Q3. The turn released under the newer host: Codex starts the queued message at once, which is held too.
     mark('releasing the first turn');
     releaseNow();
     await sleep(QUEUED_RUNS_MS);
@@ -152,10 +160,6 @@ async function run(t) {
     mark(`${QUEUED_RUNS_MS / 1000} s on, the host runs build ${buildOfProc(during[0]) || 'none'}`);
     mark('releasing the queued message\'s turn');
     releaseNow();
-    const newBuild = (readClaim(d) || {}).build || '';
-    const moved = await until(() => { const now = hostProcesses(base); return now.length === 1 && newBuild && buildOfProc(now[0]) === newBuild ? now : null; }, HANDOVER_MS);
-    mark(`the host runs the newer build ${!!moved}`);
-    check(!!moved, `${label}: the host then runs the newer build`, { newBuild, hosts: hostProcesses(base) });
 
     // Q4. The queued message answered once, on its page and in Codex's record.
     await front(cx, 30000);
@@ -166,6 +170,7 @@ async function run(t) {
     mark(`its page has the reply ${replies || 0} time(s) and the message's words ${words} time(s); Codex's record has ${kept.turns} turn(s) of it, ${kept.replied} with a reply`);
     check(replies === 1 && words === 2, `${label}: the queued message gets exactly one reply on its page`, { replies, words });
     check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record holds one turn for the queued message, with its reply`, kept);
+    check(JSON.stringify(appServers()) === JSON.stringify(servers), `${label}: the app-server that ran from the start answered it`, { before: servers, now: appServers() });
     await front(cx);
     await w.page.mouse.move(2, 450);
     await t.shot('hq1-after-handover', { on: w.page, part: EDITOR, features: ['host handover queued'],
@@ -189,6 +194,9 @@ async function run(t) {
     try { fs.cpSync(path.join(user, 'logs'), path.join(t.out, `${name}-window-logs`), { recursive: true }); } catch (_) { /* none */ }
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+    /* Again, with how the last host ended. */
+    try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
+    for (const pid of appServers()) { try { process.kill(pid, 'SIGTERM'); } catch (_) { /* gone */ } }
     for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
   }
   return out;

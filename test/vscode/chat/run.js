@@ -3952,6 +3952,10 @@ async function main() {
     /* A message queued behind a Codex turn that ends just as the host may hand over to a newer build gets one answer,
        from the host of either build (lib/host-handover-queued.js). */
     if (!real && step('host-handover-queued')) await require('./lib/host-handover-queued').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
+    /* Codex conversations with a turn running, an approval and a question waiting, a message queued and one idle, as
+       the host restarts, hands over to a newer build and is killed: the app-server goes on under the next host each
+       time, and the work ends there, each reply once (lib/host-handover-codex.js). */
+    if (!real && step('host-handover-codex')) await require('./lib/host-handover-codex').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
     /* The window's side of sending on a Codex page and an OpenCode page in the conversation host: a message queued
        behind a turn is kept when its tab closes and when the window reloads, and is answered once; a save that hangs,
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */

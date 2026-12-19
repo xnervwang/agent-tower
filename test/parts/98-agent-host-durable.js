@@ -15,6 +15,9 @@
  * permission request and the next takes the program on, the request still open; one is killed in the middle of a reply
  * and the next tells the reply whole; a restart leaves the turn running; the program is the same throughout. Then new
  * settings start the program again under the host that took it on, and its reply reaches the window and the history.
+ * Then the same for Codex, its engine on the stand-in app-server of test/fake-codex-app-server.js: a host killed while
+ * a turn waits on an approval, one killed in the middle of a reply, and the restart command, the app-server the same
+ * throughout and its approval answered once.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -587,5 +590,125 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     await until(() => started.every((pid) => !alive(pid)) && !agents().filter((x) => !before.includes(x)).length);
     eq([started.filter(alive), agents().filter((x) => !before.includes(x))], [[], []], 'after Stop no host and no stand-in OpenCode is left');
     try { ok(`host log: ${fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').split('\n').filter((l) => /took on|stopped|handing|restart|found the runner|leave|suspend|could not/.test(l)).map((l) => l.replace(/^\S+ /, '')).join(' | ').slice(0, 2500)}`); } catch (_) { /* no log */ }
+  }
+
+  /* ── Real hosts on a stand-in Codex app-server: killed, restarted, and the app-server taken on each time ── */
+  if (process.platform === 'win32') note('the real hosts with Codex run on Linux and macOS here');
+  else {
+    const rb = tmp('real-codex');
+    const rd = dirs(path.join(rb, 'agent-tower'));
+    const chatHome = path.join(rb, 'chat');
+    fs.mkdirSync(chatHome, { recursive: true });
+    const agentLog = path.join(rb, 'codex.log');
+    const convState = path.join(rb, 'conv-state.json');
+    fs.writeFileSync(convState, '{}');
+    fs.writeFileSync(agentLog, '');
+    /* As for OpenCode above: a module of this run on each stand-in's command line, which agents() looks for. */
+    const mark = path.join(rb, 'this-run.js');
+    fs.writeFileSync(mark, '');
+    const fakeCodex = path.join(root, 'test', 'fake-codex-app-server.js');
+    const extras = [path.join(root, 'test', 'fake-codex', 'adopt.js'), path.join(root, 'test', 'fake-codex', 'conv.js')].join(path.delimiter);
+    const channels = () => [{ name: 'Test', program: process.execPath, args: ['--require', mark, fakeCodex],
+      env: { FAKE_CODEX_EXTRA: extras, FAKE_CONV_STATE: convState, FAKE_CODEX_LOG: agentLog } }];
+    const started = [];
+    const spawnHost = () => {
+      const c = cp.spawn(process.execPath, [path.join(root, 'src', 'agent-host', 'main.js'), '--home', rd.base], { detached: true, stdio: 'ignore', env: process.env, cwd: rb });
+      c.unref();
+      started.push(c.pid);
+      return c.pid;
+    };
+    const alive = (pid) => !gone(pid);
+    const holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
+    const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
+      .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-codex-app-server.js') && m[2].includes(mark)).map((m) => Number(m[1]));
+    const logged = () => fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const resets = [];
+    const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000,
+      engines: { codex: { channels, storageDir: chatHome } } });
+    let seen = [];
+    w.onDidReset((e) => resets.push({ ...e, at: seen.length }));
+    const nowOf = (r) => [...r.events, ...seen.slice(r.at)];
+    const textOf = (evs) => evs.slice(evs.map((e) => e.type).lastIndexOf('turnStart')).filter((e) => e.type === 'text').map((e) => e.delta).join('');
+    /* The last turn of `evs` in short, for a check that fails: each event's type and its text, turn or reason. */
+    const shape = (evs) => evs.slice(Math.max(0, evs.map((e) => e.type).lastIndexOf('turnStart') - 2)).map((e) => `${e.type}:${e.delta || e.turnId || e.reason || ''}`).join(' ');
+    /* Whether the last turn of `evs` has ended. */
+    const lastEnded = (evs) => evs.slice(evs.map((e) => e.type).lastIndexOf('turnStart')).some((e) => e.type === 'turnEnd');
+    try {
+      const c = await w.createSession(chatHome, {});
+      await c.history();
+      c.on((ev) => seen.push(ev));
+      /* A turn waits on an approval; its host is killed. */
+      const asked = c.send('ask approval');
+      const perm = await until(() => seen.find((e) => e.type === 'permission'));
+      if (perm) ok(`the Codex turn waits on approval ${perm.requestId}`); else bad('no approval request came from Codex');
+      const program = await until(() => { const x = agents(); return x.length ? x : null; });
+      eq((program || []).length, 1, 'one stand-in Codex app-server runs, in a runner');
+      const h1 = await until(holder);
+      process.kill(h1, 'SIGKILL');
+      await until(() => !alive(h1));
+      const redrawn = await until(() => resets.find((r) => r.id === c.id));
+      eq(!!redrawn && started.length >= 2, true, 'a second host starts and the window reads the Codex conversation again');
+      const again = redrawn ? await until(() => nowOf(redrawn).find((e) => e.type === 'permission')) : null;
+      if (again) await until(() => c.status === 'waiting');
+      eq([again && again.requestId, redrawn && !nowOf(redrawn).some((e) => e.type === 'permissionSettled'), c.status], [perm && perm.requestId, true, 'waiting'],
+        'the approval is open again with its id: the turn was told again from its start');
+      eq(c.respondPermission(perm.requestId, 'allowOnce'), true, 'and the window answers it there');
+      await asked;
+      await until(() => seen.some((e) => e.type === 'turnEnd'));
+      eq(textOf(redrawn ? nowOf(redrawn) : seen), 'approved: accept', 'Codex gets the answer and the turn ends approved');
+      eq(logged().filter((l) => l.answer === Number(perm.requestId)).length, 1, 'Codex was answered once');
+      eq(agents(), program, 'the same app-server ran on, taken on by the second host, with no initialize sent again');
+      eq(logged().filter((l) => l.method === 'initialize').length, 1, 'it was sent initialize once, by the first host');
+
+      /* A reply under way; its host is killed in the middle. */
+      resets.length = 0;
+      seen = [];
+      const streaming = c.send('stream 30 60');
+      await until(() => seen.filter((e) => e.type === 'text').length >= 5);
+      const h2 = await until(() => { const x = holder(); return x && x !== h1 ? x : 0; });
+      process.kill(h2, 'SIGKILL');
+      await until(() => !alive(h2));
+      const redrawn2 = await until(() => resets.find((r) => r.id === c.id));
+      eq(!!redrawn2, true, 'a third host starts and the window reads the Codex conversation again');
+      await streaming;
+      const latest2 = () => { const r = resets.filter((x) => x.id === c.id).pop(); return r ? nowOf(r) : seen; };
+      await until(() => lastEnded(latest2()));
+      await wait(300);
+      const told2 = redrawn2 ? textOf(latest2()) : '';
+      if (told2 === Array.from({ length: 30 }, (_, i) => `${i},`).join('')) ok('the reply comes whole after the kill, each part once, with what Codex said while no host read it');
+      else bad(`the reply after the kill is ${JSON.stringify(told2)}, after ${resets.filter((r) => r.id === c.id).length} reading(s) again: ${shape(latest2())}`);
+      eq(agents(), program, 'still the same app-server');
+
+      /* The restart command while a reply runs: the turn goes on. */
+      resets.length = 0;
+      seen = [];
+      const third = c.send('stream 20 60');
+      await until(() => seen.filter((e) => e.type === 'text').length >= 3);
+      const asks = [];
+      const h3 = await until(() => { const x = holder(); return x && x !== h2 ? x : 0; });
+      const restarted = await background.restartBackground({ confirm: async (m) => { asks.push(m); return true; }, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
+      eq([restarted, asks.length], [true, 0], 'restarting while Codex replies asks nothing: the app-server stays');
+      await until(() => !alive(h3));
+      await third;
+      const redrawn3 = await until(() => resets.find((r) => r.id === c.id));
+      /* The window may read the conversation again more than once as the next host takes it on: the last reading and
+         what came after it are the conversation as it stands. */
+      const latest = () => { const r = resets.filter((x) => x.id === c.id).pop(); return r ? nowOf(r) : seen; };
+      await until(() => lastEnded(latest()));
+      await wait(300);
+      const told3 = textOf(latest());
+      const whole3 = Array.from({ length: 20 }, (_, i) => `${i},`).join('');
+      eq([!alive(h3), !!redrawn3, agents()], [true, true, program], 'the host restarts, and the same app-server runs on');
+      if (told3 === whole3) ok('the reply comes whole after the restart, each part once');
+      else bad(`the reply after the restart is ${JSON.stringify(told3)}, after ${resets.filter((r) => r.id === c.id).length} reading(s) again: ${shape(latest())}`);
+    } catch (e) {
+      ok(`(the real hosts check with Codex stopped: ${(e && e.stack) || e})`);
+      eq(true, false, 'the real hosts check with Codex ran to its end');
+    }
+    await remote.askHost('stop', { d: rd }).catch(() => null);
+    await w.dispose();
+    await until(() => started.every((pid) => !alive(pid)) && !agents().length);
+    eq([started.filter(alive), agents()], [[], []], 'after Stop no host and no stand-in Codex app-server is left');
+    try { ok(`host log: ${fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').split('\n').filter((l) => /took on|stopped|handing|restart|found the runner|left running|could not|read up to/.test(l)).map((l) => l.replace(/^\S+ /, '')).join(' | ').slice(0, 2500)}`); } catch (_) { /* no log */ }
   }
 };

@@ -28,13 +28,19 @@
  *                             stop waits for
  *   channelsChanged(names)    the window's channels changed, and channels `names` start Codex otherwise now or are gone:
  *                             their app-servers take no new turn (index.js channelsChanged)
+ *   adoptedHost({ hostPid, pid, threads })   the engine took on app-server `pid` an earlier conversation host left
+ *                             running (index.js adopt()), with the conversations `threads`; `hostPid` is that host's.
+ *                             Each of those conversations is made as one opened here is, conversation(conv) and all
+ *   suspend()                 when the conversation host hands over and the engine leaves its app-servers running for
+ *                             the next one (index.js suspend()); dispose() for a part that has none
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
- * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id), choiceOf(s, id), forkParams(s, id),
- * noteFork(id, model) }: open is the Map of this window's open conversations by id, features the list of the others'
- * objects, openConfig the `config` a request that opens a conversation of `model` gets, modelOf the model a thread last
- * ran with, choiceOf its { model, effort } now, forkParams what a thread/fork of it carries besides where it forks, and
- * noteFork records a fork the engine made.
+ * ownServers(), serverPids(), pick(channel), features, openConfig(s, model), modelOf(s, id), choiceOf(s, id),
+ * forkParams(s, id), noteFork(id, model) }: open is the Map of this window's open conversations by id, serverPids the
+ * pids of every app-server running, those that take no new turn too, features the list of the others' objects,
+ * openConfig the `config` a request that opens a conversation of `model` gets, modelOf the model a thread last ran with,
+ * choiceOf its { model, effort } now, forkParams what a thread/fork of it carries besides where it forks, and noteFork
+ * records a fork the engine made.
  */
 module.exports = [
   require('./temporary'),
