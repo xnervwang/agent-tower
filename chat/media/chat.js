@@ -11459,8 +11459,17 @@
     if (MP) MP.paint();
     if (AGENT !== 'Codex') navBtn.title = outlineOpen ? 'Hide the list of your messages' : 'Show a list of your messages';
     outlineEl.hidden = !(outlineOpen && rows.length);
-    /* While the list is open, the buttons on your messages move to their left end, out from under it. */
-    document.body.classList.toggle('outline-open', !outlineEl.hidden);
+    /* While the list is open, the buttons on your messages move to their left end, out from under it, and a narrow
+       Claude Code or OpenCode page's log keeps the rail's room (claude-row-look.css), so that its lines wrap again as
+       the list opens or closes: the row being read stays as far under the log's top as it was, unless the log follows
+       its end. */
+    const listShown = !outlineEl.hidden;
+    if (document.body.classList.contains('outline-open') !== listShown) {
+      const reading = AGENT !== 'Codex' && !stick ? readingAt() : null;
+      document.body.classList.toggle('outline-open', listShown);
+      const entry = reading && nodes.get(reading.id);
+      if (entry) placeRow(entry, reading.offset);
+    }
     /* The list is filled only while it is open. */
     if (outlineOpen) fillOutline(rows);
     paintSubFilter(entries);

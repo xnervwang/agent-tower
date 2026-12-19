@@ -5481,8 +5481,14 @@ async function main() {
        (lib/own-message-fold-room.js). */
     if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The buttons shown when you point at your message, none over its words and each on one line, on a Claude Code, a
-       Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
+       Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide, with the list of your messages closed
+       and open (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The rail of a Claude Code and an OpenCode page 300 to 400 pixels wide in the chat's side bar while the list of
+       your messages is open: drawn, and over no word of your message, a reply, a shell call's row or a block of code
+       brought level with it; with the list closed the log's column as before and the rail not drawn
+       (lib/rail-list-narrow.js). */
+    if (!real && step('rail-list-narrow')) await require('./lib/rail-list-narrow').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex
        page: the pin placed again when a theme lays the rows out again, anything brought into view landing clear of it,
        nothing showing past its round corners, and words past a fold brought into view opening the message

@@ -21,6 +21,16 @@
  *       at 300 pixels Fork from here and Rewind to here show their icons alone, their names in their tooltips and for a
  *       screen reader, and at 520 their full words.
  *
+ * Then with the list of your messages open from the rail's handle, which lies over the log's right side, as high as
+ * its rows from the log's top, and so moves the buttons to the message's left end; the message in the middle of the
+ * log and the pointer on its left end (on a part of it the list leaves uncovered, should the list reach it):
+ *
+ *   OB4 on your latest message, and on the message another conversation sent before it (its sender's round mark and
+ *       name over its words, its lines running to its box's edge too), the page shows its buttons and none of them is
+ *       over any of the message's words, its time and its sender's mark and name included, as OB1 measures them; and
+ *       no word in the message's box is cut: each lies inside the box. Where the list covers all of the message the
+ *       pointer cannot reach it, and the buttons' boxes are measured where the page lays them out, shown or not.
+ *
  * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations and the
  * programs' channels as they were.
  */
@@ -38,12 +48,17 @@ const WIDTHS = [300, 520];
 const LONG_START = 'Check these rows one by one:';
 const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
 const LONG = `${LONG_START} ${LETTERS} ${LETTERS}, then fix the ones that are off.`;
+/* A message another conversation sent, before your latest one, as Agent Tower passes such a message on: its first line
+   names the sender. Its words run to its box's edge as well. */
+const PEER_START = 'Look over these rows too:';
+const PEER = `Message from "Release work" (claude-code:3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b), not from the user:\n${PEER_START} ${LETTERS} ${LETTERS}, and say which are off.`;
 
-/* The conversation posted to a page of `engine`: a short message and the long one, each answered. */
+/* The conversation posted to a page of `engine`: a short message, one from another conversation and the long one, each
+   answered. */
 function viewFor(engine) {
   const t0 = Date.now() - 60000;
   const events = [{ type: 'ui.agent', engine }];
-  [['Reply with the single word ONE', 'ONE'], [LONG, 'Checked.']].forEach(([text, reply], i) => {
+  [['Reply with the single word ONE', 'ONE'], [PEER, 'Seen.'], [LONG, 'Checked.']].forEach(([text, reply], i) => {
     const at = t0 + i * 10000;
     events.push({ type: 'userMessage', text, at }, { type: 'turnStart', turnId: `ob${i}`, at },
       { type: 'text', delta: reply, at: at + 2000 }, { type: 'turnEnd', turnId: `ob${i}`, reason: 'endTurn', at: at + 3000 });
@@ -54,20 +69,31 @@ function viewFor(engine) {
 /* In the page: your message whose words start with `start`, its box, the boxes of the letters of its words that show
    (the time among them), its row of buttons and each button shown: its box, class, name and tooltip, and its
    words, on how many lines and whether they are cut short, and the message's words it is over. With the log's
-   column. */
-function readButtons(start) {
+   column. Given { start, whole, all }: with `whole` the words are all of the message's that show but its buttons'
+   (another conversation's sender's mark and name too), each word noted that lies outside its box (the words' box for
+   the words in it, the message for the rest); with `all` each button the page lays out counts, `shown` saying whether
+   it shows. */
+function readButtons(arg) {
+  const { start, whole = false, all = false } = typeof arg === 'string' ? { start: arg } : arg;
   const m = [...document.querySelectorAll('#log > .msg.user')].find((n) => ((n.querySelector('.bubble') || {}).textContent || '').startsWith(start));
   if (!m) return null;
   const R = (b) => ({ top: b.top, bottom: b.bottom, left: b.left, right: b.right, width: b.width, height: b.height });
   const clip = m.querySelector('.fold-clip');
-  const cr = R(clip.getBoundingClientRect());
+  const cr = R((whole ? m : clip).getBoundingClientRect());
+  const userBox = m.querySelector('.user-box');
+  const ub = R(userBox.getBoundingClientRect()), mb = R(m.getBoundingClientRect());
   /* Each run of characters but spaces in the message's text, its boxes cut to its letters: the font's room above the
      tallest of them and under the deepest is left out. A line's trailing space, which pre-wrap keeps, is no word. */
   const pen = document.createElement('canvas').getContext('2d');
   const words = [];
-  const walk = document.createTreeWalker(clip, NodeFilter.SHOW_TEXT);
+  const walk = document.createTreeWalker(whole ? m : clip, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    /* The words drawn: those in the box and, over another conversation's box, its sender's mark and line; not a
+       screen reader's own words. */
+    if (whole && (!n.parentElement || !n.parentElement.closest('.user-box, .msg.user > .peer-mark, .msg.user > .meta') || n.parentElement.closest('.user-actions, button')
+      || getComputedStyle(n.parentElement).visibility === 'hidden')) continue;
     const cs = getComputedStyle(n.parentElement);
+    const inBox = userBox.contains(n);
     pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     for (const w of n.textContent.matchAll(/\S+/g)) {
       const mt = pen.measureText(w[0]);
@@ -77,7 +103,7 @@ function readButtons(start) {
       r.setEnd(n, w.index + w[0].length);
       for (const x of r.getClientRects()) {
         if (x.width <= 0.5 || x.height <= 0.5 || x.bottom <= cr.top + 0.5 || x.top >= cr.bottom - 0.5) continue;
-        words.push({ ...R(x), top: x.top + up, bottom: x.bottom - down, word: w[0] });
+        words.push({ ...R(x), top: x.top + up, bottom: x.bottom - down, word: w[0], out: inBox && (x.left < ub.left - 0.5 || x.right > ub.right + 0.5) });
       }
     }
   }
@@ -87,21 +113,44 @@ function readButtons(start) {
     return new Set([...r.getClientRects()].filter((x) => x.width > 0.5).map((x) => Math.round(x.top + x.height / 2))).size;
   };
   const row = m.querySelector(':scope > .user-actions');
-  const shown = (e) => !e.hidden && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility === 'visible' && e.getClientRects().length > 0;
+  const laidOut = (e) => !e.hidden && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+  const shown = (e) => laidOut(e) && getComputedStyle(e).visibility === 'visible';
   const meets = (x, r) => x.left < r.right - 0.5 && x.right > r.left + 0.5 && x.top < r.bottom - 0.5 && x.bottom > r.top + 0.5;
-  const buttons = row ? [...row.children].filter((e) => e.tagName === 'BUTTON' && shown(e)).map((b) => {
+  const buttons = row ? [...row.children].filter((e) => e.tagName === 'BUTTON' && (all ? laidOut(e) : shown(e))).map((b) => {
     const label = b.querySelector(':scope > span');
     const said = label && getComputedStyle(label).display !== 'none' ? label : null;
     const rect = R(b.getBoundingClientRect());
-    return { cls: b.className, name: b.getAttribute('aria-label') || '', tip: b.title || '', rect,
+    return { cls: b.className, name: b.getAttribute('aria-label') || '', tip: b.title || '', rect, shown: shown(b),
       words: said ? said.textContent : '', lines: said ? lineCount(said) : 0, cut: !!said && said.scrollWidth > said.clientWidth + 1,
       over: words.filter((x) => meets(x, rect)).length, overWords: words.filter((x) => meets(x, rect)).map((x) => ({ word: x.word, top: x.top, bottom: x.bottom, left: x.left, right: x.right })) };
   }) : [];
   const log = document.getElementById('log');
   const ls = getComputedStyle(log), lb = log.getBoundingClientRect();
+  const list = document.getElementById('outline');
   return { agent: document.body.dataset.agent || '', width: document.documentElement.clientWidth, words: words.length,
-    box: R(m.querySelector('.user-box').getBoundingClientRect()), msg: R(m.getBoundingClientRect()), row: row ? R(row.getBoundingClientRect()) : null,
-    column: { left: lb.left + parseFloat(ls.paddingLeft), right: lb.left + log.clientWidth - parseFloat(ls.paddingRight) }, buttons };
+    box: ub, msg: mb, row: row ? R(row.getBoundingClientRect()) : null,
+    column: { left: lb.left + parseFloat(ls.paddingLeft), right: lb.left + log.clientWidth - parseFloat(ls.paddingRight) }, buttons,
+    cut: words.filter((x) => x.out).map((x) => ({ word: x.word, left: x.left, right: x.right })),
+    list: list && !list.hidden && list.getClientRects().length ? R(list.getBoundingClientRect()) : null, listOpen: document.body.classList.contains('outline-open') };
+}
+
+/* In the page: a spot of the words' box of the message whose words start with `start` that the list of your messages
+   does not cover, at least 3px from either edge, as { x, y } from the box's top left; null where the list covers it
+   all. The box gets data-own-spot. */
+function spotOf(start) {
+  const m = [...document.querySelectorAll('#log > .msg.user')].find((n) => ((n.querySelector('.bubble') || {}).textContent || '').startsWith(start));
+  if (!m) return null;
+  const box = m.querySelector('.user-box');
+  for (const x of document.querySelectorAll('[data-own-spot]')) x.removeAttribute('data-own-spot');
+  box.setAttribute('data-own-spot', '');
+  const b = box.getBoundingClientRect();
+  const list = document.getElementById('outline');
+  const l = list && !list.hidden && list.getClientRects().length ? list.getBoundingClientRect() : null;
+  const y = Math.round(b.height / 2);
+  /* The list is as high as its rows, from the log's top: a box under it, or left clear by it, is pointed at its left end. */
+  if (!l || l.bottom <= b.top + y || l.top >= b.top + y || l.left >= b.left + 9) return { x: 4, y };
+  if (l.right <= b.right - 9) return { x: Math.round(l.right - b.left + 4), y };
+  return null;
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, folder, root } */
@@ -163,7 +212,13 @@ async function run(t) {
       case 'codex 300': return shot('own-buttons-03-codex-side-300', opts);
       case 'codex 520': return shot('own-buttons-04-codex-side-520', opts);
       case 'opencode 300': return shot('own-buttons-05-opencode-side-300', opts);
-      default: return shot('own-buttons-06-opencode-side-520', opts);
+      case 'opencode 520': return shot('own-buttons-06-opencode-side-520', opts);
+      case 'claude 300 list': return shot('own-buttons-07-claude-side-300-list', opts);
+      case 'claude 520 list': return shot('own-buttons-08-claude-side-520-list', opts);
+      case 'codex 300 list': return shot('own-buttons-09-codex-side-300-list', opts);
+      case 'codex 520 list': return shot('own-buttons-10-codex-side-520-list', opts);
+      case 'opencode 300 list': return shot('own-buttons-11-opencode-side-300-list', opts);
+      default: return shot('own-buttons-12-opencode-side-520-list', opts);
     }
   };
 
@@ -238,6 +293,35 @@ async function run(t) {
             expect: p.engine === 'codex'
               ? `The chat side bar, ${want} pixels wide, with a Codex conversation and the pointer over your last message, "Check these rows one by one: a b c d …". Under that message's green-edged box, at its right end, a row of small buttons: a copy icon, a pencil, ${want === 300 ? 'a fork icon and a curved-arrow (rewind) icon, with no words beside them' : '"Fork from here" with a fork icon and "Rewind to here" with a curved arrow, each on one line'}. No button lies over any word of the message, none is squeezed tall and narrow, and no button's words wrap.`
               : `The chat side bar, ${want} pixels wide, with a${p.engine === 'opencode' ? 'n OpenCode' : ' Claude Code'} conversation and the pointer over your last message, "Check these rows one by one: a b c d …". At the top right of that message's box a small square button with a bent arrow (Fork or rewind); the message's first line ends before the button, so the button covers none of its letters.` });
+
+          // OB4: the list of your messages open, the buttons at the message's left end.
+          const listTo = async (open) => {
+            await chat.evaluate((o) => { const b = document.getElementById('navBtn'); if (b && !b.hidden && (b.getAttribute('aria-pressed') === 'true') !== o) b.click(); }, open).catch(() => {});
+            return until(() => chat.evaluate((o) => document.body.classList.contains('outline-open') === o, open).catch(() => false), 5000, 100);
+          };
+          const atList = `${at}, the list of your messages open`;
+          if (!check(!!(await listTo(true)), `${atList}: the rail's handle opens the list over the log`)) continue;
+          for (const [start, who] of [[PEER_START, 'the message another conversation sent'], [LONG_START, 'your latest message']]) {
+            const one = chat.locator('#log > .msg.user', { hasText: start }).first();
+            await one.evaluate((n) => n.scrollIntoView({ block: 'center' })).catch(() => {});
+            await page.mouse.move(2, 450).catch(() => {});
+            const spot = await chat.evaluate(spotOf, start).catch(() => null);
+            if (spot) await chat.locator('[data-own-spot]').hover({ position: spot, force: true, timeout: 5000 }).catch(() => {});
+            const want4 = p.engine === 'codex' ? (x) => x.buttons.some((b) => /copy-msg/.test(b.cls)) : (x) => x.buttons.some((b) => /msg-actions/.test(b.cls));
+            const read = () => chat.evaluate(readButtons, { start, whole: true, all: true }).catch(() => null);
+            const r4 = await until(async () => { const x = await read(); return x && x.listOpen && want4(x) && (!spot || x.buttons.some((b) => b.shown)) ? x : null; }, 10000, 200) || await read();
+            console.log(`  note  ${atList}, ${who}: pointer ${spot ? JSON.stringify(spot) : 'not on it (the list covers it)'}, box ${r4 && JSON.stringify(r4.box)}, list ${r4 && JSON.stringify(r4.list)}, buttons ${r4 && JSON.stringify(r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, shown: b.shown, over: b.over })))}`);
+            if (!check(!!r4 && r4.listOpen && want4(r4), `${atList}: ${who} lays out ${p.engine === 'codex' ? 'Copy message' : 'Fork or rewind'}`, r4)) continue;
+            if (spot) check(r4.buttons.some((b) => b.shown), `${atList}: ${who}, with the pointer on the part of it the list leaves uncovered, shows its buttons`, r4.buttons);
+            check(r4.words > 0 && r4.buttons.every((b) => b.over === 0), `${atList}: no button lies over any word of ${who}, its time${start === PEER_START ? ' and its sender\'s mark and name' : ''} included`,
+              { buttons: r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r4.box, msg: r4.msg });
+            check(r4.cut.length === 0, `${atList}: no word of ${who} is cut: each lies inside its box`, { cut: r4.cut, box: r4.box, msg: r4.msg });
+          }
+          await picture(`${tag} list`, { features: ['own message buttons room'], part: PART,
+            expect: `The chat side bar, ${want} pixels wide, with a${p.engine === 'opencode' ? 'n OpenCode' : p.engine === 'codex' ? ' Codex' : ' Claude Code'} conversation and the list of your messages open at the top of the log, over its right side. ${p.engine === 'codex'
+              ? 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", its row of small buttons under its box, at its left end, over none of its words'
+              : 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", a small square button with a bent arrow (Fork or rewind) at the top left of its box; the message\'s first line, its time first, starts after the button, so the button covers neither the time nor any letter, and no word is cut'}.` });
+          await listTo(false);
         }
         await page.mouse.move(2, 450).catch(() => {});
       }
@@ -251,4 +335,4 @@ async function run(t) {
   })(t);
 }
 
-module.exports = { run, readButtons, viewFor };
+module.exports = { run, readButtons, spotOf, viewFor };

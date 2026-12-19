@@ -8,8 +8,8 @@
  * (media/claude-row-look.css), as the Claude Code panel's new look lays its column out: centred, its right margin the
  * same as its left with the scrollbar inside it, 1280px at most, so that the rows end where the message box does. While
  * the rail on the page's right edge is on, the right margin is at least the rail's room (--rail-room: 35px beside the
- * scrollbar), but on a page 400px wide or narrower (media/rail-peek.js RAIL_NARROW), where the rail keeps no room and
- * the margin is the panel's; turned off, the right margin is the panel's. The declarations are evaluated for pages of
+ * scrollbar), but on a page 400px wide or narrower (media/rail-peek.js RAIL_NARROW) with the list of your messages
+ * closed, where the rail keeps no room and the margin is the panel's; turned off, the right margin is the panel's. The declarations are evaluated for pages of
  * many widths and compared with where the panel puts the box of an
  * edit's change at those widths; an open request stays as wide as the message box and the pinned message as wide as the
  * column.
@@ -116,11 +116,15 @@ const DOCK = Number((CHAT_CSS.match(/\nbody \{\n\s*--dock: (\d+)px;/) || [])[1])
 const ROW_INDENT = Number((CHAT_CSS.match(/\nbody \.tl \{\n\s*padding: 5px 0 5px (\d+)px;\n\}/) || [])[1]);
 const EDGE = decls(PAGE)['--chat-edge'];
 
+/* The narrow block's rules that a page here takes: those for every Claude Code or OpenCode page and those for one whose
+   list of your messages is closed, as it is on the pages laid out here. */
+const NARROW_PAGE = [PAGE, `${PAGE}:not(.outline-open)`];
+
 /* A page `width` pixels wide with the rail on or off: the log's column, the box of an edit's change in a call's row
    (the row's words and its box start the row's indent into the column and end at its right), the message box, an open
    request (from the column's left edge) and the pinned message. */
 function layout(width, rail) {
-  const narrow = width <= NARROW_W ? Object.assign({}, ...NARROW_RULES.filter((r) => r.selectors.includes(PAGE)).map((r) => r.decls)) : {};
+  const narrow = width <= NARROW_W ? Object.assign({}, ...NARROW_RULES.filter((r) => r.selectors.some((sel) => NARROW_PAGE.includes(sel))).map((r) => r.decls)) : {};
   const page = rail ? { ...decls(PAGE), ...narrow } : { ...decls(PAGE), ...narrow, ...declsIf(OFF) };
   const vars = { '--dock': `${DOCK}px`, '--chat-edge': EDGE, '--sb': `${BAR}px`, '--rail-room': page['--rail-room'] };
   const log = rail ? decls(`${PAGE} #log`) : { ...decls(`${PAGE} #log`), ...declsIf(`${OFF} #log`) };
