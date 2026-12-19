@@ -12094,8 +12094,12 @@
        Claude Code panel, and the working line says Esc stops the turn (paintStopHint). On a Codex page, while a turn
        runs and the box holds words or files, the send button (Queue or Steer) takes the stop button's place, as on
        Codex's own page; Esc still stops the turn then (codex-chrome.js). */
-    stopBtn.hidden = !busy || (typed && (AGENT === 'Claude Code' || AGENT === 'Codex'));
-    sendBtn.hidden = busy && !typed;
+    /* Each written only when it changes: this runs on every key typed, and the row's and the dock's observers
+       (composer-fit.js, dock-yield.js) are told of every write of `hidden`, even of the value it has, each then reading
+       the row or the whole page again. */
+    const stopHidden = !busy || (typed && (AGENT === 'Claude Code' || AGENT === 'Codex'));
+    if (stopBtn.hidden !== stopHidden) stopBtn.hidden = stopHidden;
+    if (sendBtn.hidden !== (busy && !typed)) sendBtn.hidden = busy && !typed;
     paintStopHintNow();
     sendBtn.classList.toggle('empty', !typed);
     /* With nothing to send, a Claude Code or OpenCode page's send button is disabled, as the Claude Code panel's is, so
@@ -14594,10 +14598,11 @@
       && statusEl.classList.contains('working') && !statusEl.hidden && escStopsTurn();
     if (said && !stopSaid) stopSaid = el('span', 'stop-said', 'Esc to stop');
     if (said && stopSaid.parentNode !== statusEl) statusEl.appendChild(stopSaid);
-    if (stopSaid) stopSaid.hidden = !said;
+    /* `hidden` written only when it changes, as in paintSend, which calls this on every key typed. */
+    if (stopSaid && stopSaid.hidden !== !said) stopSaid.hidden = !said;
     const shows = said && !composingInBox && workingParts.word.textContent !== 'Compacting…'
       && document.hasFocus() && document.activeElement === input;
-    if (!shows) { if (stopHint) stopHint.hidden = true; return; }
+    if (!shows) { if (stopHint && !stopHint.hidden) stopHint.hidden = true; return; }
     if (!stopHint) {
       stopHint = el('span', 'stop-hint');
       stopHint.setAttribute('aria-hidden', 'true');
@@ -14606,7 +14611,7 @@
       stopHint.append(words);
     }
     if (stopHint.parentNode !== statusEl) statusEl.appendChild(stopHint);
-    stopHint.hidden = false;
+    if (stopHint.hidden) stopHint.hidden = false;
   }
   if (AGENT === 'Claude Code') {
     paintStopHintNow = paintStopHint;
@@ -16391,7 +16396,9 @@
     clearTimeout(fileTimer);
     /* The / button's menu gives the keyboard back to the box while its field has it (media/claude-command-filter.js). */
     if (was && was.filter) was.filter.closed();
-    menuEl.hidden = true;
+    /* Only when it shows: every key typed with no list open comes here, and a write of `hidden`, even of the value it
+       has, has the dock's observer (dock-yield.js) read the whole page for a request again. */
+    if (!menuEl.hidden) menuEl.hidden = true;
     menuEl.replaceChildren();
     delete menuEl.dataset.kind;
     delete menuEl.dataset.words;
