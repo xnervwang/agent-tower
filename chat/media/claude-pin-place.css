@@ -13,12 +13,12 @@ body:not([data-agent="Codex"]) #pinned {
   --pin-below: 14px;
 }
 /* How far the pin stands in from the log's left edge and from the scrollbar's left edge, as claude-row-look.css places
-   it, in the width of the log's part of the page (#middle is the container, so 100cqw is its width there and in the
+   it, in the width of the log's part of the page (#middle spans the page, so 100vw is its width there and in the
    strip below); and the width of its bar at the left, 1px where agentTower.chat.userMessageEdge is off on a message of
    yours (claude-own-message.css, chat.css). */
 body:not([data-agent="Codex"]) #pinned {
-  --pin-l: max(var(--chat-edge), calc((100cqw - var(--dock)) / 2));
-  --pin-r: calc(max(var(--chat-edge), calc((100cqw - var(--dock)) / 2), var(--rail-room)) - var(--sb, 0px));
+  --pin-l: max(var(--chat-edge), calc((100vw - var(--dock)) / 2));
+  --pin-r: calc(max(var(--chat-edge), calc((100vw - var(--dock)) / 2), var(--rail-room)) - var(--sb, 0px));
   --pin-bl: 3px;
 }
 body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned:not(.supervisor) {
