@@ -104,7 +104,12 @@ function install() {
     for (const what of ['words', 'toggle']) for (const e of document.querySelectorAll(`[data-rf-${what}="${k}"]`)) e.removeAttribute(`data-rf-${what}`);
     const re = new RegExp(src);
     const log = logOf();
+    /* A row out of sight that the page skips (chat.css content-visibility: auto) has no innerText: its rows are drawn
+       while they are read, and given back their own content-visibility after. */
+    const kept = [...log.children].map((r) => [r, r.style.contentVisibility]);
+    for (const [r] of kept) r.style.contentVisibility = 'visible';
     const all = [...log.querySelectorAll('*')].filter((e) => shown(e) && re.test(String(e.innerText || '').trim()));
+    for (const [r, v] of kept) r.style.contentVisibility = v;
     const hit = all.filter((e) => !all.some((f) => f !== e && e.contains(f)))[nth];
     if (!hit) return null;
     hit.setAttribute('data-rf-words', k);
