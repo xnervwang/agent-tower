@@ -358,7 +358,7 @@ When a call leaves a command running in the background, the call's dot is a holl
 
 A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
-If `claude --bg` or `claude -p` stops because Claude Code has not trusted the folder, click **Trust Folder** in the notification. This saves your choice in `.claude.json`, the same file Claude Code uses when you answer its folder trust prompt. Agent Tower sends Claude a message in your conversation saying it can start the command again.
+If `claude --bg` or `claude -p` stops because Claude Code has not trusted the folder, click **Trust Folder** in the notification. This saves your choice in `.claude.json`, the same file Claude Code uses when you answer its folder trust prompt: the one in the Claude Code configuration folder of the conversation's channel (`CLAUDE_CONFIG_DIR`), under the repository root if the folder is in a Git repository. Agent Tower sends Claude a message in your conversation saying it can start the command again.
 
 With `agentTower.chat.detachedCommands` on, the map lists running commands that your conversation has detached. It also lists `claude --bg` sessions and `claude -p` workers started by the conversation if `agentTower.chat.backgroundSessions` is on. Both settings are on by default. The background pill counts the commands, sessions and workers you see in the map.
 
