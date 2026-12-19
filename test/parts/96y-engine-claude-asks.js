@@ -129,7 +129,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   {
     const r = await askTurn('ExitPlanMode', {}, { plan: PLAN }, (c, ev) => c.respondPermission(ev.requestId, 'deny', { message: 'Use two steps.' }), 'plan');
-    eq([r.response.message, r.response.interrupt], [`${C.DECLINED_BECAUSE}Use two steps.`, false], 'a denial with the user\'s own words is still the rejection with a reason');
+    eq([r.response.message, r.response.interrupt], [`${C.DECLINED_BECAUSE} Use two steps.`, false], 'a denial with the user\'s own words is still the rejection with a reason');
   }
 
   /* AskUserQuestion: the options' descriptions, and an answer of the user's own. */

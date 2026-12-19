@@ -76,7 +76,7 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A background subagent's row doesn't show its messages or calls, and when you reopen the conversation, no subagent's row shows its messages or calls.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. Without one, the row shows Claude Code's words for what the command does, such as `List src` or `Run tests`, or only `Bash`. It starts open, with the command and its output. You'll find the file name in a `Read` row. For a tool Claude Code doesn't have, the row shows the tool's name and, if the call has one, a short field such as its description. Once the call ends, the row opens on the other fields and the result. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row, each call named as its own row would be. A background subagent's row doesn't show its messages or calls, and when you reopen the conversation, no subagent's row shows its messages or calls.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -206,6 +206,8 @@ When Claude Code suggests a rule, you see it in the second answer, which might r
 With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
 
 A background subagent can send you a permission request after its starting turn ends, even several turns later.
+
+If you stop a turn while one of its requests waits, the card closes once Claude Code withdraws the request. A request Claude Code still needs, such as a background subagent's, stays open.
 
 If a call can move to the background, **Run in background** appears at the right end of the card's header. See [Background work](#background-work).
 

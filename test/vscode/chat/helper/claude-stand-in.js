@@ -32,7 +32,9 @@
  * (under the record's own `uuid` when it has one, as the program keeps a message it printed),
  * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
- * what it suggests keeping as withSuggestions() gives it), and
+ * what it suggests keeping as withSuggestions() gives it), or with { cancelled: true } once an interrupt request (not
+ * one that sends a queued message now) withdraws it, as the program withdraws a waiting request with a
+ * control_cancel_request when its turn is interrupted, and
  * `end(text, extra)`, which ends the turn with its result;
  * and `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
  * and returns their texts.
@@ -375,6 +377,16 @@ function main() {
     if (response === undefined) response = defaults(req);
     if (response !== undefined) out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
     else out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `Unsupported: ${req.subtype}` } });
+    if (req.subtype === 'interrupt' && !req.send_now) withdrawAsked();
+  };
+  /* What the program does with the requests its turn waits on once the turn is interrupted: it withdraws each with a
+     control_cancel_request, for which no answer comes, and the turn reads { cancelled: true } in place of an answer. */
+  const withdrawAsked = () => {
+    for (const [requestId, resolve] of [...asked]) {
+      asked.delete(requestId);
+      out({ type: 'control_cancel_request', request_id: requestId });
+      resolve({ cancelled: true });
+    }
   };
 
   /* A message read: recorded, then played once the turns before it are. */

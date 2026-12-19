@@ -17,8 +17,15 @@
  *              was stopped while running (STOPPED, its tool_result_meta call_ended stopped_during_run), then the
  *              message INTERRUPT and a result whose terminal reason is aborted_tools; with no interrupt, the command's
  *              output comes once gate `stoppable` opens and the turn ends with STOPPABLE.done
+ *   substeps   the model starts a subagent in the foreground (SUBSTEPS.agent), which says SUBSTEPS.first and waits for
+ *              gate `substeps-0`; then reads a file, lists a folder with a command it gives no description of, calls
+ *              LS, a tool Claude Code does not have, and starts SUBSTEPS.running, which runs until gate `substeps-1`
+ *              opens; then searches with Grep and waits for gate `substeps-2`; then runs SUBSTEPS.last, a command with
+ *              no description, and waits for gate `substeps-3`; then it hands back SUBSTEPS.report and the turn ends
+ *              with SUBSTEPS.closing. Each of its calls is done but the running one while the gate after it is shut.
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
+const path = require('path');
 const kit = require('./t7-bg-kit');
 
 const STEP_MS = 90;
@@ -48,6 +55,21 @@ const STOPPABLE = Object.freeze({ opening: 'I will run the integration tests, wh
 const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const STOPPED = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
 const INTERRUPT = '[Request interrupted by user for tool use]';
+/* The words, calls and gates of the substeps turn. */
+const SUBSTEPS = Object.freeze({
+  opening: 'I will ask a helper to look over the sources.',
+  agent: Object.freeze({ description: 'Look over the sources', prompt: 'Look over the sources and report what you find.', subagent_type: 'general-purpose' }),
+  first: 'Looking over the sources first.',
+  read: 'src/a.js',
+  plain: Object.freeze({ command: 'ls -la src' }),
+  unknown: 'src',
+  running: Object.freeze({ command: 'npm test', description: 'Run the tests' }),
+  search: 'TODO',
+  last: Object.freeze({ command: 'git status' }),
+  report: 'The sources look fine.',
+  closing: 'The helper looked over the sources.',
+  gates: Object.freeze(['substeps-0', 'substeps-1', 'substeps-2', 'substeps-3']),
+});
 
 /* stopNow: whether an interrupt request came since the stoppable turn began; wake: what lets that turn go on. */
 let stopNow = false;
@@ -116,10 +138,43 @@ async function play(ctx, words) {
     ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
     ctx.keep({ type: 'user', message: note });
     ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
+  } else if (what === 'substeps') {
+    const S = SUBSTEPS;
+    const agent = ctx.id('toolu');
+    const task = ctx.id('task');
+    const sub = (blocks, stop = 'tool_use') => ctx.answer(blocks, stop, agent);
+    const done = (id, content) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: false }] },
+      parent_tool_use_id: agent, ...ctx.base() });
+    /* A call of the subagent's, done with `content` unless none is given. */
+    const call = (name, input, content) => {
+      const id = ctx.id('toolu');
+      sub([{ type: 'tool_use', id, name, input }]);
+      if (content !== undefined) done(id, content);
+      return id;
+    };
+    ctx.answer([{ type: 'text', text: S.opening }, { type: 'tool_use', id: agent, name: 'Agent', input: S.agent }], 'tool_use');
+    kit.sys(ctx, 'task_started', { task_id: task, tool_use_id: agent, task_type: 'local_agent', is_backgrounded: false, description: S.agent.description });
+    sub([{ type: 'text', text: S.first }]);
+    await kit.gate(S.gates[0]);
+    call('Read', { file_path: path.join(ctx.cwd, S.read) }, '     1\tmodule.exports = 1;');
+    call('Bash', S.plain, 'a.js');
+    call('LS', { path: path.join(ctx.cwd, S.unknown) }, '- src/\n  - a.js');
+    const running = call('Bash', S.running);
+    await kit.gate(S.gates[1]);
+    done(running, '1 passing');
+    call('Grep', { pattern: S.search, path: path.join(ctx.cwd, S.unknown) }, 'No matches found');
+    await kit.gate(S.gates[2]);
+    call('Bash', S.last, 'nothing to commit, working tree clean');
+    await kit.gate(S.gates[3]);
+    sub([{ type: 'text', text: S.report }], 'end_turn');
+    ctx.result(agent, [{ type: 'text', text: S.report }], { status: 'completed', prompt: S.agent.prompt, agentId: task, content: [{ type: 'text', text: S.report }],
+      totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 6 });
+    ctx.answer([{ type: 'text', text: S.closing }], 'end_turn');
+    ctx.end(S.closing);
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS };

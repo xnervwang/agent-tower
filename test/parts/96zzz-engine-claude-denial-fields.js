@@ -119,7 +119,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* No with words: the turn goes on with them, decided by the user; Esc never carries words. */
   {
     const r = await askTurn('Bash', bash, (c, ev) => c.respondPermission(ev.requestId, 'deny', { message: 'Use notes/t2.' }));
-    eq(fields(r.response), ['deny', `${C.DECLINED_BECAUSE}Use notes/t2.`, false, 'user_reject', undefined], 'No with words says the user declined it, and goes on');
+    eq(fields(r.response), ['deny', `${C.DECLINED_BECAUSE} Use notes/t2.`, false, 'user_reject', undefined], 'No with words says the user declined it, and goes on');
   }
   /* A plan kept planning with Esc, and with comments. */
   {
