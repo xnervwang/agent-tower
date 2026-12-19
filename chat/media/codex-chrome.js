@@ -798,11 +798,15 @@
   const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
-     turn; a held key does not stop it. 'arm', 'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a
-     repeat while armed, or '' when the key is not this one's to take. */
+     turn; a held key does not stop it. While an approval the page has answered waits for the host to say it is over
+     (`settling`), Esc does nothing, as on Codex's own page, whose keyboard is still on the answered card then. 'arm',
+     'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a repeat while armed and while settling, or
+     '' when the key is not this one's to take. */
   const STOP_ARM_MS = 2000;
-  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false } = {}) {
-    if (key !== 'Escape' || composing || mods || !running || stops === false || open) return '';
+  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false, settling = false } = {}) {
+    if (key !== 'Escape' || composing || mods || open) return '';
+    if (settling) return 'hold';
+    if (!running || stops === false) return '';
     if (!armed) return 'arm';
     return repeat ? 'hold' : 'stop';
   }
@@ -3506,21 +3510,23 @@
     /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
        press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. A request waiting
        for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. An approval
-       this page has answered (deps.answered) waits no longer, though the host has not said yet that it is over: an Esc
-       pressed right after the one that declined it arms the stop as on any running turn, as on Codex's own page,
-       rather than going to chat.js, which finds no request open and would stop the turn. */
+       this page has answered (deps.answered) waits for no answer, though the host has not said yet that it is over:
+       an Esc pressed then, right after the one that declined it, does nothing (escapeStep's `settling`), and once the
+       host has said so it arms the stop as on any running turn, as on Codex's own page; it no longer goes on to
+       chat.js, which finds no request open and would stop the turn. */
     const stopBtn = $('stop');
     let stopArmed = 0;
     let escStops = true;
     window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'composer') escStops = m.escapeStops !== false; });
     const disarm = () => { clearTimeout(stopArmed); stopArmed = 0; if (stopBtn) stopBtn.classList.remove('cx-stop-armed'); };
+    const answered = (it) => it.kind === 'permission' && typeof deps.answered === 'function' && deps.answered(it) === true;
+    const settling = () => (typeof deps.items === 'function' ? deps.items() || [] : []).some((it) => it && !it.decision && answered(it));
     const escapeTaken = () => {
       if (pop || dialogHeld()) return true;
       for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline', 'implementAsk']) { const n = $(id); if (n && !n.hidden) return true; }
       const bg = $('background');
       if (bg && bg.open) return true;
       const items = typeof deps.items === 'function' ? deps.items() || [] : [];
-      const answered = (it) => it.kind === 'permission' && typeof deps.answered === 'function' && deps.answered(it) === true;
       if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision && !answered(it))) return true;
       const a = document.activeElement;
       return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
@@ -3529,7 +3535,8 @@
       document.addEventListener('keydown', (e) => {
         if (e.defaultPrevented) return;
         const step = escapeStep({ key: e.key, repeat: e.repeat, composing: e.isComposing, mods: e.ctrlKey || e.metaKey || e.altKey,
-          running: !stopBtn.hidden && !stopBtn.disabled, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed });
+          running: !stopBtn.hidden && !stopBtn.disabled, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed,
+          settling: e.key === 'Escape' && settling() });
         if (step === 'stop') { disarm(); return; }
         if (!step) return;
         e.preventDefault();

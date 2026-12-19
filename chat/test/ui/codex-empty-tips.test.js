@@ -226,6 +226,11 @@ test('escapeStep: the first Esc on a running turn arms the stop, a second stops 
   for (const off of [{ running: false }, { open: true }, { stops: false }, { composing: true }, { mods: true }, { key: 'Enter' }]) {
     assert.equal(CH.escapeStep({ ...run, ...off }), '', JSON.stringify(off));
   }
+  /* While an approval the page answered waits for the host to say it is over, Esc is taken and does nothing. */
+  assert.equal(CH.escapeStep({ ...run, settling: true }), 'hold');
+  assert.equal(CH.escapeStep({ ...run, settling: true, armed: true }), 'hold', 'it does not stop an armed turn either');
+  assert.equal(CH.escapeStep({ ...run, settling: true, open: true }), '', 'a list or box open over the page takes Esc first');
+  assert.equal(CH.escapeStep({ ...run, settling: true, key: 'Enter' }), '');
 });
 
 test('on the page Esc arms the stop button for two seconds, shown as "Esc", and lets the second press through', () => withPage({}, (p) => {
@@ -252,16 +257,23 @@ test('on the page Esc arms the stop button for two seconds, shown as "Esc", and 
   assert.match(rule('body.cx-chrome #stop.cx-stop-armed::after'), /content: "Esc";\n\s*font-size: 12px;/);
 }));
 
-test('Esc pressed right after an approval is answered on the page arms the stop, as Codex\'s own page does, rather than stopping the turn', () => withPage({}, (p) => {
+test('Esc pressed right after an approval is answered on the page does nothing, then arms the stop once the host says it is over, as on Codex\'s own page', () => withPage({}, (p) => {
   p.stop.hidden = false;
   const asked = { kind: 'permission', turn: 1 };
   p.state.items = [asked];
   assert.equal(p.key('Escape').stopped, false, 'while it waits, Esc is the request\'s, left to chat.js');
   assert.equal(p.stop.classList.contains('cx-stop-armed'), false);
   p.state.answered = [asked];
-  const next = p.key('Escape');
-  assert.equal(next.stopped, true, 'answered here, the host not having said yet that it is over, the next Esc does not go on to chat.js, which would stop the turn');
-  assert.ok(p.stop.classList.contains('cx-stop-armed'), 'it arms the stop button, as on any running turn');
+  for (const n of [1, 2, 3]) {
+    const next = p.key('Escape');
+    assert.equal(next.stopped, true, `answered here, the host not having said yet that it is over, Esc ${n} does not go on to chat.js, which would stop the turn`);
+    assert.equal(next.defaultPrevented, true);
+    assert.equal(p.stop.classList.contains('cx-stop-armed'), false, `and Esc ${n} arms nothing`);
+  }
+  p.state.items = [{ ...asked, decision: 'deny' }];
+  p.state.answered = [];
+  assert.equal(p.key('Escape').stopped, true, 'once the host has said it is over, Esc arms the stop button, as on any running turn');
+  assert.ok(p.stop.classList.contains('cx-stop-armed'));
   assert.equal(p.key('Escape').stopped, false, 'and a second press within two seconds stops the turn');
   /* A question answered here is not an approval: Esc stays the question's, as before. */
   const question = { kind: 'question', turn: 1 };
