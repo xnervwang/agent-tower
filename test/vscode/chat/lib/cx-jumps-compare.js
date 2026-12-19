@@ -22,6 +22,15 @@
  *   approval   a turn whose command asks for approval to run outside the sandbox, allowed from its card
  *   model      the model button clicked to open its popup, then Esc to close it
  *   attach     an image pasted into the box
+ *   tabback    the short conversation opened in a tab of the same group, then SWITCHES times shown and the long one
+ *              shown again; each switch read from the window's frames for those showing the editor area empty
+ *              (lib/flicker-watch.js inks(), blanks())
+ *   newtab     a new conversation's page in an editor tab (Codex's own: its route /extension/panel/new; Agent Tower's:
+ *              New Codex Conversation): how long after the command its page shows its box with the row of buttons, and
+ *              on Agent Tower's when its opening block goes and when the row shows (the watch's frames); then its first
+ *              message, read with lib/flicker-watch.js: the layout shifts and what moved
+ *   newside    the same in the side bar (Codex's own: Open Codex Sidebar and New Chat; Agent Tower's: New Codex
+ *              Conversation in Sidebar); the side bar is left as it was found
  *
  * In the open case of the long conversation and in the turn and tab cases, lib/flicker-watch.js reads the page too,
  * with the window's screencast, kept in <out>/cx-jumps-compare/flicker/<side>-<case>/ and noted.
@@ -29,7 +38,7 @@
  * case; at the end one note, kept as tally.json too, says how many of each kind each page had in each case. The checks
  * are that both pages opened and were read, that the file the tab case opened is closed again with the page as wide as
  * before it, that each message is typed into the page's box with the keyboard's focus there, and that the step leaves
- * no file with unsaved changes. cx-jumps checks which jumps Agent Tower's page must not have, on the
+ * no file with unsaved changes, and that no chat tab the step opened is left open (lib/own-tabs.js). cx-jumps checks which jumps Agent Tower's page must not have, on the
  * stand-in app-server; this step tells which of them Codex's own page has too. AGENT_TOWER_CX_JUMPS, a regular
  * expression of case names, runs only those.
  */
@@ -38,8 +47,16 @@ const path = require('path');
 const JW = require('./jump-watch');
 const FW = require('./flicker-watch');
 const compare = require('./cx-compare');
+const { sideLeftAsFound } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
 
 const STEP = 'cx-jumps-compare';
+/* How many times tabback shows the other tab and then the page's own. */
+const SWITCHES = 4;
+const SIDE_PART = '#workbench\\.parts\\.auxiliarybar';
+const PRIMARY_PART = '#workbench\\.parts\\.sidebar';
+/* A message box: Codex's own is contenteditable, Agent Tower's a textarea. */
+const BOX_ANY = '[contenteditable]:not([contenteditable="false"]), textarea';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDES = Object.freeze({ official: 'official', tower: 'tower' });
 const END = 'done-final.';
@@ -128,6 +145,144 @@ function turnReply({ ask = false } = {}) {
       next();
     },
   };
+}
+
+/* ---- tabback, newtab and newside ---- */
+
+/* The frame of a page of `side` that shows a message box: Codex's own (outer frame of openai.chatgpt), or Agent Tower's
+   Codex page; with `part` (a selector), only one whose frame sits in that part of the window; not one of `known`. */
+async function boxFrame(page, side, { part = '', known = [] } = {}) {
+  const r = part ? await page.locator(part).first().boundingBox().catch(() => null) : null;
+  if (part && !r) return null;
+  for (const f of page.frames()) {
+    try {
+      if (known.includes(f)) continue;
+      const outer = f.parentFrame();
+      if (!outer) continue;
+      if (side === 'official' ? !/[?&]extensionId=openai\.chatgpt(&|$)/.test(outer.url()) : !(await f.$('body[data-agent="Codex"] #input'))) continue;
+      if (side === 'official' && !(await f.evaluate((sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length), BOX_ANY))) continue;
+      let top = f;
+      while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+      const el = top.parentFrame() ? await top.frameElement() : null;
+      const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+      if (!b || b.width < 50) continue;
+      if (r && !(b.x + b.width / 2 >= r.x && b.x + b.width / 2 <= r.x + r.width)) continue;
+      return f;
+    } catch (_) { /* a frame going away */ }
+  }
+  return null;
+}
+/* In a page: whether its message box shows with its row of buttons: on Agent Tower's, #tools in sight; on Codex's own,
+   a button that names a model's effort beside the box. */
+const ROW_IN = (tower) => {
+  if (tower) { const t = document.getElementById('tools'); return !!t && t.getClientRects().length > 0 && getComputedStyle(t).visibility !== 'hidden' && !document.getElementById('atSplash'); }
+  return [...document.querySelectorAll('button')].some((b) => b.getClientRects().length && /\b(Low|Medium|High|Extra high|Minimal)\b/.test(b.innerText));
+};
+
+/* Case tabback on `side`'s page `f` of the long conversation: `short` opened in a tab of the same group, then SWITCHES
+   times shown and `f`'s tab shown again, each switch read from the window's frames; noted. */
+async function tabBack(t, side, f, short, keep) {
+  const { page, call, check, until, sleep } = t;
+  if (!short) return;
+  /* Codex's own conversation editor locks its group, where VS Code would open the next one in a group beside it: the
+     group is unlocked first and the conversation opened in it by its column. */
+  const open = side === 'official'
+    ? () => call('await vscode.commands.executeCommand("workbench.action.unlockEditorGroup"); const uri = vscode.Uri.from({ scheme: "openai-codex", authority: "route", path: "/local/" + arg }); await vscode.commands.executeCommand("vscode.openWith", uri, "chatgpt.conversationEditor", vscode.ViewColumn.One); return true;', short.officialId).catch(() => false)
+    : () => call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', short.towerId).catch(() => false);
+  await open();
+  const groupTabs = () => call('const g = vscode.window.tabGroups.activeTabGroup; return { tabs: g.tabs.length, active: g.tabs.findIndex((x) => x.isActive), groups: vscode.window.tabGroups.all.length };').catch(() => null);
+  const two = await until(async () => { const g = await groupTabs(); return g && g.tabs === 2 && g.active === 1 ? g : null; }, 30000, 300);
+  if (!check(!!two, `${STEP}: ${side}: tabback opens the short conversation in a second tab of the conversation's group`, await groupTabs())) return;
+  await sleep(2000);
+  const rec = await FW.screencast(page).catch(() => null);
+  const from = Date.now();
+  const at = [];
+  for (let i = 0; i < SWITCHES; i++) {
+    for (const [cmd, name] of [['workbench.action.openEditorAtIndex2', 'away'], ['workbench.action.openEditorAtIndex1', 'back']]) {
+      at.push({ name, t0: Date.now() });
+      await call(`await vscode.commands.executeCommand(${JSON.stringify(cmd)}); return true;`).catch(() => {});
+      await sleep(900);
+    }
+  }
+  const to = Date.now();
+  const seen = rec ? await FW.inks(page, rec.frames, from - 200, to + 200) : [];
+  if (rec) await rec.stop();
+  const out = at.map((a, i) => ({ n: i + 1, to: a.name, ...FW.blanks(seen.filter((x) => x.at < (i + 1 < at.length ? at[i + 1].t0 : to)), a.t0) }));
+  fs.writeFileSync(path.join(keep, `${side}-tabback.json`), JSON.stringify({ from, to, switches: out, inks: seen.map((x) => ({ at: x.at - from, ink: x.ink })) }, null, 1));
+  console.log(`  note  ${STEP} ${side} tabback: empty editor-area frames on each switch back to the long conversation ${JSON.stringify(out.filter((x) => x.to === 'back').map((x) => x.blank))}, away ${JSON.stringify(out.filter((x) => x.to === 'away').map((x) => x.blank))}; frames read ${seen.length}`);
+  for (const x of out) console.log(`  note  ${STEP} ${side} tabback ${x.n} ${x.to}: ${JSON.stringify(x)}`);
+  check(seen.some((x) => x.ink >= FW.BLANK_INK), `${STEP}: ${side}: tabback reads the window's frames over the switches`, { frames: seen.length });
+  await call('await vscode.commands.executeCommand("workbench.action.openEditorAtIndex2"); await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); await vscode.commands.executeCommand("workbench.action.openEditorAtIndex1"); return true;').catch(() => {});
+}
+
+/* Cases newtab (`where` 'tab') and newside ('side') on `side`: a new conversation's page opened, how soon its box has
+   its row of buttons, then its first message read with lib/flicker-watch.js; noted. */
+async function newPage(t, side, where, keep) {
+  const { page, call, check, until, sleep } = t;
+  const name = where === 'tab' ? 'newtab' : 'newside';
+  await compare.close(t);
+  if (where === 'side' && side === 'tower') await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+  const known = page.frames().slice();
+  await FW.install(page, { log: 'auto' }).catch(() => {});
+  const rec = await FW.screencast(page).catch(() => null);
+  const t0 = Date.now();
+  if (side === 'official') {
+    if (where === 'tab') await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "chatgpt.conversationEditor", vscode.ViewColumn.One); return true;', 'openai-codex://route/extension/panel/new').catch(() => false);
+    else await call('await vscode.commands.executeCommand("chatgpt.openSidebar"); await vscode.commands.executeCommand("chatgpt.newChat"); return true;').catch(() => false);
+  } else await call(`await vscode.commands.executeCommand(${JSON.stringify(where === 'tab' ? 'agentTower.chat.newCodexConversation' : 'agentTower.chat.newCodexConversationInSidebar')}); return true;`).catch(() => false);
+  const partNow = async () => {
+    if (where === 'tab') return EDITOR;
+    for (const sel of [SIDE_PART, PRIMARY_PART]) if (await boxFrame(page, side, { part: sel, known })) return sel;
+    return '';
+  };
+  let part = '';
+  const f = await until(async () => { part = await partNow(); return part ? boxFrame(page, side, { part, known }) : null; }, 60000, 50);
+  const found = Date.now();
+  if (!check(!!f, `${STEP}: ${side}: ${name} shows a new conversation's page with a message box`)) { if (rec) await rec.stop(); return; }
+  const row = await until(() => f.evaluate(ROW_IN, side === 'tower').then((x) => (x ? Date.now() : null)).catch(() => null), 10000, 20);
+  const timing = { boxShownAfter: found - t0, rowAfter: row ? row - t0 : null, part };
+  if (side === 'tower') {
+    /* A few frames on, so that the watch has seen the opening block go. */
+    await sleep(600);
+    const got = await f.evaluate(FW.take, t0 - 2000).catch(() => null);
+    const origin = await f.evaluate(() => Math.round(performance.timeOrigin)).catch(() => 0);
+    const seen = got ? got.seen : [];
+    const uncovered = seen.find((x) => !x.cover);
+    const rowIn = seen.find((x) => !x.cover && !x.bare && !x.hid);
+    const drawn = seen.find((x) => x.s);
+    Object.assign(timing, { pageStartAfter: origin ? origin - t0 : null, firstStateAfter: drawn ? Math.round(drawn.t - t0) : null,
+      openingGoneAfter: uncovered ? Math.round(uncovered.t - t0) : null, rowShownAfter: rowIn ? Math.round(rowIn.t - t0) : null,
+      heldForRow: drawn && rowIn ? Math.round(rowIn.t - drawn.t) : null, seen: seen.slice(0, 10).map((x) => ({ ...x, t: Math.round(x.t - t0) })),
+      msgs: got ? got.msgs.map((m) => `${Math.round(m.t - t0)}:${m.type}`).slice(0, 40) : [], watchFrom: got ? Math.round(got.from - t0) : null });
+  }
+  console.log(`  note  ${STEP} ${side} ${name}: ${JSON.stringify(timing)}`);
+  if (rec) {
+    try { FW.keep(path.join(keep, 'flicker', `${side}-${name}-open`), rec.frames, t0, Date.now(), null, { read: false }); } catch (e) { console.log(`  note  ${STEP} ${side} ${name}: frames not kept: ${e.message}`); }
+    await rec.stop();
+  }
+  /* Its first message, read from just before it is sent. */
+  await sleep(1500);
+  await FW.begin(f, { log: 'auto', mark: 'first' }).catch(() => {});
+  const rec2 = await FW.screencast(page).catch(() => null);
+  const s0 = Date.now();
+  await f.click(BOX_ANY, { timeout: 10000 }).catch(() => {});
+  await page.keyboard.type('Flicker compare, the first message', { delay: 2 });
+  await page.keyboard.press('Enter');
+  await sleep(3000);
+  const s1 = Date.now();
+  const got = await f.evaluate(FW.take, s0 - 500).catch(() => null);
+  const j = FW.judge(got, s0, s1);
+  let kept = { frames: 0, fps: 0 };
+  if (rec2) {
+    try { kept = FW.keep(path.join(keep, 'flicker', `${side}-${name}-first`), rec2.frames, s0, s1, got, j); } catch (e) { console.log(`  note  ${STEP} ${side} ${name}: frames not kept: ${e.message}`); }
+    await rec2.stop();
+  }
+  console.log(`  note  ${STEP} ${side} ${name} first message: ${JSON.stringify(j.read ? { cls: j.cls, shifts: j.top.map((x) => ({ at: Math.round(x.t - s0), v: x.v, src: x.src })), frames: kept.frames } : { read: false })}`);
+  check(!!j.read, `${STEP}: ${side}: ${name}'s first message is read`);
+  if (where === 'side' && side === 'tower') await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+  /* Codex's own view in the primary side bar gives it back to the Explorer, as the steps find it. */
+  if (where === 'side' && part === PRIMARY_PART) await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
+  await compare.close(t);
 }
 
 /* ---- the step ---- */
@@ -419,9 +574,12 @@ async function run(t) {
         await framesMore(f, 90);
         report(side, 'attach', await f.evaluate(JW.stop).catch(() => null));
       }
+      if (doing('tabback')) await tabBack(t, side, f, cases.find((c) => c.name === 'short'), keep);
       prepared.model.release();
       prepared.model.state.reply = replyWas;
       await f.evaluate(JW.stop).catch(() => {});
+      if (doing('newtab')) await newPage(t, side, 'tab', keep);
+      if (doing('newside')) await sideLeftAsFound((x) => newPage(x, side, 'side', keep))(t);
     }
     console.log(`  note  ${STEP}: jumps by page and case ${JSON.stringify(tally)}`);
     fs.writeFileSync(path.join(keep, 'tally.json'), JSON.stringify(tally, null, 2));
@@ -433,4 +591,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, wanted, turnReply, callFor, outputsIn, escalated, STEP };
+module.exports = { run: ownTabsClosed(run, compare.closeOfficial), wanted, turnReply, callFor, outputsIn, escalated, STEP };

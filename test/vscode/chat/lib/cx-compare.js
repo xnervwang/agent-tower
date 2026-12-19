@@ -993,4 +993,4 @@ async function run(t, part = STEP) {
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run: ownTabsClosed(run, closeOfficial), prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
+module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };

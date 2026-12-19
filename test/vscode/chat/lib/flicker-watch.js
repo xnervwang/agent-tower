@@ -19,7 +19,10 @@
  *     page's turn status, on each frame they change;
  *   - every image and every Mermaid diagram's picture (.diagram-picture) under the log taken out or put in, by its
  *     source, and whether one put in is one the log had shown before (put back, not made anew);
- *   - the names the step gives what it is doing (mark()).
+ *   - the names the step gives what it is doing (mark()), and, from the time the watch begins, each message the page is
+ *     sent (its type), each change of whether the document is hidden, and each long task (50 ms or more) of the page
+ *     (those since its start too), so that what a page did as it was shown again can be read beside the window's
+ *     frames;
  * The log is the element `log` names (Agent Tower's #log), or with 'auto' Agent Tower's #log where the page has one and
  * otherwise the largest element of the page that scrolls up and down (Claude Code's and Codex's own pages, which give
  * theirs no id); its rows are the children of the first
@@ -59,12 +62,23 @@ function watch(cfg) {
   const was = window.__fw;
   if (was && (was.on || was.waiting)) { if (cfg.mark) was.markAt(cfg.mark); return true; }
   const epoch = () => Math.round((performance.timeOrigin + performance.now()) * 10) / 10;
-  const st = { on: false, waiting: true, from: epoch(), marks: [], shifts: [], muts: [], scroll: [], seen: [], frames: [], logs: 0, cap: cfg.cap || 60000,
-    lsOk: false, lsErr: '', mark: cfg.mark || 'start', conversation: '' };
+  const st = { on: false, waiting: true, from: epoch(), marks: [], shifts: [], muts: [], scroll: [], seen: [], frames: [], msgs: [], vises: [], longs: [], logs: 0,
+    cap: cfg.cap || 60000, lsOk: false, lsErr: '', mark: cfg.mark || 'start', conversation: '' };
   window.__fw = st;
   st.markAt = (name) => { st.mark = name; st.marks.push({ t: epoch(), name }); };
   st.marks.push({ t: st.from, name: st.mark });
   const push = (arr, x) => { if (arr.length < st.cap) arr.push(x); };
+  /* The messages the page is sent, its document hidden and shown, and its long tasks (from its start: buffered). Heard
+     once the page has its log, as the watch begins: a webview's page is written into a document that had this script
+     run in it first, which takes away the listeners it had. */
+  const hear = () => {
+    addEventListener('message', (e) => { const d = e && e.data; push(st.msgs, { t: epoch(), type: d && typeof d === 'object' ? String(d.type || '?').slice(0, 40) : typeof d }); }, true);
+    document.addEventListener('visibilitychange', () => push(st.vises, { t: epoch(), hidden: document.hidden }));
+    try {
+      new PerformanceObserver((list) => { for (const e of list.getEntries()) push(st.longs, { t: Math.round((performance.timeOrigin + e.startTime) * 10) / 10, d: Math.round(e.duration) }); })
+        .observe({ type: 'longtask', buffered: true });
+    } catch (_) { /* no long tasks to read */ }
+  };
   const describe = (e) => {
     if (!e || e.nodeType !== 1) return e && e.nodeType === 3 ? '#text' : '?';
     const cls = typeof e.className === 'string' ? e.className.split(/\s+/).filter(Boolean).slice(0, 2).join('.') : '';
@@ -190,6 +204,7 @@ function watch(cfg) {
   const begin = () => {
     st.waiting = false;
     st.on = true;
+    hear();
     st.started = epoch();
     st.conversation = (document.body && document.body.dataset.conversation) || '';
     try {
@@ -235,7 +250,8 @@ function take(from = 0) {
   const after = (x) => x.t >= from;
   return { on: st.on, from: st.from, started: st.started || 0, lsOk: st.lsOk, lsErr: st.lsErr, logs: st.logs, conversation: st.conversation,
     marks: st.marks.filter(after), shifts: st.shifts.filter(after), muts: st.muts.filter(after), scroll: st.scroll.filter(after), seen: st.seen.filter(after),
-    frames: st.frames.filter((t) => t >= from), dpr: window.devicePixelRatio || 1, view: [innerWidth, innerHeight] };
+    frames: st.frames.filter((t) => t >= from), msgs: (st.msgs || []).filter(after), vises: (st.vises || []).filter(after), longs: (st.longs || []).filter(after),
+    dpr: window.devicePixelRatio || 1, view: [innerWidth, innerHeight] };
 }
 /* Stops the watch; what it kept. */
 function stop() {
@@ -319,7 +335,7 @@ async function screencast(page, { maxWidth = 1100, maxHeight = 1000, quality = 5
   const start = async () => {
     cdp = await page.context().newCDPSession(page);
     cdp.on('Page.screencastFrame', (f) => {
-      frames.push({ at: Math.round(f.metadata.timestamp * 1000), data: f.data });
+      frames.push({ at: Math.round(f.metadata.timestamp * 1000), data: f.data, w: f.metadata.deviceWidth || 0 });
       if (frames.length > 20000) frames.shift();
       cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
     });
@@ -333,6 +349,59 @@ async function screencast(page, { maxWidth = 1100, maxHeight = 1000, quality = 5
   };
   await start();
   return { frames, stop: end, async restart() { await end(); await start(); } };
+}
+
+/* In the window's page: the share of the pixels of screencast frame `b64` (a JPEG, of a page `w` CSS pixels wide)
+   inside `rect` (CSS pixels) that stand out from the part's most common shade by more than INK_STEP: words, lines and
+   icons. A part showing nothing has none: VS Code's own mark drawn faintly where no editor is stays under the step. */
+const INK_STEP = 32;
+async function inkOf({ b64, w, rect, step }) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+  const k = w ? bmp.width / w : 1;
+  const sx = Math.max(0, Math.floor(rect.x * k)), sy = Math.max(0, Math.floor(rect.y * k));
+  const sw = Math.max(1, Math.min(bmp.width - sx, Math.floor(rect.width * k))), sh = Math.max(1, Math.min(bmp.height - sy, Math.floor(rect.height * k)));
+  const c = new OffscreenCanvas(sw, sh);
+  const g = c.getContext('2d');
+  g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+  const d = g.getImageData(0, 0, sw, sh).data;
+  const hist = new Array(256).fill(0);
+  const lum = new Uint8Array(sw * sh);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) { const l = (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10 | 0; lum[j] = l; hist[l]++; }
+  let mode = 0;
+  for (let l = 1; l < 256; l++) if (hist[l] > hist[mode]) mode = l;
+  let ink = 0;
+  for (let j = 0; j < lum.length; j++) if (Math.abs(lum[j] - mode) > step) ink++;
+  return Math.round((ink / lum.length) * 1e6) / 1e6;
+}
+/* The ink (inkOf) of each screencast frame of `frames` taken between wall-clock times `from` and `to`, inside the part
+   of window `page` that `sel` names, less `top` pixels at its top (a tab bar) and `bottom` at its foot:
+   [{ at, ink }]. */
+async function inks(page, frames, from, to, { sel = '#workbench\\.parts\\.editor', top = 40, bottom = 10 } = {}) {
+  const box = await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, sel).catch(() => null);
+  if (!box) return [];
+  const rect = { x: box.x + 4, y: box.y + top, width: Math.max(1, box.width - 8), height: Math.max(1, box.height - top - bottom) };
+  const out = [];
+  for (const f of frames.filter((x) => x.at >= from && x.at <= to)) {
+    const ink = await page.evaluate(inkOf, { b64: f.data, w: f.w, rect, step: INK_STEP }).catch(() => -1);
+    out.push({ at: f.at, ink });
+  }
+  return out;
+}
+/* The part shows nothing: below BLANK_INK of its pixels stand out. */
+const BLANK_INK = 0.0005;
+/* What `seen` (inks()) shows of a switch at wall-clock time `at`: the frames after it that showed nothing in the part
+   (blank), when the first and the last of them came, and when the first frame after them that shows something came. */
+function blanks(seen, at) {
+  const after = seen.filter((x) => x.at >= at && x.ink >= 0);
+  const empty = after.filter((x) => x.ink < BLANK_INK);
+  const first = empty[0] || null;
+  const last = empty[empty.length - 1] || null;
+  const back = last ? after.find((x) => x.at > last.at && x.ink >= BLANK_INK) : null;
+  return { frames: after.length, blank: empty.length, firstAt: first ? Math.round(first.at - at) : null, lastAt: last ? Math.round(last.at - at) : null,
+    shownAt: back ? Math.round(back.at - at) : null, blankMs: first && back ? Math.round(back.at - first.at) : 0 };
 }
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -456,4 +525,5 @@ function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
   return { frames: mine.length, fps: span ? Math.round(mine.length / span) : 0, events: lines };
 }
 
-module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, watch, openingWatch, mark, take, stop, install, openings, begin, screencast, judge, events, keep };
+module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, INK_STEP, BLANK_INK, watch, openingWatch, mark, take, stop, install, openings, begin, screencast, judge, events, keep,
+  inkOf, inks, blanks };
