@@ -24,18 +24,17 @@
  * more as soon as the keyboard is back in the box, the model still holding its answer, after which the step reads
  * whether the box's words stayed and whether they reached the model as a message of their own once the turn was over;
  * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box
- * and the page shows the decline (within five seconds) and, on Agent Tower's page, the host has said the request is over
- * (its card marked settled, within three seconds), the model still holding its answer; `escape-twice`, one command with Esc pressed twice in one go, the second
- * press coming before the page can give the keyboard back; `escape-thrice`, as escape-again but with two presses after
- * the decline. For those three the step reads what the second Esc (and the third) did: which element it went down and
- * came up on; whether a stop button shows "Esc", armed for a second press (looked for within one and a half of the two
- * seconds it stays armed, and only noted, since Codex's own page shows no stop button while words are in the box and
- * its arming shows only in what a further Esc does); whether the turn stopped (the codex program then drops the
- * request the model stand-in holds; waited for three seconds) or went on once the model answered; the keyboard, the
- * box's words and the caret; and whether anything new came up (an approval, an element with the role of a dialog, a
- * menu, a list, a tooltip or an alert, and lines of text new in the page). `escape-typing` presses Esc twice in one go
- * while the turn waits for the model with the words typed in the box, before any approval, and reads the same; if the
- * turn goes on, its command is allowed with Enter.
+ * and the page shows the decline (within five seconds), the model still holding its answer; `escape-twice`, one command
+ * with Esc pressed twice in one go, the second press coming before the page can give the keyboard back;
+ * `escape-thrice`, as escape-again but with two presses after the decline. For those three the step reads what the
+ * second Esc (and the third) did: which element it went down and came up on; whether a stop button shows "Esc", armed
+ * for a second press (looked for within one and a half of the two seconds it stays armed, and only noted, since Codex's
+ * own page shows no stop button while words are in the box and its arming shows only in what a further Esc does);
+ * whether the turn stopped (the codex program then drops the request the model stand-in holds; waited for three
+ * seconds) or went on once the model answered; the keyboard, the box's words and the caret; and whether anything new
+ * came up (an approval, an element with the role of a dialog, a menu, a list, a tooltip or an alert, and lines of text
+ * new in the page). `escape-typing` presses Esc twice in one go while the turn waits for the model with the words typed
+ * in the box, before any approval, and reads the same; if the turn goes on, its command is allowed with Enter.
  * Each page is also read the moment the key that answers an approval has been handled (armAnswerRead), in the same
  * task as the answer, before any message from the host about the request, such as its end, can arrive.
  * Agent Tower's suggestion of Approve for me, which would take the box's place after the third approval allowed by
@@ -427,10 +426,10 @@ async function turn(t, { f, read, side, r, asked, snap }) {
        three seconds, as it does when the turn is stopped; and the page, with the lines of text new in it. */
     if (r.escAgain === 'after' && one.heard) {
       one.declinedShown = !!(await until(async () => ((await declinedIn(f)) > declinedWas ? true : null), 5000));
-      /* The count of "declined" in the page's text also moves as the rows of earlier turns fold and unfold, so on Agent
-         Tower's page the presses wait for the host to say the request is over: its card (the last one) settled. Until
-         then the page holds an Esc on purpose (codex-chrome.js escapeStep's `settling`), which is not what the step
-         compares; Codex's own page has no such card. */
+      /* The count of "declined" also changes when rows of earlier turns fold and unfold, so on Agent Tower's page the
+         presses also wait for the last card to be marked settled. Until then the page holds back an Esc on purpose
+         (codex-chrome.js escapeStep's `settling`), which this step does not compare. Codex's own page has no such
+         card. */
       one.settledFirst = !!(await until(() => f.evaluate(() => { const c = [...document.querySelectorAll('.permission')].pop(); return !c || c.classList.contains('settled') ? true : null; }).catch(() => null), 3000));
       await until(async () => { const x = await read(); return x.inBox ? x : null; }, 3000);
       one.escAt = await read(true);
@@ -602,7 +601,7 @@ function compareSides(check, o, w) {
       check(y.armed === true && !!n && n.boxShown && n.inBox && n.boxText === TYPED && !!n.caret && n.caret.start === TYPED.length - BACK && n.caret.end === TYPED.length - BACK && !n.asking,
         `${at}: and already the moment ${y.key} answers it, before the host says the request is over: the box back with the keyboard in it, the words and the caret as they were, the card put away`, { armed: y.armed, now: n });
       if (r.escAgain === 'after') check(!!y.escAt && y.escAt.inBox, `${at}: the keyboard is back in the box for the second Esc`, y.escAt || null);
-      if (r.escAgain === 'after') check(y.settledFirst === true, `${at}: and the host has said the request is over by then, its card settled`, { settledFirst: y.settledFirst });
+      if (r.escAgain === 'after') check(y.settledFirst === true, `${at}: and by then the request's card is marked settled`, { settledFirst: y.settledFirst });
       const q = y.escAfter;
       if (r.escAgain) {
         check(!!q && q.boxShown && q.inBox && q.boxText === TYPED && !!q.caret && q.caret.start === TYPED.length - BACK && q.caret.end === TYPED.length - BACK && !q.asking,
