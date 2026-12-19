@@ -475,7 +475,7 @@ const menuState = (P) => P.frame.evaluate(() => {
 /* The second list on each page for probe ownrow, the file that has the stand-ins started from now on list it set first.
    Claude Code's panel reads its config again as its host does after CLAUDE_CONFIG_DIR changes in
    claudeCode.environmentVariables (its config probe, a stand-in started for it): it is set to the folder in use, so
-   nothing else changes. The messages its host sends the page from then on are kept; when no second list comes in 30 s,
+   nothing else changes, and put back once that page is done, before Agent Tower's, whose channels start with it too. The messages its host sends the page from then on are kept; when no second list comes in 30 s,
    the page is given one in an update_state of its own, the state of the host's last and the config of the host's last
    with the second list in it (or, with none seen, the second list alone). On Agent Tower's page another conversation is
    opened, whose program lists the second list, which every page of the agent then lists; it is closed again. */
@@ -982,6 +982,9 @@ const PROBES = {
       P.note('after another pick', await menuState(P));
       await P.snap('another', { window: true });
       await P.key('Escape');
+      /* Agent Tower's channels start with claudeCode.environmentVariables too (chat/src/host/official-env.js): put back
+         before its page is opened. */
+      if (P.side === 'official') { await setting(P.t, 'claudeCode.environmentVariables', ownRowEnvWas === undefined ? null : ownRowEnvWas).catch(() => {}); await sleep(2000); }
     } },
   menus: { place: 'mid', items: ['C3.05', 'C6.02'], run: async (P) => {
     if (!(await P.open('empty'))) return;
