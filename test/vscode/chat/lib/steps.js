@@ -174,6 +174,7 @@ const NEEDS = {
   'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
   'temp-close': [],
+  'temp-mark': [],
   'claude-card-diff': [],
   'narrow-log-lines': [],
   'reply-meta-line': [],
