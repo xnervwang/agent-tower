@@ -2450,6 +2450,13 @@ function peerSender(text, from, fromSession) {
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
+  /* A Claude Code scheduled prompt shown already under this id takes these words in its place, in its turn and at its
+     time: the engine gives the prompt again once it has read its words back from the transcript (src/engines/claude/
+     mapper.js onStarted()). */
+  if (ev.origin === 'scheduled' && s.engine === 'claude' && typeof ev.messageId === 'string' && ev.messageId) {
+    const shown = s.items.find((it) => it.kind === 'user' && it.wakeup === true && it.messageId === ev.messageId && !it.hidden);
+    if (shown) return replace(s, shown.id, { text, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY });
+  }
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const turn = s.turn ? s.turn.id : null;
   const last = s.items[s.items.length - 1];

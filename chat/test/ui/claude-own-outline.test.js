@@ -122,7 +122,8 @@ test('on a Claude Code page a scheduled prompt fired without its words is a line
   assert.deepEqual([line.kind, line.icon, line.label, line.preview, line.mark], ['wake', 'clock', 'Scheduled task started', '', true]);
   assert.equal(LM.lineOf(empty, true, true).label, '定时唤醒', 'in the badges\' language');
   assert.equal(LM.lineOf({ ...empty, fired: '' }, false, true).label, 'Scheduled wake-up');
-  assert.equal(LM.lineOf({ ...empty, text: 'Look again.' }, false, true).mark, undefined, 'a prompt with words folds as before');
+  assert.equal(LM.lineOf({ ...empty, text: 'Look again.' }, false, true), null, 'a prompt with words keeps its box on a Claude Code page');
+  assert.equal(LM.lineOf({ ...empty, text: 'Look again.' }).mark, undefined, 'and folds to a line on the other pages, as before');
   assert.equal(LM.lineOf(empty).mark, undefined, 'without `mark`, as on the other pages, as before');
   const { doc, entry } = row();
   assert.equal(LM.paint(entry, empty, { doc, time: '10:42', mark: true }), true);
@@ -133,11 +134,9 @@ test('on a Claude Code page a scheduled prompt fired without its words is a line
   fire(head, 'click');
   fire(head, 'keydown', { key: 'Enter' });
   assert.doesNotMatch(entry.el.className, /\bline-open\b/, 'a click or Enter opens no empty box');
-  LM.paint(entry, { ...empty, text: 'Look again.' }, { doc, time: '10:42', mark: true });
-  assert.deepEqual([head.getAttribute('role'), head.getAttribute('aria-expanded'), head.chev.hidden], ['button', 'false', false], 'once it has words it opens as a wake-up line does');
-  assert.doesNotMatch(entry.el.className, /\bline-mark\b/);
-  fire(head, 'click');
-  assert.match(entry.el.className, /\bline-open\b/);
+  assert.equal(LM.paint(entry, { ...empty, text: 'Look again.' }, { doc, time: '10:42', mark: true }), false, 'once it has words its line goes');
+  assert.equal(entry.lineHead, null);
+  assert.doesNotMatch(entry.el.className, /\bline-(?:msg|mark|open)\b/, 'and the row is the prompt\'s box again');
   assert.match(PAGE, /LM\.paint\(entry, item, \{ doc: document, zh, time: item\.at \? stamp\(item\.at\) : '', mark: AGENT === 'Claude Code' \}\)/);
   assert.match(CSS, /#log \.msg\.user\.line-msg\.line-mark > \.line-head \{\s*cursor: default;/);
 });

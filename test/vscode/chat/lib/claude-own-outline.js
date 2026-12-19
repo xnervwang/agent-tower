@@ -111,7 +111,7 @@ async function steps(t, reloaded) {
     check(!!again && mine(again).length === 1 && /Note it\./.test(mine(again)[0].text) && !again.rows.some((x) => x.from) && again.users >= 6,
       'drawn again, the list of your messages still holds only the message typed, though the log has six messages', again);
     await shot('claude-own-outline-02-reopened', { features: ['claude-own-outline'], part: common.EDITOR,
-      expect: 'The same conversation after the window reloads: the log shows a supervisor\'s message ("Run the upload tests again." with its Sent by line), "The build is green on main." from Build helper, a grey line "Message from Peer chat: …", "The docs build is green." from Docs pass and a grey line "Scheduled wake-up: Post the count of passing tests."; the list of your messages over the top right still has the one row "[turn:claude-not-typed] Note it.". Not: a row for any of the others, a row with a compass or a sender\'s name.' });
+      expect: 'The same conversation after the window reloads: the log shows a supervisor\'s message ("Run the upload tests again." with its Sent by line), "The build is green on main." from Build helper, a grey line "Message from Peer chat: …", "The docs build is green." from Docs pass and a box with a thin grey edge headed by a clock, a time and "Scheduled task started" holding "Post the count of passing tests."; the list of your messages over the top right still has the one row "[turn:claude-not-typed] Note it.". Not: a row for any of the others, a row with a compass or a sender\'s name.' });
     await c.f.click('#navBtn').catch(() => {});
     await until(async () => { const x = await read(); return x && !x.shown ? x : null; }, 5000);
   } catch (e) {

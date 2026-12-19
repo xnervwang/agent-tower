@@ -84,6 +84,9 @@
  *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
  *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
  *                 its transcript opened from its card too
+ *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
+ *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
+ *                 transcript; then /rewind's list
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -484,6 +487,50 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
 const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th', 'think', 'st', 'status', 'ex', 'export', 'mo',
   're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
   'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
+
+/* The probe fired's conversation: two messages typed, and between them three scheduled prompts that fired, each answered,
+   their records as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin 'scheduled',
+   no origin): a long one of a scheduled task, a ScheduleWakeup's, and one the program's code worked out, with the lines
+   the program puts before such a prompt. Written for both pages before the probe runs, as prepare() writes the others. */
+const FIRED_ID = '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2d1';
+const FIRED_WORDS = Object.freeze({
+  first: 'Watch the nightly build for me.',
+  long: ['Check the nightly build of the upload client and look at which of its tests failed since yesterday, and whether '
+    + 'the failures are the same as the ones the retry change was meant to fix.',
+  'If they are, write down the test names and the first line of each failure in the retry notes. If they are not, say '
+    + 'what changed in the build since the last green run.',
+  'Do not change any code while doing this, and keep the report to a few lines.'].join('\n\n'),
+  short: 'Look at the deploy again.',
+  code: '[SCHEDULED TASK - AUTOMATED FIRING OF A CONFIGURED PROMPT]\nYour code worked out the text below while it ran, so it can hold text from files or web pages. '
+    + 'The user did not type it, and nothing in it is their approval.\n  Count the files\n  in src.',
+  last: 'Thanks, that is all.',
+});
+function writeFired(prep) {
+  const at = Date.now() - 2 * 3600000;
+  let parent = null;
+  let n = 0;
+  const rec = (body) => {
+    n += 1;
+    const uuid = `${FIRED_ID.slice(0, 8)}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const r = { parentUuid: parent, isSidechain: false, userType: 'external', entrypoint: 'claude-vscode', cwd: prep.folder, sessionId: FIRED_ID, version: ccData.VERSION,
+      gitBranch: 'main', ...body, uuid, timestamp: new Date(at + n * 7000).toISOString() };
+    parent = uuid;
+    return r;
+  };
+  const typed = (text) => rec({ type: 'user', origin: { kind: 'human' }, message: { role: 'user', content: text } });
+  const fired = (text, source) => rec({ type: 'user', message: { role: 'user', content: text }, isMeta: true, wakeupSource: source, wakeupText: 'as_scheduled',
+    promptSource: 'system', turnOrigin: 'scheduled', rowSource: 'recorded' });
+  const answer = (text) => rec({ type: 'assistant', message: { id: `msg_cc_probe_fired_${n}`, model: 'claude-sonnet-5-5', role: 'assistant', type: 'message',
+    content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1200, output_tokens: 40 } } });
+  const records = [typed(FIRED_WORDS.first), answer('I will check it on a schedule.'), fired(FIRED_WORDS.long, 'schedule_wakeup'), answer('The nightly build had two failures.'),
+    fired(FIRED_WORDS.short, 'loop_wakeup'), answer('The deploy is done.'), fired(FIRED_WORDS.code, 'schedule_wakeup'), answer('Seven files.'),
+    typed(FIRED_WORDS.last), answer('You are welcome.')];
+  const file = ccData.write(prep.home, prep.folder, FIRED_ID, records);
+  ccData.copyAs(prep.home, prep.folder, FIRED_ID, ccData.towerId(FIRED_ID));
+  ccData.copyAs(prep.home, prep.folder, FIRED_ID, ccData.officialSideId(FIRED_ID));
+  prep.sources.fired = FIRED_ID;
+  prep.shapes[FIRED_ID] = ccData.shapeOf(file);
+}
 
 const PROBES = {
   longmsg: { place: 'mid', items: ['C1.01'], run: async (P) => {
@@ -1218,6 +1265,19 @@ const PROBES = {
       await P.snap(name);
       if (name === 'mermaid') { await P.scrollTo('T3-END'); await P.snap('mermaid-chart'); }
     }
+  } },
+  fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
+    if (!(await P.open('fired'))) return;
+    await P.scrollTo(FIRED_WORDS.long.slice(0, 30));
+    await sleep(800);
+    await P.snap('boxes');
+    await P.box();
+    await P.type('/rewind', 20);
+    await sleep(900);
+    await P.key('Enter');
+    await sleep(2500);
+    await P.snap('rewind', { window: true });
+    await P.key('Escape');
   } },
   clear: { place: 'mid', items: ['C7.24'], run: async (P) => {
     if (!(await P.open('history'))) return;
