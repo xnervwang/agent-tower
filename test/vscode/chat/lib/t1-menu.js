@@ -12,13 +12,13 @@
  * once the page is up.
  *
  * The menu, opened with "/": its sections in the order of Claude Code's panel, the program's commands under Slash
- * commands. Model has Switch model with the model menu's name for the model alone at its right (the stand-in's one
- * row, Default, as Claude Code's panel's menu names it, where the button names the model it runs), then Effort with the
- * level in use in brackets and the levels as a slider at its right; a level of the slider clicked is taken, the menu staying open with
- * the keyboard in the box and the model button under the box naming the level, and the row clicked moves to the next
- * level. Settings opens with Extension settings, nothing at its right, which /general finds too. Account has Switch
- * account and Sign out after Account and usage, nothing at their right. The menu is as high as the panel's new look draws
- * it: half the page, at least 24em, at most 32em, within the room over the box.
+ * commands. Model has Switch model with, at its right, only the model's name as the model menu shows it (Default, the
+ * stand-in's one row, as in Claude Code's panel menu, while the model button names the model it runs), then Effort
+ * with the level in use in brackets and the levels as a slider at its right; a level of the slider clicked is taken,
+ * the menu staying open with the keyboard in the box and the model button under the box naming the level, and the row
+ * clicked moves to the next level. Settings opens with Extension settings, nothing at its right, which /general finds
+ * too. Account has Switch account and Sign out after Account and usage, nothing at their right. The menu is as high as
+ * the panel's new look draws it: half the page, at least 24em, at most 32em, within the room over the box.
  *
  * A program's command lit by the words typed goes at once with Enter, as does one clicked, and the box is left empty;
  * Tab puts it in the box with a space after it and sends nothing. Typed after words, a slash opens the menu as it does

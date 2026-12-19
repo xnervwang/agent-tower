@@ -5,11 +5,10 @@
 'use strict';
 /*
  * The block that keeps the tests from public model endpoints (.github/netblock/block.js and its list hosts.txt), run on
- * a hosts file of its own; that it leaves the system's hosts file alone without GITHUB_ACTIONS, without --set or
- * --remove, and under the Node test runner, and that `node --test` with no file names does not run it; that each GitHub
- * workflow sets the block before any of its steps runs tests, and in the release workflow takes the block out before it
- * packs and uploads; and that both window tests give VS Code the proxy AGENT_TOWER_UI_PROXY_SERVER names
- * (test/vscode/lib/proxy-flags.js).
+ * a hosts file of its own. It leaves the system's hosts file alone without GITHUB_ACTIONS, without --set or --remove,
+ * and under the Node test runner, and `node --test` with no file names does not run it. Each GitHub workflow sets the
+ * block before any of its steps runs tests, and the release workflow takes the block out before it packs and uploads.
+ * Both window tests give VS Code the proxy AGENT_TOWER_UI_PROXY_SERVER names (test/vscode/lib/proxy-flags.js).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -100,10 +99,10 @@ module.exports = ({ eq, tmp, root }) => {
     ...tested.map((r) => [r.status, /not run under the Node test runner/.test(r.stderr)]),
     fs.existsSync(sudoMark), readSystem() === systemBefore, fs.readFileSync(hosts, 'utf8')],
   [[2, true], [2, true], [0, true], [0, true], false, true, original],
-  'with no --set or --remove it changes nothing and exits 2; run by the Node test runner, even on a GitHub runner, it changes nothing and exits 0');
+  'with neither --set nor --remove it exits 2, and under the Node test runner, even on a GitHub runner, it exits 0; neither changes anything');
 
-  /* `node --test` with no file names, in a folder laid out like the repository: a stand-in at the script's place and
-     one at its old place in test/, each noting that it ran. The runner finds files by their path alone. */
+  /* A folder laid out like the repository, with a stand-in at the script's path and one at test/netblock/block.js,
+     each noting that it ran. The runner finds test files by their path alone. */
   const layout = path.join(dir, 'layout');
   const ranLog = path.join(dir, 'ran.txt');
   const standIn = (rel) => {
@@ -116,7 +115,7 @@ module.exports = ({ eq, tmp, root }) => {
   const found = cp.spawnSync(process.execPath, ['--test'], { cwd: layout, encoding: 'utf8', timeout: 120000, env: { ...env, NETBLOCK_RAN: ranLog } });
   const ran = fs.existsSync(ranLog) ? fs.readFileSync(ranLog, 'utf8').split('\n').filter(Boolean).sort() : [];
   eq([here, found.status, ran], ['.github/netblock/block.js', 0, ['test/netblock/block.js']],
-    '`node --test` with no file names runs a file at the old place, test/netblock/block.js, and not the script at its place');
+    '`node --test` with no file names runs the file in test/netblock/ but not the script in .github/netblock/');
 
   /* The workflows: in each job that runs tests, the block comes after Node is set up and before the first such step,
      with no condition and no continue-on-error, so a block not in place fails the job before any test runs; a test

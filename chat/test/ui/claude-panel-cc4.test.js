@@ -60,7 +60,7 @@ function pickFromMenu(agent, { box, item, tab = false, refuse = false, attachmen
     const paintSend = () => {};
     const renderAttachments = () => env.log.push('renderAttachments');
     const acceptReview = () => {}, startMention = () => {}, setGoalMode = () => {}, openReviewMenu = () => env.log.push('review');
-    /* The page's putBox, which puts the words in through the browser's editing, as setting them. */
+    /* The page's putBox puts the words in through the browser's editing; here it sets them directly. */
     const putBox = (next, caret) => { input.value = next; input.setSelectionRange(typeof caret === 'number' ? caret : next.length, typeof caret === 'number' ? caret : next.length); return false; };
     ${fnSrc('sendPicked')}${line(/\n {2}\/\* Whether the row accept takes[^\n]*\n {2}let pickByTab = false;\n/)}${fnSrc('accept')}
     return { pick: (viaTab) => { pickByTab = viaTab; accept(0); }, picked: () => picked, menu: () => menu };`);

@@ -20,9 +20,9 @@
  *                                       stays there (a page can draw more rows once it is there). Resolves to where()
  *                                       of it.
  *   where(frame, { at, words })         where the log is: its scroll position (`top`, `max`, `from` the start and
- *                                       `left` to the end, in pixels), and with `words` whether their element is in
- *                                       view and how far the boxes between it and the log are scrolled inside
- *                                       (`inner`); `ok` when it is where `at` says: at its end, at its start, or
+ *                                       `left` to the end, in pixels), and with `words` whether the words are in
+ *                                       view and how far the boxes between their element and the log are scrolled
+ *                                       inside (`inner`); `ok` when it is where `at` says: at its end, at its start, or
  *                                       ('mark') with the words in view and no box between scrolled; when it is
  *                                       not, `why`: each box from the words' element up to the log (its tag, class,
  *                                       position, overflow, box and scroll) and the log's box.
@@ -107,8 +107,8 @@ function inPage(arg) {
       for (const [e, kept] of undo.reverse()) for (const [k, v, p] of kept) { if (v) e.style.setProperty(k, v, p); else e.style.removeProperty(k); }
     }
   };
-  /* What is put in view for the words: their own characters, or, when a box around them hides them completely (a box
-     that clips what overflows it, such as a folded message's), the nearest such box, whose own place is drawn.
+  /* What is put in view for the words: their own characters, or the nearest box around them that hides them
+     completely (a box that clips what overflows it, such as a folded message's), measured by its own rectangle.
      { rect(), cut } */
   const anchorOf = (h) => {
     const r = wordsRect(h);
@@ -204,7 +204,7 @@ async function toText(t, frame, words, { start = false } = {}) {
   let at = await find();
   if (!at.log) return false;
   if (!at.hit) {
-    /* A mouse wheel turned over the log, as the user scrolls; the log's box is in window pixels. */
+    /* Scroll with the mouse wheel over the log, as a user would; the log's box is in window pixels. */
     const b = await frame.$('[data-cc-log]').then((h) => h && h.boundingBox()).catch(() => null);
     if (!b) return false;
     await t.page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 200));

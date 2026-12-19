@@ -9,7 +9,7 @@
  * fails of itself (the subagent ran out of turns), then calls Agent again, and the user declines that call, then a
  * third time, and the user stops that call; the model then ends its turn. Each call's result is an error, as Claude
  * Code 2.1.352 sends it and keeps it in the transcript: the declined one with the program's account
- * "User rejected tool use" and its tool_result_meta entry saying the user refused it, with the decision that refused it
+ * "User rejected tool use" and its tool_result_meta entry saying the user refused it, with the user's reject decision
  * (permission_decision, permissionDecision in the transcript). The ids and words are made up.
  */
 const RUN = Object.freeze({

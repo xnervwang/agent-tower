@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Claude Code's process wrapper of the cc-compare steps (lib/cc-compare.js writeWrapper), outside a window. Claude
- * Code's extension starts it with no shell, so on Windows it is an .exe (helper/claude-wrapper.cs, compiled there) that
- * reads claude-wrapper.conf, never a .cmd, which Node cannot start that way (EINVAL); elsewhere a shell script. Both
- * start the session program with its environment for a session (arguments holding --input-format) and the bundled
- * program, the first argument, for anything else, each call a line of the calls file.
+ * Tests, outside a window, of the process wrapper the cc-compare steps give Claude Code (lib/cc-compare.js
+ * writeWrapper). Claude Code's extension starts it with no shell, so on Windows it is an .exe
+ * (helper/claude-wrapper.cs, compiled there) that reads claude-wrapper.conf, never a .cmd, which Node cannot start that
+ * way (EINVAL); elsewhere a shell script. For a session (arguments holding --input-format) both start the session
+ * program with its environment; for anything else they start the bundled program, which is the first argument.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,7 +42,7 @@ test('on Windows the wrapper is an .exe built from helper/claude-wrapper.cs and 
     const conf = fs.readFileSync(path.join(dir, 'claude-wrapper.conf'), 'utf8').split('\r\n');
     assert.deepEqual(conf, [`calls=${calls}`, 'session=C:\\node\\node.exe', 'arg=C:\\t\\claude-stand-in.js',
       'env=T7_BG_GATES=C:\\t\\gates official', 'env=CLAUDE_STAND_IN_PROFILE=claude-midturn', '']);
-    /* The keys the .exe reads are the ones written. */
+    /* The .exe reads exactly the keys written to the .conf. */
     const read = [...fs.readFileSync(SOURCE, 'utf8').matchAll(/key == "(\w+)"/g)].map((m) => m[1]).sort();
     assert.deepEqual(read, [...new Set(conf.filter(Boolean).map((l) => l.slice(0, l.indexOf('='))))].sort());
     /* Changing the profile writes the .conf again and builds nothing. */
@@ -64,7 +64,7 @@ test('on Windows a wrapper that could not be built says why', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('elsewhere the shell script starts the session program with its environment for a session and the bundled program otherwise', { skip: process.platform === 'win32' }, () => {
+test('elsewhere a shell script starts the session program with its environment for a session, and the bundled program for anything else', { skip: process.platform === 'win32' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-wrapper-'));
   try {
     const calls = path.join(dir, 'wrapper-calls.txt');
@@ -81,9 +81,9 @@ test('elsewhere the shell script starts the session program with its environment
     assert.deepEqual(run([bundled, '--input-format', 'stream-json', '--mcp-config', json]),
       { who: 'stand-in.js', args: ['--input-format', 'stream-json', '--mcp-config', json], env });
     assert.deepEqual(run([bundled, '--version']), { who: 'bundled.js', args: ['--version'], env: { T7_BG_GATES: null, CLAUDE_STAND_IN_PROFILE: null } });
-    assert.equal(fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean).length, 2, 'each call is a line of the calls file');
+    assert.equal(fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean).length, 2, 'each call adds a line to the calls file');
     const prep = { dir, calls, wrapperEnv: env, wrapperSession: [process.execPath, standIn] };
     cc.rewriteWrapper(prep, { CLAUDE_STAND_IN_PROFILE: 'other' });
-    assert.equal(run([bundled, '--input-format', 'stream-json']).env.CLAUDE_STAND_IN_PROFILE, 'other', 'a new profile reaches the sessions started after it');
+    assert.equal(run([bundled, '--input-format', 'stream-json']).env.CLAUDE_STAND_IN_PROFILE, 'other', 'sessions started after the profile changes get the new profile');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

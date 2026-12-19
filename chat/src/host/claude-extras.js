@@ -142,11 +142,11 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * lists one of that name. A `bare` command stands in for the program's only without words: typed with words it goes to
  * the program, as the panel sends /model <name> and /effort <level>. `words` marks the ones that take what is typed after
  * them, when the page hands it over (createClaudeExtras' passesWords). A `rowHiddenBy` command is given `slashOnly`
- * while the conversation's field of that name says `productDisabled: true`: /feedback, which the page lists as Report a
- * problem and as /feedback, and where a turn said the organization refuses feedback as /feedback alone, as Claude Code's
- * panel takes Report a problem out of its menu then and keeps /feedback and /bug, which say so when picked (feedback.js
- * offNotice). An
- * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo(). An
+ * while the conversation's field of that name says `productDisabled: true`. That is /feedback: the page lists it as
+ * Report a problem and as /feedback, and as /feedback alone once a turn said the organization refuses feedback, as
+ * Claude Code's panel then takes Report a problem out of its menu and keeps /feedback and /bug, which say so when
+ * picked (feedback.js offNotice).
+ * An `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo(). An
  * `account` one only while Claude Code's panel would list it, by how the engine says the program signs in
  * (claude-account.js accountActionsOffered): /login (Switch account) and /logout (Sign out); otherwise it is given
  * `unlisted`, for its name typed in full.
@@ -988,7 +988,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const signedIn = info && info.details && info.details.signIn && typeof info.details.signIn === 'object' ? info.details.signIn : null;
     return signedIn && typeof signedIn.method === 'string' ? signedIn.method : null;
   }
-  /* What of the account's commands the page was last given, the rows and the unlisted ones, and whether /feedback came
+  /* Which of the account's commands the page was last given, as rows and as unlisted ones, and whether /feedback came
      alone (accountKey), null before it asked: when that changes, it is given its commands again, the feedback part on
      a turn's start or end, when the program has said whether the organization refuses feedback. */
   let accountGiven = null;

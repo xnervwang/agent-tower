@@ -21,12 +21,12 @@
  * is as wide as the message box and the box keeps its own width, the page's less --page-side at each side, and the
  * bottom bar its ground, the page's less the log's scrollbar: neither is narrowed for the rail. Both cases are seen in
  * a tab and in the side bar. In the short window, with the rail hidden over a command's approval, the rail comes back
- * when the window grows tall again with the request still waiting, and when, short again, the request is answered; each
+ * when the window grows tall again with the request still waiting, and when it is answered in the short window; each
  * time the point in the middle of each of its buttons is again the button's own. A card in the message box's place is
  * as wide as the box, like Codex's question in that place, and no button of any card runs past the page's sides.
  * On a card with a file's change, the answers stand clear of the change's box and the row under it, with the card
- * scrolled to its top and to its end: in a low view a risen card keeps its answers at its foot and scrolls what is
- * above them (claude-view-under.css), so there the answers could cover that row.
+ * scrolled to its top and to its end: in a low view a card that rises keeps its answers at its bottom and scrolls what
+ * is above them (claude-view-under.css), so there the answers could cover that row.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -159,7 +159,8 @@ function readRailCard() {
     const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
     return { id: b.id, ...x, own: !!at && (at === b || b.contains(at)), at: at ? named(at) : null };
   }) : [];
-  /* The same for the hidden rail's buttons: a click lands on a button when the element at that point is the button. */
+  /* The same for the hidden rail's buttons: a click at a button's middle reaches it only if the element there is the
+     button. */
   const hiddenButtons = railHidden ? [...rail.querySelectorAll('.rail-btn')].filter(laid).map((b) => {
     const x = box(b);
     const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
@@ -282,7 +283,7 @@ async function run(t) {
   };
   /* The rail's place, whether it shows, an open request's and the bottom bar's rail-by follow the request in the page's
      next frames (rail-over.js, from requestAnimationFrame and a ResizeObserver), which a slow window draws late: a
-     reading is checked once it shows them done, or as it stands after 3 seconds. */
+     reading is checked once it shows all of these settled, or as it stands after 3 seconds. */
   const railDone = (r) => !!r && ((r.railHidden && !r.hiddenReached.length) || (r.railOn && !r.under.length && !r.overlap && !r.railCovered.length
     && !(r.ground && r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5 && r.ground.right > r.rail.left + 0.5)));
   const measureOne = async (frame, where, width, asked, c) => {
@@ -336,15 +337,15 @@ async function run(t) {
     }
     if (where === 'tab' && asked === TAB_WIDTHS[0] && c.name === 'edit') {
       await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
-        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
+        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and at the foot of the page, right above Work locally, the message box hidden while it waits, the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
     }
     if (where === 'side' && asked === SIDE_WIDTHS[1] && c.name === 'command') {
       await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
-        expect: 'The secondary side bar, narrow, with a Codex conversation: at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
+        expect: 'The secondary side bar, narrow, with a Codex conversation: at the foot of the page, right above Work locally, the message box hidden while it waits, the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
     }
     if (where === 'side short' && asked === SIDE_WIDTHS[1] && c.name === 'edit') {
       await shot('cx-railcard-3-edit-side-short', { features: ['codex rail clear of a request'], part: AUX,
-        expect: 'The secondary side bar, narrow, in a window 600 pixels high, with a Codex conversation: the open request "Make this edit to totals.js?" fills the log over Work locally, the message box not shown while it waits, its folder line, the box of the change and under the box its row "N more lines" with a down arrow, whole, then the answers "Allow once", "Allow for this session" and "Deny". No answer stands over the row or the box. No strip of buttons at the right edge, which has no room above the card: the card reaches as far right as Work locally under it, its fold arrow at the right end of its title whole. Not: buttons over the card, or the card narrower than Work locally.' });
+        expect: 'The secondary side bar, narrow, in a window 600 pixels high, with a Codex conversation: the open request "Make this edit to totals.js?" fills the log over Work locally, the message box not shown while it waits; the request has its folder line, the change in a box, a whole "N more lines" row with a down arrow under that box, then the answers "Allow once", "Allow for this session" and "Deny". No answer stands over the row or the box. No strip of buttons at the right edge, which has no room above the card: the card reaches as far right as Work locally under it, and the fold arrow at the right end of its title is whole. Not: buttons over the card, or the card narrower than Work locally.' });
     }
   };
 

@@ -248,9 +248,6 @@ function start(context, log, opts = {}) {
     if (Array.isArray(disposables)) disposables.push(sub);
     return sub;
   };
-  /* The agent of new conversations that name none, for the chat pages (newAgent below): the session list's, which
-     its New bar shows, once the views are built; the agent the chat pages' settings pick is handed in for the list to
-     use while none is picked in the bar. */
   const newAgentChanges = sources.emitter();
   let newDefault = '';
   host.newDefault = () => newDefault;
@@ -726,11 +723,14 @@ function start(context, log, opts = {}) {
         try { return await views.sessionList.act('unarchive', [key]); } catch (e) { say(`history list: unarchiving: ${(e && e.message) || e}`); return 'failed'; }
       },
     }),
-    /* For Agent Tower's own chat pages: the agent of a new conversation that names none, one value with the one the
+    /* For Agent Tower's own chat pages: the agent for a new conversation that does not name one, always the one the
        session list's New bar shows (session-list.js newAgent). now() is its source id, '' while this window has no
        session list; onDidChange(fn) fires when now() may answer differently and returns { dispose }; choose(sourceId)
-       picks that agent as the bar's menu does, keeping the half used last; setDefault(sourceId) gives the agent the chat
-       pages' settings pick, which the list uses while no agent is picked in the bar. None throws. */
+       picks that agent as the bar's menu does, keeping the half used last; setDefault(sourceId) gives the agent the
+       chat pages' settings pick, which the list uses while no agent is picked in the bar; takeTemporary(sourceId), for
+       a conversation the user starts from one of the chat pages' own New Conversation entries, says whether it is to be
+       temporary: true while the bar's hourglass is on and that agent starts temporary conversations, which turns the
+       hourglass off. None throws. */
     newAgent: Object.freeze({
       now: newAgentNow,
       onDidChange: (fn) => {
@@ -749,6 +749,11 @@ function start(context, log, opts = {}) {
         newDefault = id;
         if (closing || !views || !views.sessionList || typeof views.sessionList.newDefaultChanged !== 'function') return;
         try { views.sessionList.newDefaultChanged(); } catch (e) { say(`new conversations' agent: ${(e && e.message) || e}`); }
+      },
+      takeTemporary: (sourceId) => {
+        const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+        if (!id || closing || !views || !views.sessionList || typeof views.sessionList.takeTemporaryNext !== 'function') return false;
+        try { return views.sessionList.takeTemporaryNext(id) === true; } catch (e) { say(`new conversations' hourglass: ${(e && e.message) || e}`); return false; }
       },
     }),
     /* With 'confirmRequest' (src/confirm-request.js). */

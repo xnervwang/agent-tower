@@ -4,13 +4,9 @@
 
 'use strict';
 /*
- * On a Claude Code page, a subagent's call in the agent map's details is named as Claude Code's panel names it there,
- * by the head of the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to
- * the conversation's folder; a command's description, or the panel's words for a plain command, or nothing; a search's
- * pattern in quotes with the folder searched; the tool's own words for the others, and the name alone for a tool
- * Claude Code does not have. A Claude Code subagent's step keeps the short fields of its call's input for it
- * (view-model childStep), and only a Claude Code page names its calls so (chat.js). The calls and their expected
- * names are those of a made-up subagent laid side by side with the panel's transcript of it.
+ * On a Claude Code page, the agent map's details show each call of a subagent with the head the Claude Code panel
+ * gives the call's row (media/claude-call-head.js). The calls and their expected names are those of a made-up
+ * subagent laid side by side with the panel's transcript of it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -47,7 +43,7 @@ const D = {
 const line = (h) => [h.name, h.file ? `${h.label}${h.after}` : '', h.dir, h.words].filter(Boolean).join(' ').replace(/\u00a0/g, ' ');
 const step = (name, head, more = {}) => ({ kind: 'tool', id: 't', name, summary: '', state: 'done', head, ...more });
 
-test("each call of a subagent is named in the details as the panel's transcript of it names the call's row", () => {
+test("each subagent call in the details reads as the head of its row in the panel's transcript", () => {
   const CASES = [
     [step('Read', { file_path: `${CWD}/src/a.js` }), 'Read a.js src'],
     [step('Read', { file_path: `${CWD}/src/lib/deep/c.js`, offset: 10, limit: 5 }), 'Read c.js (lines 10-14) src/lib/deep'],
@@ -73,11 +69,11 @@ test("each call of a subagent is named in the details as the panel's transcript 
   for (const [s, want] of CASES) assert.equal(line(H.head(s, D)), want, `${s.name} ${JSON.stringify(s.head)}`);
 });
 
-test('a call on a file links the file by its whole path; one with no file is named alone, a notebook by how it edits the cell', () => {
+test('a call on a file links its whole path, and calls without a file or on a notebook are named as the panel names them', () => {
   const h = H.head(step('Edit', { file_path: `${CWD}/src/a.js` }), D);
   assert.deepEqual([h.file, h.label, h.dir, h.words], [`${CWD}/src/a.js`, 'a.js', 'src', '']);
   const read = H.head(step('Read', null, { path: '/work/notes/README.md' }), D);
-  assert.deepEqual([read.file, read.label, read.dir], ['/work/notes/README.md', 'README.md', '/work/notes'], 'a Read whose step keeps only its path still links it');
+  assert.deepEqual([read.file, read.label, read.dir], ['/work/notes/README.md', 'README.md', '/work/notes'], 'a Read step with only its path still links the file');
   assert.equal(line(H.head(step('Edit', {}), D)), 'Edit file');
   assert.equal(line(H.head(step('Write', null), D)), 'Write file');
   assert.equal(line(H.head(step('Read', {}), D)), 'Read');
@@ -86,11 +82,11 @@ test('a call on a file links the file by its whole path; one with no file is nam
   assert.equal(line(H.head(step('Grep', { pattern: 'x', path: CWD, glob: '*.js', type: 'js' }), D)), 'Grep "x" (glob: *.js, type: js)', 'the conversation\'s own folder is not named');
   assert.equal(line(H.head(step('Grep', { pattern: 'x', path: '/var/log' }), D)), 'Grep "x" (in /var/log)');
   assert.equal(line(H.head(step('SubagentHandback', { report: 'done' }, { summary: 'done' }), D)), 'Send report');
-  assert.equal(line(H.head(step('Task', { description: 'Look around', prompt: 'p' }, { summary: 'Look around' }), D)), 'Agent Look around', 'an older name of a tool is one Claude Code has');
+  assert.equal(line(H.head(step('Task', { description: 'Look around', prompt: 'p' }, { summary: 'Look around' }), D)), 'Agent Look around');
   assert.equal(H.head({ kind: 'text', text: 'x' }, D), null);
 });
 
-test("a command without a description is named in the panel's words for it, or not at all", () => {
+test("a command without a description gets the panel's summary of it, or no words at all", () => {
   const W = [
     ['ls -la src', 'List src'], ['ls', 'List files'], ['ls -l', 'List files'], ['cat a.txt', 'Read a.txt'], ['head -n 20 a.txt', 'Read a.txt'],
     ['tail -5 log/app.log', 'Read log/app.log'], ['wc -l a.txt', 'Read a.txt'], ['sed -n 1,20p a.txt', 'Read a.txt'],
@@ -104,11 +100,11 @@ test("a command without a description is named in the panel's words for it, or n
   assert.equal(H.commandWords('Get-ChildItem src', 'powershell'), 'List src');
   assert.equal(H.commandWords('gc a.txt; pwd', 'powershell'), 'Read a.txt');
   assert.equal(H.commandWords('Remove-Item x', 'powershell'), undefined);
-  assert.equal(line(H.head(step('Bash', { command: 'rm -rf build' }, { summary: 'rm -rf build' }), D)), 'Bash', 'a command the panel has no words for is named alone');
+  assert.equal(line(H.head(step('Bash', { command: 'rm -rf build' }, { summary: 'rm -rf build' }), D)), 'Bash', 'a command the panel has no summary for shows the tool name alone');
   assert.equal(line(H.head(step('PowerShell', { command: 'Get-Content a.txt' }), D)), 'PowerShell Read a.txt');
 });
 
-test("a Claude Code subagent's step keeps its call's short input fields, another agent's none", () => {
+test("a Claude Code subagent's step keeps the short fields of its call's input; another agent's step keeps none", () => {
   const begin = (engine) => vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 },
     { type: 'toolCall', id: 'call_sub', name: 'Agent', input: { description: 'Tidy' }, at: 11 }], vm.initialState(), 10);
   const sub = (extra) => ({ type: 'subagent', childId: 'c1', title: 'Tidy', status: 'running', toolId: 'call_sub', ...extra });
@@ -117,11 +113,11 @@ test("a Claude Code subagent's step keeps its call's short input fields, another
     const s = vm.reduceAll([sub(), sub({ event: { type: 'toolCall', id: 'c1:e', name: 'Edit', input: { file_path: '/w/a.js', old_string: big, new_string: 'y', replace_all: false, nested: { a: 1 } } } })], begin(engine), 12);
     return s.items.find((it) => it.kind === 'tool' && it.toolId === 'call_sub').child.entries;
   };
-  assert.deepEqual(steps('claude')[0].head, { file_path: '/w/a.js', new_string: 'y', replace_all: false }, 'only words, numbers and flags short enough are kept');
+  assert.deepEqual(steps('claude')[0].head, { file_path: '/w/a.js', new_string: 'y', replace_all: false }, 'only short strings, numbers and booleans are kept');
   assert.equal(steps('opencode')[0].head, undefined);
 });
 
-test('only a Claude Code page names its calls so, with the folder and the lines after the name in the quiet ink', () => {
+test('only a Claude Code page names its calls this way, with the folder and the lines after the name in the quiet ink', () => {
   assert.match(CHAT, /const CALLHEAD = AGENT === 'Claude Code' && TN && window\.ClaudeCallHead \? window\.ClaudeCallHead : null;/);
   const card = CHAT.slice(CHAT.indexOf("const words = el('span', 'map-tool-words');"));
   assert.ok(card.indexOf('CALLHEAD.head(t, callHeadOf)') >= 0 && card.indexOf('CALLHEAD.head(t, callHeadOf)') < card.indexOf('ML.callName(t.name)'),

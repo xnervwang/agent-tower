@@ -52,6 +52,15 @@ const num = (v) => {
 /* Whether a subagent's task runs in the background. */
 const placeOf = (ev, kept) => (typeof ev.backgrounded === 'boolean' ? ev.backgrounded : kept && typeof kept.backgrounded === 'boolean' ? kept.backgrounded : undefined);
 const placed = (b) => (typeof b === 'boolean' ? { backgrounded: b } : {});
+/* The `progress` of a running subagent's event (src/engines/claude/subagent-data.js): { step, tool, summary,
+   toolUses } with the fields it has, or null for none. */
+function progressOf(p) {
+  if (!p || typeof p !== 'object') return null;
+  const out = {};
+  for (const k of ['step', 'tool', 'summary']) if (text(p[k], 2000)) out[k] = text(p[k], 2000);
+  if (num(p.toolUses) && Number.isInteger(p.toolUses)) out.toolUses = p.toolUses;
+  return Object.keys(out).length ? out : null;
+}
 
 /* The events of a conversation's own words and work, which make it active whenever they come (onEvent). */
 const ACTIVITY_EVENTS = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'compaction', 'other']);
@@ -447,10 +456,14 @@ function createSessionManager(deps) {
           /* Whether it handed back its report and waits on a command of its own (Claude Code's `parked`). */
           const parked = ev.parked === true;
           const backgrounded = placeOf(ev, was || prior);
+          /* An event without `progress` keeps the one an earlier event gave. */
+          const progress = progressOf(ev.progress) || (was ? was.progress || null : null);
           if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
-            && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked && was.backgrounded === backgrounded) return;
+            && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked && was.backgrounded === backgrounded
+            && JSON.stringify(was.progress || null) === JSON.stringify(progress)) return;
           e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since, ...(tokens ? { tokens } : {}),
-            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}), ...(parked ? { parked: true } : {}), ...placed(backgrounded) });
+            ...(transcript ? { transcript } : {}), ...(model ? { model } : {}), ...(parked ? { parked: true } : {}), ...placed(backgrounded),
+            ...(progress ? { progress } : {}) });
         } else {
           e.over.delete(key);
           e.over.add(key);
@@ -520,8 +533,9 @@ function createSessionManager(deps) {
       default:
         /* What the conversation says, or anything while a turn runs or waits, makes it active. Opening an old one brings
            events of its record that are not (Claude Code's promptCache and sessionChanges, a usage of zeros once the
-           model's window is known), so that its row keeps the time of its last message; nor is a row the engine takes
-           back (`withdrawn`, Codex's suggestion of Approve for me answered in another conversation's page). */
+           model's window is known), so that its row keeps the time of its last message. A row the engine takes back
+           (`withdrawn`, such as Codex's suggestion of Approve for me once it is answered in another conversation's
+           page) does not make it active either. */
         if (e.state === 'working' || e.state === 'waiting' || (ACTIVITY_EVENTS.has(ev.type) && ev.withdrawn !== true)) e.lastActiveAt = at;
         /* The turn's reply after its last tool call, for the quiet check at its end: a supervisor that reads a
            conversation and then answers with a dash has nothing for the user to read either. */
@@ -719,11 +733,13 @@ function createSessionManager(deps) {
     /* A turn in progress queues the text. `extra` is { images, files } as conversation.send takes it. Returns a Promise
        of whether the conversation took it, as src/delivery-receipt.js tells it ({ taken, how } or { taken: false,
        reason }), for one who hands on a message to say so. */
-    send(id, text, extra) {
+    send(id, text, extra, how) {
       const e = entries.get(id);
       if (!e) throw new Error('the conversation is not open in this window');
       const conv = e.conversation;
-      const got = receive(conv, () => (extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
+      /* `how` ({ op }) for a conversation that keeps its sends (conversation host): a message sent again under its id. */
+      const kept = how && conv.keepsSends === true;
+      const got = receive(conv, () => (kept ? conv.send(text, extra || {}, how) : extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
         { engine: String(conv.engine || ''), text, log: (l) => log(`send to ${id}: ${l}`) });
       e.receipts.add(got);
       got.done.then((r) => {

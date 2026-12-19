@@ -25,7 +25,7 @@
  *   the model button       "5.5 High", the model and effort the new conversation runs, named as a conversation's pill
  *                          names them. A model Codex does not have shows the name config.toml gives it (Codex's home
  *                          page says Custom), cut short with an ellipsis when long, then the effort, and the hover
- *                          names it whole (modelParts); its popup is Codex's effort box:
+ *                          shows the full name (modelParts); its popup is Codex's effort box:
  *                          the effort's name, the model under it (which opens the list of models Codex lists, a model
  *                          picked there taking its effort as Codex's composer gives it, codex-chrome.js pickEffort),
  *                          Reset to default while the choice is explicit, and a stop per effort Codex's model controls
@@ -304,8 +304,8 @@
 
   /* ---------- the page ---------- */
 
-  /* deps: { api, box, icons, kit(), put?(text, caret) }; put, where given, puts words the menus pick in the box so that
-     Undo takes them back, false where it could not. */
+  /* deps: { api, box, icons, kit(), put?(text, caret) }; put, when given, inserts the text a menu picks
+     into the box so that Undo can take it back, and returns false where it could not. */
   function create(deps) {
     const { api, box } = deps;
     if (typeof document !== 'object' || !document) return null;
@@ -746,8 +746,7 @@
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       document.body.append(cover);
-      /* The first of its controls has the focus, as in Codex's: Learn more; and the focus stays in the dialog, Tab and
-         Shift+Tab going round its three controls, until it closes (codex-chrome.js holdDialog). */
+      /* As in Codex, Learn more has the focus when the dialog opens. */
       learn.focus();
       release = chromeOf().holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
@@ -902,7 +901,7 @@
       else if (it.id === 'goal') { H.plan = false; H.goal = true; paint(); box.focus(); }
       else if (it.id === 'plan') { H.plan = !H.plan; paint(); box.focus(); }
     }
-    /* Whether put() is putting words in, whose input the menus are not to read (onInput). */
+    /* True while put() writes into the box, so that onInput does not read that input as typing for the menus. */
     let putting = false;
     function put(r) {
       if (!r) return;

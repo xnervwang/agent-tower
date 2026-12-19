@@ -63,11 +63,11 @@ const MESSAGE = `Message from "Release checks" (codex:${CX}), not from the user:
 
 test("the Command Palette's New commands start conversations through newConversationId(), and every page comes from show() with the trust gate", () => {
   for (const [command, call] of [['newConversation', 'newConversation()'],
-    ['newClaudeConversation', "newConversationId({ engine: 'claude' })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar', waits: true })"]]) {
+    ['newClaudeConversation', "newConversationId({ engine: 'claude', user: true })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar', waits: true, user: true })"]]) {
     const line = INDEX.split('\n').find((l) => l.includes(`registerCommand(\`\${brand.prefix}.${command}\``));
     assert.ok(line && line.includes(call), `${command} calls ${call}`);
   }
-  assert.match(INDEX, /const newConversation = \(\) => newConversationId\(\{ waits: true \}\)/);
+  assert.match(INDEX, /const newConversation = \(\) => newConversationId\(\{ waits: true, user: true \}\)/);
   const make = bodyOf('newConversationId');
   assert.equal(INDEX.split('backend.createSession(').length, 2, 'one place makes a conversation');
   assert.ok(make.includes('backend.createSession(') && make.includes('openSession(s.id, where, viewColumn ? { viewColumn } : {})'), 'and opens its page');

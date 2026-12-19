@@ -13,7 +13,7 @@
  *                          size, with its title, its three kinds each after a coloured icon (the icons of one size, in
  *                          one column and clear of the names), Learn more, Cancel and Confirm; the button
  *                          still the mode in use while it is open; Tab and Shift+Tab go round Learn more, Cancel and
- *                          Confirm, the focus never leaving it; Cancel and a click beside it leave the mode, Confirm
+ *                          Confirm without leaving it; Cancel and a click beside it leave the mode, Confirm
  *                          turns it on, and no VS Code dialog asks
  *   a hover in a light     in Light 2026 the approval mode's hover reads: its words stand out from its ground, and its
  *   theme                  ground from the page under it
@@ -78,8 +78,8 @@ function readFaFocus() {
 const FA_ROUND = Object.freeze(['Learn more', 'Cancel', 'Confirm']);
 /*
  * Presses `key` (Tab or Shift+Tab) `n` times in the open Full access dialog of chat page `chat`, each time waiting for
- * the focus to move; resolves with where it was after each press, and where it was to be (`want`): the control after
- * the one it was on, or before it for Shift+Tab, round the three.
+ * the focus to move; resolves with where it was after each press, and where it should have gone (`want`): the control
+ * after the one it was on, or before it for Shift+Tab, round the three.
  */
 async function faKeys(t, chat, key, n) {
   const { page, until } = t;
@@ -95,8 +95,8 @@ async function faKeys(t, chat, key, n) {
   return out;
 }
 const wentRound = (presses) => presses.length > 0 && presses.every((x) => x.open && x.page && x.want !== null && x.at === x.want);
-/* In the page: the last drawn dialog matching `sel`, its controls in the order Tab goes through them (taken as the page
-   takes them, codex-chrome.js focusables), which of them has the keyboard's focus, and whether the page has it at all. */
+/* In the page: the last drawn dialog matching `sel`, its controls in Tab order (found the way the page finds them,
+   codex-chrome.js focusables), which of them has the keyboard's focus, and whether the page has it at all. */
 function readBoxFocus(sel) {
   const ds = [...document.querySelectorAll(sel)].filter((d) => d.getClientRects().length > 0);
   const d = ds[ds.length - 1] || null;
@@ -110,7 +110,7 @@ function readBoxFocus(sel) {
 }
 /*
  * Presses `key` (Tab or Shift+Tab) `n` times in the open dialog `sel` of chat page `chat`; resolves with where the focus
- * was after each press, and where it was to be (`want`): the control after the one it was on, or before it for
+ * was after each press, and where it should have gone (`want`): the control after the one it was on, or before it for
  * Shift+Tab, round the dialog's controls (the same one again in a dialog of one control).
  */
 async function boxKeys(t, chat, sel, key, n) {
@@ -210,7 +210,7 @@ async function run(t) {
       const back = await faKeys(t, chat, 'Shift+Tab', 4);
       const held = await chat.evaluate(readDialog);
       check(wentRound(on) && wentRound(back) && held.open && held.button === 'Ask for approval',
-        'in it Tab and Shift+Tab go round Learn more, Cancel and Confirm, the focus never leaving it, and the mode stays as it was', { on, back, button: held.button });
+        'in it Tab and Shift+Tab go round Learn more, Cancel and Confirm without leaving the dialog, and the mode stays as it was', { on, back, button: held.button });
     }
     await shot('cx101menu-2-full-access', { features: ['codex-full-access-dialog'], part: EDITOR,
       expect: 'A Codex conversation in a tab, dimmed, with a dialog in the middle of the page: a warning triangle and "Turn on Full Access?", a grey paragraph, a rounded panel with three rows, a blue folder, a grey terminal and a green globe, each before a bold name over a grey line ("Files and folders", "Terminal commands", "Internet and connected apps"), then "This comes with risks like loss or exposure of sensitive data and prompt injection. You can turn this off. Learn more" and at the bottom "Cancel" and a dark red "Confirm" with a warning triangle. Under the dim the toolbar still reads "Ask for approval".' });

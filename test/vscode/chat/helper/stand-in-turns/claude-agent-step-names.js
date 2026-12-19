@@ -7,8 +7,9 @@
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-agent-step-names]`, used by the
  * window test of a Claude Code page's calls (lib/claude-bash.js): the model calls Agent, whose subagent calls
  * PowerShell, TodoWrite and an MCP tool, each call's result sent as the program sends a subagent's, and then says
- * REPLY; the Agent call's result comes, and the model ends its turn with CLOSING. The page names each of the
- * subagent's calls under the Agent row as Claude Code's panel names its row (STEPS). The ids and words are made up.
+ * REPLY; the Agent call's result comes, and the model ends its turn with CLOSING. The page heads each of the
+ * subagent's calls under the Agent row as Claude Code's panel heads its row: the names in STEPS, then the call's
+ * words (WORDS), an MCP tool's after its server's name. The ids and words are made up.
  */
 const RUN = Object.freeze({
   agent: Object.freeze({ description: 'List the scripts', prompt: 'List the scripts in this folder and note what is left to do.', subagent_type: 'general-purpose' }),
@@ -22,8 +23,9 @@ const RUN = Object.freeze({
   result: 'build.ps1 and test.ps1.',
   closing: 'The subagent listed the scripts.',
 });
-/* The names the page gives the subagent's calls, in order. */
-const STEPS = Object.freeze(['PowerShell', 'Update todos', 'Rates MCP \u00b7 lookup rate']);
+/* The names the page gives the subagent's calls, in order, and the words after each name. */
+const STEPS = Object.freeze(['PowerShell', 'Update todos', 'Rates MCP']);
+const WORDS = Object.freeze(['List the scripts', '', 'lookup rate']);
 
 function play(ctx) {
   const agent = ctx.id('toolu');
@@ -40,4 +42,4 @@ function play(ctx) {
   ctx.end(RUN.closing, { num_turns: 2 });
 }
 
-module.exports = { play, RUN, STEPS };
+module.exports = { play, RUN, STEPS, WORDS };

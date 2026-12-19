@@ -39,7 +39,7 @@
  *                  that model/list marks hidden, which the host sends ('cxChromeModel'), named by its name with its
  *                  own efforts in the row and no row of the list, as Codex's composer adds it to the list it names
  *                  models from (pillKnown, hiddenOption); a model Codex
- *                  does not have named by its id, cut short with an ellipsis where it is long and named whole on
+ *                  does not have named by its id, cut short with an ellipsis where it is long and shown in full on
  *                  the hover (pillName), after Codex's
  *                  Custom, with the effort Codex runs the conversation with, which the host sends ('cxChromeEffort'),
  *                  after it ("openai.gpt-oss-120b-1:0 Light") and in the row; and the pill while the models load or,
@@ -576,22 +576,19 @@
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* Whether an approval that has just come in takes the focus on its first answer, Allow once, so that Enter allows
-     it, as Codex's own page has its approval take it: from the message box too, whatever it holds, the words typed
-     there staying in it for after the approval, as Codex's page keeps them in its box; from what takes no typed text,
-     such as the page itself, the log or a button, or with nothing focused; not from another field the user may be
-     typing in (an input, a text box or an editable part, such as the Find in session bar's). `active` is the focused
-     element, `box` the message box. */
+     it, as on Codex's own page: from the message box too, whatever is typed there, which stays in the box for after
+     the approval; not from another field the user may be typing in, such as the Find in session bar's. */
   function approvalTakesFocus(active, box) {
     if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* The bar's mark that an approval takes the message box's place (chat.js coverBox), as Codex's own page takes its box
-     away while an approval waits and puts it back as the approval is answered: codex-chrome.css takes the box and its
-     row of buttons out of the page meanwhile, what is written in it, its files and its caret kept. */
+     away while an approval waits and puts it back as the approval is answered: codex-chrome.css hides the box and its
+     row of buttons while the mark is set, with their contents and the caret kept. */
   const APPROVAL_COVERS = 'data-cx-approval';
   /* Whether approval `entry`, the one the page's keys answer (chat.js openPermission: the oldest still waiting, not
      answered here, its card shown), takes the message box's place: while its card is open; folded to its title, it
-     leaves the box. Questions and the suggestion of Approve for me are no approvals here. */
+     leaves the box. Questions and the suggestion of Approve for me do not count as approvals here. */
   function approvalCovers(entry) {
     return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
   }
@@ -706,14 +703,14 @@
   /*
    * Lays out the row under a message box wider than 400px, as Codex's composer footer keeps its controls on one line
    * by dropping their labels as it narrows. A row that does not fit first drops the labels of Codex's own buttons
-   * (wordsOff). Only if it still does not fit with all of them dropped do the information, Focus view and sound
-   * buttons, the context ring and the agent map's pill move to a line of their own under it (codex-chrome.css
+   * (wordsOff). If it still does not fit with all of them dropped, the information, Focus view and sound buttons,
+   * the context ring and the agent map's pill move to a line of their own under it (codex-chrome.css
    * data-cx-line), so that the buttons do not wrap onto another line and grow the message box as the page narrows or
    * as the pill comes and goes. `fits(line, off)` lays the row out, with that second line when `line` is true and the
    * labels in `off` hidden, and says whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
-    /* wordsOff first tries the row as it is. */
+    /* Whether the row fits as it is, which wordsOff tries first. */
     let whole = null;
     const off = wordsOff((o) => { const ok = fits(false, o); if (whole === null) whole = ok; return ok; }, shown);
     if (whole) return { line: false, off: [] };
@@ -798,9 +795,9 @@
   const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
-     turn; a held key does not stop it. While an approval the page has answered waits for the host to say it is over
+     turn; a held key does not stop it. After the page answers an approval and until the host says it is over
      (`settling`), Esc does nothing, as on Codex's own page, whose keyboard is still on the answered card then. 'arm',
-     'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a repeat while armed and while settling, or
+     'stop' (which the page carries out as chat.js's escapeAction does), 'hold' for a repeat while armed and while settling, or
      '' when the key is not this one's to take. */
   const STOP_ARM_MS = 2000;
   function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false, settling = false } = {}) {
@@ -840,7 +837,7 @@
     mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning', persistent: 'Persistent mode',
     approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
-  /* Icons for the slash menu rows of Codex's own commands: a ring for Compact, a file for Init. */
+  /* Icons for the slash menu rows of Codex's own commands. */
   const SLASH_ICONS = Object.freeze({ compact: 'circle-large-outline', init: 'file' });
   const slashIcon = (it) => (it && !it.page && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_ICONS, it.name) ? SLASH_ICONS[it.name] : '');
   /* Codex's id of a speed's row, which its slash menu scores the words on with the row's title: service-tier:<tier>,
@@ -1819,18 +1816,18 @@
     if (!box || typeof box.querySelectorAll !== 'function') return [];
     return [...box.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled && !(n.tabIndex < 0) && (typeof n.getClientRects !== 'function' || n.getClientRects().length > 0));
   }
-  /* The modal dialogs holdDialog holds the keys of now: Esc is theirs before it stops a turn (escapeTaken). */
+  /* The modal dialogs: Esc goes to them before it can stop a turn (escapeTaken). */
   const held = new Set();
 
   /*
    * The keys of a dialog over a Codex page while it is open, as Codex's dialogs take them: the focus stays among its
    * controls, Tab from the last going on to the first and Shift+Tab from the first back to the last, and Esc dismisses
-   * it wherever the focus is; a focus that comes to rest outside it some other way is brought back to the control
-   * that had it last. holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in
-   * their order (by default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false,
-   * as Codex's Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only
-   * while the focus is in it, and a focus that goes out of it stays there. Returns the function that lets the keys and
-   * the focus go, to run as it closes.
+   * it wherever the focus is; focus moved outside it some other way goes back to the control that had it last.
+   * holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in their order (by
+   * default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false, as Codex's
+   * Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only while
+   * the focus is in it, and the focus may leave it. Returns the function that lets the keys and the focus go, to run as
+   * it closes.
    */
   function holdDialog(doc, box, { controls, dismiss, modal = true } = {}) {
     if (!doc || typeof doc.addEventListener !== 'function') return () => {};
@@ -1871,7 +1868,6 @@
       doc.removeEventListener('focusin', onIn, true);
     };
   }
-  /* Whether a modal dialog holdDialog holds is open. */
   const dialogHeld = () => held.size > 0;
 
   function create(deps) {
@@ -2433,7 +2429,8 @@
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
     /* `whereNow`: whether the folder is in a git repository, the branch checked out there, and whether the conversation
-       has started (null where the host does not say). */
+       has started (null where the host does not say); first as the page's HTML has them (whereBoot), then as the host's
+       cxChromeWhere tells them (whereFrom). */
     const boot = whereBoot(document.body);
     let whereNow = { git: boot ? boot.git : true, branch: '', started: boot && 'started' in boot ? boot.started : null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
@@ -2764,10 +2761,10 @@
         }
       };
       let queued = false;
-      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width: it is
-         not laid out meanwhile, which would leave it marked for no room at all and drawn so for a frame as the box comes
-         back, a line too many. It keeps its marks, right again as it comes back at the same width; a change it missed
-         meanwhile (`missed`) is laid out as it comes back, before that frame is drawn. */
+      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width. It
+         is not laid out meanwhile: that would mark it as having no room at all, and the extra line those marks give
+         would show for a frame when the box returns. Its marks are still right if it returns at the same width; a change it
+         missed meanwhile is laid out on its return, before that frame is drawn. */
       const outOfPage = () => row.getClientRects().length === 0;
       let missed = false;
       const fitWords = () => {
@@ -3283,7 +3280,6 @@
      * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
-     * While it is open Tab and Shift+Tab go round Learn more, Cancel and Confirm (holdDialog).
      */
     let fullAccess = null;
     function askFullAccess(m) {
@@ -3349,7 +3345,7 @@
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       document.body.append(cover);
-      /* As in Codex, Learn more has the focus when the dialog opens, and the focus stays in the dialog until it closes. */
+      /* As in Codex, the dialog opens with the focus on Learn more and holds it until it closes. */
       learn.focus();
       release = holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
@@ -3429,7 +3425,6 @@
       turnBox.back = back || null;
       turnBox.cover.hidden = false;
       turnBox.close.focus();
-      /* As Codex's dialog, it keeps the focus until it closes, and Esc closes it wherever the focus is. */
       if (turnBox.release) turnBox.release();
       turnBox.release = holdDialog(document, turnBox.box, { dismiss: turnBox.shut });
     }
@@ -3500,12 +3495,12 @@
     /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
        press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. Whether a turn
        runs is chat.js's (deps.busy), not whether the stop button shows: while words or files are in the box it does
-       not, as on Codex's own page, whose Esc still stops the turn then, the first press arming it with nothing shown. A request waiting
-       for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. An approval
-       this page has answered (deps.answered) waits for no answer, though the host has not said yet that it is over:
-       an Esc pressed then, right after the one that declined it, does nothing (escapeStep's `settling`), and once the
-       host has said so it arms the stop as on any running turn, as on Codex's own page; it no longer goes on to
-       chat.js, which finds no request open and would stop the turn. */
+       not, as on Codex's own page, whose Esc still stops the turn then, the first press arming it with nothing shown.
+       A request waiting for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping
+       the turn. Once this page has answered an approval (deps.answered), the host may not have said yet that it is
+       over: an Esc pressed then, right after the one that declined it, does nothing (escapeStep's `settling`), and
+       once the host has said so it arms the stop as on any running turn; it does not go on to chat.js, which finds no
+       request open and would stop the turn. */
     const stopBtn = $('stop');
     let stopArmed = 0;
     let escStops = true;

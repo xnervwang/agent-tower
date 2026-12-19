@@ -31,8 +31,8 @@
  * read (a visible fill other than the one at rest) before it
  * clears the goal; the channel setting goes back as it was, and the tab closes.
  *
- * The step starts with no editor left open by the steps before, and its page is the one of the conversation it opens,
- * found by that conversation's id and then by the id of the conversation its goal starts in its place, its log holding
+ * The step starts with no editor left open by the steps before. Its page is that of the conversation it opens, found
+ * by that conversation's id and then by the id of the conversation the goal starts in its place, its log holding
  * the goal alone. Its stand-in names the threads it starts with ids of its own (handle() at the end of this file): each
  * stand-in otherwise gives its first thread the same id, and a conversation another step's stand-in started under it
  * and left open would be taken for the one the goal starts.
@@ -178,10 +178,10 @@ function wordsAsOfficial(m) {
   return mode && ide;
 }
 
-/* Closes every editor the steps before left open, so that no page of theirs is there when this step's opens. A file left
-   open with changes would have closeAllEditors ask whether to save it, in a dialog over the window that keeps every
-   tab open: such a file is closed without its changes, after a dialog a step before left asking is answered with
-   Escape, its Cancel. Resolves to the files closed that way and the tabs left, which are none. */
+/* Closes every editor earlier steps left open, so that none of their pages is there when this step's page opens. A file
+   left open with changes would have closeAllEditors ask whether to save it, in a dialog over the window that keeps
+   every tab open: such a file is closed without its changes, once Escape (its Cancel) has answered any dialog an
+   earlier step left asking. Resolves to the files closed that way and the tabs left, which are none. */
 async function closeLeft({ page, call, until }) {
   const box = page.locator('.monaco-dialog-box').first();
   if (await box.isVisible().catch(() => false)) {
@@ -219,7 +219,6 @@ async function run(t) {
   };
   /* Finds the page again: the goal's conversation reloads it as it takes it over. */
   const frame = () => until(pageOf, 30000);
-  /* The user's messages in the page's log. */
   const said = (f) => f.evaluate(() => [...document.querySelectorAll('#log .msg.user')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())).catch(() => null);
   let chat = null;
   try {
@@ -228,7 +227,7 @@ async function run(t) {
     await sleep(500);
     const left = await closeLeft(t);
     if (left.reverted && left.reverted.length) console.log(`  note  cx-goalpill: closed without their changes, as a step before left them open: ${left.reverted.join(', ')}`);
-    check(!!left.tabs && left.tabs.length === 0, 'no editor a step before left open is there when the goal pill\'s conversation opens', left);
+    check(!!left.tabs && left.tabs.length === 0, 'no editor left open by an earlier step is there when the goal pill\'s conversation opens', left);
     had = new Set(await pages());
     await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     tab = (await until(async () => (await pages()).find((x) => !had.has(x)) || null, 30000)) || '';
@@ -236,7 +235,7 @@ async function run(t) {
     chat = tab ? await frame() : null;
     if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill', { tab, pages: await pages() })) return;
     const before = await said(chat);
-    check(Array.isArray(before) && before.length === 0, 'the page is the new conversation\'s own: no message of a step before in its log', before);
+    check(Array.isArray(before) && before.length === 0, 'the page is the new conversation\'s own: no message of an earlier step in its log', before);
     /* Make the page at least as wide as the widest width measured, so that the rules keyed to the window's width (IDE
        context shows only its icon in a window of 302px or less) do not change what each width shows; a wide side bar
        left open is closed. */
@@ -262,7 +261,7 @@ async function run(t) {
     chat = set;
     const only = (u) => Array.isArray(u) && u.length === 1 && u[0].includes(GOAL);
     const users = (await until(async () => { const u = await said(chat); return only(u) ? u : null; }, 5000)) || await said(chat);
-    check(own !== tab && only(users), 'the goal started a conversation of its own in the new one\'s place, whose page holds the goal alone, no message of a step before',
+    check(own !== tab && only(users), 'the goal started a conversation of its own in the new one\'s place, whose page holds the goal alone, no message of an earlier step',
       { tab, own, users });
     for (const status of ['paused', 'blocked']) {
       await chat.fill('#input', `goal ${status}`);
@@ -343,8 +342,8 @@ async function run(t) {
       const gone = await until(() => f.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
       check(!!gone, 'Clear goal on the goal bar removes the conversation\'s goal, so the steps after this one start without one');
     }
-    /* Its tab, named by the conversation the step opened after the goal's took it over, closes: left open, it is the
-       page a later step finds first. */
+    /* Its tab closes, still named by the conversation the step opened after the goal's conversation took it over. Left
+       open, it is the page a later step finds first. */
     const ids = [tab, own].filter(Boolean);
     if (ids.length) {
       await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', ids).catch(() => {});
@@ -357,7 +356,7 @@ async function run(t) {
 }
 
 /* For the stand-in app-server, which loads this file after test/fake-codex/goals.js (FAKE_CODEX_EXTRA): it starts each
-   thread as test/fake-codex-app-server.js does, under an id of this step's own, with the process's number in it, in
+   thread as test/fake-codex-app-server.js does, under an id that this step makes from the process's number, in
    place of the ones every stand-in counts from the same first id. A Codex conversation's id is its thread's, so the
    conversation the goal starts here is never one another step's stand-in started under that id. */
 let started = 0;

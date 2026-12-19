@@ -8,10 +8,11 @@
  * official extension openai.chatgpt, installed into the run's profile at OFFICIAL) and in Agent Tower's Codex page,
  * both in editor tabs of one width.
  *
- * The cases are shared between two steps (PARTS), cx-compare and cx-compare-work-items, each run(t, step) for its own.
+ * The cases are shared between two steps (PARTS), cx-compare and cx-compare-work-items, and each step pictures its
+ * own cases with run(t, step).
  * Either runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent Tower and calls
- * prepare() before the window starts, which writes the run's CODEX_HOME with the cases of both. A run of every step
- * leaves them out, saying so, since they need the official extension from the marketplace.
+ * prepare() before the window starts, which writes the cases of both steps into the run's CODEX_HOME. A run of every
+ * step leaves them out with a note, since they need the official extension from the marketplace.
  *
  * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
  * exports cases({ cwd, now }) returning a list of cases):
@@ -54,9 +55,9 @@ const { ownTabsClosed } = require('./own-tabs');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
 const STEP = 'cx-compare';
-/* The two steps the cases are shared between, each the modules of compare/ whose cases it pictures, so that a run on a
-   slower machine can give each its own window: cx-compare the conversations as written (jumps, row-fold, user-side),
-   cx-compare-work-items the work items, most of them with a turn run on the model stand-in. */
+/* The cases are split so that a run on a slower machine can give each step its own window: cx-compare the
+   conversations as written (jumps, row-fold, user-side), cx-compare-work-items the work items, most of them with a
+   turn run on the model stand-in. */
 const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
    id@version, or a .vsix). */
@@ -68,7 +69,7 @@ const PROVIDER = 'compare';
 const OPEN_MS = 90000;
 
 const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim() || OFFICIAL;
-/* Whether this run takes either step: only when the steps were picked and one of them is. */
+/* Whether this run takes either step. */
 const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
 
 /* Every UUID in a rollout's text, whether of the conversation, a turn or an item. Agent Tower's copy has each of them
@@ -154,7 +155,7 @@ function startModel() {
       return String(meta.thread_id || meta.session_id || JSON.parse(meta['x-codex-turn-metadata'] || '{}').thread_id || '');
     } catch (_) { return ''; }
   };
-  /* A request is for a turn when it gives the model tools, at the top or in an additional_tools item of its input. */
+  /* Where a request gives the model tools: at the top, or in an additional_tools item of its input. */
   const turnOf = (body) => {
     try {
       const b = JSON.parse(body);
@@ -260,8 +261,8 @@ function startModel() {
 
 /*
  * CODEX_HOME's config.toml, with the model stand-in at `url` as its provider. A config.toml already there (from a
- * corpus) keeps its other settings; its model, provider and effort at the top, a table for this provider and an
- * analytics table give way to these.
+ * corpus) keeps its other settings; its model, provider and effort at the top, a table for this provider, an
+ * analytics table and the two keys turned off below give way to these.
  */
 function writeConfig(file, url) {
   let kept = '';
@@ -292,7 +293,7 @@ function writeConfig(file, url) {
 
 /*
  * Merges each table that appears more than once in TOML file `file` into one: the keys of a later one join the first,
- * and where both set a key the later value wins. A module's table (a [features] of its own, say) then sits with the one
+ * and where both set a key the later value wins. A module's table (such as its own [features]) then sits with the one
  * the comparison wrote, since Codex refuses a file with the same table in it twice.
  */
 function joinTables(file) {
@@ -425,10 +426,9 @@ async function towerFrame(page, id, ready, ms = OPEN_MS) {
 /* Closes every editor and leaves one editor group, so that each page is drawn alone, as wide as the editor area. */
 const close = (t) => t.call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => false);
 
-/* In a frame of Codex's own page: whether its app came up, with its timeline in the page and not its error screen. */
+/* In a frame of Codex's own page: whether its app came up. */
 const CAME_UP = () => !!document.querySelector('[data-app-action-timeline-scroll]')
   && !(/Something went wrong/.test(document.body.innerText) && [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Go to Home'));
-/* Whether a frame of Codex's own page on screen has its app up (CAME_UP). */
 async function officialUp(page) {
   for (const f of page.frames()) {
     const outer = f.parentFrame();
@@ -441,11 +441,11 @@ async function officialUp(page) {
   return false;
 }
 
-/* Opens conversation `id` in a tab of Codex's own page, by the route its own tabs are restored from. A page whose app
+/* Opens conversation `id` in a tab of Codex's own page, by the route Codex restores its tabs from. A page whose app
    did not come up within OPEN_MS is opened once more: in a slow virtual machine Codex's page now and then fails to load
-   its own scripts (its log says its renderer did not become ready, or its error screen names a module of its own it
-   could not fetch), and the next page it opens loads them. A page that comes up without the conversation is not opened
-   again. */
+   its own scripts (the log says the renderer did not become ready, or the error screen names one of Codex's modules
+   that could not be fetched), and the next page it opens loads them. A page that comes up without the conversation is
+   not opened again. */
 async function openOfficial(t, id, ready) {
   const open = async () => {
     await close(t);
@@ -559,8 +559,8 @@ function blank(img, box) {
   return true;
 }
 
-/* The pixels of the part `box` of decoded picture `img`, as one Buffer, with each of the boxes `holes` in it left out
-   (its pixels zero). */
+/* The pixels inside `box` of decoded picture `img`, as one Buffer, with the pixels of each box in `holes` set to
+   zero. */
 function areaOf(img, box, holes = []) {
   const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(img.width, Math.floor(box.x + box.width)), y1 = Math.min(img.height, Math.floor(box.y + box.height));
   const rows = [];
@@ -593,9 +593,9 @@ function differ(a, b, box, holes = []) {
 }
 
 /*
- * In a page: the boxes in the page ({ x, y, width, height, what }) of what runs an animation with no end, as a spinner
- * turns, a running call's dot pulses or a shimmer runs over a running turn's words. An animation of an element's
- * ::before or ::after placed absolutely in it at a size in pixels is the box of that alone, the element's box
+ * Run in a page: the boxes ({ x, y, width, height, what }) of elements running an endless animation, as a spinner
+ * turns, a running call's dot pulses or a shimmer crosses the words of a turn in progress. An animation of an
+ * element's ::before or ::after placed absolutely in it at a size in pixels is the box of that alone, the element's box
  * otherwise. An animation that ends (a row fading in, a fold opening) is not one of them: the picture waits for it.
  */
 const MOVING = () => {
@@ -624,8 +624,8 @@ const MOVING = () => {
   return out;
 };
 
-/* The boxes in the window, 2 pixels wider all round, of what keeps moving in `frame` (MOVING), each with what it is:
-   [{ x, y, width, height, what }]. A page in a webview is placed in the window by its frame's element. */
+/* What keeps moving in `frame` (MOVING), as boxes in window coordinates grown by 2 pixels on each side, each named
+   by `what`: [{ x, y, width, height, what }]. A page in a webview is placed in the window by its frame's element. */
 async function movingIn(frame) {
   const found = frame ? await frame.evaluate(MOVING).catch(() => []) : [];
   if (!found.length) return [];
@@ -634,7 +634,7 @@ async function movingIn(frame) {
   return found.map((b) => ({ x: dx + b.x - 2, y: dy + b.y - 2, width: b.width + 4, height: b.height + 4, what: b.what }));
 }
 const boxWords = (b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
-/* The boxes `holes` of one and the same thing (`what`) joined into one, the smallest box round them all. */
+/* Joins the boxes of `holes` that share a `what` into the smallest box round them all. */
 function joined(holes) {
   const by = new Map();
   for (const h of holes) {
@@ -659,7 +659,7 @@ async function picture(t, file, frame) {
      what the tab showed before. The picture is taken again until two in a row show the editor area the same and not
      one colour, for up to 20 s. What keeps moving in `frame` as long as it is on screen (movingIn; Codex's page turns a
      spinner in its header while any of its conversations has a turn running, one waiting for an approval too) is left
-     out of that comparison, those boxes and nothing else, so that a page otherwise at rest is pictured at once. */
+     out of that comparison, so that a page otherwise at rest is pictured at once. */
   const box = await page.$(EDITOR).then((h) => h && h.boundingBox()).catch(() => null);
   let last = null, buf = null, left = [], moved = null;
   const steady = await until(async () => {
@@ -676,7 +676,7 @@ async function picture(t, file, frame) {
   }, 20000, 400);
   fs.writeFileSync(full, buf || await page.screenshot());
   if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still${moved ? ` (the last two pictures differ within ${boxWords(moved)})` : ''}, or stayed one colour`);
-  else if (left.length) console.log(`  note  cx-compare: ${path.basename(file)}: held still but for what keeps moving: ${joined(left).map((h) => `${h.what} at ${boxWords(h)}`).join('; ')}`);
+  else if (left.length) console.log(`  note  cx-compare: ${path.basename(file)}: held still except for what keeps moving: ${joined(left).map((h) => `${h.what} at ${boxWords(h)}`).join('; ')}`);
   const el = await page.$(EDITOR);
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
@@ -722,14 +722,14 @@ async function boxOf(frame, side) {
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } gives each page its own
  *   { allowing: true }     from here on, each wait clicks a button whose words begin with Allow once as soon as it
- *                          shows: for a case about a command that runs, where Codex asks before it runs one (on
- *                          Windows, until its sandbox is set up), on both pages
+ *                          shows: for a case that runs a command, which Codex asks about first (on Windows, until
+ *                          its sandbox is set up), on both pages
  *   { click: text }        clicks the button, menu item, radio or option (or the element with the role of one) whose
  *                          words, or else aria-label, begin with `text`, the last such on the page; { label } the
  *                          element of that aria-label, the pointer moved onto it first (an icon shown on its row's
- *                          hover); { click: { official, tower } } names it on each page, and a page it names none for
+ *                          hover); { click: { official, tower } } names it on each page, and a page given no name
  *                          is left alone; { clickAll: … } clicks every button (or element with the role of one)
- *                          whose words begin so, first to last, once each (the folds of a page, say)
+ *                          whose words begin so, first to last, once each (such as a page's folds)
  *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true), one at a
  *                          time, up to 80: an element not open (aria-expanded not true), a button or marked expandable,
  *                          whose words match `words` (a regular expression's source, by default the words Codex's
@@ -738,7 +738,7 @@ async function boxOf(frame, side) {
  *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
- *                          `lacksSelector`, and each text of `whole` is the whole value of a box shown and fits its
+ *                          `lacksSelector`, and each text of `whole` is all of a shown box's value and fits its
  *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
@@ -836,7 +836,7 @@ async function live(t, frame, side, steps, dir, got) {
       const lacksSel = [].concat(s.expect.lacksSelector || []);
       const found = await sel(hasSel);
       const foundLacks = await sel(lacksSel);
-      /* Words in a box are not in the page's text, so each of `whole` is looked for in the boxes themselves. */
+      /* Words in a box are not in the page's text, so each text of `whole` is looked for in the boxes themselves. */
       const whole = [].concat(s.expect.whole || []);
       const inBoxes = await frame.evaluate((list) => list.map((w) => [...document.querySelectorAll('input, textarea')]
         .some((b) => b.value === w && b.offsetParent !== null && b.scrollWidth <= b.clientWidth + 1)), whole).catch(() => whole.map(() => false));
@@ -955,7 +955,7 @@ async function recentMarks(t) {
   await close(t);
 }
 
-/* Closes the tabs of Codex's own page (openOfficial), which are not chat tabs of Agent Tower's. */
+/* Closes the tabs of Codex's own page (openOfficial), which are not Agent Tower's chat tabs. */
 const closeOfficial = (call) => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "openai-codex"); if (t.length) await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
 
 /* `part` the step (PARTS) whose cases it pictures. */

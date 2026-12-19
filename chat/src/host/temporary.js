@@ -77,6 +77,7 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
     fire();
   }
   return {
+    sourceId,
     supported,
     /* `c` is Agent Tower's interface, or null. Returns supported(). */
     attach(c) {
@@ -108,6 +109,18 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
       const fresh = !pending.has(id);
       pending.set(id, t);
       if (fresh) fire();
+    },
+    /* Registers a conversation that this window, not Agent Tower's create, started as temporary (from one of its New
+       Conversation entries while the session list's hourglass is on): it is marked at once and registered with Agent
+       Tower now rather than CONFIRM_MS later. */
+    register(id) {
+      if (typeof id !== 'string' || !id) return Promise.resolve();
+      const was = pending.get(id);
+      if (was) cancel(was);
+      const fresh = !pending.has(id);
+      pending.set(id, null);
+      if (fresh) fire();
+      return confirm(id).catch((e) => say(`registering ${id} as temporary failed: ${(e && e.message) || e}`));
     },
     /* fn() when is() may answer differently for some conversation. */
     onDidChange(fn) {

@@ -235,7 +235,7 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   t.plan.dispose();
 });
 
-test('before a turn the pages ask to trust the hooks waiting for trust, and the turn does not wait for the answer; only what the ask named is trusted, and a list that changed is asked about again', async () => {
+test('as a message starts a turn, the pages ask to trust the waiting hooks and the turn goes on without the answer; only the hooks the ask named are trusted, and a changed list is asked about again', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
@@ -256,7 +256,7 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
   const first = t.plan.answerTrustAsk('trust');
   assert.equal(t.plan.trustAsk().busy, true, 'the ask is marked busy while the trust is being written');
   assert.equal(await first, false, 'the list changed: nothing is trusted');
-  assert.match(t.plan.trustAsk().detail, /^Codex skips 3 work plan hooks until you trust them/, 'the ask names the new list');
+  assert.match(t.plan.trustAsk().detail, /^Codex skips 3 work plan hooks until you trust them/);
   assert.equal(t.plan.trustAsk().busy, false);
   assert.equal(await t.plan.answerTrustAsk('trust'), true);
   const trusts = t.f.calls.filter((c) => c[0] === 'trustPluginHooks').map((c) => c[1].shown);
@@ -301,7 +301,7 @@ test('with this copy already in Codex the same: nothing is asked until a turn, w
   t.plan.dispose();
 });
 
-test('before a turn, the pass under way lists the hooks first, and the turn goes on with the pages asking', async () => {
+test('as a message starts a turn, the pass under way lists the hooks first, and the turn goes on with the pages asking', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1)];
   const checks = [];
@@ -335,7 +335,7 @@ test('Not now puts the pages\' ask away for that list in this window; a list tha
   await t.plan.sync();
   await t.plan.whenIdle();
   await t.plan.beforeTurn();
-  assert.match((t.plan.trustAsk() || {}).detail || '', /^Codex skips 2 work plan hooks until you trust them/, 'another list is asked about');
+  assert.match((t.plan.trustAsk() || {}).detail || '', /^Codex skips 2 work plan hooks until you trust them/, 'the ask is about the other list');
   t.plan.dispose();
 });
 
@@ -654,7 +654,7 @@ test('when Codex\'s home changes while the trust dialog is open, nothing is trus
   await t.control.state.handlers[COMMANDS.trust]();
   const names = t.f.names();
   assert.deepEqual([asked, names.filter((n) => n === 'trustPluginHooks').length, names.filter((n) => n === 'pluginHooks').length], [2, 1, 3],
-    'two trust answers, one trust written, and three lists of the hooks');
+    'two answers to the trust dialog, the trust written once, and the hooks listed three times');
   assert.ok(names.lastIndexOf('pluginHooks') < names.indexOf('trustPluginHooks'), 'the trust is written after the last list');
   assert.equal(t.plan.planNotice(), null);
   t.plan.dispose();

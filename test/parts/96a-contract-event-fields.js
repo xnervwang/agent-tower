@@ -4,11 +4,10 @@
 
 'use strict';
 /*
- * The AgentEvent list of src/engines/contract.js against what the engines send: every field an engine's `compaction`
- * or `other` event is written with, and every field of the Claude engine's `context` event (the account it gives
- * after a switch of model, src/engines/claude/conversation.js readWindow()), is one the list gives that event. The
- * events are read from the source, object literals that start with their type; a spread (...fields(x)) is the engine's
- * own and not read.
+ * The AgentEvent list of src/engines/contract.js against what the engines send. The list must have every field an
+ * engine writes on a `compaction` or `other` event, and every field of the Claude engine's `context` event (the account
+ * it gives after a switch of model, src/engines/claude/conversation.js readWindow()). The events are read from the
+ * source as object literals that start with their type; a spread (...fields(x)) is the engine's own and not read.
  */
 const fs = require('fs');
 const path = require('path');
@@ -82,16 +81,15 @@ module.exports = async ({ eq, bad, root }) => {
   eq(missing, [], 'the AgentEvent list gives a compaction event every field an engine writes it with');
   eq(compaction.includes('at'), true, 'a compaction event carries the time it happened, as the Claude engine writes it live and replayed');
 
-  /* Every field an engine writes an other event with, such as `withdrawn` on the row of a suggestion taken back. */
   const others = new Map();
   for (const f of sources(ENGINES)) {
     if (path.basename(f) === 'contract.js') continue;
     const text = fs.readFileSync(f, 'utf8');
     for (const l of literalsOf(text, 'other')) for (const k of fieldsOf(l)) if (!others.has(k)) others.set(k, path.relative(root, f).split(path.sep).join('/'));
   }
-  eq(['kind', 'title', 'at', 'withdrawn'].every((k) => others.has(k)), true, `the engines' other events are read (${[...others.keys()].join(', ')})`);
+  eq(['kind', 'title', 'at', 'withdrawn'].every((k) => others.has(k)), true, `the scan finds the engines' other events (${[...others.keys()].join(', ')})`);
   const other = listed('other');
-  eq([...others].filter(([k]) => !other.includes(k)).map(([k, f]) => `${k} (${f})`), [], 'the AgentEvent list gives an other event every field an engine writes it with');
+  eq([...others].filter(([k]) => !other.includes(k)).map(([k, f]) => `${k} (${f})`), [], 'the AgentEvent list has every field an engine writes on an other event');
 
   /* The Claude engine's account of the context after a switch of model. */
   const conv = fs.readFileSync(path.join(ENGINES, 'claude', 'conversation.js'), 'utf8');

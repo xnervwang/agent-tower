@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look draws
- * them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the title of
- * its details, is its tab's dot: on a Claude Code page the running mark while its turn runs, red while it waits for you,
- * the ring once only work it started runs and the quiet ink at .75 otherwise; a row's dot, and the dots before the title and before a count in its details, while
- * what it stands for runs, are the running mark, three dots 12px across in the working mark; a row's figures end the
- * mark's size and 10px from its edge, its chevron in that room 7px from the edge. The dialog is on the raised surface
- * inside its edge with its shadow, its title and this conversation's row in the strong ink, the other rows in the read
- * ink, × and the back button and the chevrons in the dialog's quiet ink. A Codex page names its row without a title
- * "This conversation".
+ * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look
+ * draws them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the
+ * title of its details, is its tab's dot: on a Claude Code page the running mark while its turn runs, red while it
+ * waits for you, and the quiet ink at .75 otherwise. While what a row stands for runs, its dot and the dots before
+ * the title and before a count in its details are the running mark, three dots 12px across in the working mark; a
+ * row's figures end the mark's size and 10px from its edge, its chevron in that room 7px from the edge. The dialog
+ * is on the raised surface inside its edge with its shadow, its title and this conversation's row in the strong ink,
+ * the other rows in the read ink, × and the back button and the chevrons in the dialog's quiet ink. A Codex page
+ * names its row without a title "This conversation".
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ function constant(re, name, ctx) {
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const at = (sel) => of(MAP, sel);
 
-test("this conversation's dot is its tab's: on a Claude Code page the running mark while its turn runs, red while it waits on you, ringed once only work it started runs, and idle otherwise", () => {
+test("this conversation's dot is its tab's dot", () => {
   /* An OpenCode page (no ClaudeMapStates): the tab's dot, so red while a request waits on you and ringed while only work
      it started runs, as the tab and the conversation's row in the side bar draw it. */
   const meDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: null, entriesOf: () => [] });

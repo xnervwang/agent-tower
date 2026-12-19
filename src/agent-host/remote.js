@@ -23,9 +23,12 @@
  * session list when the answer is yes.
  *
  * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
- * hand over once that cuts off nothing a conversation does; the status bar says so while it waits,
- * and again once the window reaches the host of its build. A request the host turns away because it is stopping is
- * sent again to the next host.
+ * hand over once that cuts off nothing a conversation does; the status bar says so while it waits, and again once the
+ * window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
+ * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
+ * program is starting the turn for a message queued behind it, and that message would be lost: such a host is asked
+ * only once every such conversation it lists is stopped (yieldWhenStopped). A request the host turns away because it is
+ * stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -104,6 +107,12 @@ const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession
 const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkBefore']);
 /* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
 const ANSWERS_KEPT = 100;
+/* How long sending a message waits for it to reach its conversation in the host (live(): a host started if none runs,
+   which the client allows 20 s, then the conversation opened and attached), and then for the host to confirm it has the
+   message (`received`, sent as the host reads the request). Each step is tried once more on a new connection before the
+   message goes back to its page as not sent. */
+const REACH_MS = 30000;
+const RECEIVED_MS = 15000;
 /* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
    nor the engine runs: where else each Codex conversation is open now, from the machine's lock list
    (src/engines/codex/elsewhere.js stoppedPlaces). Each makes, with the engine's context in this window, a part with
@@ -131,7 +140,7 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
  * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
- * install() (in place of install.js, for the claim), oldHostCheckMs, env (in place of process.env).
+ * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -154,6 +163,18 @@ function connectHost(options = {}) {
   const accountViews = new Map();
   /* The operation ids of the messages a host said it took, each until its send() is over. */
   const taken = new Set();
+  /* The resolvers waiting for a host's `received` for a message, by the message's operation id. */
+  const receivedWaits = new Map();
+  const hostReceives = () => { const h = client.hello || {}; return Array.isArray(h.capabilities) && h.capabilities.includes('received'); };
+  const receivedOf = (op) => new Promise((resolve) => { const list = receivedWaits.get(op) || []; list.push(resolve); receivedWaits.set(op, list); });
+  /* `work` settled within `ms`, else a rejection coded 'timeout' that names `what`. The timer is not unref'd: the
+     process stays up while a message is on its way. */
+  const within = (work, ms, what) => new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error(`${what} took more than ${Math.round(ms / 1000)} s`), { code: 'timeout' })), ms);
+    Promise.resolve(work).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+  const reachMs = options.reachMs > 0 ? options.reachMs : REACH_MS;
+  const receivedMs = options.receivedMs > 0 ? options.receivedMs : RECEIVED_MS;
   let stoppedByUser = false;
   /* The parts that mark the rows given again while the user has the host stopped (STOPPED_PLACES, whileStopped()), by
      engine: made at the first such listing, null for one that could not be made, and dropped once a host runs again. */
@@ -176,6 +197,7 @@ function connectHost(options = {}) {
   /* Set once this window asked a host of another build to hand over; cleared at a host of its own build. */
   let askedOver = false;
   let oldTimer = null;
+  let yieldTimer = null;
   /* Set once the connected host said it is stopping. */
   let leaving = false;
 
@@ -232,11 +254,40 @@ function connectHost(options = {}) {
     if (!handoff.claim(d, { ...mine, main: copy.main })) return;
     askedOver = true;
     if (!canYield) { stopOldWhenIdle(); return; }
-    direct('yield', { build, loadedAt, installed, version }).then((r) => {
+    if (!h.capabilities.includes('queuedHandover')) { yieldWhenStopped(); return; }
+    askYield(direct);
+  }
+
+  function askYield(request) {
+    request('yield', { build, loadedAt, installed, version }).then((r) => {
       if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
       else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); }
     }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
+  }
+
+  /* A host that can `yield` but does not wait for the turn a queued message starts: asked once every conversation it
+     lists whose engine cannot leave its programs (`keeps` false) is stopped; looked at again every oldYieldCheckMs
+     until then. */
+  function yieldWhenStopped() {
+    if (yieldTimer || disposed) return;
+    const again = () => {
+      yieldTimer = setTimeout(() => { yieldTimer = null; yieldWhenStopped(); }, options.oldYieldCheckMs > 0 ? options.oldYieldCheckMs : 2000);
+      if (typeof yieldTimer.unref === 'function') yieldTimer.unref();
+    };
+    if (!client.connected || !askedOver) return;
+    const hello = client.hello || {};
+    if (hello.build === build || !Array.isArray(hello.capabilities) || hello.capabilities.includes('queuedHandover')) return;
+    client.request('conversations').then((list) => {
+      if (!askedOver || disposed) return;
+      if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) {
+        notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.');
+        again();
+        return;
+      }
+      log('asking the older conversation host to hand over while no conversation whose program it cannot leave to the next host is busy');
+      askYield((m, p) => client.request(m, p));
+    }, () => again());
   }
 
   /* A host without `yield`: stopped once every conversation it lists is stopped; looked at again every
@@ -312,6 +363,12 @@ function connectHost(options = {}) {
     }
     if (method === 'accountChanged') { const v = accountViews.get(String((params && params.engine) || '')); if (v) v.changed(); return; }
     if (method === 'taken') { if (params && typeof params.op === 'string' && params.op) taken.add(params.op); return; }
+    if (method === 'received') {
+      const op = params && typeof params.op === 'string' ? params.op : '';
+      const list = receivedWaits.get(op);
+      if (list) { receivedWaits.delete(op); for (const fn of list) fn(); }
+      return;
+    }
     const p = params && proxies.get(params.key);
     if (!p || p.client !== c) return;
     if (method === 'event') p.take(params);
@@ -351,6 +408,9 @@ function connectHost(options = {}) {
       resyncing: null,
       attaching: 0,
       held: [],
+      /* The messages sent from this window that no host has confirmed (`received`) yet, by operation id: { op, text,
+         extra, at }. They are this window's to keep (unsent()), as its tab closes or the window reloads. */
+      outbox: new Map(),
     };
     const emit = (ev) => {
       if (!listeners.size) { buffered.push(ev); return; }
@@ -490,6 +550,8 @@ function connectHost(options = {}) {
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
       get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },
+      /* send() takes { op, before } and keeps the message until a host confirms it has it (`received`; unsent()). */
+      get keepsSends() { return true; },
       on(fn) {
         if (typeof fn !== 'function') return () => {};
         listeners.add(fn);
@@ -517,25 +579,57 @@ function connectHost(options = {}) {
          conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
          the turn; it never sends it again. One a host answered notOpen goes again once the conversation is open there
          (reopen()). */
-      async send(text, extra) {
-        const op = crypto.randomBytes(8).toString('hex');
-        const params = () => ({ key: p.key, text: String(text || ''), extra: Array.isArray(extra) ? { images: extra } : (extra || {}), op,
-          ...(taken.has(op) ? { again: true } : {}) });
-        const done = (end) => { taken.delete(op); return end; };
+      async send(text, extra, how) {
+        /* The operation id of a message a closing tab or window kept and now sends again, else a new one. */
+        const given = how && typeof how.op === 'string' && /^[0-9a-f]{8,64}$/.test(how.op) ? how.op : '';
+        const op = given || crypto.randomBytes(8).toString('hex');
+        const words = String(text || '');
+        const ex = Array.isArray(extra) ? { images: extra } : (extra || {});
+        if (!p.outbox.has(op)) p.outbox.set(op, { op, text: words, extra: plain(ex), at: Date.now() });
+        /* The page's first step (saving the edited files), run once the message is kept here. */
+        if (how && typeof how.before === 'function') { try { await how.before(); } catch (e) { log(`before sending ${op} to ${p.id}: ${(e && e.message) || e}`); } }
+        const params = () => ({ key: p.key, text: words, extra: ex, op, ...(taken.has(op) ? { again: true } : {}) });
+        const done = (end) => { taken.delete(op); p.outbox.delete(op); return end; };
         let lost = false;
         let reopened = false;
+        let late = false;
         for (;;) {
           let epoch = p.epoch;
           try {
-            await p.live();
+            const at = Date.now();
+            log(`sending ${op} to ${p.id}${given ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
+            /* A message whose tab has closed is still sent, to the conversation the host keeps. */
+            await within(p.disposed ? (c.connected ? null : c.ensure()) : p.live(), reachMs, 'reaching the conversation in the host');
             epoch = p.epoch;
-            const r = await c.request('send', params());
+            /* Listened for before the request goes, as the host may say `received` at once. */
+            const heard = hostReceives() ? receivedOf(op) : null;
+            const asked = c.request('send', params());
+            asked.catch(() => {});
+            if (heard) {
+              try { await within(Promise.race([heard, asked.then(() => {}, () => {})]), receivedMs, 'the host saying it has the message'); } finally { receivedWaits.delete(op); }
+            }
+            p.outbox.delete(op);
+            log(`sending ${op} to ${p.id}: the host has it, ${Date.now() - at} ms on`);
+            const r = await asked;
             /* The host took it but its turn gave no end: nothing, which a receipt counts as sent (src/delivery-receipt.js);
                null when it did not take it. */
             if (r && r.end) return done(r.end);
             return done(r && r.taken === true ? undefined : null);
           } catch (e) {
             const code = e && e.code;
+            /* A step that timed out is tried once more on a new connection; after a second timeout the message goes
+               back to its page. */
+            if (code === 'timeout' && !late) {
+              late = true;
+              log(`sending ${op} to ${p.id}: ${e.message}; connecting again and sending it once more`);
+              if (!p.disposed) p.closedByHost();
+              continue;
+            }
+            if (code === 'timeout') {
+              log(`sending ${op} to ${p.id}: ${e.message} again; it goes back to its page as not sent`);
+              done(null);
+              throw Object.assign(new Error(`This message did not reach the conversation: ${e.message}, twice. Its words are back in the message box; send it again once the conversation answers.`), { code: 'unsent' });
+            }
             if (!lost && code === 'stopping') { lost = true; await gone(20000); continue; }
             if (!lost && code === 'disconnected') { lost = true; continue; }
             const why = !reopened && code === 'notOpen' && !p.disposed ? await p.reopen(epoch).then(() => null, (err) => err) : e;
@@ -678,8 +772,9 @@ function connectHost(options = {}) {
         return events;
       },
       checkBackground() { if (p.attached && !p.gone) c.notify('checkBackground', { key: p.key }); },
-      /* Messages the host has are its engine's to send; a window keeps none. */
-      unsent() { return []; },
+      /* Messages the host has are its engine's to send; a window keeps those no host has confirmed (`received`), with
+         their operation ids, so that the host sends each once however often a window sends it again. */
+      unsent() { return [...p.outbox.values()].map((m) => ({ text: m.text, extra: m.extra, op: m.op })); },
       /* The latest event of each piece of work the conversation left running, the ends of its latest claude --bg
          sessions and of its subagents that it keeps (host.js track()), and its latest pending event, as the host had them when
          this window last attached; null before it attached to a host that keeps them. */
@@ -688,6 +783,13 @@ function connectHost(options = {}) {
       dispose() {
         if (p.disposed) return;
         p.disposed = true;
+        /* Its tab closed while messages were on their way: they are kept (options.keepUnsent) for the page that opens
+           the conversation next, which sends them again under the same ids. */
+        if (p.outbox.size && typeof options.keepUnsent === 'function') {
+          const left = conv.unsent();
+          log(`${p.id} let go of with ${left.length} message(s) the host has not said it has; kept for its next page`);
+          try { options.keepUnsent(p.id, left); } catch (e) { log(`keeping the messages of ${p.id}: ${(e && e.message) || e}`); }
+        }
         listeners.clear();
         buffered.length = 0;
         if (proxies.get(p.key) === p) proxies.delete(p.key);
@@ -882,6 +984,7 @@ function connectHost(options = {}) {
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
+      if (yieldTimer) { clearTimeout(yieldTimer); yieldTimer = null; }
       dropStoppedPlaces();
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();

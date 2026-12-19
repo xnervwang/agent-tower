@@ -84,7 +84,8 @@ test("an MCP call's raw output keeps the focus on its Close while it is open, as
   doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
   doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
   global.document = doc;
-  /* The page's elements, with a focus the document hears and the controls in them; a button takes the focus by Tab. */
+  /* Stand-in elements that fire the document's focusin listeners when focused and list their controls with
+     querySelectorAll. */
   const mk = (tag, cls, text) => {
     const e = el(tag, cls, text);
     if (e.tagName === 'BUTTON') e.tabIndex = 0;
@@ -118,11 +119,11 @@ test("an MCP call's raw output keeps the focus on its Close while it is open, as
     assert.deepEqual(keys.map((ev) => [doc.activeElement === close, ev.defaultPrevented]), [[true, true], [true, true], [true, true], [true, true]],
       'Tab and Shift+Tab keep the focus on Close, its one control');
     raw.focus();
-    assert.equal(doc.activeElement, close, 'a focus that comes to rest outside it is brought back');
+    assert.equal(doc.activeElement, close, 'focus moved outside it goes back to Close');
     doc.activeElement = doc.body;
     press('Escape');
-    assert.equal(box.hidden, true, 'Esc closes it with the focus nowhere in it');
-    assert.equal(doc.activeElement, raw, 'and the focus goes back to the button that opened it, as Codex\'s does');
+    assert.equal(box.hidden, true, 'with the focus on the page\'s body, Esc still closes it');
+    assert.equal(doc.activeElement, raw);
     assert.deepEqual([(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length], had, 'it lets go of the page\'s keys and focus');
     fire(raw, 'click');
     fire(findIn(box, /cx-raw-close/), 'click');

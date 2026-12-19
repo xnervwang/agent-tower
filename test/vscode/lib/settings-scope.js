@@ -8,7 +8,8 @@
  * the settings-scope step of test/vscode/ui.js: an application setting only in the user settings, a machine one in the
  * user settings or the remote machine's, a window one in those or in a workspace's. Each setting is listed here on
  * purpose, so that a scope changed in package.json without changing this list fails the step: the list records what was
- * decided for each (whether it follows the extension it replaces, and why).
+ * decided for each (whether it follows the extension it replaces, and why). test/parts/00-parse.js compares it with
+ * package.json too, so that a setting added there without a line here fails without a window.
  */
 const APPLICATION = Object.freeze([
   'agentTower.tokenMode',
@@ -78,6 +79,7 @@ const WINDOW = Object.freeze([
   'agentTower.chat.hideOnboarding',
   'agentTower.chat.respectGitIgnore',
   'agentTower.chat.useCtrlEnterToSend',
+  'agentTower.chat.ctrlJInsertsNewline',
   'agentTower.chat.codex.composerEnterBehavior',
   'agentTower.chat.engine',
   'agentTower.chat.claude.usePythonEnvironment',
