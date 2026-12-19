@@ -129,9 +129,10 @@ const providerList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'st
 const NO_MCP = Object.freeze({ experimental: { policies: [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }] } });
 const NO_MCP_FILE = 'opencode-no-mcp.json';
 /* The first OpenCode the private servers of savedData() were seen to work with: its own and acp's saved permission
-   rules, its skills once its plugins started, and no MCP server started with NO_MCP (measured on 2.2.0, 2.2.3, 2.4.1
-   and 2.6.4). 2.0.0 starts them in spite of the policy and exits at once from some of its private servers. */
-const STORE_FROM = Object.freeze({ major: 2, minor: 2, patch: 0, text: '2.2.0' });
+   rules, its skills once its plugins started, and no MCP server started with NO_MCP (measured on 2.0.29, 2.0.32,
+   2.1.0, 2.1.4, 2.2.0, 2.2.3, 2.3.0, 2.3.1, 2.4.1 and 2.6.4). 2.0.0 starts them in spite of the policy and exits at once
+   from some of its private servers; the versions between were not tried. */
+const STORE_FROM = Object.freeze({ major: 2, minor: 0, patch: 29, text: '2.0.29' });
 
 const EXPORT_WAIT_MS = 5000;
 /* Without the limit, tabs restored together would start one export each. */
