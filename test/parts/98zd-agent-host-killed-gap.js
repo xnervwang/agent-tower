@@ -9,12 +9,11 @@
  * test/fake-opencode.js through runners, and one window through remote.js, each case on a set of folders of its own:
  *
  *   - no host starts for a while (the window's start() starts none): the window's send of the message whose turn
- *     waits on a permission request settles, and does not wait for a host that is not coming; the program goes on in
- *     its runner with no host; once start() starts hosts again, the window starts the next one by itself, as it
- *     connects again on its own; the window, reading the conversation as a page looked at again does, has the request
- *     open with its id there, answering it ends the turn allowed, and OpenCode had the prompt once and the answer once,
- *     from the same program. Two of these are known defects, noted and not failed: the send of a message the
- *     conversation took settles as not sent (null), and the window connects again only on its next request;
+ *     waits on a permission request settles as sent, since its conversation took it, and does not wait for a host that
+ *     is not coming; the program goes on in its runner with no host; once start() starts hosts again, the window
+ *     starts the next one by itself, as it connects again on its own; the window, reading the conversation as a page
+ *     looked at again does, has the request open with its id there, answering it ends the turn allowed, and OpenCode
+ *     had the prompt once and the answer once, from the same program;
  *   - its program dies with it (killed too): the next host, which the window starts, gives the window the conversation
  *     with nothing left waiting on the request that died with the program, and the conversation answers its next
  *     message; the prompt of the turn that was cut off is not given to the next program.
@@ -109,12 +108,11 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       const gaveUp = await until(() => settled, 20000);
       eq([!!gaveUp, s.startCalls > callsBefore, s.holder()], [true, true, 0],
         'with the host killed and no host starting, the window\'s send settles instead of waiting for one, and no host runs');
-      /* A known defect (src/agent-host/remote.js send()): a message the host said the conversation took (`taken`) is
-         given back as not sent (null) once no host answers, though its turn goes on in the program; the window counts it
-         as taken only when a host answers its second try. Noted, not failed, until remote.js is fixed. */
+      /* A message the host said the conversation took (`taken`) goes on in its program: once no host answers, its send
+         settles as sent with no end (undefined, which a receipt counts as sent), not as not sent (null) (remote.js send()). */
       const tookIt = s.seen.some((e) => e.type === 'userMessageTaken');
-      if (gaveUp && !(tookIt && gaveUp.end === null)) ok(`the send of a message the conversation took settles as taken: ${JSON.stringify(gaveUp)}`);
-      else note(`known defect: the send of a message the conversation took settles as not sent once no host answers (remote.js send()): ${JSON.stringify(gaveUp)}, taken ${tookIt}`);
+      eq([tookIt, !!gaveUp && 'end' in gaveUp && gaveUp.end === undefined], [true, true],
+        `the send of a message the conversation took settles as sent, with no end, once no host answers: ${JSON.stringify(gaveUp)}`);
       eq(s.agents(), program, 'the program goes on in its runner with no host');
       /* Hosts can start again: the window gets to one by itself, as it connects again on its own. */
       const resetsBefore = s.resets.length;
@@ -122,11 +120,9 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       /* The window, which connects again every reconnectMs while it shows a conversation, starting a host when none
          answers, starts the next host by itself. */
       const byItself = await until(() => s.started.length >= 2, 15000, 50);
-      /* A known defect (src/agent-host/client.js): the reconnect timer finds the connect attempt of the send under way
-         (`ready` set) and returns without scheduling the next one, and nothing schedules one once that attempt fails, so
-         the window connects again only on its next request. Noted, not failed, until client.js is fixed. */
-      if (byItself) ok('once a host can start, the window connects again by itself and starts the next host');
-      else note(`known defect: once a host can start again, the window does not connect by itself after its send gave up (client.js schedule()): hosts started ${s.started.length}`);
+      /* The reconnect timer that comes while the send's own attempt is under way waits for that attempt, and schedules
+         the next one once it fails (client.js schedule()). */
+      eq(!!byItself, true, `once a host can start, the window connects again by itself and starts the next host (hosts started ${s.started.length})`);
       /* What a page does when it is looked at again: it reads its history, which connects (starting a host when none
          answers), and draws the conversation again from what that gives; a window that connected by itself has its
          events caught up already, or read again whole (onDidReset). */

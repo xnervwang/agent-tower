@@ -22,12 +22,7 @@
  */
 const path = require('path');
 
-/* A known defect, kept as a todo: the suite notes it while it reproduces, and checks the case once it does not. The host
-   hands over on the next turn of its event loop (handoff.js leave() through setImmediate), and until close() sets
-   `closing` a send that came in the same turn is handed to the conversation, whose turn close() then aborts. */
-const TODO_YIELD_SEND = 'todo (known defect): a send in the same turn as the yield the host takes reaches the program, and the host leaving aborts its turn';
-
-module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -131,8 +126,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
             : `cut: reached ${reached}, aborted ${aborted}, answered ${JSON.stringify(answer.error || answer.result).slice(0, 160)}`;
       const good = ['refused before the program had it', 'ran uncut'].includes(outcome);
       eq(h1.exited === true, true, 'the host that took the yield has gone');
-      if (!good && outcome.startsWith('cut: reached 1, aborted 1')) note(`${TODO_YIELD_SEND} (${outcome})`);
-      else eq(good ? 'not cut' : outcome, 'not cut',
+      eq(good ? 'not cut' : outcome, 'not cut',
         'a message sent as the host takes a newer build\'s yield is refused as stopping before its program has it, or runs to its end; the handover does not cut off the turn it began for it');
     } catch (e) {
       bad(`a message in the same turn as a yield: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
