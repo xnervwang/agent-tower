@@ -173,13 +173,11 @@ async function run(t) {
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
         `${tag}: the command's box says "Started in the background", the task's id in the hover of those words, not the program's sentence`, { line: b.line, tip: b.tip, said: b.said });
-      // RR4. The subagent's call on one line: its title and its icon at the right, no times under it; while the
-      // subagent the turn waits for runs, nothing else at the right, as the panel's row says nothing there until the
-      // call has a result.
+      // RR4. The subagent's call on one line.
       small = b.small;
       check(a.row && a.title === RUN.agent.description && (a.end === null || a.end.text === '')
         && !!a.link && near(a.link.right, a.headEnd + 4) && near(a.link.w, 24) && a.link.label === `Open transcript: ${RUN.agent.description}`,
-        `${tag}: the subagent's call is "${RUN.agent.subagent_type} agent · ${RUN.agent.description}", nothing at its right while it runs in the foreground, then a 24px icon named for opening its transcript`, a);
+        `${tag}: the subagent's call is "${RUN.agent.subagent_type} agent · ${RUN.agent.description}", nothing at its right while it runs in the foreground, then a 24px icon whose label says it opens the transcript`, a);
       check(a.headH <= 24.5 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child });
       check(a.name === `${RUN.agent.subagent_type}\u00a0agent` && a.kind && !!a.dotAfter && a.dotAfter.content.includes('\u00b7') && a.dotAfter.color === a.quiet && a.nameColor === a.quiet,
         `${tag}: the row is named for the subagent's kind, "${RUN.agent.subagent_type} agent", a dot in the quiet ink after it, before the title`, { name: a.name, kind: a.kind, dot: a.dotAfter, color: a.nameColor, quiet: a.quiet });
@@ -214,7 +212,7 @@ async function run(t) {
     const ended = await until(async () => { const x = await read(); return x.agent && !x.agent.runs && x.agent.state === 'state-done' && x.agent.end && x.status === 'idle' ? x : null; }, 30000, 200);
     check(!!ended && /^(\d+s|Finished)$/.test(ended.agent.end.text) && near(ended.agent.end.size, small) && ended.agent.end.color === ended.agent.quiet
       && ended.agent.times === '' && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
-      'after the subagent ended, its row shows how long it took once, at the right in the small quiet ink, with no times under it, its dot in the success mark and still no box', ended ? ended.agent : await read());
+      'after the subagent ended, its row shows the time it took once, at the right in the small quiet ink', ended ? ended.agent : await read());
 
     // RR8. The command's end: left in the column with a short line in front, its end at the right, no time; its row's pill gone.
     fs.writeFileSync(path.join(gates, RUN.commandEnd), 'completed');
