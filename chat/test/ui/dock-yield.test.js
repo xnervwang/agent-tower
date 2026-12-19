@@ -71,7 +71,7 @@ function page() {
   };
   const watched = [];
   let fire = null;
-  global.MutationObserver = class { constructor(cb) { fire = cb; } observe(n, o) { watched.push([n.id, o]); } disconnect() {} };
+  global.MutationObserver = class { constructor(cb) { fire = cb; global.MutationObserver.last = cb; } observe(n, o) { watched.push([n.id, o]); } disconnect() {} };
   const p = { log, dock, form, implement, doc, watched, fire: () => fire && fire([]) };
   return p;
 }
@@ -161,6 +161,66 @@ test('a question docked over the box, a plan to implement and Approve for me cou
     perm.remove();
     p.fire();
     assert.equal(y.waiting(), false, 'gone, nothing waits');
+  } finally {
+    done();
+  }
+});
+
+test('the requests are looked for among the children of the log and the dock, not by matching every element of the page', () => {
+  assert.deepEqual([...DY.PARENTS], ['log', 'dock'], 'each part of the list names a child of the log or of the dock');
+  const p = page();
+  try {
+    /* Elements that match a selector as a browser's do, and a page that counts what it is asked. */
+    const withMatch = (e) => { e.matches = (sel) => sel.split(/,\s*/).map(matcher).some((f) => f(e)); return e; };
+    for (const e of [p.implement, p.form]) withMatch(e);
+    for (let i = 0; i < 500; i++) p.log.append(withMatch(fakeEl('div', i % 2 ? 'msg reply' : 'tool')));
+    let scans = 0;
+    const query = p.doc.querySelectorAll;
+    p.doc.querySelectorAll = (sel) => { scans++; return query(sel); };
+    assert.equal(DY.waits(p.doc), false, 'a long log with no request');
+    const approval = withMatch(fakeEl('div', 'permission q-approval'));
+    p.log.append(approval);
+    assert.equal(DY.waits(p.doc), true, 'an approval among its rows');
+    approval.classList.add('settled');
+    const q = withMatch(fakeEl('div', 'question cc-ask docked'));
+    p.dock.insertBefore(q, p.form);
+    assert.equal(DY.waits(p.doc), true, 'a question docked over the box');
+    q.hidden = true;
+    assert.equal(DY.waits(p.doc), false, 'hidden, it does not count');
+    p.implement.hidden = false;
+    assert.equal(DY.waits(p.doc), true, 'Implement this plan? over the box');
+    assert.equal(scans, 0, 'the page itself is never searched');
+    p.log.append(fakeEl('div', 'permission'));
+    assert.equal(DY.waits(p.doc), true, 'a part that cannot be matched there: the page is searched as before');
+    assert.equal(scans, 1);
+  } finally {
+    done();
+  }
+});
+
+test('an attribute written again with the value it had is no change, and the dock is not looked at again for it', () => {
+  const el = (attrs) => ({ getAttribute: (n) => (n in attrs ? attrs[n] : null) });
+  assert.equal(DY.changed({ type: 'attributes', target: el({ hidden: '' }), attributeName: 'hidden', oldValue: '' }), false, 'hidden set on a hidden button');
+  assert.equal(DY.changed({ type: 'attributes', target: el({ class: 'a b' }), attributeName: 'class', oldValue: 'a b' }), false, 'the same classes');
+  assert.equal(DY.changed({ type: 'attributes', target: el({}), attributeName: 'hidden', oldValue: '' }), true, 'shown');
+  assert.equal(DY.changed({ type: 'attributes', target: el({ class: 'permission settled' }), attributeName: 'class', oldValue: 'permission' }), true, 'settled');
+  assert.equal(DY.changed({ type: 'childList', target: el({}) }), true, 'a row added or removed');
+  assert.equal(DY.WATCH.attributeOldValue, true, 'the observer keeps the values attributes had');
+  const p = page();
+  try {
+    let looks = 0;
+    const byId = p.doc.getElementById;
+    p.doc.getElementById = (id) => { looks++; return byId(id); };
+    const query = p.doc.querySelectorAll;
+    p.doc.querySelectorAll = (sel) => { looks++; return query(sel); };
+    DY.create({ doc: p.doc, dock: p.dock, log: p.log });
+    const fire = global.MutationObserver.last;
+    looks = 0;
+    const button = el({ hidden: '' });
+    fire([{ type: 'attributes', target: button, attributeName: 'hidden', oldValue: '' }, { type: 'attributes', target: el({ class: 'x' }), attributeName: 'class', oldValue: 'x' }]);
+    assert.equal(looks, 0, 'a key typed that wrote hidden on a hidden button: nothing is looked at');
+    fire([{ type: 'attributes', target: button, attributeName: 'hidden', oldValue: '' }, { type: 'childList', target: el({}) }]);
+    assert.ok(looks > 0, 'with a row added among them, the page is looked at');
   } finally {
     done();
   }

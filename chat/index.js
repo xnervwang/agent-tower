@@ -4344,6 +4344,14 @@ function start(context, log, gate, channel, core) {
         if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
         return !!c;
       },
+      /* Posts `message` to the chat page of conversation `id` the way the host posts its own updates (chat-panel.js
+         post()), such as a new list of conversations or plan summary: whether a page took it. */
+      postTo: (id, message) => {
+        const to = ap.heirs.get(id) || id;
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === to);
+        if (c && message && typeof message.type === 'string') c.post(message);
+        return !!c;
+      },
       /* Lets go in this window of the conversation behind the chat page of `id` while the page stays, as a page left
          with a conversation this window closed: whether there was such a page. */
       dropConversationOf: (id) => {
