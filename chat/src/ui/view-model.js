@@ -136,7 +136,8 @@
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
  * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`), and leaves whose
- * turn it is as it was. A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
+ * turn it is as it was. One the engine marks `noLine` becomes neither, and only hides the line of the turn it began.
+ * A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
  * a background task's end as that line, a subagent's report as the subagent's message, a scheduled prompt as a user
  * item with `wakeup` and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
  * takes its place. The page puts the time in front of a notice that has an `origin`.
@@ -1652,11 +1653,13 @@ function toolItemOf(s, toolId) {
 
 /* `since` is when the subagent was first heard of, `ended` when it first stopped running (0 while it runs). */
 /* A subagent as the page draws it. `events` are the changes of its state, [{ status, at }] oldest first, the latest
-   CHILD_EVENTS: Codex's page draws a row for each. */
+   CHILD_EVENTS: Codex's page draws a row for each. `tookMs`, where the engine says, is how long its program says it has
+   run (Claude Code's progress `durationMs`), which the page writes as the time it took in place of the time between
+   `since` and `ended`. */
 const CHILD_EVENTS = 20;
 function childView(c) {
   return { childId: c.childId, title: c.title, status: c.status, said: c.said || c.status, error: c.error, entries: c.entries, dropped: c.dropped, last: c.last,
-    since: c.since || 0, ended: c.ended || 0, events: c.events || [] };
+    since: c.since || 0, ended: c.ended || 0, events: c.events || [], ...(c.tookMs > 0 ? { tookMs: c.tookMs } : {}) };
 }
 
 /* The states a subagent can be told to be in; all but running are ends. Codex's are interrupted, and unavailable for one
@@ -1682,6 +1685,11 @@ function onSubagent(s, ev, at) {
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;
+  /* How long its program says it has run, as the latest progress the engine gives says it (none there: not said). */
+  if (ev.progress && typeof ev.progress === 'object') {
+    const ms = Number(ev.progress.durationMs);
+    c.tookMs = Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 0;
+  }
   if (!s.children[childId] || c.status !== before.status) c.events = [...(before.events || []), { status: c.status, at }].slice(-CHILD_EVENTS);
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
@@ -2490,6 +2498,9 @@ function originMessage(s, ev, at) {
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
+  /* A notice the engine marks noLine (Claude Code's of a subagent's end while the conversation runs) has no rows: it
+     only takes the place of the turn's own line, which then goes. */
+  if (ev.origin === 'task-notification' && ev.noLine === true) return own ? { ...replace(s, own.id, { hidden: true, own: false }), lastAt: at } : s;
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     at = endedWithSession(s, task, at);

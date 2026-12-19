@@ -10,8 +10,9 @@
  * parent_task_id, or, from a program that does not say so, the call came in the subagent's message); a subagent the
  * turn waited for ends with no line, finished or failed, live and in a replay of its transcript, as the panel draws the
  * line of a task's end only for a notice the program gives the model, and of a subagent the turn waited for it tells
- * the model in the call's result alone; a background subagent that handed back while a command of its own still runs says
- * that it waits on that work, and finishes later with the line. The messages are shaped like those of Claude Code
+ * the model in the call's result alone; a background subagent that handed back while a command of its own still runs
+ * has a notice that it waits on that work, and one later that it finished, neither drawn while the conversation runs,
+ * as the panel draws no line of a subagent's end then (the program gives its output no message for the notice). The messages are shaped like those of Claude Code
  * 2.1.347, with made-up ids.
  */
 const fs = require('fs');
@@ -123,8 +124,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       say(17300, 'm-bg-done', 'BG-DONE'),
       result(17400, { origin: { kind: 'task-notification', producer: 'session-task', runId: 'r-fake-2' } }),
     ]);
-    eq(lines(evs), ['Agent "Count expense files" is waiting on its own background work', ['Agent', 'Count expense files', 'Finished']],
-      'a background subagent that hands back while a command of its own runs says that it waits on that work, the command ends with no line, and the subagent finishes with its line');
+    eq(evs.filter((e) => e.type === 'userMessage' && e.origin === 'task-notification').map((e) => [e.noLine === true, /is waiting on its own background work/.test(e.text)]),
+      [[true, true], [true, false]],
+      'a background subagent that hands back while a command of its own runs has a notice that it waits on that work, then one that it finished, both marked as drawn with no line');
+    eq(lines(evs), [], 'neither notice draws a line while the conversation runs, as Claude Code\'s panel draws none, and the command ends with no line');
   }
 
   /* ---------- replayed from a transcript ---------- */

@@ -41,11 +41,13 @@
  * which the agent map has to tell how long it ran.
  *
  * And `progress`, what its task_progress messages said, as Claude Code's panel keeps it for the subagent
- * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` is the latest message's
- * description where it differs from the task's own, else its last_tool_name, from the latest message that had one and
- * no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses` the
- * latest count. Bidirectional control characters in them are written as \uXXXX, as the panel writes them. A page words
- * them (chat/media/claude-subagent-progress.js).
+ * (handleTaskProgress): { step, tool, summary, toolUses, durationMs }, each only once known. `step` is the latest
+ * message's description where it differs from the task's own, else its last_tool_name, from the latest message that had
+ * one and no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses`
+ * the latest count; `durationMs` how long the program says the subagent has run, the duration_ms of the latest usage
+ * given, its task_notification's at its end (none while that is 0), which the panel writes as the time a subagent took.
+ * Bidirectional control characters in them are written as \uXXXX, as the panel writes them. A page words them
+ * (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
 
@@ -83,15 +85,24 @@ function subagentFile(file, agentId) {
   return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
 }
 
-/* What its progress messages said of one subagent, as its events' `progress`: { step, tool, summary, toolUses }, each
-   only once known; null before any. */
+/* What its progress messages said of one subagent, as its events' `progress`: { step, tool, summary, toolUses,
+   durationMs }, each only once known; null before any. */
 function progressOf(p) {
   if (!p) return null;
   const out = {};
   if (p.step) { out.step = p.step; if (p.tool) out.tool = p.tool; }
   if (p.summary) out.summary = p.summary;
   if (count(p.toolUses)) out.toolUses = p.toolUses;
+  if (count(p.durationMs)) out.durationMs = p.durationMs;
   return Object.keys(out).length ? out : null;
+}
+
+/* Takes in the duration_ms of usage `u` of one of the program's messages for subagent `s`, as the panel keeps the latest
+   usage given: a message without it leaves the duration as it was. */
+function timed(s, u) {
+  if (!u || typeof u !== 'object' || typeof u.duration_ms !== 'number' || !Number.isFinite(u.duration_ms)) return;
+  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });
+  p.durationMs = Math.max(0, Math.round(u.duration_ms));
 }
 
 /* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt, backgrounded, progress }, as
@@ -115,7 +126,7 @@ function fieldsOf(s) {
    (handleTaskProgress): the step only from a message with no summary, the summary kept once one came, the count of
    calls from each. */
 function progressed(s, msg) {
-  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0 });
+  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });
   const description = said(msg.description);
   const summary = said(msg.summary);
   const tool = said(msg.last_tool_name);
@@ -124,6 +135,7 @@ function progressed(s, msg) {
   else if (step) { p.step = step; p.tool = tool; }
   const uses = count(msg.usage && msg.usage.tool_uses);
   if (uses) p.toolUses = uses;
+  timed(s, msg.usage);
 }
 
 /* Puts on each `subagent` event of `events` that carries no step of its own the fields `of(id)` gives for the call
@@ -205,6 +217,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
             counted(x, msg.usage && msg.usage.total_tokens);
             const uses = count(msg.usage && msg.usage.tool_uses);
             if (uses && x.progress) x.progress.toolUses = uses;
+            timed(x, msg.usage);
           });
         }
         return [];
