@@ -14,7 +14,7 @@
      ps       a PowerShell command that failed, its first line its exit code
      tests    a Bash command whose tests failed though it ended with 0 (hiddenRunFailure)
      grep     a Bash grep that found nothing (returnCodeInterpretation)
-     sleep    a Bash wait the program refused as a long one
+     sleep    a long Bash sleep the program refused to run
      lint     a Bash command that failed, its result ending in a note written for the model alone (for_claude)
      hook     a Read refused by a PreToolUse hook
      rule     a Bash command refused by a deny rule

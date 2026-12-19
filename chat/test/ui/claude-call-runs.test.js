@@ -70,7 +70,7 @@ test('a toolEnd changes the end of a call whose result came before, on a Claude 
   assert.deepEqual([declined.outcome, declined.cut], ['declined', undefined], 'cut is only for an interrupted call');
 });
 
-test('a call whose result is the stop line, with no kind, says nothing, and a change says Stopped', () => {
+test('a call whose result is only the stop line, with no recorded kind, shows no end word, and a call that changes files shows Stopped', () => {
   const unrecorded = (name, result) => ({ kind: 'tool', name, state: 'error', result, outcome: 'declined', unrecorded: true });
   assert.equal(CEW.declinedWord(unrecorded('Bash', STOP_LINE), 'Declined'), '');
   assert.equal(CEW.declinedWord(unrecorded('Write', STOP_LINE), 'Declined'), 'Stopped');
@@ -134,7 +134,7 @@ test("an Agent call whose result is only the stop line shows no end word or suba
   const end = r.head.querySelector('.agent-end');
   const link = r.head.querySelector('.agent-report');
   assert.deepEqual([end.hidden, end.textContent, link.hidden, r.el.classList.contains('agent-declined'), r.el.classList.contains(CR.SAID)], [true, '', false, false, true],
-    'the row ends in its empty word\'s place, so that the icon is at its right');
+    'the row is laid out as one with an end word, though the word is empty, so the icon sits at its right end');
   const other = fakeRow();
   CR.paintAgent(other, { name: 'Agent', state: 'error', child: stopped }, { said: '', show: () => {} });
   assert.equal(other.head.querySelector('.agent-end').textContent, 'Stopped', 'without `ended`, the row shows the subagent\'s status');

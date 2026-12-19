@@ -5,10 +5,9 @@
 'use strict';
 /*
  * A scheduled prompt on a Claude Code page has no Fork or rewind, as the Claude Code panel draws none on a fired
- * prompt's box and its /rewind list leaves such prompts out. Its menu offers nothing, so the button under the pointer
- * stays hidden, for a prompt with text and one without, idle or while a turn runs. A message you typed, one another
- * conversation sent and one a supervisor passed on keep the button, and on the Codex and OpenCode pages a wake-up keeps
- * its buttons (media/chat.js msgMenuRows, showRewind).
+ * prompt's box and its /rewind list leaves such prompts out. Its menu offers nothing, so the button under the
+ * pointer stays hidden. A message you typed, one another conversation sent and one a supervisor passed on keep the
+ * button, and on the Codex and OpenCode pages a wake-up keeps its buttons (media/chat.js msgMenuRows, showRewind).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * A scheduled prompt that fired, on a Claude Code page, as the Claude Code panel draws it: a box headed by a clock and
- * what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded under Show more
- * when long, and no badge; a prompt the program fired without giving its words stays a one-line row labelled with what
- * fired it. Its words, read back from the transcript once the prompt has fired, take the place of the prompt's empty
- * message. The Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's list, and Edit prompt and retry,
- * take the messages typed into the conversation that have words, as the panel's do.
+ * On a Claude Code page a scheduled prompt that fired looks as it does in Claude Code's panel: a box headed by a
+ * clock and what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded
+ * under Show more when long, and no badge; a prompt the program fired without giving its words stays a one-line row
+ * labelled with what fired it. Its words, read back from the transcript once the prompt has fired, take the place of
+ * the prompt's empty message. The Codex and OpenCode pages fold a wake-up's prompt to a line. /rewind's list, and
+ * Edit prompt and retry, take the messages typed into the conversation that have words, as the panel's do.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,7 +32,7 @@ test('on a Claude Code page a scheduled prompt with words keeps its box; the oth
   assert.equal(LM.lineOf(WOKE, true, true), null, 'in Chinese badges too');
   assert.equal(LM.lineOf({ ...WOKE, fired: 'Loop woke up' }, false, true), null, 'a wake-up a ScheduleWakeup set as well');
   const empty = LM.lineOf({ ...WOKE, text: '' }, false, true);
-  assert.deepEqual([empty.label, empty.mark], ['Scheduled task started', true], 'without its words, a line labelled with what fired it');
+  assert.deepEqual([empty.label, empty.mark], ['Scheduled task started', true]);
   const other = LM.lineOf(WOKE);
   assert.deepEqual([other.kind, other.label, other.preview], ['wake', 'Scheduled wake-up', 'Post the count of passing tests.'], 'a Codex or OpenCode page');
 });
@@ -64,7 +64,7 @@ test('its box is the panel\'s box of a prompt nobody typed: the page\'s colour i
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-box'), /border-width: 1px;/);
 });
 
-test('its words fold as the panel folds a scheduled prompt\'s, past 60px under its head, not by the lines a message you send folds at', () => {
+test('its words fold 60px below its head, as the panel folds a scheduled prompt, not after the number of lines a sent message folds at', () => {
   assert.match(PAGE, /const FIRED_WORDS = 60;\n\s*function firedRoom\(entry\) \{\n\s*if \(AGENT !== 'Claude Code' \|\| !entry\.el\.classList\.contains\('fired'\)\) return 0;/,
     'only a Claude Code page\'s scheduled prompt');
   assert.match(PAGE, /return entry\.meta\.getBoundingClientRect\(\)\.height \+ \(parseFloat\(cs\.marginTop\) \|\| 0\) \+ \(parseFloat\(cs\.marginBottom\) \|\| 0\);/, 'its head, with its margins');

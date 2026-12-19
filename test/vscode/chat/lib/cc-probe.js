@@ -52,7 +52,7 @@
  *                 picked between two turns, and the line the switch leaves (the profile
  *                 stand-in-profiles/cc-probe-models.js, which moves to the model picked)
  *   arnmodels     the model menu of a list with Bedrock profiles (stand-in-profiles/                C3.02
- *                 cc-probe-arn-models.js), its rows' words, tooltips and descriptions noted; then
+ *                 cc-probe-arn-models.js), the words, tooltip and description of each row noted; then
  *                 Down, with the tip it shows
  *   moremodels    the model menu of a list with an alias, rows marked overflow and models the        C3.02
  *                 account cannot use (stand-in-profiles/cc-probe-more-models.js): its rows noted
@@ -60,8 +60,8 @@
  *                 pressed; a folded row picked and the menu opened again
  *   ownrow        a model picked from a list that has it, then a second list without it (stand-in-        C3.02
  *                 profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its config again
- *                 (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use), or, when no
- *                 second list comes, the page is given one in a host message of its own; on Agent
+ *                 (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use), or, when the
+ *                 host sends no second list, the probe sends the page one itself; on Agent
  *                 Tower's page another conversation's program lists it; the menu noted with each
  *                 list, then after another model is picked
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
@@ -94,20 +94,20 @@
  *                 enters a worktree
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
- *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
- *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
+ *   subcalls      each subagent in the conversation of the subagent state opened from each page's   C1.28
+ *                 agent map, its tool calls shown with the word each ended with; on Claude Code's panel
  *                 its transcript opened from its card too
  *   heads         each row's head in the subagent state's conversation, read in order with its        C1.28
  *                 subagent's row opened (rowHeads())
  *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
- *                 each of its four gates the heads of its steps under its Agent call's row, and the
+ *                 each of its four gates the step heads listed under the Agent call's row, and the
  *                 activity line of its details on each page's agent map (activityLine())
  *   bgbutton      a command and a subagent run in the foreground (the turn bgbutton of the probes'       C1.28
  *                 stand-in): the page as the turn starts, once both can move to the background with
  *                 Run in background pointed at, then in Focus view with the run folded and opened;
  *                 then Run in background clicked on the subagent, on the command and on the folded
- *                 run, each answered as a call not moved (the profile stand-in-profiles/
- *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
+ *                 run, each answered with the profile's reply that the call was not moved (stand-in-
+ *                 profiles/cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -192,8 +192,6 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
   return { words: found[0].words, count: found.length, rect: [Math.round(found[0].r.x), Math.round(found[0].r.y), Math.round(found[0].r.width), Math.round(found[0].r.height)] };
 }
 
-/* The descriptions of the subagents started in the conversation of cc-compare's subagent state, in order, read from
-   its transcript. */
 function agentDescriptions(prep) {
   const id = prep && prep.sources ? prep.sources.subagent : '';
   const out = [];
@@ -289,9 +287,6 @@ function listStepOf(name) {
   return { text: step ? tidy(step.textContent) : '', tip: step ? step.getAttribute('title') || '' : '', path: bdi ? tidy(bdi.textContent) : '' };
 }
 
-/* Each Run in background control the page shows, in the page's order: the box of its words, where they sit in the
-   line that holds the control and what is drawn before that line, and how the words and the control's frame are
-   drawn. */
 function bgButtons() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
@@ -610,9 +605,9 @@ const menuRows = (P) => P.frame.evaluate(() => {
     tips: [...document.querySelectorAll('[popover]')].filter(open).map((e) => String(e.textContent || '').trim()).filter(Boolean),
   };
 }).catch((e) => ({ error: e.message }));
-/* The model menu's rows for probe moremodels: each option's words, whether it is marked disabled, its name for a screen
-   reader, the state of a More models row, whether it is checked or lit, and the view boxes of the icons in it (a lock
-   is drawn on '2 2 16 16', a check on '0 0 16 16'); whether a listbox is open, and the model button's words. */
+/* The model menu for probe moremodels, read as menuRows() reads it plus each row's disabled mark, screen-reader name,
+   More models state and icons (a lock is drawn on '2 2 16 16', a check on '0 0 16 16'), whether a listbox is open,
+   and the model button's words. */
 const menuState = (P) => P.frame.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const holder = document.activeElement;
@@ -677,9 +672,9 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
 
 /*
  * The probes. Each runs `run(P)` on Claude Code's panel and then on Agent Tower's page, at `place` (a key of
- * cc-compare's PLACES), with a P of its own for each side (sideOf()), and joins the pictures the two took under the
- * same label; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` is the stand-in profile it
- * runs with.
+ * cc-compare's PLACES), with a separate P for each side (sideOf()), and puts the two sides' pictures with the same
+ * label side by side; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` is the stand-in
+ * profile it runs with.
  */
 /* The words typed after the slash in probe slashfind: a command's name and the start of it, a word of its description,
    another name it goes by, and words nothing answers. */
@@ -1640,7 +1635,7 @@ const PROBES = {
   } },
   fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
     if (!(await P.open('fired'))) return;
-    /* Agent Tower's boxes of the scheduled prompts, as they fold: { folded, max, words, head, more, less } each. */
+    /* How Agent Tower folds each scheduled prompt's box: { folded, max, words, head, more, less }. */
     const folds = () => P.frame.evaluate(() => [...document.querySelectorAll('#log .msg.user.fired')].map((r) => {
       const clip = r.querySelector('.fold-clip');
       const meta = r.querySelector('.meta');

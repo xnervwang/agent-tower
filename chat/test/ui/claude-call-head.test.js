@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * On a Claude Code page, a subagent's call in the agent map's details is named as Claude Code's panel names it there,
- * by the head of the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to
- * the conversation's folder; a command's description, or the panel's words for a plain command, or nothing; a search's
+ * On a Claude Code page, the agent map's details show each call of a subagent with the head the Claude Code panel gives
+ * the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to the
+ * conversation's folder; a command's description, else the panel's summary of a plain command, else nothing; a search's
  * pattern in quotes with the folder searched; the tool's own words for the others, and the name alone for a tool
  * Claude Code does not have. A Claude Code subagent's step keeps the short fields of its call's input
  * (view-model childStep), and only a Claude Code page names its calls this way (chat.js). The calls and their expected
@@ -104,11 +104,11 @@ test("a command without a description is named in the panel's words for it, or n
   assert.equal(H.commandWords('Get-ChildItem src', 'powershell'), 'List src');
   assert.equal(H.commandWords('gc a.txt; pwd', 'powershell'), 'Read a.txt');
   assert.equal(H.commandWords('Remove-Item x', 'powershell'), undefined);
-  assert.equal(line(H.head(step('Bash', { command: 'rm -rf build' }, { summary: 'rm -rf build' }), D)), 'Bash', 'a command the panel has no words for is named alone');
+  assert.equal(line(H.head(step('Bash', { command: 'rm -rf build' }, { summary: 'rm -rf build' }), D)), 'Bash', 'a command the panel has no summary for shows the tool name alone');
   assert.equal(line(H.head(step('PowerShell', { command: 'Get-Content a.txt' }), D)), 'PowerShell Read a.txt');
 });
 
-test("a Claude Code subagent's step keeps its call's short input fields, another agent's none", () => {
+test("a Claude Code subagent's step keeps the short fields of its call's input; another agent's step keeps none", () => {
   const begin = (engine) => vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 },
     { type: 'toolCall', id: 'call_sub', name: 'Agent', input: { description: 'Tidy' }, at: 11 }], vm.initialState(), 10);
   const sub = (extra) => ({ type: 'subagent', childId: 'c1', title: 'Tidy', status: 'running', toolId: 'call_sub', ...extra });
