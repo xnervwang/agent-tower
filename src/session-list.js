@@ -1456,10 +1456,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     ];
   }
 
-  /* The hover's words for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which. */
-  const DOT_WORDS = { red: 'Asked you a question and stopped', redRing: 'Asked you a question and is still working',
-    green: 'A turn is running', greenRing: 'Background work is running', '': '' };
-  const dotWords = (r, dot) => (dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you' : DOT_WORDS[dot] || '');
+  /* The hover's words for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
+     question asked while the agent still runs is said as such, on the turn's green dot or on background work's red. */
+  const DOT_WORDS = { red: 'Asked you a question and stopped', green: 'A turn is running', greenRing: 'Background work is running', '': '' };
+  const dotWords = (r, dot) => (!dot ? '' : dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you'
+    : rules.needsYou(r) && rules.runs(r) ? 'Asked you a question and is still working' : DOT_WORDS[dot] || '');
 
   const supervisorsLine = (r) => {
     if (typeof host.stewards !== 'function') return '';
