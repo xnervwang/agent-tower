@@ -731,6 +731,13 @@ function createConversation(opts) {
   const reqs = new Map();
   /* The messages sent here that are not written to the app-server yet, by clientUserMessageId: { text, extra }. */
   const unwritten = new Map();
+  /* Taken on from an earlier conversation host (takeOver()): the lines of the app-server's output before `skipBefore`
+     were that host's, and while `replaying` the ones after it, up to where it read, are read again, which writes
+     nothing to Codex that it did not write then. Both hold for the app-server taken on, until it is another. */
+  let skipBefore = 0;
+  let replaying = false;
+  /* Set once the conversation was let go of for the next conversation host (letGo()). */
+  let letGone = false;
   /* Codex's queue of follow-up messages (thread/queue/*); false once the app-server has answered that it has none.
      `mine` holds the messages this conversation queued there, by clientUserMessageId, until their turn starts, with
      the send() they resolve; `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
@@ -1210,7 +1217,7 @@ function createConversation(opts) {
     const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
     moving = move;
     let moved = false;
-    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); serverChanged(); } },
+    move.then((s) => { moved = true; if (s && s !== from) { server = s; skipBefore = 0; settleLeft(); serverChanged(); } },
       (e) => { if (!disposed) relaunching = true; log(`codex conversation ${id} could not go on in the app-server its channel starts now: ${(e && e.message) || e}`); })
       /* The channels changed again while it moved: it moves on at once, and after a move that failed with the next
          request only. */
@@ -1235,6 +1242,7 @@ function createConversation(opts) {
     if (!server.exited) return server;
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
     server = await opts.reattach();
+    skipBefore = 0;
     settleLeft();
     childRunning.clear();
     serverChanged();
@@ -1639,7 +1647,20 @@ function createConversation(opts) {
     title = name;
   }
 
-  async function send(text, extra = {}) {
+  /* The send() calls under way, each { resolve, clientId }: a host that hands over ends those whose message reached the
+     app-server (letGo()). */
+  const sends = new Set();
+  function send(text, extra = {}) {
+    return new Promise((resolve) => {
+      const tok = { resolve, clientId: '' };
+      sends.add(tok);
+      const done = (v) => { if (sends.delete(tok)) resolve(v); };
+      let going;
+      try { going = sendNow(text, extra, tok); } catch (e) { going = Promise.reject(e); }
+      Promise.resolve(going).then(done, (e) => done({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) }));
+    });
+  }
+  async function sendNow(text, extra = {}, tok = {}) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
     /* No folder: nothing reaches Codex, nor the page's log (no-folder.js); nor for a page that waits. */
     if (opts.noFolder) return folderRefusal(now());
@@ -1658,6 +1679,7 @@ function createConversation(opts) {
     /* Not written to the app-server until its request is (tracked()): a host that hands over meanwhile leaves it to
        whoever sends it again (unsent()). */
     const clientId = randomUUID();
+    tok.clientId = clientId;
     unwritten.set(clientId, { text, extra });
     let docs = [];
     const kept = keptDocumentsOf(extra);
@@ -1806,7 +1828,7 @@ function createConversation(opts) {
      server), with the message's context. The app-server is started again first when it exited (live). Resolves as
      send() does, or with null while a turn runs or starts, or nothing can be sent. */
   async function resumeTurn(o = {}) {
-    if (disposed || opts.noFolder || opts.standby || turnId || starting || pending.size || noticeText !== null) return null;
+    if (disposed || replaying || opts.noFolder || opts.standby || turnId || starting || pending.size || noticeText !== null) return null;
     const trigger = o && typeof o.turnTrigger === 'string' && o.turnTrigger ? o.turnTrigger : 'resume_interrupted_task';
     resumable = false;
     return startTurn([], { turnTrigger: trigger, ...contextOf({}) });
@@ -1989,7 +2011,7 @@ function createConversation(opts) {
      with Agent Tower's end line (chat/src/notices.js withEnd), so that words the user types while it waits are not taken
      as part of it. */
   async function sendNotice(text) {
-    if (disposed || opts.noFolder || opts.standby || turnId || starting || writing || pending.size || queued.length || noticeText !== null) return null;
+    if (disposed || replaying || opts.noFolder || opts.standby || turnId || starting || writing || pending.size || queued.length || noticeText !== null) return null;
     const body = withEnd(String(text || ''));
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
@@ -2063,18 +2085,22 @@ function createConversation(opts) {
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
      method-not-found error: Codex cannot read a null result as any of its replies. `from` ({ childId, title }) names
      the sub-agent a request came from, when it is one of this conversation's. */
-  function onServerRequest(method, p, requestId, from = null) {
+  /* `how`, for a request an earlier conversation host asked (takeOver()): askedAt, when it was asked, from which the
+     time left to answer one that has a countdown is counted; at, the byte its line starts at; silent, for one whose
+     event the conversation's record already has, which is not given again. */
+  function onServerRequest(method, p, requestId, from = null, how = {}) {
     const key = String(requestId);
-    noteAsk(method, key, p, from);
+    noteAsk(method, requestId, p, from, how);
     return new Promise((resolve, reject) => {
       const add = (entry, ev) => {
         const kept = { ...entry, resolve, ...(from ? { from: String(from.childId) } : {}) };
         pending.set(key, kept);
         refreshWaiting();
-        emit(from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev);
+        if (!how.silent) emit(from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev);
         /* A request nobody has to answer is answered here when its time is up, as Codex's panel answers it. */
         if (entry.timeout) {
-          kept.timer = setTimeout(() => timedOut(key), entry.timeout.ms);
+          const spent = Number(how.askedAt) > 0 ? Math.max(0, now() - Number(how.askedAt)) : 0;
+          kept.timer = setTimeout(() => timedOut(key), Math.max(0, entry.timeout.ms - spent));
           if (typeof kept.timer.unref === 'function') kept.timer.unref();
         }
         save();
@@ -2403,9 +2429,10 @@ function createConversation(opts) {
     return out;
   }
   /* A request the app-server asked of this conversation, recorded for the checkpoint as it comes. */
-  function noteAsk(method, key, p, from) {
-    asks.set(key, { rpcId: key, method, at: lineAt(), askedAt: now(), params: p, ...(from ? { from: { childId: String(from.childId), title: String(from.title || '') } } : {}),
-      settled: null, declined: '', quiet: false });
+  /* `rpcId` as the app-server gave it, the answer going back under the same id. */
+  function noteAsk(method, rpcId, p, from, how = {}) {
+    asks.set(String(rpcId), { rpcId, method, at: Number.isFinite(how.at) ? how.at : lineAt(), askedAt: Number(how.askedAt) > 0 ? Number(how.askedAt) : now(), params: p,
+      ...(from ? { from: { childId: String(from.childId), title: String(from.title || '') } } : {}), settled: null, declined: '', quiet: false });
   }
   /* It was answered here, or settled elsewhere, as event `ev` (its permissionSettled or questionSettled) says. */
   function noteSettled(key, ev, declined = '') {
@@ -2647,6 +2674,7 @@ function createConversation(opts) {
       moving = move;
       try {
         server = await move;
+        skipBefore = 0;
         channel = String(value);
         serverChanged();
       } finally {
@@ -2898,6 +2926,104 @@ function createConversation(opts) {
     unsent: () => [...unwritten.values()].map((u) => ({ text: String(u.text == null ? '' : u.text), extra: u.extra })),
     /* For the engine's checkpoint (index.js, checkpoint.js): this conversation in it. */
     _durable: () => durable(),
+    /*
+     * For the engine (index.js suspend()): the conversation host hands over, and the next one takes the app-server on.
+     * Nothing more is told of the conversation or written to Codex here, and Codex is not told to let it go; each
+     * send() whose message reached the app-server ends now with null, the turn that takes it going on where no one here
+     * hears, and one whose message never did stays unanswered, for whoever sends it again (unsent()).
+     */
+    _letGo() {
+      if (disposed) return;
+      disposed = true;
+      letGone = true;
+      if (lookTimer) { clearTimeout(lookTimer); lookTimer = null; }
+      for (const p of pending.values()) if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+      liveOutput.clear();
+      listeners.clear();
+      for (const tok of [...sends]) {
+        if (tok.clientId && unwritten.has(tok.clientId)) continue;
+        sends.delete(tok);
+        tok.resolve(null);
+      }
+    },
+    _letGone: () => letGone,
+    /*
+     * For the engine (index.js adopt()): takes the conversation on from `t`, its part of the checkpoint an earlier
+     * conversation host kept (durable()), in the app-server that host left, whose output the engine reads again from
+     * `t.turnFrom` (replayTo: the byte that host had read it to). Its settings are those of `t.now`, its state that of
+     * `t.base`. Returns the requests still open that came before the lines read again: the engine asks them again
+     * here quietly (restoreAsk()), their events being in the conversation's record already.
+     */
+    _takeOver(t, { replayTo = 0 } = {}) {
+      const n = (t && t.now) || {};
+      const b = (t && t.base) || {};
+      const fill = (set, list) => { set.clear(); for (const x of Array.isArray(list) ? list : []) if (x !== null && x !== undefined) set.add(String(x)); };
+      persisted = n.persisted !== false;
+      if (typeof n.model === 'string') model = n.model;
+      if (typeof n.effort === 'string') effort = n.effort;
+      if (n.policy && typeof n.policy === 'object' && n.policy.approvalPolicy) policy = { ...n.policy };
+      mode = n.mode !== undefined ? n.mode : modeOf(policy);
+      collab = n.collab === 'plan' ? 'plan' : 'default';
+      leftPlan = n.leftPlan === true;
+      turnSettings = n.turnSettings && typeof n.turnSettings === 'object' ? { ...n.turnSettings } : null;
+      sandboxLeft = n.sandboxLeft === true;
+      windowSent = Number(n.windowSent) > 0 ? Number(n.windowSent) : windowSent;
+      settingsKept = n.settingsKept !== false && opts.standby !== true;
+      codexQueue = n.codexQueue !== false;
+      terminals = n.terminals !== false;
+      if (n.memories && typeof n.memories === 'object') Object.assign(memoryState, n.memories);
+      nudgeOpen = n.nudgeOpen === true;
+      nudge.restore(n.nudge);
+      if (typeof n.channel === 'string' && n.channel) channel = n.channel;
+      if (typeof b.title === 'string' && b.title) title = b.title;
+      lastUserAt = posMs(b.lastUserAt);
+      lastReplyAt = posMs(b.lastReplyAt);
+      replyBefore = posMs(b.replyBefore);
+      resumable = b.resumable === true;
+      asksOpen = b.asksOpen === true;
+      asksAsked = b.asksAsked === true;
+      queuePaused = b.queuePaused === true;
+      /* Codex's queue went on with its program: nothing starts it again here. */
+      queueRestarted = true;
+      historyRead = true;
+      firstNamed = b.firstNamed === true;
+      fill(echoed, b.echoed); fill(recorded, b.recorded); fill(dequeued, b.dequeued); fill(ended, b.ended); fill(gone, b.gone); fill(cleaned, b.cleaned);
+      turnsBegun = Number(b.turnsBegun) > 0 ? Number(b.turnsBegun) : 0;
+      compactionsAsked = Number(b.compactionsAsked) > 0 ? Number(b.compactionsAsked) : 0;
+      noticeText = typeof b.noticeText === 'string' ? b.noticeText : null;
+      children.clear();
+      for (const [k, v] of Array.isArray(b.children) ? b.children : []) if (k) children.set(String(k), String(v || ''));
+      childRunning.clear();
+      for (const [k, v] of Array.isArray(b.childRunning) ? b.childRunning : []) if (k) childRunning.set(String(k), String(v || ''));
+      left.clear();
+      for (const c of Array.isArray(b.left) ? b.left : []) if (c && c.id) left.set(String(c.id), { ...c });
+      mine.clear();
+      for (const c of Array.isArray(b.mine) ? b.mine : []) if (c) mine.set(String(c), { resolve: () => {} });
+      modelBefore = typeof b.modelBefore === 'string' && b.modelBefore ? b.modelBefore : null;
+      if (typeof b.commandsSaid === 'string') commandsSaid = b.commandsSaid;
+      completed = b.completed && typeof b.completed === 'object' ? { ...b.completed } : null;
+      mapper.restore(b.mapper);
+      skipBefore = Number(t && t.turnFrom) || 0;
+      replaying = skipBefore < Number(replayTo || 0);
+      asks.clear();
+      const early = [];
+      for (const a of Array.isArray(t && t.asks) ? t.asks : []) {
+        if (!a || a.rpcId === undefined || a.rpcId === null) continue;
+        asks.set(String(a.rpcId), { ...a });
+        if (!a.settled && !a.quiet && a.params && typeof a.params === 'object' && Number(a.at) < skipBefore) early.push({ ...a });
+      }
+      return { early };
+    },
+    /* For the engine: asks request `a` again as it was asked of the host before (takeOver()), without telling it
+       again: a Promise of its answer, which the engine writes to Codex. */
+    _restoreAsk: (a) => onServerRequest(a.method, a.params, a.rpcId, a.from && a.from.childId ? a.from : null, { silent: true, askedAt: a.askedAt, at: Number(a.at) }),
+    /* For the engine: the byte before which the lines of the app-server's output were an earlier host's, 0 for none. */
+    _skipBefore: () => skipBefore,
+    /* For the engine: the output has been read again up to where the earlier host read it, and goes on as it comes. */
+    _caughtUp() { replaying = false; },
+    _replaying: () => replaying,
+    /* For the engine: reads Codex's queue of the conversation again, as after it was taken on. */
+    _refreshQueue: () => refreshQueue(),
     dispose() {
       if (disposed) return;
       disposed = true;

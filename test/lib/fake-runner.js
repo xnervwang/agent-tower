@@ -38,7 +38,7 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
     let input = '';
     child.stdin = new Writable({
       write(chunk, enc, cb) {
-        if (!child.detached && !prog.exited) {
+        if (!child.detached && !prog.exited && !prog.inputEnded) {
           input += Buffer.from(chunk, enc).toString('utf8');
           let i;
           while ((i = input.indexOf('\n')) >= 0) { prog.lines.push(input.slice(0, i)); prog.kept.push(prog.states.length); input = input.slice(i + 1); }
@@ -47,7 +47,7 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
         cb();
       },
       final(cb) {
-        if (!child.detached) { prog.ends += 1; try { prog.proc.stdin.end(); } catch (_) { /* gone */ } }
+        if (!child.detached) { prog.ends += 1; prog.inputEnded = true; try { prog.proc.stdin.end(); } catch (_) { /* gone */ } }
         cb();
       },
     });
@@ -61,6 +61,7 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
     child.kill = (signal = 'SIGTERM') => { if (prog.exited) return false; try { prog.proc.kill(signal); } catch (_) { /* gone */ } return true; };
     child.stop = (graceMs = 3000) => {
       prog.stops += 1;
+      prog.inputEnded = true;
       try { prog.proc.stdin.end(); } catch (_) { /* closed */ }
       const t = setTimeout(() => { try { prog.proc.kill('SIGTERM'); } catch (_) { /* gone */ } }, Math.min(graceMs, 500));
       if (t.unref) t.unref();
@@ -94,6 +95,7 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
     const proc = spawnProcess(command, args, { stdio: ['pipe', 'pipe', 'pipe'], env: opts.env, cwd: opts.cwd || undefined });
     const prog = { proc, out: Buffer.alloc(0), keptFrom: 0, state: null, states: [], lines: [], kept: [], ends: 0, stops: 0, exited: null, view: null, opts };
     programs.push(prog);
+    proc.stdin.on('error', () => {});
     proc.stdout.on('data', (d) => {
       prog.out = Buffer.concat([prog.out, d]);
       const v = prog.view;

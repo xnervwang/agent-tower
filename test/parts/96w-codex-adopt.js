@@ -205,6 +205,101 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       eq(prog.state.threads[conv.id].reqs, [], 'once the queued message has had its turn, nothing of it is kept');
     } finally { await engine.dispose(); runners.stopAll(); }
   });
+  /* ── the hand-over of conversations with no turn running ── */
+  const adoptFake = path.join(root, 'test', 'fake-codex', 'adopt.js');
+  const { readJsonLines } = require(path.join(root, 'test', 'lib', 'jsonl.js'));
+  await section('conversations with nothing running in a turn go on in the next host', async () => {
+    const runners = createFakeRunners();
+    const fs = require('fs');
+    const log = path.join(tmp('codex-adopt-log'), 'requests.jsonl');
+    const state = path.join(tmp('codex-adopt-state3'), 'state.json');
+    fs.writeFileSync(state, '{}');
+    fs.writeFileSync(log, '');
+    const env = { FAKE_CODEX_EXTRA: [adoptFake, convFake].join(path.delimiter), FAKE_CONV_STATE: state, FAKE_CODEX_LOG: log };
+    const channels = () => [{ name: 'Test', program: process.execPath, args: [fake], env }, { name: 'Idle', program: process.execPath, args: [fake], env: { ...env, FAKE_CODEX_IDLE: '1' } }];
+    const dataDir = tmp('codex-adopt-data3');
+    const engineA = createEngine({ home: tmp('codex-adopt-home3'), dataDir, channels, env: process.env, spawn: runners.spawn, serverIdleMs: 0 });
+    let engineB = null;
+    try {
+      const x = await engineA.createSession('/w', { model: 'codex/gpt-test', channel: 'Test' });
+      const xa = watch(x);
+      const holding = x.send('hold');
+      await until(() => x.status === 'working');
+      x.send('later');
+      await until(() => xa.some((e) => e.type === 'queue' && e.items.length === 1));
+      await x.abort();
+      await holding;
+      await until(() => xa.some((e) => e.type === 'queue' && e.paused === 'interrupted'));
+      const y = await engineA.createSession('/w', { model: 'codex/gpt-test', channel: 'Test' });
+      await y.send('hi');
+      const ya = watch(y);
+      const formId = (await y._server.request('fake/ask', { threadId: y.id, kind: 'form' })).id;
+      const countId = (await y._server.request('fake/ask', { threadId: y.id, kind: 'countdown', ms: 5000 })).id;
+      await until(() => ya.filter((e) => e.type === 'question').length === 2);
+      const z = await engineA.createSession('/w', { model: 'codex/gpt-test', channel: 'Idle' });
+      await z.send('hi');
+      const [busy, idle] = runners.programs;
+      await engineA._handover.suspend();
+      await wait(20);
+      eq([busy.state.suspended, busy.ends, busy.exited, !!idle.exited || idle.stops > 0 || idle.ends > 0], [true, 0, null, true],
+        'the app-server with something going is left running with a last checkpoint, its input open, and the one with nothing going is stopped');
+      eq(readJsonLines(log).filter((r) => r.method === 'thread/unsubscribe').length, 0, 'Codex is not told to let the conversations go');
+      const t = busy.state.threads[y.id];
+      const open = t.asks.filter((a) => !a.settled);
+      eq([open.length, open.every((a) => a.params && a.at < t.turnFrom)], [2, true], 'the two requests asked between turns are kept with their parameters, being before where the next host reads from');
+
+      /* The next host: the countdown is taken as started 4.9 s before. */
+      const child = runners.takeOver(busy);
+      child.kept.threads[y.id].asks.forEach((a) => { if (String(a.rpcId) === String(countId)) a.askedAt = Date.now() - 4900; });
+      engineB = engineIn(runners, { env, dataDir, extra: { channels } });
+      const r = await engineB._handover.adopt([child]);
+      const back = new Map(r.conversations.map((c) => [c.conv.id, c]));
+      eq([back.size, back.has(x.id), back.has(y.id), back.has(z.id), r.conversations.every((c) => c.replaysTurn === '')], [2, true, true, false, true],
+        'the next host takes on each conversation of the app-server left running, none with a turn to tell again');
+      const x2 = back.get(x.id).conv;
+      const y2 = back.get(y.id).conv;
+      const xb = watch(x2);
+      const yb = watch(y2);
+      r.start();
+      await until(() => xb.some((e) => e.type === 'queue'));
+      const q = xb.filter((e) => e.type === 'queue').pop();
+      eq([q.items.length, q.paused, x2.queued().items[0] && x2.queued().items[0].mine], [1, 'interrupted', true], 'Codex\'s queue is read again: the message left in it, the queue paused by the stop, and queued from here');
+      await until(() => readJsonLines(log).some((l) => l.answer === countId), 300);
+      const answers = readJsonLines(log).filter((l) => l.answer === countId);
+      eq([answers.length, answers[0] && answers[0].result && answers[0].result.action, yb.filter((e) => e.type === 'question').length],
+        [1, 'decline', 0], 'a request with a countdown is answered when its time is up, counted from when it was first asked, and not shown again');
+      const settled = yb.filter((e) => e.type === 'questionSettled');
+      eq(settled.map((e) => [e.requestId, e.action, e.timedOut]), [[String(countId), 'decline', true]], 'and its settling is told as it would have been');
+      eq(y2.respondQuestion(String(formId), { action: 'accept', content: { name: 'Ann' } }), true, 'the form still open is answered here');
+      await until(() => readJsonLines(log).some((l) => l.answer === formId));
+      eq(readJsonLines(log).filter((l) => l.answer === formId).map((l) => l.result), [{ action: 'accept', content: { name: 'Ann' }, _meta: null }],
+        'its answer goes to the app-server once, under the id it was asked with');
+      const end = await x2.send('go on');
+      eq([end.reason, busy.lines.filter((l) => /"method":"initialize"/.test(l)).length, x2._server.pid, busy.exited], ['endTurn', 1, busy.proc.pid, null],
+        'a message sent then starts its turn in the same app-server, which is not sent initialize again');
+      eq(engineB.appServers().map((a) => a.pid), [busy.proc.pid], 'and the app-server is the channel\'s own in the next host');
+    } finally {
+      await engineA.dispose().catch(() => {});
+      if (engineB) await engineB.dispose().catch(() => {});
+      runners.stopAll();
+    }
+  });
+  await section('a checkpoint the engine cannot take on', async () => {
+    const runners = createFakeRunners();
+    const engine = engineIn(runners);
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      await conv.send('hello');
+      const prog = runners.programs[0];
+      const child = runners.takeOver(prog);
+      child.kept.format = 99;
+      const engineB = engineIn(runners);
+      const r = await engineB._handover.adopt([child]);
+      await until(() => prog.stops > 0);
+      eq([r.conversations.length, prog.stops > 0], [0, true], 'a checkpoint of a format the engine does not know is not taken on: its program is stopped, and no conversation comes back');
+      await engineB.dispose();
+    } finally { await engine.dispose().catch(() => {}); runners.stopAll(); }
+  });
   await section('an engine whose app-server keeps no checkpoint', async () => {
     const engine = createEngine({ home: tmp('codex-adopt-home2'), channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: {} }], env: process.env });
     try {

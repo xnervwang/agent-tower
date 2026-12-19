@@ -33,7 +33,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
-const { startAppServer } = require('./app-server');
+const { startAppServer, adoptAppServer } = require('./app-server');
+const { NO_ANSWER } = require('./rpc');
 const checkpoint = require('./checkpoint');
 const programCheck = require('./program-check');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
@@ -584,9 +585,23 @@ function createEngine(ctx = {}) {
   /* The token count Codex sends right after it answers thread/resume, by thread, when it is read before the
      conversation that resume opens is made: the conversation gets it once its opener has it (wrap). */
   const early = new Map();
-  /* `channel` is the name of the channel whose app-server sent it. */
-  function route(method, p, channel) {
+  /* The open conversation a line of the app-server's output is for: the thread's own, else the one that started the
+     sub-agent it comes from; null for a line of no open conversation. */
+  const ownerOf = (threadId) => (threadId ? open.get(threadId) || ((parentOf(threadId) || {}).conv || null) : null);
+  /* Whether a line of app-server `h`'s output was read already by the conversation host `h` was taken on from
+     (adopt()): one before the byte its owner reads again from, or before where that host read to for a line of no open
+     conversation. Such a line is not read again here. */
+  function readBefore(h, threadId) {
+    if (!h || !(h._replayTo > 0) || !h.rpc || !h.rpc.inLine) return false;
+    const at = h.rpc.lineStart;
+    if (at >= h._replayTo) return false;
+    const owner = ownerOf(threadId);
+    return owner ? at < (typeof owner._skipBefore === 'function' ? owner._skipBefore() : 0) : true;
+  }
+  /* `channel` is the name of the channel whose app-server sent it, `h` that app-server. */
+  function route(method, p, channel, h = null) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
+    if (readBefore(h, threadId)) return;
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
     else if (method === 'thread/tokenUsage/updated' && threadId && opening.has(threadId)) early.set(threadId, p);
@@ -601,13 +616,50 @@ function createEngine(ctx = {}) {
 
   /* A sub-agent's thread is open in no tab: its approvals and questions go to the conversation that started it, which
      names the sub-agent they came from. */
-  async function routeRequest(method, p, rpcId) {
+  async function routeRequest(method, p, rpcId, h = null) {
     const threadId = String(p.threadId || p.conversationId || '');
+    /* Answered by the conversation host before, or asked again quietly from the checkpoint (adopt()). */
+    if (readBefore(h, threadId)) return NO_ANSWER;
     const conv = threadId && open.get(threadId);
     if (conv) return conv._onServerRequest(method, p, rpcId);
     const up = threadId ? parentOf(threadId) : null;
     if (up) return up.conv._onServerRequest(method, p, rpcId, { childId: threadId, title: up.title });
     throw { code: -32601, message: `${method} is for a thread that is not open in this window` };
+  }
+
+  /* What follows the exit of the app-server of `entry`, of channel `key`. */
+  const exitOf = (entry, key) => () => {
+    if (servers.get(key) === entry) servers.delete(key);
+    if (entry.handle) { retiring.delete(entry.handle); const sv = saverOf(entry.handle); if (sv) sv.stop(); }
+    /* The conversations loaded in it: another app-server of the same channel, started after its settings changed,
+       runs turns of its own. */
+    for (const [tid, c] of open) {
+      if (entry.handle ? c._server !== entry.handle : c._channel !== key) continue;
+      /* One with no turn running may still hold a sub-agent's request (conversation.js turnEnd). */
+      if (c.status === 'idle' || c.turnRunning === false) { if (typeof c._serverGone === 'function') c._serverGone(); continue; }
+      c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
+    }
+  };
+  /* Handle `handle` of channel `key` is `entry`'s, started here or taken on from an earlier conversation host. */
+  function takeHandle(handle, entry, key) {
+    entry.handle = handle;
+    entryOf.set(handle, entry);
+    keepCheckpoint(handle);
+    /* Each request that starts a turn is counted from when it is sent to when it is answered: a conversation does not
+       leave an app-server with one on its way (conversation.js runsHere). */
+    const starts = new Map();
+    startsBy.set(handle, starts);
+    const ask = handle.request;
+    handle.request = (method, params, o) => {
+      const p = ask(method, params, o);
+      const tid = STARTS.has(method) && params && params.threadId ? String(params.threadId) : '';
+      if (!tid) return p;
+      starts.set(tid, (starts.get(tid) || 0) + 1);
+      const done = () => { const n = (starts.get(tid) || 1) - 1; if (n > 0) starts.set(tid, n); else starts.delete(tid); };
+      Promise.resolve(p).then(done, done);
+      return p;
+    };
+    serverChannel.set(handle, key);
   }
 
   /* The app-server of channel `name`, started when needed; quietly, one already running only. */
@@ -637,44 +689,17 @@ function createEngine(ctx = {}) {
       /* A program that cannot be started is said before a start, naming it and its setting (program-check.js). */
       const why = programCheck.unusable(launch.command, { platform: ctx.platform || process.platform, env: launch.env });
       if (why) throw programCheck.notStarted(channel, launch.command, why);
-      const handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
+      let handle = null;
+      handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
         log,
         spawn: ctx.spawn,
         ...(Number.isFinite(ctx.initTimeoutMs) ? { initTimeoutMs: ctx.initTimeoutMs } : {}),
-        onNotification: (method, p) => route(method, p, key),
-        onRequest: routeRequest,
-        onExit: () => {
-          if (servers.get(key) === entry) servers.delete(key);
-          if (entry.handle) { retiring.delete(entry.handle); const sv = saverOf(entry.handle); if (sv) sv.stop(); }
-          /* The conversations loaded in it: another app-server of the same channel, started after its settings changed,
-             runs turns of its own. */
-          for (const [tid, c] of open) {
-            if (entry.handle ? c._server !== entry.handle : c._channel !== key) continue;
-            /* One with no turn running may still hold a sub-agent's request (conversation.js turnEnd). */
-            if (c.status === 'idle' || c.turnRunning === false) { if (typeof c._serverGone === 'function') c._serverGone(); continue; }
-            c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
-          }
-        },
+        onNotification: (method, p) => route(method, p, key, handle),
+        onRequest: (method, p, id) => routeRequest(method, p, id, handle),
+        onExit: exitOf(entry, key),
       });
-      entry.handle = handle;
-      entryOf.set(handle, entry);
-      keepCheckpoint(handle);
-      /* Each request that starts a turn is counted from when it is sent to when it is answered: a conversation does not
-         leave an app-server with one on its way (conversation.js runsHere). */
-      const starts = new Map();
-      startsBy.set(handle, starts);
-      const ask = handle.request;
-      handle.request = (method, params, o) => {
-        const p = ask(method, params, o);
-        const tid = STARTS.has(method) && params && params.threadId ? String(params.threadId) : '';
-        if (!tid) return p;
-        starts.set(tid, (starts.get(tid) || 0) + 1);
-        const done = () => { const n = (starts.get(tid) || 1) - 1; if (n > 0) starts.set(tid, n); else starts.delete(tid); };
-        Promise.resolve(p).then(done, done);
-        return p;
-      };
-      serverChannel.set(handle, key);
+      takeHandle(handle, entry, key);
       /* Its idle time counts from when it is ready, not from when it was asked for: a start can take a while. */
       entry.usedAt = Date.now();
       log(`app-server ${handle.pid} for channel ${key}: ${(handle.info && handle.info.userAgent) || ''}`);
@@ -1460,6 +1485,154 @@ function createEngine(ctx = {}) {
     return wrap(s, channelName, { id, cwd, name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, memories, standby: true });
   }
 
+  /* ---------- leaving the app-servers to the next conversation host, and taking them on there ---------- */
+
+  /* Set by suspendNow(): the engine let go of its app-servers for the next conversation host. */
+  let suspended = false;
+  /* Whether conversation `c` has something going in its app-server that stopping it would cut off: a turn, a request
+     that starts one on its way, messages in Codex's queue, work left running, a request waiting for an answer, a
+     sub-agent's turn (conversation.js runsHere), or an active goal, toward which Codex starts the next turn by itself. */
+  function keepsRunning(c) {
+    try { if (typeof c._runsHere === 'function' && c._runsHere()) return true; } catch (_) { /* as if not */ }
+    try { const g = typeof c.goal === 'function' ? c.goal() : null; return !!g && g.status === 'active'; } catch (_) { return false; }
+  }
+  /*
+   * The conversation host hands over (suspend()). Each app-server that runs in a runner and has a conversation with
+   * something going (keepsRunning) is left running for the next host: a last checkpoint with `suspended`, the
+   * conversations loaded in it let go of (conversation.js letGo(): no thread/unsubscribe, nothing more told), and the
+   * runner let go of with the app-server's input open. Any other is stopped, as dispose() stops it, after its
+   * conversations are let go of the same way. No app-server starts after this. The parts of the engine stop as they do
+   * when it is closed, or as their own suspend() says.
+   */
+  async function suspendNow() {
+    if (disposed) return;
+    suspended = true;
+    disposed = true;
+    if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
+    if (channelSub && typeof channelSub.dispose === 'function') { try { channelSub.dispose(); } catch (_) { /* gone */ } }
+    const entries = [...servers.values()];
+    servers.clear();
+    for (const e of entries) if (!e.handle) e.ready.then((h) => h.stop(), () => {});
+    const handles = [...new Set([...entries.map((e) => e.handle).filter(Boolean), ...retiring.keys()])];
+    retiring.clear();
+    for (const h of handles) {
+      const sv = saverOf(h);
+      const convs = [...open.values()].filter((c) => c._server === h);
+      const going = convs.filter(keepsRunning);
+      let left = false;
+      if (going.length && !h.exited && h.durable) {
+        const st = checkpointOf(h);
+        if (st) { st.suspended = true; left = h.checkpoint(st); }
+      }
+      if (sv) sv.stop();
+      for (const c of convs) { try { c._letGo(); } catch (e) { log(`letting go of ${c.id}: ${e.message}`); } }
+      if (left) {
+        h.detach();
+        log(`app-server ${h.pid} is left running for the next conversation host with ${convs.length} conversation(s), ${going.length} of them with something going: ${going.map((c) => c.id).join(', ')}`);
+      } else Promise.resolve(h.stop()).catch(() => {});
+    }
+    for (const f of features) {
+      const fn = f && (typeof f.suspend === 'function' ? f.suspend : typeof f.dispose === 'function' ? f.dispose : null);
+      if (fn) { try { fn.call(f); } catch (e) { log(`suspend: ${e.message}`); } }
+    }
+    /* The send() calls letGo() ended answer the windows before the host closes their records. */
+    await new Promise((r) => setImmediate(r));
+  }
+
+  /*
+   * Takes on the app-servers an earlier conversation host left running (adopt()): `children` are its runners
+   * (src/agent-host/runners.js inventory()), each with the checkpoint it kept (`kept`, checkpoint.js). One whose
+   * checkpoint this engine cannot take on, or with no conversation to take on, is stopped. Each other comes back as the
+   * app-server of its channel, when the channel starts Codex as it did and has none yet, else as one that takes no new
+   * turn (retiring), whose conversations go on in the one the channel starts now once nothing of theirs runs on it; and
+   * each conversation of its checkpoint comes back open, as the earlier host had it. Resolves { conversations: [{ conv,
+   * replaysTurn }], start() }: start() asks again quietly the requests still open that came before the output read
+   * again, and reads each app-server's output again from the earliest byte one of its conversations reads from.
+   */
+  async function adoptNow(children = []) {
+    const list = Array.isArray(children) ? children : [];
+    const taken = [];
+    for (const child of list) {
+      const why = disposed ? 'the engine is closed' : !child || typeof child.follow !== 'function' ? 'it cannot be followed' : checkpoint.unusable(child.kept);
+      const threads = why ? [] : checkpoint.threadsOf(child.kept).filter((t) => !open.has(String(t.thread.id)));
+      if (why || !threads.length) {
+        log(`stopping the app-server ${(child && child.pid) || ''} an earlier host left: ${why || 'it has no conversation to take on here'}`);
+        try { if (child) child.stop(3000); } catch (_) { /* gone */ }
+        continue;
+      }
+      taken.push({ child, kept: child.kept, threads });
+    }
+    const out = [];
+    const adopted = [];
+    for (const { child, kept, threads } of taken) {
+      const replayTo = Math.max(0, Number(kept.offset) || 0);
+      const from = Math.min(replayTo, ...threads.map((t) => (Number(t.turnFrom) >= 0 ? Number(t.turnFrom) : replayTo)));
+      const now = channelsOf().find((c) => c.name === kept.channel) || null;
+      const key = now ? now.name : String(kept.channel || pick().name);
+      const same = !!now && launchKey(now) === kept.launch && !servers.has(key);
+      const entry = { channel: now || { name: key, program: '', args: [], env: {} }, ready: null, handle: null, usedAt: Date.now() };
+      const a = { child, kept, threads, from, replayTo, entry, key, same, handle: null, convs: [], early: [], caught: false };
+      let handle = null;
+      handle = adoptAppServer(child, { offset: from, nextId: (Number(kept.nextId) || 1) + checkpoint.ID_GAP, info: kept.info, log,
+        onNotification: (method, p) => route(method, p, key, handle), onRequest: (method, p, id) => routeRequest(method, p, id, handle),
+        onExit: exitOf(entry, key), afterLine: () => { if (!a.caught && handle && handle.rpc.offset >= replayTo) caughtUp(a); } });
+      handle._replayTo = replayTo;
+      a.handle = handle;
+      takeHandle(handle, entry, key);
+      entry.ready = Promise.resolve(handle);
+      const sv = saverOf(handle);
+      if (sv) sv.hold();
+      if (same) servers.set(key, entry);
+      for (const t of threads) {
+        const thread = { ...t.thread, turns: [] };
+        try { await Promise.all(each('beforeOpen', handle, thread)); } catch (e) { log(`beforeOpen of ${thread.id}: ${e.message}`); }
+        const conv = wrap(handle, key, thread, { existing: true, model: (t.now && t.now.model) || thread.model || '', effort: (t.now && t.now.effort) || '', policy: (t.now && t.now.policy) || null,
+          collaborationMode: t.now && t.now.collab === 'plan' ? { mode: 'plan' } : null, memories: (t.now && t.now.memories) || null });
+        const { early } = conv._takeOver(t, { replayTo });
+        missing.attach(conv);
+        a.convs.push(conv);
+        for (const ask of early) a.early.push({ conv, ask });
+        out.push({ conv, replaysTurn: '' });
+      }
+      if (!same) retiring.set(handle, entry);
+      adopted.push(a);
+      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s), reading its output again from byte ${from} (to ${replayTo})`);
+    }
+    if (adopted.length) watchIdle();
+    return {
+      conversations: out,
+      start: () => {
+        for (const a of adopted) {
+          const h = a.handle;
+          for (const { conv, ask } of a.early) {
+            conv._restoreAsk(ask).then((r) => h.rpc.reply(ask.rpcId, r), (e) => h.rpc.replyError(ask.rpcId, e)).catch(() => {});
+          }
+          a.child.follow(a.from);
+          if (a.from >= a.replayTo) caughtUp(a);
+        }
+      },
+    };
+  }
+  /* App-server `a` taken on has been read again up to where the earlier host read it: its conversations go on as they
+     come, its checkpoint is written again, and what may have changed while no host read it is read: the commands
+     left running and Codex's queue of each conversation. One that takes no new turn here lets its conversations go to
+     the app-server their channel starts now once nothing of theirs runs on it. */
+  function caughtUp(a) {
+    if (a.caught) return;
+    a.caught = true;
+    for (const c of a.convs) { try { c._caughtUp(); } catch (e) { log(`${c.id} caught up: ${e.message}`); } }
+    const sv = saverOf(a.handle);
+    if (sv) sv.release();
+    for (const c of a.convs) {
+      if (open.get(c.id) !== c) continue;
+      each('adopted', c);
+      Promise.resolve().then(() => c.checkBackground()).catch((e) => log(`the background work of ${c.id}: ${e.message}`));
+      Promise.resolve().then(() => c._refreshQueue()).catch((e) => log(`the queue of ${c.id}: ${e.message}`));
+      if (retiring.has(a.handle)) c._relaunch();
+    }
+    log(`the app-server ${a.handle.pid} taken on is read up to where the earlier host left it`);
+  }
+
   const engine = {
     id: ID,
     label: LABEL,
@@ -1782,6 +1955,8 @@ function createEngine(ctx = {}) {
     const known = folderNow.get(String(id));
     return known && known.from === from && known.cwd ? known.cwd : '';
   };
+  /* The hand-over to the next conversation host, for the checks until the engine offers it (suspend(), adopt()). */
+  Object.defineProperty(engine, '_handover', { value: { suspend: suspendNow, adopt: adoptNow }, enumerable: false });
   const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
