@@ -18,6 +18,7 @@
  */
 const fs = require('fs');
 const crypto = require('crypto');
+const { pageUri } = require('./page-mark');
 
 /* The page, its style, and the drawing of one row (src/page/session-row.js), which the chat pages' history list shares. */
 const PAGE_FILES = ['session-list-page.js', 'session-list-page.css', 'session-row.js', 'session-row.css'];
@@ -61,7 +62,7 @@ class SessionListView {
     this.view = view;
     this.posted = '';
     const dir = vscode.Uri.joinPath(this.extensionUri, 'src', 'page');
-    const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => view.webview.asWebviewUri(vscode.Uri.joinPath(dir, f)));
+    const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => pageUri(view.webview, vscode.Uri.joinPath(dir, f)));
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
     view.webview.html = pageHtml({ js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
@@ -146,6 +147,8 @@ class SessionListView {
         return r;
       }
       case 'noticeAction': return list.noticeAction(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);
+      /* Keep, Delete Now or Open on the line of a temporary conversation counting down. */
+      case 'tempAction': return ['keep', 'deleteNow', 'open'].includes(msg.act) ? list.tempAction(str(msg.key), msg.act) : undefined;
       case 'trust': return this.vscode.commands.executeCommand('workbench.trust.manage');
       default: return undefined;
     }

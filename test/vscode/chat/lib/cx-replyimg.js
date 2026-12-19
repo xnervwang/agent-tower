@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const cx = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 const RIP = require('./reply-image-path');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -107,10 +108,11 @@ async function run(t) {
       expect: 'A Codex conversation in a tab: the message "Show me the three pictures." and its reply. Under "Small:" a small red square; under "Big:" and under "Noise:" each a box with a dashed border, holding "The file is 8.8 MB, over the 8 MB limit for images." and "The file is 8.6 MB, over the 8 MB limit for images." with the file\'s path under the words in the editor\'s font, dimmed.' });
     await RIP.check(t, chat, 'Codex', folder);
     await copyCheck(t, chat);
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, opened.uri);
   } finally {
     await cx.dropStandIn(call);
   }
 }
 
-module.exports = { run, viewOf, shownPath };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run), viewOf, shownPath };

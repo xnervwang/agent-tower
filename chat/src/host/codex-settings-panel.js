@@ -48,6 +48,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const brand = require('../brand');
+const { pageUri } = require('../../../src/page-mark');
 const { HOOK_LAYERS } = require('../../media/codex-settings');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
@@ -71,8 +72,8 @@ const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
 /* Whether Codex pages show the context meter, from the agentTower.chat settings `c`:
    agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets, once it has a value of its own;
-   until then agentTower.chat.contextMeter, which every agent's pages share, where the user has set that one; else off,
-   as Codex's own page has Show context usage off in a new setup. */
+   until then agentTower.chat.contextMeter, if the user has set it; otherwise off,
+   which is Codex's own default. */
 /* Here rather than in codex-settings.js, because the conversation host's copy leaves that file out and keeps this one
    (src/agent-host/install.js COPIED). */
 function codexContextMeter(c) {
@@ -90,8 +91,6 @@ function codexContextMeter(c) {
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
   followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
-  /* Codex pages' own; until it is set, codexContextMeter falls back on the setting every agent's pages share where the
-     user has set that one. */
   contextMeter: { key: 'codex.contextMeter', values: [true, false], fallback: false },
 });
 /* Send message's setting, and the older switch it falls back on while that setting is not there. */
@@ -621,8 +620,8 @@ function createCodexSettings(deps) {
   };
 
   function html(webview) {
-    const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, 'media', name));
-    const icons = webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, ...CODICONS, 'codicon.css'));
+    const media = (name) => pageUri(webview, vscode.Uri.joinPath(deps.extensionUri, 'media', name));
+    const icons = pageUri(webview, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS, 'codicon.css'));
     const nonce = crypto.randomBytes(16).toString('base64');
     const src = webview.cspSource;
     return `<!DOCTYPE html>

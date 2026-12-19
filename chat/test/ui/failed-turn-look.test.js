@@ -106,9 +106,9 @@ test('another error is a row with a red dot, its time, the error and the ways on
     'its words, with each web address in them made a link');
   const links = body('linksIn');
   assert.match(links, /if \(node\.textContent === text\) return;/, 'set only when they differ');
-  assert.match(links, /const a = el\('a', 'error-link', r\.text\);\n\s*a\.href = r\.href;/, 'a link the log opens as its other links (openLink)');
+  assert.match(links, /const a = el\('a', 'error-link', r\.text\);\n\s*a\.href = r\.href;/, 'a link the log opens like its other links (openLink)');
   assert.match(CSS, /\.turn-error \.error-link \{\n\s*color: var\(--vscode-textLink-foreground\);\n\s*text-decoration: none;/, 'in the link colour');
-  assert.match(CSS, /\.turn-error \.error-link:hover \{[^}]*text-decoration: underline;/, 'underlined under the pointer');
+  assert.match(CSS, /\.turn-error \.error-link:hover \{[^}]*text-decoration: underline;/, 'underlined on hover');
   assert.match(fill, /const copy = actButton\('error-copy', 'copy', 'Copy error'\);/);
   assert.match(fill, /const model = way\('error-model', 'Switch model', \(e\) => \{ if \(!modelMenu\.hidden\) return; openModels\(\); if \(MF\) MF\.openedBy\(modelMenu, e\); \}\);/,
     'Switch model opens the model list marked as opened by a click, as the model button does');

@@ -17,7 +17,9 @@
  * its box; `zh` for a page whose badges are in Chinese. paint(entry, item, { doc, zh, time }) puts that line in front
  * of the row of user item `item` (`entry.el`, which holds the message's box after it), or takes it off: the row is
  * marked `line-msg` while it has one, `line-open` while the message shows under it; the line is a button that Enter and
- * Space press too, which says whether it is open. Returns whether the row has the line.
+ * Space press too, which says whether it is open. Open, the line says who sent it alone: its first words are the
+ * message's own, shown whole under it, as the Claude Code panel's row drops its preview while it is open. Returns
+ * whether the row has the line.
  */
 (function (root, factory) {
   const api = factory();
@@ -90,8 +92,6 @@
     put(h.time, time);
     h.time.hidden = !time;
     put(h.label, line.label);
-    const colon = line.preview ? ': ' : '';
-    if (h.colon.textContent !== colon) h.colon.textContent = colon;
     put(h.preview, line.preview);
     h.lang = line.kind === 'wake' && zh ? 'zh-CN' : 'en';
     if (h.title !== line.tip) h.title = line.tip;
@@ -103,7 +103,12 @@
   function paintOpen(entry) {
     const open = entry.lineOpen === true;
     entry.el.classList.toggle('line-open', open);
-    if (entry.lineHead) entry.lineHead.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const h = entry.lineHead;
+    if (!h) return;
+    h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const colon = h.preview.textContent && !open ? ': ' : '';
+    if (h.colon.textContent !== colon) h.colon.textContent = colon;
+    h.preview.hidden = open;
   }
 
   return { lineOf, paint, WAKE, WAKE_TIP };

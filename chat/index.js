@@ -595,6 +595,11 @@ function start(context, log, gate, channel, core) {
   subs.push(temporaries.onDidChange(() => noteRename()));
   const temps = temporaries.of('opencode');
   if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
+  /* Whether conversation `id` goes on with no page of it in this window: in the conversation host it does, as it does
+     with its window closed, unless it is temporary. Closing the last page of a temporary conversation is the user
+     done with it (docs/temporary-conversations.md, After you close it): the turn it runs stops there, a permission or
+     a question it waits on is declined, and Agent Tower deletes it once its grace period is over. */
+  const outlivesPage = (id) => backend.usesHost && !temporaries.is(String(id || ''));
   const crowns = createSupervisorMarks({ log });
   subs.push(crowns);
   crowns.check();
@@ -607,14 +612,19 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   const codexPrompts = createPromptHistory({ memo: context.globalState });
+  /* What opening each conversation waits for now, for the log of a tab whose conversation is slow to open
+     (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
+  const openingStages = new Map();
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
-    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed. */
-    goesOn: () => backend.usesHost,
+    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed; a
+       temporary one does not (outlivesPage). */
+    goesOn: (id) => outlivesPage(id),
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
+      openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
       let inner = made.get(id);
       if (!inner) {
         try {
@@ -637,6 +647,7 @@ function start(context, log, gate, channel, core) {
       let took = () => [];
       /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
       let historyFailed = '';
+      openingStages.set(id, 'its history');
       try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
@@ -648,7 +659,9 @@ function start(context, log, gate, channel, core) {
          conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
          ran with, and the page lists the models once they come. */
       const listing = models.list().catch(() => null);
+      openingStages.set(id, 'the model list');
       if ((inner.engine || 'opencode') !== 'codex') await listing;
+      openingStages.set(id, 'the rest of its page');
       /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
          wants. A conversation that has had no turn yet, whatever else its history holds (its options, its model), when
          the model setting names none of OpenCode's (it is empty, or names another agent's model, which the conversation
@@ -704,6 +717,7 @@ function start(context, log, gate, channel, core) {
          history() are in conv.saved, above) come before the first page of the conversation is made (show()) and
          subscribes: they are kept for that page. */
       if (backend.usesHost) require('./src/host/late-events').keepLate(conv);
+      openingStages.delete(id);
       return conv;
     },
     isLooking: (id) => {
@@ -780,7 +794,7 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
-  /* Its hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
+  /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
      (src/host/codex-trust-ask.js). */
   /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
      plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
@@ -1098,8 +1112,8 @@ function start(context, log, gate, channel, core) {
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onModel: () => chat.showModel(conv.getModel()),
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
-    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a tab, before its
-       first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
+    /* This conversation's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a
+       tab, before the first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m), waiting: () => typeof conv.standsBy === 'function' && conv.standsBy() === true });
     /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
@@ -1334,7 +1348,7 @@ function start(context, log, gate, channel, core) {
        its page. */
     noteRename();
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
-       window's first pass to list the work plan hooks (src/host/codex-turn-gate.js), and asks over its message box to
+       window's first work plan pass (src/host/codex-turn-gate.js), and asks over its message box to
        trust the hooks once a turn is about to run them (src/host/codex-trust-ask.js). */
     if (cxComposer) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
@@ -2607,10 +2621,8 @@ function start(context, log, gate, channel, core) {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
     if (!set) return undefined;
-    const dot = dotOf(activity, planAsks.asks(s));
-    /* As on the Claude Code panel, a Claude Code tab whose conversation stopped with a reply nobody has read is badged
-       done. */
-    return set[dot === 'stopped' && set.done && id && (s.unseen || unreadMarks.has(id)) ? 'done' : dot];
+    /* A reply nobody has read changes the tab's title (label), not its icon. */
+    return set[dotOf(activity, planAsks.asks(s))];
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
@@ -2635,6 +2647,7 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code restored is put under a resource that carries its title before its page is made
        (src/host/restored-front.js). */
     renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
+    openingStage: (id) => openingStages.get(id) || '',
     /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions
        (openRecentHere). */
     blank: (entry) => !!(entry && entry.conversation) && !hasMessages(entry.conversation.saved),
@@ -3836,7 +3849,7 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentTowerSource({
     manager,
-    goesOn: () => backend.usesHost,
+    goesOn: (id) => outlivesPage(id),
     restored: (id) => restoredTab(id),
     /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
     restoredConversations: async () => {
@@ -4064,7 +4077,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
-        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
+        closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */

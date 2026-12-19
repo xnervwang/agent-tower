@@ -4,31 +4,31 @@
 
 'use strict';
 /*
- * Codex rollouts of the entries on the user's side of a conversation and around its turns, for the test corpus and for
- * test/vscode/chat/compare/user-side.js: what the user typed (one line, many lines, long, markdown, attachments), what
- * came in while a turn ran, what hooks and other programs put in, compactions, the context Codex adds, how turns end,
- * review mode, a change of model, a fork and an old rollback. Every word and id is made up and fixed, so the same call
- * writes the same file.
+ * Codex rollouts for the test corpus and for test/vscode/chat/compare/user-side.js, covering the user's side of a
+ * conversation and what happens around its turns: messages the user typed (one or many lines, long, markdown, with
+ * attachments), what came in while a turn ran, what hooks and other programs put in, compactions, the context Codex
+ * adds, how turns end, review mode, a change of model, a fork and an old rollback. Every word and id is made up and
+ * fixed, so the same call writes the same file.
  *
  * Codex 0.179 writes a rollout in one of two dialects (session_meta's history_mode), and its app-server reads each back
  * its own way:
  *
- *   paginated   what a thread started through the app-server now gets: every line has an ordinal, counted from 0, and
+ *   paginated   what a thread started through the app-server gets: every line has an ordinal, counted from 0, and
  *               what a client is shown comes from event_msg item_completed lines, each holding a TurnItem tagged with
  *               its PascalCase name (UserMessage, AgentMessage, HookPrompt, ContextCompaction, EnteredReviewMode, ...).
  *               Only task_started, task_complete, turn_aborted and item_completed lines make turns and items.
- *   legacy      what earlier Codex wrote: no ordinals, and the shown entries come from the fan-out events user_message,
- *               agent_message, context_compacted, entered_review_mode and exited_review_mode; a user message whose
- *               every part is a <hook_prompt> fragment comes back as a hook prompt, and thread_rolled_back drops the
- *               turns before it.
+ *   legacy      what earlier Codex wrote: no ordinals, and what a client is shown comes from the fan-out events
+ *               user_message, agent_message, context_compacted, entered_review_mode and exited_review_mode; a user
+ *               message whose every part is a <hook_prompt> fragment comes back as a hook prompt, and
+ *               thread_rolled_back drops the turns before it.
  *
- * In both, a response_item is what the model reads: a turn's context (environment, AGENTS.md, developer messages) is
- * response items alone and is never shown. Errors, warnings, reconnects and hook runs are not written at all; a failed
- * turn keeps only its task_complete's error.
+ * Both dialects write what the model reads as response_item lines; a turn's context (environment, AGENTS.md, developer
+ * messages) is response items alone and is never shown. Errors, warnings, reconnects and hook runs get no line of their
+ * own; a failed turn keeps only its task_complete's error.
  *
  * conversation({ id, cwd, start, dialect }) starts a rollout and returns a builder:
  *   turn({ parts, end, reason, error, took, model, effort, context, review })   one turn, its lines in the order given;
- *                     the earlier form { user, images, localImages, reply, before, after, contextItems } is taken too
+ *                     the plain form { user, images, localImages, reply, before, after, contextItems } is taken too
  *   line(type, payload, at)                                                     any other line
  *   lines                                                                       the rollout
  * A turn's parts, each an array:
@@ -40,8 +40,8 @@
  *   ['developer', text], ['context', text]            a developer message, a contextual user message (never shown)
  *   ['raw', type, payload]                            a line as given
  * `end` is 'complete' (default), 'failed' with `error` ({ message, codex_error_info }), 'aborted' with `reason`
- * ('interrupted' by default) or 'none' for a turn the file leaves open. `review` makes it a review turn ({ target,
- * hint, output }): no task_started, the review's entry and exit items around its parts.
+ * ('interrupted' by default) or 'none' for a turn the file leaves open. With `review` ({ target, hint, output }) the
+ * turn has no task_started, and the review's entry and exit items go around its parts.
  */
 
 const CLI_VERSION = '0.179.0-alpha.5';
@@ -57,10 +57,9 @@ const iso = (ms) => new Date(Math.round(ms)).toISOString();
 const subId = (id, kind, n) => `${id.slice(0, 14)}${kind}${id.slice(15, 24)}${id.slice(-6)}${String(n).padStart(6, '0')}`;
 
 /*
- * A turn given in the earlier form, { user, images, localImages, reply, before, after, contextItems, ... }, as parts:
- * the user's message (none for user null), the lines of `before`, the reply (none for ''), the lines of `after`, a
- * `compacted` line among them as a compaction and its context_compacted event left to it. A turn given with `parts`, or
- * with none of those keys, as it is.
+ * A turn given in the plain form (PLAIN_KEYS), as parts. A `compacted` line among `before` or `after` becomes a
+ * compaction, which writes its own context_compacted event, so the one given is dropped. A turn given with `parts`, or
+ * with none of those keys, is taken as it is.
  */
 const PLAIN_KEYS = ['user', 'images', 'localImages', 'elements', 'reply', 'before', 'after', 'contextItems'];
 function plainTurn(given) {

@@ -54,6 +54,8 @@ const leads = require('./leads');
 const keys = require('./keys');
 const typed = require('./typed');
 const { withLock, writeLocked } = require('./lock');
+const sessionStore = require('../session-store');
+const tempWords = require('../temp-words');
 
 const RELAY_DIR = 'relay';
 const REQUEST = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.v4)?\.json$/i;
@@ -228,6 +230,15 @@ function create(deps) {
   const titled = (key) => { const t = (deps.titleOf && deps.titleOf(key)) || ''; return t && t !== key ? `"${t}"` : key; };
 
   const update = (change) => table.update(deps.dir, change, { now: now() });
+  /* Whether conversation `key` is temporary and closed, counting down to its deletion, in any project's record of the
+     session list beside the supervisors' folder (session-store.js tempsIn). */
+  const closedTemporary = (key) => {
+    const p = keys.parse(key);
+    if (!p) return false;
+    let t = null;
+    try { t = sessionStore.tempsIn(path.join(path.dirname(deps.dir), sessionStore.STORE_DIR)).get(sessionStore.storeKey(p.sourceId, p.sessionId)); } catch (_) { t = null; }
+    return !!t && t.temp.closedAt > 0;
+  };
   /* The table and its leads as the file has them now, with a lead worked out for a conversation that has none yet. */
   const leadState = () => {
     let st = table.state(deps.dir);
@@ -536,6 +547,8 @@ function create(deps) {
     if (action === 'hand-over' && !(entry && entry.pending && leads.leadOf(st.table, st.leads, to) === asker)) {
       return { outcome: 'refused', reason: `only the lead handing ${titled(to)} over can send its hand-over, and there is no hand-over of it under way` };
     }
+    /* A temporary conversation whose tab closed is done with: no message wakes it until the user keeps it. */
+    if ((action === 'send' || action === 'resume') && closedTemporary(to)) return { outcome: 'notReceived', reason: tempWords.REFUSED };
     const sentKey = [asker, to, got.call.id, action].join(' ');
     if (readSent(dir, now())[sentKey] || carrying.has(sentKey)) return { outcome: 'refused', reason: 'that call has already been carried out' };
     carrying.add(sentKey);

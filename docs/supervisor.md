@@ -230,7 +230,7 @@ If a window already shows the conversation, the reply to a resume request names 
 
 ## See when a conversation needs attention
 
-An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. A supervisor gets at most one notice a minute, with the changes since its last notice.
+An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. A supervisor gets at most one notice a minute, with the changes since its last notice. On the supervisor's page, each notice is one line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
 
 When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 

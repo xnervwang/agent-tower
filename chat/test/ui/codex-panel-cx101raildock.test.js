@@ -9,7 +9,7 @@
  * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request in the log
  * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request),
  * rail-over.js marks the bar and the rail rail-by, and the rail is hidden while the request waits, as on every agent's
- * page (claude-row-look.css): the bar keeps what it holds and its background the width they have with room. The window
+ * page (claude-row-look.css): the bar's contents and its background keep the width they have with room. The window
  * step cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a
  * short window 600 pixels high.
  */
@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CSS = read('media', 'chat.css');
 const CHROME = read('media', 'codex-chrome.css');
-/* The sheet's rules without its comments, which may name a class a rule elsewhere keys on. */
+/* Comments taken out, since one may name a class a rule elsewhere keys on. */
 const CHROME_RULES = CHROME.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -51,10 +51,10 @@ test("with no room for the rail over the bottom bar, the rail is hidden as on ev
   assert.equal(rule(CHROME, BAR_BY), null, 'no rule of a Codex page narrows the bar marked rail-by');
   assert.ok(!/rail-by/.test(CHROME_RULES), 'codex-chrome.css has no rule of its own for rail-by');
   assert.equal(value(rule(read('media', 'claude-row-look.css'), 'body #rail.rail-by'), 'visibility'), 'hidden',
-    "the rail, which takes rail-by with the bar, is hidden by the rule of every agent's page");
+    "the rail takes rail-by with the bar and is hidden by the rule every agent's page has");
   const bar = rule(CSS, '#bottom');
-  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "what the bar holds ends --page-side short of the page's right side, as with room");
-  assert.match(value(bar, 'background'), /\/ calc\(100% - var\(--sb, 0px\)\) 100%/, "its background the page's width less the log's scrollbar, as with room");
+  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "the bar's contents end --page-side before the page's right side, as when there is room");
+  assert.match(value(bar, 'background'), /\/ calc\(100% - var\(--sb, 0px\)\) 100%/, "its background the page's width less the log's scrollbar");
   assert.ok(!/rail-by/.test(CSS), "chat.css, the three pages' sheet, has no rail-by");
 });
 
@@ -110,9 +110,9 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test('a request in the message box\'s place: the bar and the rail take rail-by while the rail has no room over it, and give it up once the rail has room', () => {
-  /* The bar 150px down, the rail ending 230px down: past the bar's top and its fading strip less 4px (170px). The
-     request 190px down the log's part of the page, room for the rail over it itself. */
+test('a request in the message box\'s place: the bar and the rail take rail-by while the rail has no room over the bar, and drop it when it does', () => {
+  /* The rail ends past the bar's top and its fading strip less 4px (170px). The request is 190px down the log's part
+     of the page, with room for the rail over it itself. */
   const g = { railBottom: 230, barTop: 150 };
   const s = stage([{ top: 250, height: 200 }], g);
   try {
@@ -148,7 +148,7 @@ test('the bar is not marked with the request in the log, or with no rail on the 
     const t = timeline();
     const [card] = s.els;
     t.paintItem({ el: card }, { kind: 'permission', requestId: 'p1' });
-    assert.equal(s.bar.classList.contains('rail-by'), false, 'a request in the log takes rail-by itself');
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'the bar is not marked: a request in the log takes rail-by itself');
     assert.equal(card.classList.contains('rail-by'), true);
     assert.equal(s.rail.classList.contains('rail-by'), true, 'and the rail with it');
   } finally {

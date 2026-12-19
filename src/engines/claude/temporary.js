@@ -10,14 +10,17 @@
  * Code has no conversation it keeps for a while only, and Keep is Agent Tower's alone.
  *
  * deleteTemporary(id) deletes one:
- *   refused   while it runs a turn here, or another process has it open (index.js elsewhereNow: a terminal, Claude
- *             Code's panel, another window of this extension)
+ *   refused   while it is still open here with a turn or background work running, or another process has it open
+ *             (index.js elsewhereNow: a terminal, Claude Code's panel, another window of this extension)
  *   deleted   as deleteSession() deletes a conversation (index.js): the program this engine runs it in is stopped first,
- *             then its transcript and the folder beside it (its subagents' transcripts and saved tool output), what
- *             Claude Code keeps for it besides (sessions.js sessionFilesOf: its file checkpoints, session environment,
- *             todo lists and debug log), the work plan plugin's files for it (sessions.js planFilesOf), and what this
- *             engine kept for it; one with no transcript, never sent a message or deleted already, counts as deleted
- *   left      its repository files, worktrees, and the commands and `claude --bg` sessions it left running.
+ *             with the commands and background subagents it still runs, also one that is still finishing after the
+ *             conversation was let go of, which deleteSession() waits for; then its transcript and the folder beside
+ *             it (its subagents' transcripts and saved tool output), what Claude Code keeps for it besides
+ *             (sessions.js sessionFilesOf: its file checkpoints, session environment, todo lists and debug log), the
+ *             work plan plugin's files for it (sessions.js planFilesOf), and what this engine kept for it; one with no
+ *             transcript, never sent a message or deleted already, counts as deleted
+ *   left      its repository files, worktrees, and the `claude --bg` sessions it started, which are conversations of
+ *             their own.
  * It resolves to { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone, children, removed } and never
  * rejects: `gone` says there was no transcript, `children` is empty (a Claude Code subagent is no conversation of its
  * own, and its transcript goes with its conversation's), and `removed` lists what was deleted, relative to the Claude
@@ -49,9 +52,10 @@ function create(api) {
     if (!sessions.SESSION_ID.test(id)) return result(id, 'refused', 'Not deleted: it is not a Claude Code conversation.');
     const c = api.open.get(id);
     if (c && !c.letGo && c.status !== 'idle') return result(id, 'refused', 'Not deleted: it is running a turn. Stop it first.');
-    /* Deleting it would end the work its program left running, or a turn that program finishes after the conversation
-       was let go. */
-    if (c && ((typeof c.hasWork === 'function' && c.hasWork()) || (c.letGo && typeof c.running === 'function' && c.running()))) {
+    /* While it is still open, deleting it would end the work its program runs for whoever has it open. Once it was let
+       go of (a closed tab, the conversation host closing it to delete it), deleteSession() stops that program with
+       what it still runs, waiting for a program that is still finishing. */
+    if (c && !c.letGo && typeof c.hasWork === 'function' && c.hasWork()) {
       return result(id, 'refused', 'Not deleted: its program is still running work in this conversation. Stop it first.');
     }
     const where = await api.elsewhereNow(id);

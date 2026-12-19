@@ -82,7 +82,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.session(id, { cwd: '/w' });
       eq(users(await conv.history()), [{ text: 'Why is TOTAL global?', attachments: [{ kind: 'selection', name: 'budget.py:2-3', path: '/w/budget.py' }] },
         { text: 'What does sum do?', attachments: [{ kind: 'file', name: 'notes.md', path: '/w/notes.md' }] }],
-      'a message Codex\'s own page wrote shows the words under its "## My request for Codex:" with a card for each file, and its IDE context left out, as that page draws it');
+      'a message Codex\'s own page wrote shows the words under its "## My request for Codex:" with a card for each file, without its IDE context');
       conv.dispose();
     } finally { await engine.dispose(); }
   });

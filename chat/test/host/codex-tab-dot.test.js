@@ -42,5 +42,5 @@ test("a Codex tab's icons are Codex's packed logo with the dot of each state", (
 test('the tab icon is chosen by the conversation\'s own engine, so a Codex tab gets the Codex set', () => {
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(INDEX, /const id = s && s\.sessionId;\n\s*const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);/);
-  assert.match(INDEX, /if \(!set\) return undefined;\n\s*const dot = dotOf\(activity, planAsks\.asks\(s\)\);\n\s*(?:\/\*[\s\S]*?\*\/\n\s*)?return set\[dot === 'stopped' && set\.done && id && \(s\.unseen \|\| unreadMarks\.has\(id\)\) \? 'done' : dot\];/);
+  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*return set\[dotOf\(activity, planAsks\.asks\(s\)\)\];/);
 });

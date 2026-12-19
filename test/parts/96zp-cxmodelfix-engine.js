@@ -7,7 +7,7 @@
  * A new Codex conversation's model, effort and first message, as Codex's composer starts a new chat (openai.chatgpt
  * 26.1215): src/engines/codex/new-choice.js, and against the stand-in app-server with test/fake-codex/cxmodelfix.js
  * the engine's page that waits for its first message (createSession opts.standby) and the conversation its first
- * message starts (createSession opts.replaces, as chat/index.js startFromStandby asks for it).
+ * message starts (createSession opts.replaces, which chat/index.js startFromStandby passes).
  *
  *   a model the list does not have   kept with a custom provider or an API key, at config.toml's effort, else the
  *                                    default model's default effort, which its turns use; with a ChatGPT sign-in on
@@ -107,7 +107,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       await again.setOption('effort', 'high');
       eq(await again.givenEffort(), 'high', 'the page reports the effort picked on it');
       const next = await startFrom(h.engine, again);
-      eq((await turnOf(h, next, 'again')).effort, 'high', 'and the one the first turn carries');
+      eq((await turnOf(h, next, 'again')).effort, 'high', 'and the first turn carries that effort');
       next.dispose();
       again.dispose();
     });
@@ -118,7 +118,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([page.getModel(), await page.givenEffort()], [`codex/${BEDROCK}`, 'low'], 'a Bedrock model\'s name is kept as config.toml writes it');
       const conv = await startFrom(h.engine, page);
       const turn = await turnOf(h, conv, 'hello');
-      eq([turn.model, turn.effort], [BEDROCK, 'low'], 'and its turns go to it');
+      eq([turn.model, turn.effort], [BEDROCK, 'low'], 'and its turns go to that model');
       conv.dispose();
       page.dispose();
     });
@@ -219,7 +219,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         'a model picked on a new conversation\'s page is saved in config.toml with its effort, as Codex\'s composer saves it');
       page.dispose();
       const next = await h.engine.createSession('/w', { standby: true });
-      eq(next.getModel(), 'codex/gpt-5.5', 'and the next new conversation starts on it, in place of the model config.toml named before');
+      eq(next.getModel(), 'codex/gpt-5.5', 'the next new conversation starts on that model instead of the one config.toml named before');
       await next.setOption('effort', 'high');
       await until(() => writes().length > 1);
       eq(writes()[1], [['model', 'gpt-5.5'], ['model_reasoning_effort', 'high']], 'on a new conversation\'s page the picked effort is saved too');
@@ -259,7 +259,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const seen = [];
       listed.on((ev) => seen.push(ev));
       await listed.send('hello');
-      eq(seen.filter((e) => e && e.type === 'toast').length, 0, 'a listed model brings none');
+      eq(seen.filter((e) => e && e.type === 'toast').length, 0, 'a listed model brings no such toast');
       listed.dispose();
     });
 
@@ -281,7 +281,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       };
       const allowed = await opened('win-read-only', null);
       const t = allowed.h.sent('turn/start').pop() || {};
-      eq([allowed.h.sent('turn/start').length, t.permissions], [1, ':read-only'], 'win-read-only: once they are, it goes read only');
+      eq([allowed.h.sent('turn/start').length, t.permissions], [1, ':read-only'], 'win-read-only: once the choices are read, the message goes read only');
       allowed.conv.dispose();
       const left = await opened('win-no-read-only', { allowedSandboxModes: ['workspace-write'], allowedApprovalPolicies: ['on-request'] });
       eq([left.h.sent('turn/start').length, left.r && left.r.error && left.r.error.windowsSandbox], [0, true],

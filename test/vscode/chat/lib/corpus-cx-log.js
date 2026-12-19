@@ -12,7 +12,7 @@
  *
  * Three conversations of the window's folder, the newest of each kind, are each opened in a tab:
  *   replies    one whose last turn has a shell call between two of the model's messages;
- *   message    one whose last turn's message from the user holds fenced code, over several lines;
+ *   message    one whose last turn's user message holds fenced code over several lines;
  *   patch      one whose last turn has a call of apply_patch between two of the model's messages, which is also opened
  *              in Codex's own page, for a picture of how that page draws it.
  *
@@ -76,12 +76,12 @@ function patchOf(text) {
   return { kind: 'P', files, del: body.filter((l) => l.startsWith('-')).map((l) => l.slice(1)), add: body.filter((l) => l.startsWith('+')).map((l) => l.slice(1)) };
 }
 
-/* Whether a turn has a shell call between two of the model's messages, with nothing but shell calls between them. */
+/* Whether a turn has shell calls, and nothing else, between two of the model's messages. */
 const callBetween = (t) => /MC+M/.test(t.items.map((i) => i.kind).join(''));
-/* Whether a turn has a call of apply_patch between two of the model's messages. */
+/* Whether a turn calls apply_patch between two of the model's messages. */
 const patchBetween = (t) => /M[CP]*P[CP]*M/.test(t.items.map((i) => i.kind).join(''));
-/* A turn's rows as the page is to show them, from its last message of the user on: a message's words, a command and the
-   names of a file change's files. */
+/* A turn's rows as the page is to show them, from the user's last message in it on: a message's words, a command, and
+   the files a file change names. */
 const rowsWanted = (turn, words) => turn.items.map((i) => (i.kind === 'M' ? `M:${words(i.text)}` : i.kind === 'C' ? `C:${i.command}` : `P:${i.files.join(',')}`));
 /* The rows the page shows, in rowsWanted()'s form wherever a row matches the one wanted in its place. */
 const rowsSeen = (got, want) => got.tail.map((r, k) => {
@@ -168,7 +168,7 @@ const PIN = async ({ k, own }) => {
   return { time: text.dataset.time || '', first: r.getClientRects()[0].left - start, text: node.nodeValue.slice(0, 40) };
 };
 
-/* t: run.js's corpus steps' fields (corpusT). */
+/* t: the fields run.js gives its corpus steps (corpusT). */
 async function run(t) {
   const { check, corpus, corpusDir } = t;
   if (!corpus) { t.note('corpus-cx-log: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }

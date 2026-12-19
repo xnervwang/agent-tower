@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * A web search Codex runs live: Codex reports it started before the model has said what to search for (its started item
+ * A live web search: Codex reports it started before the model has said what to search for (its started item
  * has no query) and gives the query on the completed item. Its call reaches the page once, with the query, so that the
- * row names what was searched for (src/engines/codex/mapper.js); one whose started item has its query is drawn at once.
+ * row names what was searched for (src/engines/codex/mapper.js). A search whose started item already has its query is
+ * drawn at once.
  */
 const path = require('path');
 
@@ -45,6 +46,6 @@ module.exports = async ({ eq, bad, root }) => {
   await section('a page opened', async () => {
     const { got, m } = live();
     m.handle('item/started', { threadId: 'th', turnId: 't1', item: { type: 'webSearch', id: 'ws3', query: '', action: { type: 'openPage', url: 'https://example.com/spec' } }, startedAtMs: 1000 });
-    eq(got.filter((e) => e.type === 'toolCall').map((c) => c.input.url), ['https://example.com/spec'], 'one that opens a page is drawn as it starts, naming the page');
+    eq(got.filter((e) => e.type === 'toolCall').map((c) => c.input.url), ['https://example.com/spec'], 'a search that opens a page is drawn as it starts, with the page\'s address');
   });
 };

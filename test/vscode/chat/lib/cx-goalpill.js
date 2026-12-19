@@ -53,7 +53,7 @@ const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
 const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
 /* The layouts the row may take at width `w`: from 440 to 566 one line or the line under it, as the font gives room. */
 const LAYOUTS_AT = (w) => (LAYOUT_AT(w) === 'line' ? ['line', 'row'] : [LAYOUT_AT(w)]);
-/* The widest page, on whose one line every word has room. */
+/* The widest page: every word fits on its one line. */
 const WIDEST = WIDTHS[WIDTHS.length - 1];
 /* The narrow-box widths at which the model's line has room for the pill, so the official footer has two lines there;
    at 262 the ring is on that line too and leaves no room. */
@@ -281,7 +281,7 @@ async function run(t) {
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line over the model\'s, at the right end, the buttons\' line last',
           line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left, then the context ring and the pill',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
-        const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'each of IDE context and the approval mode its words whole or its icon alone, as the row gives up their words to stay on one line'
+        const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'IDE context and the approval mode each show their words whole or only their icon, as the row gives up their words to stay on one line'
           : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, as the official footer`;
         check(placed(m), `${w}px, ${word}: ${where}`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
@@ -290,7 +290,7 @@ async function run(t) {
             { pillRight: m.pillRight, ringRight: m.ringRight, sendRight: m.sendRight, lastGaps: m.lastGaps, lines: m.lines });
         }
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
-        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, ${asOfficial}, none cut short`, m);
+        check(wordsAsOfficial(m), `${w}px, ${word}: the model's full name, ${asOfficial}, nothing cut short`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || (!m.ring.cut && m.ring.after && typeof m.ring.off === 'number' && m.ring.off <= Math.max(1, m.px || 1))),
           `${w}px, ${word}: the context ring is followed by the share of the context window in use its name gives, whole, level with the ring and clear of it, or by nothing while its name gives none (${m.ring.said || 'none'})`, m.ring);

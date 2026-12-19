@@ -27,8 +27,8 @@
   opacity: 0.85;
 }
 
-/* The /status card, over the message box as Codex draws it: Status with Close at its right, then its rows in the
-   editor's font, each label in the quiet colour and its value at the right of the widest label. */
+/* The /status card sits over the message box, as Codex draws it. Status has Close at its right, and the rows below
+   are in the editor's font, each label in the quiet colour with its value right of the widest label. */
 .cx-status {
   margin-bottom: 8px;
   padding: 8px 12px 12px;
@@ -79,7 +79,7 @@
 .cx-status-error {
   color: var(--vscode-errorForeground);
 }
-/* In a narrow card each label goes over its value, as Codex's card lays its rows out one under the other. */
+/* In a narrow card each label goes above its value. */
 @container (max-width: 300px) {
   .cx-status-rows {
     grid-template-columns: minmax(0, 1fr);
@@ -92,7 +92,7 @@
 .cx-status {
   container-type: inline-size;
 }
-/* A button of words alone: Try again in the `$` list, Close and +N on the /status card. */
+/* A text-only button: Try again in the `$` list, and Close and +N on the /status card. */
 .cx-text-btn {
   padding: 2px 4px;
   border: none;
@@ -106,7 +106,6 @@
   color: var(--vscode-foreground);
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }
-/* A value on the /status card: a share left with Codex's bar before its words and when it resets after them. */
 .cx-status-value {
   display: flex;
   align-items: center;
@@ -1223,8 +1222,8 @@ body.vscode-high-contrast-light .cx-fa-confirm {
    × at the right. In a row while the banner is 434 pixels wide or more; in a narrower one the button goes under the
    words, across the banner's width. */
 /* The line over the message box while a message waits for the work plan plugin to be set up in Codex
-   (codex-composer.js showTrustWait): the spinner of the page's line while something runs (chat.css #status), then the
-   words in the muted colour. */
+   (codex-composer.js showTrustWait): the spinner the status line shows while something runs, then the words in the
+   muted colour. */
 .cx-trust-wait {
   display: flex;
   align-items: center;
@@ -1242,9 +1241,10 @@ body.vscode-high-contrast-light .cx-fa-confirm {
 }
 
 /* The ask to trust the work plan hooks over the message box (codex-composer.js showTrustAsk), drawn as the banner of
-   Codex's Windows sandbox setup below: Codex's shield, the question over its words with Show the hooks at their end as
-   a link, and Not now and Trust them at the right. In a banner narrower than 434 pixels, as in the sidebar, the two
-   buttons go under the words, sharing the banner's width. While a trust is written, the buttons wait. */
+   Codex's Windows sandbox setup below: Codex's shield, the question above the text that explains it and ends with
+   a Show the hooks link, and Not now and Trust them at the right. In a banner narrower than 434 pixels, as in the
+   sidebar, the two buttons go under the words, sharing the banner's width. While Trust them is being saved, the
+   buttons are disabled. */
 .cx-trust-ask-wrap {
   container: cx-trust-ask / inline-size;
   margin-bottom: 8px;
@@ -1979,20 +1979,21 @@ body[data-agent="Codex"] #tools .model-pill #model {
   line-height: 26px;
   border-radius: 6px;
 }
-/* The model button's keyboard focus ring, 2px as Codex's own, inside the button: the pill around it hides what is
-   drawn outside it (chat.css #tools .model-pill), which left the ring every button has 1px outside it unseen. */
+/* The model button's keyboard focus ring, 2px as Codex's own, drawn inside the button: the pill around the button hides
+   what is drawn outside the pill (chat.css #tools .model-pill), so the ring other buttons draw 1px outside would not
+   show. */
 body[data-agent="Codex"] #tools .model-pill #model:focus-visible {
   outline: 2px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -2px;
 }
 
-/* The slash menu as wide as the message box, as Codex's own command list is: the 44em that every agent's page keeps it
-   to (chat.css #menu[data-kind="slash"]) left it short of the box's right edge on a wide page. */
+/* The slash menu is as wide as the message box, like Codex's own command list: the 44em that every agent's page keeps
+   it to (chat.css #menu[data-kind="slash"]) left it short of the box's right edge on a wide page. */
 body[data-agent="Codex"] #menu[data-kind="slash"] {
   max-width: 100%;
 }
 /* While a new conversation's page holds its first message back (codex-composer.js setHold), the send button is Codex's
-   spinner in place of its arrow, and takes no click as a send of its own: what is sent then waits in the box. */
+   spinner in place of its arrow, and a click on it sends nothing by itself: a message sent then waits in the box. */
 body[data-agent="Codex"] #send[data-cx-reading] {
   cursor: default;
 }

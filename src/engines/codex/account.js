@@ -302,8 +302,8 @@ function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel
   const blockedOther = first.blocked ? null : more.find((e) => e.blocked && limitKey(e.limitName) === limitKey(model))
     || more.find((e) => e.blocked && !isCodexLimit(e.limitName) && limitKey(e.limitName) === inUse) || null;
   const alert = st.read && st.limits ? alertOf((blockedOther || first).snap) : null;
-  /* The context in use is the last call's whole count, what went in and what came out, as Codex's /status counts it
-     (the input alone where Codex gives no total), and no more than the window. */
+  /* The context in use is the last call's total tokens, input and output together, as in Codex's /status (the input
+     alone where Codex gives no total), capped at the context window. */
   let context = null;
   const last = usage && usage.last;
   const total = num(last && last.totalTokens);

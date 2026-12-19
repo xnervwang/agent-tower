@@ -222,12 +222,12 @@ function cases({ cwd, now }) {
   /* The sub-agent spawn_agent started, from its output in the request that follows it. */
   const spawned = (body) => { const m = /\\?"agent_id\\?"\s*:\s*\\?"([0-9a-f-]{36})/.exec(String(body)); return m ? m[1] : ''; };
   const reply = (text, more = {}) => ({ items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], ...more });
-  /* With `more.allow`, a case about a command that runs, not about its approval: each command Codex asks before it runs
-     is allowed once on both pages (live() allowing), as it asks on Windows until its sandbox is set up. */
+  /* With `more.allow`, each command Codex asks about is allowed once on both pages (live() allowing), so that a case
+     about a running command also runs on Windows, where Codex asks before every command until its sandbox is set up. */
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
   }, { ready: 'Get ready.', live: [{ respond }, ...(more.allow ? [{ allowing: true }] : []), { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });
-  /* The folder a request names as Codex shows it: on Windows a path from the root is on the current drive. */
+  /* The folder in a request, as Codex shows it: on Windows a path from the root resolves on the current drive. */
   const folder = (p) => (process.platform === 'win32' ? path.win32.resolve(p) : p);
   /* Once the turn has ended, Codex's fold of its work is opened and the page is pictured again (live-open). */
   const afterEnd = (text, checks = []) => ({ after: [{ wait: text }, ...checks, { expandAll: { official: true } }, { picture: 'live-open' }] });
@@ -265,7 +265,7 @@ function cases({ cwd, now }) {
       options: [{ label: 'Release (Recommended)', description: 'Optimised, no debug info' }, { label: 'Debug', description: 'With symbols' }] }] }, 'message_user')] }, reply('Built.')],
     'Which target should the build use?', checked(tower('the model\'s question, not blocking as Codex sends it, is a card to answer with its options', ['Which target should the build use?', 'Release (Recommended)', 'Debug', 'Submit answer'], ["Couldn't show this part", 'Something went wrong'])));
   /* Codex runs a command with PowerShell on Windows, with bash elsewhere: the same sixty lines, one each half second.
-     Elsewhere it runs it in a terminal of its own (unified exec), which the page counts while the turn runs; on Windows
+     Elsewhere Codex runs it in a terminal of its own (unified exec), which the page counts while the turn runs; on Windows
      it reports the command with no process of its own (source "agent", no processId), so it holds no terminal there. */
   const WIN = process.platform === 'win32';
   const slowTests = WIN ? '1..60 | ForEach-Object { "slow test $_ passed"; Start-Sleep -Milliseconds 500 }'

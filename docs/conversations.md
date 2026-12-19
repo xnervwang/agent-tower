@@ -10,7 +10,7 @@ Click **Agent Tower - Conversations** in the activity bar to open the sidebar. L
 
 ### The badge on the icon
 
-The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. Their rows have a red dot or a red ring. Hover over the icon to see the count in words, such as `3 conversations need you`.
+The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. Their rows have a red dot, or a green dot if the question was asked while a turn is running. Hover over the icon to see the count in words, such as `3 conversations need you`.
 
 The badge includes conversations from agents you've hidden with the agent filter. [Temporary conversations](temporary-conversations.md) don't count. With `agentTower.sessions.hideBackground` on, background runs, sub-agents and empty conversations don't count either.
 
@@ -24,7 +24,7 @@ The list keeps groups, archive marks, pins, title colours and read marks for eac
 
 VS Code windows on this machine that have the same project open share these records. Changes you make in one window show up in the others at once.
 
-[Temporary conversations](temporary-conversations.md) stay out of the list. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
+[Temporary conversations](temporary-conversations.md) stay out of the list; one you closed has [a line at the top of the list](temporary-conversations.md#at-the-top-of-the-conversations-list) until it is deleted. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
 
 An empty list shows `No conversations yet`.
 
@@ -103,7 +103,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | --- | --- |
 | Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. A short muted-blue bar, half as tall as the others, in a blue halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
 | Agent logo | The agent the conversation runs in |
-| Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a plan question while a turn or background work still runs. Green: a turn is running. Green ring: only background work is running. No dot: none of these |
+| Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, also when it has asked such a plan question. Green ring: only background work is running. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Crown | It supervises other conversations (see [Supervisor panel](supervisor.md)) |
 | Badges | Up to two labels from its agent, then the name of its worktree |
@@ -205,7 +205,7 @@ Point at the funnel to see `Filter by status`, or `Filter by status, <n> selecte
 | Choice | Keeps |
 | --- | --- |
 | `Active` | Conversations in `Needs input` or `Working`, conversations with a reply you haven't read, and the conversation in front |
-| `Needs input` (under `Status`) | Conversations with a red dot or red ring |
+| `Needs input` (under `Status`) | Conversations with a red dot, and those with a plan question asked while a turn is running |
 | `Working` (under `Status`) | Conversations with a turn or background work in progress that aren't waiting for you: a green dot or green ring |
 | `Completed` (under `Status`) | Conversations in neither of the other two statuses |
 | `Open` (under `Tabs`) | Conversations open in this window |

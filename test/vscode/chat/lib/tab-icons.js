@@ -10,7 +10,10 @@
  * official ones. In both, the tabs carry the agents' official logos packed with Agent Tower (chat/src/host/logo.js), the
  * very same icon files in the one window as in the other. In each, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
- * stopped. The row then shows Claude Code's orange running ring, a red dot and no mark, in a light and a dark theme.
+ * stopped. The row then shows a green dot, a red dot and no mark, in a light and a dark theme: every agent's tabs carry
+ * the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
+ * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
+ * marked unread, which puts an envelope after its title and leaves its icon the stopped one.
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
  * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
@@ -22,6 +25,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { tabDrawings } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
+const { COLOUR, TEXT } = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js'));
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
@@ -40,6 +44,18 @@ const FILES = {
   'openai.chatgpt': { 'resources/blossom-black.svg': RING, 'resources/blossom-white.svg': RING },
 };
 const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).join(' ')}`;
+/* A turn that leaves a command running in the background for long enough to take two pictures, then ends it with a turn
+   of its own (chat/test/vscode/fake-backend.js). */
+const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
+/* The envelope after a title with an unread reply, by theme (chat/src/shared/envelope.js). */
+const ENVELOPES = { dark: COLOUR, light: TEXT };
+/* What Claude Code's tab icon carries in each state: the same marks as every agent's tabs. */
+const MARKS = {
+  stopped: 'with no dot and no ring',
+  working: 'with a filled green dot at its top right, the logo cut away round it',
+  background: 'with a hollow green ring at its top right, the logo cut away round it',
+  waiting: 'with a filled red dot at its top right, the logo cut away round it',
+};
 
 /* The stand-ins' version, above any the Marketplace has, so that VS Code finds no update to put in their place. */
 const STAND_IN_VERSION = '999.0.0';
@@ -97,8 +113,10 @@ async function run(t) {
 
   /* One window: `name` its name, `more` the stand-ins installed beside Agent Tower, `fresh` whether its conversations are
      made here (else opened again from the first window's). `words` say what each tab's icon looks like, `also` what
-     else the pictures show, and `pics` take the window's three pictures. Gives each picture's icons by agent. */
-  const look = async (name, more, fresh, words, also, pics) => {
+     else the pictures show, and `pics` take the window's three pictures. `states`, for one window only, takes the
+     pictures of Claude Code's tab in its other states: { stopped, background, waiting, unread }, each { dark, light }
+     but stopped's { dark }. Gives each of the three pictures' icons by agent. */
+  const look = async (name, more, fresh, words, also, pics, states = null) => {
     const seen = [];
     const w = await own(name, more);
     const { page, call, ext } = w;
@@ -159,7 +177,7 @@ async function run(t) {
 
       /* Each tab's icon once the theme is `which`: Claude Code's `claude` (stopped or working), Codex's waiting, OpenCode's
          stopped, each in the file Agent Tower draws that icon in. */
-      const icons = async (which, claude) => {
+      const icons = async (which, claude, keep = true) => {
         const want = { claude: iconName('claude', claude, which), codex: iconName('codex', 'waiting', which), opencode: iconName('opencode', 'stopped', which) };
         const got = await until(async () => {
           const now = {};
@@ -168,7 +186,7 @@ async function run(t) {
         }, 15000);
         const now = got || Object.fromEntries(await Promise.all(Object.keys(want).map(async (a) => [a, await iconOf(ids[a])])));
         check(!!got, `${name}, ${which} theme: Claude Code's tab ${claude}, Codex's waiting on its plan's question, OpenCode's stopped, each in its agent's icon (${Object.values(want).join(', ')})`, now);
-        seen.push(Object.fromEntries(Object.entries(now).map(([a, v]) => [a, fileOf(v)])));
+        if (keep) seen.push(Object.fromEntries(Object.entries(now).map(([a, v]) => [a, fileOf(v)])));
         return now;
       };
       await theme('light');
@@ -176,6 +194,13 @@ async function run(t) {
       await clear();
       await pics[0]({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
         expect: `A row of three tabs in a light theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('stopped')} ${words.codex} ${words.opencode} Each icon is clear on the light tab background.${also} The icons at the right end of the row are the editor's own buttons, not tabs.` });
+      if (states) {
+        await theme('dark');
+        await icons('dark', 'stopped', false);
+        await clear();
+        await states.stopped.dark({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
+          expect: `A row of three tabs in a dark theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('stopped')} ${words.codex} ${words.opencode} Each icon is clear on the dark tab background. The icons at the right end of the row are the editor's own buttons, not tabs.` });
+      }
 
       /* Claude Code's conversation works on a reply that comes a word at a time. */
       await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: SLOWLY });
@@ -190,6 +215,49 @@ async function run(t) {
       }
       const ended = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' ? s : null; }, 60000);
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));
+      if (states && ended) {
+        /* Claude Code's tab, the first of the row, in front, so that the replies of its next turns are read as they come
+           and its title has no envelope until the reply is marked unread. */
+        await call('await vscode.commands.executeCommand("workbench.action.openEditorAtIndex1"); return true;');
+        const inFront = await until(async () => (((await tabs()) || []).find((x) => x.id === ids.claude && x.active) || null), 10000, 200);
+        check(!!inFront, `${name}: Claude Code's tab, the first of the row, comes to the front`, await tabs());
+        const labelOf = async () => (((await tabs()) || []).find((x) => x.id === ids.claude) || {}).label || '';
+        /* Claude Code's tab in `state`, in theme `which`: its icon the file Agent Tower draws for that state, and with
+           `unread` an envelope after its title; then `pic` takes the row. */
+        const claudeIs = async (state, which, pic, { unread = false, why } = {}) => {
+          await theme(which);
+          const want = iconName('claude', state, which);
+          const env = ` ${ENVELOPES[which]}`;
+          const got = await until(async () => {
+            const v = fileOf(await iconOf(ids.claude));
+            const l = await labelOf();
+            return v === want && (!unread || l.endsWith(env)) ? { icon: v, label: l } : null;
+          }, 20000, 200);
+          check(!!got, `${name}, ${which} theme: ${why}, Claude Code's tab has the ${state} icon (${want})${unread ? ` and an envelope after its title (${JSON.stringify(env)})` : ''}`,
+            { icon: fileOf(await iconOf(ids.claude)), label: await labelOf() });
+          await clear();
+          await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
+            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by an envelope (${which === 'dark' ? 'a colour envelope with an arrow into it' : 'the outline of a plain envelope'})` : ''}. Its icon is Claude Code's logo, an orange starburst of rays, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: an orange or blue dot or ring on Claude Code's logo.` });
+        };
+        /* Only its background command runs once the turn has ended: a green ring. */
+        await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: BACKGROUND });
+        const bg = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'background' ? s : null; }, 20000, 200);
+        check(!!bg, `${name}: once its turn has ended, Claude Code's conversation has only its background command running`, await snapshot(ids.claude));
+        if (bg) {
+          for (const which of ['dark', 'light']) await claudeIs('background', which, states.background[which], { why: 'only its background command running' });
+          const back = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' && Number(s.lastReplyAt) > Number(bg.lastReplyAt) ? s : null; }, 120000, 500);
+          check(!!back, `${name}: once its background command has ended, Claude Code's conversation replies on its own and stops`, await snapshot(ids.claude));
+        }
+        /* A question in its plan for the user, asked after the user's last message: a red dot. */
+        const plans = await ext('return api.test.plan().dir;');
+        const plan = path.join(plans, `${ids.claude}.json`);
+        writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'waiting', waitingOn: 'user', question: 'Which port should the server listen on?', asked: new Date(Date.now() + 1000).toISOString() }] });
+        for (const which of ['dark', 'light']) await claudeIs('waiting', which, states.waiting[which], { why: 'a question in its plan waiting for the user' });
+        writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'done' }] });
+        /* Stopped, its reply marked unread: the stopped icon, and the envelope after the title. */
+        await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', ids.claude);
+        for (const which of ['dark', 'light']) await claudeIs('stopped', which, states.unread[which], { unread: true, why: 'stopped with its reply marked unread' });
+      }
       const kept = await officials();
       check(Object.keys(kept).length === more.length && Object.values(kept).every((v) => v === STAND_IN_VERSION),
         `${name}: ${more.length ? 'the stand-ins are still the ones installed: nothing updated them from the Marketplace' : 'still neither is installed'}`, kept);
@@ -199,14 +267,18 @@ async function run(t) {
     return seen;
   };
 
-  const dot = (state) => (state === 'working' ? 'a thin orange ring at its top right, as the Claude Code panel badges a running conversation' : 'no dot');
+  const dot = (state) => (state === 'working' ? 'a filled green dot at its top right' : 'no dot');
   const words = {
     claude: (state) => `The first tab's icon is Claude Code's logo, an orange starburst of rays, the same in both themes, with ${dot(state)}${state === 'working' ? ', the logo cut away round it' : ''}.`,
     codex: "The second's is Codex's logo, a knot of six interlaced loops, black in the light theme and white in the dark one, with a red dot at its top right and the logo cut away round it.",
     opencode: "The third's is OpenCode's logo, an upright rectangular frame with the lower two thirds of its inside filled faintly, near black in the light theme and near white in the dark one, with no dot.",
   };
   const alone = await look('none', [], true, words, '',
-    [(o) => shot('tab-icons-none-01-light', o), (o) => shot('tab-icons-none-02-dark-working', o), (o) => shot('tab-icons-none-03-light-working', o)]);
+    [(o) => shot('tab-icons-none-01-light', o), (o) => shot('tab-icons-none-02-dark-working', o), (o) => shot('tab-icons-none-03-light-working', o)],
+    { stopped: { dark: (o) => shot('tab-icons-claude-01-dark-stopped', o) },
+      background: { dark: (o) => shot('tab-icons-claude-02-dark-background', o), light: (o) => shot('tab-icons-claude-03-light-background', o) },
+      waiting: { dark: (o) => shot('tab-icons-claude-04-dark-waiting', o), light: (o) => shot('tab-icons-claude-05-light-waiting', o) },
+      unread: { dark: (o) => shot('tab-icons-claude-06-dark-unread', o), light: (o) => shot('tab-icons-claude-07-light-unread', o) } });
   if (!ids.claude || !ids.codex || !ids.opencode) return;
 
   fs.mkdirSync(dir, { recursive: true });

@@ -8,10 +8,11 @@
  * words it (src/engines/claude/mapper.js resultOutcome, transcriptResultMeta; history.js):
  *  - Stop pressed while the request waits: the engine sends only an interrupt, the program withdraws the request and
  *    says user-rejected, call_ended stopped_before_run: the row ends in Interrupted.
- *  - Esc (in the deny box, on the card or in the message box): the request is answered no, with the turn interrupted;
- *    the program says user-rejected, call_ended refused: Declined.
+ *  - Esc (in the deny box, on the card or in the message box): the request is answered no on the page, with the turn
+ *    interrupted (the mapper's declinedHere()); the program says user-rejected, call_ended refused: Declined.
  *  - The conversation opened again: the transcript says of each such call that it never ran (toolDenialBeforeRun),
- *    and each ends in Declined, as on the panel; a transcript without that field keeps the stop as a stop.
+ *    and each ends in Declined, as on the panel; a transcript without that field says nothing of whether the call ran,
+ *    and the panel ends it in Interrupted (`cut`).
  * The program's output and transcript records are shaped as that version wrote them; the ids are made up.
  */
 const fs = require('fs');
@@ -40,11 +41,11 @@ module.exports = async ({ eq, root, tmp }) => {
   {
     const m = mapper();
     m.startTurn('t1');
-    const evs = feedAll(m, [
-      call('tu-stop', bash(1)), result('tu-stop', { non_execution_kind: 'user-rejected', call_ended: 'stopped_before_run' }),
-      call('tu-esc', bash(3)), result('tu-esc', { non_execution_kind: 'user-rejected', call_ended: 'refused' }),
-      call('tu-said', bash(5)), result('tu-said', { non_execution_kind: 'user-rejected', before_run: true, call_ended: 'stopped_before_run' }),
-    ]);
+    const evs = [
+      ...feedAll(m, [call('tu-stop', bash(1)), result('tu-stop', { non_execution_kind: 'user-rejected', call_ended: 'stopped_before_run' }), call('tu-esc', bash(3))]),
+      ...(m.declinedHere('tu-esc'), feedAll(m, [result('tu-esc', { non_execution_kind: 'user-rejected', call_ended: 'refused' })])),
+      ...feedAll(m, [call('tu-said', bash(5)), result('tu-said', { non_execution_kind: 'user-rejected', before_run: true, call_ended: 'stopped_before_run' })]),
+    ];
     eq([how(evs, 'tu-stop'), how(evs, 'tu-esc'), how(evs, 'tu-said')], [['interrupted', true], ['declined', false], ['declined', false]],
       'a request Stop withdrew ends interrupted before it ran, one Esc answered no ends declined, and one the program says never ran ends declined however it ended');
   }
@@ -71,7 +72,8 @@ module.exports = async ({ eq, root, tmp }) => {
     turn(7, 'tu-h-older', { toolDenialKind: 'user-rejected', toolCallEnded: 'stopped_before_run' });
     fs.writeFileSync(file, lines.join('\n') + '\n');
     const replayed = (await H.historyOf(file)).filter((e) => e.type === 'toolResult');
-    eq(replayed.map((e) => [e.id, e.outcome, e.beforeRun === true]), [['tu-h-stop', 'declined', false], ['tu-h-esc', 'declined', false], ['tu-h-older', 'interrupted', true]],
-      'opened again, a call the transcript says never ran is declined, the one Stop withdrew too, and a record without that field keeps the stop');
+    eq(replayed.map((e) => [e.id, e.outcome, e.cut === true, e.beforeRun === true]), [['tu-h-stop', 'declined', false, false], ['tu-h-esc', 'declined', false, false],
+      ['tu-h-older', 'interrupted', true, false]],
+      'opened again, a call the transcript says never ran is declined, the one Stop withdrew too, and one of a record without that field may have run');
   }
 };

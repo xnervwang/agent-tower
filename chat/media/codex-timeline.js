@@ -587,8 +587,8 @@
    * nothing under it that says the question again (what) and the reason Codex gave on the grey line under it (desc), as
    * Codex's page asks it, not in a box (detail); { label, tool } for any other headed by Codex's question, that
    * question itself. Null for a request with neither a command nor a question.
-   * A subagent's (`from`, { title }) is asked in Codex's words for it, which name it, marked `actor`: "Do you want <it>
-   * to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
+   * A subagent's request (`from`, { title }) is asked in Codex's wording, which names the subagent, and is marked
+   * `actor`: "Do you want <it> to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
    */
   function askWords(req, from) {
     const r = req && typeof req === 'object' ? req : {};
@@ -1142,8 +1142,7 @@
       const shell = isShell(item.name);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
-         those rows there: the row is a line with nothing under it (cx-noopen), its head no button (plainHead), its
-         clicks kept from chat.js, which would open it; a row it closed opens again once the default mode is back. */
+         those rows there: a single line (cx-noopen). */
       const noOpen = prose() && (shell || item.name === 'apply_patch');
       entry.el.classList.toggle('cx-noopen', noOpen);
       if (noOpen && entry.open) { entry.cxProseShut = true; shut(); }
@@ -1218,10 +1217,7 @@
       paintAutoDeclined(entry, auto, shut);
       plainHead(entry, noOpen);
     }
-    /* The head of a row that does not open (`plain`) is no button there, as Codex's page draws such a row in the
-       everyday detail mode: the Tab key passes it by, a screen reader reads its words and no state of a fold, and it has
-       no tip saying it opens. chat.js makes every call's head a button and says again whether it is open each time it
-       draws the row, just before this; the head is a button again once the row opens again. */
+    /* The head of a row that does not open (`plain`) is no button. chat.js makes every call's head a button. */
     function plainHead(entry, plain) {
       const h = entry.head;
       if (plain) {
@@ -2363,8 +2359,8 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
-      /* Answered, its time is when it was asked and when it was answered (chat.js); the seconds after your message that
-         chat.js writes after a time would read as how long it waited (codex-timeline.css). */
+      /* Once answered, a request's time shows when it was asked and when it was answered (chat.js); the seconds after
+         your message that chat.js writes after a time would read as how long it waited (codex-timeline.css). */
       entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
@@ -2453,10 +2449,10 @@
     /*
      * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
      * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
-     * nothing came after it, after the row that was last when it came. Once something of the turn comes after it, the
-     * turn has gone on and the line goes, as Codex's page lets the retry go with the next words of the reply. The error a
-     * turn then failed with takes the place of its last line when nothing of the turn came between them, as Codex's page
-     * puts the error where the line was. One with details opens on them, as Codex's page has it.
+     * nothing has come after it; each line sits after the row that was last when its run began. Once something of the
+     * turn comes after it, the line goes, as Codex's page drops the retry with the next words
+     * of the reply. If nothing of the turn came between them, the error the turn then failed with takes the place of
+     * its last line, where Codex's page puts it too, with its details open when it has any.
      */
     let reconnects = [];
     let lastRetryAt = null;
@@ -2496,7 +2492,6 @@
       const after = (x) => items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).filter((it) => it.turn === x.turn);
       const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
         && !after(x).some((it) => it.kind !== 'notice' && it.kind !== 'figures');
-      /* Whether the turn of `x` went on after its line: a row of the turn, its error aside, came after the one it follows. */
       const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice');
       for (const x of reconnects) {
         const r = x.row;
@@ -2598,8 +2593,9 @@
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
-       page stays over its message box with the approval in the box's place, and is hidden where it has no room there,
-       the request keeping its width (rail-over.js, claude-row-look.css, as on every agent's page). */
+       page stays over its message box with the approval in the box's place, and is hidden when there is no room for it,
+       the request keeping its width; that part is the same on every agent's page (rail-over.js,
+       claude-row-look.css). */
     const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
       if (railOver) railOver.request(entry);
@@ -3259,9 +3255,9 @@
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
-      /* The time of a reply with buttons, at the end of the time line its buttons share, and where the page's own times
-         are turned off (agentTower.chat.timestamps) the time among your message's buttons, both shown while the pointer
-         is over the message, the time in full in their tip, as Codex's page has them (codex-timeline.css). */
+      /* A reply with buttons gets its time at the end of the time line its buttons share; where the page's own times
+         are turned off (agentTower.chat.timestamps), your message gets its time among its buttons. Both show while the
+         pointer is over the message, with the full time in their tip. */
       for (const e of entries) {
         if (!e.item) continue;
         const user = e.item.kind === 'user';

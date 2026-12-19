@@ -98,12 +98,13 @@ function declinedAlone(message) {
 /* User message `m` of the conversation's own (not a subagent's) as the program sends it: a declined call's result with
    the program's entry saying why the call did not run (tool_result_meta, non_execution_kind 'user-rejected'), unless
    the turn gives entries of its own. `transcript` for the record the transcript keeps of it, where the program writes
-   that as toolDenialKind. */
+   that as toolDenialKind, with the decision the user's refusal made (permissionDecision), by which Claude Code's panel
+   reads from the transcript that the call never ran. */
 function withDenialKind(m, transcript = false) {
   if (!m || m.type !== 'user' || m.parent_tool_use_id) return m;
   const id = declinedAlone(m.message);
   if (!id) return m;
-  if (transcript) return m.toolDenialKind === undefined ? { ...m, toolDenialKind: 'user-rejected' } : m;
+  if (transcript) return m.toolDenialKind === undefined ? { ...m, toolDenialKind: 'user-rejected', permissionDecision: { decision: 'reject', source: 'user_reject' } } : m;
   return m.tool_result_meta === undefined ? { ...m, tool_result_meta: [{ id, non_execution_kind: 'user-rejected' }] } : m;
 }
 
@@ -165,7 +166,6 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
-  /* The model the program applies now: the profile's model(), else MODEL. */
   const modelNow = () => {
     try { return (profile && typeof profile.model === 'function' && profile.model()) || MODEL; } catch (_) { return MODEL; }
   };

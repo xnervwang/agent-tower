@@ -38,8 +38,8 @@
   const WAKE_PLACEHOLDER = 'Send a message to wake Codex up';
   /* The send button's names on Codex's panel. */
   const SEND_WORDS = Object.freeze({ send: 'Send', queue: 'Queue', steer: 'Steer', resume: 'Resume' });
-  /* The send button's hover while a new conversation's page holds its first message back, as Codex's composer words it
-     while it reads the settings of the folder. */
+  /* The send button's hover while the first message of a new conversation is held back: Codex's words
+     while it reads the settings of the conversation's folder. */
   const READING_WORDS = 'Loading\u2026';
   /* The mark of Codex's Resume button, a play triangle in a 20 by 20 box. */
   const RESUME_PATH = 'M6 14.7227V5.27693C6 4.29057 7.08894 3.6928 7.9211 4.22235L15.3428 8.94526C16.1147 9.43645 16.1147 10.5632 15.3428 11.0544L7.92109 15.7773C7.08894 16.3069 6 15.7091 6 14.7227Z';
@@ -208,8 +208,8 @@
       }
       if (btn.style) btn.style.opacity = on ? '1' : '';
     }
-    /* Names the send button for what a click on it does. While a new conversation's page holds its first message back
-       (data-cx-reading, codex-composer.js) it has Codex's hover then, READING_WORDS, and is busy. */
+    /* Labels the send button with what a click on it does. While the first message is held back (data-cx-reading,
+       codex-composer.js), the button is busy and its hover is Codex's. */
     function paintButton() {
       if (!btn) return;
       const busy = busyNow();
@@ -220,8 +220,8 @@
       btn.title = reading ? READING_WORDS : '';
       showMark(resume);
     }
-    /* The page draws the button again for what is typed and whether a turn runs (paintSend in chat.js), and for whether
-       a first message is held back (codex-composer.js). */
+    /* The page redraws the button when what is typed changes or a turn starts or ends (paintSend in chat.js), and
+       when a first message is held back or let go. */
     function watch() {
       if (typeof MutationObserver !== 'function') return;
       try { new MutationObserver(() => paintButton()).observe(btn, { attributes: true, attributeFilter: ['class', 'hidden', 'data-cx-reading'] }); } catch (_) { /* not watched */ }

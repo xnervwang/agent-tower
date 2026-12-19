@@ -32,7 +32,7 @@ const ours = (r) => SOURCES.includes(r.source);
 const OTHER = 'proj-b [SSH: host-b]';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const T = { green: 'A turn is running', ring: 'Background work only', permission: 'Waits for a permission', red: 'Asked which branch to release',
-  redRing: 'Asked a question, still working' };
+  askRun: 'Asked a question, still working' };
 
 /* The helpers that read and drive the list's page. */
 function create({ page, call, until, sleep }) {
@@ -197,7 +197,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
         check(!!await h.wait((r) => !h.find(r, fresh), 15000), 'and once its tab closes before its first message, it is not listed any more');
       }
     }
-    const [green, ring, permission, red, redRing] = made;
+    const [green, ring, permission, red, askRun] = made;
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
 
@@ -220,30 +220,30 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     const iso = (t) => new Date(t).toISOString();
     const ask = { title: 'Release', nodes: [{ title: 'Pick the branch', state: 'waiting', waitingOn: 'user', question: 'Main or the hotfix branch?',
       opened: iso(now - 3600e3), since: iso(now), asked: iso(now) }] };
-    for (const id of [red, redRing]) fs.writeFileSync(planOf(id), JSON.stringify(ask));
+    for (const id of [red, askRun]) fs.writeFileSync(planOf(id), JSON.stringify(ask));
     fs.mkdirSync(path.dirname(winState), { recursive: true });
     fs.writeFileSync(winState, JSON.stringify({ format: 1, pid: process.pid, at: now, conversations: [
       { sessionId: green, title: T.green, activity: 'working', running: true },
       { sessionId: ring, title: T.ring, activity: 'background', running: true, background: [{ kind: 'command', title: 'sleep 600', pid: 4242 }] },
       { sessionId: permission, title: T.permission, activity: 'waiting', running: true, waitingFor: { kind: 'permission', tool: 'bash' } },
-      { sessionId: redRing, title: T.redRing, activity: 'working', running: true }] }));
+      { sessionId: askRun, title: T.askRun, activity: 'working', running: true }] }));
     fs.mkdirSync(path.dirname(winEntry), { recursive: true });
-    fs.writeFileSync(winEntry, JSON.stringify({ at: now, pid: process.pid, name: OTHER, sessions: [green, ring, permission, redRing] }));
+    fs.writeFileSync(winEntry, JSON.stringify({ at: now, pid: process.pid, name: OTHER, sessions: [green, ring, permission, askRun] }));
     await changed();
-    const dots = await h.wait((r) => [['green', green], ['greenRing', ring], ['red', permission], ['red', red], ['redRing', redRing]].every(([d, id]) => (h.find(r, id, 'ungrouped') || {}).dot === d)
-      && [green, ring, permission, redRing].every((id) => (h.find(r, id, 'ungrouped') || {}).dim), 20000);
-    check(!!dots, 'the dot on each of the five OpenCode rows: green for a turn running, a green ring for background work only, red for a permission waiting and for a plan question after the turn stopped, a red ring for a plan question during a turn',
+    const dots = await h.wait((r) => [['green', green], ['greenRing', ring], ['red', permission], ['red', red], ['green', askRun]].every(([d, id]) => (h.find(r, id, 'ungrouped') || {}).dot === d)
+      && [green, ring, permission, askRun].every((id) => (h.find(r, id, 'ungrouped') || {}).dim), 20000);
+    check(!!dots, 'the dot on each of the five OpenCode rows: green for a turn running, a plan question during a turn too, as the tab draws it, a green ring for background work only, and red for a permission waiting and for a plan question after the turn stopped',
       (dots || await h.rows()).filter((r) => made.includes(r.id)).map((r) => [r.title, r.dot, r.stripe, r.dim]));
-    check(!!dots && [green, ring, permission, redRing].every((id) => h.find(dots, id, 'ungrouped').stripe === 'elsewhere') && !h.find(dots, red, 'ungrouped').dim,
+    check(!!dots && [green, ring, permission, askRun].every((id) => h.find(dots, id, 'ungrouped').stripe === 'elsewhere') && !h.find(dots, red, 'ungrouped').dim,
       'the four open in the other VS Code window are dimmed with the outlined stripe, their dots kept; the one not open anywhere is not dimmed');
     await h.collapse('Recently closed').catch(() => {});
     await h.quiet(`"${T.permission}" is waiting for you`);
     await h.away();
     await shot('06-sessions-dark', { features: ['session list', 'state dots', 'row stripes'],
-      expect: `Agent Tower's session list in the dark theme with OpenCode conversations in UNGROUPED, each row starting with the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly): "${T.green}" with a filled green dot at the logo's top right, "${T.ring}" with a hollow green ring, "${T.permission}" with a filled red dot, "${T.red}" with a filled red dot, "${T.redRing}" with a hollow red ring. The conversation open here has a solid dark blue stripe at its start and a blue tint behind it; the four open in another window have an outlined stripe and greyed title and logo, their dots not greyed.`,
+      expect: `Agent Tower's session list in the dark theme with OpenCode conversations in UNGROUPED, each row starting with the OpenCode mark (an upright rectangular frame with the lower two thirds of its inside filled faintly): "${T.green}" with a filled green dot at the logo's top right, "${T.ring}" with a hollow green ring, "${T.permission}" with a filled red dot, "${T.red}" with a filled red dot, "${T.askRun}" with a filled green dot; no dot is a hollow red ring. The conversation open here has a solid dark blue stripe at its start and a blue tint behind it; the four open in another window have an outlined stripe and greyed title and logo, their dots not greyed.`,
       part: SIDEBAR });
     await shot('06a-sessions-elsewhere', { features: ['open elsewhere'],
-      expect: `The same list as in the picture before. The rows "${T.green}", "${T.ring}", "${T.permission}" and "${T.redRing}" stand out as open somewhere else at a glance: an outlined stripe at the row's start and a greyed title and logo, while "${T.red}" and the conversation open here are not greyed. Judge whether that mark is noticeable without being told to look for it.`,
+      expect: `The same list as in the picture before. The rows "${T.green}", "${T.ring}", "${T.permission}" and "${T.askRun}" stand out as open somewhere else at a glance: an outlined stripe at the row's start and a greyed title and logo, while "${T.red}" and the conversation open here are not greyed. Judge whether that mark is noticeable without being told to look for it.`,
       part: SIDEBAR });
     await h.quiet();
     await h.row(green).hover();
@@ -277,7 +277,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.width(wide);
 
     // Back to quiet.
-    for (const f of [winState, winEntry, planOf(red), planOf(redRing)]) { try { fs.unlinkSync(f); } catch (_) { /* not there */ } }
+    for (const f of [winState, winEntry, planOf(red), planOf(askRun)]) { try { fs.unlinkSync(f); } catch (_) { /* not there */ } }
     await changed();
     check(!!await h.wait((r) => made.every((id) => { const x = h.find(r, id, 'ungrouped'); return x && x.dot === 'none' && !x.dim; }), 20000),
       'once that window goes and the questions are answered, the rows have no dot and are not dimmed');

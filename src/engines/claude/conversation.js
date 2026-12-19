@@ -2468,8 +2468,12 @@ function createConversation(opts) {
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
     if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false, ...USER_REJECT });
+    declinedHere(ask);
     return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true, ...escaped(opts), ...USER_REJECT });
   };
+  /* A denial without words, which stops the turn, is the user's own refusal of the request's call, as Claude Code's
+     panel records its own No (mapper.js declinedHere()). */
+  const declinedHere = (ask) => { if (ask && ask.req && ask.req.tool_use_id) mapper.declinedHere(String(ask.req.tool_use_id)); };
   /* BY_ESCAPE for a denial the user gave with Esc (`opts.byEscape`), which carries no words. */
   const escaped = (opts) => (opts && typeof opts === 'object' && opts.byEscape === true ? BY_ESCAPE : {});
 
@@ -2491,6 +2495,7 @@ function createConversation(opts) {
         : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }), ...escaped(opts), ...USER_REJECT };
       const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
       if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
+      if (denial.interrupt === true) declinedHere(ask);
       return settle(requestId, 'deny', back ? switchMode('plan').then(() => denial) : denial, 'deny');
     }
     const choice = decision === 'allowSession' ? planRequest(ask.req).choices[0].id : decision === 'allowOnce' ? 'acceptManual' : decision;
@@ -2511,6 +2516,7 @@ function createConversation(opts) {
        ends with its stopped mark ("[Request interrupted by user for tool use]"), and one it goes on with ends as usual,
        with no Interrupted row added here. */
     if (!answer || answer.action !== 'accept') {
+      declinedHere(ask);
       return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
     }
     const input = ask.req.input || {};

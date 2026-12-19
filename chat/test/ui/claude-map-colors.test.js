@@ -6,8 +6,8 @@
 /*
  * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look draws
  * them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the title of
- * its details, on a Claude Code page is the running mark while its turn runs and the quiet ink at .75 otherwise, and on
- * an OpenCode page its tab's dot; a row's dot, and the dots before the title and before a count in its details, while
+ * its details, is its tab's dot: on a Claude Code page the running mark while its turn runs, red while it waits for you,
+ * the ring once only work it started runs and the quiet ink at .75 otherwise; a row's dot, and the dots before the title and before a count in its details, while
  * what it stands for runs, are the running mark, three dots 12px across in the working mark; a row's figures end the
  * mark's size and 10px from its edge, its chevron in that room 7px from the edge. The dialog is on the raised surface
  * inside its edge with its shadow, its title and this conversation's row in the strong ink, the other rows in the read
@@ -37,16 +37,16 @@ function constant(re, name, ctx) {
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const at = (sel) => of(MAP, sel);
 
-test("this conversation's dot on a Claude Code page is the running mark while its turn runs, waiting on you too, ringed while only work it started runs, and idle otherwise; on an OpenCode page its tab's dot", () => {
+test("this conversation's dot is its tab's: on a Claude Code page the running mark while its turn runs, red while it waits on you, ringed once only work it started runs, and idle otherwise", () => {
   /* An OpenCode page (no ClaudeMapStates): the tab's dot, so red while a request waits on you and ringed while only work
      it started runs, as the tab and the conversation's row in the side bar draw it. */
   const meDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: null, entriesOf: () => [] });
   assert.deepEqual(['working', 'waiting', 'background', 'stopped', undefined, 'other'].map((dot) => meDot({ dot })),
     ['working', 'waiting', 'background', 'stopped', 'stopped', 'stopped']);
-  /* A Claude Code page: the ring while a row of the map runs (claude-map-states.js meDot). */
+  /* A Claude Code page: the tab's dot, and the ring too while no turn runs and a row of the map does (claude-map-states.js meDot). */
   const S = require('../../media/claude-map-states.js');
   const ccDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: S, entriesOf: (m) => m.rows, listOf: (v) => (Array.isArray(v) ? v : []) });
-  assert.deepEqual(['working', 'waiting', 'stopped'].map((dot) => ccDot({ dot }, { rows: [{ dot: 'working' }] })), ['working', 'working', 'background']);
+  assert.deepEqual(['working', 'waiting', 'stopped'].map((dot) => ccDot({ dot }, { rows: [{ dot: 'working' }] })), ['working', 'waiting', 'background']);
   assert.equal(ccDot({ dot: 'stopped' }, { rows: [{ ended: true }] }), 'stopped');
   assert.match(PAGE, /const c = mapCard\('me', AGENT !== 'Codex' \? meDot\(me, m\) : me\.dot \|\| 'stopped', me\.title \|\| ME_NAME,/, 'on its row; a Codex page keeps its own');
   assert.match(PAGE, /if \(AGENT !== 'Codex' && mapDetail === ME_KEY\) \{[\s\S]{0,600}?el\('span', `map-dot dot-\$\{meDot\(me, m\)\}`\), el\('h3', 'map-title', me\.title \|\| ME_NAME\)/,

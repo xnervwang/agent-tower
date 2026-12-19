@@ -75,7 +75,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(rows, ['Green probe result build import part simple.', 'tool:shell', 'Simple context minor detail.', 'tool:shell', 'Flat add trigger inside safe query.',
       'Alter store grid total watch.', 'tool:shell'], 'on the page each message is a row of its own, including the two in a row, and each command is a call\'s row between them');
     const glued = s.items.filter((it) => it.kind === 'text' && /[.!?][A-Z]/.test(it.text)).map((it) => it.text);
-    eq(glued, [], 'no message runs into the next: no row has a sentence\'s end with the next one\'s first word glued on');
+    eq(glued, [], 'no message runs into the next: no row has one message\'s last word glued to the next message\'s first');
   });
 
   await section('reasoning that is not the rollout\'s', async () => {
@@ -88,7 +88,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   });
 
   await section('a turn a newer Codex wrote', async () => {
-    /* Its command's item, written as it completed, is what thread/read gives, with the call's id. */
+    /* thread/read gives the command's item, written when it completed, under the call's id. */
     const item = { type: 'commandExecution', id: 'call_n', command: "/bin/bash -lc 'git status'", cwd: '/w', status: 'completed', aggregatedOutput: 'clean\n', exitCode: 0, durationMs: 30 };
     const file = write([...turnHead('t1', 'Go.'), ...say(1000, 'Checking.'),
       [2000, 'response_item', { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'git status' }), call_id: 'call_n' }],
@@ -117,7 +117,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const got = (older.callsOf(file).get('t1') || []).map((c) => [c.item.id, c.item.command, c.item.cwd, c.item.status, c.item.exitCode, c.item.durationMs, c.item.aggregatedOutput]);
     eq(got, [['call_l', "ls -la 'a b'", '/x', 'completed', 0, 1250, 'ok\n'], ['call_s', 'npm test', '/y', 'failed', 2, 3500, 'failed\n'],
       ['call_e', 'cargo build', '/w', 'completed', 0, 50, 'done\n'], ['call_c', "echo 'it'\\''s'", '/w', 'completed', null, 50, 'it\'s\n']],
-    'local_shell_call, shell_command, exec_command and container.exec are read, a word quoted where a shell needs it; another server\'s tool and update_plan are not');
+    'local_shell_call, shell_command, exec_command and container.exec are read, with a word quoted where a shell needs it; another server\'s tool and update_plan are not');
   });
 
   await section('live', async () => {

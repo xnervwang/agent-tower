@@ -9,10 +9,12 @@
  * page's right edge; its buttons as wide as each other in one column, the four arrows as tall as each other and the
  * handle between them taller, none over another, evenly spaced, with nothing drawn over any of them; the column of your
  * messages and the replies ending 54px short of the page's right edge (the scrollbar and the log's 44px), 17px clear of
- * the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js reads the same rules.
+ * the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js reads the same rules. Its tab is closed at its end,
+ * by the id it is named by, however the step ends (lib/own-tabs.js).
  */
 const rows = require('./cx-timeline-rows');
 const SP = require('./screen-px');
+const { ownTabsClosed } = require('./own-tabs');
 
 /* The log's 10px scrollbar (chat.css #log::-webkit-scrollbar) as the screen lays it, where one screen pixel is `px` page
    pixels: on whole screen pixels, 6 of them (8.64px) in a window zoomed to level -2 (lib/screen-px.js edge). The page
@@ -84,4 +86,4 @@ async function run(t) {
   await rows.dropStandIn(call);
 }
 
-module.exports = { run, scrollbarOk, columnOk };
+module.exports = { run: ownTabsClosed(run), scrollbarOk, columnOk };

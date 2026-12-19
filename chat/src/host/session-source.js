@@ -41,6 +41,7 @@
 
 const { within } = require('../opencode/session-index');
 const { descendants } = require('./temporary');
+const { backgroundCount } = require('./background-count');
 const titles = require('./title-record');
 const { reasonOf } = require('../../../src/wait-reason');
 
@@ -467,6 +468,9 @@ function createSessionSource(deps) {
     if (processes > 1) row.processes = processes;
     const hover = backgroundLines(here && here.background);
     if (hover.length) row.hover = hover;
+    /* How many background commands and sub-agents it runs, which deleting it stops (engine-source.js toSession). */
+    const work = backgroundCount(here);
+    if (work) row.backgroundCount = work;
     if (deps.canFork && deps.canFork(r.id) && !r.parentId) row.actions = ['fork'];
     let steward = false;
     try { steward = typeof deps.steward === 'function' && deps.steward(r.id) === true; } catch (_) { steward = false; }

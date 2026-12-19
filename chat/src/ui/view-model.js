@@ -2779,6 +2779,9 @@ function reduce(s, ev, now) {
       if (TOOL_OUTCOMES.includes(ev.outcome)) {
         patch.outcome = ev.outcome;
         if (ev.outcome === 'interrupted' && ev.beforeRun === true) patch.beforeRun = true;
+        /* A Claude Code call that may have run when the user's stop or refusal ended it (`cut`), which its row says
+           Interrupted for. */
+        if (s.engine === 'claude' && ev.outcome === 'interrupted' && ev.cut === true) patch.cut = true;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
         /* A Claude Code call declined where the program did not say why it did not run (`unrecorded`), whose row the
            Claude Code panel does not end in Declined (media/claude-end-words.js). */
@@ -2840,6 +2843,17 @@ function reduce(s, ev, now) {
       return append(s, {
         kind: 'tool', turn: s.turn ? s.turn.id : null, at, toolId: ev.id, name: 'tool', summary: '', input: '', ...patch,
       }).s;
+    }
+
+    case 'toolEnd': {
+      /* A Claude Code call whose result came before, which a result of another call of its reply ends otherwise now
+         (src/engines/claude/mapper.js): its outcome, and whether it may have run (`cut`) or was stopped while its request
+         waited (`beforeRun`), in place of what its result said. */
+      if (s.engine !== 'claude' || !TOOL_OUTCOMES.includes(ev.outcome)) return s;
+      const ended = (s.turn && s.turn.tools[ev.id]) || (lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id) || {}).id;
+      if (!ended) return s;
+      const flag = (v) => (v === true ? true : undefined);
+      return replace(s, ended, { outcome: ev.outcome, cut: flag(ev.outcome === 'interrupted' && ev.cut), beforeRun: flag(ev.outcome === 'interrupted' && ev.beforeRun), reason: undefined, unrecorded: undefined });
     }
 
     case 'permission': {

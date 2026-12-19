@@ -1788,12 +1788,12 @@
   }
   /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
      `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. The row
-     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped, one stopped while its request
-     waited (`beforeRun`) Interrupted. */
+     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped; one that may have run when it
+     was stopped or refused (Claude Code's `cut`), or was stopped while its request waited (`beforeRun`), Interrupted. */
   const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
   function outcomeOf(agent, item) {
     const it = item && typeof item === 'object' ? item : {};
-    if (it.outcome === 'interrupted' && it.beforeRun === true) return { label: 'Interrupted', reason: '' };
+    if (it.outcome === 'interrupted' && (it.cut === true || it.beforeRun === true)) return { label: 'Interrupted', reason: '' };
     if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
     return declineOf(agent, it.state, it.result || '');
   }
@@ -3104,7 +3104,9 @@
      message box's row of buttons, until the models come, which the host sends after what else the row shows (the
      options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
      read-only banner is in its place over it; 'recent', a new conversation's hint, until the latest conversations
-     that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows. Each shows once its message has been drawn, and all of them after
+     that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows; 'rows', a
+     Codex page that opens on messages, until they and the row of buttons are drawn; 'title', a Claude Code or OpenCode
+     page in the sidebar that opens on messages, until they are drawn with the title its header waits for. Each shows once its message has been drawn, and all of them after
      OPENING_MS whatever came (the worktree bar's log after OPENING_WORKTREE_MS), so that a host that sends one of them late leaves no part hidden. */
   const OPENING_MS = 2000;
   const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
@@ -3133,6 +3135,7 @@
   function rowsDrawn() {
     rowsIn = true;
     opened('rows');
+    opened('title');
   }
   function opened(part, late = false) {
     if (!opening.has(part) || showing.has(part)) return;
@@ -4165,7 +4168,7 @@
   /* On a Codex page a thinking row is open while the model thinks, so that its summary is in sight as it streams, as
      Codex's page writes it under your message, and folds again once the model is done, as a finished thought's row is
      drawn. Once the user opens or folds it themselves (a click, Ctrl+O), it stays as they left it. `cxLive` is the state
-     this set it to, null once the user changed it. */
+     liveThought set it to, null once the user changed it. */
   function liveThought(entry, running) {
     const d = entry.el;
     if (!d || d.tagName !== 'DETAILS') return;
@@ -7025,8 +7028,9 @@
     entry.body = el('div', 'aside-text');
     entry.el.append(summary, entry.body);
   }
-  /* A line of the program's (`system`: a notice, a task's end) is drawn as a group chat draws its own lines, small and
-     grey in the middle of the log, and opens to the message as it came (`raw`). */
+  /* A line of the program's (`system`: a notice, a hand-off another conversation passed on, a task's end) is drawn as a
+     group chat draws its own lines, small and grey in the middle of the log, and opens in its place to the message as
+     it came (`raw`, asideWords). */
   function fillAside(entry, item) {
     /* Agent Tower's notice has a face of its own, as another conversation's message has (paintTowerNotice). */
     const tower = item.system === true && P.TOWER_NOTICE.test(String(item.label || ''));
@@ -7035,12 +7039,36 @@
     if (tower) { paintTowerNotice(entry, item); return; }
     stampIn(entry.time, item);
     put(entry.label, O.asideLine(item));
-    put(entry.body, item.system === true && item.raw ? item.raw : item.text || '');
+    if (item.system === true) { asideWords(entry, item.raw || item.text || ''); return; }
+    if (entry.asideWords) { entry.asideWords = null; entry.body.replaceChildren(); }
+    put(entry.body, item.text || '');
+  }
+  /* The whole text of a notice's line once it is opened, which takes the line's place as one block (chat.css): at the
+     block's top right corner, at the end of its first line, a chevron folds it back to its line; folded from the
+     keyboard, the line has the focus again. */
+  function asideWords(entry, text) {
+    if (!entry.asideWords) {
+      const fold = el('button', 'aside-fold');
+      fold.type = 'button';
+      fold.setAttribute('aria-label', 'Fold');
+      fold.append(icon('chevron-down'));
+      fold.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const keyed = document.activeElement === fold;
+        entry.el.open = false;
+        const line = entry.el.querySelector(':scope > summary');
+        if (keyed && line) line.focus();
+      });
+      entry.asideWords = el('span', 'aside-words');
+      entry.body.replaceChildren(fold, entry.asideWords);
+    }
+    put(entry.asideWords, text);
   }
   /* Agent Tower's notice, as another conversation's message is drawn (paintSender), so that it reads as Agent Tower's
      and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line the name
      Agent Tower and the time, and its line saying which conversations it tells of and what happened to them
-     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens the whole notice under it. */
+     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens that bubble in place to
+     the whole notice (asideWords), with no line of its own left above the notice's text. */
   function paintTowerNotice(entry, item) {
     if (!entry.tn) {
       const mark = el('span', 'tn-mark');
@@ -7059,7 +7087,7 @@
     const said = P.towerSummary(item.text);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
-    put(entry.body, item.raw || item.text || '');
+    asideWords(entry, item.raw || item.text || '');
   }
   /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
      of the program's in the middle of the log, opening to the message as it came where that says more. */
@@ -9611,7 +9639,7 @@
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
         const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req, item.subagent) : null;
         if (cxAsk) Object.assign(lines, cxAsk);
-        /* A subagent's request names it in its question, as Codex's does, rather than in a tag after it. */
+        /* A subagent's request names the subagent in its question, as Codex's does, rather than in a tag after it. */
         if (cxAsk && cxAsk.actor) from.hidden = true;
         /* A Claude Code request the panel asks about in words of its own is headed by them ("Allow fetching this URL?",
            "Run outside sandbox?"), and what it is about shows in boxes of its own in place of its summary and input. */
@@ -12805,8 +12833,12 @@
     /* The word the row's state shows for how the call ended (P.outcomeOf), such as Declined; with it the row shows
        nothing of what the subagent was at. */
     const blocked = CL ? CL.blockOf(item) : null;
+    /* That word as the row writes it (CEW.declinedWord): none for a call whose result, with nothing said of why, is the
+       program's line for a stop, whose subagent ran; the row still shows nothing of what the subagent was at. */
+    const ended = blocked ? null : P.outcomeOf(AGENT, item);
     CLR.paintAgent(entry, item, {
-      said: blocked ? '' : (P.outcomeOf(AGENT, item) || {}).label || '',
+      said: ended ? (CEW ? CEW.declinedWord(item, ended.label) : ended.label) || '' : '',
+      ended: !!ended,
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
@@ -13104,10 +13136,10 @@
   /* The context this conversation uses, as the Claude Code panel's card and details write it: "0 tokens in context"
      before the first reply. */
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
-  /* The dot of a Claude Code or OpenCode conversation's row and of its details. A Claude Code conversation's is the one the
-     Claude Code panel draws there (claude-map-states.js meDot). An OpenCode conversation's is its tab's dot:
-     red while a request waits on you, a ring while only work it started runs. */
-  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : ['working', 'waiting', 'background'].includes(me.dot) ? me.dot : 'stopped');
+  /* The dot of a Claude Code or OpenCode conversation's row and of its details: its tab's dot, red while it waits on
+     you, a ring while only work it started runs. A Claude Code conversation's also rings once its turn has ended while
+     the map has work of it running (claude-map-states.js meDot). */
+  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m)) : ['working', 'waiting', 'background'].includes(me.dot) ? me.dot : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
@@ -14274,12 +14306,13 @@
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
-    /* On a Codex page a compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's
-       own page shows that row alone: no working line under it saying the same. */
+    /* A compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's own page
+       shows that row alone: no working line under it saying the same. */
     const compactRow = AGENT === 'Codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
     statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
-    /* Hidden, it keeps its marks until it shows again: the end of this function sets them then. */
+    /* While the compaction row stands in for it, the hidden line keeps its class and words; they are set below once it
+       shows again. */
     if (compactRow) return;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
@@ -17623,7 +17656,7 @@
     const mid = $('middle');
     const midTop = mid ? `${mid.offsetTop}px` : '';
     if (log.style.paddingBottom !== h) { log.style.paddingBottom = h; log.style.scrollPaddingBottom = h; }
-    /* A Codex page's scrollbar ends over the bar, as Codex's ends over its message box (codex-chrome.js trackFoot). */
+    /* A Codex page's scrollbar ends over the bottom bar. */
     if (CH) CH.trackFoot(bottom.offsetHeight);
     for (const e of floatParts) {
       putVar(e, '--float-h', h);
