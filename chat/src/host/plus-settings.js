@@ -37,9 +37,8 @@
  * Claude Code Plus, Codex Plus and OpenCode Agent Plus that set it: with OpenCode Agent Plus last, a user whose other
  * settings were carried before its own were looked for ends with the same values as one who starts now. Its model, the
  * one its new conversations started with, becomes the OpenCode model picked last, which only new OpenCode conversations
- * take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not go to agentTower.chat.model: there, with
- * agentTower.chat.engine at auto, an OpenCode model would make New Conversation start OpenCode (src/host/new-engine.js
- * chosen). The model is carried at most once (recorded in KEPT under that key), only if it is an OpenCode model, and
+ * take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not go to agentTower.chat.model, which stays as the
+ * user set it. The model is carried at most once (recorded in KEPT under that key), only if it is an OpenCode model, and
  * only while Agent Tower has none for new OpenCode conversations (none was picked, and the model setting names none of
  * OpenCode's).
  *

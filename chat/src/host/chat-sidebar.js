@@ -697,6 +697,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (!made) { homePage(); return; }
       shown = k.id;
       attach(k.id, true, k.startsAnew === true);
+      /* The agent or the choices of new conversations changed while it was made: the view follows them now. */
+      if (typeof k.key === 'string' && k.key !== standbyKey()) restand();
     });
   }
   /* The conversation made for the empty view had its first message: it is the conversation shown from now on. */
@@ -1003,7 +1005,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     standbyOne: () => (holder && standing ? shown : ''),
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view
        follows it. */
-    newEngineChanged() { restand(); },
+    newEngineChanged() { restand(); tellHome(); },
     /* Closes the conversation the view holds. False when it holds none, or only the empty view's own. */
     close() {
       if (standing || (!holder && !shown)) return false;

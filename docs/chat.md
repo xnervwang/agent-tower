@@ -16,11 +16,15 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 - **New Codex Conversation in a Tab**
 - **New OpenCode Conversation**
 
-**New Conversation** picks the agent from your settings. If `agentTower.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), the command starts that agent. If it names an OpenCode model in `provider/model` form, such as `amazon-bedrock/<model>`, and `agentTower.chat.engine` is `auto`, the command starts OpenCode. Otherwise, it uses `agentTower.chat.engine`.
+**New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** or **New in sidebar** to start a conversation where you want it.
 
-The default for `agentTower.chat.engine` is `auto`. Agent Tower uses the first agent whose program it finds on your machine, checking Claude Code, Codex and OpenCode in that order. The **New** bar at the top of the **Conversations** sidebar uses the same order. If Agent Tower finds none of the programs, it picks OpenCode.
+Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then OpenCode. If it finds none, it picks OpenCode. Setting `agentTower.chat.engine` to `claude`, `codex` or `opencode` selects that agent on the bar. Setting it back to `auto` keeps the current selection.
 
-On the **New** bar, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`) to pick another agent. Click **New in tab** or **New in sidebar** to start a conversation with the agent shown. The button remembers the last agent you picked there, so it can show a different agent from the one **New Conversation** starts.
+Other ways to start a conversation use the same agent. These include **+** (**New Session**) in the **Conversations** title bar, **Open in New Window** and **Open in Primary Editor**. **New Conversation in the Sidebar** and **+** in the **Agent Tower Chat** title bar open a conversation in that view. The empty **Agent Tower Chat** view also uses the agent on the bar. When no chat tab is open, **Open** in the editor title bar and **Agent Tower** in the status bar use that agent. Commands that add a file or an @-mention start a conversation with that agent first if no chat tab is open.
+
+**New Conversation with the Agent Shown** uses the agent of the conversation in front, or the agent on the bar if no conversation is in front. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name.
+
+`agentTower.chat.model` sets the model for new conversations of that model's agent. It does not select an agent. If you use **Choose Model for New Conversations** to pick another agent's model, the command also selects that agent on the bar.
 
 ![The New bar at the top of the Conversations sidebar](../images/shots/new-conversation.png)
 
@@ -62,7 +66,7 @@ You can open a conversation from any of the three agents in the **Agent Tower Ch
 
 ![An OpenCode conversation in the Agent Tower Chat view in the sidebar, beside a chat tab](../images/shots/chat-sidebar.png)
 
-- To start a conversation with the agent shown on the **New** bar, click **New in sidebar**. To use the agent your settings pick, run **New Conversation in the Sidebar** or click **+** in the view's title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
+- To start a conversation in the **Agent Tower Chat** view with the agent shown on the **New** bar, click **New in sidebar**, run **New Conversation in the Sidebar** or click **+** in the **Agent Tower Chat** title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
 - To switch conversations, click the history button in the view's title bar or run **Session History**, then pick a conversation. While the list is open, click **Hide Session History** to close it.
 
 A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view offers to take it over, as a chat tab does.
@@ -79,7 +83,7 @@ Opening the new conversation page doesn't start a program. If Claude Code alread
 
 For Codex, no thread starts and no MCP servers run until you send your first message, which starts the conversation with the model, effort, approval mode and plan mode you picked.
 
-While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. If you change `agentTower.chat.engine` or `agentTower.chat.model` so that **New Conversation** starts another agent or model, Agent Tower replaces the unused page.
+While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. Agent Tower replaces the unused page if you pick another agent on the **New** bar or change `agentTower.chat.engine` or `agentTower.chat.model` so that **New Conversation** starts another agent or model.
 
 ### The Chats list
 
@@ -303,8 +307,8 @@ These settings apply to the chat pages of all three agents; for settings specifi
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `claude`, `codex` or `opencode`. See [Start a conversation](#start-a-conversation) |
-| `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, Claude Code and Codex use their default, and an OpenCode conversation asks for a model at its first message. Later OpenCode conversations use that model. The choice is saved here only when `agentTower.chat.engine` is `opencode` |
+| `agentTower.chat.engine` | `auto` | Sets the agent on the **New** bar until you pick one from its menu. The values are `auto` (the default), `claude`, `codex` and `opencode`. See [Start a conversation](#start-a-conversation) |
+| `agentTower.chat.model` | empty | Sets the model for new conversations of its agent: `claude/<model>` for Claude Code, `codex/<model>` for Codex or any other `provider/model`, such as `amazon-bedrock/<model>`, for OpenCode. If you leave this setting empty (the default) or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when `agentTower.chat.engine` is `opencode` |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it with the pill under the message box or Alt+K. In a Codex conversation the selection is part of the IDE context |
@@ -381,7 +385,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box, each line after `> ` |
 | **Archive Conversation** | Archives the conversation of the active chat tab; the tab stays open. A Codex conversation that is running a turn or has a wake-up asks first, then stops the turn and removes the wake-up |
-| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent, listed Claude Code's first, then Codex's, then OpenCode's |
+| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front and their state: Codex's or Claude Code's, otherwise the output of `opencode mcp list` |

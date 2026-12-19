@@ -67,7 +67,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
 
-Your choice applies in every VS Code window and stays selected after a reload. Until you choose, the bar uses the first agent that can start a conversation, in this order: Claude Code, Codex, OpenCode.
+Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. Setting it to `claude`, `codex` or `opencode` also selects that agent on the bar. Setting it back to `auto` keeps your selection. **New Conversation** and the other ways to start a conversation that don't name an agent use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation).
 
 At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour.
 

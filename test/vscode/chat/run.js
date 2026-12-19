@@ -4021,6 +4021,32 @@ async function main() {
         try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-logos'), { recursive: true }); } catch (e) { console.log(`  note  the logos window's logs were not copied: ${e.message}`); }
       }
     }
+    if (!real && step('new-entries')) {
+      /* A window of its own for lib/new-entries.js, as agent-logos's, on a folder of its own, with the stand-ins as the
+         agents' channels. agentTower.chat.engine is auto and agentTower.chat.model an OpenCode model, which picks no
+         agent: before anything is picked on the New bar, the bar and every way of starting a conversation use Claude
+         Code, the first agent found. */
+      const logos = require('./lib/agent-logos');
+      const entries = require('./lib/new-entries');
+      const homes = cleanEnv(path.join(root, 'home-entries'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-entries'), CODEX_HOME: path.join(root, 'codex-home-entries'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const own = entries.prepare(path.join(root, 'folder-entries'));
+      const q = { exts: path.join(root, 'exts-entries'), user: path.join(root, 'user-entries'), folder: own.folder, control: path.join(root, 'ctl-entries') };
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+      if (r.status !== 0) throw new Error(`installing ${vsix} for the new entries' window failed: ${r.out}`);
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'auto', 'agentTower.chat.runInBackground': false,
+        'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'], ...logos.settings(root) });
+      const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-entries.log') });
+      const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+      await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+      try { await entries.run({ check, shot, until, sleep, window: { ...two, ext: ext2 }, folder: own.folder, file: own.file }); } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-entries'), { recursive: true }); } catch (e) { console.log(`  note  the new entries' window's logs were not copied: ${e.message}`); }
+        try { await two.close(); } catch (_) { /* gone */ }
+      }
+    }
     if (!real && step('restored-reveal')) {
       /* A window of its own for lib/restored-reveal.js, which quits it and opens it again on the same folders: a home,
          a chat home and a Codex home of its own as well, so that its conversations stay out of this window's. */

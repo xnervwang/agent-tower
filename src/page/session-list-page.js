@@ -1453,7 +1453,8 @@ function dimShare(fg, bg, least) {
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
     else if (msg.type === 'created') { if (msg.id === starting) starting = 0; }
-    else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
+    /* New Session from the title bar: with no model yet, the host starts it instead. */
+    else if (msg.type === 'newSession') { if (!model) send({ kind: 'newSessionMissed' }); else startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled)); }
     else if (msg.type === 'startRename' && typeof msg.key === 'string') startRename(rowFor(msg.key));
     else if (msg.type === 'startRenameGroup' && typeof msg.groupId === 'string') startRenameGroup(msg.groupId);
   });

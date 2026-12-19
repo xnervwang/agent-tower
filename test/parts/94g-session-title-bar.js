@@ -32,8 +32,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(/'newSessionGroup', 'newSession',/.test(commandList), true, 'agentTower.newSession is registered with the others');
 
   const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
-  eq(/else if \(msg\.type === 'newSession'\) startNew\(\[newTab, newSide\]\.find\(\(b\) => b\.classList\.contains\('sl-primary'\)\) \|\| \[newTab, newSide\]\.find\(\(b\) => !b\.disabled\)\);/.test(page), true,
-    'the page starts New Session from the New bar\'s half in the button colour, or the other half when that one is disabled');
+  eq(/else if \(msg\.type === 'newSession'\) \{ if \(!model\) send\(\{ kind: 'newSessionMissed' \}\); else startNew\(\[newTab, newSide\]\.find\(\(b\) => b\.classList\.contains\('sl-primary'\)\) \|\| \[newTab, newSide\]\.find\(\(b\) => !b\.disabled\)\); \}/.test(page), true,
+    'the page starts New Session from the New bar\'s half in the button colour, or the other half when that one is disabled; with no model yet it tells the host, which starts it');
   eq(/if \(half && !half\.disabled\) \{ if \(!\(e\.detail > 1\)\) startNew\(half\); return; \}/.test(page), true,
     'a click on either half starts the same way, and the second click of a double click starts nothing more');
   eq(/function startNew\(half\) \{\n\s+if \(!model \|\| !half \|\| half\.disabled \|\| starting\) return;\n\s+starting = \+\+startSeq;\n\s+send\(\{ kind: 'create', id: starting, sourceId: model\.newSource, where: half\.dataset\.where, temporary: tempOn \}\);\n\s+setTempOn\(false\);\n\s+drawTop\(\);\n\s+\}/.test(page), true,
@@ -66,14 +66,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     /* With the view drawn, the page starts it, so that the hourglass and a disabled half count. */
     const view = control.state.webviews['agentTower.sessions'];
     const sent = [];
+    let fromPage = null;
     view.resolveWebviewView({ visible: true, badge: undefined,
       webview: { options: {}, html: '', cspSource: 'vscode-resource:', asWebviewUri: (u) => `webview:${u.path}`,
-        postMessage: async (m) => { sent.push(m); return true; }, onDidReceiveMessage: () => ({ dispose() {} }) },
+        postMessage: async (m) => { sent.push(m); return true; }, onDidReceiveMessage: (fn) => { fromPage = fn; return { dispose() {} }; } },
       onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: () => ({ dispose() {} }) });
     await wait(0);
     sent.length = 0;
+    const made = calls.length;
     await s.commands.newSession();
-    eq([sent.map((m) => m.type), calls.length], [['newSession'], 0], 'with the view on screen, New Session asks the page, which starts it as a click on the bar does');
+    eq([sent.filter((m) => m.type === 'newSession').length, calls.length - made, calls[calls.length - 1]], [0, 1, ['create', [], { where: 'sidebar' }]],
+      'with the view on screen but its page not ready yet, New Session starts the conversation itself rather than ask a page that would drop it');
+    fromPage({ kind: 'ready' });
+    await wait(0);
+    eq(sent.some((m) => m.type === 'model'), true, 'once the page is ready it is sent the model');
+    sent.length = 0;
+    await s.commands.newSession();
+    eq([sent.map((m) => m.type), calls.length - made], [['newSession'], 1], 'then New Session asks the page, which starts it as a click on the bar does');
+    fromPage({ kind: 'newSessionMissed' });
+    await wait(50);
+    eq([calls.length - made, calls[calls.length - 1]], [2, ['create', [], { where: 'sidebar' }]],
+      'a page that answers it had no model to start it from has the host start it, in the agent and place the bar would use');
     s.dispose();
   }
 };

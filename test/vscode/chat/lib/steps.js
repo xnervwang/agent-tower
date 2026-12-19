@@ -75,6 +75,7 @@ const NEEDS = {
   'first-turn': [],
   'tab-icons': [],
   'agent-logos': [],
+  'new-entries': [],
   'restored-reveal': [],
   'slow-reload': [],
   'outside-run': [],
