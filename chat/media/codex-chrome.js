@@ -3498,7 +3498,9 @@
 
     /* ---- Esc on a running turn (escapeStep) ---- */
     /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
-       press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. A request waiting
+       press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. Whether a turn
+       runs is chat.js's (deps.busy), not whether the stop button shows: while words or files are in the box it does
+       not, as on Codex's own page, whose Esc still stops the turn then, the first press arming it with nothing shown. A request waiting
        for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. An approval
        this page has answered (deps.answered) waits for no answer, though the host has not said yet that it is over:
        an Esc pressed then, right after the one that declined it, does nothing (escapeStep's `settling`), and once the
@@ -3525,7 +3527,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.defaultPrevented) return;
         const step = escapeStep({ key: e.key, repeat: e.repeat, composing: e.isComposing, mods: e.ctrlKey || e.metaKey || e.altKey,
-          running: !stopBtn.hidden && !stopBtn.disabled, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed,
+          running: typeof deps.busy === 'function' && deps.busy() === true, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed,
           settling: e.key === 'Escape' && settling() });
         if (step === 'stop') { disarm(); return; }
         if (!step) return;

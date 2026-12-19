@@ -3332,9 +3332,9 @@
     return AGENT === 'Codex' ? P.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
   }
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js); `answered` says this page has answered
-     a request (answer()), the host not having said yet that it is over. */
+     a request (answer()), the host not having said yet that it is over; `busy` whether a turn runs. */
   const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
-    items: () => ordered.map((e) => e.item), answered: (it) => !!it && !!(nodes.get(it.id) || {}).sent,
+    items: () => ordered.map((e) => e.item), answered: (it) => !!it && !!(nodes.get(it.id) || {}).sent, busy: () => running(),
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
@@ -11991,8 +11991,10 @@
     const busy = running();
     const typed = !!input.value.trim() || attached();
     /* On a Claude Code page, while a turn runs and the box holds typed words, only the send button shows, as on the
-       Claude Code panel, and the working line says Esc stops the turn (paintStopHint). */
-    stopBtn.hidden = !busy || (typed && AGENT === 'Claude Code');
+       Claude Code panel, and the working line says Esc stops the turn (paintStopHint). On a Codex page, while a turn
+       runs and the box holds words or files, the send button (Queue or Steer) takes the stop button's place, as on
+       Codex's own page; Esc still stops the turn then (codex-chrome.js). */
+    stopBtn.hidden = !busy || (typed && (AGENT === 'Claude Code' || AGENT === 'Codex'));
     sendBtn.hidden = busy && !typed;
     paintStopHintNow();
     sendBtn.classList.toggle('empty', !typed);
