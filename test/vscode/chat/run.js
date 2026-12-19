@@ -4595,6 +4595,9 @@ async function main() {
     /* The model menu of a list with an alias, rows marked overflow and models the account cannot use: the order, More
        models and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
     if (!real && step('claude-model-more')) await require('./lib/claude-model-more').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model menu once the program's list no longer has the model the conversation chose: its row kept, checked,
+       until another model is chosen, on the stand-in claude program (lib/claude-model-own-row.js). */
+    if (!real && step('claude-model-own-row')) await require('./lib/claude-model-own-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
        VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
     if (!real && step('claude-place-menu-keys')) await require('./lib/claude-place-menu-keys').run({ page, call, check, shot, until, folder: p.folder, root });

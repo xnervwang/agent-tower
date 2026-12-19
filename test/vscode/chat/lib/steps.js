@@ -258,6 +258,7 @@ const NEEDS = {
   'claude-row-numbers': [],
   'claude-effort-auto': [],
   'claude-model-more': [],
+  'claude-model-own-row': [],
   'claude-place-menu-keys': [],
   'claude-count-label': [],
   'claude-word-underline': [],
