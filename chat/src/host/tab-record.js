@@ -17,7 +17,7 @@
  * place; when the extension goes before that moment (the window reloads or closes right after a tab closed), it is
  * written as the tabs were at that last change, so that a tab closed just before is not taken for one VS Code dropped
  * and opened again by the next start. At start it is read before anything writes it: a conversation in it that has no chat tab now, is not the one
- * the sidebar shows, is not held by another window and is not left out by the caller gets its tab again, in the column
+ * the sidebar shows and is not held by another window gets its tab again, in the column
  * it had, without taking the focus. The tabs that were in front of their groups open first, each in front of its group
  * again; the others open behind them, each before the next one recorded after it in its group, as VS Code restores a
  * tab behind another: with no page until it is shown, so that a reply nobody has looked at stays unread. A tab opened
@@ -35,7 +35,6 @@
  *                         known
  *   shown(sessionId)      optional: true when this window shows the conversation outside a tab (the sidebar)
  *   elsewhere(sessionId)  optional: true when another window holds the conversation
- *   skip(sessionId)       optional: true for a conversation not to open again (a temporary one)
  *   reopen(tab, { later }) Promise: opens a chat tab of `tab` without taking the focus: in front of its group when
  *                         `tab.active`, else behind the tab in front, before the first chat tab of a conversation in
  *                         `later` (the ones recorded after it in its group), or last when there is none
@@ -69,9 +68,9 @@ function read(file) {
 }
 
 /* The record's entries to open again, the tabs that were in front of their groups first and then the others, each
-   part in the record's order: each conversation once, none with a chat tab now, shown, held elsewhere or skipped; at
-   most LIMIT. */
-function dropped(record, { open = [], shown = () => false, elsewhere = () => false, skip = () => false, limit = LIMIT } = {}) {
+   part in the record's order: each conversation once, none with a chat tab now, shown or held elsewhere; at most
+   LIMIT. */
+function dropped(record, { open = [], shown = () => false, elsewhere = () => false, limit = LIMIT } = {}) {
   const have = new Set(open);
   const out = [];
   const seen = new Set();
@@ -79,7 +78,7 @@ function dropped(record, { open = [], shown = () => false, elsewhere = () => fal
     if (!t || seen.has(t.sessionId) || have.has(t.sessionId)) continue;
     seen.add(t.sessionId);
     const left = (fn) => { try { return fn(t.sessionId) === true; } catch (_) { return true; } };
-    if (left(shown) || left(elsewhere) || left(skip)) continue;
+    if (left(shown) || left(elsewhere)) continue;
     out.push(t);
     if (out.length >= limit) break;
   }
@@ -138,7 +137,7 @@ function createTabRecord(deps) {
        `reopen` false (agentTower.chat.reopenDroppedTabs off) it opens none and only starts the record. */
     async restore({ reopen = true } = {}) {
       if (disposed) return [];
-      const lost = reopen === false ? [] : dropped(atStart, { open: now().map((t) => t.sessionId), shown: deps.shown, elsewhere: deps.elsewhere, skip: deps.skip });
+      const lost = reopen === false ? [] : dropped(atStart, { open: now().map((t) => t.sessionId), shown: deps.shown, elsewhere: deps.elsewhere });
       const opened = [];
       for (const t of lost) {
         if (disposed) break;

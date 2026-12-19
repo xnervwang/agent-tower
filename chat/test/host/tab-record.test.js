@@ -15,7 +15,7 @@ const B = '3f2b6c1e-0000-4000-8000-00000000000b';
 const C = 'ses_c1caFakeSession0';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function setup(record, { tabs = [], shown = [], elsewhere = [], skip = [], fail = [] } = {}) {
+function setup(record, { tabs = [], shown = [], elsewhere = [], fail = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-tabrec-'));
   const file = path.join(dir, 'ws', 'chat-tabs.json');
   if (record) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof record === 'string' ? record : JSON.stringify(record)); }
@@ -23,7 +23,7 @@ function setup(record, { tabs = [], shown = [], elsewhere = [], skip = [], fail 
   const listeners = new Set();
   const opened = [];
   const r = createTabRecord({
-    file, tabs: () => open, shown: (id) => shown.includes(id), elsewhere: (id) => elsewhere.includes(id), skip: (id) => skip.includes(id),
+    file, tabs: () => open, shown: (id) => shown.includes(id), elsewhere: (id) => elsewhere.includes(id),
     reopen: async (t) => { if (fail.includes(t.sessionId)) throw new Error('no such conversation'); opened.push(t); open.push(t); },
     onDidChangeTabs: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
   });
@@ -83,11 +83,11 @@ test('the tab that was in front of its group opens first, then the ones behind i
   t.r.dispose();
 });
 
-test('a conversation shown in the sidebar, held by another window, skipped or already in a tab is not opened again', async () => {
+test('a conversation shown in the sidebar, held by another window or already in a tab is not opened again', async () => {
   const D = '3f2b6c1e-0000-4000-8000-00000000000d';
   const s = setup(rec([{ sessionId: A }, { sessionId: B }, { sessionId: C }, { sessionId: D }, { sessionId: A }]),
-    { tabs: [{ sessionId: D, title: '' }], shown: [A], elsewhere: [B], skip: [C] });
-  assert.deepEqual(await s.r.restore(), []);
+    { tabs: [{ sessionId: D, title: '' }], shown: [A], elsewhere: [B] });
+  assert.deepEqual(await s.r.restore(), [C], 'only the one none of those holds');
   s.r.dispose();
   assert.deepEqual(dropped([{ sessionId: A }, { sessionId: A }], {}).length, 1, 'each conversation once');
   const many = Array.from({ length: LIMIT + 5 }, (_, i) => ({ sessionId: `ses_${String(i).padStart(4, '0')}` }));
