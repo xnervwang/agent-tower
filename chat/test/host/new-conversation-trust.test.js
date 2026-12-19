@@ -82,7 +82,7 @@ test("the Conversations list's New starts the conversation through the window's 
   await t.cc.runSessionAction('create', [], { where: 'tab' });
   assert.deepEqual(t.created.pop(), ['claude', 'tab']);
   t.dispose();
-  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where \}\)/, 'the window\'s create is newConversationId()');
+  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true \}\)/, 'the window\'s create is newConversationId()');
 });
 
 test('New Conversation in Sidebar shows the conversation through the chat editor, so its page comes from show() as a tab\'s does', () => {
