@@ -555,7 +555,7 @@
  *   answer wins, and a later one gets false.
  *
  *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
- *   engine that can (OpenCode does) keeps a checkpoint with its program's runner (the spawned child's
+ *   engine that can (OpenCode and Codex do) keeps a checkpoint with its program's runner (the spawned child's
  *   checkpoint(state)) and offers:
  *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
  *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
@@ -575,7 +575,12 @@
  *   messages it has not started on gets its input closed and finishes them, while the others stop; adopt() lets it run
  *   to its end, reading none of its output, and gives back no conversation for it: that one opens again from its
  *   transcript, a message sent to it waits until the program has exited, and the turns the program added show once it
- *   has. Either way the send() of each message a program kept has resolves with null as it is let go of.
+ *   has. Either way the send() of each message a program kept has resolves with null as it is let go of. Codex's engine
+ *   leaves each app-server one of whose conversations has something going (a turn, a request waiting, messages in
+ *   Codex's queue, work in the background, an active goal) as it runs, its input open, and stops the others; its adopt()
+ *   gives back each conversation of an app-server it takes on, the one whose turn was running with `replaysTurn`, as
+ *   OpenCode's does. A message it never wrote to an app-server is left to whoever sends it again (unsent()), its send()
+ *   unanswered.
  *
  *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
  *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its
@@ -763,6 +768,9 @@
  *                    message's own `messageId` comes after it in a userMessageRecorded, not in a second userMessage.
  *                    `command: true` (Claude Code, replayed) marks a message the program recorded as a slash command it
  *                    ran (`text` '/name args'), which the page draws as a command whether or not it knows the name yet.
+ *                    `noLine: true` (Claude Code, live) marks the notice of the end of a task run in the background
+ *                    (`origin` 'task-notification'), of which Claude Code's panel draws neither the line nor a
+ *                    subagent's report while the conversation runs: the page draws no row for it.
  *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
  *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
  *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
@@ -780,6 +788,10 @@
  *                    held, with no event: the engine hands it to the next program under the same `messageId`. Its whole
  *                    history() (no `before`) ends with each message still held, as that held userMessage again (same
  *                    `messageId`, `at` and words), unless the transcript has it, then the `queue` as it stands.
+ *                    A message that cannot be written yet at all (a stale program has not gone, or another process has
+ *                    the conversation open: sendWait) is given held at once with `waiting: true`, and so is each one
+ *                    sent while one waits; takeBack() takes it back, and it is given held again without `waiting` as it
+ *                    is written.
  *   userMessageTaken   (Claude Code and OpenCode, with the conversation's `takenSignal`) the program has taken the
  *                    message `messageId` that began the turn in progress, given without `held` as it was written
  *                    (Claude Code: its command_lifecycle 'started', its replay, the model request that names it, or its
@@ -917,6 +929,9 @@
  *                    A Write that ended done without `display.patch` and without an account that says it made the file
  *                    has `uncounted: true`: its result tells no lines it added or removed, and a page counts the text
  *                    of its input by its lines alone, as the Claude Code panel does.
+ *                    A replayed Claude Code command or monitor run in the background whose end the transcript does not
+ *                    tell (the app stopped it, or the session ended while it ran) has `endUnknown: true` on its
+ *                    result, for which a page draws it as ended in a way not known; no `background` event says it ended.
  *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
  *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
  *                    { content: its result's content blocks as the tool gave them, a block too large marked
@@ -991,9 +1006,11 @@
  *                    (src/engines/claude/call-end.js agentStopped()).
  *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said so, `progress` (live only), what the
- *                    program's progress messages said of it ({ step, tool, summary, toolUses },
- *                    src/engines/claude/subagent-data.js), `replayed` (replayed only) on a nested `event` read back
+ *                    task runs in the background once the program has said so, `progress`, what the program's
+ *                    progress messages said of it live ({ step, tool, summary, toolUses, durationMs }, the last how long
+ *                    the program says it has run, src/engines/claude/subagent-data.js) and, replayed, on a background
+ *                    subagent's end the `durationMs` its notice gives (history.js), `replayed` (replayed
+ *                    only) on a nested `event` read back
  *                    from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
@@ -1055,8 +1072,9 @@
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
  *   queue            the messages sent while a turn runs that the agent keeps waiting. Claude Code's gives `messageIds`,
  *                    in the order sent, whenever that changes: the held messages (userMessage `held`) its program says
- *                    it keeps queued, which takeBack() and sendNow() can now act on; the page offers their buttons by
- *                    it, and the conversation's queued() gives them with their text. Codex's gives `items`, its own
+ *                    it keeps queued, which takeBack() and sendNow() can now act on, then those given held as `waiting`,
+ *                    which only takeBack() can; the page offers their buttons by it, and the conversation's queued()
+ *                    gives the program's with their text. Codex's gives `items`, its own
  *                    queue, and `paused` 'interrupted' after the user stopped a turn.
  *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
  *                    agent's own name for it (a Codex item type or notification method, for one), `title` one line for
@@ -1103,7 +1121,7 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
- *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, command?: true, goal?: true } |
+ *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, command?: true, noLine?: true, goal?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |
@@ -1144,7 +1162,7 @@
  *   { type: 'context', window: number, autoCompactAt: number, model?: string, modelId: string } |
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
  *     tokens?: number, transcript?: string, model?: string, backgrounded?: boolean, startedAt?: number, at?: number,
- *     progress?: { step?: string, tool?: string, summary?: string, toolUses?: number } } |
+ *     progress?: { step?: string, tool?: string, summary?: string, toolUses?: number, durationMs?: number } } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended', finished?: boolean } |
  *   { type: 'runningInTurn', count: number, at: number } |
@@ -1405,7 +1423,8 @@
  *   queued, takeBack, sendNow, queueActions   optional (Claude Code): queued() gives the messages its program keeps
  *                    queued while a turn runs, [{ messageId, text, attachments }] in the order sent (a `queue` event
  *                    says when that changes; through the conversation host it is a Promise). takeBack(messageId) takes
- *                    one back before the program starts on it, as Claude Code's Remove from queue and Edit do: its
+ *                    one back before the program starts on it, or one given held as `waiting` before it is written, as
+ *                    Claude Code's Remove from queue and Edit do: its
  *                    send() then resolves with null, and a userMessageWithdrawn names it. sendNow(messageId) has the
  *                    program stop what it does and start on it. Each is a Promise of whether the program did it.
  *                    queueActions() answers at once with { takeBack, sendNow }: what the running program lets the

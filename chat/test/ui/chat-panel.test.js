@@ -57,8 +57,9 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
     /* Uri.joinPath uses '/' on every system. The libraries are in Agent Tower's node_modules, beside chat/. */
     assert.deepEqual(roots, [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, '..', 'node_modules/markdown-it/dist/browser'),
       path.posix.join(ROOT, '..', 'node_modules/@vscode/codicons/dist'), path.posix.join(ROOT, '..', 'node_modules/@highlightjs/cdn-assets'),
-      path.posix.join(ROOT, '..', 'src/page'), path.posix.join(ROOT, '..', 'node_modules/@mermaid-js/tiny/dist'), path.posix.join(ROOT, 'images')],
-      'the page\'s own folders, the libraries\' folders, and the folder of the pictures the page shows by address');
+      path.posix.join(ROOT, '..', 'src/page'), path.posix.join(ROOT, '..', 'node_modules/@mermaid-js/tiny/dist'), path.posix.join(ROOT, 'images'),
+      path.posix.join(ROOT, '..', 'node_modules/polygon-clipping/dist')],
+      'the page\'s own folders, the libraries\' folders, the folder of the pictures the page shows by address and the Sketch editor\'s library');
     /* The history list draws its rows with the session list's row, from Agent Tower's page folder beside chat/. */
     assert.match(html, /media\/chat\.css">\n<link rel="stylesheet" href="[^"]*src\/page\/session-row\.css">\n<link rel="stylesheet" href="[^"]*media\/history-list\.css">/,
       'the row\'s style and then the history list\'s come after the page style');

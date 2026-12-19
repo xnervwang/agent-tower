@@ -48,11 +48,13 @@ If you have the conversation open in Agent Tower in another VS Code window, the 
 
 If Claude Code's panel, a terminal running `claude`, or another program adds turns, you see them in your open chat tab. Agent Tower's running `claude` process doesn't know about them. It stops as soon as its own turn ends and nothing waits for your answer: no permission request, question or dialog. Your next message starts a new `claude` process that reads the whole conversation.
 
-Scheduled prompts and background work don't delay the switch. The new process runs the session's scheduled prompts. Background commands, monitors and subagents inside the old process stop with it. A conversation line names them, and Claude Code records that they stopped so the new process knows. `claude --bg` sessions and detached commands run outside the old process and keep running.
+Scheduled prompts and background work don't delay the switch. The new process runs the session's scheduled prompts; a `/loop` wake-up ends with the old process. Background commands, monitors and subagents inside the old process stop with it. A conversation line names them, and Claude Code records that they stopped so the new process knows. `claude --bg` sessions and detached commands run outside the old process and keep running.
 
 Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Claude Code takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.` Select **Switch now** to end the turn and shut down the old process without waiting.
 
 If you have the conversation open elsewhere in Claude Code, the line tells you where to close it: `This conversation is open in Claude Code's panel. These messages go once you close it there.` Agent Tower checks every few seconds. Your messages stay `Queued` until it detects that you've closed the conversation there.
+
+To take back a message that waits like this, hover over it and select **Remove from queue**. It isn't sent.
 
 When your conversation runs in [Agent Tower's background process](background.md) (the default), closing the tab or reloading the window preserves both the queued messages and the line above them. When you reopen the conversation, Agent Tower sends each message that didn't reach its background process exactly once.
 
@@ -98,6 +100,8 @@ While the turn waits for the subagent, you see its messages and calls under that
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
+When the turn finishes waiting for a subagent, the right end of its row is empty unless the call fails (`Failed`) or you stop it (`Stopped`). Opened, that row shows only the subagent's prompt and what it returned. One Claude Code reply can start several of these subagents; while the turn waits for them, you see their messages and calls in arrival order under the last of that reply's subagent rows. Among the calls of a subagent the turn waits for, you see a failed command's exit code (for example, `Exit code 1`) on the right of its row, with no repeat of that line in the output below; a command you stop shows `Stopped` there, and the box under its row shows only the command. A background subagent's row shows the run time Claude Code reports on the right when the subagent finishes, and again when you reopen the conversation; only a reopened conversation shows a line saying the subagent finished.
+
 A `ReportFindings` call appears as a **Code review** row. It lists the most severe findings first, with a link to the file and line for each finding.
 
 After the conversation changes a file, a row can show **Diagnostics · Editor problems**. Click **Found N new problems** to see what VS Code reported.
@@ -125,7 +129,7 @@ A table in a reply sits in a box with rounded corners. If the columns don't all 
 
 Mermaid blocks appear as diagrams except for the types listed in [Limits](#limits). Click **Show source** to see the diagram's code; the button then changes to **Show diagram**. Click **Open diagram in editor** to view it in a tab named for its diagram type.
 
-A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they are all open.
+A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they are all open. Thinking rows that come in later open or stay closed the same way, and a row you open or close yourself stays as you left it until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation is very long, you see the latest turns first.
 
@@ -207,6 +211,10 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/plan` | Plan mode: [Plan mode](#plan-mode) |
 | `/tasks`, `/workflows` | The Agent map: [Background work](#background-work) |
 | **Sign in to Claude Code** over the message box | Claude Code found no sign-in: [Sign in](#sign-in) |
+| `Authenticating…` over the message box | Claude Code runs the `awsAuthRefresh` command of its settings to sign in to AWS. The box shows what the command prints while it runs; if the command fails, `Sign-in command failed: <error>` stays until Claude replies again. While it runs, the time Claude Code has to start does not count |
+| `You've used N% of your <limit>` on top of the message box | A usage window of your claude.ai plan nears or reaches its limit, with when it resets. **View usage** opens the Account and usage dialog, whose bars follow what Claude Code reports while it stays open. Where your plan can buy more, **Get more usage** opens claude.ai, after any credit offer Claude Code names; where your organization's admin sets your usage, the banner offers to ask them for more and says how the request stands. During a short grace period at the limit it says `Usage limit reached · wrapping up`, with **Learn more**. × hides that warning until the window, its state or its reset time changes; a warning of the 5-hour or weekly limit you close stays hidden in your other conversations too, until that window resets. Once a limit you hit resets while the conversation is quiet, the banner says `Your 5-hour limit has reset`. A Fable limit warning that came while Fable was picked waits while another model is picked |
+| `Switched to <model>` on top of the message box | The model refused a message and Claude Code answered on a fallback model, which the conversation uses from then on. The answer it took back leaves the conversation and Claude Code's words stay in the turn as a warning line. **Why?** says why; your next message, a model you pick or × takes the band away |
+| A notification from Claude Code | Claude Code undid a model you picked (the model list goes back to the one before), turned fast mode off for want of usage credits (also saved as `fastMode: false` in your user settings), or its hybrid connection changed |
 | **Held message from another session** over the message box | A message from another session that Claude Code holds for your review. **Deliver** sends it and **Deny** drops it; the two **Always deliver** answers stop holding such messages, in this session or on this computer |
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
 | **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
@@ -374,7 +382,7 @@ For supported commands and subagents, **Run in background** appears while the ca
 
 ### Work left running
 
-When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`.
+When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`. When the command ends, its row shows `Failed` if it failed or `Stopped` if it was stopped; a line saying how it ended appears only when you reopen the conversation.
 
 A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
@@ -394,7 +402,7 @@ Agent Tower notifies the conversation in a separate turn when either of these st
 
 With `agentTower.chat.runInBackground` on (the default), your Claude Code conversation runs in [Agent Tower's background process](background.md). When a new Agent Tower build takes over that process, it reconnects to the same `claude` process if a turn is in progress, a request or question needs an answer, or a message is queued. The new build can also reconnect to the same `claude` process if it has a background command, monitor, subagent or scheduled prompt. An idle `claude` process stops, and your next message starts one on the new build.
 
-If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input to `claude` when you close or reload the window. The `claude` process finishes its turn and exits. When you reopen the conversation, you see the reply. If the turn is still running, the tab waits for `claude` to exit before the conversation continues.
+If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input to `claude` when you close or reload the window. The `claude` process finishes its turn and exits. If the turn left a command or subagent running in the background, `claude` waits for it to end and replies to it before it exits. When you reopen the conversation, you see the reply. If the turn is waiting for your approval or for an answer to a question, it stops instead, and the tool call it was waiting on does not run. If it is waiting for you to fill in an MCP server's form, the form is cancelled and the turn stops. If no turn is running but a background command or subagent is, `claude` stops within two seconds, and so does that work. If the turn is still running, the tab waits for `claude` to exit before the conversation continues.
 
 ## Focus view
 
@@ -402,11 +410,11 @@ Focus view keeps your messages, every reply and the notices sent into the conver
 
 Your Focus view choice for each conversation survives a window reload and applies in any tab or in the sidebar. `agentTower.chat.focusView` sets the default for new conversations and is off by default. If you've already set Focus view for a conversation, it keeps your choice. To toggle Focus view in the conversation in front, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 
-The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows.
+The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. The number of calls, and of those that failed, includes the calls of the subagents that the run started. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows.
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
-The right end of the working line shows which call is running and when it started.
+While subagents run, each has a row under its run's line with what it is doing, its tokens and tool calls once Claude Code counts them, and how long it has run. If more than four share a line, the rest are counted in one row, such as `+2 more agents`.
 
 In Focus view, you still see the output of commands you type, such as the figures from `/cost` or your model choice after `/model`. If a hook blocks a message, the line beneath that message stays visible. The conversation's latest todo list appears below the folded line for its run. As in the Claude Code panel, you see the full tool call card if the call and the model's words share a transcript message. Claude Code writes each part of a reply as a separate message, so other calls fold. Files Claude sends you, charts it draws and findings it reports stay visible. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
@@ -637,7 +645,7 @@ In the Command Palette, each title starts with `Agent Tower: `.
 - Agent Tower cannot draw mind maps, architecture diagrams or diagrams with formulas in their labels. In the reply, you see the message `This diagram couldn’t be drawn. Showing its source.`
 - The category counts in the Context usage dialog come from Claude Code's estimate based on the last reply. They can differ from Claude Code's full count by a few hundred tokens.
 - When a Write changes a large number of lines, **Open diff** shows only the changed parts. The diff title includes `, changed parts`.
-- When a background command stops with the `claude` process, Claude Code does not report how the command ended, so its row keeps the green dot of a command that succeeded.
+- When a background command stops with the `claude` process, Claude Code does not report how the command ended, so its row keeps the green dot of a command that succeeded. When you reopen the conversation, the row has a grey dot instead, as in Claude Code's panel.
 - Text you pasted and sent with an earlier version of Agent Tower appears as a document card named `Pasted text`. You cannot open the full text.
 
 ### What is not recovered

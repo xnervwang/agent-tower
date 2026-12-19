@@ -268,7 +268,7 @@ print(json.dumps([filtered, both()]))`, [file]);
     eq([codexManaged.out.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Agent Tower: `
       + 'it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user\'s own. Each such message starts with the line '
       + '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`.'),
-    codexManaged.out.includes('Do not send it status messages'), codexManaged.out.endsWith('do not start background work for it here: say in your reply where it seems to belong, so the user decides.'),
+    codexManaged.out.includes('that hands the work back'), codexManaged.out.endsWith('do not start background work for it here: say in your reply where it seems to belong, so the user decides.'),
     /steward-relay|--handoff/.test(codexManaged.out), JSON.parse(fs.readFileSync(path.join(data, 'stewards-told', 'codex__Managed2.json'), 'utf8')).lead],
     [true, true, true, false, CX],
     'a Codex conversation is told about its Codex lead, shown in a window by the attention files, with the first line\'s key form and no hand-off command; '

@@ -26,9 +26,11 @@
  * hand over once that cuts off nothing a conversation does; the status bar says so while it waits, and again once the
  * window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
  * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
- * program is starting the turn for a message queued behind it, and that message would be lost: such a host is asked
- * only once every such conversation it lists is stopped (yieldWhenStopped). A request the host turns away because it is
- * stopping is sent again to the next host.
+ * program is starting the turn for a message queued behind it, and that message would be lost. Such a host lists that
+ * conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next such moment on
+ * its own: it is asked only once every such conversation it lists has stayed stopped for a while, and none of them has
+ * a message this window sent that no turn has answered yet (yieldWhenStopped). A request the host turns away because it
+ * is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -42,6 +44,8 @@ const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
 const stoppedMark = require('./stopped');
 const { createClient, GONE } = require('./client');
+/* The codes of a request that no host took: it could not reach one, its connection dropped, or the host was stopping. */
+const AWAY = new Set([...GONE, 'disconnected', 'notRunning']);
 const { requestOutlivesTurn } = require('./journal');
 const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
@@ -65,9 +69,11 @@ function windowInstalled() {
 /* The kinds of PendingItem that are prompts the conversation scheduled (src/engines/contract.js). */
 const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
 /* What the end of a Claude Code program makes of the pending event `ev` it last gave (src/engines/claude/mapper.js
-   processEnded(), background.js ended()): the scheduled prompts only its process kept are gone, and a durable one is to
-   be delivered only while a session holding its project's scheduler lock runs (background.js lockHeld()). The rest of
-   the list stays. Null when that changes nothing. */
+   processEnded(), background.js ended()): a prompt its session scheduled with CronCreate stays, not to be delivered
+   while no program runs the conversation, as the next program that resumes it takes it up again from the transcript
+   (background.js sessionJobsIn()); its wake-up, which that program does not deliver, is gone; and a durable prompt is
+   to be delivered only while a session holding its project's scheduler lock runs (background.js lockHeld()). The rest
+   of the list stays. Null when that changes nothing. */
 function endedPending(ev, cwd, held) {
   const items = Array.isArray(ev && ev.items) ? ev.items : [];
   const lockHeld = held || require('../engines/claude/background').lockHeld;
@@ -76,7 +82,12 @@ function endedPending(ev, cwd, held) {
   const out = [];
   for (const x of items) {
     if (!x || typeof x !== 'object' || !SCHEDULED_KINDS.has(x.kind)) { out.push(x); continue; }
-    if (x.durable !== true) { changed = true; continue; }
+    if (x.kind === 'wakeUp') { changed = true; continue; }
+    if (x.durable !== true) {
+      if (x.armed !== false) changed = true;
+      out.push({ ...x, armed: false });
+      continue;
+    }
     if (lock === null) { try { lock = lockHeld(cwd) === true; } catch (_) { lock = false; } }
     if (x.armed !== lock) changed = true;
     out.push({ ...x, armed: lock });
@@ -140,7 +151,8 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
  * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
- * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, env (in place of process.env).
+ * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs,
+ * oldYieldDueMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -198,6 +210,11 @@ function connectHost(options = {}) {
   let askedOver = false;
   let oldTimer = null;
   let yieldTimer = null;
+  /* Since when every conversation an older host lists whose engine cannot leave its programs has looked stopped, 0 while
+     one does not (yieldWhenStopped). */
+  let stoppedSince = 0;
+  /* The pages with messages this window sent that are not answered yet, each with how many. */
+  const sendingPages = new Map();
   /* Set once the connected host said it is stopping. */
   let leaving = false;
 
@@ -242,6 +259,7 @@ function connectHost(options = {}) {
   function considerHandover(hello, direct) {
     const h = hello || {};
     leaving = false;
+    stoppedSince = 0;
     if (!build) return;
     if (h.build === build) {
       if (askedOver) { askedOver = false; notice('Agent Tower: the background conversations now run on this version.'); }
@@ -267,8 +285,13 @@ function connectHost(options = {}) {
   }
 
   /* A host that can `yield` but does not wait for the turn a queued message starts: asked once every conversation it
-     lists whose engine cannot leave its programs (`keeps` false) is stopped; looked at again every oldYieldCheckMs
-     until then. */
+     lists whose engine cannot leave its programs (`keeps` false) has looked stopped for oldYieldSettleMs, and for
+     oldYieldDueMs while one of them has a message this window sent that no turn has answered yet; looked at again every
+     oldYieldCheckMs until then. Such a host lists the conversation as stopped between the end of a turn and the start of
+     the one its program begins for a message queued behind it, and leaves in that moment once asked, whether the
+     request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then
+     its send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs
+     (as long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
   function yieldWhenStopped() {
     if (yieldTimer || disposed) return;
     const again = () => {
@@ -280,11 +303,15 @@ function connectHost(options = {}) {
     if (hello.build === build || !Array.isArray(hello.capabilities) || hello.capabilities.includes('queuedHandover')) return;
     client.request('conversations').then((list) => {
       if (!askedOver || disposed) return;
-      if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) {
-        notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.');
-        again();
-        return;
-      }
+      const wait = () => { notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); again(); };
+      if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) { stoppedSince = 0; wait(); return; }
+      const cut = new Set(list.filter((c) => c && c.keeps !== true).map((c) => String(c.key || '')));
+      /* Read again as the request goes, so that a message sent since the list came is counted. */
+      const sending = () => [...sendingPages.keys()].some((p) => cut.has(p.key));
+      if (!stoppedSince) stoppedSince = Date.now();
+      const settle = options.oldYieldSettleMs >= 0 ? options.oldYieldSettleMs : 2000;
+      const due = options.oldYieldDueMs >= 0 ? options.oldYieldDueMs : 10000;
+      if (Date.now() - stoppedSince < (sending() ? due : settle)) { wait(); return; }
       log('asking the older conversation host to hand over while no conversation whose program it cannot leave to the next host is busy');
       askYield((m, p) => client.request(m, p));
     }, () => again());
@@ -394,6 +421,10 @@ function connectHost(options = {}) {
     const buffered = [];
     /* The requests that wait for an answer from here, by request id: whether each outlives its turn. */
     const open = new Map();
+    /* The answers given here that no host has taken yet, by request id: { method, params, sending }. One that could not
+       reach a host (AWAY) stays, its request still open, and goes again once the conversation attaches to a host that
+       still has that request open; it leaves once a host has taken it, or once the request is no longer open there. */
+    const answers = new Map();
     const p = {
       client: c,
       key: rec.key,
@@ -433,11 +464,43 @@ function connectHost(options = {}) {
        come while it waits (they follow its answer on the line) are kept and taken after it. */
     async function attach(since, redraw) {
       p.attaching += 1;
+      let attached = false;
       try {
-        return await attachOnce(since, redraw);
+        const events = await attachOnce(since, redraw);
+        attached = true;
+        return events;
       } finally {
         p.attaching -= 1;
         if (!p.attaching) for (const q of p.held.splice(0)) p.take(q);
+        if (attached && !p.attaching) answerAgain();
+      }
+    }
+    /* Gives the host answer `method` with `params` to request `requestId`. The request stays open here until a host has
+       taken the answer: one that no host took (AWAY) waits in `answers` for the next attach. */
+    function giveAnswer(requestId, method, params) {
+      answers.set(requestId, { method, params, sending: true });
+      p.ask(method, params).then(() => {
+        answers.delete(requestId);
+        open.delete(requestId);
+      }, (e) => {
+        const away = AWAY.has(e && e.code) && !p.disposed && answers.has(requestId);
+        log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}${away ? '; the answer goes again once a host has the conversation' : ''}`);
+        if (away) { answers.get(requestId).sending = false; return; }
+        answers.delete(requestId);
+        open.delete(requestId);
+      });
+    }
+    /* The kept answers, after the conversation attached: each request the host still has open gets its answer once. */
+    function answerAgain() {
+      for (const [requestId, a] of [...answers]) {
+        if (a.sending) continue;
+        if (!open.has(requestId)) {
+          answers.delete(requestId);
+          log(`answering ${requestId} of ${p.id}: the host no longer has the request open; the kept answer is not sent`);
+          continue;
+        }
+        log(`answering ${requestId} of ${p.id} again, on the host it attached to`);
+        giveAnswer(requestId, a.method, a.params);
       }
     }
     async function attachOnce(since, redraw) {
@@ -498,8 +561,9 @@ function connectHost(options = {}) {
       closedByHost() { p.gone = true; p.attached = false; },
       /* The host closed the conversation as it stopped, which ended its program, but it had stopped listening to the
          conversation by then: the pending list that end gives (endedPending()), which the host no longer passes on, is
-         given here in its place, from the last one heard, so that its page drops the prompts that went with the
-         process. A Claude Code conversation's: the others' engines keep their scheduled prompts outside the program. */
+         given here in its place, from the last one heard, so that its page shows which prompts are not delivered now
+         and drops the wake-up that went with the process. A Claude Code conversation's: the others' engines keep their
+         scheduled prompts outside the program. */
       programEnded() {
         if (p.disposed || p.engine !== 'claude' || !p.lastPending) return;
         const ev = endedPending(p.lastPending, String(p.snap.cwd || ''));
@@ -577,11 +641,13 @@ function connectHost(options = {}) {
       /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
          took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
          conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
-         the turn; it never sends it again. One a host answered notOpen goes again once the conversation is open there
-         (reopen()). */
+         the turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes
+         on in its program. One a host answered notOpen goes again once the conversation is open there (reopen()). */
       async send(text, extra, how) {
-        /* The operation id of a message a closing tab or window kept and now sends again, else a new one. */
+        /* The operation id the page gave the message, else a new one. `kept`: a closing tab or window kept the
+           message and now sends it again. */
         const given = how && typeof how.op === 'string' && /^[0-9a-f]{8,64}$/.test(how.op) ? how.op : '';
+        const kept = !!how && how.kept === true;
         const op = given || crypto.randomBytes(8).toString('hex');
         const words = String(text || '');
         const ex = Array.isArray(extra) ? { images: extra } : (extra || {});
@@ -589,7 +655,16 @@ function connectHost(options = {}) {
         /* The page's first step (saving the edited files), run once the message is kept here. */
         if (how && typeof how.before === 'function') { try { await how.before(); } catch (e) { log(`before sending ${op} to ${p.id}: ${(e && e.message) || e}`); } }
         const params = () => ({ key: p.key, text: words, extra: ex, op, ...(taken.has(op) ? { again: true } : {}) });
-        const done = (end) => { taken.delete(op); p.outbox.delete(op); return end; };
+        let counted = true;
+        sendingPages.set(p, (sendingPages.get(p) || 0) + 1);
+        /* No longer waiting for its turn (yieldWhenStopped). */
+        const uncount = () => {
+          if (!counted) return;
+          counted = false;
+          const n = (sendingPages.get(p) || 0) - 1;
+          if (n > 0) sendingPages.set(p, n); else sendingPages.delete(p);
+        };
+        const done = (end) => { uncount(); taken.delete(op); p.outbox.delete(op); return end; };
         let lost = false;
         let reopened = false;
         let late = false;
@@ -597,7 +672,7 @@ function connectHost(options = {}) {
           let epoch = p.epoch;
           try {
             const at = Date.now();
-            log(`sending ${op} to ${p.id}${given ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
+            log(`sending ${op} to ${p.id}${kept ? ' (kept by an earlier tab or window)' : ''}: reaching its conversation in the host`);
             /* A message whose tab has closed is still sent, to the conversation the host keeps. */
             await within(p.disposed ? (c.connected ? null : c.ensure()) : p.live(), reachMs, 'reaching the conversation in the host');
             epoch = p.epoch;
@@ -626,6 +701,7 @@ function connectHost(options = {}) {
               continue;
             }
             if (code === 'timeout') {
+              if (taken.has(op)) { log(`sending ${op} to ${p.id}: ${e.message} again; its conversation had taken it`); return done(undefined); }
               log(`sending ${op} to ${p.id}: ${e.message} again; it goes back to its page as not sent`);
               done(null);
               throw Object.assign(new Error(`This message did not reach the conversation: ${e.message}, twice. Its words are back in the message box; send it again once the conversation answers.`), { code: 'unsent' });
@@ -634,8 +710,8 @@ function connectHost(options = {}) {
             if (!lost && code === 'disconnected') { lost = true; continue; }
             const why = !reopened && code === 'notOpen' && !p.disposed ? await p.reopen(epoch).then(() => null, (err) => err) : e;
             if (!why) { reopened = true; continue; }
-            log(`sending to ${p.id}: ${(why && why.message) || why}`);
-            return done(null);
+            log(`sending to ${p.id}: ${(why && why.message) || why}${taken.has(op) ? '; its conversation had taken it' : ''}`);
+            return done(taken.has(op) ? undefined : null);
           }
         }
       },
@@ -668,8 +744,7 @@ function connectHost(options = {}) {
          { message, input } as the page hands it over, `input` being the call's input as an allow changes it (a part of
          an edit accepted). */
       respondPermission(requestId, decision, message) {
-        if (!open.has(requestId)) return false;
-        open.delete(requestId);
+        if (!open.has(requestId) || answers.has(requestId)) return false;
         const said = message && typeof message === 'object' ? message.message : message;
         const words = typeof said === 'string' && said.trim() ? { message: said } : {};
         const given = message && typeof message === 'object' ? message.input : null;
@@ -680,7 +755,7 @@ function connectHost(options = {}) {
         const read = message && typeof message === 'object' && message.readToEnd === true ? { readToEnd: true } : {};
         /* Whether a deny was given with Esc, which Claude Code's card tells the program (src/engines/claude/conversation.js). */
         const esc = message && typeof message === 'object' && message.byEscape === true ? { byEscape: true } : {};
-        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read, ...esc }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        giveAnswer(requestId, 'respondPermission', { requestId, decision, ...words, ...input, ...place, ...read, ...esc });
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
@@ -756,10 +831,9 @@ function connectHost(options = {}) {
           return (await p.ask('sendNow', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
       } : {}),
-      respondQuestion(requestId, answer) {
-        if (!open.has(requestId)) return false;
-        open.delete(requestId);
-        p.ask('respondQuestion', { requestId, answer: plain(answer) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+      respondQuestion(requestId, given) {
+        if (!open.has(requestId) || answers.has(requestId)) return false;
+        giveAnswer(requestId, 'respondQuestion', { requestId, answer: plain(given) });
         return true;
       },
       async reload() {

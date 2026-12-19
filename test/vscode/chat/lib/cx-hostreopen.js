@@ -19,7 +19,7 @@
  * moment in the past; there its last activity is no later than its last reply.
  */
 const path = require('path');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 const { ownTabsClosed, closeChatTabs } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -120,6 +120,7 @@ function inOwnWindow(inWindow) {
       w = await t.open();
       return await inWindow({ ...t, page: w.page, call: w.call, ext: w.ext, check, inHost });
     } finally {
+      await stopHostFirstOnWindows({ askHost, d, base, until });
       if (w) await w.close().catch(() => {});
       await askHost('stop', { d }).catch(() => null);
       await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);

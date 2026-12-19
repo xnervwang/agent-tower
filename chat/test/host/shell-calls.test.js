@@ -108,6 +108,23 @@ test('steward-relay.py: forms that write no such request, or that the script ref
   assert.deepEqual(relayRequest([CX], null), { kind: 'relay', text: null, fields: { to: CX, action: 'send', asked: false } }, 'text from a pipe');
 });
 
+test('steward-relay.py behind timeout or nice with their options, but not through a variable', () => {
+  const r = (cmd) => relayRequests(cmd);
+  const close = [{ kind: 'close', text: '', fields: { to: CX, confirmed: false } }];
+  for (const wrap of ['timeout 60', 'timeout 1.5m', 'timeout -k 5 30s', 'timeout -k5 --signal=KILL 30', 'timeout --signal TERM --preserve-status 10',
+    'nice', 'nice -n 10', 'nice -n10', 'nice -n -5', 'nice --adjustment=5', 'nice -10', 'nice -n 19 timeout 60', 'timeout 60 nice -n 5',
+    'env A=1 nice -n 10']) {
+    assert.deepEqual(r(`${wrap} ${RELAY} --close ${CX}`), close, wrap);
+  }
+  assert.deepEqual(r(`timeout 60 /opt/plugin/hooks/steward-relay.py --close ${CX}`), close, 'the script run without python');
+  for (const wrap of ['timeout', 'timeout -k 5', 'timeout soon', 'nice -n', 'nice -n ten', 'nice -x', 'nohup']) {
+    assert.deepEqual(r(`${wrap} ${RELAY} --close ${CX}`), [], `${wrap}: a wrapper it does not know, or one that would refuse`);
+  }
+  assert.deepEqual(r(`R="$HOME/.claude/plugins/marketplaces/agent-tower/agent-work-plan/hooks/steward-relay.py"\npython3 "$R" --close ${CX}`), [],
+    'the script path in a variable');
+  assert.deepEqual(r(`R=/opt/plugin/hooks/steward-relay.py; timeout 60 python3 $R --close ${CX}`), [], 'the same behind timeout');
+});
+
 /* A conversation that reports tool calls as the engines do. */
 function conversation() {
   const listeners = new Set();

@@ -13,7 +13,8 @@
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
  *   NE2  the list's + command run while the list is hidden, which starts the conversation in a tab
- *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), the command bound
+ *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click; on the empty view's
+ *        own page for a new Claude Code or Codex conversation it keeps that page), the command bound
  *        to Ctrl+Shift+Esc (New Conversation with the Agent Shown) with no chat tab, and Open in Primary Editor; then,
  *        with no chat tab, the editor title bar's Open and the status bar's (clicks), Add to Conversation of a file
  *        and Insert @-Mention, each of which starts a conversation in a tab, also while the empty Agent Tower Chat
@@ -180,6 +181,36 @@ async function run(t) {
     await sleep(400);
     return null;
   };
+  /* The Agent Tower Chat view's +: with Claude Code or Codex on the bar the empty view holds its own page for a new
+     conversation of that agent once it has made one, and the + keeps that page (lib/side-plus.js): the same
+     conversation, no tab, its box given the keyboard. Otherwise it starts the bar's agent in the view. */
+  const viewPlus = async (ctx, agent) => {
+    const name = "the Agent Tower Chat view's +";
+    const own = agent === 'opencode' ? '' : (await until(async () => { const s = await sidebarNow(); return s && s.standby && s.current === s.standby ? s.standby : null; }, 15000, 300)) || '';
+    if (!own) return tryEntry(name, ctx, viaUi('agentTower.chat.sidebarNewSession', plusPart), { agent, where: 'sidebar' });
+    await dismiss();
+    await clearToasts();
+    const beforeTabs = (await tabIds()).length;
+    let how = '', err = '';
+    try { how = (await viaUi('agentTower.chat.sidebarNewSession', plusPart)()) || ''; } catch (e) { err = String((e && e.message) || e).slice(0, 200); }
+    /* Done once the page's box has the keyboard, which the + gives it. */
+    const boxed = await until(async () => {
+      for (const f of page.frames()) {
+        try {
+          if (await f.evaluate((id) => document.body && document.body.dataset.conversation === id && document.documentElement.dataset.place === 'sidebar'
+            && document.hasFocus() && document.activeElement === document.getElementById('input'), own)) return f;
+        } catch (_) { /* detached */ }
+      }
+      return null;
+    }, 20000, 300);
+    const side = await sidebarNow();
+    const seen = boxed ? agentOfName(await boxed.evaluate(() => document.body.dataset.agent || '').catch(() => '')) : '';
+    check(!!boxed && seen === agent && side.current === own && side.standby === own && (await tabIds()).length === beforeTabs,
+      `new entries, ${ctx.bar}: ${name} keeps the empty Agent Tower Chat view's own page for a new ${NAMES[agent]} conversation, its box given the keyboard`,
+      { entry: name, ...ctx, how, err, own, agent: seen, sidebarAfter: side, dialogs: await dismiss() });
+    await sleep(400);
+    return null;
+  };
   /* A click on `selector` in the window, or `fallback` when it is not on the screen. */
   const clickOr = async (selector, fallback) => {
     const el = page.locator(selector).first();
@@ -218,7 +249,7 @@ async function run(t) {
   await tryEntry('New Conversation', first, exec('agentTower.chat.newConversation'), { agent: 'claude', where: 'tab' });
   await showChatView();
   plusPart = (await chatSide()).part;
-  await tryEntry("the Agent Tower Chat view's +", first, viaUi('agentTower.chat.sidebarNewSession', plusPart), { agent: 'claude', where: 'sidebar' });
+  await viewPlus(first, 'claude');
 
   // NE0b. agentTower.chat.engine set to Codex: the bar shows Codex, and every way starts it.
   await call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", "codex", vscode.ConfigurationTarget.Global); return true;');
@@ -231,7 +262,7 @@ async function run(t) {
   await closeAll();
   await tryEntry('New Conversation', set, exec('agentTower.chat.newConversation'), { agent: 'codex', where: 'tab' });
   await showChatView();
-  await tryEntry("the Agent Tower Chat view's +", set, viaUi('agentTower.chat.sidebarNewSession', plusPart), { agent: 'codex', where: 'sidebar' });
+  await viewPlus(set, 'codex');
   await emptyView(set, 'codex');
 
   for (const agent of ['claude', 'codex', 'opencode']) {
@@ -254,7 +285,7 @@ async function run(t) {
     await tryEntry('New Conversation', ctx, exec('agentTower.chat.newConversation'), { agent, where: 'tab' });
     await tryEntry('New Conversation in the Sidebar', ctx, exec('agentTower.chat.newConversationInSidebar'), { agent, where: 'sidebar' });
     await showChatView();
-    await tryEntry("the Agent Tower Chat view's +", ctx, viaUi('agentTower.chat.sidebarNewSession', plusPart), { agent, where: 'sidebar' });
+    await viewPlus(ctx, agent);
     await closeAll();
     await tryEntry('Ctrl+Shift+Esc with no chat tab', ctx, exec('agentTower.chat.newConversationFromPage', { where: 'tab', setsPreferredLocation: true }), { agent, where: 'tab' });
     await closeAll();

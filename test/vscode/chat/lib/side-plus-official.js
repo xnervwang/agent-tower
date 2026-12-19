@@ -1,0 +1,222 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the official extensions do with their own New Session in the side bar on a new conversation that has had no
+ * message, for test/vscode/chat/run.js (step side-plus-official), so that Agent Tower's chat sidebar (lib/side-plus.js)
+ * can be held against them. Each runs in a VS Code of its own with only that extension, its view in the secondary side
+ * bar about 320px wide:
+ *   Claude Code   anthropic.claude-code at CLAUDE (AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another), on the stand-in claude
+ *                 program through its process wrapper (lib/cc-compare.js writeWrapper()); the + in its view's title bar
+ *   Codex         openai.chatgpt at the version the comparisons pin (lib/cx-compare.js official()), its codex given a model
+ *                 provider that needs no sign-in (lib/cx-scope-official.js CONFIG); the New chat button on its page, and
+ *                 Ctrl+N (Cmd+N on macOS), its New Chat key, with the keyboard in its box
+ * Each is used on the new conversation's page with the box empty, then with WORDS typed in it. Before each, the page's
+ * document and its box are marked; for TRACE_MS after, the page is read every TRACE_EVERY_MS: whether its frame is gone,
+ * whether the document and the box are the ones marked, what the box holds, where the keyboard is and the first words of
+ * the page. Each round goes to <out>/side-plus-official/<extension>.json with a picture of the side bar before and after;
+ * the checks fail only when a round could not be taken.
+ */
+const fs = require('fs');
+const path = require('path');
+const cx = require('./cx-compare');
+const cc = require('./cc-compare');
+const { CONFIG } = require('./cx-scope-official');
+
+const CLAUDE = 'anthropic.claude-code@2.1.352';
+const claudeOfficial = () => (process.env.AGENT_TOWER_CHAT_CLAUDE_OFFICIAL || '').trim() || CLAUDE;
+const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+const TRUST = path.join(__dirname, '..', '..', '..', '..', 'src', 'engines', 'claude', 'trust.js');
+const SIDE = '#workbench\\.parts\\.auxiliarybar';
+/* A message box: Claude Code's is contenteditable with a value other than "true". */
+const BOX = '[contenteditable]:not([contenteditable="false"]), textarea';
+const WORDS = 'side plus words';
+const TRACE_MS = 8000;
+const TRACE_EVERY_MS = 250;
+const NEW_KEY = process.platform === 'darwin' ? 'Meta+n' : 'Control+n';
+
+/* In a page: marks its document and its lowest message box with `mark`. */
+function markPage(mark) {
+  const boxes = [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+  boxes.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+  window.__sidePlus = mark;
+  if (boxes[0]) boxes[0].dataset.sidePlus = String(mark);
+  return !!boxes[0];
+}
+
+/* In a page: what it shows of `mark` (markPage()), its box and the keyboard. */
+function readPage(mark) {
+  const boxes = [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+  boxes.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+  const box = boxes[0] || null;
+  const a = document.activeElement;
+  return {
+    document: window.__sidePlus === mark, sameBox: !!box && box.dataset.sidePlus === String(mark),
+    box: box ? (box.tagName === 'TEXTAREA' ? box.value : box.innerText).replace(/\u200b/g, '').trim() : null,
+    keyboard: !document.hasFocus() ? 'not this page' : box && (a === box || box.contains(a)) ? 'its box' : `its page (${a ? (a.getAttribute('aria-label') || a.id || a.tagName.toLowerCase()) : ''})`,
+    head: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').trim().slice(0, 160),
+  };
+}
+
+/* In a page: its buttons, by name, title and words. */
+function buttonsOf() {
+  return [...document.querySelectorAll('button, [role="button"]')].filter((e) => e.getClientRects().length)
+    .map((b) => ({ label: (b.getAttribute('aria-label') || '').trim(), title: (b.getAttribute('title') || '').trim(), text: (b.innerText || '').trim().slice(0, 40) }))
+    .slice(0, 120);
+}
+
+/* The shown page of extension `extId` in the secondary side bar that has a message box, or null. */
+async function sideFrame(page, extId) {
+  const r = await page.locator(SIDE).first().boundingBox().catch(() => null);
+  if (!r) return null;
+  const re = new RegExp(`[?&]extensionId=${extId.replace(/\./g, '\\.')}(&|$)`, 'i');
+  for (const f of page.frames()) {
+    try {
+      const outer = f.parentFrame();
+      if (!outer || !re.test(outer.url())) continue;
+      if (!(await f.evaluate((sel) => !!document.querySelector(sel), BOX))) continue;
+      let top = f;
+      while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+      const el = top.parentFrame() ? await top.frameElement() : null;
+      const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+      if (b && b.width > 50 && b.x + b.width / 2 >= r.x && b.x + b.width / 2 <= r.x + r.width && b.y + b.height / 2 >= r.y && b.y + b.height / 2 <= r.y + r.height) return f;
+    } catch (_) { /* a frame going away */ }
+  }
+  return null;
+}
+
+/* t: corpusT of run.js */
+async function run(t) {
+  const { check, shot, until, sleep, out, instance, note, env, folder } = t;
+  const dir = path.join(out, 'side-plus-official');
+  fs.mkdirSync(dir, { recursive: true });
+
+  /* One round on extension `extId`'s page in VS Code `v`: `typed` words in the box first or none, then `press()`;
+     resolves to what was seen, or null when there was no page to use. */
+  const round = async (v, name, extId, n, typed, press, extra = async () => ({})) => {
+    const f = await until(() => sideFrame(v.page, extId), 60000, 300);
+    if (!f) {
+      /* What the VS Code showed instead: its picture and every frame's address and first words. */
+      await v.page.screenshot({ path: path.join(dir, `${name}-${n}-no-page.png`) }).catch(() => {});
+      const frames = [];
+      for (const x of v.page.frames()) frames.push({ url: x.url().slice(0, 300), text: await x.evaluate(() => (document.body ? document.body.innerText : '').slice(0, 400)).catch((e) => `not read: ${e.message}`) });
+      fs.writeFileSync(path.join(dir, `${name}-${n}-no-page.json`), JSON.stringify(frames, null, 1));
+      return null;
+    }
+    await cx.dismissDialogs(v.page).catch(() => {});
+    await cx.settled(f).catch(() => {});
+    const mark = n;
+    await f.evaluate(markPage, mark).catch(() => false);
+    await f.locator(`[data-side-plus="${mark}"]`).first().click({ timeout: 8000 }).catch(() => {});
+    if (typed) await v.page.keyboard.type(typed).catch(() => {});
+    await sleep(400);
+    const before = { ...(await f.evaluate(readPage, mark).catch((e) => ({ error: e.message }))), ...(await extra()) };
+    const buttons = await f.evaluate(buttonsOf).catch(() => []);
+    await v.page.locator(SIDE).first().screenshot({ path: path.join(dir, `${name}-${n}-before.png`) }).catch(() => {});
+    const how = await press(f);
+    const trace = [];
+    const t0 = Date.now();
+    let last = '';
+    while (Date.now() - t0 < TRACE_MS) {
+      const gone = f.isDetached();
+      const seen = gone ? null : await f.evaluate(readPage, mark).catch((e) => ({ error: String(e.message).slice(0, 80) }));
+      const now = await sideFrame(v.page, extId);
+      const fresh = now && now !== f ? await now.evaluate(readPage, mark).catch(() => null) : null;
+      const s = { gone, seen, other: !!fresh, fresh, ...(await extra()) };
+      const key = JSON.stringify(s);
+      if (key !== last) { trace.push({ ms: Date.now() - t0, ...s }); last = key; }
+      await sleep(TRACE_EVERY_MS);
+    }
+    await v.page.locator(SIDE).first().screenshot({ path: path.join(dir, `${name}-${n}-after.png`) }).catch(() => {});
+    const after = trace[trace.length - 1] || null;
+    note(`side-plus-official ${name} round ${n} (${typed ? `"${typed}" typed` : 'box empty'}, ${how}): before ${JSON.stringify(before)}; after ${JSON.stringify(after)}`);
+    return { round: n, typed, how, before, buttons, trace, after };
+  };
+
+  // Claude Code.
+  let v = null;
+  const claude = { extension: claudeOfficial(), rounds: [] };
+  try {
+    const cdir = path.join(dir, 'claude');
+    const gates = path.join(cdir, 'gates');
+    fs.mkdirSync(gates, { recursive: true });
+    const calls = path.join(cdir, 'wrapper-calls.txt');
+    const made = cc.writeWrapper({ dir: cdir, calls, env: { T7_BG_GATES: gates, CLAUDE_STAND_IN_LOG: path.join(cdir, 'stand-in.jsonl'), CLAUDE_STAND_IN_PROFILE: 'claude-midturn' } });
+    if (made.error) note(`side-plus-official: ${made.error}`);
+    let trusted = null;
+    try { trusted = require(TRUST).trustFolder(folder, { env }).trusted; } catch (e) { trusted = String(e.message); }
+    claude.trusted = trusted;
+    v = await instance('side-plus-official-claude', { install: [claudeOfficial()], tower: false, settings: {
+      'claudeCode.claudeProcessWrapper': made.wrapper, 'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,
+      'claudeCode.initialPermissionMode': 'default', 'claudeCode.preferredLocation': 'sidebar' } });
+    claude.version = await v.call('const x = vscode.extensions.getExtension("anthropic.claude-code"); return x ? x.packageJSON.version : "";').catch(() => '');
+    await v.call('await vscode.commands.executeCommand("claude-vscode.sidebar.open"); return true;').catch(() => {});
+    await cc.internals.sideWidth(v, 320).catch(() => {});
+    const sessions = () => { try { return fs.readFileSync(calls, 'utf8').split('\n').filter((l) => / --input-format /.test(` ${l} `)).length; } catch (_) { return 0; } };
+    /* The + in the view's title bar, else the command it runs. */
+    const plus = async () => {
+      const b = v.page.locator(`${SIDE} .title-actions .action-label[aria-label^="New Session"]`).first();
+      await v.page.locator(SIDE).first().hover().catch(() => {});
+      if (await b.count().catch(() => 0)) { try { await b.click({ timeout: 8000 }); return 'the + in the title bar'; } catch (_) { /* below */ } }
+      await v.call('await vscode.commands.executeCommand("claude-vscode.sideBar.newSession"); return true;').catch(() => {});
+      return 'claude-vscode.sideBar.newSession';
+    };
+    const extra = async () => ({ sessionsStarted: sessions() });
+    for (const [n, typed] of [[1, ''], [2, WORDS]]) {
+      const r = await round(v, 'claude', 'anthropic.claude-code', n, typed, plus, extra);
+      check(!!r, `side-plus-official: Claude Code's side bar shows a new conversation's page for round ${n}`, r ? undefined : 'no page with a message box in 60 s');
+      if (r) claude.rounds.push(r);
+    }
+    await shot('side-plus-official-01-claude', { on: v.page, part: SIDE, features: ['side-plus-official'],
+      expect: "Claude Code's own view in the secondary side bar, in a VS Code where only Claude Code is installed, after its + was clicked on a new conversation with words typed in the box." });
+  } catch (e) {
+    check(false, "side-plus-official: every round on Claude Code's side bar finished without an error", (e && e.stack) || String(e));
+  } finally {
+    fs.writeFileSync(path.join(dir, 'claude.json'), JSON.stringify(claude, null, 1));
+    if (v) await v.close().catch(() => {});
+  }
+
+  // Codex.
+  v = null;
+  const codex = { extension: cx.official(), rounds: [] };
+  try {
+    const home = path.join(dir, 'codex-home');
+    fs.mkdirSync(home, { recursive: true });
+    fs.writeFileSync(path.join(home, 'config.toml'), CONFIG);
+    v = await instance('side-plus-official-codex', { install: [cx.official()], tower: false, extra: { CODEX_HOME: home } });
+    codex.version = await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '');
+    await v.call('await vscode.commands.executeCommand("chatgpt.openSidebar"); return true;').catch(() => {});
+    await cc.internals.sideWidth(v, 320).catch(() => {});
+    /* The New chat button on its page, else the command its key runs. */
+    const newChat = async (f) => {
+      const found = await f.evaluate(() => {
+        const all = [...document.querySelectorAll('button, [role="button"]')].filter((e) => e.getClientRects().length);
+        const name = (b) => (b.getAttribute('aria-label') || b.getAttribute('title') || b.innerText || '').trim();
+        const b = all.find((x) => /^new chat$/i.test(name(x))) || all.find((x) => /^(new (chat|thread|task)|start new chat)/i.test(name(x)));
+        for (const e of document.querySelectorAll('[data-side-plus-new]')) e.removeAttribute('data-side-plus-new');
+        if (b) b.setAttribute('data-side-plus-new', '');
+        return b ? name(b) : '';
+      }).catch(() => '');
+      if (found) { try { await f.locator('[data-side-plus-new]').first().click({ timeout: 8000 }); return `the page's "${found}" button`; } catch (_) { /* below */ } }
+      await v.call('await vscode.commands.executeCommand("chatgpt.newChat"); return true;').catch(() => {});
+      return 'chatgpt.newChat (no New chat button on the page)';
+    };
+    const key = async () => { await v.page.keyboard.press(NEW_KEY).catch(() => {}); return NEW_KEY; };
+    for (const [n, typed, press] of [[1, '', newChat], [2, WORDS, newChat], [3, WORDS, key]]) {
+      const r = await round(v, 'codex', 'openai.chatgpt', n, typed, press);
+      check(!!r, `side-plus-official: Codex's side bar shows a new chat's page for round ${n}`, r ? undefined : 'no page with a message box in 60 s');
+      if (r) codex.rounds.push(r);
+    }
+    await shot('side-plus-official-02-codex', { on: v.page, part: SIDE, features: ['side-plus-official'],
+      expect: "Codex's own view in the secondary side bar, in a VS Code where only Codex is installed, after New chat was used on a new chat with words typed in the box." });
+  } catch (e) {
+    check(false, "side-plus-official: every round on Codex's side bar finished without an error", (e && e.stack) || String(e));
+  } finally {
+    fs.writeFileSync(path.join(dir, 'codex.json'), JSON.stringify(codex, null, 1));
+    if (v) await v.close().catch(() => {});
+  }
+}
+
+module.exports = { run, CLAUDE };

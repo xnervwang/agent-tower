@@ -18,6 +18,9 @@ chat/test/**
 chat/codex-skill-fills/**
 # What Codex's app-server can send, as the Codex engine knows it: only the checks against a new Codex release read it.
 src/engines/codex/protocol-known.js
+# What Claude Code's stream-json protocol has, as the Claude engine knows it: only the checks against a new Claude Code
+# release read it.
+src/engines/claude/protocol-known.js
 # vsce leaves the lock file out by itself; written here so that build/pack.sh's check reads the same.
 package-lock.json
 # The page libraries: only the files the chat pages load, the same ones build/pack.sh packs.
@@ -31,3 +34,5 @@ node_modules/**
 !node_modules/@highlightjs/cdn-assets/highlight.min.js
 !node_modules/@mermaid-js/tiny/package.json
 !node_modules/@mermaid-js/tiny/dist/mermaid.tiny.js
+!node_modules/polygon-clipping/package.json
+!node_modules/polygon-clipping/dist/polygon-clipping.umd.min.js

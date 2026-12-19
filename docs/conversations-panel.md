@@ -60,7 +60,7 @@ You can also click a row with a yellow question mark in **Work plan** to open it
 
 Above the box, you'll see the conversation's title, `Row N: <row title> · asked <age> ago`, and the question. Expand `Row details` to read the row's note or description when it has one.
 
-The empty box reads `Your answer. Ctrl+Enter sends it to the conversation.` Below it are **Go to the conversation** and **Send**. On macOS, press Cmd+Enter to send your answer.
+The empty box reads `Your answer. Ctrl+Enter sends it to the conversation.` Below it are **Go to the conversation** and **Send**. On macOS, press Cmd+Enter to send your answer. Press Alt+Enter (Option+Enter on macOS) to start a new line.
 
 **Send** is disabled while the box is empty or contains only spaces, while your answer is on its way, and once the row stops asking the question.
 

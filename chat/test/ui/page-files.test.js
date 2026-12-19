@@ -78,7 +78,7 @@ test('run from the repository, the page loads each file of the list once, in its
   assert.deepEqual(names.filter((rel, i) => pageFiles.OWN.has([...pageFiles.STYLES, ...pageFiles.SCRIPTS][i][0]) && !fs.existsSync(path.join(EXT, ...rel.split('/')))), [],
     'and each of the page\'s own files is there');
   const attrs = pageFiles.SCRIPTS.filter((e) => e[2]).map((e) => e[2]);
-  assert.deepEqual(attrs, ['library'], 'one attribute, which only one file reads');
+  assert.deepEqual(attrs, ['library', 'sketch'], 'two attributes, each read by one file: mermaid\'s address and the Sketch editor\'s files');
   assert.equal(pageFiles.bundled(CHAT), false, 'the repository has no bundle of them');
 });
 
@@ -99,19 +99,22 @@ test('the bundle holds the scripts and the style sheets in the order the page lo
   assert.doesNotThrow(() => new vm.Script(made.script), 'it compiles as one script');
 });
 
-test('in the package the page loads only the bundle\'s two files, and its webview loads only from their folder and the folders of the icons, mermaid and the pictures the page shows', () => {
+test('in the package the page loads only the bundle\'s two files, and its webview loads only from their folder and the folders of the icons, mermaid, the pictures the page shows and the Sketch editor\'s library', () => {
   const pkg = packaged();
   for (const engine of ['opencode', 'claude', 'codex']) {
     const page = pageOf(pkg.chat, pkg.ext, engine);
     assert.deepEqual(page.files, ['chat/bundle/page.css', 'chat/bundle/page.js'], `${engine}: one style sheet and one script`);
-    assert.match(page.html, /<script src="[^"]*\/chat\/bundle\/page\.js" data-library="https:\/\/fake\.webview[^"]*\/node_modules\/@mermaid-js\/tiny\/dist\/mermaid\.tiny\.js"><\/script>/,
+    assert.match(page.html, /<script src="[^"]*\/chat\/bundle\/page\.js" data-library="https:\/\/fake\.webview[^"]*\/node_modules\/@mermaid-js\/tiny\/dist\/mermaid\.tiny\.js" data-sketch="[^"]+"><\/script>/,
       'the script\'s tag names where mermaid-view.js loads mermaid from, as that file\'s own tag does');
+    assert.match(page.html, /data-sketch="https:\/\/fake\.webview[^" ]*\/chat\/bundle\/sketch\.css https:\/\/fake\.webview[^" ]*\/chat\/bundle\/sketch\.js"/,
+      'and where sketch.js loads the Sketch editor from: the bundle\'s two files of it, the library left out where it is not installed');
     assert.doesNotMatch(page.html, /\/chat\/media\/|\/src\/page\/|markdown-it|highlight\.min|codicon\.css/, 'and no file of its own');
     assert.equal(page.inline.length, 1, 'the one inline script, which watches for files that do not arrive');
     assert.match(page.html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:\/\/fake\.webview data:; style-src https:\/\/fake\.webview 'unsafe-inline'; font-src https:\/\/fake\.webview; script-src https:\/\/fake\.webview 'nonce-[^']+';">/,
       'the policy as before');
     assert.deepEqual(page.roots, [path.posix.join(slash(pkg.chat), 'bundle'), path.posix.join(slash(pkg.ext), 'node_modules/@vscode/codicons/dist'),
-      path.posix.join(slash(pkg.ext), 'node_modules/@mermaid-js/tiny/dist'), path.posix.join(slash(pkg.chat), 'images')], `${engine}: the folders`);
+      path.posix.join(slash(pkg.ext), 'node_modules/@mermaid-js/tiny/dist'), path.posix.join(slash(pkg.chat), 'images'),
+      path.posix.join(slash(pkg.ext), 'node_modules/polygon-clipping/dist')], `${engine}: the folders`);
   }
   assert.equal(pageFiles.bundled(pkg.chat), true);
 });

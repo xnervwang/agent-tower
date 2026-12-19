@@ -182,6 +182,26 @@ test('changing the permission mode new Claude Code conversations start in draws 
   delete control.state.config['agentTower.chat.claude.initialPermissionMode'];
 });
 
+test("newStandbyOne names the empty view's conversation, for the view's +, only while it is the one of the agent and choices of now and has had no message", async () => {
+  let release = null;
+  const hold = new Promise((r) => { release = r; });
+  const { s, view, opened, build, choice } = make({ hold });
+  assert.strictEqual(s.newStandbyOne(), '', 'no view yet');
+  build();
+  assert.strictEqual(s.newStandbyOne(), '', 'none while it is being made');
+  release();
+  await until(() => opened.length);
+  assert.deepStrictEqual([s.newStandbyOne(), s.newStandbyOne('claude'), s.newStandbyOne('codex')], ['ses_n1', 'ses_n1', ''],
+    'the one shown, for the agent New Conversation starts only');
+  choice.key = 'claude opus';
+  assert.strictEqual(s.newStandbyOne(), '', 'none while New Conversation would make one with other choices');
+  choice.key = 'claude';
+  view.fromPage({ type: 'send', text: 'hello' });
+  assert.deepStrictEqual([s.current(), s.newStandbyOne()], ['ses_n1', ''], 'none once it has had a message');
+  await s.open('ses_other');
+  assert.strictEqual(s.newStandbyOne(), '', 'nor while another conversation is shown');
+});
+
 test('no conversation comes: the home page; and a sidebar without `standby` draws the home page at once', async () => {
   /* start() finds another agent once it has looked for the programs. */
   const { s, view, build, choice } = make();

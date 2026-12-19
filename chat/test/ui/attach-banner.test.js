@@ -83,7 +83,7 @@ test('a drop, a paste, Attach file and sending all go through the banner, not th
   assert.match(picked, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/);
   assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*addPicked\(m\);/);
   assert.match(PAGE, /documents\.length = 0;[\s\S]{0,200}?renderAttachments\(\);\n\s*\/\*[^*]*\*\/\n\s*showLeftOut\(''\);/, 'sending takes it away');
-  const image = /function addImageFile\(file, more\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  const image = /function addImageFile\(file, more, opts = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.doesNotMatch(image, /showNote\(/, 'no image note over the box');
   const doc = /function addDocument\(file, kind, refused\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.doesNotMatch(doc, /showNote\(/, 'no document note over the box');

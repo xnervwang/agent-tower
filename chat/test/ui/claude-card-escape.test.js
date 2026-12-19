@@ -53,7 +53,7 @@ const HANDLER = slice('  /* Esc closes the open box or list, and otherwise decli
 const BODY = HANDLER.slice(HANDLER.indexOf(HEAD) + HEAD.length);
 const NAMES = ['openPermission', 'dockedAsk', 'C', 'infoBox', 'bgEl', 'subMenu', 'ctxBox', 'menu', 'outlineOpen', 'outlineEl', 'head', 'composerSet',
   'CESC', 'NEW_LOOK', 'document', 'P', 'foldedAsks', 'escapeFromDeny', 'mapDetail', 'showDetail', 'closeInfo', 'closeSubMenu', 'closeCtxBox',
-  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk'];
+  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'AGENT', 'input', 'canFocus', 'selectedInLog'];
 
 function page(o = {}) {
   const calls = [];
@@ -80,6 +80,7 @@ function page(o = {}) {
     mapDetail: '', showDetail: rec('showDetail'), closeInfo: rec('closeInfo'), closeSubMenu: rec('closeSubMenu'), closeCtxBox: rec('closeCtxBox'),
     closeMenu: rec('closeMenu'), closeOutline: rec('closeOutline'), stopTurn: rec('stopTurn'),
     answer: (en, d, op) => calls.push(`answer ${d}${op && op.withoutWords ? ' without words' : ''}`), answerAsk: rec('answerAsk'),
+    AGENT: 'Claude Code', input, canFocus: () => true, selectedInLog: () => false,
   };
   const onKey = new Function(...NAMES, `return (e) => {${BODY}};`)(...NAMES.map((n) => env[n]));
   const ev = { key: 'Escape', ctrlKey: !!o.ctrl, metaKey: !!o.meta, altKey: !!o.alt, repeat: !!o.repeat, isComposing: false, defaultPrevented: false, prevented: false,

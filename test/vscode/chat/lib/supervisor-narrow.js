@@ -143,13 +143,18 @@ function sweep({ html, from, to, step }) {
       const by = li.querySelector('.by');
       const em = parseFloat(getComputedStyle(li).fontSize) || 13;
       /* A ticked row's state is cut only once its title is down to 4em. Cut by a fraction of a pixel, it already shows
-         the ellipsis, which the element's whole-pixel widths do not reveal, so the step measures its words as drawn. */
+         the ellipsis, which the element's whole-pixel widths do not reveal, so the step measures its words as drawn: a
+         copy of the state laid out at its own width beside it, in the page's font at the page's zoom. A canvas's
+         measure is not that: in a window zoomed out on macOS its system font measures 0.1px wider there than the page
+         draws it. */
       const doing = li.querySelector('.doing');
       if (doing && width > 420 && doing.textContent) {
-        const cs = getComputedStyle(doing);
-        const pen = document.createElement('canvas').getContext('2d');
-        pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-        const words = pen.measureText(doing.textContent).width, box = doing.getBoundingClientRect().width, room = name.getBoundingClientRect().width;
+        const copy = doing.cloneNode(true);
+        copy.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none;flex:none';
+        li.appendChild(copy);
+        const words = copy.getBoundingClientRect().width;
+        copy.remove();
+        const box = doing.getBoundingClientRect().width, room = name.getBoundingClientRect().width;
         if (box + 0.05 < words && room > 4 * parseFloat(getComputedStyle(name).fontSize) + 1) {
           bad.push({ width, title, what: `its state is cut (${box.toFixed(2)}px of ${words.toFixed(2)}) while its title still has ${Math.round(room)}px` });
         }

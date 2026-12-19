@@ -858,6 +858,10 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* Undo and Redo from VS Code's Edit menu and the Command Palette, while a chat tab is in front, go to the page that
+     has the focus, which VS Code would give the tab's own history instead (src/host/menu-undo.js). */
+  const menuUndo = require('./src/host/menu-undo').create({ vscode, viewType: ap.VIEW_TYPE, log });
+  subs.push(menuUndo);
   /* Once the work plan lists other hooks waiting for trust, the open Codex pages read Review hooks again, but for those
      with a message waiting for the first pass (src/host/codex-hooks.js followPlan). */
   subs.push(require('./src/host/codex-hooks').followPlan(codexPlan, () => chats,
@@ -1021,7 +1025,7 @@ function start(context, log, gate, channel, core) {
   const resendUnsent = (id, items) => {
     log(`sending ${items.length} message(s) kept for ${id}`);
     for (const m of items) {
-      try { deliverHere(id, m.text, m.extra, m.op ? { op: m.op } : undefined); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
+      try { deliverHere(id, m.text, m.extra, m.op ? { op: m.op, kept: true } : undefined); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
   };
   /* A message sent from the history page of a conversation the Agent Tower background process had, which that process
@@ -1375,6 +1379,8 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
+    /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
+    panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -2407,7 +2413,7 @@ function start(context, log, gate, channel, core) {
      the window starts on its own or for the session list; only such a conversation can be made temporary here
      (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -2421,6 +2427,21 @@ function start(context, log, gate, channel, core) {
     if (armed) {
       temp = true;
       if (!engineAgents.temporaryPlaces({ engine }).includes(where === 'sidebar' ? 'sidebar' : 'tab')) where = 'tab';
+    }
+    /* `keepsOwn`, the sidebar's +: while the sidebar shows its own page for a new conversation of this agent, made with
+       the choices of now and with no message yet (the sidebar's newStandbyOne()), that page is the new conversation.
+       It is not made again: the view comes forward with it and its box takes the keyboard, the words in it kept, as
+       Codex's New chat leaves its own new chat as it is; on a Claude Code page the box is emptied, as the Claude Code
+       panel's + starts its new session on the same page with an empty box. Not with the hourglass on, whose
+       conversation is a temporary one. */
+    if (keepsOwn && where === 'sidebar' && !temp) {
+      const own = sidebar.newStandbyOne(engine);
+      const chat = own ? [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === own && sidebar.isSidebar(c.panel)) : null;
+      if (chat) {
+        chat.panel.reveal(chat.panel.viewColumn, false);
+        if (engine === 'claude') chat.clearBox(); else chat.focusInput();
+        return own;
+      }
     }
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
@@ -3243,8 +3264,10 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true }).then((id) => !!id)),
-    /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's. */
-    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => vscode.commands.executeCommand(`${brand.prefix}.newConversationInSidebar`)),
+    /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's: New Conversation in
+       the Sidebar, which on the sidebar's own page for a new conversation keeps that page (newConversationId
+       `keepsOwn`). */
+    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true, user: true }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true, user: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
@@ -4399,8 +4422,10 @@ function start(context, log, gate, channel, core) {
 /* Without the conversation host, running OpenCode and Codex turns are stopped: their program goes with the window, so a
    turn would end half done or wait for an answer nobody can give. VS Code waits for the promise, so OpenCode's process
    is gone with the window. A Claude Code turn is not stopped: closing the conversation ends the claude program's input,
-   and the program finishes the turn it is in before it exits (src/engines/claude/conversation.js stop()), as it does
-   when Claude Code's own panel goes with a window. */
+   and the program finishes the turn it is in before it exits (src/engines/claude/conversation.js dispose()). One in
+   which a permission prompt or an MCP server's form waits is ended, as Claude Code's own panel ends its programs as the
+   window goes, and so is a program whose background subagent waits for a permission prompt, and, within two seconds,
+   one that runs no turn but has work going, such as a subagent in the background. */
 function deactivate() {
   if (!running) return undefined;
   const { manager, backend, registration } = running;

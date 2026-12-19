@@ -240,8 +240,10 @@ def watched(lead, table, open_now=True, sid=""):
             "conversation, unrelated to the work here, or better done by another one), do not start background work for it "
             "here: %s"
             % (steward_table.name_of(table, lead), FIRST_LINE_KEY if steward_table.is_other(lead) else FIRST_LINE, DECISIONS,
-               "Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where "
-               "it sees them." if open_now else
+               "Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done "
+               "what a message of its asked, send it one message between conversations through Agent Tower (the "
+               "agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands "
+               "the work back. Send it no other progress." if open_now else
                "It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the "
                "user for now.", where))
 

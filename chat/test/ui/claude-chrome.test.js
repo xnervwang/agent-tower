@@ -85,7 +85,7 @@ test('"+" offers Browse the web after Mention file, only where the conversation 
 
 test('the page makes its part on a Claude Code page and wires "+", the messages and Browse the web', () => {
   assert.match(PAGE, /const CR = AGENT === 'Claude Code' && window\.ClaudeChrome \? window\.ClaudeChrome\.create\(\{ api, el, icon, dock, form, input \}\) : null;/);
-  assert.match(PAGE, /const items = C\.addMenu\(\{ \.\.\.takes\(\), browser: !!CR && CR\.offered\(\) \}\);/);
+  assert.match(PAGE, /const items = C\.addMenu\(\{ \.\.\.takes\(\), browser: !!CR && CR\.offered\(\), sketch: [^\n]*\}\);/);
   assert.match(PAGE, /if \(menu\.kind === 'add' && it\.id === 'browser' && CR\) \{ closeMenu\(\); CR\.insertMention\(\); return; \}/);
   assert.match(PAGE, /if \(CR && CR\.handles\(m\.type\)\) \{ CR\.onMessage\(m\); return; \}\n\s*if \(CL && CL\.handles\(m\.type\)\)/);
 });

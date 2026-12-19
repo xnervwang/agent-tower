@@ -151,10 +151,11 @@ async function run(t) {
     const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
     const plus = await until(async () => ((await page.locator(`${SIDE} .action-label[aria-label^="New Session"]`).count()) > 0) || null, 10000);
     check(!!plus, 'the + in the chat sidebar\'s title bar reads New Session, as the Claude Code panel\'s', await page.evaluate((s) => [...document.querySelectorAll(`${s} .action-label`)].map((x) => x.getAttribute('aria-label')), SIDE));
-    /* The + starts the side bar's conversation. */
+    /* The + shows a Claude Code conversation in the side bar: a new one, or the empty side bar's own page for one, which
+       it keeps (lib/side-plus.js). */
     if (plus) await viaUi('agentTower.chat.sidebarNewSession', () => page.locator(`${SIDE} .action-label[aria-label^="New Session"]`).first().click({ timeout: 5000 }));
     else await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
-    const side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
+    const side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && (s.current !== before || s.standby === before) ? s.current : null; }, 30000);
     let sf = null;
     if (side) {
       sf = await until(async () => {
@@ -164,7 +165,7 @@ async function run(t) {
         return null;
       }, 30000);
     }
-    if (check(!!sf, 'the + (New Session) shows a new conversation in the side bar', side)) {
+    if (check(!!sf, 'the + (New Session) shows a new conversation\'s page in the side bar', side)) {
       await sf.click('#input');
       const key = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
       const inBox = await until(() => sf.evaluate(() => document.activeElement === document.getElementById('input') || null), 5000);

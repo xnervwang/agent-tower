@@ -89,7 +89,19 @@ function progressOf(p) {
   if (p.step) { out.step = p.step; if (p.tool) out.tool = p.tool; }
   if (p.summary) out.summary = p.summary;
   if (count(p.toolUses)) out.toolUses = p.toolUses;
+  if (count(p.durationMs)) out.durationMs = p.durationMs;
   return Object.keys(out).length ? out : null;
+}
+
+/* Takes in the duration_ms of usage `u` of one of the program's messages for subagent `s` (a task_progress, or the
+   task_notification of its end) as its progress's `durationMs`, besides the fields the head of this file names: how
+   long the program says the subagent has run, which Claude Code's panel writes as the time a subagent took. The panel
+   keeps the latest usage given, so a message without one leaves it as it was, and progressOf() gives none while the
+   latest says 0. */
+function timed(s, u) {
+  if (!u || typeof u !== 'object' || typeof u.duration_ms !== 'number' || !Number.isFinite(u.duration_ms)) return;
+  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });
+  p.durationMs = Math.max(0, Math.round(u.duration_ms));
 }
 
 /* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt, backgrounded, progress }, as
@@ -111,7 +123,7 @@ function fieldsOf(s) {
 /* Takes in task_progress message `msg` for subagent `s`. `s.described` is the task's own description, from
    task_started, which the program sends before any progress, else from its Agent call. */
 function progressed(s, msg) {
-  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0 });
+  const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });
   const description = said(msg.description);
   const summary = said(msg.summary);
   const tool = said(msg.last_tool_name);
@@ -120,6 +132,7 @@ function progressed(s, msg) {
   else if (step) { p.step = step; p.tool = tool; }
   const uses = count(msg.usage && msg.usage.tool_uses);
   if (uses) p.toolUses = uses;
+  timed(s, msg.usage);
 }
 
 /* Puts on each `subagent` event of `events` that carries no step of its own the fields `of(id)` gives for the call
@@ -201,6 +214,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
             counted(x, msg.usage && msg.usage.total_tokens);
             const uses = count(msg.usage && msg.usage.tool_uses);
             if (uses && x.progress) x.progress.toolUses = uses;
+            timed(x, msg.usage);
           });
         }
         return [];

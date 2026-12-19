@@ -113,8 +113,9 @@
 
   /*
    * The "+" menu's rows, as Codex's composer has them: the Add group (Files and folders, where the conversation takes
-   * files, else Images; Goal; Plan mode), the Plugins group, and Files, whose row starts a search for files. `adds` says
-   * which of the Add group's the page offers: { files, goal, plan, planOn }.
+   * files, else Images; Goal; Plan mode; Sketch), the Plugins group, and Files, whose row starts a search for files.
+   * `adds` says which of the Add group's the page offers: { files, goal, plan, planOn, sketch }, `sketch` being Sketch's
+   * row (media/sketch.js plusRow) where the page offers it now and false elsewhere, as on the sidebar's home page.
    */
   function plusItems({ images = false, plugins = [], adds = null } = {}) {
     const a = adds && typeof adds === 'object' ? adds : {};
@@ -123,6 +124,7 @@
     else if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
     if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' });
     if (a.plan) out.push({ kind: 'action', id: 'plan', group: 'Add', name: 'Plan mode', description: a.planOn ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'lightbulb' });
+    if (a.sketch && typeof a.sketch === 'object') out.push(a.sketch);
     /* A plugin's row has the plugin's own icon where it has one (a data: URL from the host), else Codex's mark. */
     for (const p of Array.isArray(plugins) ? plugins : []) {
       if (p && p.mention && p.name) {
@@ -177,14 +179,16 @@
 
   /*
    * The "@" menu's rows: the "+" menu's, as Codex's composer opens the same menu for @. With words typed after the @,
-   * the Add rows whose name holds them and the plugins that answer them, best first; then the conversation's agents
+   * the Add rows whose name or other words (`keywords`: draw, drawing for Sketch) hold them and the plugins that answer
+   * them, best first; then the conversation's agents
    * (also without words), the skills that answer the words, and the files found, under Files; without words no skills
    * and no files, the Files group only saying to type (filesHint). `more` is { agents, skills }.
    */
   function atItems(plus, query, files, more = {}) {
     const q = String(query || '').toLowerCase();
     const rows = (Array.isArray(plus) ? plus : []).filter((it) => it && it.group !== 'Files');
-    const head = [...rows.filter((it) => it.group !== 'Plugins' && (!q || String(it.name || '').toLowerCase().includes(q))), ...rankPlugins(rows.filter((it) => it.group === 'Plugins'), q)];
+    const holds = (it) => !q || [it.name, ...(Array.isArray(it.keywords) ? it.keywords : [])].some((w) => String(w || '').toLowerCase().includes(q));
+    const head = [...rows.filter((it) => it.group !== 'Plugins' && holds(it)), ...rankPlugins(rows.filter((it) => it.group === 'Plugins'), q)];
     const m = more && typeof more === 'object' ? more : {};
     const agents = agentItems(m.agents, q);
     if (!q) return [...head, ...agents];
@@ -925,6 +929,7 @@
         else if (it.id === 'files' && typeof deps.pickFiles === 'function') deps.pickFiles();
         else if (it.id === 'goal' && typeof deps.setGoal === 'function') deps.setGoal();
         else if (it.id === 'plan' && typeof deps.togglePlan === 'function') deps.togglePlan();
+        else if (it.id === 'sketch' && typeof deps.openSketch === 'function') deps.openSketch();
         return bare;
       }
       /* An agent goes in as @<its name>, as Codex's composer tags it. */

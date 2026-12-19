@@ -215,11 +215,11 @@ const LEFT_UNSPOKEN = 'it had no message and no window shows it any more';
    ends with messages held behind it (heldIds()) keeps it as long, for the turn its program begins with them: let go
    first, those messages would not be sent. */
 const LET_GO_SETTLE_MS = 5000;
-/* How long a conversation whose engine cannot leave its programs to the next host (no suspend(), as Codex's) holds a
-   hand-over, once no turn of it runs while messages wait in it for a turn of their own (heldIds(): Codex's queue), for
-   that turn to start: its program starts that turn by itself a moment after the previous turn ends, and a hand-over in
-   between would stop it with the program. Once that time is up the hand-over goes ahead, and the messages the turn
-   would have taken go into carried.json (carried.js). */
+/* How long a conversation whose engine cannot leave its programs to the next host (one without suspend()) holds a
+   hand-over, once no turn of it runs while messages wait in it for a turn of their own (heldIds(): its program's
+   queue), for that turn to start: its program starts that turn by itself a moment after the previous turn ends, and a
+   hand-over in between would stop it with the program. Once that time is up the hand-over goes ahead, and the messages
+   the turn would have taken go into carried.json (carried.js). */
 const TURN_DUE_MS = 10000;
 const QUEUE_READ_MS = 5000;
 
@@ -1565,7 +1565,10 @@ function createHost(deps) {
   function onMessage(c, msg) {
     if (!c.authed) { onHello(c, msg); return; }
     const { id, method, params } = msg;
-    if (closing) { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); return; }
+    /* A host that has decided to hand over closes on the next turn of its event loop (handoff.js leave()): a message
+       that comes before then is refused as it would be then, so that its window sends it to the next host rather than
+       to a turn the closing cuts off. */
+    if (closing || (method === 'send' && handoff.left)) { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); return; }
     if (typeof method !== 'string' || !Object.prototype.hasOwnProperty.call(handlers, method)) {
       if (id !== undefined) send(c, { id, error: { message: `no such request: ${String(method).slice(0, 60)}`, code: 'unsupported' } });
       return;

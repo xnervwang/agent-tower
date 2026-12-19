@@ -42,6 +42,9 @@
  *                             conversation to auto mode and writes it as permissions.defaultMode of the user settings,
  *                             as Claude Code's panel keeps it; 'accept' and 'decline' are kept in the engine's storage
  *                             folder, so the offer is not made again; 'later' drops it for this conversation
+ *   requestAdminLimitIncrease()   asks the organization's admin for more usage, as the usage banner's offer does in
+ *                             Claude Code's panel (program-notes.js adminAskRequest()); throws when the program is not
+ *                             running
  *   respondDialog(requestId, choice, content)   answers a `dialog` event with one of its choices' ids, an MCP form's
  *                             accept with the form's `content` ({ field: string | number | boolean | string[] }); a
  *                             card that is `closable` (Session paused, an MCP form) is closed with no choice ('');
@@ -110,6 +113,7 @@ const cfg = require('./config-dialogs');
 const { createFeedback, SUBMIT_MS: FEEDBACK_MS } = require('./feedback');
 const { createChrome } = require('./chrome');
 const mcp = require('./mcp-servers');
+const notes = require('./program-notes');
 /* The servers the engine gives the program itself, which no list the user sees shows, so none of them is turned off
    from one: the editor's tools (ide-tools.js), as Claude Code's panel lists none of its own. */
 const OWN_SERVERS = Object.freeze([require('./ide-tools').SERVER]);
@@ -120,11 +124,13 @@ const REMOVE_MS = 60000;
 const MCP_SAID_MAX = 2000;
 const AUTO_FILE = 'claude-auto-mode.json';
 const ANSWER_READ_MS = 30000;
+/* The admin_limit_request notifications sent so far, for their request ids. */
+let adminAsks = 0;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver']);
-const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
+const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog', 'requestAdminLimitIncrease',
   'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
   'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
   'mcpServers', 'mcpAuthenticate', 'mcpClearAuth', 'mcpSubmitCallback', 'mcpRemove',
@@ -300,7 +306,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
   const modelsOf = (c) => { const info = typeof c.programInfo === 'function' ? c.programInfo() : null; return info && Array.isArray(info.models) ? info.models : []; };
   /* Waits for the user's answer to dialog event `ev` of `c`: resolves with what `answer(choice, content)` makes of the
      choice, or with `cancelled` when it is closed or the program withdraws it. While it is open the conversation waits
-     for the user to choose. */
+     for the user to choose; for an MCP server's form, one the program takes as cancelled and goes on past once its input
+     closes (conversation.js stopAsked()), unlike Claude Code's own dialogs, for which it ends the turn. */
   const openDialog = (c, ev, signal, answer, cancelled) => {
     const s = stateOf(c);
     const emit = emitOf(c);
@@ -314,7 +321,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       };
       s.dialogs.set(ev.requestId, { choices: ev.choices.map((x) => x.id), closable: ev.closable === true || ev.kind === 'mcpForm', kind: ev.kind, done });
       signal.addEventListener('abort', () => done(''));
-      if (typeof c.waitsOn === 'function') c.waitsOn(key, 'choice');
+      if (typeof c.waitsOn === 'function') c.waitsOn(key, 'choice', { goesOn: ev.kind === 'mcpForm' });
       emit(ev);
     });
   };
@@ -497,6 +504,14 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
            to do, which then answers accept. */
         if (!d || (choice === '' || choice === null || choice === undefined ? !d.closable : !d.choices.includes(choice) || choice === 'open')) return false;
         d.done(choice || '', content);
+        return true;
+      };
+      /* The usage banner's offer to ask the organization's admin for more usage, sent as Claude Code's panel sends it
+         (program-notes.js adminAskRequest()), not waited on: the program's next rate_limit_event says how it stands. */
+      c.requestAdminLimitIncrease = () => {
+        if (!s.proto || s.proto.closed || !s.proto.send(notes.adminAskRequest(`req_admin_${Date.now().toString(36)}_${++adminAsks}`))) {
+          throw Object.assign(new Error('Claude Code is not running.'), { code: 'closed' });
+        }
         return true;
       };
       /* Turns MCP server `name` of the program on or off (mcp_toggle), or connects it again (mcp_reconnect), as Claude

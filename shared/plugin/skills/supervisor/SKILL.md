@@ -84,7 +84,9 @@ To pass something on to a conversation you lead:
 {{step5}}
 {{step6}}
 {{step7}}
-8. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
+8. Record it in your own work plan as a row waiting on that conversation. Close the row when the conversation hands the
+   work back: once it has done what you asked, it sends you one message through Agent Tower saying what it did and what
+   came of it.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
 message only to conversations that still have work. A conversation has work if:
@@ -272,6 +274,10 @@ line in the list.
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
 
+A "finished its turn." line is followed by one of two lines: "Its plan says:" when the conversation wrote its plan's
+status during that turn, and otherwise "Its reply began:", the first lines of what it wrote in that turn. For a Codex or
+OpenCode conversation, "Its reply began:" shows the reply that agent wrote beside the plan.
+
 {{notices-peek}}
 
 {{queued}}
@@ -291,9 +297,11 @@ with no alarm set by the conversation.
 
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
 turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
-after its turn ended, such as a `claude -p` worker or a background command. If one of the conversation's plan rows is
-in progress or waits on that work, send the conversation a message asking it to review the result and continue its
-task. Otherwise, nothing needs doing.
+after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
+conversation has gone 5 minutes without starting a turn of its own, which it usually does to look at how its work
+ended. When some of that work ended without finishing, the line goes on with "Of that work, its" and names each such
+job and how it ended. If one of the conversation's plan rows is in progress or waits on that work, send the conversation
+a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
 
 ### Two conversations messaging each other too often
 
@@ -325,18 +333,6 @@ hours ago" or "you were told 4 hours ago".
 Respond to each later notice the same way and ask again if the row calls for a message. The notices wake you, so do not
 set your own alarm or check on a schedule. You receive no more notices about the row after the 4-hour notice, which ends
 with "This is the last notice about this row."
-
-### A turn the user typed directly
-
-{{typed-notice}}
-
-Update the rows of your own plan that the user's message affects. Do not pass on a question the user answered there, and
-close any row of your plan that waits for its answer. Follow any new direction the user gave there. Do not send the
-user's words to that conversation again.
-
-A "finished its turn." line can carry the same two lines: "Its plan says:" when the conversation wrote its plan's status
-during the turn, and otherwise "Its reply began:". For a Codex or OpenCode conversation, "Its reply began:"
-shows the reply that agent wrote beside the plan.
 
 ### Questions the user has already answered
 

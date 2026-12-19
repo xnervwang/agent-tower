@@ -31,7 +31,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -163,6 +163,8 @@ async function run(t, engine) {
   /* An edited file whose save hangs (HANG): 'forever', a number of ms, or 'release'. */
   const hangSave = (how) => w.call(HANG, how).catch(() => null);
   const resent = () => chatLogLines(user).filter((l) => RESENT.test(l)).length;
+  /* The window's log lines that say a message on its way was kept by an earlier tab or window (remote.js send()). */
+  const labelled = () => chatLogLines(user).filter((l) => l.includes('(kept by an earlier tab or window)')).length;
   let id = '';
   let start = '';
   try {
@@ -207,12 +209,15 @@ async function run(t, engine) {
     // SK5.
     check(await hangSave('forever') === true, `${label}: an edited file's save hangs`);
     const at5 = Date.now();
+    const label5 = labelled();
     await say(id, MESSAGE[engine](W.saved));
     const s5 = await answeredOnce(id, W.saved, 45000);
     check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered exactly once`, { ms: Date.now() - at5, page: s5.page });
+    check(labelled() === label5, `${label}: the window's log does not say a message the page sent was kept by an earlier tab or window`, { lines: labelled() - label5 });
 
     // SK6. Sent with the save hanging, its tab closed at once and opened again.
     const kept6 = resent();
+    const label6 = labelled();
     await hangSave('forever');
     await say(id, MESSAGE[engine](W.closed));
     await sleep(1000);
@@ -222,6 +227,7 @@ async function run(t, engine) {
     await page(id);
     const s6 = await answeredOnce(id, W.closed, 40000);
     const again6 = resent() - kept6;
+    check(labelled() > label6, `${label}: the window's log says the message it sends again was kept by an earlier tab`, { lines: labelled() - label6 });
     check(s6.ok && again6 >= 1, `${label}: a message whose tab closed before the host had it is kept by the window, and answered once`,
       { page: s6.page, sentAgain: again6, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
 
@@ -246,6 +252,7 @@ async function run(t, engine) {
     try { fs.writeFileSync(path.join(t.out, `${label}-chat.log`), `${chatLogLines(user).join('\n')}\n`); } catch (_) { /* none */ }
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, `${label}-host.log`)); } catch (_) { /* none */ }
     if (id || start) await closeTabs([start, id]);
+    await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);

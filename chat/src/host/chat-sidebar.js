@@ -492,6 +492,9 @@ window.addEventListener('message', (ev) => { const m = ev.data; if (m && m.type 
 let chordSecond = false;
 const chords = EK.chordWatch();
 document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
+/* On a Mac Ctrl+F and Ctrl+P in the box move its caret and go no further, as on a conversation's page; Codex's home page
+   leaves them to VS Code, as Codex's own does. */
+document.addEventListener('keydown', (e) => { if (document.body.dataset.agent !== 'Codex' && EK.macFieldKey(e, MAC, document.activeElement)) e.stopPropagation(); });
 box.addEventListener('keydown', (e) => {
   const codex = document.body.dataset.agent === 'Codex';
   if (C.selectAllKey(e, MAC)) { e.preventDefault(); e.stopPropagation(); box.select(); return; }
@@ -1064,6 +1067,20 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     },
     /* The conversation made for the empty view while the view shows it before its first message, or ''. */
     standbyOne: () => (holder && standing ? shown : ''),
+    /* That conversation while it was made with the choices New Conversation makes one with now (standby.key()) and,
+       with `engine` given, New Conversation starts that agent (standby.engine()); else ''. The view's + takes it for
+       the new conversation it asks for (chat/index.js newConversationId `keepsOwn`). */
+    newStandbyOne(engine = '') {
+      if (!view || !holder || !standing || making || !kept || kept.id !== shown) return '';
+      const key = standbyKey();
+      if (!key || kept.key !== key) return '';
+      if (engine) {
+        let now = '';
+        try { now = typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { now = ''; }
+        if (now !== engine) return '';
+      }
+      return shown;
+    },
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view
        follows it. */
     newEngineChanged() { restand(); tellHome(); },
