@@ -9,7 +9,8 @@
  *   a question      Codex's question, which Codex answers itself if nobody does, says so with no countdown when Codex
  *                   gives no time; Enter in the empty message box answers it with its first answer; asked while the
  *                   keyboard is in no field, it takes the focus on its card, Down and Up there pick Production and
- *                   Staging again, and Enter answers with the one picked
+ *                   Staging again, as they do with the keyboard on the log after a click on its empty room, and Enter
+ *                   answers with the one picked
  *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
  *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
@@ -35,6 +36,7 @@ const path = require('path');
 const cx = require('./cx-timeline-rows');
 const { ownTabsClosed } = require('./own-tabs');
 const FA = require('./cx-cx101menu');
+const { clickLog } = require('./focus-back');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const EXTRA = [path.join(REPO, 'test', 'fake-codex', 'cl-cards.js'), require.resolve('./cx-timeline-rows'),
@@ -62,7 +64,7 @@ function readAsk() {
   const self = card ? card.querySelector('.q-self') : null;
   return { card: card ? { text: (card.innerText || '').replace(/\s+/g, ' ').trim(), self: self && !self.hidden ? self.textContent.trim() : '',
     options: radios.map((r) => ({ label: labelOf(r), checked: r.checked })) } : null,
-  focus: { box: a === document.getElementById('input'), body: a === document.body, inCard: !!card && card.contains(a), onCard: !!card && a === card, tag: a ? a.tagName : '',
+  focus: { box: a === document.getElementById('input'), body: a === document.body, log: a === document.getElementById('log'), inCard: !!card && card.contains(a), onCard: !!card && a === card, tag: a ? a.tagName : '',
     type: a && a.type ? a.type : '', label: a && a.tagName === 'INPUT' ? labelOf(a) : '' },
   replies: ((document.getElementById('log').innerText || '').match(/You picked [A-Za-z ,]+\./g) || []) };
 }
@@ -277,6 +279,20 @@ async function run(t) {
       await page.keyboard.press('ArrowUp');
       const upped = await until(async () => { const r = await ask(); return pickedOf(r) === 'Staging' ? r : null; }, 5000) || await ask();
       check(pickedOf(upped) === 'Staging' && upped.focus.onCard && upped.replies.length === 1, 'and Up picks Staging again', upped);
+      /* From out of the card the arrows are the card's too, as Codex's page has them as keys of the whole page while
+         its card waits: a click on the log's empty room gives the log the keyboard, and Down there picks Production on
+         the card, nothing sent and the keyboard left on the log; Up there picks Staging again. */
+      const onLog = await clickLog(t, chat);
+      check(onLog.clicked && onLog.at === 'log', "a click on the log's empty room while the question waits gives the log the keyboard", onLog);
+      await page.keyboard.press('ArrowDown');
+      const fromLog = await until(async () => { const r = await ask(); return pickedOf(r) === 'Production' ? r : null; }, 5000) || await ask();
+      check(pickedOf(fromLog) === 'Production' && fromLog.focus.log && fromLog.replies.length === 1,
+        "Down with the keyboard on the log picks Production on the waiting card, nothing sent and the keyboard left on the log, as Codex's page takes its card's arrows from anywhere but a text field", fromLog);
+      await page.keyboard.press('ArrowUp');
+      const backFromLog = await until(async () => { const r = await ask(); return pickedOf(r) === 'Staging' ? r : null; }, 5000) || await ask();
+      check(pickedOf(backFromLog) === 'Staging' && backFromLog.focus.log && backFromLog.replies.length === 1, 'and Up there picks Staging again', backFromLog);
+      await chat.evaluate(() => { const c = document.querySelector('#dock .question.cc-ask.docked'); if (c) c.focus(); });
+      await until(async () => ((await ask()).focus.onCard ? true : null), 5000);
       await page.keyboard.press('Enter');
       const byCard = await answered(2);
       check(!!byCard && byCard.replies[1] === 'You picked Staging.', 'Enter there answers with its first answer, Staging, as Enter on Codex\'s card does', byCard || await ask());

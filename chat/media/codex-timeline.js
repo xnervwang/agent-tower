@@ -2686,7 +2686,10 @@
        what to do instead, whose words go as the next message. As Codex's page has it on the card of its question, the
        card takes the focus as it comes in (focusImplement, from chat.js), is in the Tab order, and a press on it where
        it has no control leaves the focus on it; 1 picks the first and 2 goes to the box while the focus is in the card,
-       in none of its text fields and not on its question, and Enter on the card itself picks the first. Enter in the empty box dismisses the question and stays
+       in none of its text fields and not on its question, and Enter on the card itself answers with the answer picked
+       (Yes, or the box's words once typed); Down goes to the box and Up in it back to the card, Yes picked. As on
+       Codex's page the arrows and Enter are keys of the whole page while the card shows: from the log, the page or any
+       part that is no text field (Enter on no control) they do what they do on the card. Enter in the empty box dismisses the question and stays
        in plan mode; the × and Esc (anywhere on the card) dismiss it and leave plan mode, as Codex's page sets the next
        turn's mode back to the default. Each answers through the question's own Yes and No; plan mode goes off through
        the page's own plan switch. */
@@ -2746,6 +2749,26 @@
         if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
       };
       close.addEventListener('click', close_);
+      /* Whether Yes is the answer picked, as on Codex's card, whose one answer starts picked: words typed in the box
+         pick them instead, and Up picks Yes again. */
+      let yesPicked = true;
+      yes.addEventListener('click', () => { yesPicked = true; });
+      words.addEventListener('input', () => { yesPicked = false; });
+      /* Enter on the card, or from the page: the words typed in the box once they are the answer picked, else Yes. */
+      const enter = () => { if (!yesPicked && words.value.trim()) send(); else yes.click(); };
+      /* Up and Down, as Codex's card takes them on its question of one answer and a box for one's own: Down goes to the
+         box, Up in the box picks Yes and puts the focus on the card, Up elsewhere picks Yes; Left and Right are not the
+         card's, as on a card of one question. None in a text field or on the question. */
+      const arrow = (e) => {
+        if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        const t = e.target;
+        if (t === words && e.key === 'ArrowUp') { e.preventDefault(); yesPicked = true; wrap.focus({ preventScroll: true }); return; }
+        if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], .cx-impl-q')) return;
+        e.preventDefault();
+        if (e.key === 'ArrowDown') words.focus();
+        else yesPicked = true;
+      };
       words.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
         e.preventDefault();
@@ -2753,11 +2776,20 @@
       });
       wrap.addEventListener('keydown', (e) => {
         if (e.isComposing || box.hidden) return;
-        if (e.key === 'Enter' && e.target === wrap && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); yes.click(); return; }
+        if (e.key === 'Enter' && e.target === wrap && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); enter(); return; }
+        arrow(e);
         if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopPropagation();
         close_();
+      });
+      /* The arrows and Enter from out of the card, as Codex's page has them as keys of the whole page while the card
+         shows: from no text field nor control, with no request waiting and nothing open over the page (deps.pageKey). */
+      document.addEventListener('keydown', (e) => {
+        if (box.hidden || !e.target || wrap.contains(e.target) || !/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(String(e.key))) return;
+        if (typeof deps.pageKey !== 'function' || !deps.pageKey(e, wrap)) return;
+        if (e.key === 'Enter') { e.preventDefault(); enter(); return; }
+        arrow(e);
       });
       /* 1 and 2 while the card shows and has the focus, out of its text fields and its question. */
       document.addEventListener('keydown', (e) => {
