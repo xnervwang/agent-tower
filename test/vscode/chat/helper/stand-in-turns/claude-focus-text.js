@@ -8,10 +8,12 @@
  * Focus view with a reply between two runs of calls (lib/claude-focus-text.js). Before the last command's result it
  * waits for the step's `gate=<name>` gate (t7-bg-kit.js), so that the step can read the page while that command runs.
  *
- * `[turn:claude-focus-text] notice` answers with one short line instead (FOCUS.started), and once that turn has ended
- * reports a background command that finished, as Claude Code does between two turns: a task_notification, then a result
- * with no turns (num_turns 0).
+ * `[turn:claude-focus-text] notice gate=<name>` instead runs one command in the background (FOCUS.watch) and answers
+ * with one short line (FOCUS.started). Once that turn has ended and the step has opened the gate, the command's task
+ * ends, as Claude Code reports a background command that finished between two turns: its task_notification, the
+ * notice's record in the transcript, then a result with no turns (num_turns 0).
  */
+const fs = require('fs');
 const path = require('path');
 const kit = require('./t7-bg-kit');
 
@@ -43,26 +45,36 @@ const FOCUS = Object.freeze({
   last: Object.freeze({ name: 'Bash', input: Object.freeze({ command: 'npm test', description: 'Run the tests' }), output: 'All 12 tests passed.' }),
   done: 'The tests pass as they are.',
   started: 'The build watch runs in the background.',
+  watch: Object.freeze({ command: 'npm run build -- --watch', description: 'Watch the build', run_in_background: true }),
   notice: Object.freeze({ taskId: 'bstandin1', summary: 'Background command "Watch the build" completed (exit code 0)' }),
 });
 
 const noticeText = () => ['<task-notification>', `<task-id>${FOCUS.notice.taskId}</task-id>`, '<status>completed</status>',
   `<summary>${FOCUS.notice.summary}</summary>`, '</task-notification>'].join('\n');
 
-function notice(ctx) {
+function notice(ctx, gateName) {
+  const toolId = ctx.id('toolu');
+  const taskId = FOCUS.notice.taskId;
+  const description = FOCUS.watch.description;
+  const file = kit.fileOf(`${taskId}.output`);
+  fs.writeFileSync(file, '');
+  ctx.answer([{ type: 'tool_use', id: toolId, name: 'Bash', input: FOCUS.watch }], 'tool_use');
+  kit.started(ctx, { taskId, toolId, description });
+  kit.backgroundResult(ctx, toolId, taskId, file);
   ctx.answer([{ type: 'text', text: FOCUS.started }], 'end_turn');
-  ctx.end(FOCUS.started);
-  setTimeout(() => {
-    kit.sys(ctx, 'task_notification', { task_id: FOCUS.notice.taskId, status: 'completed', summary: FOCUS.notice.summary });
+  ctx.end(FOCUS.started, { num_turns: 2 });
+  (gateName ? kit.gate(gateName) : Promise.resolve('')).then((words) => {
+    if (words === null) return;
+    kit.ended(ctx, { taskId, toolId, description, file });
     ctx.keep({ type: 'user', message: { role: 'user', content: noticeText() }, origin: { kind: 'task-notification' } });
     ctx.out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0,
       usage: ctx.usage, num_turns: 0, result: '', ...ctx.base() });
-  }, 400);
+  });
 }
 
 async function play(ctx, words) {
-  if (/^\s*notice\b/.test(String(words || ''))) { notice(ctx); return; }
   const gateName = (/\bgate=([a-z0-9-]+)/.exec(String(words || '')) || [])[1] || '';
+  if (/^\s*notice\b/.test(String(words || ''))) { notice(ctx, gateName); return; }
   const call = (blocks, name, input) => {
     const id = ctx.id('toolu');
     ctx.answer([...blocks, { type: 'tool_use', id, name, input }], 'tool_use');

@@ -11,7 +11,8 @@
  * shows, from the top: your message, a line for the first four calls, the whole reply, a line for the one command
  * after it, and the last line; no line is over your message, and a click on the second line shows that command alone.
  * It is read while the last command runs (the turn waits at a gate, t7-bg-kit.js), once the turn has ended, and after
- * the window reloads. The same holds when a background command's notice comes between the turns, before your message.
+ * the window reloads. The same holds when a command run in the background ends between the turns, before your message;
+ * its own line says a command was started while it runs and that one ran once it ended.
  * With Focus view off the log shows every call and no line. The settings go back as they were.
  */
 const fs = require('fs');
@@ -162,12 +163,17 @@ async function steps(t, reloaded) {
     await toggle();
     await when((r) => r.focus && laidOut(r, ASK, true).ok, 15000);
 
-    // FT3. A background command's notice between the turns.
-    await c.send('[turn:claude-focus-text] notice');
+    // FT3. A command run in the background that ends between the turns.
+    const NOTICE = 'notice gate=ft3-watch';
+    const watchLine = (r) => { const x = turnRows(r, NOTICE); const l = x ? x.rows.find((y) => y.k === 'line') : null; return l ? l.text : ''; };
+    await c.send(`[turn:claude-focus-text] ${NOTICE}`);
     const noticed = await until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && s.log.includes(FOCUS.started) ? s : null; }, 30000, 300);
     check(!!noticed, 'the short turn before the notice ends', await c.state().catch(() => null));
-    const told = await until(async () => { const r = await c.f.evaluate(() => [...document.querySelectorAll('#log .notice')].some((n) => /Watch the build/.test(n.textContent))).catch(() => false); return r || null; }, 15000, 200);
-    check(!!told, 'the background command\'s notice comes in the log after that turn, before the next message', await read());
+    const going = await when((r) => /^Started a command/.test(watchLine(r)), 15000);
+    check(!!going, 'after that turn its command still runs in the background, and its line says a command was started', watchLine(going || await read()));
+    fs.writeFileSync(path.join(gates, 'ft3-watch'), 'go');
+    const told = await when((r) => /^Ran a command/.test(watchLine(r)), 15000);
+    check(!!told, 'once the command ends before the next message, its line says a command ran, as the Claude Code panel shows that end on the command\'s row', watchLine(told || await read()));
     if (await turn('notice', ASK_AGAIN, 'go2')) await opens('notice', ASK_AGAIN);
 
     // FT4. After a reload.
