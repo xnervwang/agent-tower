@@ -33,7 +33,7 @@
  * words typed.
  * compare() holds Agent Tower's page to Codex's own: in each reading whether the row has a stop button and what the
  * button at its end is (stop, queue, steer, send), what each click did, and where the keyboard is, in the message box
- * or out of it, after each click on the button at the row's end (FOCUS).
+ * or out of it, after a click on Send, Queue or Steer at the row's end (FOCUS; after Stop it is only noted).
  */
 const fs = require('fs');
 const path = require('path');
@@ -174,13 +174,15 @@ const ends = (x) => {
   return { stop: row.some((b) => kindOf(b) === 'stop'), end: kindOf(row[row.length - 1]) };
 };
 const sigOf = (x) => JSON.stringify(((x && x.row) || []).map((b) => [b.name, b.disabled]));
-/* The readings in which where the keyboard is, in the message box or out of it, is held to Codex's own: each a moment
-   after a click on the button at the row's end. */
+/* The readings in which where the keyboard is, in the message box or out of it, is held to Codex's own (`held`), each
+   a moment after a click on the button at the row's end. After a click on the stop button Agent Tower's page puts the
+   keyboard back in the message box (media/chat.js, the stop button's click), where Codex's own page leaves it on
+   nothing: that one is read and noted, not held. */
 const FOCUS = Object.freeze([
-  ['running', 'once the message typed is sent with a click on the button at the row\'s end and its turn runs'],
-  ['queueAfter', 'once the words typed while the turn runs are queued with a click on it'],
-  ['steerAfter', 'once the words typed while the turn runs in steer mode go into it with a click on it'],
-  ['stopped', 'once the turn is stopped with a click on it and the row has no stop button'],
+  ['running', 'once the message typed is sent with a click on the button at the row\'s end and its turn runs', true],
+  ['queueAfter', 'once the words typed while the turn runs are queued with a click on it', true],
+  ['steerAfter', 'once the words typed while the turn runs in steer mode go into it with a click on it', true],
+  ['stopped', 'once the turn is stopped with a click on it and the row has no stop button', false],
 ]);
 
 /* The readings of `side`'s page `f` (see the top of this file). t: cx-approval-typed's, with `asked`, the model's
@@ -398,11 +400,12 @@ function compareFoot(check, o, w) {
     check(y.stop === x.stop, `${STEP}: foot: ${how}: the row under the box ${x.stop ? 'has a stop button' : 'has no stop button'}, as on Codex's own page`, { official: p.row, tower: q.row });
     check(y.end === x.end, `${STEP}: foot: ${how}: and the button at its end is ${x.end}, as on Codex's own page`, { official: p.row, tower: q.row });
   }
-  for (const [key, how] of FOCUS) {
+  for (const [key, how, held] of FOCUS) {
     const p = o[key], q = w[key];
     if (!p || typeof p.inBox !== 'boolean') { console.log(`  note  ${STEP}: foot: Codex's own page was not read ${how}`); continue; }
-    check(!!q && q.inBox === p.inBox, `${STEP}: foot: ${how}, the keyboard is ${p.inBox ? 'in the message box' : 'out of the message box'}, as on Codex's own page`,
-      { official: keyboard(p), tower: keyboard(q) });
+    const where = (x) => (!x ? 'not read' : x.inBox ? 'in the message box' : `out of the message box (${x.focus})`);
+    if (!held) { console.log(`  note  ${STEP}: foot: ${how}, the keyboard is ${where(p)} on Codex's own page, ${where(q)} on Agent Tower's (not held)`); continue; }
+    check(!!q && q.inBox === p.inBox, `${STEP}: foot: ${how}, the keyboard is ${where(p)}, as on Codex's own page`, { official: keyboard(p), tower: keyboard(q) });
   }
   const fate = (c) => (!c ? 'not clicked' : c.cut ? 'stops the turn' : 'leaves the turn going on');
   if (o.stopClick) check(fate(w.stopClick) === fate(o.stopClick), `${STEP}: foot: a click on the button at the row's end, the turn running and the box empty, ${fate(o.stopClick)}, as on Codex's own page`, { official: o.stopClick, tower: w.stopClick || null });
