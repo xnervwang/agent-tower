@@ -123,6 +123,11 @@ const CHILD_EVENTS = new Set(['text', 'reasoning', 'toolCall', 'toolResult']);
 const SUBAGENT_TOOLS = new Set(['subagent', 'task']);
 const providerList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x)) : []);
 
+/* The policy that keeps the private servers of savedData() from starting MCP servers (noMcpEnv), and the file in this
+   module's folder that holds it. */
+const NO_MCP = Object.freeze({ experimental: { policies: [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }] } });
+const NO_MCP_FILE = 'opencode-no-mcp.json';
+
 const EXPORT_WAIT_MS = 5000;
 /* Without the limit, tabs restored together would start one export each. */
 const EXPORTS_AT_ONCE = 2;
@@ -781,6 +786,32 @@ function createOpenCode(opts = {}) {
     return server.subcommandEnv({}, e);
   }
   const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+
+  /*
+   * storeEnv() for a private server that reads saved data, which then starts no MCP server: one that lives through its
+   * folder's start connects every server configured there (2.4.1, measured), as `acp` does for a conversation. A policy
+   * denying them goes in the inline configuration, and in NO_MCP_FILE, which OPENCODE_CONFIG names unless it is set
+   * already: a policy of the inline configuration ranks below the project's, whose allow would start a server again, and
+   * that file's does not (measured). experimental.policies' integration.use of "mcp:*" is the form OpenCode 2 takes
+   * before 2.2.3 and after, which reads it as mcp.use.
+   */
+  function noMcpEnv(found) {
+    const env = storeEnv(found);
+    let inline = {};
+    try { const v = JSON.parse(env.OPENCODE_CONFIG_CONTENT || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) inline = v; } catch (_) { inline = {}; }
+    env.OPENCODE_CONFIG_CONTENT = JSON.stringify(server.deepMerge(inline, NO_MCP));
+    if (!env.OPENCODE_CONFIG) {
+      const file = path.join(root, NO_MCP_FILE);
+      const text = `${JSON.stringify(NO_MCP, null, 2)}\n`;
+      try {
+        let was = '';
+        try { was = fs.readFileSync(file, 'utf8'); } catch (_) { was = ''; }
+        if (was !== text) { fs.mkdirSync(root, { recursive: true, mode: 0o700 }); fs.writeFileSync(file, text); }
+        env.OPENCODE_CONFIG = file;
+      } catch (e) { log(`writing ${file} failed: ${e.message}; a project that allows an MCP server may have it start for this reading`); }
+    }
+    return env;
+  }
 
   /* Runs `opencode <args>` (subcommandArgs adds --standalone on 2.x); resolves { stdout, stderr }, or rejects with an
      OpenCodeError of `code` carrying OpenCode's error message. */
@@ -2379,7 +2410,8 @@ function createOpenCode(opts = {}) {
 
     /*
      * What OpenCode 2 keeps on disk for folder `args.cwd`, read or changed in a private server of its own
-     * (private-server.js, saved-data.js), in the environment and inline configuration `acp` starts with (storeEnv):
+     * (private-server.js, saved-data.js), in the environment and inline configuration `acp` starts with (storeEnv) and
+     * with every MCP server denied (noMcpEnv):
      *   'permissions'      { project: { id, directory }, rules: [{ id, action, resource, created }] }, the rules Allow
      *                      always saved for the folder's project
      *   'removePermission' { id }: removes that rule
@@ -2421,7 +2453,8 @@ function createOpenCode(opts = {}) {
         return { file: m ? m[1].trim() : '' };
       }
       const dir = cwd ? realPath(cwd) : '';
-      const open = (fn) => privateServer.withServer({ bin: found.path, env, cwd: dir && fs.existsSync(dir) ? dir : (fs.existsSync(root) ? root : os.homedir()), spawn: opts.spawnServer }, fn)
+      const readEnv = noMcpEnv(found);
+      const open = (fn) => privateServer.withServer({ bin: found.path, env: readEnv, cwd: dir && fs.existsSync(dir) ? dir : (fs.existsSync(root) ? root : os.homedir()), spawn: opts.spawnServer }, fn)
         .catch((e) => { throw e instanceof server.OpenCodeError ? e : new server.OpenCodeError('readFailed', String(e && e.message || e).slice(0, 300)); });
       const here = privateServer.location(dir);
       if (op === 'permissions') {

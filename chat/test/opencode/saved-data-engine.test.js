@@ -22,7 +22,7 @@ const V1 = { major: 1, minor: 19, patch: 6, text: '1.19.6' };
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const FAKE = path.join(__dirname, 'fake-serve.js');
 
-function setup(t, { version = V2, data = {} } = {}) {
+function setup(t, { version = V2, data = {}, env = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-saved-engine-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const folder = path.join(root, 'proj');
@@ -39,7 +39,7 @@ function setup(t, { version = V2, data = {} } = {}) {
   };
   const spawnServer = (bin, args, opts) => childProcess.spawn(process.execPath, [FAKE, ...args], { ...opts, env: { ...opts.env, FAKE_SERVE_DATA: dataFile, FAKE_SERVE_LOG: logFile } });
   const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version }), execFile, spawnServer, idleStopMs: 0,
-    env: { FAKE_GIVEN: 'from-settings' }, config: (line) => ({ plugins: [`/tower/plugin-for-${line}`] }), baseEnv: () => ({ PATH: process.env.PATH, HOME: root }) });
+    env: { FAKE_GIVEN: 'from-settings', ...env }, config: (line) => ({ plugins: [`/tower/plugin-for-${line}`] }), baseEnv: () => ({ PATH: process.env.PATH, HOME: root }) });
   t.after(() => oc.dispose());
   const served = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   return { oc, folder, served, calls, dataFile, root };
@@ -62,9 +62,23 @@ test('permissions: the rules of the folder\'s project from one private server, w
   const config = JSON.parse(start.env.config);
   assert.deepEqual(config.plugins, ['/tower/plugin-for-2'], 'the inline configuration acp gets, its plugins among it');
   assert.ok(Array.isArray(config.permissions) && config.permissions.some((r) => r.action === 'shell' && r.effect === 'ask'), 'with the permission rules acp starts with');
+  const deny = [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }];
+  assert.deepEqual(config.experimental.policies, deny, 'and every MCP server denied, so that the reading starts none');
+  assert.deepEqual(JSON.parse(fs.readFileSync(start.env.file, 'utf8')).experimental.policies, deny, 'in the file OPENCODE_CONFIG names too, which outranks a project\'s allow');
   assert.deepEqual(log.filter((x) => x.path).map((x) => [x.method, x.path, x.query.projectID || '']), [['GET', '/api/location', ''], ['GET', '/api/permission/saved', 'p1']]);
   for (let i = 0; i < 50 && !served().some((x) => x.stdin === 'closed'); i++) await new Promise((r) => setTimeout(r, 50));
   assert.ok(served().some((x) => x.stdin === 'closed'), 'the private server is stopped once the rules are read');
+});
+
+test('an OPENCODE_CONFIG of the settings is kept, and the deny goes in the inline configuration alone', async (t) => {
+  const { oc, folder, served, root } = setup(t, { env: { OPENCODE_CONFIG: '/mine/opencode.json', OPENCODE_CONFIG_CONTENT: JSON.stringify({ mcp: { servers: { x: { type: 'remote', url: 'https://x.example' } } } }) } });
+  await oc.savedData('permissions', { cwd: folder });
+  const start = served().find((x) => x.argv);
+  assert.equal(start.env.file, '/mine/opencode.json');
+  const config = JSON.parse(start.env.config);
+  assert.deepEqual(config.mcp.servers.x, { type: 'remote', url: 'https://x.example' }, 'the inline configuration of the settings is kept');
+  assert.deepEqual(config.experimental.policies, [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }]);
+  assert.equal(fs.existsSync(path.join(root, 'opencode-no-mcp.json')), false);
 });
 
 test('removing a rule deletes it by its id; an id that is not one is refused before anything starts', async (t) => {

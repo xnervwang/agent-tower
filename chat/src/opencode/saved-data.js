@@ -17,9 +17,8 @@
  *                     repository has the project "global", which every such folder shares.
  *   MCP servers       config.get gives the configuration documents of the folder from the lowest priority to the
  *                     highest, each with the file it was read from (none for inline configuration); a server named in
- *                     a later document replaces one of that name before it. Reading it starts no MCP server: OpenCode
- *                     starts them when a conversation opens. Nothing here says whether one is connected: a private
- *                     server's connections are not those of `opencode acp`. `opencode mcp add` writes a server into
+ *                     a later document replaces one of that name before it. Nothing here says whether one is
+ *                     connected: a private server's connections are not those of `opencode acp`. `opencode mcp add` writes a server into
  *                     the folder's configuration file (or the global one) and starts no server either.
  *   skills            skill.list, once the folder's plugins have started (private-server.js started()); each skill's
  *                     description is the `description` of its SKILL.md's front matter, which skill.list leaves out.
@@ -31,6 +30,9 @@
  *                     out. OpenCode 1 (its documentation) reads only the first of the folders' files going up, and
  *                     OPENCODE_DISABLE_CLAUDE_CODE_PROMPT there leaves out ~/.claude/CLAUDE.md alone. These are found by
  *                     reading the folders, not by asking OpenCode, so they are known for OpenCode 1 too.
+ *
+ * The private server is given a policy that denies every MCP server (src/opencode/index.js noMcpEnv): one that lives
+ * through its folder's start connects every server configured there, as `acp` does for a conversation.
  *
  * Every function that reads a folder takes its real path where it has one: OpenCode records the paths it resolves.
  */

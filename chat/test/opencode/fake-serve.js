@@ -18,7 +18,7 @@ const logFile = process.env.FAKE_SERVE_LOG;
 const log = (o) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify(o)}\n`); };
 const data = JSON.parse(fs.readFileSync(process.env.FAKE_SERVE_DATA, 'utf8'));
 const password = process.env.OPENCODE_SERVER_PASSWORD || '';
-log({ argv: process.argv.slice(2), env: { password: !!password, config: process.env.OPENCODE_CONFIG_CONTENT || '', level: process.env.OPENCODE_LOG_LEVEL || '',
+log({ argv: process.argv.slice(2), env: { password: !!password, config: process.env.OPENCODE_CONFIG_CONTENT || '', file: process.env.OPENCODE_CONFIG || '', level: process.env.OPENCODE_LOG_LEVEL || '',
   autoupdate: process.env.OPENCODE_DISABLE_AUTOUPDATE || '', given: process.env.FAKE_GIVEN || '' } });
 const started = new Set();
 const streams = new Map();
