@@ -19,6 +19,13 @@
  *     cannot deliver while the terminal has the conversation open, reaches the terminal's process through its inbox
  *     socket as one line of a user message (src/supervisors/process-stop.js tellAbout, post). The lead is told of the
  *     stop and not that the message did not reach the conversation.
+ *   - Then a message in Release notes' tab, which would start Agent Tower's program while the terminal's claude still has
+ *     the conversation open, waits: its line says so at once, and a couple of seconds later it is Claude Code's notice
+ *     for a session open somewhere else, with the panel's caution and Open here anyway. The button starts Agent Tower's
+ *     program anyway, the message goes and its turn plays, and the notice goes (conversation.js openHereAnyway()). The
+ *     message plays a turn of one word whose answer has an id of its own (stand-in-turns/claude-open-here-word.js): the
+ *     stand-in numbers its replies and calls from one again in each process it runs, so a full turn in the new process
+ *     would take the first turn's ids and the page would join the two.
  *
  * The window, its home and its processes are this step's own; the stand-ins for the other processes are small node
  * programs this step starts and stops.
@@ -240,6 +247,46 @@ async function run(t) {
     await pointerAway(w.page, lf, until);
     await shot('claude-other-process-03-told', { on: w.page, features: ['claude stop old inbox'],
       expect: `Stop lead's tab in front, scrolled to its end: the stand-in's second turn, which Agent Tower's notice "- "Release notes" (${cKey}): Agent Tower stopped its process pid ${own}, ..., from the Stop the old process button." started (the notice itself is above, out of view; the box's count says 2 turns). Nothing says the message "did not reach it". The Supervisor panel below: Release notes' row without "2 processes" and without Stop the old process. No hover box over the session list.` });
+
+    // OP5. Release notes in front, the terminal's claude still has it open: a message waits, then Open here anyway sends it.
+    await w.call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+    const cTab = w.page.locator('.tabs-container .tab', { has: w.page.locator('.label-name', { hasText: 'Release notes' }) }).first();
+    await cTab.click().catch(() => {});
+    const cf = await frameWith(w.page, '#input', 30000, C);
+    if (!check(!!cf, 'claude-other-process: Release notes\' tab comes to the front')) return;
+    const waitLine = () => cf.evaluate(() => {
+      const x = document.querySelector('#queued .send-wait');
+      return x ? { held: x.classList.contains('send-wait-held'), text: x.textContent.replace(/\s+/g, ' ').trim(), button: !!x.querySelector('.send-wait-open') } : null;
+    }).catch(() => null);
+    const { WORD } = require('../helper/stand-in-turns/claude-open-here-word');
+    const replied = () => cf.evaluate((w) => document.getElementById('log').textContent.split(w).length - 1, WORD).catch(() => -1);
+    const before = await replied();
+    const sentAt = Date.now();
+    await cf.fill('#input', '[turn:claude-open-here-word] Draft the summary line.');
+    await cf.press('#input', 'Enter');
+    const plainLine = await until(waitLine, 10000, 50);
+    const firstAfter = Date.now() - sentAt;
+    /* On a loaded machine the first look may come after the wait already: the notice then. */
+    check(!!plainLine && (plainLine.held ? firstAfter >= 2000 : plainLine.text === 'This conversation is open in a terminal. These messages go once you close it there.' && !plainLine.button),
+      'claude-other-process: a message in Release notes waits while the terminal has it open, its line saying so at once', { line: plainLine, ms: firstAfter });
+    const heldLine = await until(async () => { const x = await waitLine(); return x && x.held && x.button ? x : null; }, 15000, 100);
+    const heldAfter = Date.now() - sentAt;
+    const none = programsOf(C).filter(alive);
+    if (!check(!!heldLine && heldAfter >= 2000 && none.length === 0
+      && heldLine.text === 'This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.Open here anyway',
+    'claude-other-process: after waiting as long as Claude Code\'s panel does, the line is its notice, with the panel\'s caution and Open here anyway, and no program has started', { line: heldLine, ms: heldAfter, programs: none })) return;
+    await pointerAway(w.page, cf, until);
+    await shot('claude-other-process-04-open-here', { on: w.page, features: ['claude open here anyway'],
+      expect: 'Release notes\' tab in front. At the end of the conversation, above the message "[turn:claude-open-here-word] Draft the summary line." marked Queued, a block tinted amber with a thin amber border and round corners: "This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway." and under the words an "Open here anyway" button. The words are not cut off and do not run over the border.' });
+    await cf.click('#queued .send-wait-held .send-wait-open');
+    const started = await until(() => { const p = programsOf(C).filter(alive); return p.length ? p : null; }, 30000, 100);
+    const played = await until(async () => ((await replied()) > before && !(await waitLine()) && (await cf.evaluate(() => document.body.dataset.status).catch(() => '')) === 'idle' ? true : null), 60000, 250);
+    check(!!started && !!played && alive(term.pid),
+      'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open, the message goes and its turn plays, and the notice goes',
+      { started, played: !!played, line: await waitLine(), terminal: alive(term.pid) });
+    await pointerAway(w.page, cf, until);
+    await shot('claude-other-process-05-opened', { on: w.page, features: ['claude open here anyway'],
+      expect: 'Release notes\' tab in front. The first turn as before ("Show me the three calls.", its opening line, Bash, Read, Agent with the subagent\'s answer, "All three calls ran."), then the message "[turn:claude-open-here-word] Draft the summary line." as sent, not Queued, and the reply "DRAFTED". No amber notice and no "Open here anyway" button above the message box.' });
   } finally {
     if (w) await w.close().catch(() => {});
     for (const c of kids) if (c.exitCode === null) { try { c.kill('SIGTERM'); } catch (_) { /* gone */ } }

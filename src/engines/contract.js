@@ -822,8 +822,15 @@
  *                    no longer knows the whole transcript, has to stop first (`waitsFor` 'turn' or 'answer' while a
  *                    turn of its own or a prompt for the user keeps it running, '' while it stops; `canSwitch` while
  *                    switchNow() can stop it at once), 'elsewhere' while another process has the conversation open
- *                    (`where` names it, as "Claude Code's panel"), and '' once no message waits. The page draws it as a
- *                    line over the held rows.
+ *                    (`where` names it, as "Claude Code's panel"; `openHere` once a message has waited for it as long
+ *                    as Claude Code's panel waits before its notice, while openHereAnyway() can start the program here
+ *                    anyway), and '' once no message waits. The page draws it as a line over the held rows.
+ *   historyReplaced  (Claude Code) the turns another process added were given, and the conversation's replay no longer
+ *                    has some of the turns given before them: they are on a branch the program does not go on with.
+ *                    `events` is the whole history as it reads now (the events history() gives), which the page draws
+ *                    in place of what it shows, as Claude Code's panel reads the transcript again then. The conversation
+ *                    host starts the conversation's events again from them, as after reload(), and does not hand the
+ *                    event on.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it

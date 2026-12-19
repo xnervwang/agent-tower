@@ -1570,6 +1570,13 @@ ${files.scripts}
       this.takeCommands(ev.commands);
       return;
     }
+    /* A Claude Code conversation's turns shown here are no longer all on the branch its program goes on with: the view
+       is drawn again from the whole history the event gives (src/engines/contract.js historyReplaced), as Claude Code's
+       panel reads the transcript again. In the conversation host that is its reset, which never reaches a page. */
+    if (ev && ev.type === 'historyReplaced') {
+      if (!this.replaying && this.conversation && this.conversation.engine === 'claude' && Array.isArray(ev.events)) this.replaceHistory(ev.events);
+      return;
+    }
     const now = this.now();
     /* The head of a Claude Code conversation's queue before this event (followQueue); none during a replay. */
     const headBefore = !this.replaying && this.state.engine === 'claude' ? this.queueHead() : null;
@@ -3231,6 +3238,13 @@ ${files.scripts}
         Promise.resolve(this.conversation.switchNow()).then((done) => {
           if (!done) this.post({ type: 'note', text: `${this.agentName()} has no process to switch from now; the messages go as soon as they can.` });
         }).catch((err) => this.showError(err));
+        break;
+      /* Open here anyway, on that line while another process has a Claude Code conversation open (head().sendWait's
+         openHere): the agent starts its program here anyway and the messages go, as Claude Code's panel does. */
+      case 'openHereAnyway':
+        if (!(this.conversation && this.conversation.engine === 'claude') || typeof this.conversation.openHereAnyway !== 'function') break;
+        this.logLine(`${this.conversation.id}: the page chose Open here anyway for the messages that wait for another process`);
+        Promise.resolve(this.conversation.openHereAnyway()).catch((err) => this.showError(err));
         break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */

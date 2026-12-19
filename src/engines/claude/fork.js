@@ -10,7 +10,8 @@
  *
  * The copy holds the conversation's active chain from its first record up to and with the record it goes on from (the
  * last user or assistant record before the message it is made before, else the conversation's last one, or what a
- * command the program ran by itself printed after it), each record
+ * command the program ran by itself printed after it; the last one on the branch the program goes on with, which the
+ * conversation's history shows, when two processes each wrote a branch of their own), each record
  * under a new uuid and joined to the new uuid of the record before it on the chain, and saying where it came from
  * (forkedFrom). The other records an assistant message was split into, and the tool results that answer it, come with
  * it; a compaction's preserved messages come with its boundary when they lie before that record. A trailing compaction
@@ -73,6 +74,14 @@ async function readRecords(file) {
     try { const r = JSON.parse(l); if (isObj(r)) out.push(r); } catch (_) { /* a line cut short */ }
   }
   return out;
+}
+
+/* Of the records `d` of transcript records `all`, those of the branch the program goes on with, which the conversation's
+   history replays (history.js activeBranch, by the record the last last-prompt record names). */
+function branchKept(all, d) {
+  let leaf = '';
+  for (const r of all) if (r.type === 'last-prompt' && typeof r.leafUuid === 'string') leaf = r.leafUuid;
+  return require('./history').activeBranch(d.map((r) => ({ r })), { leaf }).map((x) => x.r);
 }
 
 /* The records from the first one to `rec`, each the parent of the next. */
@@ -427,9 +436,12 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   for (const r of all) if (MESSAGE_TYPES.has(r.type) && typeof r.uuid === 'string' && r.uuid) messages.set(r.uuid, r);
   const d = [...messages.values()];
   /* The newest record, as Claude Code's panel finds it, but of records written in the same millisecond the later in the
-     file: the panel takes the first of them, and a reply written in the millisecond of its message would be left out. */
+     file: the panel takes the first of them, and a reply written in the millisecond of its message would be left out.
+     For a copy of the whole conversation, the newest of the branch its history shows: the panel copies up to the last
+     message it shows, and a branch another process wrote at the same time may have newer records. */
+  const among = before || at ? d : branchKept(all, d);
   let latest = null;
-  for (const r of d) { const t = timeOf(r); if (!Number.isNaN(t) && (!latest || t >= timeOf(latest))) latest = r; }
+  for (const r of among.length ? among : d) { const t = timeOf(r); if (!Number.isNaN(t) && (!latest || t >= timeOf(latest))) latest = r; }
   if (!latest) latest = d[d.length - 1];
   if (!latest) throw new Error('The conversation has no messages to copy.');
   let f = chainOf(latest, messages);

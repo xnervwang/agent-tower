@@ -5216,6 +5216,24 @@ body[data-off~="turnFigures"] .tool-clock {
   padding: 0 8px;
   line-height: 20px;
 }
+/* The line over messages that wait while another process has a Claude Code conversation open, once it offers Open
+   here anyway: Claude Code's notice for a session open somewhere else, a warning-tinted block with its words over its
+   button. */
+.send-wait-held {
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 50%, #e5a54b);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vscode-editor-background) 75%, #e5a54b);
+  color: var(--vscode-foreground);
+  font-size: 0.9em;
+  line-height: 1.4;
+  user-select: text;
+}
+.send-wait-held .send-wait-text {
+  margin: 0 0 8px;
+}
 .chip-from {
   flex: none;
   max-width: 40%;

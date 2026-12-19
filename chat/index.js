@@ -706,6 +706,10 @@ function start(context, log, gate, channel, core) {
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
       conv.on(onAuth);
+      /* A Claude Code conversation drawn again from its whole history (src/engines/contract.js historyReplaced), which
+         its pages draw in place of theirs (ChatPanel), is what a tab opened later shows. In the conversation host that
+         is its reset (onDidReset above). */
+      if ((inner.engine || 'opencode') === 'claude') conv.on((ev) => { if (ev && ev.type === 'historyReplaced' && Array.isArray(ev.events)) conv.saved = historyFor(ev.events); });
       /* What the user types in a Codex conversation, the first message of one that waited for it among them, for Up on
          a new Codex conversation's page (src/host/codex-prompt-history.js). */
       if ((inner.engine || 'opencode') === 'codex') conv.on((ev) => { if (typedPrompt(ev)) codexPrompts.record(ev.text); });
