@@ -11111,9 +11111,11 @@
     if (brokeTold.size >= 200) brokeTold.clear();
     brokeTold.add(told);
     const stack = err && typeof err.stack === 'string' ? err.stack.split('\n').slice(1).join('\n') : '';
-    const at = /([\w.-]+\.js):(\d+):(\d+)/.exec(stack);
+    /* The page loads its scripts at addresses with the install's mark as their query (src/page-mark.js), so a frame
+       reads page.js?b%3D<mark>:<line>:<column>: the place is the file's name, line and column, without the query. */
+    const at = /([\w.-]+\.js)(?:\?[^\s:()]*)?:(\d+):(\d+)/.exec(stack);
     try {
-      api.postMessage({ type: 'partBroke', kind: item && typeof item.kind === 'string' ? item.kind : '', what: what.slice(0, 300), at: at ? at[0] : '' });
+      api.postMessage({ type: 'partBroke', kind: item && typeof item.kind === 'string' ? item.kind : '', what: what.slice(0, 300), at: at ? `${at[1]}:${at[2]}:${at[3]}` : '' });
     } catch (_) { /* not told */ }
   }
   function turnBroke(item, err) {
