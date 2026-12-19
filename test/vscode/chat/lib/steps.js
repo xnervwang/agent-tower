@@ -556,6 +556,7 @@ const NEEDS = {
   'cx-elsewhere-window': [],
   'window-route': [],
   'window-route-host': [],
+  'supervisor-tab': [],
   'claude-exit-stderr': [],
   'claude-copy-nbsp': [],
   'claude-bars-flip': [],

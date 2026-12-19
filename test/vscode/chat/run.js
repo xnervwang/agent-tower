@@ -6020,6 +6020,9 @@ async function main() {
     const routeArgs = { page, call, check, shot, until, sleep, openWindow: w.openWindow, reload: w.reload, browser: w.browser, folder: p.folder, root, exe, user: p.user, control: p.control };
     if (!real && step('window-route')) await require('./lib/window-route').run({ ...routeArgs, host: false });
     if (!real && step('window-route-host')) await require('./lib/window-route').run({ ...routeArgs, host: true });
+    /* Where a conversation a supervisor resumes opens, from window A in window B: --tab behind the tab in front there with a
+       notification in A, --show in front with B brought to the front, neither with no tab (lib/supervisor-tab.js). */
+    if (!real && step('supervisor-tab')) await require('./lib/supervisor-tab').run({ ...routeArgs, frameWith, chatHome: p.agentHome });
     /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
        output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
     if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });

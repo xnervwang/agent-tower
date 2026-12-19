@@ -51,6 +51,9 @@ const SLOW_SCAN_MS = 60000;
 const RESCAN_MS = 10000;
 const FEATURES = Object.freeze(['sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
 const DB_POLL_MS = 3000;
+/* Where a session action's `args` from Agent Tower has a supervisor's conversation open: { background }, a tab behind
+   the one in front; { unshown }, no tab; {} as the user opens it. */
+const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : {});
 /* How long a conversation this window had open is listed from what the window last knew of it, while OpenCode's
    records do not have it yet. */
 const KEEP_CLOSED_MS = 15 * 60e3;
@@ -105,7 +108,9 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   hosted()         optional: Promise of the conversations the conversation host runs, [{ id, state, waitingFor }]
  *                    (src/agent-host/host.js `conversations`), or null; a row that neither this window nor another
  *                    one shows takes its state from there, as one whose tab or window closed during a turn
- *   open(id, where)  Promise<boolean>: opens it here, `where` 'tab' or 'sidebar' (src/host/chat-sidebar.js)
+ *   open(id, where, how)  Promise<boolean>: opens it here, `where` 'tab' or 'sidebar' (src/host/chat-sidebar.js); `how`
+ *                    { background } for a tab behind the one in front, { unshown } for no tab, as Agent Tower opens one
+ *                    for a supervisor
  *   firstPlace()     optional: 'sidebar' while a row of the list that names no place, and was not open before, opens in
  *                    the sidebar (agentTower.chat.preferredLocation), else 'tab'
  *   create(where, { temporary })  Promise<string>: starts a conversation here, in a tab or the sidebar, and returns its
@@ -579,7 +584,9 @@ function createSessionSource(deps) {
         const why = await busyReason(id, held).catch(() => '');
         /* The program that has it open is named, so that the session list says it as of a row it lists open there. */
         if (why && !why.startsWith('it is open in this window')) return { sessionId: id, outcome: 'refused', reason: `Not opened: ${why}.`, ...(held.openIn ? { openIn: held.openIn } : {}) };
-        return (await deps.open(id, (args && args.where) || 'tab')) ? { sessionId: id, outcome: 'done' } : { sessionId: id, outcome: 'failed', reason: 'The conversation could not be opened.' };
+        /* Agent Tower's for a supervisor: `background`, its tab opens behind the one in front; `unshown`, no tab. */
+        const how = placeOf(args);
+        return (await deps.open(id, (args && args.where) || 'tab', how)) ? { sessionId: id, outcome: 'done' } : { sessionId: id, outcome: 'failed', reason: 'The conversation could not be opened.' };
       }
       case 'rename': {
         const by = args && args.by != null && args.by !== '' ? args.by : 'user';
@@ -666,7 +673,7 @@ function createSessionSource(deps) {
         const temporary = !!args && args.temporary === true;
         if (temporary && !canTemporary()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
         try {
-          const id = await deps.create((args && args.where) || 'tab', temporary ? { temporary: true } : {});
+          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args)));
           if (temporary && id) deps.temporary.answered(id);
           fire();
           return { results: [{ sessionId: id || '', outcome: 'done' }] };

@@ -85,7 +85,9 @@
  *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser? }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
- *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
+ *   open(id, where, how)    Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'; `how`
+ *                           { background } for a tab behind the one in front, { unshown } for none, as Agent Tower opens
+ *                           one for a supervisor
  *   firstPlace()            optional: 'sidebar' while a row of the list that names no place, and was not open before,
  *                           opens in the sidebar (agentTower.chat.preferredLocation), else 'tab'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
@@ -207,6 +209,9 @@ const GOAL_ACTIONS = Object.freeze({
   clear: { method: 'clearGoal', done: 'cleared', from: ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete'] },
 });
 const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab');
+/* How Agent Tower has a supervisor's conversation open (a session action's or openHere's `args`): { background }, a tab
+   behind the one in front; { unshown }, no tab; undefined as the user opens it. */
+const shownAs = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : undefined);
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -917,8 +922,8 @@ function createEngineSource(agent, deps) {
      window: deps.open() resolves when the conversation has opened in its tab, which takes about a minute for one whose
      program elsewhere still holds it as it lets go, as Codex keeps its lock after the Agent Tower background process
      or another window let go of it. The tab says what becomes of it from then on. */
-  function openThere(id, where) {
-    const opening = Promise.resolve().then(() => deps.open(id, where));
+  function openThere(id, where, how) {
+    const opening = Promise.resolve().then(() => deps.open(id, where, how));
     if (where === 'sidebar') return opening.then((r) => r === true);
     return new Promise((resolve, reject) => {
       let over = false;
@@ -942,7 +947,9 @@ function createEngineSource(agent, deps) {
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
         const where = placeOf(args);
-        if ((await openThere(id, where)) === true) return { sessionId: id, outcome: 'done', reason: '' };
+        /* Agent Tower's for a supervisor: `background`, its tab opens behind the one in front; `unshown`, no tab. */
+        const how = shownAs(args);
+        if ((await (how && how.unshown ? Promise.resolve().then(() => deps.open(id, where, how)) : openThere(id, where, how))) === true) return { sessionId: id, outcome: 'done', reason: '' };
         return { sessionId: id, outcome: 'failed', reason: `${agent.label} could not open that conversation ${where === 'sidebar' ? 'in the sidebar' : 'in a tab'}` };
       }
       if (action === 'rename') {
@@ -1007,7 +1014,8 @@ function createEngineSource(agent, deps) {
       try {
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const id = await deps.create(agent.engine, where, temporary ? { temporary: true } : undefined);
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {});
+        const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
       } catch (e) {
@@ -1134,7 +1142,9 @@ function createEngineSource(agent, deps) {
     openHere(sessionId, _row, how) {
       const asked = !!how && how.asked === true && SESSION_ID.test(String(sessionId || ''));
       if (!trusted() || (!mine(sessionId) && !asked)) return Promise.resolve(false);
-      return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
+      /* For a supervisor: `background`, its tab opens behind the one in front, the focus left where it is; `unshown`, no
+         tab. */
+      return Promise.resolve().then(() => deps.open(sessionId, 'tab', shownAs(how))).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)),
     deliverAnswer: (sessionId, text) => deliver(sessionId, text, { answer: true }).then(({ waiting, ...r }) => r),

@@ -205,7 +205,7 @@ function messageSends(command) {
 /* steward-relay.py's flags (FLAGS there) and the modifiers that take no value. */
 const FLAGS = ['--rename', '--close', '--open', '--resume', '--handoff', '--take', '--drop', '--all', '--new', '--archive',
   '--take-lead', '--hand-over', '--transfer', '--draft', '--suggest-title', '--model'];
-const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp'];
+const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp', '--tab', '--show'];
 const SWITCHES = ['--all', '--new'];
 /* Python's str.strip() and " ".join(s.split()). */
 const pyStrip = (s) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
@@ -329,6 +329,10 @@ function relayRequest(args, stdin) {
     if (!FLAGS.includes(a) && !MODIFIERS.includes(a)) rest.push(a);
   }
   if (list.includes('--windows') || (list.includes('--confirmed') && action !== '--close') || (list.includes('--temp') && action !== '--open')) return null;
+  /* --tab and --show, for an open or a resume with a tab: the call names each only when given. */
+  const tabbing = list.includes('--tab'), showing = list.includes('--show');
+  if ((tabbing || showing) && action !== '--open' && action !== '--resume') return null;
+  const shown = Object.assign(tabbing ? { tab: true } : {}, showing ? { show: true } : {});
   const asking = list.includes('--ask');
   if (asking && action !== '--take-lead') return null;
   const switching = SWITCHES.includes(action);
@@ -364,8 +368,8 @@ function relayRequest(args, stdin) {
   if (action === '--take-lead') return { kind: 'take-lead', text: '', fields: { key: target, ask: asking } };
   if (action === '--hand-over') return { kind: 'hand-over', text: read(), fields: { key: target } };
   if (action === '--close') return { kind: 'close', text: '', fields: { to: target, confirmed: list.includes('--confirmed') } };
-  if (action === '--open') return isAbs(target) ? { kind: 'open', text: read(), fields: { folder: target, temp: list.includes('--temp') } } : null;
-  if (action === '--resume') return { kind: 'resume', text: read(), fields: { to: target } };
+  if (action === '--open') return isAbs(target) ? { kind: 'open', text: read(), fields: Object.assign({ folder: target, temp: list.includes('--temp') }, shown) } : null;
+  if (action === '--resume') return { kind: 'resume', text: read(), fields: Object.assign({ to: target }, shown) };
   if (action === '' || action === '--rename') {
     return { kind: 'relay', text: read(), fields: { to: target, action: action ? 'rename' : 'send', asked: saidAt } };
   }

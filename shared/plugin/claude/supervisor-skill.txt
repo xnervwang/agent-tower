@@ -88,7 +88,8 @@ user has to give approval in the other conversation, follow this copy instead.
 === step7
 7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
    say why in the same line; do not send it another way. A plain send still reaches a conversation whose agent is
-   running in Agent Tower's background process after its tab closes. If the user named a conversation that no VS Code
+   running in Agent Tower's background process after its tab closes, and no tab opens for it: the user sees the
+   message, marked as yours, when they open the conversation. If the user named a conversation that no VS Code
    window shows and its agent is not running in the background process, open it with `--resume` and the message
    (below). When the script cannot confirm whether it sent the message, check with `steward-peek.py --said` and the
    session id. Resend the message only if it is missing. Follow
@@ -220,8 +221,20 @@ with `--open`, unless you manage all conversations; the script says so. The mess
 like any message you pass on. Opening the conversation does not answer anything waiting in it, such as a permission
 prompt.
 
-Agent Tower opens the conversation, sends it the message, and shows it in an editor tab of a VS Code window whose
-first folder is the conversation's folder. The script prints one of these:
+Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
+Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and you
+peek it and get its notices as for any conversation. The user sees it when they open it. `--open` starts a new one the
+same way.
+
+Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
+
+- `--tab`: when the user wants the conversation where they can see it, but not now. Its tab opens in the background,
+  behind the tab in front of its editor group: the user's keyboard focus, the window in front and the tab they look at
+  stay as they are, and Agent Tower tells the user in a notification, in the window they are in, with a Show button.
+- `--show`: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
+  window comes to the front.
+
+The script prints one of these:
 
 - `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
 - `Opened in a VS Code window, but the message was not sent` or `... unclear whether the message was sent`: the
