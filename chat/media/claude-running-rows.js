@@ -101,12 +101,12 @@
 
   /* The words at the right of the call row that started subagent `child`: { words, pill, failed, tip, verb }, `pill`
      for words the panel draws as a pill there, `tip` the hover text for its current activity, `verb` a verb drawn
-     before the words; null for none. `waits` is whether a request of the subagent's waits for an answer, `parked`
+     before the words; null for none. `waits` is true while one of the subagent's requests needs an answer, `parked`
      whether it handed back and waits on work of its own, `said` the word the row itself shows for how the call ended
      (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
      claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
-     words '' the row says nothing there (an end of words ''), as the panel's does; without it, its latest call
+     words '' the row says nothing there, as the panel's does; without it, its latest call
      (activity()), or Working. `held`, the call having no result yet (a subagent in the foreground), leaves the row
      saying nothing while the subagent runs, as the panel's row says nothing at its right until the call has a result. */
   function agentEnd(child, waits, parked, said = '', step = null, held = false) {
@@ -233,7 +233,7 @@
     if (p.words.textContent !== words) p.words.textContent = words;
     if (p.verb.textContent !== verb) p.verb.textContent = verb;
     p.verb.hidden = !verb;
-    /* An end with no words keeps its place, empty, so that the icon stays at the row's right end. */
+    /* Shown even with no words, to hold the icon at the row's right end. */
     p.end.hidden = !end;
     /* Not the class `pill`: chat.css styles .pill as a box of its own, which would turn the row's right end into a
        grey box as wide as a pill can be, with the words at its left. */

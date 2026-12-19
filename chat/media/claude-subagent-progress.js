@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * On a Claude Code page, the words a running subagent's progress gives (the agent map's `progress` of the subagent,
+ * On a Claude Code page, the words of a running subagent's progress (the agent map's `progress` for it,
  * src/engines/claude/subagent-data.js: { step, tool, summary, toolUses }, what the program's task_progress messages
  * said), as the Claude Code panel's new look writes them in three places:
  *
@@ -17,7 +17,7 @@
  *                   the latest of its recent tools (stepWords of `step`), '' before any: what its details say it is at
  *                   when it has no call in flight and no last call to name (the panel's activityText).
  *   listStep(progress, descriptions, TN)
- *                   what its row on the agent map's list says after how it is doing (the panel's stepOf and
+ *                   what its row in the agent map's list shows after its status (the panel's stepOf and
  *                   RowFacts): its summary, else recent(), unless that is the description of a subagent the map lists
  *                   (`descriptions`); its first line, cut at LIST_MOST characters, a tab as ␉. { text, verb, path }:
  *                   a step of a verb and a path ("Reading src/a.js") has `verb` "Reading " and `path` "src/a.js", which
@@ -27,8 +27,8 @@
  *                   agent line): its summary, else recent(), unless that is the subagent's own `description`; its first
  *                   line, trimmed, cut at ROW_MOST characters. { verb, words, tip }: a step of a verb and one more word
  *                   has `verb` that verb and its space and `words` the word without its folders ("Reading " "a.js");
- *                   else `verb` '' and `words` the whole; `tip` the whole. `words` is '' where there is nothing to say,
- *                   and the row then says nothing there, as the panel's does.
+ *                   else `verb` '' and `words` the whole; `tip` the whole. `words` is '' when there is nothing to
+ *                   show, as in the panel.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeSubagentProgress before chat.js.

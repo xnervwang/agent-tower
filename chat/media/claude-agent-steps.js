@@ -6,11 +6,11 @@
 /*
  * On a Claude Code page, the steps of a subagent are drawn under the row of the Agent call that started it while the
  * turn that waits for it runs, as the Claude Code panel's new look draws a subagent's own messages. Each step is a row
- * on the log's line: a message in the reply's look with a grey dot, a call with a dot for its state, headed as the panel
- * heads the call's row (claude-call-head.js: a file's name as a link, then what follows it and its folder in grey, or the
- * call's words) and drawn whole and open, as the panel draws the same call's row in the main conversation: a command's
- * box with the command and its output, a tool's fields and result, a search's words at the right (bodyOf())
- * (claude-agent-steps.css). The steps are not shown:
+ * on the log's line. A message has the reply's look and a grey dot. A call has a dot for its state, the head the panel
+ * gives the call's row (claude-call-head.js: a file's name as a link, then what follows it and its folder in grey, or
+ * the call's words), and the body the panel gives the same call's row in the main conversation, shown open (bodyOf(),
+ * claude-agent-steps.css): a command's box with the command and its output, a tool's fields and result, or a search's
+ * words at the right. The steps are not shown:
  *
  *   - for a subagent that runs in the background, whose messages the panel shows only in the subagent's details on the
  *     agent map;
@@ -26,14 +26,14 @@
  *                              after that), `item` the call's view item with its `child`; `d`: { doc, background,
  *                              render(target, text) the page's markdown, head(step) the head of a call's row as the
  *                              panel heads it ({ name, file, label, after, dir, words }, claude-call-head.js head()), or
- *                              without it name(tool, step) the name a call row shows for tool `tool`, `step` the step,
+ *                              without it name(tool, step) the name a call row shows for tool `tool`,
  *                              before the step's own words, each such row folded with its result under it;
  *                              unknown(step) the subject and fields of a call of a tool Claude Code does not have
  *                              (claude-call-head.js unknownCall), or null }. A step that has not changed since the last
  *                              draw keeps its row; a step's folded row that was open stays open when drawn again. The
  *                              log's line runs from the call's dot to the last step's (lineInto()), measured once the
  *                              box is laid out and again as its size changes.
- *   bodyOf(step, d)            what a call step's whole row has besides its head: { end, box } (see bodyOf()).
+ *   bodyOf(step, d)            what a call step's row has besides its head: { end, box }.
  *   readWords(result, input)   what a Read's row says at its right.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
@@ -77,8 +77,8 @@
   const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
   const lineCount = (s) => s.split('\n').filter((l) => l.trim() !== '').length;
 
-  /* What a Read's row says at its right, as the panel's ReadLineCount: Empty file for a file with nothing in it, the
-     lines read where they are as many as its `limit` asked for; '' otherwise. */
+  /* What a Read's row says at its right, as the panel's ReadLineCount: Empty file where the program notes the file is
+     empty, the range read ("lines 10-14") where the read returned as many lines as its `limit` asked for, else ''. */
   function readWords(result, input) {
     if (EMPTY_FILE.test(result)) return 'Empty file';
     const first = Number((NUMBERED.exec(result) || [])[1]);
@@ -92,11 +92,11 @@
   }
 
   /*
-   * The body of call step `e`'s row, as the Claude Code panel's new look draws the row of the same call in a
-   * subagent's messages, which it draws as it draws the main conversation's rows, open: { end, box }. `end` is what the
-   * row says at its right ('' for nothing); `box`, null for none, what the box under the row holds: `command`
-   * ({ sign, text }) a shell's command after its sign, `fields` ([name, value] pairs) the input of a tool Claude Code
-   * does not have but its subject (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
+   * The body of call step `e`'s row, { end, box }, as the Claude Code panel's new look draws the same call among a
+   * subagent's messages: open, like a row of the main conversation. `end` is what the row says at its right ('' for
+   * nothing); `box`, null for none, what the box under the row holds: `command` ({ sign, text }) a shell's command
+   * after its sign, `fields` ([name, value] pairs) the input of a tool Claude Code does not have but its subject
+   * (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
    *   Bash, PowerShell   the box: the command, and the output once there is one;
    *   Grep, Glob         no box; at the right No matches found / No files found, or how many files or lines came;
    *   Read               no box; at the right what readWords() says;
@@ -155,9 +155,9 @@
     return node;
   }
 
-  /* Writes the head of call row `head` from `h`, the head d.head gives the call (claude-call-head.js head()): its name,
-     then a file's name as a link that opens the file, what follows the name and its folder, or else the call's words,
-     an MCP tool's after a dot (claude-agent-steps.css step-mcp). */
+  /* Fills the row's head element `head` from `h`, what d.head returns for the call (claude-call-head.js head()): the
+     tool's name, then either the file's name as a link that opens it, with the text after the name and the folder, or
+     the call's words (after a dot for an MCP tool: claude-agent-steps.css step-mcp). */
   function headInto(head, h, make) {
     head.append(make('span', h.mcp && h.words ? 'step-name step-mcp' : 'step-name', h.name));
     if (h.file) {
@@ -175,8 +175,8 @@
     if (e.kind === 'tool') {
       const state = `state-${e.state === 'error' ? 'error' : e.state === 'running' ? 'running' : 'done'}`;
       const h = typeof d.head === 'function' ? d.head(e) : null;
-      /* With heads as the panel's (a Claude Code page), the row is drawn whole and open, as the panel's: its head and,
-         at its right or in a box under it, its body (bodyOf()). */
+      /* On a Claude Code page, where d.head gives the panel's heads, the row does not fold: its head, then its body at
+         its right or in a box under it (bodyOf()). */
       if (h) {
         const row = make('div', `agent-step step-call step-whole ${state}`);
         const head = make('div', 'step-head');

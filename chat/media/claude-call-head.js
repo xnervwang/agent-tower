@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * On a Claude Code page, how a call is named by the head of its row, as the Claude Code panel's new look names it: the
- * tool's name and then what it worked on. The agent map's details name a subagent's calls so, and so do the subagent's
+ * On a Claude Code page, the head of a call's row as the Claude Code panel's new look writes it: the tool's name, then
+ * what the call worked on. The agent map's details name a subagent's calls so, and so do the subagent's
  * steps under its Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a
  * command with no description and of a tool Claude Code does not have from here.
  *
@@ -18,12 +18,12 @@
  *                     - any other call has `words`: a command's description, or else the panel's words for a plain
  *                       command (commandWords), or nothing; a search's pattern in quotes, with the folder searched
  *                       when it is not the conversation's; a web fetch's address, a web search's query, a skill's
- *                       name, an MCP call's tool in words (`mcp`: the panel puts a dot between it and the server's name);
- *                       a todo list's update and a subagent's report are named
- *                       alone; a tool Claude Code does not have has its subject (unknownCall), its other fields
- *                       drawn under the row instead; any other tool's call has the step's own words;
+ *                       name, an MCP call's tool in words (`mcp`: the panel puts a dot between it and the server's
+ *                       name); a todo list's update and a subagent's report are named alone; a call of a tool Claude
+ *                       Code does not have shows its subject (unknownCall), with its other fields drawn under the row;
+ *                       any other tool's call has the step's own words;
  *                   or null for a step that is not a call. `d`: { name(tool, step) the name a call row shows for the
- *                   tool, relative(path) the path relative to the conversation's folder (as the row's words have it),
+ *                   tool, relative(path) the path relative to the conversation's folder,
  *                   cwd(path) whether a path is the conversation's folder itself, parts(path) { name, dir },
  *                   mcpHead(name, input), notebookHead(input), readWords(item), known(tool) whether Claude Code
  *                   has the tool, under its name or an older one }.
@@ -43,11 +43,11 @@
  *                   (subjectOf: the first of SUBJECT_KEYS whose value is one short line) after the name, and its
  *                   other fields, which the row's box lists; null for a tool it has and for an MCP tool.
  *   activityOf(entries, { toolUses, dropped })
- *                   what the details of a running subagent say it is at, by its steps: { label: 'Now', step } for a
- *                   call that has no result yet, { label: 'Last', step } for its last call but one that ran a
- *                   command it gave no description of, and none while fewer calls are known (the steps' calls and
- *                   `dropped`, the steps dropped from the list's start) than the program's progress has counted
- *                   (`toolUses`), or null.
+ *                   the call a running subagent's details name as what it is doing, from its steps:
+ *                   { label: 'Now', step } for a call that has no result yet; else { label: 'Last', step } for its
+ *                   last call, unless that call ran a command with no description or fewer calls are known (the
+ *                   steps' calls and `dropped`, the steps dropped from the list's start) than the program's progress
+ *                   has counted (`toolUses`); else null.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeCallHead before chat.js.
@@ -63,7 +63,7 @@
      not under the system's own folders, with no hidden part; and nothing that looks like a secret. */
   const PLAIN = /^(?!-|\/\/)(?!.*(?:^|\/)(?:proc|sys|dev|etc|private)(?:\/|$))(?!.*(?:^|\/)\.(?!\.?(?:\/|$)))[\w./-]{1,64}$/i;
   const SECRET = /[A-Za-z0-9]{20,}|sk-|ghp_|gho_|xox|AKIA|eyJ|memory|secret|credential|token|passw|api.?key|id_rsa|id_dsa|id_ed25519|id_ecdsa|(?:^|[^a-z])id_mldsa|_netrc|private.?key|signing.?key|passphrase|cookie|^\/(?:private\/)?etc(?:\/|$)|~\d|\.(?:pem|key|p12|pfx|jks|ppk|env|keychain)(?:[._-]|$)/i;
-  /* A folder too wide to name as where a recursive search or a cd goes: home, a parent, the root, system folders. */
+  /* A cd or a recursive search into one of these folders gets no words: home, a parent, the root, system folders. */
   const WIDE = /^~|(?:^|\/)\.{1,2}(?:\/|$)|\/\/|^\/$|^\/(?:home|users|root|opt|mnt|media|volumes)(?:\/[^/]*)?\/?$|^\/(?:etc|var|private|tmp|srv|run|usr|boot|library|system)(?:\/|$)|^\/(?:[^/]+\/)*(?:home|users)\/[^/]+\/(?:library|appdata)\.*(?:\/|$)/i;
   const GREP_FLAGS = Object.freeze({ grep: /^-[nilHwscrEF]+$/, rg: /^-[nilHwsc]+$/ });
   const CONTEXT_FLAG = /^-[ABCm]\d*$/;
@@ -72,13 +72,13 @@
   const SED_PRINT = /^\d+(?:,(?:\d+|\$))?p$/;
   const TEST_RUN = /^(?:(?:npm|pnpm|yarn|bun) (?:run )?test|vitest run|jest|pytest|python3? -m pytest|go test|cargo test)(?: |$)/;
   const TEST_ARGS = new Set(['--', '-q', '-v', '-x']);
-  /* What may follow a part after a pipe and leave it in words. */
+  /* What a part may be piped into and still get its words. */
   const PIPED = /^(?:(?:head|tail)(?: -n \d+| -\d+)?|wc -l|sort(?: -[nr]+)?|uniq(?: -c)?)$/;
   /* A part that says nothing of its own. */
   const QUIET = /^(?:echo(?: [\w./:=-]+)*|pwd)$/;
 
   const plain = (a) => a !== undefined && PLAIN.test(a) && !SECRET.test(a);
-  /* The one plain argument of `args` but those `skip` matches, or undefined. */
+  /* The only argument of `args` that `skip` does not match, when it is plain; else undefined. */
   function onlyArg(args, skip) {
     const left = args.filter((a) => !skip.test(a));
     return left.length === 1 && plain(left[0]) ? left[0] : undefined;
@@ -94,7 +94,7 @@
     }
     return left.length === 1 && plain(left[0]) ? left[0] : undefined;
   }
-  /* A grep's or an rg's pattern and folder, [pattern, folder] with the folder undefined when none is given. */
+  /* [pattern, folder] of a grep or an rg, the folder undefined when none is given. */
   function searchArgs(cmd, args) {
     const left = [];
     for (let i = 0; i < args.length; i++) {
@@ -215,15 +215,15 @@
   const commandWords = (command, shell) => (shell === 'powershell' ? powershellWords(command) : bashWords(command));
 
   /* The words after the name of a Bash or PowerShell call's row that has no description, as the panel writes them
-     (commandWords), '' where it writes none; undefined for a call that has a description or is no command. */
+     (commandWords), '' where it writes none; undefined for a call with a description or without a command. */
   function shellHead(name, input) {
     if ((name !== 'Bash' && name !== 'PowerShell') || !input || typeof input !== 'object' || typeof input.command !== 'string') return undefined;
     if (typeof input.description === 'string' && input.description.trim()) return undefined;
     return commandWords(input.command, name === 'PowerShell' ? 'powershell' : 'bash') || '';
   }
 
-  /* The fields the panel looks in, in order, for the words after the name of a call of a tool it has no row of its
-     own for, and the most characters they may have: the first of them that is one line, not blank, and that short. */
+  /* For a tool the panel has no row of its own for, the input fields it looks in, in order, for the words after the
+     tool's name, and the longest value it takes: the first field that is one line, not blank and no longer than that. */
   const SUBJECT_KEYS = Object.freeze(['subject', 'summary', 'reason', 'description', 'name', 'operation', 'action', 'prompt', 'message']);
   const SUBJECT_MOST = 80;
   function subjectOf(input) {
@@ -231,9 +231,9 @@
     const key = SUBJECT_KEYS.find((k) => typeof input[k] === 'string' && input[k].trim() !== '' && !input[k].includes('\n') && input[k].length <= SUBJECT_MOST);
     return key ? { key, words: input[key] } : null;
   }
-  /* A call of a tool Claude Code does not have, as the panel's new look heads its row and fills its box: { words,
-     fields }, `words` its subject (subjectOf) or '', `fields` its input without the subject's field, which the row's
-     box lists, null where none is left; null for a call of a tool it has (d.known) or of an MCP tool. */
+  /* The head words and box fields the panel's new look gives a call of a tool Claude Code does not have: { words,
+     fields }, `words` its subject (subjectOf) or '', `fields` the rest of its input, which the row's box lists (null
+     when nothing is left). Null for a tool Claude Code has (d.known) and for an MCP tool. */
   function unknownCall(name, input, d = {}) {
     const tool = String(name || '');
     if (!tool || /^mcp__/.test(tool) || (typeof d.known === 'function' ? d.known(tool) : true)) return null;
@@ -243,18 +243,19 @@
   }
 
   /*
-   * What the details of a running subagent say it is at, as the panel's details say it: `entries` its steps (view-model
-   * childStep). { label: 'Now', step } for its last call that has no result yet; else { label: 'Last', step } for its
-   * last call, unless that call ran a command and gave no description of it; else null, where the details say in words
-   * what it is at, or nothing.
+   * The call a running subagent's details name as what it is doing, as in the panel's details: `entries` its steps
+   * (view-model childStep). { label: 'Now', step } for its last call that has no result yet; else
+   * { label: 'Last', step } for its last call, unless that call ran a command with no description; else null, and the
+   * details say in words what it is doing, or nothing.
    */
   function activityOf(entries, { toolUses = 0, dropped = 0 } = {}) {
     const calls = (Array.isArray(entries) ? entries : []).filter((e) => e && typeof e === 'object' && e.kind === 'tool');
     const running = calls.filter((c) => c.state === 'running').pop();
     if (running) return { label: 'Now', step: running };
     const last = calls[calls.length - 1];
-    /* Fewer calls known than the program's progress has counted: the latest has not come yet, so the one known last
-       is not the last, as the panel's lastCallOf has it. Steps dropped from the start of the list count as known. */
+    /* Fewer calls known than the program's progress has counted: the newest call has not arrived, so the last known
+       one is not the last (the panel's lastCallOf does the same). Steps dropped from the start of the list count as
+       known. */
     if (!last || calls.length + (Number(dropped) || 0) < (Number(toolUses) || 0)) return null;
     const input = last.head && typeof last.head === 'object' ? last.head : {};
     return input.command && !input.description ? null : { label: 'Last', step: last };

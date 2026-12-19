@@ -2,12 +2,12 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Claude Code page's More models row and its rows of the models the account cannot use, as the Claude Code panel's
-   new look draws them (chat.js moreRowEl, claudeModelRow), after claude-look.css and claude-menu-inks.css, whose rules
-   for the rows it adds to. */
+/* In a Claude Code page's model menu, the More models row and the rows of models the account cannot use, as the Claude
+   Code panel's new look draws them (chat.js moreRowEl, claudeModelRow). This sheet comes after claude-look.css and
+   claude-menu-inks.css and adds to their rules for these rows. */
 
-/* More models: its words in the menu's quiet ink until it is lit, 2px under the row over it, 6px before a small chevron
-   that points down while the row is shut and up while it is open, the panel's small chevron turned. */
+/* More models: its words in the menu's quiet ink until the row is lit, the row 2px below the one above it, and 6px
+   after the words the panel's small chevron, turned to point down while the row is shut and up while it is open. */
 body[data-agent="Claude Code"] #modelMenu .menu-item.model-more {
   flex: none;
   align-items: center;
@@ -41,8 +41,8 @@ body[data-agent="Claude Code"] #modelMenu .menu-item.model-more[data-more-models
 
 /* A model the account cannot use: the pointer an arrow over it; its name, the head of its line and its lock (or the
    check, while it is the model in use) in the menu's quiet ink and the usual weight, its name in the page's quiet ink
-   in a high contrast theme. Lit, it is on the menu's fill with those inks and its line a step lighter, a step darker
-   in a light theme, as the panel lights such a row. */
+   in a high contrast theme. Lit, it stays on the menu's fill, and its inks and its line turn a step lighter (a step
+   darker in a light theme), as the panel lights such a row. */
 body[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked {
   cursor: default;
 }

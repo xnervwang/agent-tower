@@ -120,15 +120,15 @@
 
   const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
   const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
-  /* The program's sentence after the reason that names the tool a permission rule would let run, which the panel puts
-     in a line of its own under the box (claude-refusal-words.js autoFoot). */
+  /* The sentence the program adds after the reason when a permission rule for `tool` would let the call run; the panel
+     moves it to a line under the box (claude-refusal-words.js autoFoot). */
   const allowRule = (tool) => ` To allow this type of action in the future, the user can add a permission rule for ${tool} to their settings.`;
-  /* The kind of action the classifier names before its reason, in brackets, and the reasons that say none. */
+  /* The kind of action the classifier puts in brackets before its reason, and the reasons that give no explanation. */
   const KIND_OF_ACTION = /^\[([A-Z][\w &/-]{0,59})\](?:\.$|\.?\s+|$)/;
   const NO_REASON = /^(?:Blocked by (?:fast )?classifier|The server-side auto mode classifier judged this action dangerous \(it gave no explanation\))?\.$/;
-  /* The classifier's reason `reason` as the panel writes it after "Auto mode:": the kind of action it names first, on a
-     line of its own, its words but the first in lower case; then the reason, or No reason provided for one that says
-     none; the program's sentence on a permission rule for `tool` left out, and what follows it on a line of its own. */
+  /* The classifier's reason as the panel writes it after "Auto mode:": first the kind of action on a line of its own,
+     each word after the first in lower case; then the reason, or No reason provided when it gives none; then, on a line
+     of its own, what follows the program's sentence on a permission rule for `tool`, the sentence itself left out. */
   function reasonWords(reason, tool = '') {
     const r = String(reason || '');
     const rule = tool ? allowRule(tool) : '';
@@ -1672,9 +1672,9 @@
    * openTasks() the map of the session's background work (/tasks), openModels(page) the model menu, at its efforts with
    * page 'effort' (/model, /effort), and openContext() the box of what fills the context window (/context).
    */
-  /* The messages /rewind lists and Edit prompt and retry takes the last of ({ id, text, at, wakeup, origin, sender,
-     sending, hidden }, chat.js), as the Claude Code panel picks them: those typed into the conversation that have words,
-     a supervisor's passed on and those Agent Tower passes on among them, whose records the panel takes for typed ones;
+  /* The messages /rewind lists, the last of which Edit prompt and retry takes ({ id, text, at, wakeup, origin, sender,
+     sending, hidden }, chat.js), picked as the Claude Code panel picks them: messages typed into the conversation that
+     have words, including those a supervisor or Agent Tower passed on, whose records the panel takes for typed ones;
      not a scheduled prompt, what another conversation or a subagent sent (its report and what a task's end gave back
      among them), a message not sent yet or one taken back. */
   const NOT_TYPED = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
@@ -2510,9 +2510,9 @@
 
     /* ---------- Rewind to before… ---------- */
 
-    /* /rewind's list, as the Claude Code panel's new look has it: your messages (typedMessages()), the latest first,
-       each on up to two lines with how long ago it was sent; picking one goes back to before it as its Rewind to here
-       does. */
+    /* /rewind's list, as in the Claude Code panel's new look: your messages (typedMessages()), newest first, each on up
+       to two lines with how long ago it was sent; picking one does what its Rewind to here does and goes back to
+       before it. */
     function drawRewind() {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
       if (!list.length) { dialog.content.replaceChildren(el('p', 'cl-dialog-message', 'No messages to rewind to yet')); return; }
