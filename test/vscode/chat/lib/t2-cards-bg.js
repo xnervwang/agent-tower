@@ -19,10 +19,10 @@ const C = require('./t2-cards');
 const FAILED = 'Couldn’t move this to the background. Try again.';
 const NOT_FOUND = 'Couldn’t move this to the background. It may have just finished or already be running in the background.';
 
-/* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it gives for why;
-   where the button is (on the head, or on a line drawn right after the head), how far its right edge is from the right
-   edge of what holds it, whether it is framed; whether the words are drawn under the card's command, and with a sign
-   before them. */
+/* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it gives for
+   why; where the button is (on the head, or on a line drawn right after the head), how far its right edge is from the
+   right edge of what holds it, whether it is framed; whether the words are drawn under the card's command, and with a
+   sign before them. */
 function readCall(name = 'Bash') {
   const r = [...document.querySelectorAll('#log .tool:not(.other)')].find((x) => (x.querySelector('.tool-name') || {}).textContent === name);
   if (!r) return null;

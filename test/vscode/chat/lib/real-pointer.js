@@ -7,8 +7,9 @@
  * Moves the window's own pointer through the X server, as a real mouse does, for the Linux window steps of
  * test/vscode/chat/run.js that need the events a real pointer gives the page. Playwright's moves are handed to the frame
  * under the point alone, so a chat page, a frame of its own, is never told that the pointer has left it
- * (lib/pointer-away.js), while a frame the X server's pointer leaves gets the events for the pointer leaving it. python3 moves that pointer
- * with Xlib's XWarpPointer (libX11, which VS Code's Electron needs), on the display that xvfb-run gave the window.
+ * (lib/pointer-away.js), while a frame the X server's pointer leaves gets the events for the pointer leaving it.
+ * python3 moves that pointer with Xlib's XWarpPointer (libX11, which VS Code's Electron needs), on the display that
+ * xvfb-run gave the window.
  *
  *   realPointer(page, call, until)   for workbench page `page` (`call` runs code in its extension host), resolves with
  *                                    { moveTo(x, y) }, which puts the pointer on CSS pixel (x, y) of the page and

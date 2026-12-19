@@ -5,11 +5,11 @@
 'use strict';
 /*
  * The window's side of sending a message, the part the three chat pages share, tested on a Codex page (step
- * cx-send-keep) and an OpenCode page (step send-keep) whose conversations run in the conversation host, for test/vscode/chat/run.js: the
- * message kept by the window until the host has it (src/agent-host/remote.js outbox), and the save of the edited files
- * before it goes, which waits SAVE_MS at most (chat/src/ui/chat-panel.js saveFirst()). A window of its own on the run's
- * home, with agentTower.chat.runInBackground on; Codex runs on the stand-in app-server (test/fake-codex/release-file.js
- * over conv.js), OpenCode on the fake backend.
+ * cx-send-keep) and an OpenCode page (step send-keep) whose conversations run in the conversation host, for
+ * test/vscode/chat/run.js: the message kept by the window until the host has it (src/agent-host/remote.js outbox), and
+ * the save of the edited files before it goes, which waits SAVE_MS at most (chat/src/ui/chat-panel.js saveFirst()). A
+ * window of its own on the run's home, with agentTower.chat.runInBackground on; Codex runs on the stand-in app-server
+ * (test/fake-codex/release-file.js over conv.js), OpenCode on the fake backend.
  *
  *   SK1  the window's conversations run in the host;
  *   SK2  a turn runs that does not end yet (Codex's held until the step releases it, OpenCode's waiting a while), and a
@@ -23,8 +23,8 @@
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
  *        saves under way, so this one ends): the reloaded window sends the message the window kept, the old window's
  *        send may still reach the host while it closes, and the message is answered exactly once.
- * A message counts as answered once when the page shows it once with a reply after it: what the reply says depends on what
- * went with the message, such as the file the user's editor has open.
+ * A message counts as answered once when the page shows it once with a reply after it: what the reply says depends on
+ * what went with the message, such as the file the user's editor has open.
  *
  * The window, its host and the file system are gone at the end, the edited file put back. Words are made up.
  */

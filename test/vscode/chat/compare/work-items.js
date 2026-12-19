@@ -222,8 +222,9 @@ function cases({ cwd, now }) {
   /* The sub-agent spawn_agent started, from its output in the request that follows it. */
   const spawned = (body) => { const m = /\\?"agent_id\\?"\s*:\s*\\?"([0-9a-f-]{36})/.exec(String(body)); return m ? m[1] : ''; };
   const reply = (text, more = {}) => ({ items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], ...more });
-  /* With `more.allow`, each command Codex asks about is allowed once on both pages (live()'s `allowing` step), so that a case
-     about a running command also runs on Windows, where Codex asks before every command until its sandbox is set up. */
+  /* With `more.allow`, each command Codex asks about is allowed once on both pages (live()'s `allowing` step), so that
+     a case about a running command also runs on Windows, where Codex asks before every command until its sandbox is set
+     up. */
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
   }, { ready: 'Get ready.', live: [{ respond }, ...(more.allow ? [{ allowing: true }] : []), { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });

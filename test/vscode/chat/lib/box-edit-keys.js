@@ -8,11 +8,12 @@
  * claude program, a Codex page on the stand-in app-server and an OpenCode page (chat/media/chat.js, the box's keys,
  * putBox, undoPaste). Each key is pressed with the shortcut that system uses (keysOf), and the box is read back:
  *   Select All          every word of the box selected
- *   caret and deletion  a word back and forward, the line's start and end, the box's start and end, a word deleted back,
- *                       and on a Mac the line deleted back to its start; each with Shift too, selecting as it goes
+ *   caret and deletion  a word back and forward, the line's start and end, the box's start and end, a word deleted
+ *                       back, and on a Mac the line deleted back to its start; each with Shift too, selecting as it goes
  *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (Ctrl+F, P and Y VS Code's webview keeps from every
  *                       page there, as its Find, Print and Redo keys, the panels' too)
- *   Undo and Redo       words typed and undone, then redone, also with Ctrl+Y off a Mac, and with Cmd+Y on a Codex page on a Mac
+ *   Undo and Redo       words typed and undone, then redone, also with Ctrl+Y off a Mac, and with Cmd+Y on a Codex
+ *                       page on a Mac
  *   cut, copy, paste    a selection cut and pasted at the start, then copied and pasted at the end
  *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
  *                       caret after it, and Undo again taking back words typed

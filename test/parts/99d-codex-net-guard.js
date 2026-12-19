@@ -9,9 +9,9 @@
  * the command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
  * accepts and keeps what was already there. The proxy refuses and records a connection to another host and forwards one
  * to this machine; on Windows a connection to another host from a program that is neither a codex nor started by one
- * is recorded as another program's. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
- * are left as they are. On Linux and macOS the program put in place of codex refuses to start it on a configuration
- * checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
+ * is recorded as another program's. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe
+ * and a codex on Path are left as they are. On Linux and macOS the program put in place of codex refuses to start it on
+ * a configuration checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
  */
 const cp = require('child_process');
 const fs = require('fs');

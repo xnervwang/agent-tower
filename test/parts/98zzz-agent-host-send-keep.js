@@ -9,7 +9,8 @@
  * returns it with its operation id; if its tab closes, the message is kept for the next page (options.keepUnsent) and
  * is still sent. Reaching the conversation and getting the host's `received` each have a time limit; past it the
  * message is sent once more under the same id, and past that it comes back as not sent (code 'unsent'). With a host
- * that does not send `received` (an older build), the window just waits for the answer. The host here is a stand-in client (remote.js makeClient); ids and words are made up.
+ * that does not send `received` (an older build), the window just waits for the answer. The host here is a stand-in
+ * client (remote.js makeClient); ids and words are made up.
  */
 const path = require('path');
 

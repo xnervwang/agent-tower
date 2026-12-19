@@ -8,16 +8,17 @@
  * work going, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the
  * stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
  * (oldPackage()). Its host runs three Claude Code conversations (one running a command that has not ended, one waiting
- * for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle OpenCode and an idle Codex
- * conversation.
+ * for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle OpenCode and an idle
+ * Codex conversation.
  *
  * The package under test is installed over it with --force, in the same extensions and user data folders, and the
  * window is only reloaded. Every chat tab then has its page with its history, and the page loads the installed
  * package's own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
- * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the conversations' work while the new build is
- * claimed, and the idle Claude Code, Codex and OpenCode conversations each answer a message there. Putting the released
- * package back the same way leaves every page whole. Installing the package under test once more, at the same version,
- * makes each page load its files at addresses that differ from the first install's and carry the new install's stamp.
+ * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the
+ * conversations' work while the new build is claimed, and the idle Claude Code, Codex and OpenCode conversations each
+ * answer a message there. Putting the released package back the same way leaves every page whole. Installing the
+ * package under test once more, at the same version, makes each page load its files at addresses that differ from the
+ * first install's and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (the
  * release whose host does this when a later build comes), downloaded into the run's folder.

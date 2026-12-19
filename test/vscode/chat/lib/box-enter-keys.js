@@ -8,7 +8,8 @@
  * stand-in claude program, a Codex page on the stand-in app-server, an OpenCode page and the side bar's home page
  * (chat/media/enter-keys.js, chat/media/chat.js, chat/src/host/chat-sidebar.js). Each key is pressed with the shortcut
  * that system uses (keysOf). The box is read back, and the step notes whether the key reached the page's window, where
- * VS Code's webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle VS Code's panel):
+ * VS Code's webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle VS Code's
+ * panel):
  *   Shift+Enter, Alt+Enter   a new line on every page; Alt+Enter (Option+Enter on a Mac) goes on to VS Code, and the
  *                            keyboard stays in the page, out of VS Code's menu bar, once Alt is let go
  *   Ctrl+J                   a new line on the Claude Code and OpenCode pages, kept from VS Code off a Mac; on the Codex

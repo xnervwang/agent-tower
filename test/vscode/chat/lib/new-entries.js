@@ -155,9 +155,10 @@ async function run(t) {
   };
   /* The side bar the Agent Tower Chat view is in, once it has been shown. */
   let plusPart = AUX;
-  /* Uses `act`, one of the entries that start a conversation in a tab when no chat tab is open: also while the empty Agent
-     Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or Codex on
-     the bar once it has made it. That page stays: the same conversation, still waiting for its first message. */
+  /* Uses `act`, one of the entries that start a conversation in a tab when no chat tab is open: also while the empty
+     Agent Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or
+     Codex on the bar once it has made it. That page stays: the same conversation, still waiting for its first
+     message. */
   const noStandby = async (name, ctx, act, { agent }) => {
     const standby = agent === 'opencode' ? '' : await until(async () => (await sidebarNow()).standby || null, 15000, 300);
     if (!standby) return tryEntry(name, ctx, act, { agent, where: 'tab' });

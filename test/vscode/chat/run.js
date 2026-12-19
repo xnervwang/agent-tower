@@ -5489,9 +5489,10 @@ async function main() {
        key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
        (lib/box-select-all.js). */
     if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
-    /* The message box's editing keys, pressed with each system's own shortcuts: Select All, the keys that move the caret
-       and delete, with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
-       a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page (lib/box-edit-keys.js). */
+    /* The message box's editing keys, pressed with each system's own shortcuts: Select All, the keys that move the
+       caret and delete, with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the
+       list of files and a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page
+       (lib/box-edit-keys.js). */
     if (!real && step('box-edit-keys')) await require('./lib/box-edit-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's keys around Enter, pressed with each system's own shortcuts: Shift+Enter, Alt+Enter and Ctrl+J
        as new lines, Enter and Ctrl+Enter sending, with the @ list open and with useCtrlEnterToSend on; on a Claude Code,
@@ -5623,9 +5624,9 @@ async function main() {
        reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
        program (lib/claude-y6-misc.js). */
     if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
-    /* The stop button leaves the keyboard in the message box on a Claude Code, an OpenCode and a Codex page; and with an
-       OpenCode or a Codex conversation in a chat tab and another in the chat sidebar, Cmd+Esc goes back to the page that
-       had the keyboard last (lib/page-focus-keys.js). */
+    /* The stop button leaves the keyboard in the message box on a Claude Code, an OpenCode and a Codex page; and with
+       an OpenCode or a Codex conversation in a chat tab and another in the chat sidebar, Cmd+Esc goes back to the page
+       that had the keyboard last (lib/page-focus-keys.js). */
     if (!real && step('page-focus-keys')) await require('./lib/page-focus-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
