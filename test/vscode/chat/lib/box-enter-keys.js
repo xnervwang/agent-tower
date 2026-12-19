@@ -109,6 +109,9 @@ async function run(t) {
   };
   const reached = (r, key) => !!r && Array.isArray(r.seen) && r.seen.includes(key);
   const J = 'Ctrl+j';
+  /* Waits for page `f`'s turns to end, so that a message sent while one ran is not left queued: Esc would stop the turn
+     and put that message back in the box. */
+  const idle = (f) => until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null).catch(() => null), 30000, 100);
 
   /* Every key of a conversation's page `f` on agent `name`'s page. */
   const keys = async (f, name, { codex = false } = {}) => {
@@ -155,7 +158,7 @@ async function run(t) {
     await sleep(300);
     await b.set('sent with Ctrl+Enter');
     await b.expect('Ctrl+Enter sends too', KEYS.send, (r) => r.value === '', 5000);
-    await sleep(300);
+    check(!!(await idle(f)), `${name}: the turns those started end`);
 
     /* With the @ list open, on a Claude Code and an OpenCode page. */
     if (!codex) {
@@ -166,12 +169,14 @@ async function run(t) {
         const got = await until(async () => { last = await b.read(); return last.menu === 'at' && last.rows > 0 ? last : null; }, 8000, 50);
         return check(!!got, `${name}: "@READ" typed opens the list of files with a row in it`, last);
       };
+      /* Esc only while the list is still open: on an empty list it would go on to what the page does with Esc. */
+      const away = async () => { if ((await b.read()).menu) await page.keyboard.press('Escape'); };
       if (await list()) await b.expect('with the list open, Ctrl+Enter takes its row and sends nothing', KEYS.send, (r) => /README\.md/.test(r.value || '') && !r.menu);
-      await page.keyboard.press('Escape');
+      await away();
       if (await list()) await b.expect('with the list open, Alt+Enter starts a new line', KEYS.altEnter, (r) => r.value === '@READ\n');
-      await page.keyboard.press('Escape');
+      await away();
       if (await list()) await b.expect('with the list open, Ctrl+J starts a new line', KEYS.ctrlJ, (r) => r.value === '@READ\n');
-      await page.keyboard.press('Escape');
+      await away();
     }
 
     /* useCtrlEnterToSend on: Enter is a new line and Ctrl+Enter sends. */
@@ -183,6 +188,7 @@ async function run(t) {
     await b.expect('and Alt+Enter too', KEYS.altEnter, (r) => r.value === 'one\n');
     await b.set('sent with Ctrl+Enter, the setting on');
     await b.expect('and Ctrl+Enter sends', KEYS.send, (r) => r.value === '', 5000);
+    await idle(f);
     await setting('agentTower.chat.useCtrlEnterToSend', was['agentTower.chat.useCtrlEnterToSend']);
     await sleep(800);
 
