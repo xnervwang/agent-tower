@@ -706,6 +706,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* Undo and Redo from VS Code's Edit menu and the Command Palette, which chat.js attaches as window.EditHistory. */
+  ['media', 'edit-history.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

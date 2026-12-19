@@ -18705,4 +18705,7 @@
      (src/host/page-keys.js). */
   window.addEventListener('focus', () => api.postMessage({ type: 'pageFocused' }));
   window.addEventListener('blur', () => api.postMessage({ type: 'pageBlurred' }));
+  /* Undo and Redo from VS Code's Edit menu and the Command Palette, which VS Code gives a chat tab's own history
+     instead of its page (src/host/menu-undo.js): the host asks the page, and the page does them where the focus is. */
+  if (window.EditHistory) window.EditHistory.attach({ win: window, doc: document, post: (m) => api.postMessage(m) });
 })();
