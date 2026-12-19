@@ -17252,8 +17252,18 @@
   const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
     && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
   const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
+  /* On a Codex page the keyboard on the button at the end of the row under the box (Send, Queue or Steer), where a click
+     on it puts it, goes to the message box as the button sends, as Codex's own page keeps it in its box: the button
+     hides once its message has gone (paintSend), which would leave the focus on nothing. Pressed from the keyboard it
+     does the same. Words selected in the log stay selected, as the stop button leaves them, and the keyboard elsewhere
+     stays where it is. It moves before the message goes, so that a dialog the message brings (send-blocked.js) takes it
+     from the box and gives it back there. */
+  function keepBoxFocus(e) {
+    if (AGENT === 'Codex' && e.submitter === sendBtn && document.activeElement === sendBtn && canFocus(input) && !selectedInLog()) input.focus();
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    keepBoxFocus(e);
     submit();
   });
   /*

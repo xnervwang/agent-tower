@@ -77,7 +77,7 @@ test('with nothing to send the send button is disabled on a Claude Code or OpenC
   }
   /* Enter in the box sends through submit(), which a disabled button does not stand in the way of. */
   assert.match(PAGE, /if \(act === 'send'\) \{\n\s*e\.preventDefault\(\);\n\s*submit\(\);/);
-  assert.match(PAGE, /form\.addEventListener\('submit', \(e\) => \{\n\s*e\.preventDefault\(\);\n\s*submit\(\);/);
+  assert.match(PAGE, /form\.addEventListener\('submit', \(e\) => \{\n\s*e\.preventDefault\(\);\n\s*keepBoxFocus\(e\);\n\s*submit\(\);/);
 });
 
 /* Just enough of a document for the auto mode line, with a setter for a node's words as the page's elements have. */
