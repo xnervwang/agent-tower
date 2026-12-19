@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What OpenCode 2 keeps on disk that an OpenCode page shows and changes when the user asks: the permission rules
+ * OpenCode 2's saved data that an OpenCode page shows and, at the user's request, changes: the permission rules
  * Allow always saved, the configured MCP servers, the skills and the instruction files (AGENTS.md). Each is read when
  * the page's command is run and at no other time, in a private server (private-server.js) started for it in the
  * environment and inline configuration `opencode acp` starts with, so that it finds the same configuration, plugins
@@ -165,7 +165,7 @@ function mcpAddArgs({ name, global = false, command, url, environment, headers }
 
 /* ---------- skills ---------- */
 
-/* The `description` of the front matter of SKILL.md text `text`, '' when it has none. */
+/* The front matter's `description` in a SKILL.md's text; '' when there is none. */
 function descriptionOf(text) {
   const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(String(text || ''));
   if (!m) return '';

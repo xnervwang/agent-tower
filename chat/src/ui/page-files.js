@@ -461,7 +461,7 @@ const STYLES = Object.freeze([
      ring, and the second line of a row in the agent map, after chat.css, claude-row-look.css, claude-footer-marks.css and
      agent-map-detail.css, whose rules for them it replaces. */
   ['media', 'claude-sub-rows.css'],
-  /* Sketch's rows' mark and the picture it attaches flying into its card (media/sketch.js). */
+  /* The mark of Sketch's rows, and an attached sketch's picture flying into its card (media/sketch.js). */
   ['media', 'sketch.css'],
   /* Last: it shows the page, which its HTML keeps hidden until every style sheet before it has applied. */
   ['media', 'page-shown.css'],
@@ -734,11 +734,11 @@ const SCRIPTS = Object.freeze([
   ['media', 'edit-history.js'],
   ['highlight', 'highlight.min.js'],
   /* Sketch's rows in the "+", "@" and "/" menus and the loading of its editor (SKETCH), which chat.js makes; it uses no
-     other page script, so it stands before kit.js, which chat.js and the files from it to chat.js follow without a
-     break. */
+     other page script, so it stands before kit.js, which the files from kit.js up to chat.js follow in one
+     unbroken run. */
   ['media', 'sketch.js', 'sketch'],
-  /* What an OpenCode page asks Implement this plan? about, which chat.js reads as window.OpenCodePlan; it uses no other
-     page script, so it stands before kit.js too. */
+  /* What an OpenCode page's "Implement this plan?" question is about, which chat.js reads as window.OpenCodePlan; it
+     uses no other page script, so it stands before kit.js too. */
   ['media', 'opencode-plan.js'],
   ['media', 'enter-keys.js'],
   /* The timing of the keys typed into the message box (agentTower.chat.typingDelay), which chat.js makes as

@@ -4,28 +4,28 @@
 
 'use strict';
 /*
- * Turns Agent Tower starts on its own in an OpenCode conversation a chat page of this window shows: the message of a
- * wake-up the model set (wakeups.js) and the notice that a command the conversation left detached is no longer running
- * (detached-ends.js). Each goes through the conversation's gate, so that neither cuts into a turn, lands right on the
- * heels of one, goes to a conversation no page shows any more, or goes to another conversation.
+ * The turns Agent Tower starts on its own in an OpenCode conversation shown on a chat page of this window: the message
+ * of a wake-up the model set (wakeups.js) and the notice that a command the conversation left detached is no longer
+ * running (detached-ends.js). Each goes through the conversation's gate, so that neither cuts into a turn, lands right
+ * on the heels of one, goes to a conversation no page shows any more, or goes to another conversation.
  *
- * open(conv) makes the gate of conversation `conv` when the first page of it opens (or takes the one there is) and
- * returns { gate, release }; release() once that page has closed, and the gate closes with the last one. Each part
+ * open(conv) makes the gate of conversation `conv` when the first page of it opens (or returns the one it already has)
+ * and returns { gate, release }; release() once that page has closed, and the gate closes with the last one. Each part
  * that sends through gates hears of each new one with onOpen(fn), and of its end with the gate's onClose(fn).
  *
  * A gate is ready when its conversation is still the one it was made for (the same object, with the same id), has no
- * turn running or starting and waits for nothing (`status` idle), no turn of Agent Tower's is on its way, SETTLE_MS have
- * passed since its last turn ended, since a message went to it and since the gate was made (a page opening or a window
- * restoring its tabs), and canSend(id) allows it: the window tells it so that a page held while a program outside Agent
- * Tower writes the conversation sends nothing. Agent Tower announces a reply after five seconds without a new turn; a
- * turn of its own sooner would hold that back.
+ * turn running or starting and waits for nothing (`status` idle), no turn of Agent Tower's is on its way, SETTLE_MS
+ * have passed since the latest of these: its last turn ended, a message went to it, the gate was made (a page opening
+ * or a window restoring its tabs); and canSend(id) allows it: the window tells it so that a page held while a program
+ * outside Agent Tower writes the conversation sends nothing. Agent Tower announces a reply after five seconds without a
+ * new turn; a turn of its own sooner would hold that back.
  *
- * whenReady(fn) runs fn() once the gate is ready: on the next tick when it is now, else once the conversation's turn has
- * ended and the settling time after it is over. The fns run one at a time in the order they came, the next only while
- * the gate is still ready, since one that sends makes it busy again. A gate has a timer only while a fn waits and its
- * conversation has settled into idle without yet being ready; a busy one waits for its turnEnd event. kick() looks again
- * after something the gate cannot hear of, such as an outside program letting go of the conversation. Closing drops the
- * fns that wait: what was to be sent then is the part's to keep or forget.
+ * whenReady(fn) runs fn() once the gate is ready: on the next tick if it already is, else once the conversation's turn
+ * has ended and the settling time after it is over. The fns run one at a time in the order they came, the next only
+ * while the gate is still ready, since one that sends makes it busy again. A gate has a timer only while a fn waits and
+ * its conversation has settled into idle without yet being ready; a busy one waits for its turnEnd event. kick() looks
+ * again after something the gate cannot hear of, such as an outside program letting go of the conversation. Closing
+ * drops the fns that wait: what was to be sent then is the part's to keep or forget.
  *
  * send(text, { notice }) starts the turn with the conversation's sendNotice() when `notice` is set and it has one, else
  * its send(), only while the gate is ready; a Promise of the turn's turnEnd, or of null when nothing went.

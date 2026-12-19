@@ -99,8 +99,8 @@ const trimmed = (v) => (typeof v === 'string' ? v.trim() : '');
 /* The fields of the call each kind only steward-relay.py makes carries, worked out from the request. */
 const tabbed = (req) => Object.assign(req.tab === true ? { tab: true } : {}, req.show === true ? { show: true } : {});
 /* Where a conversation a supervisor opens or resumes is shown: 'none', no tab, its agent going on in the conversation
-   host or with no page in a window; 'tab' (--tab), a tab behind the one in front, the user told where; 'show' (--show),
-   a tab in front and its window brought to the front. */
+   host or with no page in a window; 'tab' (--tab), a tab behind the one in front, and the user is told where it is;
+   'show' (--show), a tab in front and its window brought to the front. */
 const openOf = (req) => (req.show === true ? 'show' : req.tab === true ? 'tab' : 'none');
 const SCRIPT_FIELDS = {
   close: (req, to) => ({ to, confirmed: req.confirmed === true }),
@@ -576,8 +576,7 @@ function create(deps) {
       if (signed && ['send', 'resume', 'open', 'hand-over'].includes(action)) typed.noteTyped(deps.dir, signed, now());
       begin();
       /* A message to a conversation whose agent goes on in the conversation host with no window showing it goes to
-         the host as the user's message, signed as any other, and no tab opens for it: a tab is only there to look at the
-         conversation, and the user closed it. */
+         the host as the user's message, signed as any other, and no tab opens for it, since the user closed its tab. */
       if (action === 'send') r = await deps.deliver(to, signed);
       else if (action === 'rename') {
         const got = await deps.rename(to, text, said.why || !(req.asked === true || Number(req.saidAt) > 0) ? { by: 'supervisor', steward: asker } : { by: 'user', steward: '' });

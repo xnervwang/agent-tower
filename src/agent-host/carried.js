@@ -15,7 +15,7 @@
  *
  *   { format, at, from, to, conversations: [{ key, engine, id, cwd, messages: [{ text, extra?, at, op? }] }] }
  *
- * `at` is the time of the hand-over, `from` and `to` the builds it went from and to; a message's `at` is when it was
+ * `at` is the time of the hand-over, `from` and `to` the old and the new build; a message's `at` is when it was
  * handed to the conversation, `op` the window's operation id for it. The file is written before the host lets go of its
  * lock, so the next host reads it once it has the lock.
  *
@@ -91,9 +91,9 @@ function take(d, now = Date.now()) {
   return { at: Number(v.at), from: String(v.from || ''), to: String(v.to || ''), conversations, count };
 }
 
-/* What `events`, the conversation's history and what came since, say became of carried message `m` ({ text, at });
-   `queued` is the texts of the conversation's queue, or null where it keeps a queue that could not be read. Returns one
-   of the fates above. */
+/* What became of carried message `m` ({ text, at }), going by `events` (the conversation's history and what came
+   since); `queued` is the texts of the conversation's queue, or null where it keeps a queue that could not be read.
+   Returns one of the fates above. */
 function fateOf(events, m, { queued = [] } = {}) {
   const evs = Array.isArray(events) ? events : [];
   const want = flat(m && m.text);

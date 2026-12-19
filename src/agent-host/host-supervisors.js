@@ -83,8 +83,8 @@ function createHostSupervisors(api, deps) {
   const rowOf = (k) => (svc ? svc.sessions().find((c) => c.key === k) : null) || null;
 
   /* Opens a conversation's tab in a window whose first folder is `folder`; none is needed. With `how.open` 'tab' the tab
-     opens behind the one in front there and that window tells the user, in the window they are in (src/views.js
-     afterOpen); with 'show' it opens in front and that window comes to the front. */
+     opens behind the front tab of that window, and that window tells the user so in whichever window they are in
+     (src/views.js afterOpen); with 'show' it opens in front and that window comes to the front. */
   const show = (sourceId, sessionId, folder, how = {}) => api.windowAction('openHere', { sourceId, sessionId, folder, open: how.open === 'show' ? 'show' : 'tab', by: String(how.by || '') }, {}).catch(() => null);
   /* Opens its tab and, once a window shows it in front, waits up to ATTACH_MS for that chat page to attach, so that what
      is then delivered goes through the page: a page whose folder Claude Code does not trust yet keeps it in its message

@@ -187,7 +187,7 @@
    * are actions of that panel, which the menu lists by their names without a slash: by the page command's name, the
    * action's id, its name (`label`), the description it is searched by, the words beside it in the menu (`note`), its
    * section and its place there; `filterOnly` for one listed only once words are typed. On a Claude Code page typed
-   * words are matched the way the panel matches them: against each row as the panel registers it, in the section it is
+   * words are matched as in the panel: against each row as the panel registers it, in the section it is
    * registered in (`raw`, when that differs from the section it is listed in), by its registered name (`rawLabel`) and
    * its id (`searchId`, when that differs from the id the page uses). A `slashRow` is also listed as a slash command
    * once words are typed: in `section` by `id` (/login beside Switch account), else under Slash Commands.
@@ -404,7 +404,7 @@
 
   /*
    * A Claude Code page's command menu for `words` typed (claudePanel's `bySection`, the rows of each section of the new
-   * look, and the agent's commands `theirs`), listed as the panel lists it once words are typed (slash-match.js
+   * look, and the agent's commands `theirs`), listed in the panel's order for typed words (slash-match.js
    * claudeMenuRegrouped). Each row is searched in the section it is registered in, an action by its registered name and
    * id only, then listed in its section of the new look under its name there, with the registered name as a second
    * name (Plugins, Manage plugins). A `slashRow` row sits in its `section` with no words beside it (/login in Account),
@@ -531,7 +531,7 @@
   }
 
   /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the
-     paste. A card stays while the box still holds those words and the card is still attached; none stays once
+     paste. A card stays as long as the box holds those words and the card is attached; none stays once
      something else was attached after them (`last`, the id of the newest attachment; `held`, the ids of the Pasted
      text cards still attached). Returns a new Map. */
   function pasteMarks(marks, { text = '', last = null, held = [] } = {}) {

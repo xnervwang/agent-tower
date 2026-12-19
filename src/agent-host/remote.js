@@ -24,14 +24,14 @@
  * session list when the answer is yes.
  *
  * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
- * hand over once that cuts off nothing a conversation does; the status bar says so while it waits, and again once the
- * window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
- * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
- * program is starting the turn for a message queued behind it, and that message would be lost. Such a host lists that
- * conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next such moment on
- * its own: it is asked only once every such conversation it lists has stayed stopped for a while, and none of them has
- * a message this window sent that no turn has answered yet (yieldWhenStopped). A request the host turns away because it
- * is stopping is sent again to the next host.
+ * hand over as soon as that interrupts no conversation's work; the status bar says so while it waits, and again once
+ * the window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier
+ * release) would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's),
+ * while its program is starting the turn for a message queued behind it, and that message would be lost. Such a host
+ * lists that conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next
+ * such moment on its own: it is asked only once every such conversation it lists has stayed stopped for a while, and
+ * none of them has a message this window sent that no turn has answered yet (yieldWhenStopped). A request the host
+ * turns away because it is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -211,10 +211,10 @@ function connectHost(options = {}) {
   let askedOver = false;
   let oldTimer = null;
   let yieldTimer = null;
-  /* Since when every conversation an older host lists whose engine cannot leave its programs has looked stopped, 0 while
-     one does not (yieldWhenStopped). */
+  /* Since when an older host's conversations whose engine cannot leave its programs have all looked stopped; 0 while one
+     of them does not (yieldWhenStopped). */
   let stoppedSince = 0;
-  /* The pages with messages this window sent that are not answered yet, each with how many. */
+  /* The pages with messages this window sent and no answer yet, with how many each has. */
   const sendingPages = new Map();
   /* Set once the connected host said it is stopping. */
   let leaving = false;

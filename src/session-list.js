@@ -172,7 +172,7 @@ function sessionOf(raw) {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
-    /* For a conversation of another project that its source lists because it is open in this window: that project. */
+    /* The project of a conversation from another project, which its source lists because it is open in this window. */
     project: str(g('project'), 120),
     /* Its first message from the user, when the title is another, which the chat pages' history list matches a search
        against (src/session-history.js); '' when the source does not give it. */
@@ -1079,7 +1079,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (told) tellTempClosed(r, ms);
     armTempTimer();
   }
-  /* Whether this window shows row `r` now, checked as lookNow() checks it. */
+  /* Whether this window shows row `r` now, by the same test as lookNow(). */
   function shownNow(r) {
     const e = entryOf(r.sourceId);
     if (!e) return false;
@@ -1925,8 +1925,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { command, args: Array.isArray(sources.get(l, 'arguments')) ? sources.get(l, 'arguments') : [] };
   }
 
-  /* What a link whose dialog the list draws in place shows while accountLink() waits for its figures, as Claude Code's
-     dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
+  /* For a link whose dialog the list draws in place, what it shows while accountLink() waits for its figures, as Claude
+     Code's dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
      asked with `waiting`; undefined for any other link, or when it gives none. */
   function accountWaiting(sourceId, i) {
     const l = linkOf(sourceId, i);

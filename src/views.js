@@ -514,7 +514,7 @@ function create(host, opts = {}) {
     : openHereFor(sourceId, sessionId, row, true, 'answer', how || null));
 
   /* ── A tab opened for a supervisor ── */
-  /* What follows a conversation's tab opening here for a supervisor. With `show`, the user asked to look at it: this
+  /* With `show`, the user asked to look at it: this
      window comes to the front. Otherwise its tab opened behind the one in front of its group, the focus left where it
      was, and the user is told in the window they are in: the one with the system's focus (tellElsewhere), or this one
      when no window has it. */
@@ -648,7 +648,7 @@ function create(host, opts = {}) {
     for (const f of list || []) { if (folders.folderTest([f])(dir)) best = Math.max(best, folders.realPath(f).length); }
     return best;
   };
-  /* `row` ({ title, cwd }) with the title and cwd a link does not give filled in (its address has the session id
+  /* `row` ({ title, cwd }) with the title and cwd filled in, which a link does not give (its address has the session id
      alone): as this window's session list, the list of every conversation (host.everyone), the attention lists or the
      source's last list here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd
      left '' is not known. */
@@ -904,8 +904,8 @@ function create(host, opts = {}) {
   let everyoneLists = null, everyoneAway = '';
   const ownReport = `${windowId}.json`;
   /* What the other live windows report of the conversations they run or show, whatever project those are in, as this
-     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists
-     only this window's. Each one of a source registered here, under that source's id here. */
+     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists only
+     this window's. Each conversation is filed under the id of its source here. */
   const reportedAway = () => {
     let all = [];
     try { all = needs.all(); } catch (_) { all = []; }
@@ -946,8 +946,8 @@ function create(host, opts = {}) {
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
-  /* After an attention read: the list again from the last pass's lists, when what the other windows report has changed
-     since it was made. */
+  /* After an attention read: the list rebuilt from the last pass's per-source lists, when what the other windows report
+     has changed since it was made. */
   const republishEveryone = () => {
     if (closing || !everyoneLists || !everyone.wanted() || awayKey(reportedAway()) === everyoneAway) return;
     publishEveryone(everyoneLists.filter((g) => registry.has(g.entry)));

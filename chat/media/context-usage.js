@@ -122,7 +122,7 @@
   }
   /* Memory files and custom agents shown before "Show N more", as the panel's new look shows them. */
   const SHOWN = 5;
-  /* What the dialog says while the agent's account of its context is read. */
+  /* The dialog's text while the agent's context report loads. */
   const LOADING_WORDS = 'Loading context usage…';
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
   /* A model's id without its provider prefix ("claude/") or the mark of the window it is offered with ("[1m]"). */

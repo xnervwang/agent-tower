@@ -208,25 +208,25 @@ OpenCode terminal icon
 
 chat/images/logos/opencode-button-dark.svg and chat/images/logos/opencode-button-light.svg are images/button-dark.svg
 and images/button-light.svg from OpenCode's extension for VS Code (sst-dev.opencode, version 1.0.1, built from
-sdks/vscode in OpenCode, https://github.com/anomalyco/opencode), copied unchanged. Agent Tower shows them on the tab of
-the terminal Open a New opencode Session in Terminal opens, the first in a light theme and the second in a dark one, as
-that extension shows them on the tab of the terminal it opens opencode in. They are licensed under the MIT license whose
-text is under OpenCode mark above.
+sdks/vscode in OpenCode, https://github.com/anomalyco/opencode), copied unchanged. In Agent Tower, "Open a New opencode
+Session in Terminal" opens a terminal running opencode; its tab uses the first image in a light theme and the second in
+a dark theme, as in the OpenCode extension. They are licensed under the MIT license whose text is under OpenCode mark
+above.
 
 Codex logo
 
 chat/images/logos/codex.svg is resources/blossom-black.svg from OpenAI's Codex extension for Visual Studio Code
 (openai.chatgpt, version 26.1212.32238), and chat/images/logos/codex-white.svg is resources/blossom-white.svg from
-version 26.1215.41732 of it, both copied unchanged. Agent Tower shows the first beside Codex's conversations, and both
-on the tab of the terminal Open a New Codex Session in Terminal opens, in a light theme and in a dark one, as that
-extension draws them for its own commands. Copyright OpenAI.
+version 26.1215.41732 of it, both copied unchanged. Agent Tower shows the first image beside Codex conversations; when
+"Open a New Codex Session in Terminal" starts Codex, the terminal tab uses the first image in a light theme and the
+second in a dark theme, as the Codex extension does for its own commands. Copyright OpenAI.
 
 Claude logo
 
 chat/images/logos/claude.svg is resources/claude-logo.svg from the Claude Code extension for VS Code (anthropic.claude-code)
-version 2.1.347, copied unchanged. Agent Tower shows it beside Claude Code's conversations and on the tab of the
-terminal Open Claude Code in Terminal opens, as Claude Code's panel does. Copyright Anthropic PBC; Claude and the Claude
-logo are trademarks of Anthropic, PBC.
+version 2.1.347, copied unchanged. In Agent Tower, "Open Claude Code in Terminal" starts Claude Code in a terminal whose
+tab uses the same image shown beside Claude Code conversations, as Claude Code's own panel does. Copyright Anthropic
+PBC; Claude and the Claude logo are trademarks of Anthropic, PBC.
 
 Claude Code plan icon
 

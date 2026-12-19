@@ -91,7 +91,8 @@ function sidesOf(patch) {
   return { before: join(before, beforeEndsBare), after: join(after, afterEndsBare) };
 }
 
-/* The files of session.diff's answer ({ data: [{ file, patch, additions, deletions, status }] }), checked. */
+/* The files of session.diff's answer ({ data: [{ file, patch, additions, deletions, status }] }), entries without a
+   file name left out. */
 function filesOf(answer) {
   const data = answer && Array.isArray(answer.data) ? answer.data : [];
   return data.filter((f) => f && typeof f.file === 'string' && f.file).map((f) => ({

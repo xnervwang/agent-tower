@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * An OpenCode page's Export session, opened as a Claude Code page's is (claude-export.js): the command menu's Export
- * session and /export open the dialog "Export session · Markdown, N characters" with Copy to clipboard and Save to file,
- * in the look of a Claude Code page's dialog, and /export <file> saves at once. The text is the conversation as
- * OpenCode's own export writes a session (exportMarkdown), made from the page's rows when the user asks for it, so that
- * everything the page shows is in it, in the page's order: each message of yours under "## User" with the files and
- * pictures that went with it, each of the agent's under "## Assistant" with its thinking, its calls with their input and
- * what they gave or the error they ended in, and the requests, questions, errors and other lines the page drew among
- * them. The host's side is chat/src/host/session-export.js. The page loads it as window.SessionExport; chat.js creates
- * it for an OpenCode page only.
+ * Export session on an OpenCode page, which opens the way a Claude Code page's does (claude-export.js): the command
+ * menu's Export session and /export open the dialog "Export session · Markdown, N characters" with Copy to clipboard
+ * and Save to file, in the look of a Claude Code page's dialog, and /export <file> saves at once. The text is the
+ * conversation as OpenCode's own export writes a session (exportMarkdown), made from the page's rows when the user asks
+ * for it, so that everything the page shows is in it, in the page's order: each message of yours under "## User" with
+ * the files and pictures that went with it, each of the agent's under "## Assistant" with its thinking, its calls with
+ * their input and what they gave or the error they ended in, and the requests, questions, errors and other lines the
+ * page drew among them. The host's side is chat/src/host/session-export.js. The page loads it as window.SessionExport;
+ * chat.js creates it for an OpenCode page only.
  *
  * Messages in:  sessionExportOpen { name } (`name` the words typed after /export); sessionExportDone { seq, op, ok,
  *               error?, cancelled? }.
@@ -25,7 +25,7 @@
   if (node) module.exports = api;
   else root.SessionExport = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* ---------- the text, as OpenCode's own export writes a session ---------- */
+  /* ---------- the text ---------- */
 
   /* What a request's and a question's row says of the answer, as the page words it (chat.js DECISION_WORDS). */
   const DECISIONS = Object.freeze({
@@ -36,7 +36,7 @@
     answered: 'Answered',
     dismissed: 'Dismissed',
   });
-  /* How a call that did not end with a result ended. */
+  /* The words for a call that ended without a result. */
   const ENDS = Object.freeze({ declined: 'Declined', interrupted: 'Interrupted', aborted: 'Stopped' });
   const RULE = '---';
 
@@ -99,7 +99,6 @@
     }
     return parts.join('\n\n');
   }
-  /* A request's row: what it asked to do and the answer. */
   function requestPart(it, words) {
     const r = it.request && typeof it.request === 'object' ? it.request : {};
     const what = oneLine(r.summary || r.title || r.command || r.path || r.tool || 'Permission');
@@ -107,7 +106,6 @@
     const said = words[it.decision] || (it.decision ? oneLine(it.decision) : 'Waiting for an answer');
     return `**Permission${tool ? `: ${tool}` : ''}** — ${what}\n\n_${said}_`;
   }
-  /* A question's row: what it asked and the answer given. */
   function questionPart(it, words) {
     const out = [`**Question:** ${lf(it.message || '').trim()}`];
     const answer = it.answer && typeof it.answer === 'object' ? Object.entries(it.answer).map(([k, v]) => `- ${oneLine(k)}: ${oneLine(Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? JSON.stringify(v) : v)}`) : [];
@@ -124,13 +122,13 @@
   }
 
   /*
-   * The conversation as OpenCode's own export writes a session, from the page's rows `items` (chat/src/ui/view-model.js)
-   * in their order: "# <title>", then each message under "## User" or "## Assistant" with a rule after it. A message of
-   * the agent's is one reply (its `replyId`); what the page drew between replies (a request, an error) goes with the reply
-   * before it. Your messages carry their attachments; the agent's carry its thinking ("_Thinking:_"), its words and its
-   * calls ("**Tool: name**" with "**Input:**" and "**Output:**" or "**Error:**"), and the page's requests, questions,
-   * errors and other lines. What the page does not draw (`hidden`, a `quiet` text) is left out. `words` names the
-   * answers of requests and questions (DECISIONS by default). '' for a conversation with nothing in it.
+   * The conversation from the page's rows `items` (chat/src/ui/view-model.js), in their order: "# <title>", then each
+   * message under "## User" or "## Assistant" with a rule after it. A message of the agent's is one reply (its
+   * `replyId`); what the page drew between replies (a request, an error) goes with the reply before it. Your messages
+   * carry their attachments; the agent's carry its thinking ("_Thinking:_"), its words and its calls ("**Tool: name**"
+   * with "**Input:**" and "**Output:**" or "**Error:**"), and the page's requests, questions, errors and other lines.
+   * What the page does not draw (`hidden`, a `quiet` text) is left out. `words` names the answers of requests and
+   * questions (DECISIONS by default). '' for a conversation with nothing in it.
    */
   function exportMarkdown(items, { title = '', words = DECISIONS } = {}) {
     const sections = [];
@@ -202,7 +200,7 @@
 
   /* ---------- the dialog ---------- */
 
-  /* What the dialog says, as a Claude Code page's Export session words it, the text being Markdown here. */
+  /* The dialog's words, taken from a Claude Code page's Export session; here the text is always Markdown. */
   const WORDS = Object.freeze({
     title: 'Export session',
     size: (n) => `Markdown, ${n.toLocaleString('en-US')} ${n === 1 ? 'character' : 'characters'}`,

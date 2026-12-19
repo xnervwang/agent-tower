@@ -11,8 +11,8 @@
  *
  * It is plain HTML and CSS, the logo's SVG written into the HTML, so that it is there from the page's first frame,
  * before any of the page's files has loaded. A tab or the sidebar shows the block as a page by itself (page()) from the
- * moment its conversation starts to open until the chat page is made (src/host/chat-editor.js), and once the opening
- * has taken a while that page has a line under it saying what the opening waits for (`why`). The chat page has it as
+ * moment its conversation starts to open until the chat page is made (src/host/chat-editor.js), and once opening
+ * has taken a while, a line under that page says what it is waiting for (`why`). The chat page has it as
  * the first thing in its body (markup(), src/ui/chat-panel.js html), covering the page until media/chat.js has drawn
  * the conversation the host sent it first and takes it away. If that takes a while too, a line shows under it
  * (`pageLate`): first about the page's files, then, once the page's script runs, about drawing the conversation
@@ -34,7 +34,7 @@ const LATE_MS = 3000;
    (media/chat.js). */
 const PAGE_FILES = "Loading the page's files";
 const PAGE_DRAWING = 'Drawing the conversation';
-/* The line of a tab whose conversation takes a while to open: the stage the opening waits on (chat/index.js
+/* The line of a tab whose conversation takes a while to open: the stage it is waiting at (chat/index.js
    openingStages), or, when that is not known, that it is slow. */
 const SLOW = 'Taking longer than usual';
 const whyOf = (stage) => { const s = String(stage || '').trim(); return s ? `Waiting for ${s}` : SLOW; };

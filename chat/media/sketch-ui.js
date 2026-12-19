@@ -11,20 +11,21 @@
  * a sidebar's page mostly is, a drawer from the bottom 70% of the view high, which closes when it is pressed on its own
  * edge, above or below the canvas, and dragged down past half its height (or flicked down), as Codex's does.
  * Which one is decided once, as it opens. Over the canvas: × at the top left, the tools in the middle (select, the pen,
- * the text, the shapes and the eraser; the drawer has no select and no text, as Codex's has none), Undo and Redo at the
- * top right (the drawer has no Redo, as Codex's has none), the width slider at the left, and along the bottom the
- * colours, a custom colour first, and Attach sketch. In the drawer the tools hide while a line is drawn.
+ * the text, the shapes and the eraser), Undo and Redo at the top right, the width slider at the left, and along the
+ * bottom the colours, a custom colour first, and Attach sketch. The drawer, like Codex's, has no select, no text and no
+ * Redo, and its tools hide while a line is drawn.
  *
  * Shapes opens a menu of the eight shapes under it, four by two, as Codex's does; picking one makes it the tool and
  * closes the menu. Opened from the keyboard the focus goes into it, and Esc closes it, not the editor, and gives the
  * focus back to Shapes; a press anywhere else closes it too, and one on the canvas does nothing more.
  *
- * The width slider is the stroke width of the pen and the shapes (2–48), the text size of the text tool (8–128) and the
- * eraser's size (4–96), as Codex's Sketch has them. While words are typed the slider is theirs, and using it leaves the
- * words open to type in (data-sketch-keep-text, media/sketch-text.js overlay); a colour picked while they are typed puts
- * them on the canvas first, picked, and is then theirs, as Codex's does. While an object is picked the slider is its
- * width (or its words' size), one drag of it one step, and the colours its colour; what the eraser left of a line has
- * no width to change, and the slider is off over it with Codex's words for why.
+ * The width slider is the stroke width of the pen and the shapes (2–48), the text size of the text tool (8–128) and
+ * the eraser's size (4–96), as Codex's Sketch has them. While words are typed the slider sets their size, and using it
+ * leaves the words open to type in (data-sketch-keep-text, media/sketch-text.js overlay); a colour picked while they
+ * are typed puts them on the canvas first, picked, and then colours them, as Codex's does. While an object is picked
+ * the slider sets its width (or its words' size), each drag of it one step to undo, and a colour picked sets its
+ * colour; what the eraser left of a line has no width to change, so over it the slider is off and its tooltip gives
+ * Codex's reason.
  *
  * On the canvas with the select tool, as in Codex's: the arrow keys move the object picked a pixel, ten with Shift, a
  * run of them one step; Delete and Backspace take it away; Enter opens picked words to type in; Esc lets it go. Copy
@@ -38,8 +39,8 @@
  * that takes no images: `offered()`), when the canvas is read-only too; the page's messages are looked at for that while
  * the box is open, and only then. Attaching exports the drawing (sketch-view.js exportDrawing) on the canvas's colour,
  * #212121 in a dark theme and white in a light one, and hands it to `attach`; the box closes once the page has taken it,
- * and when the page refuses it (`attach` gives { refused }), it stays open with the drawing and says the page's words
- * for why over the row of colours.
+ * and when the page refuses it (`attach` gives { refused }), it stays open with the drawing and shows the page's
+ * reason over the row of colours.
  *
  * A sketch attached before opens again as it was left (`again`, what `attach` was given with its picture as `sketch`):
  * its drawing, its history, its tool and its style, on a canvas of the size it was first drawn on, as Codex's reopens
@@ -76,7 +77,7 @@
     ['#f59e0b', 'yellow'], ['#16a34a', 'green'], ['#0d9488', 'teal'], ['#06b6d4', 'cyan'], ['#2563eb', 'blue'], ['#4f46e5', 'indigo'],
     ['#9333ea', 'purple'], ['#db2777', 'pink']].map(Object.freeze));
   const DARK = Object.freeze([Object.freeze(['#ffffff', 'white']), ...LIGHT.slice(1)]);
-  /* The custom colour's first value, before one is picked. */
+  /* The custom colour until one is picked. */
   const CUSTOM_FIRST = '#a855f7';
   const NARROW = '(max-width: 639px)';
   /* The square box is the smaller of the view's width and height less its margins, at most this. */
@@ -107,9 +108,9 @@
     return { min: r.min, max: r.max, value, kind, label: kind === 'eraser' ? WORDS.eraserSize : kind === 'text' ? WORDS.textSize : WORDS.strokeWidth,
       locked: !!o && o.kind === 'ink' };
   }
-  /* The type the box's copy of an object is put on the clipboard under. */
+  /* The clipboard type of the box's copy of an object. */
   const CLIP = 'application/x-agent-tower-sketch-object';
-  /* The page's words for why it did not take the sketch, from what `attach` gave; '' once it took it. */
+  /* The page's reason for not taking the sketch, from what `attach` gave; '' once it took it. */
   const refusalOf = (r) => (r && typeof r === 'object' && typeof r.refused === 'string' ? r.refused : '');
   /* What key event `e` asks the box for: 'undo', 'redo', or 'keep' for a key the message box would act on. */
   function keyOf(e, mac) {
@@ -351,7 +352,7 @@
     let release = () => {};
 
     /* A colour picked, as Codex's takes one: words being typed go on the canvas first, picked; the object picked takes
-       it, a go of the colour picker one step (`group`); the eraser, or select with nothing picked, turns into the pen. */
+       it, one use of the colour picker one step to undo (`group`); the eraser, or select with nothing picked, turns into the pen. */
     function pick(c, group = null) {
       if (editor.getSnapshot().readOnly) return;
       if (editor.getSnapshot().textEdit) { editor.commitText(); view.canvas.focus({ preventScroll: true }); }
@@ -360,7 +361,7 @@
       if (s.activeTool === 'eraser' || (s.activeTool === 'select' && !s.selection)) editor.setTool('pen');
     }
 
-    /* Where the menu goes: under Shapes, its middle under Shapes' middle, 10 pixels inside the box's edges. */
+    /* Where the menu goes: centred under Shapes, kept 10 pixels inside the box's edges. */
     function placeMenu() {
       if (!shapesBtn) return;
       const f = frame.getBoundingClientRect(), b = shapesBtn.getBoundingClientRect();
@@ -380,7 +381,7 @@
       paint();
       if (!pointer) (shapeBtns.find((b) => b.getAttribute('aria-pressed') === 'true') || shapeBtns[0]).focus({ preventScroll: true });
     }
-    /* The menu closed, the focus given back to Shapes when `back` (it was opened from the keyboard, or Esc closed it). */
+    /* Closes the menu, and gives the focus back to Shapes when `back` (it was opened from the keyboard, or Esc closed it). */
     function closeMenu({ back = false } = {}) {
       if (!menuOpen) return;
       menuOpen = false;
@@ -396,7 +397,7 @@
       closeMenu();
     };
     page.addEventListener('pointerdown', outside, true);
-    /* A go of the colour picker, from the click that opens it: its changes to the object picked undo at once. */
+    /* One use of the colour picker, from the click that opens it: its changes to the object picked undo as one step. */
     let colorGo = null;
     customInput.addEventListener('click', () => { colorGo = idOf('color'); pick(customInput.value, colorGo); });
     customInput.addEventListener('input', () => pick(customInput.value, colorGo));
@@ -505,7 +506,7 @@
       slider.setAttribute('aria-valuemax', String(sl.max));
       slider.setAttribute('aria-valuenow', String(Math.round(sl.value)));
       slider.setAttribute('aria-disabled', String(off || sl.locked));
-      /* Over an ink picked, Codex's words for why its width is not there to change. */
+      /* Over a picked ink, Codex's tooltip saying it has no width to change. */
       if (sl.locked) slider.title = WORDS.widthLocked; else slider.removeAttribute('title');
       slider.style.setProperty('--at', String(sl.max > sl.min ? (sl.value - sl.min) / (sl.max - sl.min) : 0));
       expand();
@@ -655,7 +656,7 @@
     /* ---- copy and paste: the object picked, as Codex's copies it ---- */
     /* VS Code gives the page its Copy, Cut and Paste by running the page's own commands, which go where the page's
        selection is (the caret left in the message box behind the box, or the body) rather than to the canvas that has
-       the focus: while the focus is in the box, and not in a field typed in, they are the box's wherever they go, and a
+       the focus: while the focus is in the box, and not in a field typed in, the box takes them wherever they would go, and a
        paste or a cut that would act on a field behind it does nothing there. */
     const ours = () => box.contains(page.activeElement) && !typesIn(page.activeElement);
     const behind = (e) => !!e.target && !box.contains(e.target);

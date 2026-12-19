@@ -16,10 +16,10 @@
  *           What the eraser left of a line or a shape: filled polygons, the first ring of each its edge and the others
  *           its holes.
  *   line, arrow  { id, kind, from: { x, y }, to: { x, y }, style: { color, width } }
- *           A straight line, and one with a solid three-cornered head at `to`.
+ *           A straight line, and an arrow: a line with a solid triangular head at `to`.
  *   rectangle, ellipse, triangle, diamond, star, heart  { id, kind, bounds: { x, y, width, height }, style: { color, width } }
  *           A shape's outline, drawn and never filled, in `bounds`; the triangle, the diamond, the star and the heart
- *           fill the box their outline is drawn in, the box the pointer was dragged over.
+ *           fill the box the pointer was dragged over.
  *   text    { id, kind: 'text', text, bounds: { x, y, width, height }, style: { color, size } }
  *           Words in a box `width` wide that they wrap in (media/sketch-text.js lays them out), `size` the font's.
  *
@@ -35,7 +35,7 @@
      in a width outside it that an object already has. */
   const PEN = Object.freeze({ min: 2, max: 48, width: 12 });
   const ERASER = Object.freeze({ min: 4, max: 96, width: 32 });
-  /* The pressure a pen's line starts at and the least it goes down to. */
+  /* A pen line's starting pressure and its lowest. */
   const START_PRESSURE = 0.58;
   const LEAST_PRESSURE = 0.08;
   /* A point closer than this to the one before it (in CSS pixels at the editor's scale) is not a new point. */
@@ -105,7 +105,7 @@
     const pressure = source === 'speed' ? clamp(eased, prev.pressure - down, prev.pressure + up) : eased;
     return { x: sample.x, y: sample.y, time, velocity, pressure, source };
   }
-  /* The width of a line `width` wide at point `p`: the full width at pressure 1, down to 42% of it at pressure 0. */
+  /* The line's width at point `p`: all of `width` at pressure 1, down to 42% of it at pressure 0. */
   const widthAt = (p, width) => (p.pressure == null ? width : width * (0.42 + 0.58 * Math.sin(clamp(p.pressure, 0, 1) * Math.PI / 2)));
 
   /* ---------- points ---------- */
@@ -222,9 +222,9 @@
     for (const poly of polygons || []) for (const [x, y] of (poly && poly[0]) || []) pts.push({ x, y });
     return boxOfPoints(pts, 0);
   }
-  /* What object `o` covers, its line's width taken in; null for one that draws nothing. A pen line's is the box of the
-     points it is drawn through (smooth) and their widths, a shape's its outline's box and half its line's width round
-     it, an arrow's its line's and its head's, a text's its box. It is the box a picked object's handles are on. */
+  /* What object `o` covers, its line's width included; null for one that draws nothing. For a pen line it is the box of
+     the points it is drawn through (smooth) and their widths; for a shape, its outline's box grown by half the line's
+     width; for an arrow, its line and its head; for text, its box. A picked object's handles sit on this box. */
   function bounds(o) {
     if (!o) return null;
     if (o.kind === 'stroke') return boxOfPoints(smooth(o.points || [], o.style.width), (p) => widthAt(p, o.style.width) / 2);
@@ -274,9 +274,8 @@
 
   /* A box with its width and height made positive, the corner it is measured from moved to match. */
   const norm = (b) => ({ x: Math.min(b.x, b.x + b.width), y: Math.min(b.y, b.y + b.height), width: Math.abs(b.width), height: Math.abs(b.height) });
-  /* A box made `r` larger on every side. */
   const grow = (b, r) => { const n = norm(b), k = Number.isFinite(r) ? Math.max(r, 0) : 0; return { x: n.x - k, y: n.y - k, width: n.width + 2 * k, height: n.height + 2 * k }; };
-  /* A box made `w` smaller in each direction, half on each side, as far as it goes: where a line `w` wide can be drawn
+  /* A box made `w` smaller in each direction, half on each side, but not below zero: where a line `w` wide can be drawn
      inside it without its edge leaving it. */
   function inset(b, w) {
     if (!b) return null;
@@ -395,9 +394,9 @@
     return { ...out, from: { x: out.from.x + mx, y: out.from.y + my }, to: { x: out.to.x + mx, y: out.to.y + my } };
   }
   /*
-   * The shape a drag makes, as Codex's Sketch makes it while it is dragged: `start` where it went down, `current` where
-   * the pointer is, Shift held or not (constrain), `surface` the canvas, which the shape and its line stay inside. A
-   * shape whose line is wider than the canvas is none (null). `kind`, or the editor's `tool`, is which shape.
+   * The shape of a drag, following Codex's Sketch: `start` where the pointer went down, `current` where it is now,
+   * Shift held or not (constrain), `surface` the canvas, which the shape and its line stay inside. A shape whose line is
+   * wider than the canvas is none (null). `kind` (or the editor's `tool`) names the shape.
    */
   function shapeFrom({ id, kind: named, tool, start, current, shift = false, style }, surface = null) {
     const kind = named || tool;
@@ -420,7 +419,7 @@
     if (o.kind === 'line' || o.kind === 'arrow') return dist(o.from, o.to) < least;
     return !(o.bounds.width >= least && o.bounds.height >= least);
   }
-  /* A finished shape, as it is kept. */
+  /* A finished shape in the form the document stores. */
   function finishShape(o) {
     const style = Object.freeze({ color: o.style.color, width: o.style.width });
     if (o.kind === 'line' || o.kind === 'arrow') return Object.freeze({ id: o.id || newId(), kind: o.kind, from: Object.freeze({ x: o.from.x, y: o.from.y }), to: Object.freeze({ x: o.to.x, y: o.to.y }), style });
@@ -453,7 +452,7 @@
     return inner;
   }
   const side = (a, b, c) => (a.x - c.x) * (b.y - c.y) - (b.x - c.x) * (a.y - c.y);
-  /* Whether `p` is inside the triangle a, b, c (not one of no area). */
+  /* Whether `p` is inside the triangle a, b, c; false for a triangle of no area. */
   function inTriangle(p, a, b, c) {
     if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) === 0) return false;
     const r = side(p, a, b), s = side(p, b, c), t = side(p, c, a);
@@ -547,8 +546,9 @@
     if (o.kind === 'ink') return { ...o, bounds: b, polygons: o.polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => [x + d.x, y + d.y]))) };
     return { ...o, bounds: b };
   }
-  /* Move `d` of `o` made as much smaller as keeps it inside `surface`, as Codex's Sketch keeps an object it moves: one
-     larger than the canvas way covers it that way; one already partly off the canvas is not pulled back. */
+  /* Move `d` of `o` made as much smaller as keeps it inside `surface`, as Codex's Sketch keeps an object it moves: an
+     object larger than the canvas along an axis keeps covering the canvas along it; one already partly off the canvas
+     is not pulled back. */
   function keptIn(o, d, surface) {
     const r = surface ? bounds(o) : null;
     if (!r) return d;
@@ -572,8 +572,8 @@
   /* A pen line of one point, which is a dot: its size is what a resize changes. */
   const isDot = (o) => o.kind === 'stroke' && !(o.resizeBasis && (o.resizeBasis.x != null || o.resizeBasis.y != null))
     && o.points.length > 0 && o.points.every((p) => p.x === o.points[0].x && p.y === o.points[0].y);
-  /* The box a resize scales: a pen line's points' (a dot's bounds), a line's or an arrow's two ends', an ink's, a
-     rectangle's or an ellipse's bounds, the other shapes' corners'. */
+  /* The box a resize scales: for a pen line, the box of its points (a dot's bounds); for a line or an arrow, of its two
+     ends; for an ink, a rectangle or an ellipse, its bounds; for the other shapes, the box of their corners. */
   function geomBox(o) {
     if (o.kind === 'stroke') return isDot(o) ? bounds(o) : boxOfPoints(o.points, 0);
     if (o.kind === 'line' || o.kind === 'arrow') return boxOfPoints([o.from, o.to], 0);

@@ -10,10 +10,10 @@
  *   - the page says it is up ('ocChangesReady'): it is told whether to show the button, which it does once the
  *     conversation has a turn, and the figures last read for the conversation in this window ('ocChanges');
  *   - its button ('ocReview'): the changes are read (one `opencode api session.diff` in a server of its own, as
- *     sessionChanges() reads them), the page is given their figures, and they open in a multi-file diff titled
- *     "Changes: <title>", each file as it was before the conversation first changed it on the left and as it is now on
- *     the right, as a Claude Code page's do (src/host/claude-extras.js). With none, a notification says so, and why
- *     where OpenCode took no snapshots of the conversation's folder;
+ *     sessionChanges() reads them), the page is given their figures, and they open, as a Claude Code page's do
+ *     (src/host/claude-extras.js), in a multi-file diff titled "Changes: <title>", each file as it was before the
+ *     conversation first changed it on the left and as it is now on the right. With none, a notification says so, and
+ *     why where OpenCode took no snapshots of the conversation's folder;
  *   - a turn that ends: the figures shown are marked as maybe out of date. Nothing is read until the user opens the
  *     changes again: each reading starts an OpenCode for a second or so, which is not done for every turn.
  */
@@ -23,13 +23,13 @@ const { sidesOf, totalsOf } = require('../opencode/session-changes');
 
 const CHANGES_SCHEME = 'agenttowerchat-oc-changes';
 const CHANGES_LIST_SCHEME = 'agenttowerchat-oc-changes-list';
-/* The characters of a conversation's title in its changes tab's title. */
+/* How many characters of a conversation's title its changes tab shows. */
 const TITLE_MAX = 24;
 /* The most text one multi-file diff holds; the files past it are named as not compared. */
 const DIFF_BUDGET = 32 * 1024 * 1024;
 /* How many opened sets of changes keep their texts; an older tab says it is out of date. */
 const KEEP_SETS = 4;
-/* How many conversations' last figures are kept. */
+/* How many conversations keep their last figures. */
 const KEPT = 200;
 const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', noText: ' because OpenCode gave no text of it' });
 const MAX_ERROR = 300;
