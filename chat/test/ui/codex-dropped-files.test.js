@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A file of any type dropped on a Codex page or pasted into its message box is sent the way a file picked with Codex's
- * "+" is: it shows as the same square in the box (media/codex-messages.js fileTile), the engine writes a copy for Codex
- * to read by its path (src/engines/codex/documents.js), and, as in Codex's panel, the same file goes in once. A second
- * copy of it, or a copy of a file a card already names, is not added, and a card for a file that is in the box as a
- * copy replaces the copy. The extension compares the bytes (chat/src/host/codex-files.js sameFile). The engine's
- * copy has its own test in test/parts/96zzq-codex-documents.js.
+ * "+" is: it shows as the same square in the box (media/codex-messages.js fileTile), and the engine writes a copy for
+ * Codex to read by its path (src/engines/codex/documents.js). As in Codex's panel, each file goes in only once: a
+ * second copy of it is not added, nor a copy of a file a card already names, and a card for a file whose copy is
+ * already in the box replaces that copy. The extension compares the bytes (chat/src/host/codex-files.js sameFile).
+ * The engine's copy has its own test in test/parts/96zzq-codex-documents.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ test('a file dropped or pasted on a Codex page looks like a file picked with "+"
     'its name in the bar, and a × the page\'s own listener reads');
   assert.equal(tile.listeners.click, undefined, 'a copy has no file behind it to open on a click');
   assert.match(PAGE, /if \(CM && !doc\.editor && !doc\.pasted\) \{\n\s*const tile = CM\.fileTile\(\{ name: doc\.name \}, `doc:\$\{doc\.id\}`\);\n\s*tile\.classList\.add\('cx-tile-still'\);/,
-    'the page draws such a file this way; a text from an editor command keeps its card');
+    'the page draws a dropped file as a square; a text attached by an editor command keeps its card');
   assert.match(CM_CSS, /#attachments \.att-card\.cx-file-tile\.cx-tile-still \{\s*cursor: default;/, 'the pointer stays an arrow over it');
   /* The page's own 24px chips (a picture) in a row with a square: their words on the line of the square's name, the
      middle of the square's bar. */
@@ -130,7 +130,7 @@ test('the extension compares a copy\'s bytes with the files the cards name', asy
   assert.deepEqual(said.sort((a, b) => a.id.localeCompare(b.id)), [{ type: 'sameFile', id: 'same-1', same: true }, { type: 'sameFile', id: 'same-2', same: false }]);
 });
 
-test('the panel sends a file of any type only to an engine that says anyFile', async (t) => {
+test('the panel sends a file of any type only to an engine that declares anyFile', async (t) => {
   const panelWith = (takes) => {
     const panel = createFakePanel();
     const conversation = { engine: 'codex', on: () => () => {}, send: async () => null, abort() {}, setModel: async () => {}, dispose() {},

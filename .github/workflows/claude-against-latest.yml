@@ -12,17 +12,18 @@
 # and control request, and compares them with the lists in src/engines/claude/protocol-known.js. It then compares the
 # settings schema the package carries with SchemaStore's newest, which only prints hints.
 #
-# The exit code is left to fail the step. 1 is a name in no list, one the engine handles that the release no longer has,
-# or a declaration the check could not read; anything else is the check not having run at all, which is also worth a red
-# run, because a check that quietly stopped working reads the same as one that keeps passing.
+# The exit code is left to fail the step. Exit 1 means one of three things: a name that is in none of the lists, a name
+# the engine handles that the release no longer has, or a declaration the check could not read. Any other code means
+# the check did not run at all. That fails the run too, so that a check that has stopped working does not go unnoticed.
 #
 # A difference (exit 1) also goes into an issue naming the Claude Code release and quoting the lines that failed, so it
 # is seen without anyone opening the runs. A release has at most one issue: a later failure reopens it if it was closed,
 # and a later pass against the same release closes it, naming the commit the check passed on. A check that could not run
-# (exit 2) leaves every issue as it is: it says nothing about the release. Only a scheduled run and one started by hand
-# touch an issue; run by hand with issue_preview, the workflow only writes in the run's summary what it would do.
+# (exit 2) leaves every issue as it is: it says nothing about the release. Only scheduled and manual runs touch an
+# issue, and a manual run with issue_preview only writes in the run's summary what it would do.
 #
-# What the engine does not handle yet, and what a release no longer has that the engine does not rely on, print as notes.
+# Two kinds of difference only print a note: a name the engine does not handle yet, and a name a release no longer has
+# that the engine does not rely on.
 name: claude-against-latest
 
 on:
@@ -80,7 +81,7 @@ jobs:
           {
             echo '## Against the latest Claude Code'
             if [ "${{ steps.latest.outputs.code }}" != '0' ] && [ "${{ steps.latest.outputs.code }}" != '1' ]; then
-              echo 'The check could not run, so it says nothing about the release.'
+              echo 'The check could not run, so this run does not judge the release.'
             fi
             echo '```'
             cat report.txt || echo 'the check produced no report'
@@ -115,7 +116,7 @@ jobs:
 
             if (passed) {
               if (!version || !already || already.state !== 'open') {
-                said.push(version ? `No open issue is titled "${title}", so none is closed.` : 'The report names no release, so no issue is closed.');
+                said.push(version ? `No open issue is titled "${title}", so none is closed.` : 'No issue is closed: the report names no release.');
                 return done();
               }
               await act(`Closes #${already.number}, saying the check passed on ${context.sha.slice(0, 7)} against Claude Code ${version}.`, async () => {
@@ -135,16 +136,16 @@ jobs:
 
             const body = [
               // GitHub shows each newline of an issue body as a line break, so each paragraph is one string.
-              `The check of the Claude engine against the latest Claude Code failed on Claude Code **${version}**.`,
+              `The check against the latest Claude Code failed on release **${version}**.`,
               '',
-              'The Claude engine runs the claude program it finds and follows its stream-json protocol: the messages it '
-                + 'writes, the subtypes of its system messages, and the control requests either side sends. When a release '
-                + 'sends something under a name the engine does not know, nothing fails: the conversation stops showing that '
-                + 'part, or a request the program sends goes unanswered.',
+              'The Claude engine runs the claude program it finds and follows its stream-json protocol. That protocol covers '
+                + 'the messages the program writes, the subtypes of its system messages, and the control requests either side '
+                + 'sends. If a release sends a type, subtype or request the engine does not know, nothing fails. The '
+                + 'conversation just stops showing that part, or a request from the program goes unanswered.',
               '',
               '### What the check said',
               '',
-              `The lines that failed are below; the whole report is in the summary of [the run](${run}).`,
+              `The whole report is in the summary of [the run](${run}).`,
               '',
               '```',
               failing.trim() || report.trim().slice(-LIMIT),
@@ -152,15 +153,15 @@ jobs:
               '',
               '### Where to look',
               '',
-              'The lists, each entry saying where the engine handles it or why it does not, are in '
-                + '`src/engines/claude/protocol-known.js`; the engine is in `src/engines/claude/`. Run '
-                + '`node test/claude-against-latest.js` to reproduce, with `CLAUDE_PROTOCOL_VERSION` set to check one release.',
+              'The lists are in `src/engines/claude/protocol-known.js`; each entry says where the engine handles it, or '
+                + 'why it does not. To reproduce, run '
+                + '`node test/claude-against-latest.js`, with `CLAUDE_PROTOCOL_VERSION` set to check one release.',
             ].join('\n');
 
             if (already && already.state === 'open') {
-              said.push(`#${already.number} is open for this release already, so it is left as it is.`);
+              said.push(`#${already.number} is already open for this release; nothing changes.`);
             } else if (already) {
-              await act(`Opens #${already.number} again, saying the check failed again on ${context.sha.slice(0, 7)}.`, async () => {
+              await act(`Reopens #${already.number} with a comment that the check failed on ${context.sha.slice(0, 7)}.`, async () => {
                 await github.rest.issues.update({ ...repo, issue_number: already.number, state: 'open' });
                 await github.rest.issues.createComment({ ...repo, issue_number: already.number,
                   body: `The check failed again on ${commit} against Claude Code ${version}; the lines that failed are in the summary of [the run](${run}).` });

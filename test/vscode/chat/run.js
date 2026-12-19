@@ -3999,6 +3999,10 @@ async function main() {
        the host restarts, hands over to a newer build and is killed: the app-server goes on under the next host each
        time, and the work ends there, each reply once (lib/host-handover-codex.js). */
     if (!real && step('host-handover-codex')) await require('./lib/host-handover-codex').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
+    /* Two Claude Code conversations, one with a turn running and one idle, as the package under test is installed over a
+       build of its own: the idle one goes to the newer host at once, the busy one once its turn and the message queued
+       behind it are over, each message read once, and the earlier host then exits (lib/host-handover-each.js). */
+    if (!real && step('host-handover-each')) await require('./lib/host-handover-each').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     /* The window's side of sending on a Codex page and an OpenCode page in the conversation host: a message queued
        behind a turn is kept when its tab closes and when the window reloads, and is answered once; a save that hangs,
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
@@ -5711,6 +5715,10 @@ async function main() {
     /* An open command request on a Codex page 262 and 400 pixels wide, its fold button on the title's first line
        (lib/cx-cardfold.js). */
     if (!real && step('cx-cardfold')) await require('./lib/cx-cardfold').run({ page, call, check, shot, until, sleep, frameWith });
+    /* The box for telling Codex what to do instead on a Codex request's card, on a stand-in whose turns go on after a
+       denial as Codex's do: the words go after the denial, steered into the turn that goes on or starting one once the
+       denial ended it, and show as the user's message (lib/cx-deny-words.js). */
+    if (!real && step('cx-deny-words')) await require('./lib/cx-deny-words').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     /* A command's long output folded back by Show less once shown, on a Claude Code, an OpenCode and a Codex page, and
        Copy output clear of the Codex box's scroll bar (lib/out-fold-back.js). */
     if (!real && step('out-fold-back')) await require('./lib/out-fold-back').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -6439,6 +6447,9 @@ async function main() {
        short draft, a long one, and the host posting the page lists and plans meanwhile; each must stay under a ceiling
        (lib/typing-lag.js). */
     if (!real && step('typing-lag')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The same keys on conversations of up to 10,000 rows. It runs only when AGENT_TOWER_CHAT_UI_STEPS names it,
+       before a release or after a change to how the page draws its log. */
+    if (!real && picked && picked.has('typing-lag-long') && step('typing-lag-long')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT, long: true });
     /* How much CPU the conversation host and the extension host take on average over a few minutes while a Codex, a
        Claude Code and an OpenCode page are open and nothing happens; each must stay under a ceiling (lib/idle-cpu.js). */
     if (!real && step('idle-cpu')) await require('./lib/idle-cpu').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT, reload: w.reload, home: p.home });

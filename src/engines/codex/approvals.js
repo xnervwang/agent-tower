@@ -319,7 +319,7 @@ const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it wo
 const NUDGE_TEXT_CHATGPT = 'Codex can automatically approve eligible actions while it works. Approve for me is in the approval mode menu.';
 
 /*
- * The suggestion of Approve for me in one conversation: note(decision, counts) counts an approval when `counts`
+ * The suggestion of Approve for me in one conversation: note(decision, counts) adds an approval to the count when `counts`
  * is true (the conversation is in Codex's default mode, conversation.js nudgeCounts) and returns the row to show on the
  * third; null otherwise. dismiss(keep) takes the standing suggestion away, answered or withdrawn, and starts the count
  * again from 0; with `keep` (Keep manual approvals) no answer counts any more. `withoutCredits()` says, when the row is
@@ -346,7 +346,7 @@ function createNudge({ withoutCredits = () => false } = {}) {
       count = 0;
       return true;
     },
-    /* Its count, for a later conversation host to go on from (conversation.js durable()). */
+    /* Save and restore the count, so that a later conversation host continues from it (conversation.js durable()). */
     snapshot: () => ({ count, stands, kept }),
     restore(s) {
       if (!s || typeof s !== 'object') return;

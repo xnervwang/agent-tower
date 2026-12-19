@@ -53,7 +53,7 @@ test("with no room for the rail over the bottom bar, the rail is hidden as on ev
   assert.equal(value(rule(read('media', 'claude-row-look.css'), 'body #rail.rail-by'), 'visibility'), 'hidden',
     "the rail takes rail-by with the bar and is hidden by the shared rule");
   const bar = rule(CSS, '#bottom');
-  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "the bar's contents end --page-side before the page's right side");
+  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "the bar's contents stop --page-side from the page's right edge");
   assert.match(value(bar, 'background'), /\/ calc\(100% - var\(--sb, 0px\)\) 100%/, "its background the page's width less the log's scrollbar");
   assert.ok(!/rail-by/.test(CSS), "chat.css, the three pages' sheet, has no rail-by");
 });
@@ -110,7 +110,7 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test('a request in the message box\'s place: the bar and the rail take rail-by while the rail has no room over the bar, and lose it once there is room', () => {
+test('a request in the message box\'s place: the bar and the rail take rail-by while the rail does not fit above the bar, and lose it once it fits', () => {
   /* The rail ends past the bar's top and its fading strip less 4px (170px). The request is 190px down the log's part
      of the page, which leaves room above it for the rail. */
   const g = { railBottom: 230, barTop: 150 };

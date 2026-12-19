@@ -156,7 +156,7 @@ test('the CodeLens is over a TODO comment of a file of any length, as Codex\'s e
   c.dispose();
 });
 
-/* A file with one TODO comment, whose text the lens provider reads, counting the reads. */
+/* A file with one TODO comment; `reads` counts how often the lens provider reads its text. */
 function todoDoc(text = 'a = 1\n  // TODO: make it two\n') {
   const doc = { uri: { scheme: 'file', fsPath: '/w/a.js' }, reads: 0,
     getText() { doc.reads++; return text; },
@@ -184,14 +184,14 @@ test('agentTower.chat.commentCodeLens picks the agent of the link over TODO comm
     st.config.commentCodeLens = value;
     assert.deepEqual(titles(), [], `${JSON.stringify(value)} shows none`);
   }
-  assert.deepEqual(looked, ['claude', 'opencode'], 'the program of Claude Code and of OpenCode is looked for when their link is first wanted, Codex\'s is the one the window knows');
+  assert.deepEqual(looked, ['claude', 'opencode'], 'the programs of Claude Code and OpenCode are looked for when their link is first needed; Codex\'s is already known to the window');
   assert.deepEqual(cmds.LENS_AGENTS, { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
   assert.equal(cmds.lensTitle('opencode'), 'Implement with OpenCode');
   assert.equal(st.lenses.length, 1, 'one provider whatever the setting picks');
   c.dispose();
 });
 
-test('the link over TODO comments shows only while the program of the agent it picks is found, and the file is not read meanwhile', async () => {
+test('the link over TODO comments shows only once the picked agent\'s program is found, and the file is not read until then', async () => {
   const answers = { claude: false, opencode: null };
   let asks = 0;
   const { c, st } = make({ config: { commentCodeLens: 'claude' }, lookProgram: async (engine) => { asks++; return answers[engine]; } });
@@ -206,7 +206,8 @@ test('the link over TODO comments shows only while the program of the agent it p
   assert.equal(asks, 1, 'looked for once, not each time VS Code asks for the lenses');
   assert.equal(doc.reads, 0, 'the file is not read while no lens can show');
   assert.equal(changes, 0, 'a program not found changes nothing');
-  /* Claude Code installed since: a change of its channels, or of the window's extensions, has it looked for again. */
+  /* Claude Code has been installed since: a change to its channels or to the window's extensions makes the provider
+     look for it again. */
   answers.claude = true;
   st.exts.fire();
   assert.equal(changes, 1, 'the lenses are asked for again');
@@ -218,12 +219,12 @@ test('the link over TODO comments shows only while the program of the agent it p
   st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.claude.channels' });
   p.provideCodeLenses(doc);
   await settle();
-  assert.deepEqual(p.provideCodeLenses(doc), [], 'its channels changed and name no program now');
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'its channels were changed to name no program');
   st.config.commentCodeLens = 'opencode';
   st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.commentCodeLens' });
   p.provideCodeLenses(doc);
   await settle();
-  assert.deepEqual(p.provideCodeLenses(doc), [], 'none while it cannot be told whether OpenCode is there');
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'none while it is unknown whether OpenCode is installed');
   answers.opencode = true;
   c.lookAgain();
   p.provideCodeLenses(doc);
@@ -255,7 +256,7 @@ test('the link over TODO comments waits for the setting it replaces to be carrie
   st.config.commentCodeLens = 'off';
   carried();
   await settle();
-  assert.equal(changes, 1, 'the lenses are asked for again once it is');
+  assert.equal(changes, 1, 'the lenses are asked for again once it is carried over');
   assert.deepEqual(p.provideCodeLenses(doc), [], 'and follow the value carried over');
   st.config.commentCodeLens = 'codex';
   assert.equal(p.provideCodeLenses(doc).length, 1);
@@ -667,7 +668,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.deepEqual(['agentTower.chat.reopenDroppedTabs', 'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.commentCodeLens', 'agentTower.chat.openOnStartup']
     .map((k) => [k, props[k] && props[k].type, props[k] && props[k].default]),
   [['agentTower.chat.reopenDroppedTabs', 'boolean', true], ['agentTower.chat.reopenClosedSessionShortcut', 'boolean', true], ['agentTower.chat.commentCodeLens', 'string', 'codex'], ['agentTower.chat.openOnStartup', 'boolean', false]]);
-  assert.deepEqual(props['agentTower.chat.commentCodeLens'].enum, ['off', 'claude', 'codex', 'opencode'], 'the link over TODO comments is off or one agent\'s');
+  assert.deepEqual(props['agentTower.chat.commentCodeLens'].enum, ['off', 'claude', 'codex', 'opencode'], 'the link over TODO comments is off or names one agent');
   assert.equal(props['agentTower.chat.commentCodeLens'].enumDescriptions.length, 4);
   assert.equal(props['agentTower.chat.codex.commentCodeLens'], undefined, 'the setting it replaces is gone');
   assert.deepEqual(props['agentTower.chat.codex.composerEnterBehavior'].enum, ['enter', 'cmdIfMultiline', 'cmdAlways']);

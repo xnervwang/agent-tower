@@ -128,10 +128,10 @@ async function run(t) {
 
     /* Opens the menu by a right click on `what` at `position`, waits for `item` in it, and gives its groups; the menu
        stays open. */
-    /* A right click that opens no menu at all (not one that comes late: the picture after the read then shows none)
-       while the window does not have the focus, which closes a menu as it opens, or while VS Code still has the layer
-       of the menu before over the window, which takes the click, is made again once; any other is read as it is. What
-       the window was like is written to the log. */
+    /* Retry a right click once when it opens no menu at all while the window lacks the focus (which closes a menu as
+       it opens) or while VS Code still has the previous menu's layer over the window (which takes the click). "No
+       menu" means none even in the snapshot taken after the wait, not a menu that only came late. Any other result is
+       taken as it is. The window's state is written to the log. */
     const menuOn = async (what, position, item) => {
       for (let i = 0; i < 2; i++) {
         await f.evaluate(() => { const s = window.getSelection(); if (s) s.removeAllRanges(); });

@@ -86,7 +86,7 @@ function readStatus(sel) {
 }
 const SEL = { box: BOX, content: CONTENT };
 
-/* In the page: the Status dialog's words while it waits, and the ring before them, or null while it does not wait. */
+/* In the page: the Status dialog's text and the ring before it while the dialog is loading; null otherwise. */
 function readLoading(box) {
   const b = document.querySelector(box);
   const m = b ? b.querySelector('.cl-dialog-message') : null;
@@ -142,7 +142,7 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const log = path.join(root, 'claude-status-scroll.jsonl');
-  /* The program's get_status answers wait until this file is there: the dialog is seen as it shows them waiting. */
+  /* The program holds its get_status answers until this file exists, so the dialog can be read while it is loading. */
   const letGo = path.join(root, 'claude-status-scroll-get-status');
   let id = '';
   try {
@@ -156,7 +156,7 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     await f.fill('#input', '/status');
     await f.press('#input', 'Enter');
-    /* Until the program answers: Loading status… after the panel's ring. */
+
     const wait = await until(() => f.evaluate(readLoading, BOX), 15000, 200);
     const ink = wait && (wait.dark ? '217,119,87' : wait.light ? '198,97,63' : '');
     check(!!wait && wait.text === 'Loading status\u2026' && wait.working && wait.ring.content === '""' && wait.ring.width >= 8 && wait.ring.width === wait.ring.height
@@ -165,7 +165,7 @@ async function run(t) {
     check(!!wait && !wait.box.settled && wait.box.opening === 'cl-opening' && wait.box.delay === '0.2s',
       'opened loading, the dialog is not settled yet and is held back for its first 0.2s, as the panel\'s new look holds a dialog that opens loading', wait && wait.box);
     const seen = await until(async () => { const x = await f.evaluate(readLoading, BOX); return x && x.box.opacity === '1' ? x : null; }, 5000, 100);
-    check(!!seen, 'and is seen once those 0.2s are over, still loading', seen || await f.evaluate(readLoading, BOX));
+    check(!!seen, 'and it is visible once those 0.2s are over, still loading', seen || await f.evaluate(readLoading, BOX));
     await shot('claude-status-scroll-00-loading', { features: ['claude-status-scroll'], part: EDITOR,
       expect: 'The page dimmed under a dialog titled "Status" near the top of the tab, with a close button at the right of the title, and under the title one line: a small orange ring open at its top, then "Loading status…" in grey, the ring level with the words. No facts, no section titles yet.' });
     fs.writeFileSync(letGo, '');
@@ -175,7 +175,7 @@ async function run(t) {
     const settled = await until(() => f.evaluate((s) => { const b = document.querySelector(s); const h = b && b.getBoundingClientRect().height;
       const kept = b ? parseFloat(getComputedStyle(b).getPropertyValue('--cl-settled-height')) || 0 : 0;
       return b && b.hasAttribute('data-settled') ? { kept, height: h } : null; }, BOX), 5000, 100);
-    check(!!settled && near(settled.kept, settled.height, 1), 'with its facts drawn the dialog is settled and keeps the height it has', settled);
+    check(!!settled && near(settled.kept, settled.height, 1), 'once its facts are drawn the dialog settles and keeps its height', settled);
 
     /* The ink in rows [from, to) of what scrolls, at its left half (the names): how far its pixels are from the raised
        surface, summed. Read from a picture of the whole window, in which a page pixel is 1 / PX of the picture's: a

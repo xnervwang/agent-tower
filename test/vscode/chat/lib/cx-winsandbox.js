@@ -109,7 +109,7 @@ async function run(t) {
     check(seen.banner.above, 'right over the message box, where the other banners go', seen.banner);
     check(asked('windowsSandbox/readiness') >= 1, 'the engine asked Codex whether its sandbox is ready', asked('windowsSandbox/readiness'));
     const named = await until(async () => { const r = await chat.evaluate(readPage); return r.mode === 'Ask for approval' ? r : null; }, 10000);
-    check(!!named, 'its approval mode button says Ask for approval, as Codex\'s page names the Read only mode it runs in until the sandbox is set up', named || await chat.evaluate(readPage));
+    check(!!named, 'its approval mode button says Ask for approval, the name Codex\'s page gives Read only until the sandbox is set up', named || await chat.evaluate(readPage));
     await shot('cxw1-winsandbox-banner', { features: ['codex windows sandbox'], part: '#workbench\\.parts\\.editor',
       expect: 'A new Codex conversation. Right above the message box a banner with round corners: at its left Windows\'s logo of four coloured squares, then "Finish Windows setup to continue" in bold with "Finish setup before creating files, editing code, or taking actions" in grey under it, and at its right a blue pill button "Continue". The banner has no spinner, close button or error mark, and it is the only banner over the message box. In the row under the message box the approval mode button says "Ask for approval".' });
     const users = seen.users;

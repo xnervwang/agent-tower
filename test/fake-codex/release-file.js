@@ -6,11 +6,11 @@
 /*
  * test/fake-codex/conv.js with its held turns released from outside the process, for a window test whose app-server
  * runs in a conversation host it cannot send requests to (test/vscode/chat/lib/host-handover-queued.js). Loaded through
- * FAKE_CODEX_EXTRA in place of conv.js.
+ * FAKE_CODEX_EXTRA in place of conv.js, to which it passes every method.
  *
  * FAKE_CODEX_RELEASE names a file. Each time its contents change from what they were when this process started, or
- * from what it last saw, the turns held in this process end as fake/release ends them; a turn held in another process
- * (the app-server of the next conversation host) is left to that process. conv.js answers every method.
+ * from what it last saw, this process ends its held turns the way fake/release does. Turns held in another process
+ * (the app-server of the next conversation host) are left alone.
  */
 const fs = require('fs');
 const conv = require('./conv');

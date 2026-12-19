@@ -125,7 +125,7 @@ function read() {
       dot.remove();
     }
   }
-  /* The pill's dot while the conversation waits for you. */
+  /* The pill's dot while the conversation waits for the user. */
   const pill = document.getElementById('background');
   const sum = pill && pill.querySelector(':scope > summary');
   if (sum) {
@@ -148,8 +148,8 @@ function read() {
   };
 }
 
-/* In the page: gives the conversation's row in the open map the waiting dot for a picture (`on`), or puts its own
-   dot back. */
+/* In the page, for a screenshot: puts the waiting dot on the conversation's row in the open map when `on` is set, and
+   puts the row's own dot back when it is not. */
 function showWaiting(on) {
   const dot = document.querySelector('#background .map-dialog .map-main .map-dot');
   if (!dot) return false;

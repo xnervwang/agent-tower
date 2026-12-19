@@ -260,14 +260,14 @@ test("Other's box keeps its keys, a folded card takes none, and Ctrl+Alt with Up
   assert.equal(nameOf(doc.activeElement), 'Tea');
 });
 
-test("a Codex page's question card takes its arrow keys as Codex's card does, not as the Claude Code panel's", () => {
+test("on a Codex page the question card handles arrow keys like Codex's card, not like the Claude Code panel", () => {
   const p = page('Codex');
   const card = p.ask({ ...ONE, fields: ONE.fields.map((f) => ({ ...f, title: f.description, description: f.title })) });
   answersOf(card, 0)[0].focus();
   assert.equal(key('ArrowDown').prevented, true, 'Down picks the next answer (chat.js cxCardKey)');
   assert.deepEqual([nameOf(doc.activeElement), answersOf(card, 0)[1].checked], ['Coffee', true], 'and the focus goes along');
   assert.equal(key('ArrowLeft').prevented, false, 'one question: Left is not the card\'s');
-  assert.equal(key('Enter').prevented, false, 'Enter is not one of its arrows');
+  assert.equal(key('Enter').prevented, false, 'Enter is left alone');
 });
 
 test('the answer the keys moved the focus to is ringed in the accent, one clicked in the quiet ink', () => {

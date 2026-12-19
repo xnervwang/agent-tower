@@ -749,12 +749,12 @@ const SCRIPTS = Object.freeze([
   ['media', 'context-ring.js'],
   ['media', 'context-usage.js'],
   ['media', 'plan-bar.js'],
+  /* An OpenCode page's Review changes, before chat.js, which makes it as window.OpenCodeChanges. */
+  ['media', 'opencode-changes.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
-  /* An OpenCode page's Review changes, before chat.js, which makes it as window.OpenCodeChanges. */
-  ['media', 'opencode-changes.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

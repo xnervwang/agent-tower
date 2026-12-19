@@ -36,7 +36,7 @@ async function play(ctx) {
     userModified: false, replaceAll: false });
   const read = call('Read', { file_path: at(FOOT.read) });
   ctx.result(read, '     1\tcat\n     2\tdog', { type: 'text', file: { filePath: at(FOOT.read), content: 'cat\ndog\n', numLines: 2, startLine: 1, totalLines: 2 } });
-  /* The user's refusal with its permission_decision, which tells the page the call never ran. */
+  /* A Bash call the user declines. The permission_decision in its result tells the page that the call never ran. */
   const declined = call('Bash', FOOT.declined);
   ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: declined, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base(), tool_use_result: 'User rejected tool use',

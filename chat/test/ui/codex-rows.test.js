@@ -62,7 +62,7 @@ test('a command left running that ends with no result is drawn as ended; a stopp
   assert.equal(ofKind(stopped, 'tool')[0].state, 'error', 'a row with its result keeps it');
 });
 
-test('a command aborted with its turn is shown running again once the engine reports that it still is', () => {
+test('a command aborted with its turn shows as running again when the engine reports it still running', () => {
   const ended = run([
     { type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'toolCall', id: 'c3', name: 'shell', input: { command: 'echo "server listening on 4173"; sleep 900' }, at: 2 },

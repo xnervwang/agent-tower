@@ -8,8 +8,8 @@
  * menu's Open Claude in Terminal and its Open in Terminal command. A new claude starts in a terminal of this window,
  * with no arguments of its own: a session of its own, not this conversation's, which goes on in its page while the one
  * in the terminal writes its own transcript. It starts as the channel starts the program (its program, arguments and
- * environment), in the folder given. The terminal itself, its shell, its command line and when it closes are
- * agent-terminal.js's.
+ * environment), in the folder given. agent-terminal.js opens the terminal and decides its shell, its command line and
+ * when it closes.
  *
  * open({ cwd, channel, location }) resolves to whether a terminal opened. `channel` names the channel of the
  * conversation it is opened from, and the channel the settings list first stands in for one no longer there; without
@@ -17,7 +17,7 @@
  * `location` 'bottom' opens it in the panel, as the command menu's row does; otherwise it opens beside the editor, as
  * the command does from the Command Palette.
  *
- * As Claude Code's, the terminal closes once claude, or another `claude ...` run there, ends with exit code 0. The
+ * Like Claude Code's terminal, it closes once claude, or another `claude ...` run in it, ends with exit code 0. The
  * terminal tab shows Claude Code's logo, like the panel's terminal (its resources/claude-logo.svg, packed here as
  * images/logos/claude.svg).
  *

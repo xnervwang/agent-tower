@@ -21,9 +21,9 @@
  *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window'). VS Code's
  *                           own requests reach the proxy only on Windows. The proxy recognizes them by the VS Code name
  *                           in Chromium's user agent. On Windows it also reads which program made a connection to
- *                           another host, with its parent processes. A connection from a program with no codex in
- *                           that chain, or from one whose name could not be read and that asked for one of
- *                           Anthropic's hosts, is refused all the same but recorded as kind 'other', not as codex's.
+ *                           another host, and that program's parent processes. Such a connection is still refused
+ *                           but recorded as kind 'other' instead of as codex's when no program in that chain is a
+ *                           codex, or when the program's name could not be read and it asked for an Anthropic host.
  *                           Resolves with
  *                           { dir, port, url, env(), events(), stop() }; env()
  *                           gives the variables that point a program's connections at the proxy, plus the one that
@@ -487,8 +487,8 @@ const WHO = (pid) => [
   `$p = ${Number(pid)}; $seen = @{}`,
   'while ($p -gt 0 -and $all.ContainsKey($p) -and -not $seen.ContainsKey($p)) { $seen[$p] = 1; $x = $all[$p]; Write-Output "$($x.ProcessId)`t$($x.Name)"; $p = [int]$x.ParentProcessId }',
 ].join('\n');
-/* The program id that netstat's output `text` lists for the connection from local port `from` to port `to`, or 0
-   when it lists none. */
+/* The id of the program that, in netstat output `text`, owns the connection from local port `from` to port `to`;
+   0 if there is none. */
 function pidIn(text, from, to) {
   for (const line of String(text || '').split(/\r?\n/)) {
     const m = /^\s*TCP\s+127\.0\.0\.1:(\d+)\s+127\.0\.0\.1:(\d+)\s+\S+\s+(\d+)\s*$/i.exec(line);
@@ -501,7 +501,7 @@ const runOut = (file, args) => new Promise((done) => {
   /* PowerShell started with a pipe for its input can wait for it to close before it runs the command. */
   if (child.stdin) child.stdin.end();
 });
-/* The parent chain of each program already read, by its id: a program refused once asks again and again (Claude Code's,
+/* The parent chains already read, by program id: a program refused once asks again and again (Claude Code's,
    a dozen times in half a minute), and reading every program on the machine each time with PowerShell, several at
    once, would starve the window under test of CPU. One PowerShell runs at a time. */
 const chains = new Map();
@@ -524,8 +524,8 @@ function windowsProgramOf(from, to) {
   });
 }
 
-/* Whether `chain` (programOf's) includes a codex, as the program itself or as one of its parents (for a git that a
-   codex started, say). */
+/* Whether `chain` (from programOf) contains a codex: the program itself, or one of its parents, as for a git that a
+   codex started. */
 const isCodex = (chain) => chain.some((x) => /^codex(\.exe)?$/i.test(String(x && x.name)));
 /* Hosts of Anthropic's, which a codex reaches only through a model provider at one of them, and checkConfig() refuses a
    provider that is not on this machine before the codex starts: one asked for by a program whose name could not be

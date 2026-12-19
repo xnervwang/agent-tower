@@ -3,11 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for the turns of stand-in-turns/claude-side-notes.js
-   (test/vscode/chat/lib/claude-side-notes.js and test/parts/96of-claude-side-notes.js): its list has the two models
-   those turns name, Opus 5.5 and Sonnet 5.5, by those names; set_model moves to the model it names, which get_settings
-   then says it applies; each apply_flag_settings is appended as a JSON line to CLAUDE_SIDE_NOTES_LOG, when set; and
-   get_usage is answered once a limit turn has said its window (the turns' usageAnswer()). */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for the turns in stand-in-turns/claude-side-notes.js
+   (used by test/vscode/chat/lib/claude-side-notes.js and test/parts/96of-claude-side-notes.js). Its model list has the
+   two models those turns name, Opus 5.5 and Sonnet 5.5. set_model switches to the named model, and get_settings then
+   reports it as applied. Each apply_flag_settings request is logged as a JSON line to CLAUDE_SIDE_NOTES_LOG if that is
+   set. get_usage gets an answer only after a limit turn has reported the 5-hour window (the turns' usageAnswer()). */
 const fs = require('fs');
 const turns = require('../stand-in-turns/claude-side-notes');
 
@@ -17,7 +17,7 @@ const MODELS = Object.freeze([
   Object.freeze({ value: 'claude-sonnet-5-5', resolvedModel: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5', description: 'For everyday tasks', supportsEffort: false }),
 ]);
 
-/* The model set_model last moved to, '' until then. */
+/* The model set_model last switched to; '' before any switch. */
 let picked = '';
 
 function control(request, defaults) {

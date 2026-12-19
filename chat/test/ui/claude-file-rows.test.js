@@ -146,8 +146,8 @@ test('17 rows or more: a bar 14px wide whose room is kept, the rows running on u
   /* The rows are the list's only children: the page heads no group of files, so the 17th child is the 17th row. */
   assert.match(PAGE, /const grouped = menu\.kind === 'slash' && /);
   assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && /);
-  /* A Sketch row over the files (media/sketch.js) is not a group of files: with it alone the list still says it is
-     looking or found none. */
+  /* A Sketch row above the file rows (media/sketch.js) is not a group of files, so when it is the only row the list
+     still shows Looking for files… or No files found. */
   assert.match(PAGE, /if \(menu\.kind === 'at' && \(!rows\.length \|\| \(!CX && menu\.items\.every\(\(it\) => it\.sketch\)\)\)\) rows\.push\(el\('div', 'menu-empty'/);
 });
 

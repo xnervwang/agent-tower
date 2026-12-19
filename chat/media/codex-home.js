@@ -152,7 +152,7 @@
   /* A model Codex treats as a Cyber one, whose Full access dialog warns of more: its id names cyber or daybreak. */
   const cyberModel = (id) => { const s = String(id || '').toLowerCase(); return s.includes('cyber') || s.includes('daybreak'); };
 
-  /* The "+" menu's rows: Add's three, the plugins, then Files. No Sketch: what the home page sends takes no pictures. */
+  /* The "+" menu's rows: Add's three, the plugins, then Files. No Sketch: a message sent from the home page cannot carry images. */
   function plusRows({ plan = false, plugins = [] } = {}) {
     return composerOf().plusItems({ plugins, adds: { files: true, goal: true, plan: true, planOn: plan, sketch: false } });
   }
@@ -1211,17 +1211,17 @@
       if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.homeTipId) tipFor.removeAttribute('aria-describedby');
       tipFor = null;
     };
-    /* Whether `btn` is on the page and drawn: not taken out, and neither it nor a part it is in hidden. */
+    /* Whether `btn` is still in the page and visible: not removed, not hidden, and not inside a hidden element. */
     const tipTargetShown = (btn) => !!btn && btn.isConnected && !btn.hidden && (typeof btn.getClientRects !== 'function' || btn.getClientRects().length > 0);
-    /* A hover goes with its control: while it shows, a change to the page that takes the control out or hides it, as
-       Plan's pill hides under the pointer once Backspace in the box turns plan mode off, takes the hover away too. A control taken out or hidden
-       has no mouseleave or blur of its own to do it. */
+    /* A removed or hidden control fires no mouseleave or blur, so while a hover shows, a page change that removes or
+       hides its control closes the hover. Backspace in the box, for one, turns plan mode off and hides Plan's pill
+       under the pointer. */
     const watchTip = () => {
       if (tipWatch || typeof MutationObserver !== 'function' || !document.body) return;
       tipWatch = new MutationObserver(() => { if (tipFor && !tipTargetShown(tipFor)) hideTip(); });
       tipWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
     };
-    /* A resize that hides a hover's control takes the hover away too (watchTip). */
+    /* The same for a resize that hides the control (watchTip covers changes to the page). */
     if (typeof window === 'object' && window && typeof window.addEventListener === 'function') {
       window.addEventListener('resize', () => { if (tipFor && !tipTargetShown(tipFor)) hideTip(); });
     }
@@ -1239,7 +1239,7 @@
        string or its parts (tipPart); one with a key lays them in a row. */
     const showTip = (btn, lines, { center = false, side = 'bottom', tight = false, gap = TIP_GAP } = {}) => {
       hideTip();
-      /* A control taken out or hidden while its hover waited has none. */
+      /* No hover for a control that was removed or hidden during the hover delay. */
       if (!tipTargetShown(btn)) return;
       tipBox = node('div', `home-tip${center ? ' home-tip-center' : ''}${tight ? ' home-tip-tight' : ''}`);
       tipBox.setAttribute('role', 'tooltip');

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for a Claude Code page the sidebar's + keeps as its new conversation (chat/index.js keepsOwn) going back to
- * the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it: the starting mode
- * of the window's settings (src/engines/claude/launch.js startingMode()), the chat panel's resetMode() and the
- * window's call of it.
+ * Tests for a Claude Code page that the sidebar's + reuses for its new conversation (chat/index.js keepsOwn): the page
+ * returns to the starting mode, as a new session from the Claude Code panel's + does. They cover the starting mode read
+ * from the window's settings (src/engines/claude/launch.js startingMode()), the chat panel's resetMode(), and where the
+ * window calls it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ function panelOf(conv) {
   return { panel, chat };
 }
 
-test('a new conversation starts in the mode the setting names, else the one picked last; manual is the default mode, and Bypass permissions is too unless it is allowed', () => {
+test('startingMode() returns the mode the setting names, maps manual and a disallowed Bypass permissions to default, and returns none for an unusable setting', () => {
   assert.deepEqual([
     startingMode({ initialPermissionMode: 'manual' }),
     startingMode({ initialPermissionMode: 'acceptEdits' }),
@@ -50,7 +50,7 @@ test('a new conversation starts in the mode the setting names, else the one pick
   ], ['default', 'acceptEdits', 'plan', 'default', 'bypassPermissions', '', '', '']);
 });
 
-test('a Claude Code page in another mode goes back to the starting one, not kept as the mode chosen last, and the page is told', async () => {
+test('a Claude Code page in another mode switches back to the starting mode, which is not saved as the last choice', async () => {
   const c = conversation('claude', 'acceptEdits');
   const { panel, chat } = panelOf(c);
   panel.fromPage({ type: 'ready' });
@@ -59,14 +59,14 @@ test('a Claude Code page in another mode goes back to the starting one, not kept
   await settle();
   assert.deepEqual(c.calls, [['mode', 'default', { keep: false }]]);
   const posted = panel.posted.filter((m) => m.type === 'options').pop();
-  assert.equal(posted.options.find((o) => o.id === 'mode').value, 'default', 'the page gets the mode it is in now');
+  assert.equal(posted.options.find((o) => o.id === 'mode').value, 'default', 'the page is sent the new mode');
   chat.resetMode('default');
   await settle();
-  assert.equal(c.calls.length, 1, 'one in the starting mode already is left alone');
+  assert.equal(c.calls.length, 1, 'a page already in the starting mode is left alone');
   chat.dispose();
 });
 
-test('no starting mode, one the conversation does not offer, or another agent leaves the mode as it is', async () => {
+test('the mode is left as it is when there is no starting mode, when the conversation does not offer it, or when the agent is not Claude Code', async () => {
   for (const [c, mode] of [[conversation('claude', 'acceptEdits'), ''], [conversation('claude', 'acceptEdits'), 'dontAsk'], [conversation('codex', 'acceptEdits'), 'default']]) {
     const { chat } = panelOf(c);
     chat.resetMode(mode);
@@ -76,6 +76,6 @@ test('no starting mode, one the conversation does not offer, or another agent le
   }
 });
 
-test('the window has a Claude Code page the + keeps go back to the starting mode of its settings, beside emptying its box', () => {
+test('when the sidebar\'s + reuses a Claude Code page, the window empties its box and resets it to the starting mode from its settings', () => {
   assert.match(INDEX, /if \(keepsOwn && where === 'sidebar' && !temp\) \{[\s\S]*?if \(engine === 'claude'\) \{\s*chat\.clearBox\(\);\s*chat\.resetMode\(claudeLaunch\.startingMode\(claudeSettings\(vscode, context\.globalState\)\)\);\s*\} else chat\.focusInput\(\);/);
 });

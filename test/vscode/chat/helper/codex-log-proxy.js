@@ -11,8 +11,8 @@
  * CODEX_PROXY_LOG:
  *
  *   { dir: 'in', id, method, threadId }        each request Agent Tower sent (with `params` for thread/list)
- *   { dir: 'out', id, method, threads, times } the answer to a thread/list, with the ids of the threads in it and the
- *                                              updatedAt Codex gave each, in the same order
+ *   { dir: 'out', id, method, threads, times } the answer to a thread/list: the ids of the threads it lists and, in
+ *                                              the same order, the updatedAt Codex gave each
  *   { dir: 'out', id, method, error? }         the answer to any other request
  *   { dir: 'held', id, threadId }              a thread/turns/list kept back (below)
  *   { dir: 'released', count }                 the ones kept back, sent once the gate (below) is open

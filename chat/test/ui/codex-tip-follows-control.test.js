@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * A Codex page's hover boxes go with their controls (media/codex-chrome.js tip, showTip, watchTip): a box that shows
- * while its control is taken out of the page or hidden goes too, as a reply's Auto-review stats button is taken out
- * when the log is drawn again, and a box whose wait ends after its control went is not drawn. A control that stays
- * keeps its box through other changes to the page.
+ * A Codex page's hover boxes disappear with their controls (media/codex-chrome.js tip, showTip, watchTip). A box that
+ * is showing goes when its control is removed or hidden, as a reply's Auto-review stats button is removed when the log
+ * is redrawn, and a box whose delay ends after its control is gone is never drawn. A box whose control stays keeps
+ * showing through other changes to the page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const CH = require('../../media/codex-chrome.js');
 
-/* Selectors of one part (tag, #id, .classes, [attr]) and of a part under another, enough for create() and the log. */
+/* Simple selectors (tag, #id, .classes, [attr]) and descendant selectors, enough for create() and the log. */
 function matchPart(e, sel) {
   const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(?:\[([\w-]+)\])?(:not\(:disabled\))?$/i.exec(sel.trim());
   if (!m || e.nodeType !== 1) return false;
@@ -84,10 +84,9 @@ class El {
   all() { const out = []; const walk = (n) => { for (const c of n.children) if (c.nodeType === 1) { out.push(c); walk(c); } }; walk(this); return out; }
   querySelectorAll(sel) { return this.all().filter((e) => matches(e, sel)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  /* The focus come from the keys while the page says so (keys), as after Esc closes a dialog. */
+  /* Keyboard focus (:focus-visible) while the page's `keys` flag is set, as after Esc closes a dialog. */
   matches(sel) { return /focus-visible/.test(sel) ? !!this.ownerDocument.keys : matches(this, sel); }
   closest(sel) { for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (matches(n, sel)) return n; return null; }
-  /* Drawn only on the page, and neither it nor a part it is in hidden, or in a part the narrow page's rules hide. */
   getClientRects() {
     if (!this.isConnected) return [];
     for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.hidden || n.classList.contains('narrow-gone')) return [];
@@ -100,9 +99,9 @@ class El {
   get options() { return this.children.filter((c) => c.tagName === 'OPTION'); }
 }
 
-/* A Codex conversation's page with a log of one reply, whose turn's auto-review rejected one command, and the page's
-   timers and MutationObservers held for the test: run() runs the timers due, changed(node) tells the observers that
-   watch `node` (or a part it is in, with subtree) that it changed. */
+/* A Codex conversation's page whose log has one reply, in a turn where auto-review rejected one command. The test
+   controls the page's timers and MutationObservers: run() fires the timers that are due, and changed(node) notifies the
+   observers watching `node`, or an ancestor with subtree, that it changed. */
 function page() {
   const doc = { listeners: {}, activeElement: null, keys: false };
   doc.createElement = (t) => new El(t, doc);
@@ -157,7 +156,7 @@ function page() {
   return { doc, win, log, reply, hear, run, changed, tips, review, restore: () => Object.assign(global, saved) };
 }
 
-test('a reply\'s Auto-review stats hover, shown for the focus come from the keys, goes once the log is drawn again without the button', () => {
+test('a reply\'s Auto-review stats hover, shown for keyboard focus, goes once the log is redrawn without the button', () => {
   const p = page();
   try {
     p.review(1);
@@ -166,15 +165,15 @@ test('a reply\'s Auto-review stats hover, shown for the focus come from the keys
     assert.equal(btn.getAttribute('aria-label'), 'Auto-review stats (1 rejected)');
     p.doc.keys = true;
     btn.focus();
-    assert.equal(p.tips().length, 1, 'its hover shows for the focus come from the keys');
+    assert.equal(p.tips().length, 1, 'its hover shows for keyboard focus');
     assert.equal(p.tips()[0].textContent, 'Auto-review stats (1 rejected)');
     p.log.replaceChildren();
     p.changed(p.log);
-    assert.equal(p.tips().length, 0, 'the log drawn again without the button takes its hover away');
+    assert.equal(p.tips().length, 0, 'redrawing the log without the button takes its hover away');
   } finally { p.restore(); }
 });
 
-test('the hover goes as well when the button is taken out because its turn has no rejection left', () => {
+test('the hover also goes when the button is removed because its turn has no rejection left', () => {
   const p = page();
   try {
     p.review(1);
@@ -190,7 +189,7 @@ test('the hover goes as well when the button is taken out because its turn has n
   } finally { p.restore(); }
 });
 
-test('a hover box whose control is hidden while it shows goes, by a change to the page or by a resize', () => {
+test('a showing hover box goes when its control is hidden, by a change to the page or by a resize', () => {
   const p = page();
   try {
     p.review(1);
@@ -201,7 +200,7 @@ test('a hover box whose control is hidden while it shows goes, by a change to th
     assert.equal(p.tips().length, 1);
     msg.hidden = true;
     p.changed(msg);
-    assert.equal(p.tips().length, 0, 'the reply hidden takes the hover away');
+    assert.equal(p.tips().length, 0, 'hiding the reply takes the hover away');
     msg.hidden = false;
     btn.fire('blur');
     btn.focus();
@@ -212,7 +211,7 @@ test('a hover box whose control is hidden while it shows goes, by a change to th
   } finally { p.restore(); }
 });
 
-test('a hover whose wait ends after its control was taken out or hidden is not drawn', () => {
+test('a hover is not drawn when its control is removed or hidden before its delay ends', () => {
   const p = page();
   try {
     p.review(1);
@@ -229,7 +228,7 @@ test('a hover whose wait ends after its control was taken out or hidden is not d
   } finally { p.restore(); }
 });
 
-test('a hover box whose control stays shown keeps through other changes to the page', () => {
+test('a hover box stays through other changes to the page while its control stays shown', () => {
   const p = page();
   try {
     p.review(1);

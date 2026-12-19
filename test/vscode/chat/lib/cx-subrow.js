@@ -6,9 +6,9 @@
 /*
  * A Codex sub-agent the log knows no spawning call for, one Codex reports only by its activity, that ran no step: its
  * row is the shared Agent row, like a sub-agent's under its spawning call. Agent and the sub-agent's name, Finished at
- * its end and the button that opens its conversation on the row, with neither a Subagent label nor a line of times
- * over it, as with any call's row. A click on it opens its box, which says how it ended, with no line of its start and
- * end times (the row's end has how long it took; chat.css .tool.tl > .meta and .child.ended > .child-time).
+ * its end and the button that opens its conversation on the row. Like any call's row, it has no Subagent label and no
+ * line of times over it. Clicking the row opens its box, which says how the sub-agent ended, with no line of its start
+ * and end times (the row's end has how long it took; chat.css .tool.tl > .meta and .child.ended > .child-time).
  */
 const CTR = require('./cx-timeline-rows');
 
@@ -33,7 +33,7 @@ function readRow() {
     name: head ? head.querySelector('.tool-name').textContent : '',
     summary: head ? head.querySelector('.tool-summary').textContent : '',
     state: head ? head.querySelector('.tool-state').textContent : '',
-    /* The box of times stays, with no height, as the anchor of the line that runs down the turn's steps. */
+    /* The times box stays, with zero height, because the line down the turn's steps is drawn from it. */
     metaShown: !!meta && vis(meta),
     metaHeight: meta ? Math.round(meta.getBoundingClientRect().height * 10) / 10 : null,
     label: labels.length,

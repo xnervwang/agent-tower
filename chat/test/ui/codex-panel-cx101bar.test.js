@@ -109,7 +109,7 @@ test('the row stays on one line as long as Codex\'s own buttons can give up thei
   const asked = [];
   CH.rowLayout((line, off) => { asked.push(`${line ? 'line' : 'row'}:${off.join(' ')}`); return false; });
   assert.deepEqual(asked.slice(0, 6), ['row:', 'row:ide plan', 'row:ide mode', 'row:plan mode', 'row:ide plan mode', 'line:'],
-    'rowLayout tries the row as it is, then with words given up, and the line under it last');
+    'rowLayout tries the full row, then each set of buttons shown as icons, and a second line last');
 });
 
 test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, then the ring and the pill, with no gap in the line\'s middle', () => {

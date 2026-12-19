@@ -6,7 +6,7 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-late-record]`, for the window test of a
    reply whose transcript record comes after its turn ended (lib/claude-late-record.js): the reply is printed and the
    turn ends with its result, and only LATE.ms later is the reply's record added to the transcript, under the uuid the
-   printed reply had, as Claude Code writes its transcript in batches, after printing the messages in them. */
+   printed reply had, because Claude Code writes its transcript in batches after printing. */
 const LATE = Object.freeze({ reply: 'This reply was recorded late.', ms: 1500 });
 
 async function play(ctx) {

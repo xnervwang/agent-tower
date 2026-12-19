@@ -3,12 +3,12 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for the turns of stand-in-turns/claude-limit-words.js
-   (test/vscode/chat/lib/claude-limit-words.js and test/parts/96og-claude-limit-words.js): it signs in with a claude.ai
-   account, ACCOUNT, on the plan CLAUDE_LIMIT_WORDS_PLAN names ('pro' unless set), as the program's answer to initialize
-   says it; its list has Opus 5.5 and Fable 5.2, and set_model moves to the model it names, which get_settings then says
-   it applies; and each mcp_message it is sent is appended as a JSON line ({ server, method }) to CLAUDE_LIMIT_WORDS_LOG,
-   when set, and answered as the program answers a server's notification. */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for the turns in stand-in-turns/claude-limit-words.js
+   (used by test/vscode/chat/lib/claude-limit-words.js and test/parts/96og-claude-limit-words.js). Its answer to
+   initialize reports a claude.ai account, ACCOUNT, on the plan in CLAUDE_LIMIT_WORDS_PLAN ('pro' if unset). Its model
+   list has Opus 5.5 and Fable 5.2; set_model switches to the named model, and get_settings then reports that model as
+   applied. Each mcp_message it receives gets the reply the program gives a server notification and, if
+   CLAUDE_LIMIT_WORDS_LOG is set, is logged there as a JSON line ({ server, method }). */
 const fs = require('fs');
 
 const ACCOUNT = Object.freeze({ email: 'limits@example.invalid', organization: 'Example Org' });
@@ -18,7 +18,7 @@ const MODELS = Object.freeze([
   Object.freeze({ value: 'claude-fable-5-2', resolvedModel: 'claude-fable-5-2', displayName: 'Fable 5.2', description: 'For the hardest work', supportsEffort: false }),
 ]);
 
-/* The model set_model last moved to, '' until then. */
+/* The model set_model last switched to; '' before any switch. */
 let picked = '';
 
 function control(request, defaults) {

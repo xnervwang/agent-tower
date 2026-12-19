@@ -211,7 +211,7 @@ test('a pass that met a failure, or saw what it goes by change while it looked, 
   for (const w of [failed, looked, taken, held, heldAgain, heldTaken, during, after, steady, no, noAgain]) w.plan.dispose();
 });
 
-test('Install, Stop Loading, Trust, a change of the settings and a trust answer from the pages each go to Codex, and the next load looks at Codex again', async () => {
+test('Install, Stop Loading, Trust, a settings change and the pages\' trust answer each reach Codex, and the next load reads from Codex again', async () => {
   const actions = {
     'Install': async (w) => { await w.control.state.handlers[COMMANDS.install](); },
     'Stop Loading': async (w) => { await w.control.state.handlers[COMMANDS.stop](); },
@@ -230,7 +230,7 @@ test('Install, Stop Loading, Trust, a change of the settings and a trust answer 
     assert.equal(next.opens, 1, `${name}: what was kept is dropped, so the next load looks at Codex`);
     for (const w of [first, again, next]) w.plan.dispose();
   }
-  /* The pages' trust answer, after a load that took the findings up. */
+  /* The pages answer the trust ask after a load that picked up the findings. */
   const m = machine((st) => { st.review = [HOOK(0)]; });
   const first = await load(m);
   const yes = await load(m);

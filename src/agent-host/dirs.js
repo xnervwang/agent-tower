@@ -12,7 +12,9 @@
  *   run/<host>/                      0700
  *   run/<host>/host.sock             the fixed entry every window connects to (Linux and macOS)
  *   run/<host>/host.lock/            the single-instance lock: a folder made with mkdir, holding the instance id
- *   run/<host>/instances/<id>/       one running host: its secret (0600), state.json and log
+ *   run/<host>/instances/<id>/       one running host: its secret (0600), state.json and log; once it hands its
+ *                                    conversations over one by one (handoff.js), its own entry host.sock and
+ *                                    retiring.json, which tells the next host where to reach it
  *   run/<host>/leases/               one file per open conversation (leases.js)
  *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record, and
  *                                    the engine's checkpoint of its program (runners.js)
@@ -85,10 +87,12 @@ function dirs(base = home(), platform = process.platform) {
   };
 }
 
-/* The files of one host instance. */
-function instanceDirs(d, id) {
+/* The files of one host instance. `socket` is the entry of a host that hands its conversations over one by one, which
+   only the next host connects to (on Windows a named pipe of its own). */
+function instanceDirs(d, id, platform = process.platform) {
   const dir = path.join(d.instances, id);
-  return { dir, secret: path.join(dir, 'secret'), state: path.join(dir, 'state.json'), log: path.join(dir, 'host.log') };
+  return { dir, secret: path.join(dir, 'secret'), state: path.join(dir, 'state.json'), log: path.join(dir, 'host.log'),
+    socket: socketAt(path.join(dir, 'host.sock'), `host-${String(id).slice(0, 16)}`, platform), retiring: path.join(dir, 'retiring.json') };
 }
 
 /* The files of one runner. */

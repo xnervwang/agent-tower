@@ -633,8 +633,8 @@
   /* Codex's marks for a blocked turn's suggestions (paintRecourse): its hand before the status line while the
      suggestions are made, and its arrow before each suggestion. */
   const RECOURSE_HAND_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7.8 0.875c0.525 0 1 0.2625 1.2875 0.65 0.2625-0.175 0.575-0.275 0.9125-0.275 0.9 0 1.625 0.725 1.625 1.625v0.3125c0.175-0.075 0.375-0.1125 0.575-0.1125 0.9 0 1.625 0.7375 1.625 1.625v4.7625c0 1.525-0.475 2.9375-1.4375 3.9875-0.975 1.05-2.4 1.675-4.225 1.675-1.2 0-2.125-0.3-2.9375-0.875-0.8-0.5625-1.4625-1.375-2.175-2.35 0-0.0125-0.0125-0.025-0.025-0.0375-0.275-0.4375-0.7375-1.175-1.1375-1.8-0.2-0.3-0.3875-0.5875-0.5125-0.7875-0.075-0.1125-0.125-0.1875-0.1625-0.25l-0.05-0.075c0-0.0125-0.0125-0.0125-0.0125-0.0125l0 0c0 0 0-0.0125-0.0125-0.025-0.275-0.475-0.3625-0.975-0.2375-1.4125 0.1125-0.4375 0.4-0.775 0.7625-0.9625 0.7-0.3875 1.7-0.25 2.2375 0.6375l0.075 0.1125v-3.6875c0-0.8875 0.7375-1.625 1.625-1.625 0.225 0 0.4375 0.05 0.625 0.125 0.1875-0.7 0.8125-1.225 1.575-1.225zM7.8 1.9375c-0.3125 0-0.575 0.25-0.575 0.5625v4.3375c0 0.2875-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.2375-0.525-0.525v-3.2375c0-0.3125-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.2625-0.575 0.575v5.3875c0 0.225-0.15 0.4375-0.3625 0.5-0.225 0.075-0.4625-0.0125-0.5875-0.2l-1.05-1.525c0-0.0125-0.0125-0.025-0.0125-0.0375-0.225-0.375-0.5875-0.4125-0.85-0.275-0.125 0.075-0.2125 0.1875-0.25 0.3125-0.0375 0.125-0.025 0.3375 0.1375 0.625 0 0 0 0 0 0 0.0125 0.0125 0.025 0.0375 0.0375 0.075 0.0375 0.05 0.1 0.1375 0.1625 0.2375 0.1375 0.2 0.3125 0.4875 0.5125 0.8 0.4 0.6125 0.8625 1.3375 1.15 1.7875 0.7 0.9625 1.275 1.65 1.9125 2.1125 0.625 0.4375 1.325 0.675 2.3375 0.675 1.5625 0 2.7-0.5375 3.45-1.3375 0.75-0.8125 1.1625-1.9625 1.1625-3.275v-4.7625c0-0.3125-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.25-0.575 0.5625v2.575c0 0.3-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.225-0.525-0.525v-4.3875c0-0.325-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.25-0.575 0.575v3.3c0 0 0 0 0 0v0.6625c0 0.2875-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.2375-0.525-0.525v-4.3375c0-0.3125-0.2625-0.5625-0.575-0.5625z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
-  /* The arrow Codex's card draws at the end of the answer picked, up, and turned round for down: Codex's own 12px
-     drawing (arrow-up-lg-light-12), its path unchanged. */
+  /* The arrow Codex's card draws at the end of the picked answer, pointing up, and turned round for down: Codex's own
+     12px icon (arrow-up-lg-light-12), its path copied unchanged. */
   const ANSWER_ARROW_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M5.64375 1.809375c0.215625-0.140625 0.496875-0.140625 0.7125 0l0.103125 0.084375 3.328125 3.31875c0.15 0.159375 0.15 0.4125 0 0.571875-0.159375 0.15-0.4125 0.15-0.571875 0l-2.8125-2.821875v7.040625c0 0.215625-0.178125 0.39375-0.403125 0.39375-0.225 0-0.403125-0.178125-0.403125-0.39375v-7.040625l-2.8125 2.821875c-0.159375 0.15-0.4125 0.15-0.571875 0-0.15-0.159375-0.15-0.4125 0-0.571875l3.328125-3.31875 0.103125-0.084375z" fill="currentColor"/></svg>';
   const RECOURSE_ARROW_SVG = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 4c0.42188 0 0.75 0.32813 0.75 0.75v3.5c0 1.25 1 2.25 2.25 2.25h9.1875l-2.71875-2.71875c-0.29687-0.29687-0.29687-0.76562 0-1.0625 0.29688-0.29687 0.76563-0.29687 1.0625 0l3.92188 3.92188c0.34375 0.34375 0.34375 0.875 0 1.20312l-3.92188 3.9375c-0.29687 0.29688-0.76562 0.29688-1.0625 0-0.29687-0.29687-0.29687-0.76562 0-1.0625l2.71875-2.71875h-9.1875c-2.07812 0-3.75-1.67187-3.75-3.75v-3.5c0-0.42187 0.32813-0.75 0.75-0.75z" fill="currentColor"/></svg>';
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
@@ -1219,7 +1219,7 @@
       paintAutoDeclined(entry, auto, shut);
       plainHead(entry, noOpen);
     }
-    /* A row that does not open (`plain`) gets a plain head instead of the button chat.js makes of every call's head. */
+    /* A row that does not open (`plain`) gets a plain head; chat.js makes every call's head a button. */
     function plainHead(entry, plain) {
       const h = entry.head;
       if (plain) {
@@ -2033,9 +2033,8 @@
       const form = mcpForm(item);
       if (form) { paintForm(entry, item, form, open); return; }
       entry.cxAsk = true;
-      /* The card is in the Tab order, and a press on it where it has no control of its own leaves the focus on it, as
-         the card of a question on Codex's page, whose number keys answer it while the focus is in it (chat.js
-         numberInCard). */
+      /* The card is in the Tab order and keeps the focus when clicked away from its controls, like a question's card on
+         Codex's page, where the number keys answer only while the focus is in the card (chat.js numberInCard). */
       entry.el.tabIndex = 0;
     }
     /* What the log says for an MCP server's form, worded as on Codex's page (Codex's settings suggestion,
@@ -2196,10 +2195,10 @@
     const dockEl = () => (typeof deps.dock === 'function' ? deps.dock() : typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('dock') : null);
     /* Codex's page shows one request at a time, in the message box's place: a question of Codex's own (chat.js's ccAsk
        card) first, then an approval, then an MCP server's form (or the settings suggestion), the latest of each in the
-       current turn, since the view model ends a turn's requests when the next turn starts. One this page has answered
-       stays until the view model records the answer, except an approval chat.js puts away as it is answered (one whose
-       call has a row of its own): the next request takes its place at once. The requests not shown are kept out of the
-       page until their turn: an approval is hidden while its call's row stays in the log; a question is hidden while
+       current turn, since the view model ends a turn's requests when the next turn starts. A request answered on this
+       page stays until the view model records the answer. The exception is an approval whose call has a row of its
+       own: chat.js puts it away as soon as it is answered, and the next request takes its place at once. The requests
+       not shown are kept out of the page until their turn: an approval is hidden while its call's row stays in the log; a question is hidden while
        its Question row stays in the log; a form keeps its line in the log (cx-form-queued). chat.js leaves a form's
        card in the log, so this page moves the one shown into the dock itself, under Work locally and right over the
        box, which codex-timeline.css hides except for its line of buttons. The form's place in the log is kept (cxSlot)
@@ -2364,10 +2363,10 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
-      /* A request's time shows when it was asked and, once it is answered, when that was (chat.js); the seconds after
+      /* A request's time shows when it was asked and, once answered, when it was answered (chat.js); the seconds after
          your message that chat.js writes after a time would read as how long it waited (codex-timeline.css). */
       entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
-      /* A request's card is in the Tab order, as the card of a question on Codex's page (chat.js gives it -1). */
+      /* A request's card is in the Tab order, like a question's card on Codex's page (chat.js gives it -1). */
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) entry.el.tabIndex = 0;
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
@@ -2454,12 +2453,12 @@
       entry.cxAuth.hidden = false;
     }
     /*
-     * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
-     * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
-     * nothing has come after it; each line stays where its run began, after the row that was last then. Once something
-     * of the turn comes after it, the line goes, as Codex's page drops the retry with the next words of the reply. If
-     * nothing of the turn came between them, the error the turn failed with replaces its last line, as on Codex's page,
-     * and shows its details open if it has any.
+     * A turn draws these lines (reconnectWords) while Codex reconnects to the model, from the head's retry, after the
+     * signal Codex's page puts before them. Each run of reconnects has one line, and each further reconnect updates it
+     * while nothing has come after it. The line sits after the row that was last when its run began. Once something of
+     * the turn comes after it, the line goes, as Codex's page drops the retry with the next words of the reply. If
+     * nothing of the turn came between them, the error the turn failed with replaces its last line, with its details
+     * open if it has any; Codex's page puts the error there too.
      */
     let reconnects = [];
     let lastRetryAt = null;
@@ -2499,8 +2498,8 @@
       const after = (x) => items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).filter((it) => it.turn === x.turn);
       const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
         && !after(x).some((it) => it.kind !== 'notice' && it.kind !== 'figures');
-      /* The rows of a run of Agent Tower's notices answered quietly (view-model foldNotices `foldIn`) fold into one line
-         and are not the turn going on. */
+      /* Agent Tower's notices answered quietly (view-model foldNotices `foldIn`) fold into one line, so they do not
+         count as the turn moving on. */
       const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice' && typeof it.foldIn !== 'string');
       for (const x of reconnects) {
         const r = x.row;
@@ -2654,9 +2653,9 @@
     }
     /* The keys Codex gives a request of its own beyond those chat.js gives every agent's (its numbers, and Enter on an
        answer picked of a question); none while a list is open over the message box. Esc declines a permission request,
-       as Codex's own does, rather than stopping the turn; it cancels an MCP server's form and dismisses a question, and
-       Enter, not in a box of several lines or on a button, sends a form. On Codex's suggestion of settings Esc cancels
-       it. */
+       as Codex's own does, rather than stopping the turn (in the deny message box it only leaves the box); it cancels
+       an MCP server's form and dismisses a question, and Enter, not in a box of several lines or on a button, sends a
+       form. On Codex's suggestion of settings Esc cancels it. */
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', (e) => {
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2676,9 +2675,10 @@
         }
         if (e.key !== 'Escape') return;
         if (entry.cxAsk) {
-          /* As Codex's card takes Esc: anywhere in the card, and from out of it only where the card takes the page's
-             keys (deps.pageCardKey), none in a text field, so that Esc in the message box is the box's own; nothing
-             while something is open over the page (deps.covered). */
+          /* As on Codex's card, the card handles Esc pressed anywhere inside it. Outside the card it handles Esc only
+             where it takes the page's keys (deps.pageCardKey), never in a text field, so Esc in the message box still
+             does what the box does with it. While something is open over the page (deps.covered) it does not handle
+             Esc at all. */
           if (typeof deps.covered === 'function' && deps.covered(entry.el)) return;
           const inCard = !!e.target && typeof entry.el.contains === 'function' && entry.el.contains(e.target);
           if (!inCard && typeof deps.pageCardKey === 'function' && !deps.pageCardKey(e)) return;
@@ -2686,33 +2686,35 @@
           if (close && !close.disabled) { e.preventDefault(); close.click(); }
           return;
         }
+        /* chat.js takes Esc in the deny message box: it moves the focus back to the card. */
+        if (entry.denyBox && e.target === entry.denyBox) return;
         const no = (entry.decide || []).find((b) => b && b.dataset && b.dataset.decision === 'decline' && !b.hidden && !b.disabled);
         if (no) { e.preventDefault(); no.click(); }
       }, true);
     }
     /* ---- a proposed plan's card and Implement this plan? ---- */
 
-    /* Implement this plan? as the Claude Code panel's new look asks about a plan: the question in bold with a close
-       button, then the answers numbered. The first, Yes, implement this plan, is an answer to pick as on Codex's card,
-       its number marked in the page's green and its row lit while it is the answer picked; the second is a box to tell
-       Codex what to do instead, whose words go as the next message.
-       As Codex's page has it on the card of its question, the card takes the focus as it comes in (focusImplement, from
-       chat.js), is in the Tab order, and a press on it where it has no control leaves the focus on it. While the focus
-       is in the card, in none of its text fields and not on its question, 1 picks the first and 2 goes to the box;
-       Enter on the card itself answers with the answer picked (Yes, or the box's words once typed: with the box
-       emptied again that dismisses the question and stays in plan mode); Down goes to the box and Up in it back to the
-       card, Yes picked. As on Codex's page the arrows, Enter and Esc are keys of the whole page while the card shows:
-       from the log, the page or any part that is no text field (Enter on no control) they do what they do on the card.
-       No key is the card's while something is open over the page.
-       Enter in the empty box dismisses the question and stays in plan mode; the × and Esc (anywhere on the card)
-       dismiss it and leave plan mode, as Codex's page sets the next turn's mode back to the default. Each answers
-       through the question's own Yes and No; plan mode goes off through the page's own plan switch. */
+    /* Implement this plan?, drawn the way the Claude Code panel's new look asks about a plan: the question in bold
+       with a close button, then numbered answers. The first, Yes, implement this plan, is picked the way an answer is
+       on Codex's card: while it is picked, its number is green and its row is lit. The second is a box to tell Codex
+       what to do instead; its words go as the next message.
+       Like the card of a question on Codex's page, the card takes the focus when it appears (focusImplement, called
+       from chat.js), is in the Tab order, and keeps the focus when clicked away from its controls. With the focus in
+       the card but not in a text field or on the question, 1 picks Yes and 2 moves to the box. Enter on the card sends
+       the picked answer: Yes, or the words typed in the box. Down moves to the box, and Up in the box moves back to
+       the card and picks Yes. As on Codex's page, the arrows, Enter and Esc act on the card from anywhere on the page
+       while it shows, except from a text field (and Enter except from a control). None of them reach the card while
+       something is open over the page.
+       Enter in the empty box, or on the card after the box's words were deleted, dismisses the question and stays in
+       plan mode. The × and Esc (anywhere on the card) dismiss it and leave plan mode, as Codex's page sets the next
+       turn's mode back to the default. All of these answer through the question's own Yes and No; plan mode goes off
+       through the page's own plan switch. */
     const IMPLEMENT_YES = IMPLEMENT_WORDS.yes;
     const IMPLEMENT_NO = IMPLEMENT_WORDS.no;
-    /* The card's frames left to wait for it to show, when focusImplement puts the focus on it. */
+    /* How many frames focusImplement waits for the card to show before it stops trying to focus it. */
     const IMPLEMENT_FOCUS_FRAMES = 10;
     let implementCard = null;
-    /* Picks again the answer a plan's question starts on as it comes in: Yes, or the words left in its box. */
+    /* Resets the pick when a plan's question comes in: Yes, or the box's words if some are left in it. */
     let implementPick = () => {};
     function buildImplement() {
       const box = typeof document !== 'undefined' ? document.getElementById('implementAsk') : null;
@@ -2734,8 +2736,8 @@
       const yes = el('button', 'cx-impl-yes');
       yes.type = 'button';
       yes.dataset.key = '1';
-      /* Up and Down at the row's end while it is the answer picked, as Codex's card marks the answer picked with the
-         keys that move from it; Yes is the card's first answer and its last, so both are drawn faint (.cx-impl-end). */
+      /* Up and Down arrows at the end of the row while Yes is picked, as Codex's card shows the keys that move away
+         from the picked answer. Yes is both the first and the last answer, so both are drawn faint (.cx-impl-end). */
       const arrows = el('span', 'cx-impl-arrows');
       for (const way of ['up', 'down']) {
         const a = el('span', `cx-impl-arrow cx-impl-${way} cx-impl-end`);
@@ -2773,8 +2775,8 @@
         if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
       };
       close.addEventListener('click', close_);
-      /* Whether Yes is the answer picked, as on Codex's card, whose one answer starts picked and is marked so: words
-         typed in the box pick them instead, and Up picks Yes again. */
+      /* Whether Yes is picked. As on Codex's card, the only answer starts out picked and marked; typing in the box
+         picks the typed words instead, and Up picks Yes again. */
       let yesPicked = true;
       const pickYes = (on) => {
         yesPicked = on;
@@ -2786,14 +2788,15 @@
       implementPick = () => pickYes(!words.value.trim());
       yes.addEventListener('click', () => pickYes(true));
       words.addEventListener('input', () => pickYes(false));
-      /* Enter on the card, or from the page: Yes while it is picked, else the box's words, as Codex's card sends the
-         answer of one's own; with the box left empty that dismisses the question and stays in plan mode (send). */
+      /* Enter on the card or from the page sends Yes while it is picked, and otherwise the box's words, as Codex's card
+         sends a typed answer. With the box empty, send() dismisses the question and stays in plan mode. */
       const enter = () => { if (yesPicked) yes.click(); else send(); };
-      /* Nothing on the card while something is open over the page, as Codex's card takes no key then (deps.covered). */
+      /* While something is open over the page (deps.covered), the card handles no key, like Codex's card. */
       const covered = () => typeof deps.covered === 'function' && deps.covered(wrap);
-      /* Up and Down, as Codex's card takes them on its question of one answer and a box for one's own: Down goes to the
-         box, Up in the box picks Yes and puts the focus on the card, Up elsewhere picks Yes; Left and Right are not the
-         card's, as on a card of one question. None in a text field or on the question. */
+      /* Up and Down work as on Codex's card for a question with one answer and a box for your own: Down moves to the
+         box, Up in the box picks Yes and moves the focus to the card, and Up anywhere else picks Yes. Left and Right are
+         left alone, as on a card with one question. Outside the box, the arrows do nothing in a text field or on the
+         question. */
       const arrow = (e) => {
         if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -2818,9 +2821,9 @@
         e.stopPropagation();
         close_();
       });
-      /* The arrows, Enter and Esc from out of the card, as Codex's page has them as keys of the whole page while the
-         card shows: from no text field nor control, with no request waiting and nothing open over the page
-         (deps.pageKey). Esc dismisses the question and leaves plan mode, as on the card. */
+      /* The arrows, Enter and Esc pressed outside the card. Codex's page handles them page-wide while its card shows;
+         here they act on the card when they come from neither a text field nor a control, no request is waiting and
+         nothing is open over the page (deps.pageKey). Esc dismisses the question and leaves plan mode, as on the card. */
       document.addEventListener('keydown', (e) => {
         if (box.hidden || !e.target || wrap.contains(e.target) || !/^(Arrow(Up|Down|Left|Right)|Enter|Escape)$/.test(String(e.key))) return;
         if (typeof deps.pageKey !== 'function' || !deps.pageKey(e, wrap)) return;
@@ -2828,7 +2831,7 @@
         if (e.key === 'Escape') { e.preventDefault(); close_(); return; }
         arrow(e);
       });
-      /* 1 and 2 while the card shows and has the focus, out of its text fields and its question. */
+      /* 1 and 2 work only while the focus is in the card, and not in its text fields or on its question. */
       document.addEventListener('keydown', (e) => {
         if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== '1' && e.key !== '2')) return;
         const t = e.target;
@@ -2840,10 +2843,10 @@
       });
     }
     buildImplement();
-    /* A plan's question has come in: it starts with Yes picked, as Codex's card starts on its one answer, or with the
-       words left in its box. */
+    /* Called when a plan's question comes in: it starts with Yes picked, as Codex's card starts on its only answer, or
+       with the words left in its box picked. */
     function implementComing() { implementPick(); }
-    /* Puts the focus on Implement this plan?'s card, once it shows; true once it has it. */
+    /* Focuses the Implement this plan? card once the card shows; returns true when the card has the focus. */
     function focusImplement(tries = 0) {
       const card = implementCard;
       if (!card || typeof document === 'undefined') return false;
@@ -3353,8 +3356,8 @@
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
-      /* The time of a reply with buttons goes at the end of the line its buttons share; where the page's own times
-         are turned off (agentTower.chat.timestamps), the time of your message goes among its buttons. Both show while the
+      /* A reply with buttons gets its time at the end of its row of buttons; where the page's own times are turned
+         off (agentTower.chat.timestamps), your message gets its time among its buttons. Both show while the
          pointer is over the message, with the full time in their tip, as on Codex's page (codex-timeline.css). */
       for (const e of entries) {
         if (!e.item) continue;

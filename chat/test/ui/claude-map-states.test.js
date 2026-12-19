@@ -6,8 +6,8 @@
 /*
  * A Claude Code conversation's states as the Claude Code panel draws them (media/claude-map-states.js and its sheet):
  * the pill's hover once nothing runs, the dot of the conversation's own row, and the rules for a slash command's name
- * in a message, for the compaction line and the plan bar under the pointer, for the map's running marks, and for the
- * red the pill and the map show while the conversation waits for you.
+ * in a message, the compaction line and the plan bar under the pointer, the map's running marks, and the red that the
+ * pill and the map show while the conversation waits for you.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,7 +74,7 @@ test('the map marks running items in the green of the tab marks and rings the co
   assert.match(rule('.map-main .map-dot.dot-background'), /box-shadow:\s*inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e/);
 });
 
-test('while the conversation waits for you, the pill and the map\'s dots are the fixed red of the tab marks, as on a Codex page', () => {
+test('while the conversation waits for you, the pill and the map\'s dots take the fixed red of the tab marks, the red a Codex page uses', () => {
   assert.match(rule('body[data-agent="Claude Code"] #background[data-dot="waiting"] > summary::before'), /background:\s*#ef4444/);
   assert.ok(CSS.includes('body[data-agent="Claude Code"] .map-dot.dot-waiting'), 'the map\'s waiting dots share the rule');
   assert.match(rule('body[data-agent="Claude Code"] .map-dot.dot-waiting'), /background:\s*#ef4444/);

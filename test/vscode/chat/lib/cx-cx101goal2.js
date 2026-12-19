@@ -17,7 +17,7 @@
  *                       start, whole and with no rule before it, since the reply's time line takes the row after its
  *                       buttons
  *   a new goal          set after it, the line is gone from the reply it was under
- * The channel setting goes back as it was, and the tab it opened closes by its id (lib/own-tabs.js).
+ * At the end the step puts the channel setting back and closes the tab it opened, by its id (lib/own-tabs.js).
  */
 const fs = require('fs');
 const os = require('os');
@@ -136,7 +136,7 @@ async function run(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-cx101goal2-'));
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
-  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
+  /* Chat tabs already open when the step starts; the step does not close these at the end. */
   const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {

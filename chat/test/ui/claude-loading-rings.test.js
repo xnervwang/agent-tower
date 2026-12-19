@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The words a Claude Code page's dialogs show while what they wait for is on its way, marked for the turning ring
- * (data-working, media/claude-look.css) where Claude Code 2.1.352's new look draws one before them: Status, Sandbox,
+ * The loading words in a Claude Code page's dialogs, marked for the turning ring (data-working, media/claude-look.css)
+ * wherever Claude Code 2.1.352's new look draws one before them: Status, Sandbox,
  * Plugins, Hooks, Permission rules, Memory and MCP servers as they open, MCP servers' Trying again…, a memory file's
  * Loading…, Loading available plugins…, Claude in Chrome's Loading…, the Slash commands dialog's Loading skills… and the
- * Context usage dialog's Loading context usage…; not the tags dialog's Loading tags…, which the panel writes alone.
+ * Context usage dialog's Loading context usage… The tags dialog's Loading tags… has no ring, as in the panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -106,7 +106,7 @@ const waiting = (doc) => {
   return m ? [m.textContent, m.getAttribute('data-working') === ''] : null;
 };
 
-test('each dialog of a Claude Code page writes its loading words after the panel\'s ring as it opens, the tags dialog alone without one', () => {
+test('each dialog of a Claude Code page writes its loading words after the panel\'s ring as it opens, except the tags dialog', () => {
   const p = page();
   const seen = [];
   for (const [kind, pageName] of [['status'], ['status', 'mcp'], ['sandbox'], ['plugins'], ['hooks'], ['permissions'], ['memory'], ['memory', 'instructions'], ['tags']]) {
@@ -126,7 +126,7 @@ test('each dialog of a Claude Code page writes its loading words after the panel
   ]);
 });
 
-test('drawn again before the answer, the dialog keeps the ring on its loading words', () => {
+test('a dialog drawn again before its answer arrives still has the ring on its loading words', () => {
   const p = page();
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'status' });
   const ask = p.posted.find((m) => m.type === 'claudeDialog' && m.kind === 'status');
@@ -138,16 +138,16 @@ test('drawn again before the answer, the dialog keeps the ring on its loading wo
   assert.deepEqual(waiting(p.doc), ['Loading MCP servers…', true]);
 });
 
-test('Claude in Chrome\'s dialog writes Loading… after the ring until its state comes', () => {
+test('Claude in Chrome\'s dialog writes Loading… after the ring until it gets its state', () => {
   const p = page();
   p.cr.onMessage({ type: 'claudeChromeOpen' });
   assert.deepEqual(waiting(p.doc), ['Loading…', true]);
   const ask = p.posted.filter((m) => m.type === 'claudeChromeDialog').pop();
   p.cr.onMessage({ type: 'claudeChromeDialog', seq: ask.seq, data: {} });
-  assert.deepEqual(waiting(p.doc), ['Loading…', true], 'and each time it is drawn again before then');
+  assert.deepEqual(waiting(p.doc), ['Loading…', true], 'and on every redraw until then');
 });
 
-test('the other loading words of those dialogs, and of the Slash commands dialog, are marked for the ring where the panel draws one', () => {
+test('the remaining loading words in these dialogs and in the Slash commands dialog get the ring wherever the panel draws one', () => {
   const extras = read('claude-extras.js');
   const slash = read('claude-slash-dialog.js');
   assert.match(extras, /out\.push\(working\(el\('p', 'cl-dialog-message', 'Trying again…'\)\)\)/, 'MCP servers\' Trying again…');

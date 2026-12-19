@@ -347,7 +347,7 @@ async function run(t) {
   const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
   let chat = null, k = 0;
-  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
+  /* The window's chat tabs before the step; at its end, only tabs the step opened are closed. */
   const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {
