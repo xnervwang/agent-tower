@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The hover text of a scheduled prompt's card on a Claude Code conversation's agent map (media/chat.js scheduledItem):
- * one that will not be delivered says why, a durable one that no Claude Code runs in the project to deliver it and a
- * session-only one that no process runs the conversation now and the next takes it up, then its schedule and id. Its
- * second line, when it last fired, is drawn again as the map's times grow (tickMap); the hover text stays the card's
- * own as it does, and is not written again from the card's lines (tipAgain), which would leave the reason out.
+ * The hover text of a scheduled prompt's card in the agent map of a Claude Code conversation (media/chat.js
+ * scheduledItem). A prompt that will not be delivered says why: for a durable one, no Claude Code runs in the project
+ * to deliver it; for a session-only one, no process runs the conversation now and the next one takes it up. Its
+ * schedule and id come after that. The card's second line, when it last fired, is drawn again as the map's times grow
+ * (tickMap). The hover text stays the card's own meanwhile and is not rebuilt from the card's lines (tipAgain), which
+ * would drop the reason.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +29,7 @@ function fnOf(from) {
   assert.ok(a >= 0, `the page has ${from.trim()}`);
   return PAGE.slice(a, PAGE.indexOf('\n  }\n', a) + 4);
 }
-/* An element as the page makes one, a text given to append() becoming a text node, as in a browser. */
+/* A stand-in element whose append() turns a string into a text node, as a browser's does. */
 function mk(tag) {
   const e = fakeEl(tag);
   const add = e.append.bind(e);
@@ -36,7 +37,8 @@ function mk(tag) {
   return e;
 }
 const el = (tag, cls, text) => { const e = mk(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-/* Every element under `node` with class `map-meta` and data attribute `attr`, as bgList.querySelectorAll finds them. */
+/* Every element under `node` with class `map-meta` and data attribute `attr`, the same set bgList.querySelectorAll
+   returns. */
 function metasUnder(node, attr, out = []) {
   for (const c of node.children || []) {
     if (/\bmap-meta\b/.test(c.className || '') && c.dataset && c.dataset[attr] !== undefined) out.push(c);
@@ -45,9 +47,9 @@ function metasUnder(node, attr, out = []) {
   return out;
 }
 
-/* The scheduled prompts' cards as a Claude Code page draws them, at a clock the test moves (`at`): scheduledItem,
-   foldCard, mapCard, tickedMeta, metaParts, cardTitle, tickMap and tipAgain from the page, its hover text written as
-   the page writes it there (hoverOn: the element's title). */
+/* The scheduled prompts' cards as a Claude Code page draws them, with the time set by the test (`at`). The page's own
+   scheduledItem, foldCard, mapCard, tickedMeta, metaParts, cardTitle, tickMap and tipAgain run here, and the hover
+   text is written as the page writes it (hoverOn: the element's title). */
 function mapPage() {
   const clock = { now: 10 * 60 * 1000 };
   const bgList = el('div', 'bg-list');
@@ -75,12 +77,12 @@ test('a scheduled prompt that will not be delivered keeps saying why in its hove
   p.at(start + 5 * 60000);
   p.tickMap();
   assert.match(cardOf(durable).textContent, /last fired 6m ago/, 'the second line ticks');
-  assert.deepEqual(tips(), made, 'five minutes on, each still says why it will not be delivered');
+  assert.deepEqual(tips(), made, 'five minutes later every reason is still there');
   p.tickMap();
   assert.deepEqual(tips(), made, 'and at the next tick');
 });
 
-test('a scheduled prompt that will be delivered keeps its schedule and id as its hover text as the map ticks', () => {
+test('the hover text of a prompt that will be delivered stays its schedule and id while the map ticks', () => {
   const p = mapPage();
   const armed = p.scheduledItem({ key: 'cron:a1', id: 'a1', prompt: 'Look at the nightly report\nand say what failed', cron: '0 9 * * *', armed: true, durable: false });
   p.bgList.append(armed);

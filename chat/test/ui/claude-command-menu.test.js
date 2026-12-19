@@ -67,7 +67,7 @@ test("the page draws the panel's rows: section names with a line between, no ico
   assert.match(PAGE_JS, /With nothing matching, the menu stays to say so \(renderMenu\)/, 'the / menu stays open with nothing matching');
   assert.match(PAGE_JS, /if \(!rows\.length && menu\.kind === 'slash' && NEW_LOOK\) rows\.push\(el\('div', 'menu-empty', menu\.token\.query \? 'No matching commands' : 'No slash commands available'\)\);/);
   assert.match(PAGE_JS, /if \(model\) model\.trail = MN \? switchModelTrail\(\) : \(modelSel\.textContent \|\| ''\)\.trim\(\);/,
-    "on a Claude Code page Switch model names the model as the panel's menu does; on an OpenCode page it shows the model button's words");
+    "Switch model shows the name the panel's menu gives the model on a Claude Code page, and the model button's text on an OpenCode page");
   assert.match(PAGE_JS, /if \(focus\) Object\.assign\(focus, \{ toggle: !!view\.focus, label: 'Focus view' \}\);/);
 });
 
@@ -378,13 +378,14 @@ test("Bookmarks under Session, MCP servers under Customize and the Account secti
     'Bookmarks opens the list of your messages and bookmarks, as the header\'s Bookmarks does');
   assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => \{ if \(CL\) CL\.openMcp\(\); \} \}\);/,
     'MCP servers opens the MCP servers dialog, a page of the Status dialog, while the host offers it');
-  /* An OpenCode page's /mcp, /permissions and /instructions are its MCP servers, Permissions and Instructions under
-     Customize, in its own words (src/host/opencode-store.js), and its /skills a slash command, as on a Claude Code page. */
+  /* On an OpenCode page /mcp, /permissions and /instructions become the MCP servers, Permissions and Instructions rows
+     under Customize, described in OpenCode's words (src/host/opencode-store.js); /skills stays a slash command, as on a
+     Claude Code page. */
   const ocPage = [{ name: 'mcp', description: 'List and add MCP servers' }, { name: 'permissions', description: 'View and remove saved permission rules' },
     { name: 'instructions', description: 'Edit AGENTS.md files' }, { name: 'skills', description: 'List available skills' }];
   const oc = C.slashItems([], ocPage, '', { agentName: 'OpenCode' });
   assert.deepEqual(oc.map((c) => [c.section, c.name, c.action ? c.label : '', c.note || '']), [['Customize', 'mcp', 'MCP servers', 'Configured servers'], ['Customize', 'instructions', 'Instructions', 'AGENTS.md files'],
-    ['Customize', 'permissions', 'Permissions', ''], ['Slash Commands', 'skills', '', '']], "an OpenCode page's MCP servers under Customize, saying what it lists; /skills a slash command");
+    ['Customize', 'permissions', 'Permissions', ''], ['Slash Commands', 'skills', '', '']], 'the three rows sit under Customize, MCP servers with a note on what it lists, and /skills under Slash Commands');
   assert.deepEqual(C.slashItems([], ocPage, 'mcp', { agentName: 'OpenCode' }).map((c) => c.label), ['MCP servers'], '/mcp finds it');
   assert.deepEqual(C.slashItems([], ocPage, 'saved permission', { agentName: 'OpenCode' }).map((c) => c.label), ['Permissions'], 'found by the words of its own');
 });
@@ -457,7 +458,7 @@ function extras(conv) {
   return { vscode, x, of: (type) => posted.filter((m) => m.type === type) };
 }
 
-test("/feedback and /bug stay listed while reports are turned off, even where the organization refuses feedback, and picking one says so in a notification", async () => {
+test("with reports turned off, /feedback and /bug stay in the menu and picking one shows a notification, also where the organization refuses feedback", async () => {
   const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
   const off = extras({ feedback: () => ({ offered: false, turnedOff: true, offNotice: OFF, savesLocally: true }), submitFeedback: async () => ({}) });
   assert.deepEqual(off.x.pageCommands().find((c) => c.name === 'feedback'),
@@ -486,5 +487,5 @@ test("/feedback and /bug stay listed while reports are turned off, even where th
     'once a turn said the organization refuses feedback, /feedback is listed as a slash command alone (the panel takes Report a problem out) and /bug as before');
   org.x.run('feedback', '');
   await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual([org.vscode.rec.infos, org.of('claudeOpenDialog')], [[OFF], []], 'picked, /feedback shows the turned-off notice and opens no dialog, as the panel does');
+  assert.deepEqual([org.vscode.rec.infos, org.of('claudeOpenDialog')], [[OFF], []], 'picking /feedback shows the turned-off notice and opens no dialog');
 });

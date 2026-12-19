@@ -77,16 +77,16 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
-test('with the list of your messages open it is 6px from the box\'s left, and on another conversation\'s message in the room left of its box, under the sender\'s mark', () => {
+test('with the list of your messages open, Fork or rewind sits 6px from the box\'s left; on a message from another conversation it moves into the padding left of the box, under the sender\'s mark', () => {
   assert.strictEqual(rule('body.outline-open[data-agent] .msg.user > .user-actions'), 'right: auto; left: 6px;');
-  /* The sender's line over the box is 23px high and the mark 22px (chat.css #log .msg.user.peer > .meta, > .peer-mark),
-     in a room 30px wide (#log .msg.user.peer): the button, as far under the box's top as on a box of yours, is under the
-     mark and left of the box. */
+  /* The sender's line over the box is 23px high and the mark is 22px (chat.css #log .msg.user.peer > .meta, >
+     .peer-mark), both in 30px of left padding (#log .msg.user.peer). The button keeps the same offset from the box's
+     top as on your own message. */
   assert.strictEqual(rule('body.outline-open[data-agent] .msg.user.peer > .user-actions'), 'top: calc(23px + 0.75em - 4px); left: 3px;');
   const chat = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(chat, /\n#log \.msg\.user\.peer \{\n {2}padding-left: 30px;\n\}/, 'the room left of the box');
+  assert.match(chat, /\n#log \.msg\.user\.peer \{\n {2}padding-left: 30px;\n\}/, 'the 30px left padding');
   assert.match(chat, /\n#log \.msg\.user\.peer > \.peer-mark \{\n {2}position: absolute;\n {2}left: 0;\n {2}top: 0;\n {2}width: 22px;\n {2}height: 22px;/, 'the mark at its top');
-  assert.match(chat, /\n#log \.msg\.user\.peer > \.meta \{[^}]*\n {2}margin: 2px 0 3px;\n {2}line-height: 18px;\n\}/, 'the sender\'s line, 23px high');
+  assert.match(chat, /\n#log \.msg\.user\.peer > \.meta \{[^}]*\n {2}margin: 2px 0 3px;\n {2}line-height: 18px;\n\}/, 'the sender\'s line: 18px tall plus 5px of margin');
 });
 
 test('while Edit message\'s box is open in your message, the buttons that show under the pointer are hidden on every page, and come back once it closes', () => {

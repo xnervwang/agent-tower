@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * When a command's output box on a Claude Code or OpenCode page (media/claude-out-lines.js, and for a command that
- * failed media/claude-failed-out.js) works out its foot after its ResizeObserver tells of a new size: in the next
- * frame, not while the observer delivers. Show more, Open in editor and a spared row change the height of the box's
- * row, which chat.js watches as a row of the log; changed during the delivery, the browser leaves that row's new
- * height for the frame after and reports "ResizeObserver loop completed with undelivered notifications" as an error of
- * the page. Several deliveries before the frame ask for one frame, and a box painted folded, whole or cleared before it
- * keeps what the page gave it. A window without requestAnimationFrame works the foot out at once.
+ * Tests for when a command's output box on a Claude Code or OpenCode page (media/claude-out-lines.js, and
+ * media/claude-failed-out.js for a command that failed) updates its footer after its ResizeObserver reports a new size:
+ * in the next animation frame, not during the observer callback. Show more, Open in editor and a spared row change the
+ * height of the box's row, which chat.js watches as a row of the log. If that height changes during the callback, the
+ * browser defers the row's new height to the next frame and reports "ResizeObserver loop completed with undelivered
+ * notifications" as a page error. A window without requestAnimationFrame updates the footer at once.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,9 +27,9 @@ const classList = (o) => ({
   contains: (c) => o.className.split(' ').includes(c),
 });
 
-/* A page's window with a ResizeObserver a test fires itself and, unless `frames` is false, a requestAnimationFrame
-   whose frames the test runs: fire() delivers each observer's boxes, frame() runs the frames asked for so far and says
-   how many there were, asked() says how many are waiting. */
+/* A page window whose ResizeObserver the test fires itself and, unless `frames` is false, whose requestAnimationFrame
+   frames the test runs: fire() delivers each observer's boxes, frame() runs the frames requested so far and returns
+   their count, asked() returns how many are pending. */
 function fakeWindow(frames, computed) {
   const observers = [];
   class RO {
@@ -50,7 +49,7 @@ function fakeWindow(frames, computed) {
   };
 }
 
-/* The box of a command that did not fail, as claude-out-lines.js draws it: its lines' sizes are the test's to set. */
+/* A successful command's box, as claude-out-lines.js draws it; the test sets the sizes of its lines. */
 function outBox({ frames = true } = {}) {
   const w = fakeWindow(frames, () => ({ lineHeight: `${LH}px`, paddingTop: '0px', paddingBottom: '0px' }));
   const make = (tag) => {
@@ -77,43 +76,43 @@ function outBox({ frames = true } = {}) {
 /* Whether the box's Show more and Open in editor are hidden. */
 const feet = (entry) => [entry.outMore.hidden, entry.outOpen.hidden];
 
-test('a box shows Show more and Open in editor in the frame after its observer tells of a line cut, not while it delivers', () => {
+test('a box shows Show more and Open in editor in the next frame after its observer reports a cut line, not during the callback', () => {
   const { entry, pre, fire, frame, observers } = outBox();
   L.paint(entry, 'alpha\nbeta\nomega', 'cat short.txt', false);
   assert.ok(observers[0].on.has(pre), 'the box is watched');
   pre.children[1].scrollWidth = 400;
   fire();
-  assert.deepEqual(feet(entry), [true, true], 'as the page left them while the observer delivers');
-  assert.equal(frame(), 1, 'one frame asked for');
-  assert.deepEqual(feet(entry), [false, false], 'Show more and Open in editor in the frame after');
+  assert.deepEqual(feet(entry), [true, true], 'unchanged during the callback');
+  assert.equal(frame(), 1, 'one frame requested');
+  assert.deepEqual(feet(entry), [false, false], 'both shown in the next frame');
   assert.equal(entry.outMore.textContent, L.SHOW_MORE);
   pre.children[1].scrollWidth = 100;
   fire();
-  assert.deepEqual(feet(entry), [false, false], 'nothing cut any more: still there while the observer delivers');
+  assert.deepEqual(feet(entry), [false, false], 'once nothing is cut, both stay visible until the next frame');
   assert.equal(frame(), 1);
-  assert.deepEqual(feet(entry), [true, true], 'and gone in the frame after');
+  assert.deepEqual(feet(entry), [true, true], 'and are hidden in the next frame');
 });
 
-test('a box spares the one row its lines leave out in the frame after its observer tells of it', () => {
+test('when its lines leave out a single row, a box adds that row back in the next frame', () => {
   const { entry, pre, fire, frame } = outBox();
   L.paint(entry, 'x'.repeat(300), 'python3 -c "print(1)"', false);
   pre.children[0].scrollHeight = 3 * LH;
   pre.children[0].clientHeight = 2 * LH;
   fire();
-  assert.equal(pre.classList.contains('out-row-spare'), false, 'no row spared while the observer delivers');
+  assert.equal(pre.classList.contains('out-row-spare'), false, 'no extra row during the callback');
   assert.equal(frame(), 1);
-  assert.equal(pre.classList.contains('out-row-spare'), true, 'the row left out shows in the frame after');
+  assert.equal(pre.classList.contains('out-row-spare'), true, 'the missing row appears in the next frame');
   assert.deepEqual(feet(entry), [true, true], 'and nothing is cut');
 });
 
-test('several deliveries before the frame ask for one; a box painted folded, whole or cleared meanwhile keeps the page\'s foot', () => {
+test('several callbacks before the next frame request a single frame, and a box repainted folded, whole or cleared in the meantime keeps the footer the page gave it', () => {
   const { entry, pre, fire, frame, asked } = outBox();
   L.paint(entry, 'alpha\nbeta\nomega', 'cat short.txt', false);
   pre.children[1].scrollWidth = 400;
   fire();
   fire();
   fire();
-  assert.equal(asked(), 1, 'one frame for the three');
+  assert.equal(asked(), 1, 'three callbacks, one frame');
   assert.equal(frame(), 1);
   assert.deepEqual(feet(entry), [false, false]);
   /* Folded before its frame: the page's count stays. */
@@ -125,7 +124,7 @@ test('several deliveries before the frame ask for one; a box painted folded, who
   entry.outOpen.hidden = false;
   L.paint(entry, 'a\nb\nc\nd\ne', 'grep x', true);
   assert.equal(frame(), 1);
-  assert.equal(entry.outMore.textContent, '7 more lines', 'a folded box is not worked out in the frame');
+  assert.equal(entry.outMore.textContent, '7 more lines', 'a folded box is not updated in that frame');
   assert.deepEqual(feet(entry), [false, false]);
   /* Shown whole, or cleared, before its frame: no Show more of its own. */
   for (const after of [() => L.paint(entry, 'a\nb', 'sh x.sh', false, true), () => L.clear(entry)]) {
@@ -140,7 +139,7 @@ test('several deliveries before the frame ask for one; a box painted folded, who
   }
 });
 
-test('in a window without frames a box works out its foot at once', () => {
+test('in a window without requestAnimationFrame a box updates its footer at once', () => {
   const { entry, pre, fire } = outBox({ frames: false });
   L.paint(entry, 'alpha\nbeta\nomega', 'cat short.txt', false);
   pre.children[1].scrollWidth = 400;
@@ -178,23 +177,23 @@ function failedBox({ frames = true } = {}) {
 
 const FAILED = ['step one', 'step two', 'step three', 'step four', 'error: the build stopped'].join('\n');
 
-test('a failed command\'s box spares a row, or shows Show more, in the frame after its observer tells of a line held short', () => {
+test('a failed command\'s box adds a row, or shows Show more, in the next frame after its observer reports a clamped line', () => {
   const { entry, pre, fire, frame, hold, observers } = failedBox();
   F.paint(entry, { text: FAILED, all: '', folded: false, whole: false, opens: true });
   assert.ok(observers[0].on.has(pre), 'the box is watched');
   [6, 4, 4, 2, 4].forEach((c, i) => hold(i, c, 1));
   hold(3, 2, 3);
   fire();
-  assert.equal(pre.classList.contains('out-spare'), false, 'no row more while the observer delivers');
-  assert.equal(frame(), 1, 'one frame asked for');
-  assert.equal(pre.classList.contains('out-spare'), true, 'one row unseen: a row more in the frame after');
+  assert.equal(pre.classList.contains('out-spare'), false, 'no added row during the callback');
+  assert.equal(frame(), 1, 'one frame requested');
+  assert.equal(pre.classList.contains('out-spare'), true, 'one hidden row: the box grows by a row in the next frame');
   assert.deepEqual(feet(entry), [true, true]);
   hold(3, 2, 7);
   fire();
-  assert.deepEqual([pre.classList.contains('out-spare'), ...feet(entry)], [true, true, true], 'more rows unseen: as it was while the observer delivers');
+  assert.deepEqual([pre.classList.contains('out-spare'), ...feet(entry)], [true, true, true], 'several hidden rows: nothing changes during the callback');
   assert.equal(frame(), 1);
-  assert.deepEqual([pre.classList.contains('out-spare'), ...feet(entry)], [false, false, false], 'Show more and Open in editor in the frame after');
-  /* Cleared before its frame: left as the page has it. */
+  assert.deepEqual([pre.classList.contains('out-spare'), ...feet(entry)], [false, false, false], 'Show more and Open in editor appear in the next frame');
+  /* Cleared before its frame: the page's state stays. */
   hold(3, 2, 3);
   fire();
   F.clear(entry);
@@ -204,7 +203,7 @@ test('a failed command\'s box spares a row, or shows Show more, in the frame aft
   assert.deepEqual(feet(entry), [true, true], 'a cleared box is not measured in the frame');
 });
 
-test('a failed command\'s box held to rows by its width is measured again in the frame after its observer tells of it', () => {
+test('when its width limits a failed command\'s box to a few rows, the box is measured again in the next frame after its observer reports the change', () => {
   const { entry, pre, fire, frame, asked } = failedBox();
   const far = `${'x '.repeat(75)}error: there`;
   F.paint(entry, { text: `running\n${far}`, all: '', folded: false, whole: false, opens: true });
@@ -214,13 +213,13 @@ test('a failed command\'s box held to rows by its width is measured again in the
   pre.clientWidth = 1200;
   fire();
   fire();
-  assert.equal(pre.children[1].props['--out-rows'], '8', 'as it was while the observer delivers');
+  assert.equal(pre.children[1].props['--out-rows'], '8', 'still set during the callback');
   assert.equal(asked(), 1, 'one frame for both deliveries');
   frame();
   assert.equal(pre.children[1].props['--out-rows'], undefined, 'a wide box has no error past its first row');
 });
 
-test('in a window without frames a failed command\'s box is measured at once', () => {
+test('in a window without requestAnimationFrame a failed command\'s box is measured at once', () => {
   const { entry, pre, fire, hold } = failedBox({ frames: false });
   F.paint(entry, { text: FAILED, all: '', folded: false, whole: false, opens: true });
   [6, 4, 4, 2, 4].forEach((c, i) => hold(i, c, 1));

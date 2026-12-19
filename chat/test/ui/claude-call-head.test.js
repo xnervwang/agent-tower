@@ -5,8 +5,8 @@
 'use strict';
 /*
  * On a Claude Code page, the agent map's details show each call of a subagent with the head the Claude Code panel
- * gives the call's row (media/claude-call-head.js). The calls and their expected names are those of a made-up
- * subagent laid side by side with the panel's transcript of it.
+ * gives the call's row (media/claude-call-head.js). The calls and their expected names come from a made-up subagent
+ * and are checked against the panel's transcript of the same calls.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,7 +43,7 @@ const D = {
 const line = (h) => [h.name, h.file ? `${h.label}${h.after}` : '', h.dir, h.words].filter(Boolean).join(' ').replace(/\u00a0/g, ' ');
 const step = (name, head, more = {}) => ({ kind: 'tool', id: 't', name, summary: '', state: 'done', head, ...more });
 
-test("each subagent call in the details reads as the head of its row in the panel's transcript", () => {
+test("the details head each subagent call the way the panel's transcript heads that call's row", () => {
   const CASES = [
     [step('Read', { file_path: `${CWD}/src/a.js` }), 'Read a.js src'],
     [step('Read', { file_path: `${CWD}/src/lib/deep/c.js`, offset: 10, limit: 5 }), 'Read c.js (lines 10-14) src/lib/deep'],
@@ -69,7 +69,7 @@ test("each subagent call in the details reads as the head of its row in the pane
   for (const [s, want] of CASES) assert.equal(line(H.head(s, D)), want, `${s.name} ${JSON.stringify(s.head)}`);
 });
 
-test('a call on a file links its whole path, and calls without a file or on a notebook are named as the panel names them', () => {
+test('a call on a file links its whole path; calls without a file, and notebook edits, get the panel\'s names', () => {
   const h = H.head(step('Edit', { file_path: `${CWD}/src/a.js` }), D);
   assert.deepEqual([h.file, h.label, h.dir, h.words], [`${CWD}/src/a.js`, 'a.js', 'src', '']);
   const read = H.head(step('Read', null, { path: '/work/notes/README.md' }), D);
@@ -86,7 +86,7 @@ test('a call on a file links its whole path, and calls without a file or on a no
   assert.equal(H.head({ kind: 'text', text: 'x' }, D), null);
 });
 
-test("a command without a description gets the panel's summary of it, or no words at all", () => {
+test("a command without a description gets the panel's summary, or no text", () => {
   const W = [
     ['ls -la src', 'List src'], ['ls', 'List files'], ['ls -l', 'List files'], ['cat a.txt', 'Read a.txt'], ['head -n 20 a.txt', 'Read a.txt'],
     ['tail -5 log/app.log', 'Read log/app.log'], ['wc -l a.txt', 'Read a.txt'], ['sed -n 1,20p a.txt', 'Read a.txt'],
@@ -100,11 +100,11 @@ test("a command without a description gets the panel's summary of it, or no word
   assert.equal(H.commandWords('Get-ChildItem src', 'powershell'), 'List src');
   assert.equal(H.commandWords('gc a.txt; pwd', 'powershell'), 'Read a.txt');
   assert.equal(H.commandWords('Remove-Item x', 'powershell'), undefined);
-  assert.equal(line(H.head(step('Bash', { command: 'rm -rf build' }, { summary: 'rm -rf build' }), D)), 'Bash', 'a command the panel has no summary for shows the tool name alone');
+  assert.equal(line(H.head(step('Bash', { command: 'rm -rf build' }, { summary: 'rm -rf build' }), D)), 'Bash', 'with no summary, only the tool name');
   assert.equal(line(H.head(step('PowerShell', { command: 'Get-Content a.txt' }), D)), 'PowerShell Read a.txt');
 });
 
-test("a Claude Code subagent's step keeps the short fields of its call's input; another agent's step keeps none", () => {
+test("only a Claude Code subagent's steps keep the short fields of the call's input", () => {
   const begin = (engine) => vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 },
     { type: 'toolCall', id: 'call_sub', name: 'Agent', input: { description: 'Tidy' }, at: 11 }], vm.initialState(), 10);
   const sub = (extra) => ({ type: 'subagent', childId: 'c1', title: 'Tidy', status: 'running', toolId: 'call_sub', ...extra });

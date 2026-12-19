@@ -218,10 +218,10 @@ test('a text box no longer shown does not keep the focus: Other\'s box of the qu
   assert.deepEqual(d.next(hidden), ['1:Red'], 'any box hidden');
 });
 
-test("on a Codex page Left and Right are the card's own (chat.js cxCardKey), and Next question turns the questions and moves no focus", () => {
+test("on a Codex page the card handles Left and Right itself (chat.js cxCardKey), and Next question changes the question without moving the focus", () => {
   const c = card('Codex');
   const right = c.key('ArrowRight', c.input(0, 'Tea'));
-  assert.deepEqual([right.prevented, right.focus, c.shown()], [false, [], 0], 'the pager leaves them to the card');
+  assert.deepEqual([right.prevented, right.focus, c.shown()], [false, [], 0], 'the pager does not take those keys');
   c.pick(0, 'Tea');
   assert.deepEqual(c.next(), []);
   assert.equal(c.shown(), 1);

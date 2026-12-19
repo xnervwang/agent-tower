@@ -7,12 +7,12 @@
  * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look
  * draws them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the
  * title of its details, is its tab's dot: on a Claude Code page the running mark while its turn runs, red while it
- * waits for you, and the quiet ink at .75 otherwise. While what a row stands for runs, its dot and the dots before
- * the title and before a count in its details are the running mark, three dots 12px across in the working mark; a
- * row's figures end the mark's size and 10px from its edge, its chevron in that room 7px from the edge. The dialog
- * is on the raised surface inside its edge with its shadow, its title and this conversation's row in the strong ink,
- * the other rows in the read ink, × and the back button and the chevrons in the dialog's quiet ink. A Codex page
- * names its row without a title "This conversation".
+ * waits for you, and the quiet ink at .75 otherwise. While the work a row shows is running, its dot and the dots
+ * before the title and before a count in its details are the running mark, three dots 12px across in the working
+ * mark. A row's figures stop the mark's size plus 10px short of its edge, and its chevron sits in that gap, 7px from
+ * the edge. The dialog has the raised surface, its border and its shadow. Its title and this conversation's row are in
+ * the strong ink and the other rows in the read ink; ×, the back button and the chevrons are in the dialog's quiet
+ * ink. A Codex page names its row without a title "This conversation".
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
