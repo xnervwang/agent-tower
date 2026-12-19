@@ -375,7 +375,7 @@ function hookKeys(source = SOURCE, id = PLUGIN_ID) {
 /*
  * config.toml as Codex reads it, through config/read: { marketplaces, plugins, hookState, compactLimit, pluginsOff }, each
  * table an object ({} when absent). compactLimit is model_auto_compact_token_limit, 0 when unset. pluginsOff is whether
- * features.plugins is false: Codex then loads no plugin, and lists none of their hooks.
+ * features.plugins is false: Codex then loads no plugins and lists no plugin hooks.
  */
 async function readConfig(server) {
   const r = await server.request('config/read', { includeLayers: false });

@@ -6,10 +6,10 @@
 /*
  * A file of any type dropped on a Codex page or pasted into its message box is sent the way a file picked with Codex's
  * "+" is: it shows as the same square in the box (media/codex-messages.js fileTile), the engine writes a copy for Codex
- * to read by its path (src/engines/codex/documents.js, tested in test/parts/96zzq-codex-documents.js), and it goes in
- * only once, as Codex's panel adds a file picked twice only once. A second copy of it, or a copy of a file a card
- * already names, is not added; when a card comes for a file whose copy is already in the box, the card replaces the
- * copy. The extension compares the bytes (chat/src/host/codex-files.js sameFile).
+ * to read by its path (src/engines/codex/documents.js), and, as in Codex's panel, the same file goes in once. A second
+ * copy of it, or a copy of a file a card already names, is not added, and a card for a file that is in the box as a
+ * copy replaces the copy. The extension compares the bytes (chat/src/host/codex-files.js sameFile). The engine's
+ * copy has its own test in test/parts/96zzq-codex-documents.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,16 +50,16 @@ const icon = (n) => el('i', `codicon codicon-${n}`);
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const px = (css, re) => { const m = re.exec(css); return m ? Number(m[1]) : NaN; };
 
-test('a file dropped or pasted on a Codex page shows as the same square as a file picked with "+"', () => {
+test('a file dropped or pasted on a Codex page looks like a file picked with "+"', () => {
   const cm = M.create({ el, icon });
   const tile = cm.fileTile({ name: 'spec.pdf' }, 'doc:7');
   const picked = cm.fileTile({ path: '/w/spec.pdf', name: 'spec.pdf' }, () => {});
   assert.equal(tile.className, picked.className);
   assert.deepEqual([tile.find('cx-tile-name').textContent, tile.find('cx-res-remove').dataset.remove, tile.title], ['spec.pdf', 'doc:7', 'spec.pdf'],
     'its name in the bar, and a × the page\'s own listener reads');
-  assert.equal(tile.listeners.click, undefined, 'a click on a copy opens nothing, as it has no file of its own');
+  assert.equal(tile.listeners.click, undefined, 'a copy has no file behind it to open on a click');
   assert.match(PAGE, /if \(CM && !doc\.editor && !doc\.pasted\) \{\n\s*const tile = CM\.fileTile\(\{ name: doc\.name \}, `doc:\$\{doc\.id\}`\);\n\s*tile\.classList\.add\('cx-tile-still'\);/,
-    'the page draws a Codex page\'s file this way, while a text attached by an editor command keeps its card');
+    'the page draws such a file this way; a text from an editor command keeps its card');
   assert.match(CM_CSS, /#attachments \.att-card\.cx-file-tile\.cx-tile-still \{\s*cursor: default;/, 'the pointer stays an arrow over it');
   /* The page's own 24px chips (a picture) in a row with a square: their words on the line of the square's name, the
      middle of the square's bar. */
@@ -130,7 +130,7 @@ test('the extension compares a copy\'s bytes with the files the cards name', asy
   assert.deepEqual(said.sort((a, b) => a.id.localeCompare(b.id)), [{ type: 'sameFile', id: 'same-1', same: true }, { type: 'sameFile', id: 'same-2', same: false }]);
 });
 
-test('the panel sends a file of any type only to an engine that takes any file', async (t) => {
+test('the panel sends a file of any type only to an engine that says anyFile', async (t) => {
   const panelWith = (takes) => {
     const panel = createFakePanel();
     const conversation = { engine: 'codex', on: () => () => {}, send: async () => null, abort() {}, setModel: async () => {}, dispose() {},

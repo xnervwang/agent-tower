@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The ask to trust the work plan hooks on the Codex pages (src/host/codex-trust-ask.js, src/host/codex-work-plan.js
- * trustAsk): nothing puts the ask up when the window installs the plugin by itself or a Codex conversation opens; the
+ * trustAsk): nothing starts an ask when the window installs the plugin by itself or a Codex conversation opens; the
  * first message the window sends a Codex conversation, which starts a turn, puts the ask up over the message box of
  * every Codex page of the window and goes on without waiting for its answer; Trust them, Show the hooks and Not now
  * answer it from any page, and once trusted the next message waits for Codex to read config.toml again
@@ -153,7 +153,7 @@ test('a message the window sends by itself also shows the ask and is not held; t
   t.end();
 });
 
-test('the ask sent to a page has its text cut to a set length, and nothing is sent for what is not an ask', () => {
+test('the ask sent to a page has its text cut to a set length, and no ask, an empty one or a failing work plan sends nothing', () => {
   assert.equal(trustAsk.shape(null), null);
   assert.equal(trustAsk.shape({ title: '' }), null);
   assert.deepEqual(trustAsk.shape({ title: QUESTION, detail: 'x'.repeat(700), busy: 'yes' }), { title: QUESTION, detail: 'x'.repeat(600), busy: false });

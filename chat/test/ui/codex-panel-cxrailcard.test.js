@@ -90,7 +90,7 @@ test("with no room for the rail over it, a Codex page's rail is hidden by the ru
   assert.ok(at('codex-chrome.css') >= 0 && at('claude-row-look.css') > at('codex-chrome.css'), 'the page loads claude-row-look.css, on every agent\'s page alike, after codex-chrome.css');
   assert.ok(!/rail-by/.test(CHROME_RULES), 'codex-chrome.css has no rule of its own for rail-by: no request or bar of a Codex page is narrowed for the rail');
   assert.equal(value(rule(CSS, 'body .permission:not(.settled),\nbody .question:not(.settled)'), 'width'), 'var(--ask-w)', 'an open request takes its width from --ask-w');
-  assert.ok(/--ask-w:/.test(rule(CHROME, 'body[data-agent="Codex"]') || ''), "--ask-w is set for the whole Codex page, so a request with rail-by gets the same width");
+  assert.ok(/--ask-w:/.test(rule(CHROME, 'body[data-agent="Codex"]') || ''), "--ask-w comes from the Codex page's body, rail-by or not");
   const other = value(rule(LOOK, 'body:not([data-agent="Codex"]) #rail'), 'top');
   assert.ok(other && /var\(--rail-ask-top, 100%\)/.test(other), "a Claude Code or OpenCode page's rail reads --rail-ask-top too");
   assert.ok(!/rail-ask-top|rail-by/.test(CSS), 'chat.css, the three pages\' sheet, has neither: each page\'s own sheet places its rail');
@@ -145,7 +145,7 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test("an open request gives the rail its top, again as it grows, and both take rail-by once the rail has no room over it", () => {
+test("an open request sets the rail's top, again as it grows, and both take rail-by once the rail has no room above it", () => {
   const s = stage([{ top: 460, height: 240 }]);
   try {
     const t = timeline();

@@ -55,22 +55,24 @@ async function steps(t) {
   if (!check(!!chat, 'cx-hostreopen: New Codex Conversation opens a Codex tab', { standbyId })) return;
   await chat.fill('#input', 'Hello from a background window');
   await chat.press('#input', 'Enter');
-  /* The conversation the message starts takes over the page it was typed on, which names it (lib/cx-firstsend.js). */
+  /* The message starts a new conversation, which takes over the page it was typed on; the page names that
+     conversation (lib/cx-firstsend.js). */
   const done = await until(async () => {
     const id = await chat.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
     const s = id && id !== standbyId ? await snap(id) : null;
     return s && s.activity !== 'working' && s.activity !== 'waiting' && Number(s.lastReplyAt) > 0 ? { id, s } : null;
   }, 40000);
-  if (!check(!!done, 'cx-hostreopen: the conversation the message starts answers it', done)) return;
+  if (!check(!!done, 'cx-hostreopen: the message starts a conversation, which answers it', done)) return;
   const id = done.id;
   await sleep(1500);
   const before = await snap(id);
   const last = Math.max(Number(before && before.lastUserAt) || 0, Number(before && before.lastReplyAt) || 0);
-  /* Its last message or reply, give or take a second for the events that close its turn. */
+  /* Its last message or reply, give or take a second for the events that close its turn; without the host, at most a
+     second after it (see the top of this file). */
   const near = (at) => Number(at) > 0 && (inHost ? Math.abs(Number(at) - last) <= 1000 : Number(at) <= last + 1000);
 
   /* Its tab closed, by the id it opened with, which it keeps once the conversation the message starts takes its page
-     over; the host keeps the conversation. */
+     over; with t.inHost the host keeps the conversation. */
   await closeChatTabs(call, [standbyId, id]);
   await until(async () => !(await snap(id)), 15000);
   await sleep(CLOSED_MS);
@@ -85,7 +87,7 @@ async function steps(t) {
       { lastActiveAt: first && first.lastActiveAt, listed: row && row.lastActiveAt, want: last, opened });
     await sleep(5000);
     const later = await snap(id);
-    check(!!later && near(later.lastActiveAt), `cx-hostreopen: ${how}, it is still so a few seconds on`, { lastActiveAt: later && later.lastActiveAt, want: last });
+    check(!!later && near(later.lastActiveAt), `cx-hostreopen: ${how}, its last activity is still its last reply a few seconds later`, { lastActiveAt: later && later.lastActiveAt, want: last });
   };
   /* From its id, as the session list opens its row. */
   await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
