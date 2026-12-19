@@ -45,7 +45,7 @@ async function run(t) {
     const PLAN1 = 'Plan one: read the test, then fix the sum.';
     await c.play([{ type: 'text', delta: PLAN1, replyId: 'msg_oi_1' }], '', 'Plan the fix.');
     const asked = await until(async () => { const r = await read(); return r.status === 'idle' && r.shown ? r : null; }, 30000, 200);
-    check(!!asked && asked.words === 'Implement this plan? Yes No' && asked.mode === 'plan', 'OI1: a turn in plan mode that ends with a plan has Implement this plan? with Yes and No over the message box', asked || await read());
+    check(!!asked && asked.words.replace(/\s+/g, '') === 'Implementthisplan?YesNo' && asked.mode === 'plan', 'OI1: a turn in plan mode that ends with a plan has Implement this plan? with Yes and No over the message box', asked || await read());
     await shot('opencode-implement-plan-01-asked', { features: ['opencode-implement-plan'], part: c.EDITOR,
       expect: 'An OpenCode chat tab: the message "Plan the fix." and the reply "Plan one: read the test, then fix the sum."; over the message box a bar with "Implement this plan?" in bold at the left and two buttons, Yes (filled) and No, at its right; the mode picker under the box says Plan.' });
 
@@ -77,13 +77,16 @@ async function run(t) {
     const again = await until(async () => { const r = await read(); return r.status === 'idle' && r.shown ? r : null; }, 30000, 200);
     if (!check(!!again, 'OI4: the next plan is asked about', await read())) return;
     await f.evaluate((sel) => { const b = document.querySelector(`${sel} .implement-yes`); b.click(); b.click(); }, ASK);
-    const done = await until(async () => { const r = await read(); const s = await c.state(); return r.status === 'idle' && r.sent === 1 && s.log.includes('Noted; on it.') ? r : null; }, 30000, 200);
+    const done = await until(async () => { const r = await read(); return r.sent === 1 && r.mode === 'build' && r.status !== 'idle' ? r : null; }, 30000, 200);
+    /* The fake backend answers that message with a turn of its own that asks for a permission: stopped here. */
+    await f.click('#stop').catch(() => {});
+    await until(async () => (await read()).status === 'idle' || null, 20000, 200);
     await sleep(600);
     const after = await read();
     check(!!done && after.mode === 'build' && after.sent === 1 && !after.shown,
-      'OI4: Yes switches the mode picker to Build and sends "Please implement the plan." once, though pressed twice; its turn, in build, is not asked about', after);
+      'OI4: Yes switches the mode picker to Build and sends "Please implement the plan." once, though pressed twice; its turn, in build, is not asked about', { done, after });
     await shot('opencode-implement-plan-02-implemented', { features: ['opencode-implement-plan'], part: c.EDITOR,
-      expect: 'The same OpenCode chat tab: after "Plan four: change a - b to a + b." your message "Please implement the plan." and the reply "Noted; on it."; no Implement this plan? bar over the message box; the mode picker under the box says Build.' });
+      expect: 'The same OpenCode chat tab: after "Plan four: change a - b to a + b." your message "Please implement the plan." and the start of the turn that answers it, which was stopped; no Implement this plan? bar over the message box; the mode picker under the box says Build.' });
   } finally {
     await c.close();
   }

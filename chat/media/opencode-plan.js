@@ -28,14 +28,17 @@
   }
 
   /*
-   * The key of the turn to ask Implement this plan? about, '' for none. `rows` are the log's rows after your last
-   * message, in order ({ kind, turn, reason, mode, replyId, text, hidden }); `idle` whether the conversation is idle,
-   * `mode` its mode now (modeOf), `answered` a Set of the keys answered already.
+   * The key of the turn to ask Implement this plan? about, '' for none. `rows` are the log's last rows in order
+   * ({ kind, turn, reason, mode, replyId, text, hidden }), from your last message on as the page gives them (that
+   * message first), of which only those after your last message count; `idle` whether the conversation is idle, `mode`
+   * its mode now (modeOf), `answered` a Set of the keys answered already.
    */
   function implementTarget(rows, { idle = false, mode = '', answered = null } = {}) {
     if (!idle || mode !== PLAN) return '';
-    const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
-    if (list.some((r) => r.kind === 'user')) return '';
+    const all = Array.isArray(rows) ? rows.filter(Boolean) : [];
+    let from = 0;
+    for (let i = all.length - 1; i >= 0; i--) if (all[i].kind === 'user') { from = i + 1; break; }
+    const list = all.slice(from);
     let end = null;
     for (let i = list.length - 1; i >= 0 && !end; i--) if (list[i].kind === 'figures') end = list[i];
     if (!end || end.mode !== PLAN || end.reason !== 'endTurn' || !end.turn) return '';
