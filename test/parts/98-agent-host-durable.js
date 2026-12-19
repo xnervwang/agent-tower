@@ -631,8 +631,6 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const textOf = (evs) => evs.slice(evs.map((e) => e.type).lastIndexOf('turnStart')).filter((e) => e.type === 'text').map((e) => e.delta).join('');
     /* The last turn of `evs` in short, for a check that fails: each event's type and its text, turn or reason. */
     const shape = (evs) => evs.slice(Math.max(0, evs.map((e) => e.type).lastIndexOf('turnStart') - 2)).map((e) => `${e.type}:${e.delta || e.turnId || e.reason || ''}`).join(' ');
-    /* Whether the last turn of `evs` has ended. */
-    const lastEnded = (evs) => evs.slice(evs.map((e) => e.type).lastIndexOf('turnStart')).some((e) => e.type === 'turnEnd');
     /* For a check that fails: the host log from the last time an app-server was taken on, the host's record of
        conversation `id` as it ends, and the last lines the stand-ins logged. */
     const evidence = (id) => {
@@ -690,6 +688,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       seen = [];
       const streaming = c.send('stream 30 60');
       await until(() => seen.filter((e) => e.type === 'text').length >= 5);
+      /* The turn of this message, which the next host tells again from its start under the same id: as on the restart
+         below, it is the end of this turn that is waited for. */
+      const turn2 = String((seen.filter((e) => e.type === 'turnStart').pop() || {}).turnId || '');
       const h2 = await until(() => { const x = holder(); return x && x !== h1 ? x : 0; });
       process.kill(h2, 'SIGKILL');
       await until(() => !alive(h2));
@@ -697,11 +698,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       eq(!!redrawn2, true, 'a third host starts and the window reads the Codex conversation again');
       await streaming;
       const latest2 = () => { const r = resets.filter((x) => x.id === c.id).pop(); return r ? nowOf(r) : seen; };
-      await until(() => lastEnded(latest2()));
+      const ended2 = () => !!turn2 && latest2().some((e) => e.type === 'turnEnd' && e.turnId === turn2);
+      await until(ended2);
       await wait(300);
       const told2 = redrawn2 ? textOf(latest2()) : '';
-      if (told2 === Array.from({ length: 30 }, (_, i) => `${i},`).join('')) ok('the reply comes whole after the kill, each part once, with what Codex said while no host read it');
-      else bad(`the reply after the kill is ${JSON.stringify(told2)}, after ${resets.filter((r) => r.id === c.id).length} reading(s) again: ${shape(latest2())}`);
+      if (told2 === Array.from({ length: 30 }, (_, i) => `${i},`).join('') && ended2()) ok('the reply comes whole after the kill, each part once, with what Codex said while no host read it');
+      else {
+        bad(`the reply after the kill is ${JSON.stringify(told2)}, its turn ${turn2 || '(none seen)'} ${ended2() ? 'ended' : 'not ended'}, after ${resets.filter((r) => r.id === c.id).length} reading(s) again: ${shape(latest2())}`);
+        for (const line of evidence(c.id)) ok(line);
+      }
       eq(agents(), program, 'still the same app-server');
 
       /* The restart command while a reply runs: the turn goes on. */
