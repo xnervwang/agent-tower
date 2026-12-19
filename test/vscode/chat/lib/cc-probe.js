@@ -39,6 +39,9 @@
  *                 each page draws the line after a stopped turn
  *   compact       a compaction in progress and once done, live                                       C1.27
  *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
+ *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
+ *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
+ *                 its transcript opened from its card too
  *   bookmark      a reply's Bookmark clicked at the button's middle, the bookmarks listed and the     C1.31 C4.02
  *                 entry opened
  *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
@@ -95,6 +98,7 @@
 const fs = require('fs');
 const path = require('path');
 const cc = require('./cc-compare');
+const ccData = require('./cc-compare-data');
 const cx = require('./cx-compare');
 const shotPlace = require('./shot-place');
 const scroll = require('./cc-scroll');
@@ -156,6 +160,48 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
   for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
   found[0].e.setAttribute('data-ccp-hit', '');
   return { words: found[0].words, count: found.length, rect: [Math.round(found[0].r.x), Math.round(found[0].r.y), Math.round(found[0].r.width), Math.round(found[0].r.height)] };
+}
+
+/* The descriptions of the subagents the subagent state's conversation starts, in order, from its transcript. */
+function agentDescriptions(prep) {
+  const id = prep && prep.sources ? prep.sources.subagent : '';
+  const out = [];
+  try {
+    const file = path.join(ccData.projectDir(prep.home, prep.folder), `${id}.jsonl`);
+    for (const l of fs.readFileSync(file, 'utf8').split('\n')) {
+      const r = l ? JSON.parse(l) : null;
+      const c = r && r.message && Array.isArray(r.message.content) ? r.message.content : [];
+      for (const b of c) if (b && b.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task') && b.input && b.input.description && !out.includes(b.input.description)) out.push(b.input.description);
+    }
+  } catch (_) { /* no transcript */ }
+  return out;
+}
+
+/* Marks with data-ccp-hit the control of the agent map's row that shows `desc`: inside Claude Code's map dialog or
+   Agent Tower's map list, not the log's row of the call. */
+function markMapRow(desc) {
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const p = n.parentElement;
+    if (!p || !n.nodeValue.includes(desc) || !p.getClientRects().length) continue;
+    if (!p.closest('[role="dialog"], #background .bg-list')) continue;
+    const el = p.closest('button, [role="button"], .map-row, [data-detail], li, summary') || p;
+    el.setAttribute('data-ccp-hit', '');
+    const r = el.getBoundingClientRect();
+    return { tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 80), rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+  }
+  return null;
+}
+
+/* Opens the "Tool calls (N)" section of the card that shows, when it is shut: { clicked, words }, null for none. */
+function openCalls() {
+  const heads = [...document.querySelectorAll('button, summary')].filter((e) => e.getClientRects().length && /^Tool calls \(/.test(String(e.innerText || '').trim()));
+  const h = heads[heads.length - 1];
+  if (!h) return null;
+  const shut = h.tagName === 'SUMMARY' ? !(h.parentElement && h.parentElement.open) : h.getAttribute('aria-expanded') === 'false';
+  if (shut) h.click();
+  return { clicked: shut, words: String(h.innerText || '').trim() };
 }
 
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
@@ -644,6 +690,44 @@ const PROBES = {
     await P.click({ sel: 'button[title*="agent map"], summary[title*="agent map"]' });
     await sleep(1500);
     await P.snap('map', { window: true });
+    await P.key('Escape');
+  } },
+  subcalls: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    if (!(await P.open('subagent'))) return;
+    const descs = agentDescriptions(P.prep);
+    P.note('subagents', { descs });
+    const MAP = { sel: 'button[title*="agent map"], summary[title*="agent map"]' };
+    await P.click(MAP);
+    await sleep(1500);
+    await P.snap('map', { window: true });
+    let n = 0;
+    for (const desc of descs) {
+      n += 1;
+      let hit = await P.frame.evaluate(markMapRow, desc).catch((e) => ({ error: e.message }));
+      /* Escape may have closed the whole map rather than gone back to its list. */
+      if (!hit || hit.error) { await P.click(MAP); await sleep(1500); hit = await P.frame.evaluate(markMapRow, desc).catch((e) => ({ error: e.message })); }
+      P.note('map row', { desc, hit });
+      if (!hit || hit.error) continue;
+      await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message }));
+      await sleep(1500);
+      const calls = await P.frame.evaluate(openCalls).catch((e) => ({ error: e.message }));
+      P.note('tool calls', { desc, calls });
+      if (calls && calls.clicked) await sleep(1000);
+      await P.settle();
+      await P.snap(`calls-${n}`, { window: true });
+      const ends = await P.frame.evaluate(() => [...document.querySelectorAll('li[data-end]')].filter((e) => e.getClientRects().length)
+        .map((e) => `${String(e.innerText || '').replace(/\s+/g, ' ').trim()} [${e.dataset.end}]`)).catch((e) => [e.message]);
+      P.note('call ends', { desc, ends });
+      if (P.side === 'official' && (await P.click({ re: '^Open transcript$', kinds: 'button', exact: true }))) {
+        await sleep(2500);
+        await P.settle();
+        await P.snap(`transcript-${n}`, { window: true });
+        await P.key('Escape');
+        await sleep(800);
+      }
+      await P.key('Escape');
+      await sleep(800);
+    }
     await P.key('Escape');
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {

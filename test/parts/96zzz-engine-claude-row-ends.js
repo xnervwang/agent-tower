@@ -80,10 +80,11 @@ module.exports = async ({ eq, root, tmp }) => {
   ['Not run', 'Blocked', 'Not run', 'Blocked', 'Blocked', 'Blocked', 'Blocked', '', 'Blocked', 'Stopped', 'Withheld', '', '', ''],
   'Not run for a long wait of a shell and a call auto mode could not check; Blocked for the settings, auto mode and the program\'s own blocks; Withheld; Stopped for a call cancelled with another');
 
-  /* A subagent's call: the program's block in its words, which the engine gives without the wrapper. */
+  /* A subagent's call: the program's block in its words, which the engine gives without the wrapper; the agent map
+     has no word for a call cancelled with another that has no kind. */
   eq([CE.callEnd({ tool: 'Bash', text: 'Blocked: sleep 600 is not allowed; use run_in_background to work around this block.', isError: true }),
-    CE.callEnd({ tool: 'Bash', text: 'Cancelled: parallel tool call Bash(ls) errored', isError: true })], ['Blocked', 'Stopped'],
-  'a subagent\'s call blocked or cancelled in the program\'s words reads so without the wrapper');
+    CE.callEnd({ tool: 'Bash', text: 'Cancelled: parallel tool call Bash(ls) errored', isError: true })], ['Blocked', 'Failed'],
+  'a subagent\'s call blocked in the program\'s words reads so without the wrapper, and one cancelled with another is Failed');
 
   /* While the conversation runs. */
   const call = (id, name, input) => ({ type: 'assistant', parent_tool_use_id: null,

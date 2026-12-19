@@ -11,7 +11,9 @@
  * The model first calls Agent with run_in_background. Its subagent runs Bash, then ToolSearch, which fails, then
  * SubagentHandback, and ends with a report of two paragraphs that its task's notice carries. The model then calls
  * Agent in the foreground, and the task starts in the foreground. That subagent reads README.md, has a long wait
- * refused (Not run), an Edit declined (Declined), a Write blocked by auto mode (Blocked), a SendMessage not delivered
+ * refused (Not run), an Edit declined that the program's entry says never ran (Declined: the Claude Code panel says
+ * Declined of a subagent's refused call only where it never ran or the user said no on the page, and Stopped of any
+ * other), a Write blocked by auto mode (Blocked), a SendMessage not delivered
  * (Not delivered) and a WebFetch whose result a plugin withheld (Withheld); the program's tool_result_meta says why.
  * Last, the model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn
  * while both run. They end once the step opens the gate RUN.end (t7-bg-kit.js). The messages are what Claude Code
@@ -73,7 +75,7 @@ async function play(ctx) {
     { non_execution_kind: 'blocked', remedy: { long_sleep: true } });
   step('Edit', { file_path: f.file, old_string: 'Notes', new_string: 'Notes!' },
     'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: not now', true,
-    { non_execution_kind: 'user-rejected' });
+    { non_execution_kind: 'user-rejected', before_run: true });
   step('Write', { file_path: '/work/notes/new.md', content: 'x' }, 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: not asked for.', true,
     { non_execution_kind: 'automode-blocked', refused_by: 'auto_mode' });
   step('SendMessage', { to: 'helper', message: 'Done reading.' }, '{"success":false,"message":"No agent named helper"}', false);
