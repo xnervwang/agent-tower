@@ -20,14 +20,14 @@
  *
  *   AGENT_TOWER_CHAT_UI_STEPS='^cc-probe$' AGENT_TOWER_CHAT_CC_PROBE=stop,models node test/vscode/chat/run.js --vsix <vsix>
  *
- * The probes (PROBES), each on a conversation of cc-compare's states, in an editor tab about 700px wide unless it says
- * the side bar:
+ * The probes (PROBES), each on the conversation of one of cc-compare's states, in an editor tab about 700px wide unless
+ * it says the side bar:
  *   longmsg       a message of 30 lines sent, hovered and opened if it folds                         C1.01
  *   image         an image pasted into the message box, opened, closed with Escape, sent             C1.02 C6.02
  *   attach        a text file attached with the Add menu, then sent: on Agent Tower's page through    C1.03 C3.04
  *                 VS Code's simple file dialog; on Claude Code's panel, whose Attach file opens the
- *                 system's file dialog from a file input of its page, by setting that input's file
- *                 as the dialog would
+ *                 system's file dialog from a file input in its page, by putting the file in that
+ *                 input as the dialog would
  *   selection     three lines selected in an editor beside the page, shown on the page, then sent    C1.04
  *   chips         the image and the selection a sent message carries, opened from the message       C1.02 C1.04
  *   thinking      the thinking row opened and closed by clicking its word, recorded                 C1.12 C2.02
@@ -37,9 +37,9 @@
  *   stop          a running turn stopped with the stop button, then another with Escape, with words  C1.26 C3.07 C6.02
  *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
  *                 each page draws the line after a stopped turn
- *   compact       a compaction in progress and once done, live                                       C1.27
+ *   compact       a compaction recorded live, while in progress and once done                        C1.27
  *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
- *   bookmark      a reply's Bookmark clicked at the button's middle, the bookmarks listed and the     C1.31 C4.02
+ *   bookmark      a reply's Bookmark button clicked at its middle, the bookmarks listed and the       C1.31 C4.02
  *                 entry opened
  *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
  *   openlong      the first frames of the long conversation opening, recorded                       C2.04 C8.01
@@ -57,10 +57,11 @@
  *   at            "@" typed three ways (its own key, typed with the words, inserted), then READ      C3.06
  *   window        Focus view in one conversation and a draft in another, then both opened in a      C5.01 C5.03 C8.02
  *                 second window of the same VS Code
- *   memory        Focus view, a draft and a scroll set in three conversations, each looked at again  C5.01 C5.03 C5.04 C6.06
+ *   memory        Focus view, a draft and a scroll position set in three conversations,             C5.01 C5.03 C5.04 C6.06
+ *                 each then looked at again
  *   memory-reload  after memory (taken first when it is not named): the window reloaded, each      C5.01 C5.03 C5.04
  *                 looked at again
- *   keep          a draft and a scroll position kept when the page goes and comes back               C5.03 C5.04
+ *   keep          a draft and a scroll position kept when the page is closed and opened again        C5.03 C5.04
  *   tabwalk       Tab from the message box twelve times on three states, the focus at each stop     C6.01 C6.03
  *   escask        Escape on a question card                                                          C6.02
  *   keys          Ctrl+Escape and Meta+Escape to an editor and back, Ctrl+N and Meta+N on a tab      C6.04 C6.05
@@ -68,11 +69,11 @@
  *   focusview     Ctrl+Alt+F on the page, twice                                                      C6.06 C8.02
  *   find          find in the long conversation                                                      C7.01
  *   suggest       the prompt suggestion after a reply                                                C7.02
- *   signin        the sign-in page Claude Code's panel shows with its login prompt on                C7.03
+ *   signin        the sign-in page Claude Code's panel shows when its login prompt is on             C7.03
  *   ring          Agent Tower's context ring opened, and /context on both                            C7.04
  *   fork          the Fork or rewind button on your last message, and its menu                      C7.13
  *   ctxmenu       the context menu of a reply                                                        C7.13 C7.16
- *   pin           the long conversation scrolled up by a turn, then three: the message pinned        C7.14
+ *   pin           the long conversation scrolled up by one turn, then by three, the message pinned   C7.14
  *   up            Up in the empty message box of a conversation with history                         C7.15
  *   diff          an Edit's change opened from its card: Claude Code's line counts or file link,     C7.17 C1.16
  *                 Agent Tower's Open diff once the card is hovered
@@ -80,6 +81,9 @@
  *                 enters a worktree
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
+ *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
+ *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
+ *                 its transcript opened from its card too
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -97,6 +101,7 @@
 const fs = require('fs');
 const path = require('path');
 const cc = require('./cc-compare');
+const ccData = require('./cc-compare-data');
 const cx = require('./cx-compare');
 const shotPlace = require('./shot-place');
 const scroll = require('./cc-scroll');
@@ -146,7 +151,7 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
   for (const e of document.querySelectorAll(sel)) {
     if (!vis(e)) continue;
     const text = String(e.innerText || '').replace(/\s+/g, ' ').trim();
-    /* A container's text is not a control's name: only short text counts. */
+    /* A container's text is not a control's name. */
     const words = [e.getAttribute('aria-label'), e.getAttribute('title'), text.length <= 60 ? text : ''].filter(Boolean);
     if (rx && !words.some((w) => (exact ? rx.test(w) && w.length < 60 : rx.test(w)))) continue;
     found.push({ e, r: e.getBoundingClientRect(), words: words.length ? words : [text.slice(0, 60)] });
@@ -158,6 +163,48 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
   for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
   found[0].e.setAttribute('data-ccp-hit', '');
   return { words: found[0].words, count: found.length, rect: [Math.round(found[0].r.x), Math.round(found[0].r.y), Math.round(found[0].r.width), Math.round(found[0].r.height)] };
+}
+
+/* The descriptions of the subagents the subagent state's conversation starts, in order, from its transcript. */
+function agentDescriptions(prep) {
+  const id = prep && prep.sources ? prep.sources.subagent : '';
+  const out = [];
+  try {
+    const file = path.join(ccData.projectDir(prep.home, prep.folder), `${id}.jsonl`);
+    for (const l of fs.readFileSync(file, 'utf8').split('\n')) {
+      const r = l ? JSON.parse(l) : null;
+      const c = r && r.message && Array.isArray(r.message.content) ? r.message.content : [];
+      for (const b of c) if (b && b.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task') && b.input && b.input.description && !out.includes(b.input.description)) out.push(b.input.description);
+    }
+  } catch (_) { /* no transcript */ }
+  return out;
+}
+
+/* Marks with data-ccp-hit the control of the agent map's row that shows `desc`: inside Claude Code's map dialog or
+   Agent Tower's map list, not the log's row of the call. */
+function markMapRow(desc) {
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const p = n.parentElement;
+    if (!p || !n.nodeValue.includes(desc) || !p.getClientRects().length) continue;
+    if (!p.closest('[role="dialog"], #background .bg-list')) continue;
+    const el = p.closest('button, [role="button"], .map-row, [data-detail], li, summary') || p;
+    el.setAttribute('data-ccp-hit', '');
+    const r = el.getBoundingClientRect();
+    return { tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 80), rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+  }
+  return null;
+}
+
+/* Opens the "Tool calls (N)" section of the card that shows, when it is shut: { clicked, words }, null for none. */
+function openCalls() {
+  const heads = [...document.querySelectorAll('button, summary')].filter((e) => e.getClientRects().length && /^Tool calls \(/.test(String(e.innerText || '').trim()));
+  const h = heads[heads.length - 1];
+  if (!h) return null;
+  const shut = h.tagName === 'SUMMARY' ? !(h.parentElement && h.parentElement.open) : h.getAttribute('aria-expanded') === 'false';
+  if (shut) h.click();
+  return { clicked: shut, words: String(h.innerText || '').trim() };
 }
 
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
@@ -232,7 +279,7 @@ const setting = (t, key, value) => t.call('await vscode.workspace.getConfigurati
 const exec = (t, command, ...a) => t.call(`await vscode.commands.executeCommand(${JSON.stringify(command)}, ...arg); return true;`, a);
 const withTimeout = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new Error(`${what} took over ${ms / 1000} s`); })]);
 
-/* Where the window's focus is: the workbench's focused element, and whether it is in an editor, a webview or elsewhere. */
+/* The workbench's focused element, and whether it is in an editor, a webview or elsewhere. */
 const workbenchFocus = (page) => page.evaluate(() => {
   const a = document.activeElement;
   if (!a) return { where: 'none' };
@@ -381,11 +428,10 @@ async function outerBoxOf(P) {
 }
 
 /* The stand-in's profile for the pages started from now on: the wrapper's for Claude Code's panel, the channel's for
-   Agent Tower's. A page started before keeps the profile it was started with, so a probe with a profile of its own
-   opens a new conversation. */
+   Agent Tower's. A page already open keeps the profile it started with, so a probe with its own profile opens a new
+   conversation. */
 async function useProfile(t, prep, name) {
-  const text = fs.readFileSync(prep.wrapper, 'utf8').replace(/CLAUDE_STAND_IN_PROFILE=('[^']*'|"[^"]*"|[^ ;]*)/, `CLAUDE_STAND_IN_PROFILE='${name}'`);
-  fs.writeFileSync(prep.wrapper, text);
+  cc.rewriteWrapper(prep, { CLAUDE_STAND_IN_PROFILE: name });
   await setting(t, 'agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower, CLAUDE_STAND_IN_PROFILE: name } }]);
 }
@@ -429,8 +475,9 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
 
 /*
  * The probes. Each runs `run(P)` on Claude Code's panel and then on Agent Tower's page, at `place` (a key of
- * cc-compare's PLACES), each side its own P (sideOf()), and joins the pictures the two took under the same label;
- * `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile for it.
+ * cc-compare's PLACES), with a P of its own for each side (sideOf()), and joins the pictures the two took under the
+ * same label; `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile
+ * for it.
  */
 /* The words typed after the slash in probe slashfind: a command's name and the start of it, a word of its description,
    another name it goes by, and words nothing answers. */
@@ -613,7 +660,6 @@ const PROBES = {
     await P.snap('stopped');
     await sleep(1500);
     await P.snap('stopped-later');
-    /* Escape with words in the box, then Escape in the empty box. */
     if (!(await start())) return;
     await P.box();
     await P.type('half typed', 20);
@@ -652,6 +698,44 @@ const PROBES = {
     await P.click({ sel: 'button[title*="agent map"], summary[title*="agent map"]' });
     await sleep(1500);
     await P.snap('map', { window: true });
+    await P.key('Escape');
+  } },
+  subcalls: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    if (!(await P.open('subagent'))) return;
+    const descs = agentDescriptions(P.prep);
+    P.note('subagents', { descs });
+    const MAP = { sel: 'button[title*="agent map"], summary[title*="agent map"]' };
+    await P.click(MAP);
+    await sleep(1500);
+    await P.snap('map', { window: true });
+    let n = 0;
+    for (const desc of descs) {
+      n += 1;
+      let hit = await P.frame.evaluate(markMapRow, desc).catch((e) => ({ error: e.message }));
+      /* Escape may have closed the whole map rather than gone back to its list. */
+      if (!hit || hit.error) { await P.click(MAP); await sleep(1500); hit = await P.frame.evaluate(markMapRow, desc).catch((e) => ({ error: e.message })); }
+      P.note('map row', { desc, hit });
+      if (!hit || hit.error) continue;
+      await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message }));
+      await sleep(1500);
+      const calls = await P.frame.evaluate(openCalls).catch((e) => ({ error: e.message }));
+      P.note('tool calls', { desc, calls });
+      if (calls && calls.clicked) await sleep(1000);
+      await P.settle();
+      await P.snap(`calls-${n}`, { window: true });
+      const ends = await P.frame.evaluate(() => [...document.querySelectorAll('li[data-end]')].filter((e) => e.getClientRects().length)
+        .map((e) => `${String(e.innerText || '').replace(/\s+/g, ' ').trim()} [${e.dataset.end}]`)).catch((e) => [e.message]);
+      P.note('call ends', { desc, ends });
+      if (P.side === 'official' && (await P.click({ re: '^Open transcript$', kinds: 'button', exact: true }))) {
+        await sleep(2500);
+        await P.settle();
+        await P.snap(`transcript-${n}`, { window: true });
+        await P.key('Escape');
+        await sleep(800);
+      }
+      await P.key('Escape');
+      await sleep(800);
+    }
     await P.key('Escape');
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
@@ -907,8 +991,8 @@ const PROBES = {
     for (const st of ['entries', 'tools', 'history', 'long']) { if (await P.open(st)) { await P.settle(3000); await P.snap(`back-${st}`); } }
   } },
   'memory-reload': { place: 'mid', items: ['C5.01', 'C5.03', 'C5.04'], run: async (P) => {
-    /* The window is reloaded once, before Claude Code's panel is looked at; both pages' conversations were set by
-       memory before it. */
+    /* The step reloads the window once, before it looks at Claude Code's panel; the memory probe, run before it, set
+       both pages' conversations. */
     if (P.side === 'official' && P.t.reload) {
       P.note('reloading', {});
       await P.t.reload().catch((e) => P.note('reload failed', { error: e.message }));
@@ -1057,7 +1141,7 @@ const PROBES = {
   } },
   fork: { place: 'mid', items: ['C7.13'], run: async (P) => {
     if (!(await P.open('history'))) return;
-    /* The button by its title alone: a pattern of words would also take the conversation's title for it. */
+    /* The button by its exact title or aria-label: a word pattern would also match the conversation's title. */
     const ok = await P.frame.evaluate(() => {
       const b = [...document.querySelectorAll('button[title="Fork or rewind"], button[aria-label="Fork or rewind"]')].pop();
       if (!b) return false;

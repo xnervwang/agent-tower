@@ -127,7 +127,16 @@ function create() {
         close: async (tabs) => { state.closedTabs.push(...[].concat(tabs)); return true; },
       },
       createOutputChannel: (name) => ({ name, info: (l) => state.log.push(l), appendLine: (l) => state.log.push(l), clear() {}, show() { state.shownChannel = name; }, dispose() {} }),
-      registerCustomEditorProvider: (viewType, provider, opts) => { state.editors[viewType] = { provider, opts }; return { dispose() {} }; },
+      /* VS Code shows a chat tab's page once resolveCustomEditor resolves, which is before its conversation has opened
+         (chat/src/host/chat-editor.js resolveShown). The tests take the tab up once it has opened, as before, so the
+         provider they are given resolves then too (whenOpened); `raw` is the provider as registered. */
+      registerCustomEditorProvider: (viewType, provider, opts) => {
+        const settled = typeof provider.whenOpened === 'function'
+          ? Object.assign(Object.create(provider), { resolveCustomEditor: async (doc, panel, token) => { const r = await provider.resolveCustomEditor(doc, panel, token); await provider.whenOpened(doc); return r; } })
+          : provider;
+        state.editors[viewType] = { provider: settled, raw: provider, opts };
+        return { dispose() {} };
+      },
       registerWebviewViewProvider: (id, provider, opts) => { state.views[id] = { provider, opts }; return { dispose() {} }; },
       createTreeView: (id, opts) => {
         const shown = new EventEmitter();

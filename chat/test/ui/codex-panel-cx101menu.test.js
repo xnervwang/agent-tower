@@ -198,7 +198,8 @@ function page({ stop = false } = {}) {
   const mk = (tag, id) => { const e = new El(tag, doc); if (id) e.id = id; return e; };
   const form = mk('form', 'form');
   form.append(mk('button', 'attach'), mk('select', 'mode'), mk('button', 'planToggle'), mk('button', 'ideCtx'), mk('textarea', 'input'));
-  /* The stop button of a turn that runs, for Esc on a running turn (escapeStep). */
+  /* The stop button of a turn that runs, with the page saying a turn runs (busy), for Esc on a running turn
+     (escapeStep). */
   if (stop) form.append(mk('button', 'stop'));
   doc.body.append(mk('div', 'middle'), form);
   const el = (tag, cls, text) => { const e = new El(tag, doc); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -207,7 +208,7 @@ function page({ stop = false } = {}) {
   const saved = { document: global.document, window: global.window, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
   Object.assign(global, { document: doc, window: win, setTimeout: () => 0, clearTimeout: () => {} });
   const chrome = CH.create({ api: { postMessage: (m) => posted.push(m) }, el, icon, form, showNote: () => {}, head: () => ({ status: 'idle' }), caps: () => ({}),
-    items: () => [], effort: () => 'medium', hostCommands: () => [], closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
+    items: () => [], busy: () => !!stop, effort: () => 'medium', hostCommands: () => [], closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
   const hear = (data) => { if (chrome.handles(data.type)) chrome.onMessage(data); };
   const pops = () => doc.body.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-pop'));
   return { chrome, hear, pops, posted, restore: () => Object.assign(global, saved) };

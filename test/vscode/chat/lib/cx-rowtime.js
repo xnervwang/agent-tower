@@ -79,9 +79,9 @@ async function run(t) {
       return now2.find((u) => u && !before.has(u)) || null;
     }, 30000) || '';
 
-    // RT1. The listing the empty page ranks the folder's conversations by dates the conversation at its last turn's end,
-    // and Recent sessions, the three newest, places it by that date: its row ends with 4d, or, with three conversations
-    // of the folder newer than it, it is not among the rows and each row is newer.
+    // RT1. The listing, by which the empty page ranks the folder's conversations, dates the conversation at its last
+    // turn's end, and Recent sessions, the three newest, places it by that date: its row ends with 4d, or, with three
+    // conversations of the folder newer than it, it is not among the rows and each row is newer.
     const empty = await frameWith(page, '#recent .recent-row', 30000);
     if (!check(!!empty, 'cx-rowtime: a new Codex conversation\'s empty page lists the folder\'s recent conversations')) return;
     const dated = async () => {
@@ -98,8 +98,8 @@ async function run(t) {
         metas: rows.map((r) => (r.querySelector('.recent-meta') || {}).textContent || ''),
         rows: rows.map((r) => `${(r.querySelector('.recent-title') || {}).textContent || ''} | ${(r.querySelector('.recent-meta') || {}).textContent || ''}`) };
     }, TITLE);
-    /* How long ago a row's time says, in days, as the page writes it (shared/page/kit.js age); a time it does not write
-       so counts as older than any. */
+    /* A row's age in days, read the way the page writes it (shared/page/kit.js age); an age it does not write that way
+       counts as older than any. */
     const UNIT = { m: 1 / 1440, h: 1 / 24, d: 1, mo: 30, y: 365 };
     const daysOf = (meta) => { if (meta === 'now') return 0; const m = /^(\d+)(mo|m|h|d|y)$/.exec(String(meta).trim()); return m ? Number(m[1]) * UNIT[m[2]] : Infinity; };
     const placed = (r) => !!r && r.agent === 'Codex' && (r.found ? r.meta === '4d' : r.metas.length >= 3 && r.metas.every((m) => daysOf(m) <= 4));

@@ -78,6 +78,24 @@ function cutOut(all, box, px = PX) {
   for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
   return { width: w, height: h, data, dx: box.x - x0 * px, dy: box.y - y0 * px };
 }
+/* Strip `strip` (a locator) cut out of a picture of the whole window `page` by its box, read just before and just after
+   the picture and taken only when the two agree, up to `tries` times: { img (null when they never agreed), boxes (each
+   try's two) }. A picture of the strip alone (its locator's screenshot()) is taken from where the strip was a moment
+   before, which on Windows was 2 pixels from where the picture showed it, and in a zoomed-out window from its place
+   in page pixels read as screen pixels, which is somewhere else. */
+async function stripPicture(page, strip, tries = 5) {
+  await strip.scrollIntoViewIfNeeded().catch(() => {});
+  const boxes = [];
+  for (let i = 0; i < tries; i++) {
+    const before = await strip.boundingBox().catch(() => null);
+    const all = pixels.decode(await page.screenshot());
+    const after = await strip.boundingBox().catch(() => null);
+    boxes.push({ before, after });
+    if (before && after && ['x', 'y', 'width', 'height'].every((k) => Math.abs(before[k] - after[k]) < 0.01)) return { img: cutOut(all, before), boxes };
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  return { img: null, boxes };
+}
 const r2 = (v) => Math.round(v * 100) / 100;
 const luma = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
 
@@ -165,16 +183,12 @@ async function run(t) {
       check(x.arrow.fill === x.answer.colour && x.arrow.rgb.every((v, i) => Math.abs(v - x.answer.rgb[i]) <= 1),
         `${at}: the arrow is in the answer's own colour (${x.answer.colour})`, { arrow: x.arrow.fill, answer: x.answer.colour, rgb: [x.arrow.rgb, x.answer.rgb] });
 
-      /* In a zoomed-out window a picture of the strip alone is taken from its place in page pixels read as screen
-         pixels, which is somewhere else; there the strip is cut out of the picture of the whole window. */
       const strip = f.locator(ANSWERS).nth(1).locator(':scope > .perm-more');
-      let img;
-      if (PX > 1) {
-        await strip.scrollIntoViewIfNeeded();
-        img = cutOut(pixels.decode(await page.screenshot()), await strip.boundingBox());
-      } else img = pixels.decode(await strip.screenshot());
+      const pic = await stripPicture(page, strip);
+      if (!check(!!pic.img, `${at}: the strip's box reads the same just before and just after the picture of the window it is cut from`, pic.boxes)) continue;
+      const img = pic.img;
       /* A cut-out holds the screen pixels the strip touches, a part of one at either end: its scale is the window's. */
-      const scale = PX > 1 ? 1 / PX : img.width / x.strip.width;
+      const scale = 1 / PX;
       const ink = inkOf(img, scale, x.arrow.rgb, INSET);
       const bb = ink.bbox;
       const dx = img.dx || 0, dy = img.dy || 0;
@@ -216,4 +230,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readArrow, inkOf, cutOut };
+module.exports = { run, readArrow, inkOf, cutOut, stripPicture };

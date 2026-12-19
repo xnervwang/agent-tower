@@ -94,9 +94,10 @@ test('the page loads it before chat.js, after the request card diff, and the pil
   assert.match(page, /const MN = AGENT === 'Claude Code' && window\.ClaudeModelName \? window\.ClaudeModelName : null;/);
   const paint = page.slice(page.indexOf('function paintModelBtn(loading) {'), page.indexOf('modelSel.replaceChildren(', page.indexOf('function paintModelBtn(loading) {')));
   assert.match(paint, /const row = MN \? known \|\| MN\.defaultFor\(models\.list, current\) : null;/);
-  assert.match(paint, /const named = MN \? MN\.servedName\(row, models\.list, served, current\) \|\| MN\.pillName\(row\) : '';/,
-    'the name of the model a reply came from first (claude-served-name.test.js), else the row\'s');
-  assert.match(paint, /: current \? named \|\| \(known && listedName\(known\)\) \|\| /, "the pill's name is the panel's, else the list's own name, else the id's");
+  assert.match(paint, /const pill = MN && current \? MN\.buttonName\(row, models\.list, served, current\) : null;/,
+    'the words buttonName gives (claude-model-button-name.test.js), the model a reply came from first (claude-served-name.test.js)');
+  assert.match(paint, /: current \? pill \? pill\.name \|\| \(SP \? SP\.UNKNOWN : 'Model'\) : \(known && listedName\(known\)\) \|\| /,
+    "on a Claude Code page the panel's words, on another the list's own name, else the id's");
 });
 
 test('the chat panel hands the page each model\'s resolved model, and the engine the program\'s', async () => {

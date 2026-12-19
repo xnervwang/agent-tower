@@ -8,38 +8,37 @@
  * as the model's call and its output, and wrote no event of its start or end: a command as a `function_call` of its
  * shell tool (`shell`, `container.exec`, `shell_command` or `exec_command`) or a `local_shell_call`, with a
  * `function_call_output`; a file change as a call of its apply_patch tool (a `custom_tool_call` with a
- * `custom_tool_call_output`, or a `function_call` whose arguments hold the patch as `input`), or as a command of the
- * shell tool that hands apply_patch a patch (`apply_patch <patch>`, or a script `apply_patch <<'EOF'`, the patch, then
- * `EOF`, with a `cd <folder> &&` before it or not), which that Codex applied itself as a patch. The app-server builds a
+ * `custom_tool_call_output`, or a `function_call` whose arguments hold the patch as `input`). A file change can also be
+ * a command of the shell tool that hands apply_patch a patch (`apply_patch <patch>`, or a script `apply_patch <<'EOF'`,
+ * the patch, then `EOF`, optionally after `cd <folder> &&`). The app-server builds a
  * stored turn's items from those events, so the turn it gives has the model's messages and none of the calls between
  * them. Codex's newer rollouts write each item of a turn as it completes (item_completed), with the call's id, which
  * thread/read gives: a turn with any such line is left out here, as one still running has a call whose item is not
- * written yet, and a call whose id thread/read gave is left out by the replay (mapper.js).
+ * written yet, and the replay (mapper.js) skips any call whose id thread/read already gave.
  *
  *   callsOf(file)   rollout `file`'s calls of those kinds: a Map of turn id to [{ after, thought, item }] in the order
- *                   they ran. `item` is the call as thread/read gives its item, so that a replay draws it as it draws
- *                   one of those:
- *                   - a command: { type: 'commandExecution', id (the call's id), command (the line as Codex hands it
- *                     to the shell, its words quoted where they need it), cwd, status ('completed', 'failed' for one
- *                     that exited with another code than 0, 'inProgress' for one that has no output in the rollout),
- *                     aggregatedOutput, exitCode, durationMs, startedAtMs, completedAtMs }, the exit code, output and
- *                     duration read from the output as each version of the tool wrote it, null where it gives none;
+ *                   they ran. `item` has the shape thread/read gives, so that a replay draws
+ *                   it the same way:
+ *                   - a command: { type: 'commandExecution', id, command (the line as Codex hands it to the shell, its
+ *                     words quoted where they need it), cwd, status ('completed', 'failed' for one that exited with
+ *                     another code than 0, 'inProgress' for one that has no output in the rollout), aggregatedOutput,
+ *                     exitCode, durationMs, startedAtMs, completedAtMs }: exitCode, aggregatedOutput and
+ *                     durationMs read from the output as each version of the tool wrote it, null where it gives none;
  *                   - a file change: { type: 'fileChange', id, changes: [{ path, kind: { type ('add', 'delete' or
- *                     'update'), move_path (an update's, null when it moves nothing) }, diff }], status ('completed',
- *                     'failed' for a patch Codex did not apply, 'declined' for one the user turned down, 'inProgress'
- *                     for one that has no output in the rollout), startedAtMs, completedAtMs }: each file's path, and
- *                     the one it is moved to, in the folder the call ran in when the patch names it relative to that;
- *                     an added file's diff its text, an updated one's the patch's hunks as the patch has them, which
- *                     give no line numbers, and a deleted one's empty, as the patch does not hold its text. A call of
- *                     apply_patch whose patch names no file is none.
- *                   `after` is how many of the model's messages of the turn (its assistant messages) came before the
+ *                     'update'), move_path (an update's; null when not moved) }, diff }], status ('completed',
+ *                     'failed' or 'declined' as patchStatusOf below reads them, 'inProgress' as for a command),
+ *                     startedAtMs, completedAtMs }: each file's path, and the one it is moved to,
+ *                     resolved against the folder the call ran in when the patch gives a relative path; the diff of an
+ *                     added file is its text, of an updated one the patch's hunks, which give no line numbers, and of a
+ *                     deleted one empty. A call of apply_patch whose patch names no file is left out.
+ *                   `after` is how many of the turn's assistant messages came before the
  *                   call and `thought` how many of its reasoning items came after the last of those, so that the replay
  *                   puts the call where it ran among the items thread/read gives (`segments`, on the turn's list, is
  *                   that count of reasoning items between each two messages, for the replay to tell whether
  *                   thread/read's items are the rollout's).
  *
  * The rollout is read only when Codex has not compressed it and it is at most MAX_BYTES, and only when it names one of
- * these calls at all; its reading is kept by file until the file changes.
+ * these calls at all; what was read is cached per file until the file changes.
  */
 const fs = require('fs');
 
@@ -55,7 +54,7 @@ function rolloutFile(file) {
   try { return fs.statSync(file).isFile() ? file : ''; } catch (_) { return ''; }
 }
 
-/* A word of a command as a POSIX shell takes it back: as it is when it holds only characters no shell reads, else in
+/* A command word quoted for a POSIX shell: left bare when it holds only characters the shell takes literally, else in
    single quotes. */
 const quoted = (w) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`);
 const lineOf = (command) => (Array.isArray(command) ? command.map((w) => quoted(String(w))).join(' ') : typeof command === 'string' ? command : '');
@@ -65,7 +64,6 @@ const parsed = (v) => {
   try { const o = JSON.parse(String(v || '')); return o && typeof o === 'object' ? o : null; } catch (_) { return null; }
 };
 
-/* The command a call ran and its folder, or null for a call that is none of these. */
 function callOf(p) {
   if (p.type === 'local_shell_call') {
     const a = p.action && typeof p.action === 'object' ? p.action : {};
@@ -79,7 +77,7 @@ function callOf(p) {
   return command ? { id: String(p.call_id || ''), command, cwd } : null;
 }
 
-/* What a call's output says: { output, exitCode, durationMs }. The shell tool of the oldest versions wrote JSON
+/* Reads a call's output into { output, exitCode, durationMs }. The shell tool of the oldest versions wrote JSON
    ({ output, metadata: { exit_code, duration_seconds } }); later ones a few lines before the output ("Exit code: 0",
    "Wall time: 0.1 seconds", "Process exited with code 0", then "Output:"). */
 function outputOf(raw) {
@@ -107,9 +105,8 @@ function pathIn(cwd, name) {
   return `${cwd.replace(/[\\/]+$/, '')}${sep}${p.replace(/^\.[\\/]/, '')}`;
 }
 
-/* A file's lines of a patch as thread/read gives its diff: an added file's text, an updated one's hunks, each after an
-   "@@" line (the patch's own, with the line it names, or one put before lines that come with none), and nothing for a
-   deleted one. */
+/* The diff thread/read would give for one file of a patch: an added file's text, an updated one's hunks, each after
+   an "@@" line, and nothing for a deleted one. */
 function diffOf(type, body) {
   const lines = [...body];
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
@@ -124,7 +121,7 @@ function diffOf(type, body) {
   return out.length ? `${out.join('\n')}\n` : '';
 }
 
-/* The files of a patch in apply_patch's form, as thread/read gives a file change's: [{ path, kind, diff }]. */
+/* A patch's files as the `changes` of a thread/read file change: [{ path, kind, diff }]. */
 function changesOf(patch, cwd) {
   const files = [];
   let cur = null;
@@ -143,8 +140,9 @@ function changesOf(patch, cwd) {
   return files.filter((f) => f.path).map((f) => ({ path: f.path, kind: f.kind, diff: diffOf(f.kind.type, f.body) }));
 }
 
-/* The patch a command of the shell tool hands apply_patch, with the folder the command changes to first: the words
-   `apply_patch <patch>`, a shell's `-c` or `-lc` with a script of that, or such a script; null for any other command. */
+/* The patch that a shell command hands to apply_patch, and the folder the command first changes to: the words
+   `apply_patch <patch>`, a heredoc script that feeds the patch to apply_patch, or a shell's `-c` or `-lc` running that
+   script; null for any other command. */
 const HEREDOC = /^\s*(?:cd\s+('[^']*'|"[^"]*"|[^\s'"&;|]+)\s*&&\s*)?(?:apply_patch|applypatch)\s*<<-?\s*(['"]?)([A-Za-z_][\w-]*)\2[ \t]*\n([\s\S]*?)\n\3\s*$/;
 function patchOfCommand(command) {
   if (Array.isArray(command)) {
@@ -157,8 +155,8 @@ function patchOfCommand(command) {
   return m ? { patch: m[4], dir: m[1] ? m[1].replace(/^(['"])([\s\S]*)\1$/, '$2') : '' } : null;
 }
 
-/* The files a call has apply_patch change, in turn folder `cwd`: { id, changes }, or null for a call that is none. A
-   command of the shell tool that hands apply_patch something else than a patch is a command. */
+/* The files an apply_patch call changes, in the turn's folder `cwd`: { id, changes }, or null for a call that changes
+   no file. A shell command that hands apply_patch something other than a patch counts as a plain command (callOf). */
 function patchCallOf(p, cwd) {
   if ((p.type === 'custom_tool_call' || p.type === 'function_call') && !p.namespace && p.name === 'apply_patch') {
     const patch = p.type === 'custom_tool_call' ? p.input : (parsed(p.arguments) || {}).input;
@@ -180,9 +178,8 @@ function patchCallOf(p, cwd) {
   return changes.length ? { id: String(p.call_id || p.id || ''), changes } : null;
 }
 
-/* What became of a patch, from its call's output: one the user turned down says it was rejected; otherwise an exit
-   code of 0, or, where the output gives none, the list of the files Codex updated, says it was applied, and anything
-   else that it was not. */
+/* What became of a patch, from its call's output: 'declined' when the user turned it down; otherwise 'completed' for
+   an exit code of 0 or, with no exit code, for Codex's list of updated files, and 'failed' for anything else. */
 function patchStatusOf(raw) {
   const out = outputOf(raw);
   if (/^patch rejected\b|\brejected by user\b/im.test(out.output)) return 'declined';

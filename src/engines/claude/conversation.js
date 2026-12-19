@@ -315,6 +315,8 @@ const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
 /* How many of the ids of the messages it wrote a conversation keeps, to know them in its transcript. */
 const WROTE_KEPT = 1000;
+/* How many of the ids of the messages its programs printed a conversation keeps, for the same. */
+const HEARD_KEPT = 4000;
 /* What Claude Code's own card answers a call the user declines without saying what to do instead: the program's own
    sentence for such a call, which is also what the model reads in its place. */
 const DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
@@ -1432,6 +1434,17 @@ function createConversation(opts) {
   /* The uuids of the messages written to the program, which its transcript keeps on their records: none of those is
      another process's (messagesAfter()). The newest WROTE_KEPT. */
   const wrote = new Set();
+  /* The uuids of the user and assistant messages the conversation's programs printed, which the transcript keeps on
+     their records too: none of those is another process's either (messagesAfter()). The program writes its transcript
+     in batches, which can land seconds after it printed what they hold, so a record of a turn of its own can come after
+     the end of that turn, which is as far as `known` reaches. The newest HEARD_KEPT. */
+  const heard = new Set();
+  const hear = (msg) => {
+    if (!msg || (msg.type !== 'user' && msg.type !== 'assistant') || typeof msg.uuid !== 'string' || !msg.uuid) return;
+    heard.delete(msg.uuid);
+    heard.add(msg.uuid);
+    if (heard.size > HEARD_KEPT) heard.delete(heard.values().next().value);
+  };
   const write = (e) => {
     if (!proto) return false;
     wrote.delete(e.uuid);
@@ -1565,6 +1578,7 @@ function createConversation(opts) {
       output: child.output, input: child.input, offset, replay,
       onMessage: (msg) => {
         if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
+        hear(msg);
         /* The organization's settings refused the model: the program runs on the one it names instead. */
         const refused = msg.type === 'system' && msg.subtype === 'informational' && msg.model_restriction && typeof msg.model_restriction === 'object' ? msg.model_restriction : null;
         if (refused) ranOnNow(refused.effective_model);
@@ -2674,9 +2688,9 @@ function createConversation(opts) {
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
   /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote: not
-     the messages this conversation wrote to its program, which the program keeps under their own uuids (`wrote`);
-     with `ownWork`, without those the conversation's running program writes for its background work and as it starts
-     either (catchUp()). */
+     the messages this conversation wrote to its program, which the program keeps under their own uuids (`wrote`), nor
+     those its programs printed (`heard`); with `ownWork`, without those the conversation's running program writes for
+     its background work and as it starts either (catchUp()). */
   function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
@@ -2692,6 +2706,7 @@ function createConversation(opts) {
         try { r = JSON.parse(l); } catch (_) { continue; }
         if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
         if (r.type === 'user' && wrote.has(String(r.uuid || ''))) continue;
+        if (heard.has(String(r.uuid || ''))) continue;
         if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
         /* The reply Claude Code writes itself, with no model, for a turn it does not go on with ("No response
            requested."), which a program going on from the transcript writes as it starts. */

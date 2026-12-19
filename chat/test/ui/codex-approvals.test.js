@@ -166,7 +166,7 @@ test("the rail is measured again as the suggestion's card comes and goes, as for
   assert.ok(card);
   assert.deepEqual(asked, [{ el: card, there: true }], 'once as the card takes the message box\'s place');
   byText(card, 'Approve for me').click();
-  assert.deepEqual(asked.slice(1), [{ el: card, there: false }], 'and once more as it goes, the same card, now out of the dock');
+  assert.deepEqual(asked.slice(1), [{ el: card, there: false }], 'and again as it goes, out of the dock');
 });
 
 test('Keep manual approvals is kept by the host, and the suggestion is not shown again', () => {

@@ -6,7 +6,7 @@
 /*
  * One Codex conversation pictured twice in the same window, for test/vscode/chat/run.js: in Codex's own page (the
  * official extension openai.chatgpt, installed into the run's profile at OFFICIAL) and in Agent Tower's Codex page,
- * each in an editor tab of the same width, with a picture of each at the start and at each place a case names.
+ * both in editor tabs of one width.
  *
  * The cases are shared between two steps (PARTS), cx-compare and cx-compare-work-items, each run(t, step) for its own.
  * Either runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent Tower and calls
@@ -18,15 +18,15 @@
  *
  *   { name, rollouts: [{ id, lines }, ...], ready, marks: [{ name, text }, ...], live: [...], checks: [...], note }
  *
- * `name` is lower-case letters, digits and hyphens. `rollouts` are Codex rollout files, each an id and its lines (the
- * objects of each JSONL line); the first is the conversation opened, any others are conversations it names (the one it
+ * `name` is lower-case letters, digits and hyphens. `rollouts` are Codex rollout files, with `lines` holding the
+ * objects of each JSONL line; the first is the conversation opened, any others are conversations it names (the one it
  * was forked from, say). Each is written twice under CODEX_HOME/sessions: as given for Codex's page, and with every
  * UUID in it changed (towerId()) for Agent Tower's, so that neither app-server holds a conversation the other opens and
- * the two copies share no turn or item id. `ready` is a text the conversation shows once drawn, by default the text of its first user message; each
- * mark's `text` is a text to scroll to before a picture named after the mark; `live` are steps done on each page after
- * that, as the user would (live() below); `checks` what Agent Tower's page has to show (checksAt() below). Anything else of the conversation that
- * has to be on disk (an image a message names) the module writes itself, under `cwd`, the window's folder, which every
- * conversation's cwd should be.
+ * the two copies share no turn or item id. `ready` is text that the conversation shows once it is drawn, by default the
+ * first line of its first user message; each mark names a picture taken once the page is scrolled to the mark's `text`;
+ * `live` lists steps to take on each page afterwards, as a user would (live() below); `checks` what Agent Tower's page
+ * has to show (checksAt() below). Anything else of the conversation that has to be on disk (an image a message names)
+ * the module writes itself under `cwd`, the window's folder; every conversation's cwd should be that folder.
  *
  * AGENT_TOWER_CHAT_CX_COMPARE, a regular expression, takes only the cases whose `<module>/<name>` it matches (the
  * module's file name without .js), e.g. user-side/ or ^user-side/steer.
@@ -34,8 +34,8 @@
  * Every turn the app-server sends to a model goes to a stand-in on 127.0.0.1 (startModel()), named in CODEX_HOME's
  * config.toml with requires_openai_auth = false, so that neither page asks anyone to sign in. Pictures and what each
  * page shows as text go to <out>/compare/<module>/<name>/: official.png and tower.png, official-<mark>.png and
- * tower-<mark>.png, and a .txt of each page's visible text beside each picture; <out>/compare/index.json lists them,
- * with whatever did not come.
+ * tower-<mark>.png, and a .txt of each page's visible text beside each picture; <out>/compare/index.json lists them and
+ * what is missing.
  *
  * Other steps can use the same parts: openOfficial(t, id), openTower(t, id), scrollToText(t, frame, text),
  * picture(t, file), close(t).
@@ -71,7 +71,7 @@ const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim(
 /* Whether this run takes either step: only when the steps were picked and one of them is. */
 const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
 
-/* Every UUID in a rollout's text: the conversation's, its turns' and its items'. Agent Tower's copy has each of them
+/* Every UUID in a rollout's text, whether of the conversation, a turn or an item. Agent Tower's copy has each of them
    changed by towerId(), so that the two copies share no id. */
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 /* The id of a conversation's copy for Agent Tower's page: its last group's first two digits made "ee". */
@@ -81,9 +81,10 @@ function towerId(id) {
   return `${m[1]}ee${m[3]}`;
 }
 
-/* Every case of the modules in CASES whose `<module>/<name>` AGENT_TOWER_CHAT_CX_COMPARE matches, with the module's
-   name. A conversation id two modules both give is refused: the one written last would take the other's place in both
-   pages, which would then never show what the other module's case waits for. (Cases of one module may share one.) */
+/* Every case of the modules in CASES, with its module's name, that AGENT_TOWER_CHAT_CX_COMPARE matches by
+   `<module>/<name>`. Two modules may not give the same conversation id: the one written last would take the other's
+   place in both pages, which would then never show what the other module's case waits for. (Cases of one module may
+   share one.) */
 function casesOf({ cwd, now, dir = CASES }) {
   const only = process.env.AGENT_TOWER_CHAT_CX_COMPARE ? new RegExp(process.env.AGENT_TOWER_CHAT_CX_COMPARE) : null;
   const out = [];
@@ -94,7 +95,7 @@ function casesOf({ cwd, now, dir = CASES }) {
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.name)) throw new Error(`${file}: case name ${JSON.stringify(c.name)} is not lower-case and hyphenated`);
       for (const r of c.rollouts || []) {
         const was = ids.get(String(r.id).toLowerCase());
-        if (was && was.split('/')[0] !== mod) throw new Error(`${mod}/${c.name}: its conversation ${r.id} is also ${was}'s; give each module's conversations ids of its own`);
+        if (was && was.split('/')[0] !== mod) throw new Error(`${mod}/${c.name}: its conversation ${r.id} is also ${was}'s; give each module its own conversation ids`);
         if (!was) ids.set(String(r.id).toLowerCase(), `${mod}/${c.name}`);
       }
       if (only && !only.test(`${mod}/${c.name}`)) continue;
@@ -104,7 +105,7 @@ function casesOf({ cwd, now, dir = CASES }) {
   return out;
 }
 
-/* The text of the first user message of a rollout's lines. */
+/* The first line of the first user message. */
 function firstUserText(lines) {
   const ev = lines.find((l) => l.type === 'event_msg' && l.payload && l.payload.type === 'user_message');
   return ev ? String(ev.payload.message || '').split('\n')[0] : '';
@@ -124,20 +125,21 @@ function writeRollout(home, id, lines) {
 
 /*
  * A stand-in for the model behind Codex: POST .../responses is answered with a streamed reply, after hold() until
- * release(). Each request takes the first of state.queue when there is one, else `state.reply(body)`: a string is the
- * reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON body
- * (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
- * connection, as a stream that breaks; { items: [...] } streams those output items of the Responses API (a message,
- * or a function of the request's JSON text that returns them, for a call that names what an earlier call gave:
- * a reasoning item with its summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given,
- * a message's and a reasoning summary's text in pieces then, so that a page can be pictured while they come. An entry
- * marked `child` answers only a sub-agent's request (one from a conversation other than the first that asked since
- * the queue was filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that
- * gives the model tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each
- * request is kept in `seen` with the conversation it was for, whether it gave tools and what it took, which
- * index.json lists as `model`. { write(res, sse, { id, body }) } answers the request itself, with sse(type, payload)
- * writing one event; { hold: true } keeps that one request waiting until release(), then answers it with the next.
- * Anything else gets 404, so that Codex goes without a model list.
+ * release(). Each request takes the first entry of state.queue that fits it (below), else `state.reply(body)`: a string
+ * is the reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON
+ * body (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
+ * connection; { items: [...] } streams those output items of the Responses API (a message, or a function of the
+ * request's JSON text that returns them, for a call that uses an earlier call's result: a reasoning item with its
+ * summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given, a message's and a
+ * reasoning summary's text then sent in pieces, so that a picture can catch them arriving. An entry marked `child`
+ * answers only a sub-agent's request (one from a conversation other than the first that asked since the queue was
+ * filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that gives the model
+ * tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each request is kept in
+ * `seen` with the conversation it was for, whether it gave tools and what it took, which index.json lists as `model`,
+ * marked `dropped` when the client closed its connection before it was answered, as the codex program does with the
+ * request it waits on when its turn is stopped; dropped() counts those. { write(res, sse, { id, body }) } answers the
+ * request itself, with sse(type, payload) writing one event; { hold: true } keeps that one request waiting until
+ * release(), then answers it with the next. Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
@@ -152,7 +154,7 @@ function startModel() {
       return String(meta.thread_id || meta.session_id || JSON.parse(meta['x-codex-turn-metadata'] || '{}').thread_id || '');
     } catch (_) { return ''; }
   };
-  /* Whether a request is a turn's: it gives the model tools, at the top or in an additional_tools item of its input. */
+  /* A request is for a turn when it gives the model tools, at the top or in an additional_tools item of its input. */
   const turnOf = (body) => {
     try {
       const b = JSON.parse(body);
@@ -203,7 +205,6 @@ function startModel() {
   const answer = (res, body) => {
     const id = `resp_${seen.length}`;
     const next = take(body) || state.reply(body);
-    /* A request that takes a { hold: true } waits as all do while held, then gets what the queue gives it next. */
     if (next && typeof next === 'object' && next.hold === true) { waiting.push(() => answer(res, body)); return; }
     if (next && typeof next === 'object' && next.items) { stream(res, id, next, body).catch(() => res.end()); return; }
     if (next && typeof next === 'object' && next.status) {
@@ -218,6 +219,7 @@ function startModel() {
     if (next && typeof next === 'object' && next.cut) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       sse(res, 'response.created', { response: { id } });
+      res.cutHere = true;
       res.socket.destroy();
       return;
     }
@@ -236,7 +238,9 @@ function startModel() {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
-      seen.push({ method: req.method, url: req.url, bytes: body.length });
+      const one = { method: req.method, url: req.url, bytes: body.length };
+      seen.push(one);
+      res.on('close', () => { if (!res.writableEnded && !res.cutHere) one.dropped = true; });
       if (req.method !== 'POST' || !/\/responses$/.test(req.url.replace(/\?.*/, ''))) {
         res.writeHead(404, { 'Content-Type': 'application/json' });
         res.end('{"error":{"message":"not served here"}}');
@@ -249,14 +253,15 @@ function startModel() {
     server.unref();
     resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, seen, state,
       hold: () => { held = true; }, release: () => { held = null; while (waiting.length) waiting.shift()(); },
-      turns: () => seen.filter((s) => s.method === 'POST' && /\/responses/.test(s.url)).length, close: () => server.close() });
+      turns: () => seen.filter((s) => s.method === 'POST' && /\/responses/.test(s.url)).length, dropped: () => seen.filter((s) => s.dropped).length,
+      close: () => server.close() });
   }));
 }
 
 /*
- * CODEX_HOME's config.toml naming the model stand-in at `url` as the provider every turn goes to. A config.toml already
- * there (a corpus's) keeps the rest of what it says: only its own model, provider and effort at the top and an analytics
- * table give way to these.
+ * CODEX_HOME's config.toml, with the model stand-in at `url` as its provider. A config.toml already there (from a
+ * corpus) keeps its other settings; its model, provider and effort at the top, a table for this provider and an
+ * analytics table give way to these.
  */
 function writeConfig(file, url) {
   let kept = '';
@@ -264,8 +269,8 @@ function writeConfig(file, url) {
   const lines = kept.split('\n');
   const firstTable = lines.findIndex((l) => /^\s*\[/.test(l));
   const top = (firstTable < 0 ? lines : lines.slice(0, firstTable)).filter((l) => !/^\s*(model|model_provider|model_reasoning_effort)\s*=/.test(l));
-  /* Nor does Codex send anything of its own off the machine: no metrics, and no sync of the plugin directory, which it
-     fetches from GitHub. A table of that name already there keeps its other keys. */
+  /* Turn off what Codex would send off the machine: metrics, and the sync of the plugin directory from GitHub. An
+     existing [otel] or [features] table keeps its other keys. */
   const own = { otel: 'metrics_exporter = "none"', features: 'plugins = false' };
   const seen = new Set();
   const tables = (firstTable < 0 ? [] : lines.slice(firstTable).join('\n').split(/\n(?=\s*\[)/))
@@ -286,9 +291,9 @@ function writeConfig(file, url) {
 }
 
 /*
- * The tables of TOML file `file` that come more than once, one table each: the keys of a later one join the first,
- * a key a later one sets again taking its value. A module's table (a [features] of its own, say) then sits with the
- * one the comparison wrote, as Codex reads a file only when no table is in it twice.
+ * Merges each table that appears more than once in TOML file `file` into one: the keys of a later one join the first,
+ * and where both set a key the later value wins. A module's table (a [features] of its own, say) then sits with the one
+ * the comparison wrote, since Codex refuses a file with the same table in it twice.
  */
 function joinTables(file) {
   const lines = fs.readFileSync(file, 'utf8').split('\n');
@@ -314,22 +319,21 @@ function joinTables(file) {
 }
 
 /*
- * Before the window starts: the model stand-in, CODEX_HOME's config.toml naming it, and both copies of every case.
- * Resolves to { cases, model, stop }.
+ * Before the window starts, sets up the model stand-in, a config.toml in CODEX_HOME that names it, and both copies of
+ * every case.
  */
 async function prepare({ codexHome, folder, now = Date.now() }) {
   const model = await startModel();
   fs.mkdirSync(codexHome, { recursive: true });
   writeConfig(path.join(codexHome, 'config.toml'), model.url);
   const cases = casesOf({ cwd: folder, now });
-  /* What a module adds to config.toml (an MCP server its cases call, say): its config({ cwd }), when it has one. */
+  /* What a module adds to config.toml, such as an MCP server its cases call. */
   const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
     .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
   if (extra.length) fs.appendFileSync(path.join(codexHome, 'config.toml'), `${extra.join('\n')}\n`);
   joinTables(path.join(codexHome, 'config.toml'));
-  /* Codex sends nothing past this machine: the metrics exporter and the plugins feature off, which
-     test/vscode/lib/codex-net-guard.js adds where they are not set, under the tables a module may have added: a codex
-     start otherwise fetches the curated plugins from GitHub. */
+  /* test/vscode/lib/codex-net-guard.js turns the metrics exporter and the plugins feature off where they are not set,
+     below the tables a module may have added: otherwise a codex start fetches the curated plugins from GitHub. */
   require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   for (const c of cases) {
     c.officialId = c.rollouts[0].id;
@@ -346,8 +350,8 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   return { cases, model, stop: () => model.close() };
 }
 
-/* What a page's frame shows as text, and how tall its tallest scroller is, so that a page still drawing can be told
-   from one at rest. */
+/* The length of a page frame's text and the heights of its scrollers, so that a page still drawing can be told from
+   one at rest. */
 const restOf = (frame) => frame.evaluate(() => {
   const scrollers = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 4);
   return `${(document.body && document.body.innerText || '').length}:${scrollers.map((e) => e.scrollHeight).join(',')}`;
@@ -363,7 +367,7 @@ async function settled(frame, ms = 15000) {
   }, ms, 250);
 }
 
-/* The frame of the page of Codex's own extension on screen whose text holds `ready`. */
+/* Codex's own page, once it is on screen and its timeline shows `ready`. */
 async function officialFrame(page, ready, ms = OPEN_MS) {
   return until(async () => {
     for (const f of page.frames()) {
@@ -380,9 +384,9 @@ async function officialFrame(page, ready, ms = OPEN_MS) {
 }
 
 /* In Codex's own page: whether an element of its timeline holds `want`, on top at its own place in the window, or
-   scrolled out of the timeline's view above or below it (the page opens a conversation at its end), so that the title
-   in the page's header and a text the page keeps out of sight (a route it is leaving, a copy it measures) do not
-   count. */
+   scrolled out of the timeline's view above or below it (the page opens a conversation at its end). The title in the
+   page's header does not count, nor does text the page keeps hidden, such as a route it is leaving or a copy it
+   measures. */
 const SHOWN = (want) => {
   const log = document.querySelector('[data-app-action-timeline-scroll]');
   if (!log) return false;
@@ -403,7 +407,6 @@ const SHOWN = (want) => {
   return false;
 };
 
-/* The frame of Agent Tower's chat page of conversation `id` on screen once its log holds `ready`. */
 async function towerFrame(page, id, ready, ms = OPEN_MS) {
   return until(async () => {
     for (const f of page.frames()) {
@@ -419,7 +422,7 @@ async function towerFrame(page, id, ready, ms = OPEN_MS) {
   }, ms, 500);
 }
 
-/* Closes every editor and leaves one editor group, so that each page is drawn alone and as wide. */
+/* Closes every editor and leaves one editor group, so that each page is drawn alone, as wide as the editor area. */
 const close = (t) => t.call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => false);
 
 /* In a frame of Codex's own page: whether its app came up, with its timeline in the page and not its error screen. */
@@ -459,7 +462,6 @@ async function openOfficial(t, id, ready) {
   return f;
 }
 
-/* Opens conversation `id` in Agent Tower's chat page. */
 async function openTower(t, id, ready) {
   await close(t);
   await t.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
@@ -469,9 +471,8 @@ async function openTower(t, id, ready) {
 }
 
 /* In the page: marks the log (the one Codex's own page names as its timeline, Agent Tower's #log, else the tallest
-   scroller) with data-cx-compare-log and the element on screen that holds `want` with data-cx-compare-hit; resolves to
-   { log, hit, height, top }. Only text in the log or another scroller counts, so a title in the page's header is not
-   taken for the row. */
+   scroller) with data-cx-compare-log and the element drawn that holds `want` with data-cx-compare-hit. Only text in the
+   log or another scroller counts. */
 const LOOK = (want) => {
   const scrolls = (e) => e.scrollHeight > e.clientHeight + 20 && /(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY);
   const log = document.querySelector('[data-app-action-timeline-scroll]') || document.getElementById('log')
@@ -493,10 +494,10 @@ const LOOK = (want) => {
 
 /*
  * Scrolls `frame` until an element of its log holds `text`, and puts that element in the middle of the log, with the
- * wheel of the pointer over the log as the user would scroll. A page that holds only its latest turns and reads older
- * ones as its log nears the top (Codex's own page, and Agent Tower's Codex page) is wheeled up until the text comes or
- * the log has neither grown nor moved for two seconds; one that draws only the rows near what is in view is then wheeled
- * down from its top, most of the log's height at a time. Resolves to whether it was found.
+ * mouse wheel over the log, as the user scrolls. A page that keeps only its latest turns and loads older ones as its
+ * log nears the top (Codex's own page and Agent Tower's Codex page) is scrolled up until the text appears or the log
+ * stops growing and moving for two seconds; a page that draws only the rows near the view is then scrolled down from
+ * the top, most of the log's height at a time.
  */
 async function scrollToText(t, frame, text) {
   const look = () => frame.evaluate(LOOK, text).catch(() => ({ log: false, hit: false }));
@@ -506,14 +507,12 @@ async function scrollToText(t, frame, text) {
   if (!box) return false;
   await t.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 200));
   const step = Math.max(200, Math.round(box.height * 0.7));
-  /* Up, until the text is drawn or the log stops moving and growing. */
   for (let i = 0; !at.hit && i < 200; i++) {
     const before = at;
     await t.page.mouse.wheel(0, -step * 3);
     at = await until(async () => { const now = await look(); return now.hit || now.height !== before.height || now.top !== before.top ? now : null; }, 2000, 150) || await look();
     if (!at.hit && at.height === before.height && at.top === before.top) break;
   }
-  /* Down, from the top. */
   for (let i = 0; !at.hit && i < 400; i++) {
     const before = at;
     await t.page.mouse.wheel(0, step);
@@ -526,8 +525,8 @@ async function scrollToText(t, frame, text) {
   return true;
 }
 
-/* Answers Cancel to a dialog VS Code draws over the window, such as Agent Tower's question whether to trust the work
-   plan hooks it installs in Codex, which would sit over both pages in every picture. Resolves to the dialogs closed. */
+/* Closes a dialog VS Code draws over the window with its Cancel, Close or Not now, else Escape: Agent Tower's question
+   whether to trust the work plan hooks it installs in Codex, say, which would sit over both pages in every picture. */
 async function dismissDialogs(page) {
   let n = 0;
   for (let i = 0; i < 3; i++) {
@@ -538,14 +537,14 @@ async function dismissDialogs(page) {
     if (await cancel.isVisible().catch(() => false)) await cancel.click().catch(() => {});
     else await page.keyboard.press('Escape').catch(() => {});
     await until(async () => !(await box.isVisible().catch(() => false)), 5000, 200);
-    console.log(`  note  cx-compare: answered Cancel to the dialog "${text}"`);
+    console.log(`  note  cx-compare: closed the dialog "${text}"`);
     n++;
   }
   return n;
 }
 
 /* Whether the part `box` of decoded picture `img` below its tab bar is one colour: every fourth pixel of every fourth
-   row within 2 of the first in each channel. */
+   row within 2 of the first in each of red, green and blue. */
 function blank(img, box) {
   const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y + 40)), x1 = Math.min(img.width, Math.floor(box.x + box.width)), y1 = Math.min(img.height, Math.floor(box.y + box.height - 10));
   if (x1 <= x0 || y1 <= y0) return false;
@@ -682,7 +681,7 @@ async function picture(t, file, frame) {
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
   if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
-  /* And the page's elements, three levels of tag, id and classes, which says where a part of it went. */
+  /* And the page's elements, seven levels deep, by tag, id and classes, which says where a part of it went. */
   if (frame) fs.writeFileSync(file.replace(/\.png$/, '.dom.txt'), String(await frame.evaluate(() => {
     const out = [];
     const walk = (n, depth) => {
@@ -698,8 +697,8 @@ async function picture(t, file, frame) {
   return file;
 }
 
-/* The message box of a page: Agent Tower's #input, or the editable box of Codex's own page nearest its bottom. Marks it
-   with data-cx-compare-box and resolves to its selector, or '' when there is none. */
+/* The selector of a page's message box: Agent Tower's #input, or the editable box of Codex's own page nearest its
+   bottom, which it marks with data-cx-compare-box; '' when there is none. */
 async function boxOf(frame, side) {
   if (side === 'tower') return (await frame.$('#input')) ? '#input' : '';
   const ok = await frame.evaluate(() => {
@@ -721,28 +720,29 @@ async function boxOf(frame, side) {
  *   { press: key }         presses a key where the focus is (the message box after a send), the box not clicked first
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
- *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } names it on each page
- *   { allowing: true }     from here on, while a wait goes on, a button whose words begin with Allow once is clicked
- *                          as it shows: for a case about a command that runs, where Codex asks before it runs one (on
+ *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } gives each page its own
+ *   { allowing: true }     from here on, each wait clicks a button whose words begin with Allow once as soon as it
+ *                          shows: for a case about a command that runs, where Codex asks before it runs one (on
  *                          Windows, until its sandbox is set up), on both pages
- *   { click: text }        clicks the button (or the element with the role of one) whose words begin with `text`, the
- *                          last such on the page; { label } the element of that aria-label, the pointer moved onto it
- *                          first (an icon shown on its row's hover); { click: { official, tower } } names it on each
- *                          page, and a page it names none for is left alone; { clickAll: … } clicks every such button, first
- *                          to last, once each (the folds of a page, say)
+ *   { click: text }        clicks the button, menu item, radio or option (or the element with the role of one) whose
+ *                          words, or else aria-label, begin with `text`, the last such on the page; { label } the
+ *                          element of that aria-label, the pointer moved onto it first (an icon shown on its row's
+ *                          hover); { click: { official, tower } } names it on each page, and a page it names none for
+ *                          is left alone; { clickAll: … } clicks every button (or element with the role of one)
+ *                          whose words begin so, first to last, once each (the folds of a page, say)
  *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true), one at a
  *                          time, up to 80: an element not open (aria-expanded not true), a button or marked expandable,
- *                          whose words begin with `words` (a regular expression's source, by default the words Codex's
+ *                          whose words match `words` (a regular expression's source, by default the words Codex's
  *                          page heads its folds of work with) and that holds no other such
  *   { scroll: text }       scrolls the page to `text`, as a mark does
  *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
- *                          `lacksSelector`, and each text of `whole` is the words of a box shown, all in its width,
- *                          named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
+ *                          `lacksSelector`, and each text of `whole` is the whole value of a box shown and fits its
+ *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
- * Returns what did not come, as lines.
+ * Returns the lines of what is missing.
  */
 async function live(t, frame, side, steps, dir, got) {
   const missing = [];
@@ -751,7 +751,7 @@ async function live(t, frame, side, steps, dir, got) {
   const base = model.turns();
   for (const s of steps) {
     if (s.allowing) allowing = true;
-    /* The conversation the entries are for is the first that asks once they are queued, on this page. */
+    /* The entries go to the first conversation on this page that asks after they are queued. */
     if (s.respond) { model.state.first = ''; model.state.queue.push(...s.respond); }
     if (s.hold) model.hold();
     if (s.release) model.release();
@@ -764,8 +764,7 @@ async function live(t, frame, side, steps, dir, got) {
       const keys = s.keys && !Array.isArray(s.keys) ? s.keys[side] : s.keys;
       for (const k of keys || ['Enter']) await t.page.keyboard.press(k);
     }
-    /* A key pressed where the focus is, the message box after a message was sent: a click into the box first would
-       undo what the key before did (the first Esc that arms the stop). */
+    /* No click into the box first: it would undo what the key before did (the first Esc that arms the stop). */
     if (s.press) await t.page.keyboard.press(s.press);
     const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
     if (waitFor && !(await until(() => frame.evaluate(([x, allow]) => {
@@ -788,8 +787,7 @@ async function live(t, frame, side, steps, dir, got) {
     if (s.expandAll && s.expandAll[side]) {
       const words = typeof s.expandAll.words === 'string' ? s.expandAll.words : '^(Worked for|Read |Ran |Edited |Explored|Searched|Called|Viewed|Created|Deleted|Wrote|Updated|Thought|Generated|Spawned|Waited|Sent|Closed|Opened|Asked|Used|Finished|Started|\\d+ agents? )';
       /* One fold at a time, found again after each click: a fold whose heading and button both answer a click, or
-         that a click moves, would otherwise be clicked twice and close again. A fold is a button or anything marked
-         expandable whose words start as a fold of work does, not open yet, and holding no other such fold. */
+         that a click moves, would otherwise be clicked twice and close again. */
       for (let n = 0; n < 80; n++) {
         const clicked = await frame.evaluate((src) => {
           const re = new RegExp(src);
@@ -808,9 +806,6 @@ async function live(t, frame, side, steps, dir, got) {
       }
     }
     if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
-    /* A click: on the button whose words, or label, begin with the words given, the last such on the page; with
-       { label }, on the element of that aria-label, an icon alone shown while the pointer is over its row, the pointer
-       moved onto it first. { official, tower } names it on each page, and a page it names none for is left alone. */
     const click = s.click && (typeof s.click === 'string' || s.click.label ? s.click : s.click[side]);
     if (click && typeof click === 'object') {
       const target = frame.locator(`[aria-label=${JSON.stringify(click.label)}]`).last();
@@ -841,7 +836,7 @@ async function live(t, frame, side, steps, dir, got) {
       const lacksSel = [].concat(s.expect.lacksSelector || []);
       const found = await sel(hasSel);
       const foundLacks = await sel(lacksSel);
-      /* Words in a box are not the page's text: each of `whole` is the words of a box shown, all of them in its width. */
+      /* Words in a box are not in the page's text, so each of `whole` is looked for in the boxes themselves. */
       const whole = [].concat(s.expect.whole || []);
       const inBoxes = await frame.evaluate((list) => list.map((w) => [...document.querySelectorAll('input, textarea')]
         .some((b) => b.value === w && b.offsetParent !== null && b.scrollWidth <= b.clientWidth + 1)), whole).catch(() => whole.map(() => false));
@@ -862,10 +857,11 @@ async function live(t, frame, side, steps, dir, got) {
 }
 
 /*
- * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at`
- * (by default 'start', the first) is taken: `has` texts the log shows, `hasNot` texts it does not show (its visible
- * text, innerText, so a folded or hidden row's words do not count), `count` { <selector>: n } elements on screen in
- * the log, `title` texts the page's header does not show. Each is a check of the run, named after the case.
+ * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at` is
+ * taken (by default 'start', the first; else a live step's { picture }, not a mark's): `has` texts the log shows,
+ * `hasNot` texts it does not show (its visible text, innerText, so a folded or hidden row's words do not count),
+ * `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show. Each is a
+ * check of the run, named after the case.
  */
 const CHECK_PAGE = ({ has, hasNot, count, title }) => {
   const log = document.getElementById('log');
@@ -886,8 +882,8 @@ async function checksAt(t, frame, at) {
   }
 }
 
-/* Both pictures of case `c`, of each of its marks and of its live steps; returns what was written and what did not
-   come. Agent Tower's page is checked as the case says (checksAt). */
+/* The pictures of case `c` on both pages, at the start, at each mark and at its live steps; returns what was written
+   and what did not come. */
 async function pair(t, c, dir) {
   t.current = c;
   const got = { case: c.key, note: c.note || '', official: {}, tower: {}, missing: [] };
@@ -913,10 +909,10 @@ async function pair(t, c, dir) {
 
 /* t: { page, call, check, shot, out, prepared } */
 /*
- * The Recent sessions of a new Codex conversation's empty page (chat/media/chat.js paintRecent), which lists the folder's
- * latest conversations of every agent: a row of another agent names it in its label, and once the agents mix every row
- * starts with the mark of its own agent, a Codex row's Codex's; with Codex's rows alone, none has a mark. Its picture is
- * <out>/compare/recent-sessions.png.
+ * The Recent sessions of a new Codex conversation's empty page (chat/media/chat.js paintRecent), which lists the
+ * folder's latest conversations of every agent: a row of another agent names it in its label, and once more than one
+ * agent is listed, every row, Codex's included, starts with its agent's mark; a list of Codex rows alone has no marks.
+ * Its picture is <out>/compare/recent-sessions.png.
  */
 const READ_RECENT = () => {
   const box = document.getElementById('recent');
@@ -944,17 +940,17 @@ async function recentMarks(t) {
   if (!t.check(!!rows, "a new Codex conversation's empty page lists the folder's recent sessions")) { await close(t); return; }
   const mixed = rows.some((r) => r.agent !== 'Codex');
   t.check(rows.every((r) => (mixed ? r.mark === r.agent : r.mark === '')),
-    "Recent sessions on a Codex page: once agents mix, each row starts with its own agent's mark, a Codex row with Codex's; Codex's rows alone have none", rows);
+    "Recent sessions on a Codex page: marks only when agents mix", rows);
   console.log(`  note  cx-compare: Recent sessions of a new Codex page: ${rows.map((r) => `${r.agent}/${r.mark || 'no mark'}`).join(', ')}`);
   await picture(t, path.join(t.out, 'compare', 'recent-sessions.png'), frame);
-  /* Whatever the folder holds, the three agents mixed, as the host would send them: a row of each. */
+  /* A row of each of the three agents, mixed as the host would send them, whatever the folder holds. */
   const now = Date.now();
   const mix = [{ id: 'r1', title: 'A Codex conversation', agent: 'Codex', at: now - 60000 }, { id: 'r2', title: 'A Claude Code conversation', agent: 'Claude Code', at: now - 120000 },
     { id: 'r3', title: 'An OpenCode conversation', agent: 'OpenCode', at: now - 180000 }];
   await frame.evaluate((items) => window.postMessage({ type: 'recent', items }, '*'), mix).catch(() => {});
   const mixed3 = await until(async () => { const r = await frame.evaluate(READ_RECENT).catch(() => null); return r && r.length === 3 && r[0].label.startsWith('A Codex conversation') ? r : null; }, 10000, 200);
   t.check(!!mixed3 && mixed3.map((r) => r.mark).join(',') === 'Codex,Claude Code,OpenCode',
-    'Recent sessions on a Codex page with a row of each agent: each row starts with its own agent\'s mark, the Codex row with Codex\'s', mixed3);
+    'Recent sessions with a row of each agent: every row has its agent\'s mark', mixed3);
   await picture(t, path.join(t.out, 'compare', 'recent-sessions-mixed.png'), frame);
   await close(t);
 }

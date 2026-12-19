@@ -4,40 +4,39 @@
 
 'use strict';
 /*
- * Codex's Windows sandbox not set up, on Codex's own page and on Agent Tower's Codex page, for test/vscode/chat/run.js
- * (step cx-winsandbox-official), on Windows only: elsewhere Codex has no such sandbox and the step notes that it is
- * skipped. Both run Codex's own codex (the one the openai.chatgpt extension ships, official() below; on Windows the guard of
- * test/vscode/lib/codex-net-guard.js checks its config.toml before it starts and gives it the guard's proxy) against a
- * model stand-in on 127.0.0.1 that answers at once. A machine where the sandbox was never set up, as a test machine of
- * the pool is, has codex report it notConfigured.
+ * Codex's own page and Agent Tower's Codex page while Codex's Windows sandbox is not set up, for
+ * test/vscode/chat/run.js (step cx-winsandbox-official). Windows only: elsewhere Codex has no such sandbox and the step
+ * notes that it is skipped. Both run Codex's own codex, the one the openai.chatgpt extension ships (official() below),
+ * against a model stand-in on 127.0.0.1 that answers at once. On Windows the guard of
+ * test/vscode/lib/codex-net-guard.js checks its config.toml before it starts and gives it the guard's proxy. A machine
+ * where the sandbox was never set up, such as a test machine of the pool, has codex report it notConfigured.
  *
  *   Codex's own page   a VS Code of its own with only that extension: a new chat, what its banner and its approval
  *                      mode button say, and a message sent from it
  *   Agent Tower        the same in this window, on a channel that runs that codex
  *
- * The checks hold Agent Tower to what Codex's own page does: the same banner, the same approval mode, the message sent
- * once with no dialog, and its turn run in Codex's Read only mode, as the turn_context each codex writes in its rollout
- * records it (active_permission_profile). What each page said goes to <out>/cx-winsandbox-official/, with a picture of
- * each page once its message went.
+ * The checks require Agent Tower's page to match Codex's own on each of these, with the message sent once and no
+ * dialog, and its turn to run in Codex's Read only mode, as the turn_context each codex writes in its rollout records
+ * it (active_permission_profile). What each page showed is written to <out>/cx-winsandbox-official/, with a picture of
+ * each page after its message was sent.
  */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
 /* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
-   or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
+   or a .vsix, for a machine that cannot reach the marketplace): lib/cx-compare.js official(). */
 const { official } = require('./cx-compare');
 const MESSAGE = 'Sandbox check: explain what this folder holds';
 const CHANNEL = 'Codex sandbox check';
 const BANNER = 'Finish Windows setup to continue';
 const BANNER_DETAIL = 'Finish setup before creating files, editing code, or taking actions';
 const KEPT_BACK = 'Unable to send message';
-/* Codex's composer, by the words of the row under its box, and the names its approval mode button gives. */
+/* Words that mark Codex's composer (from the row under its box), and the names its approval mode button can show. */
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 const MODE_NAMES = /^(Ask for approval|Approve for me|Full access|Read only|Custom.*)$/;
 
-/* The model stand-in: POST .../responses streams a reply at once. Each request is noted with its last user message,
-   its ends trimmed, and the part of the step it came in (`part()`). */
+/* The model stand-in. Each request is noted with its last user message and the part of the step it came in. */
 function startModel(part) {
   const seen = [];
   const lastUser = (body) => {
@@ -89,7 +88,6 @@ const configOf = (url) => [
   '[model_providers.local]', 'name = "Local"', `base_url = "${url}"`, 'wire_api = "responses"', 'requires_openai_auth = false', '',
   '[analytics]', 'enabled = false', '', '[otel]', 'metrics_exporter = "none"', '', '[features]', 'plugins = false', ''].join('\n');
 
-/* The text of a frame, the text outside its composer, and its buttons. */
 function readFrame() {
   const box = document.querySelector('[contenteditable="true"], textarea');
   const inBox = box ? (box.tagName === 'TEXTAREA' ? box.value : box.innerText) : '';
@@ -137,7 +135,7 @@ function turnProfiles(home) {
 async function run(t) {
   const { check, shot, until, sleep, out, instance, note, root, page, call, folder } = t;
   if (process.platform !== 'win32') {
-    note(`cx-winsandbox-official: Codex's Windows sandbox is set up only on Windows, so the two pages are not compared on ${process.platform}`);
+    note(`cx-winsandbox-official: skipped on ${process.platform}, where Codex has no Windows sandbox`);
     return;
   }
   const { setting } = require('./window').helpers(call);
@@ -155,7 +153,7 @@ async function run(t) {
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   let v = null;
   try {
-    // Codex's own page; where it cannot be looked at, Agent Tower's still is.
+    // Codex's own page; if it cannot be checked, Agent Tower's page still is.
     official: try {
       v = await instance('cx-winsandbox-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || official()], tower: false, extra: { CODEX_HOME: offHome } });
       const frames = async () => {
@@ -183,14 +181,14 @@ async function run(t) {
       const after = (await frames()).find((x) => COMPOSER.test(x.r.text));
       await v.page.screenshot({ path: path.join(dir, '01-official.png') }).catch(() => {});
       await shot('cx-winsandbox-official-01-official', { on: v.page, features: ['cx-winsandbox-official'],
-        expect: 'Codex\'s own page in a VS Code with only the Codex extension, on Windows with Codex\'s sandbox not set up: a chat with the message sent and its reply, the banner "Finish Windows setup to continue" over the message box, and the approval mode named in the row under the box.' });
+        expect: 'Codex\'s own page in a VS Code with only the Codex extension: a chat with the message and its reply, the banner "Finish Windows setup to continue" over the message box, and the approval mode named in the row under the box.' });
       Object.assign(result.official, { asked: !!asked, sent: sent('official'), dialog: !!after && after.r.outside.includes(KEPT_BACK), profiles: turnProfiles(offHome),
         modeAfter: modeOf(after && after.r) });
       if (!result.official.mode) result.official.mode = result.official.modeAfter;
       fs.writeFileSync(path.join(dir, '01-official.json'), JSON.stringify(after ? after.r : null, null, 2));
-      check(result.official.sent === 1 && !result.official.dialog, 'cx-winsandbox-official: on Codex\'s own page the message goes, once, with no dialog', result.official);
+      check(result.official.sent === 1 && !result.official.dialog, 'cx-winsandbox-official: Codex\'s own page sends the message once, with no dialog', result.official);
     } catch (e) {
-      check(false, 'cx-winsandbox-official: the look at Codex\'s own page ran to its end', (e && e.stack) || String(e));
+      check(false, 'cx-winsandbox-official: the part on Codex\'s own page finished without an error', (e && e.stack) || String(e));
     } finally {
       if (v) await v.close().catch(() => {});
       save();
@@ -214,7 +212,7 @@ async function run(t) {
     }, 90000);
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     const opened = await pageOf();
-    if (!check(!!opened, 'cx-winsandbox-official: a new Codex conversation of Agent Tower\'s, on that codex, shows the Windows setup banner')) return;
+    if (!check(!!opened, 'cx-winsandbox-official: Agent Tower\'s new Codex conversation on that codex shows the Windows setup banner')) return;
     const f = opened.f;
     const named = await until(async () => { const r = await f.evaluate(readPage).catch(() => null); return r && r.mode ? r : null; }, 20000);
     const users = opened.r.users;
@@ -225,16 +223,16 @@ async function run(t) {
     await sleep(3000);
     const now = await f.evaluate(readPage).catch(() => null);
     await shot('cx-winsandbox-official-02-tower', { features: ['cx-winsandbox-official'],
-      expect: 'Agent Tower\'s Codex page in a chat tab, on Windows with Codex\'s sandbox not set up, on the codex of Codex\'s extension: the message sent and its reply, the banner "Finish Windows setup to continue" with Windows\'s logo and Continue over the message box, the approval mode button saying "Ask for approval", and no dialog.' });
+      expect: 'Agent Tower\'s Codex page in a chat tab, running the codex that Codex\'s extension ships: the message and its reply, the banner "Finish Windows setup to continue" with Windows\'s logo and Continue over the message box, the approval mode button saying "Ask for approval", and no dialog.' });
     result.tower = { banner: opened.r.banner, mode: named ? named.mode : '', asked: !!asked, sent: sent('tower'), dialog: now ? now.dialog : null, users: now ? now.users : null,
       profiles: turnProfiles(towerHome) };
     save();
     check(result.tower.sent === 1 && !result.tower.dialog && !!went && !went.dialog,
-      'cx-winsandbox-official: on Agent Tower\'s Codex page the message goes, once, with no dialog, as on Codex\'s own page', result.tower);
+      'cx-winsandbox-official: Agent Tower\'s Codex page also sends it once without a dialog', result.tower);
     const off = result.official || {};
     check(result.tower.banner.title === BANNER && result.tower.banner.detail === BANNER_DETAIL && off.banner === true && off.detail === true,
       'cx-winsandbox-official: both pages show Codex\'s banner, "Finish Windows setup to continue" with "Finish setup before creating files, editing code, or taking actions"', { official: off, tower: result.tower.banner });
-    check(!!off.mode && result.tower.mode === off.mode, 'cx-winsandbox-official: Agent Tower\'s approval mode button names the mode Codex\'s own page names', { official: off.mode, tower: result.tower.mode });
+    check(!!off.mode && result.tower.mode === off.mode, 'cx-winsandbox-official: Agent Tower\'s approval mode button shows the same mode as Codex\'s own page', { official: off.mode, tower: result.tower.mode });
     const readOnly = (list) => list.length > 0 && list.every((x) => x === ':read-only');
     check(readOnly(result.tower.profiles) && readOnly(off.profiles || []),
       'cx-winsandbox-official: on both pages codex runs the turn in its Read only mode (:read-only in the turn_context of its rollout)', { official: off.profiles, tower: result.tower.profiles });

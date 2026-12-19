@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The model button of Codex's part of the chat sidebar's home page (media/codex-home.js), with the words a new
+ * The model button in the Codex section of the chat sidebar's home page (media/codex-home.js), with the words a new
  * conversation's pill has (media/codex-chrome.js pillWords) where Codex's own home page says Custom: a model Codex does
  * not have by its own name, as config.toml gives it, with the effort after it; a long name cut short with an ellipsis
- * past 200px, the effort still after it, and the hidden copy that keeps the button's room in the row cut the same; its
- * hover naming it whole over Codex's words; a model Codex lists by Codex's short name, as before. Driven on the stand-in
- * DOM of the page's own markup (home-dom.js).
+ * past 200px, and the hidden copy that reserves the button's width cut short the same way; its hover giving the whole
+ * name above Codex's own hint; a model Codex lists shown by Codex's short name. Driven on the stand-in DOM of the
+ * page's own markup (home-dom.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,20 +34,20 @@ test('the home page\'s model button has the words of a new conversation\'s pill:
     assert.equal(HOME.modelLabel(info, model, effort), `${pill.model} ${pill.effort}`, `${model}: the pill's words`);
   }
   assert.deepEqual(HOME.modelParts(info, 'codex/gpt-test', 'low'), { model: 'gpt-test', effort: 'Light', own: 'gpt-test' }, 'config.toml\'s gpt-test as "gpt-test Light", not "Custom Light"');
-  assert.deepEqual(HOME.modelParts(info, 'codex/gpt-5.5', 'high'), { model: '5.5', effort: 'High', own: '' }, 'a model Codex lists as before, "5.5 High"');
+  assert.deepEqual(HOME.modelParts(info, 'codex/gpt-5.5', 'high'), { model: '5.5', effort: 'High', own: '' }, 'a model Codex lists by Codex\'s short name, "5.5 High"');
   const hidden = CH.hiddenOf({ id: 'codex/gpt-5.6-sol', name: 'GPT-5.6 Sol', efforts: ['medium', 'high'], defaultEffort: 'high' });
-  assert.deepEqual(HOME.modelParts({ models: LISTED, hidden }, 'codex/gpt-5.6-sol', 'high'), { model: '5.6 Sol', effort: 'High', own: '' }, 'a hidden model by Codex\'s catalog, as before');
+  assert.deepEqual(HOME.modelParts({ models: LISTED, hidden }, 'codex/gpt-5.6-sol', 'high'), { model: '5.6 Sol', effort: 'High', own: '' }, 'a hidden model by Codex\'s catalog');
 });
 
-test('the button and its hidden copy draw the name of its own marked to be cut short, the effort after it; a listed model\'s is not marked', () => {
+test('the button and its hidden copy mark a custom name for cutting short and put the effort in a part after it; a listed model\'s name is not marked', () => {
   const p = homePage();
   p.codex({ model: modelOf(`codex/${LONG}`, 'low') });
   const btn = p.$('homeModel');
   const words = btn.querySelector('.home-words');
   const copy = p.$('homeModelFit').querySelector('.home-fit-size');
   const want = [{ cls: 'home-model-name', text: LONG, own: true }, { cls: 'home-model-effort', text: ' Light', own: false }];
-  assert.deepEqual(parts(words), want, 'the name marked as one of its own, the effort in a part of its own after it');
-  assert.deepEqual(parts(copy), want, 'the copy that keeps the button\'s room in the row the same, so that the row keeps the room the cut name takes');
+  assert.deepEqual(parts(words), want);
+  assert.deepEqual(parts(copy), want, 'the hidden copy that reserves the button\'s width matches, so the row leaves room for the cut name');
   assert.equal(btn.getAttribute('aria-label'), `${LONG} Light`, 'named whole');
   assert.equal(btn.hidden, false);
   p.codex({ model: modelOf('codex/gpt-5.5', 'high') });
@@ -55,18 +55,18 @@ test('the button and its hidden copy draw the name of its own marked to be cut s
   assert.deepEqual(parts(copy), parts(p.$('homeModel').querySelector('.home-words')), 'and its copy the same');
 });
 
-test('a name of its own is cut short with an ellipsis past 200px by Codex\'s sheet, on the home page only, in the part of the sheet the home page embeds', () => {
+test('Codex\'s sheet cuts a custom name short with an ellipsis past 200px, only on the home page and in the part the home page embeds', () => {
   const start = SHEET.indexOf('/* ---- Model popup: start ----');
   const end = SHEET.indexOf('/* ---- Model popup: end ---- */');
   const rule = /(^|\n)([^\n{}]*\.home-model-name\[data-cx-own\]) \{([^}]*)\}/.exec(SHEET.slice(start, end));
-  assert.ok(rule, 'a rule for it between the markers chat-sidebar.js embeds the part by');
+  assert.ok(rule, 'a rule for it between the two markers chat-sidebar.js uses to embed that part of the sheet');
   assert.equal(rule[2].trim(), '#homeModelFit .home-model-name[data-cx-own]', 'only the home page\'s model button');
   for (const d of ['display: inline-block', 'max-width: 200px', 'overflow: hidden', 'white-space: nowrap', 'text-overflow: ellipsis']) assert.ok(rule[3].includes(d), `cut short: ${d}`);
   const page = SIDEBAR.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.ok(page.includes(rule[0].trim()), 'the home page has the rule');
 });
 
-test('the hover names a model of its own whole over Codex\'s words and key; a listed model\'s has those alone', (t) => {
+test('the hover shows a custom model\'s full name above Codex\'s words and key; a listed model\'s hover has only those', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const p = homePage();
   p.codex({ model: modelOf(`codex/${LONG}`, 'low') });
@@ -89,6 +89,6 @@ test('the hover names a model of its own whole over Codex\'s words and key; a li
   p.hover(btn);
   t.mock.timers.tick(300);
   box = p.doc.querySelector('.home-tip');
-  assert.equal(box.children.length, 1, 'a listed model\'s hover one line, as before');
+  assert.equal(box.children.length, 1, 'a listed model\'s hover one line');
   assert.match(box.children[0].childNodes[0].textContent, /^Select (model|effort)$/);
 });

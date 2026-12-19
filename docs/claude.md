@@ -36,9 +36,9 @@ When no window has shown a conversation for five minutes and its `claude` proces
 
 In the Command Palette, choose **New Claude Code Conversation** to open a new chat tab. If the page asks how you want to sign in, or Claude Code refuses your first turn because you haven't signed in, see [Sign in](#sign-in).
 
-If `agentTower.chat.model` names a Claude Code model (`claude/<model>`, such as `claude/sonnet`), **New Conversation** starts Claude Code regardless of `agentTower.chat.engine`. You can select Claude Code with `agentTower.chat.engine` set to `claude` when the model setting names neither a Claude Code nor a Codex model.
+To use Claude Code with **New Conversation**, pick Claude Code on the **New** bar in the **Conversations** sidebar or set `agentTower.chat.engine` to `claude`. With the default `auto` setting and no agent picked, Agent Tower checks for Claude Code's program (`claude`) first. See [Start a conversation](chat.md#start-a-conversation).
 
-With the default engine, `auto`, the model setting also takes precedence if it names an OpenCode model in `provider/model` form. When it does not select an agent, `auto` checks for Claude Code (`claude`), Codex and OpenCode in that order and starts the first one it finds. The New bar in the Conversations sidebar starts with the same agent. See [Start a conversation](chat.md#start-a-conversation).
+Set `agentTower.chat.model` to `claude/<model>`, such as `claude/sonnet`, to use that model in new Claude Code conversations. To select both Claude Code and its model, pick a Claude Code model with **Choose Model for New Conversations**.
 
 To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**.
 

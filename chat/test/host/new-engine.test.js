@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Through extension.js with the window tests' fake backend: the agent New Conversation starts. A Claude Code or Codex
- * model in agentTower.chat.model picks its agent and goes with it; any other model leaves the choice to
- * agentTower.chat.engine; a command that names its agent starts that one.
+ * Through extension.js with the window tests' fake backend, in a window with no session list (no core): the agent New
+ * Conversation starts is the one agentTower.chat.engine picks; agentTower.chat.model goes with a conversation of its own
+ * agent and picks none; a command that names its agent starts that one. With a session list, its New bar's agent comes
+ * first (new-engine-bar.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -40,7 +41,7 @@ const records = () => { try { return JSON.parse(fs.readFileSync(path.join(proces
    the one the status bar names while it starts; OpenCode's is the fake backend, which records the model it was given. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-engine-path-'));
 
-test("New Conversation starts the agent of a Claude Code or Codex model in the model setting, and the engine setting's agent otherwise", async () => {
+test("New Conversation starts the engine setting's agent whatever agent the model setting's model belongs to", async () => {
   extension.activate(context);
   const AGENT = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
   const started = async (command) => {
@@ -54,11 +55,12 @@ test("New Conversation starts the agent of a Claude Code or Codex model in the m
   };
   control.state.config['agentTower.chat.engine'] = 'opencode';
   control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
-  assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'codex', 'a Codex model');
+  const notTaken = ([agent, model]) => [agent, model === control.state.config['agentTower.chat.model'] ? 'taken' : 'not taken'];
+  assert.deepStrictEqual(notTaken(await started('agentTower.chat.newConversation')), ['opencode', 'not taken'], 'a Codex model picks no agent, and an OpenCode conversation does not take it');
   control.state.config['agentTower.chat.model'] = 'claude/sonnet';
-  assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'claude', 'a Claude Code model');
+  assert.deepStrictEqual(notTaken(await started('agentTower.chat.newConversation')), ['opencode', 'not taken'], 'nor does a Claude Code model');
   control.state.config['agentTower.chat.model'] = 'fake/fake-large';
-  assert.deepStrictEqual(await started('agentTower.chat.newConversation'), ['opencode', 'fake/fake-large'], 'an OpenCode model with the engine setting at OpenCode');
+  assert.deepStrictEqual(await started('agentTower.chat.newConversation'), ['opencode', 'fake/fake-large'], 'an OpenCode model goes with an OpenCode conversation');
   control.state.config['agentTower.chat.engine'] = 'codex';
   assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'codex', 'an OpenCode model leaves the agent to the engine setting');
   control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
@@ -70,10 +72,10 @@ test('the context key agentTower.chat.newEngine follows the agent New Conversati
   control.setConfig('agentTower.chat.engine', 'opencode');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode');
   control.setConfig('agentTower.chat.model', 'codex/gpt-test');
-  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'a Codex model');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode', 'a Codex model does not change it');
   control.setConfig('agentTower.chat.model', 'claude/sonnet');
   control.setConfig('agentTower.chat.engine', 'codex');
-  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'claude', 'a Claude Code model before the engine setting');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'the engine setting does, whatever the model');
   control.setConfig('agentTower.chat.model', '');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex');
 });
@@ -101,12 +103,13 @@ test('at auto, New Conversation starts the first of Claude Code, Codex and OpenC
   control.setConfig('agentTower.chat.engine', 'opencode');
 });
 
-test('at auto, an OpenCode model written as provider/model in the model setting picks OpenCode; an engine set by hand or a bare model name does not', () => {
-  const { chosen } = require('../../src/host/new-engine');
-  const { engineOfModel } = require('../../../src/engines/index');
-  const of = (model, setting) => chosen({ model, engineOfModel, setting, auto: 'claude' });
-  assert.deepStrictEqual([of('amazon-bedrock/us.anthropic.claude-haiku-4-5', 'auto'), of('amazon-bedrock/us.anthropic.claude-haiku-4-5', undefined)], ['opencode', 'opencode']);
-  assert.deepStrictEqual([of('amazon-bedrock/us.anthropic.claude-haiku-4-5', 'codex'), of('sonnet', 'auto'), of('', 'auto'), of('', 'opencode')],
-    ['codex', 'claude', 'claude', 'opencode'], 'an engine set by hand wins, and a name with no provider or no model leaves the agent to auto');
-  assert.deepStrictEqual([of('claude/sonnet', 'codex'), of('codex/gpt-test', 'opencode')], ['claude', 'codex'], 'a Claude Code or Codex model picks its agent');
+test("the New bar's agent comes first, then the engine setting, then the agent auto found; source ids map to engines and back", () => {
+  const { chosen, sourceOf, engineOfSource } = require('../../src/host/new-engine');
+  const of = (listed, setting) => chosen({ listed, setting, auto: 'claude' });
+  assert.deepStrictEqual([of('codex', 'opencode'), of('opencode', 'auto'), of('claude', 'codex')], ['codex', 'opencode', 'claude'], "the New bar's agent, whatever the setting");
+  assert.deepStrictEqual([of('', 'opencode'), of('', 'codex'), of('', 'auto'), of('', undefined), of('other', 'auto'), of('', 'nope')],
+    ['opencode', 'codex', 'claude', 'claude', 'claude', 'claude'], "with none of the three on the bar, the setting's agent, and at auto (or a value it does not know) the one auto found");
+  assert.deepStrictEqual(['claude', 'codex', 'opencode', 'auto', ''].map(sourceOf), ['claude-code', 'codex', 'opencode', '', '']);
+  assert.deepStrictEqual(['claude-code', 'codex', 'opencode', 'opencode-plus', 'other', ''].map(engineOfSource), ['claude', 'codex', 'opencode', 'opencode', '', ''],
+    "OpenCode's earlier source id is OpenCode too");
 });

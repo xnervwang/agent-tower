@@ -264,7 +264,7 @@ test("a Codex page's Approve for me suggestion, shown in place of the message bo
     ro.request(entry);
     assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, beyond 200 plus the 24px strip minus 4px');
     assert.equal(ids.rail.classList.contains('rail-by'), true, 'and the rail, which every agent\'s page hides while it has no room (claude-row-look.css)');
-    assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '200px', "the rail is told where the card starts, as for a request in the box's place");
+    assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '200px', "the rail is told where the bar starts, as for a request in the box's place");
     assert.equal(card.classList.contains('rail-by'), false, 'the card itself is in the bar, not the log');
     card.isConnected = false;
     card.parentElement = null;

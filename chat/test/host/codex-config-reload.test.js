@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Once the work plan hooks are trusted in Codex, the conversations already open run them from their next turn: the
- * Codex pages' ask and the Trust command of src/host/codex-work-plan.js call onTrusted when they find the hooks trusted,
- * by the user's yes or already, and not otherwise; src/host/codex-config-reload.js then has the Codex engine's app-servers read
- * config.toml again, and says in the log when there is no engine to ask or it failed.
+ * Codex pages' ask and the Trust command of src/host/codex-work-plan.js call onTrusted when they find the hooks
+ * trusted, whether by the user's answer or from before; src/host/codex-config-reload.js has the Codex engine's
+ * app-servers read config.toml again, and says in the log when there is no engine to ask or it failed.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -49,7 +49,7 @@ function make({ onTrusted } = {}) {
 }
 const asked = (t) => t.control.state.said.filter((s) => s.message.includes(ASK)).length;
 
-test('Trust them on the pages\' ask is followed by onTrusted, after the trust is written', async () => {
+test('Trust them on the pages\' ask writes the trust and then calls onTrusted', async () => {
   const t = make();
   t.st.review = [HOOK(0), HOOK(1)];
   await t.plan.start();
@@ -70,11 +70,11 @@ test('no onTrusted when the user does not trust the hooks', async () => {
   await t.plan.answerTrustAsk('later');
   t.control.state.answers.push([ASK, undefined]);
   await t.control.state.handlers[COMMANDS.trust]();
-  assert.deepEqual([asked(t), t.order], [1, []], 'neither Not now on the pages nor a dialog closed unanswered');
+  assert.deepEqual([asked(t), t.order], [1, []], 'no onTrusted after Not now on the pages or after a dialog closed without an answer');
   t.plan.dispose();
 });
 
-test('the Trust command, which a user runs after saying no on the pages, calls onTrusted on its yes', async () => {
+test('after Not now on the pages, the Trust command calls onTrusted when the user answers Trust them', async () => {
   const t = make();
   t.st.review = [HOOK(0)];
   await t.plan.start();

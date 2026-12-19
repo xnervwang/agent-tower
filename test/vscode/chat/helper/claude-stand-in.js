@@ -28,7 +28,8 @@
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
- * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added,
+ * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added
+ * (under the record's own `uuid` when it has one, as the program keeps a message it printed),
  * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), and
@@ -166,7 +167,6 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
-  /* The model the program applies now: the profile's model(), else MODEL. */
   const modelNow = () => {
     try { return (profile && typeof profile.model === 'function' && profile.model()) || MODEL; } catch (_) { return MODEL; }
   };
@@ -176,7 +176,7 @@ function main() {
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
-    const uuid = `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }

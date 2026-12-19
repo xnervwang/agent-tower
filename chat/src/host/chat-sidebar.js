@@ -25,7 +25,8 @@
  * (`startsAnew`). That one takes over the page the view has (inPlaceOf()), as a Claude Code one's first message leaves
  * its page where it is: its page is not loaded again (src/ui/chat-panel.js adoptsPage). What was picked on such a page
  * (noteStandbyPicks()) is kept with it, for the one made for the empty view after a reload. Until then the view has no
- * Close button, and it waits on an empty page while the conversation is made.
+ * Close button, and while the conversation is made it shows the block a chat page opens with (src/ui/opening-splash.js),
+ * for the agent New Conversation starts (standby.engine()).
  * Otherwise (OpenCode, Codex wanting a sign-in, none made) the view shows its home page, as Codex's sidebar does: Chats,
  * the three conversations of the history list (src/host/history-list.js) active last, which open in the view, and View
  * all (N), which opens that list; and a message box at the bottom whose message starts a conversation in the view, of
@@ -49,6 +50,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
+const openingSplash = require('../ui/opening-splash');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -65,7 +67,7 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
-/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn): its title bar then has no Session History
+/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn), its title bar has no Session History
    and no New Session (package.json), as Codex's own view has none before a sign-in. */
 const SIGN_IN = 'agentTower.chat.sidebarSignIn';
 /* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: the title bar then drops its
@@ -79,8 +81,6 @@ const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
 const STANDBY_KEY = 'agentTower.chat.sidebarStandby';
-/* The empty page the view waits on while that conversation is made. */
-const WAITING = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body></body></html>';
 /* The sidebar's home page, as the record of which page has the keyboard names it (page-keys.js). */
 const HOME = Object.freeze({ page: 'sidebar home' });
 
@@ -563,12 +563,13 @@ function viewPanel(vscode, view, show) {
  *   ask(m)          optional: a Promise of the answer to the home page's homePlugins, homeFiles, homeIde, homeSound,
  *                   homeCopy, homeFeedback, homeMcp, homeStatus or homeInit, or of null
  *                   (src/host/codex-cmds.js homeAsk())
- *   standby         optional: { key(), start(kept) } for the empty view while it is a new conversation's page: key()
+ *   standby         optional: { key(), start(kept), engine() } for the empty view while it is a new conversation's page: key()
  *                   names the choices a conversation New Conversation starts is made with, '' while the view shows its
  *                   home page instead; start(kept) resolves { id, key, at, startsAnew? } of the conversation to show,
  *                   `kept` the one it gave before or null, or null when the view shows its home page after all;
  *                   startsAnew true for one whose first message starts another conversation in its place; `kept`
- *                   has the picks noted for it since (noteStandbyPicks())
+ *                   has the picks noted for it since (noteStandbyPicks()); engine(), optional, the agent New Conversation
+ *                   starts, whose opening block the view shows while start() makes the conversation
  *   keys            optional: the extension's record of which of its pages has the keyboard (page-keys.js), told
  *                   when the home page takes the keyboard and lets it go
  *   log(line)       optional
@@ -684,7 +685,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let making = false;
   function stand() {
     const w = view.webview;
-    w.html = WAITING;
+    let engine = '';
+    try { engine = typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
+    w.html = openingSplash.page({ engine, place: 'sidebar' });
     const n = ++standSeq;
     making = true;
     Promise.resolve().then(() => standby.start(kept)).catch((e) => { log(`starting the sidebar's new conversation: ${(e && e.message) || e}`); return null; }).then((k) => {
@@ -697,6 +700,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (!made) { homePage(); return; }
       shown = k.id;
       attach(k.id, true, k.startsAnew === true);
+      /* The agent or the choices of new conversations changed while it was made: the view follows them now. */
+      if (typeof k.key === 'string' && k.key !== standbyKey()) restand();
     });
   }
   /* The conversation made for the empty view had its first message: it is the conversation shown from now on. */
@@ -1003,7 +1008,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     standbyOne: () => (holder && standing ? shown : ''),
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view
        follows it. */
-    newEngineChanged() { restand(); },
+    newEngineChanged() { restand(); tellHome(); },
     /* Closes the conversation the view holds. False when it holds none, or only the empty view's own. */
     close() {
       if (standing || (!holder && !shown)) return false;

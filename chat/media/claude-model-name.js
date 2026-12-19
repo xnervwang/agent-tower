@@ -9,6 +9,7 @@
  * resolvedModel), so the button reads "Opus 5.5" and not "Default", whether no model was picked or Default was picked
  * from the menu. A model whose name is its family alone ("Sonnet", "Opus (1M context)") is named the same way. Any
  * other model, and one whose resolved model is not a Claude model of a known family, keeps the name the page gives it.
+ * buttonName() gives the button's words in full, with those cases named as the panel's button names them.
  *
  *   pillName(model)        model is a row of the page's list ({ id: 'claude/<value>', name, resolvedModel }): the
  *                          button's name for it, or '' to leave the row's own name
@@ -19,6 +20,19 @@
  *                          the one the conversation was on then and the reply's count (view-model head().served),
  *                          `current` the one it is on now; '' where the reply leaves the name
  *                          pillName() gives, and once the conversation is on another model than `on`
+ *   buttonName(model, list, served, current)
+ *                          the button's words for row `model` of `list` (null for a model the list has no row of) while
+ *                          the conversation is on model `current`, `served` as servedName takes it: { name, address }.
+ *                          `name` is the name servedName() or pillName() gives, else the row's own name ("Default" for
+ *                          a Default that resolves to a model of no known family), else, for a model the list has no row
+ *                          of, its name by its id or "Other model"; '' while the list has no rows. A row whose model and
+ *                          name are a Bedrock profile's ARN is named by the profile's id, or by its family ("Opus") for
+ *                          a family's own row; `address` is then the name the button would give it otherwise, which its
+ *                          tooltip shows, else ''
+ *   cardName(model, list, served, current)
+ *                          the name the Agent map's card of the conversation gives row `model` of `list`, as the panel's
+ *                          card names it: as the button names the row with no reply counted, a profile's ARN as there;
+ *                          '' for no row
  *   menuName(model, list, served, current)
  *                          the name Claude Code's command menu writes beside its Switch model row, as the panel writes
  *                          it: the name of row `model` of `list`, the one the model menu checks (null where it checks
@@ -254,6 +268,57 @@
     return named !== undefined ? named : fromId(value, '');
   }
 
+  /* What the panel's button calls a model the program runs that the list has no row of, when its id names no Claude
+     model of a known family. */
+  const OTHER = 'Other model';
+  /* A Bedrock application inference profile's or provisioned model's ARN, up to the profile's own id. */
+  const PROFILE_ARN = /^arn:aws[a-z-]*:bedrock:[a-z0-9-]+:\d{12}:(?:application-inference-profile|provisioned-model)\/(?=[a-z0-9]{1,64}(?:\[1[mM]\])?$)/;
+  /* The name the panel gives row `row` of `rows` whose model is such an ARN and whose name is that ARN: its family's
+     ("Opus") for the row of a family's alias that no other row shares the ARN with, while no reply came from a model
+     of another family (`reply`), else the profile's id; undefined for any other row. */
+  function profileName(row, rows, reply) {
+    const model = row.resolvedModel || row.value, own = model.replace(PROFILE_ARN, '');
+    if (own === model || unmarked(row.displayName) !== unmarked(model)) return undefined;
+    const shared = rows.some((r) => r.value !== row.value && r.value !== 'default' && unmarked(r.resolvedModel || r.value) === unmarked(model));
+    return familyIn(row.value) === row.value && (familyIn(reply) || row.value) === row.value && !shared ? cap(row.value) : own;
+  }
+  /* The newest reply's model while the conversation is on the model it was on then, as servedName counts it; ''. */
+  function countedReply(served, current) {
+    const reply = served && typeof served.model === 'string' ? served.model.trim().replace(/^claude\//, '') : '';
+    const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
+    return reply && current && bare(served.on) === bare(current) ? reply : '';
+  }
+  /* Whether row `row` (rowOf) is of a known family yet named otherwise ("Research profile"), a name the panel keeps
+     whatever model replied. */
+  function ownName(row) {
+    const family = familyIn(row.resolvedModel) || familyIn(row.value);
+    return row.value !== 'default' && !!family && !namesFamily(row.displayName.replace(LONG_WORDS, ''), family);
+  }
+
+  function buttonName(model, list, served, current) {
+    const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
+    const now = String(current || '').replace(/^claude\//, '');
+    const row = model ? rowOf(model) : null;
+    const value = row ? row.value : now;
+    if (!value || !rows.length) return { name: '', address: '' };
+    const named = servedName(model, list, served, current) || pillName(model) || (row ? row.displayName : fromId(now, OTHER));
+    /* The row the name is that row's in the panel: the row itself when it has a name of its own, else the row of the
+       name it is looked up by (pickedName), which a reply from another model can make another row. */
+    const reply = countedReply(served, current);
+    const looked = row && ownName(row) ? row.displayName : pickedName(value, reply, rows);
+    const by = looked === undefined ? undefined : row && row.displayName === looked ? row : rows.find((r) => r.displayName === looked);
+    const profile = by ? profileName(by, rows, reply) : undefined;
+    return profile === undefined ? { name: named, address: '' } : { name: profile, address: named };
+  }
+
+  function cardName(model, list, served, current) {
+    if (!model) return '';
+    const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
+    const row = rowOf(model);
+    const profile = profileName(row, rows, countedReply(served, current));
+    return profile === undefined ? rowName(row, '', '') : profile;
+  }
+
   /* `served` of servedName() as one string, to tell when it changed: another reply (its count `n`) changes it. */
   const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}\n${served.n || 0}` : '');
 
@@ -274,5 +339,5 @@
     return set ? fromId(set[2] || '', '') || fromId(set[1], '') : '';
   }
 
-  return { pillName, servedName, menuName, servedKey, fromId, defaultFor, switchName, setName };
+  return { pillName, servedName, buttonName, cardName, menuName, servedKey, fromId, defaultFor, switchName, setName, OTHER };
 }));

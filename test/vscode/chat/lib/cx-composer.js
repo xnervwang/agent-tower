@@ -306,8 +306,8 @@ async function menu(t) {
   const { id, chat } = await openCodex(t);
   if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, id, chat); return; }
 
-  /* Read with the menu shut once the page has given the log its room under the bottom bar for the bar as it is now
-     (chat.js floatH: the bar's offsetHeight as the log's padding), which it does a moment after the bar changes. */
+  /* Read with the menu shut once the log's room under the bottom bar matches the bar's current height (chat.js floatH:
+     the bar's offsetHeight as the log's padding), which the page sets a moment after the bar changes. */
   await until(() => chat.evaluate(() => {
     const log = document.getElementById('log'), bar = document.getElementById('bottom');
     return log && bar && log.style.paddingBottom === `${bar.offsetHeight}px` ? true : null;
@@ -345,16 +345,16 @@ async function menu(t) {
     'the words beside a row\'s name start after it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
   check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
     'the names of the rows led by an icon start at one left edge', column);
-  /* Codex's own section as Codex's own command list draws it: every row led by an icon, Compact and Init too, so that
-     every name starts at one left edge; and the list as wide as the message box. */
+  /* The menu's Codex section, as Codex's own command list draws it: every row led by an icon, Compact and Init too, and
+     the list as wide as the message box. */
   const own = named.filter((r) => r.section === 'Codex');
   const ownLeft = own.map((r) => r.name.left);
   check(own.length > 2 && own.every((r) => r.led) && own.filter((r) => /^(Compact|Init)$/.test(r.text)).every((r) => r.icon)
     && own.some((r) => /^Compact$/.test(r.text)) && ownLeft.every((x) => SP.near(x, ownLeft[0], px, 1)),
-  'in the "/" menu\'s Codex section every row is led by an icon, Compact and Init by icons of their own, and every name starts at one left edge',
+  'in the "/" menu\'s Codex section every row starts with an icon, Compact and Init with icons of their own, so that every name starts at the same left edge',
     own.map((r) => ({ text: r.text, led: r.led, icon: r.icon, left: r.name.left })));
   check(!!words.menu && SP.near(words.menu.left, words.box.left, px, 1) && SP.near(words.menu.right, words.box.right, px, 1),
-    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, its left and right edges on the box's`, { menu: words.menu, box: words.box });
+    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, with its left and right edges at the box's edges`, { menu: words.menu, box: words.box });
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
     expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
@@ -391,7 +391,7 @@ async function menu(t) {
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
   check(!!d && d.inDock && !d.overPage && d.modal === null && d.role === 'region' && d.title === 'Status' && d.close === 'Close' && d.box && d.inputFocus,
-    'Enter takes the lit row: Codex\'s Status card over the message box, in the dock and not over the page, titled Status with Close, the message box keeping the focus', d);
+    'Enter takes the lit row: Codex\'s Status card, titled Status and with a Close button, sits in the dock over the message box, not over the page, and the message box keeps the focus', d);
   check(!!d && d.input === '' && d.users === users, 'the words typed go and nothing is sent', d);
   check(!!d && !d.rows.some((r) => r[0] === 'Session/Chat:') && d.rows.some((r) => r[0] === 'Rate limit:' && r[1] === 'Unavailable'),
     'before the first message the card names no conversation, as Codex\'s /status, and says the rate limit is unavailable', d);
@@ -402,11 +402,11 @@ async function menu(t) {
   check(!!esc && esc.focus === 'input', 'Esc closes it and the message box has the focus', esc);
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
-  if (check(!!(await until(() => chat.evaluate(readStatus), 10000)), '"/status" and Enter open it again before its Close')) {
+  if (check(!!(await until(() => chat.evaluate(readStatus), 10000)), '"/status" and Enter open the card again before its Close button is used')) {
     await chat.click('#codexStatus .cx-status-close');
     const gone = await until(() => chat.evaluate(statusGone), 5000);
-    check(!!gone, 'a click on its Close closes it');
-    check(!!gone && gone.focus === 'input', 'after a click on its Close the message box has the focus', gone);
+    check(!!gone, 'its Close button closes it');
+    check(!!gone && gone.focus === 'input', 'after its Close button is clicked, the message box has the focus', gone);
   }
   await reasoningIcons(t, chat);
   await modelRing(t, chat);
@@ -437,7 +437,7 @@ async function modelRing(t, chat) {
     const width = parseFloat(c.outlineWidth) || 0, offset = parseFloat(c.outlineOffset) || 0;
     const b = m.getBoundingClientRect(), p = pill ? pill.getBoundingClientRect() : b;
     const clip = pill ? getComputedStyle(pill).overflow !== 'visible' : false;
-    /* The ring's outer edge, as far outside the button as the offset and the width take it. */
+    /* The ring's outer edge: its offset plus its width outside the button. */
     const out = offset + width;
     return { style: c.outlineStyle, width, offset, two, color: c.outlineColor, clip,
       inside: b.left - out >= p.left - 0.5 && b.right + out <= p.right + 0.5 && b.top - out >= p.top - 0.5 && b.bottom + out <= p.bottom + 0.5 };
@@ -926,7 +926,6 @@ async function turn(t) {
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });
 
 
-  /* The Status card of a conversation that has begun names it. */
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
