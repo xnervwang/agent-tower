@@ -216,7 +216,8 @@ test('the setting ctrlJInsertsNewline is on by default and reaches every page, a
   assert.match(read('chat', 'src', 'ui', 'chat-panel.js'), /type: 'composer', ctrlEnter: c\.ctrlEnter === true, ctrlJ: c\.ctrlJ !== false,/);
   const files = require('../../src/ui/page-files.js');
   const list = files.SCRIPTS.map((f) => f[1]);
-  assert.ok(list.indexOf('enter-keys.js') > list.indexOf('composer.js') && list.indexOf('enter-keys.js') < list.indexOf('chat.js'), list.join(' '));
+  /* It uses nothing of the other page scripts; chat.js reads window.EnterKeys, so it comes before chat.js. */
+  assert.ok(list.indexOf('enter-keys.js') > 0 && list.indexOf('enter-keys.js') < list.indexOf('chat.js'), list.join(' '));
 });
 
 /* The home page's message box: its keys, run from the page drawn with `keys`, on a box holding `value`; Codex's
