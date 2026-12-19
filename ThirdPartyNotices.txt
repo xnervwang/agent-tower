@@ -2,9 +2,8 @@ Agent Tower includes the following third-party material.
 
 OpenCode mark
 
-chat/images/logos/opencode-light.svg and chat/images/logos/opencode-dark.svg, which chat/images/tabs/opencode-light.svg
-and chat/images/tabs/opencode-dark.svg hold, are opencode-logo-transparent-light.svg and
-opencode-logo-transparent-dark.svg from services/site/public/brand/files/ in OpenCode
+chat/images/logos/opencode-light.svg and chat/images/logos/opencode-dark.svg are opencode-logo-transparent-light.svg
+and opencode-logo-transparent-dark.svg from services/site/public/brand/files/ in OpenCode
 (https://github.com/anomalyco/opencode) at commit 35325b3, under this license:
 
 MIT License
@@ -207,11 +206,10 @@ for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright
 
 Claude logo
 
-chat/images/logos/claude.svg, which chat/images/tabs/claude-light.svg and chat/images/tabs/claude-dark.svg also hold,
-is resources/claude-logo.svg from the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied
-unchanged. Agent Tower shows it where Claude Code's panel shows it: on a Claude Code conversation's tab, beside its
-conversations, and on the tab of the terminal Open Claude Code in Terminal opens. Copyright Anthropic PBC; Claude and
-the Claude logo are trademarks of Anthropic, PBC.
+chat/images/logos/claude.svg is resources/claude-logo.svg from the Claude Code extension for VS Code (anthropic.claude-code)
+version 2.1.347, copied unchanged. Agent Tower shows it beside Claude Code's conversations and on the tab of the
+terminal Open Claude Code in Terminal opens, as Claude Code's panel does. Copyright Anthropic PBC; Claude and the Claude
+logo are trademarks of Anthropic, PBC.
 
 Claude Code plan icon
 

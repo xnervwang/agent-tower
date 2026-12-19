@@ -10,7 +10,7 @@
  * edits' Code there, each 16px square in its own box and lines of 1.25px; the @ list's File and Folder in the middle of
  * a 20px column; Open in editor's ArrowOutSquare on a write's row; the turn error's Copy, 16px; the arrow of a held
  * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for the
- * check, the page's own rules drawing them); and the tab: Claude Code's logo with no mark while the conversation is
+ * check, the page's own rules drawing them); and the tab: its icon with no dot while the conversation is
  * stopped, read or not, and once it is marked unread an envelope after its title, in the form the theme gives it, with
  * none of the panel's badges on the icon. Sizes within half a pixel; the drawings are compared with the panel's
  * icon table word for word. In Dark 2026, a file written outside VS Code after the @ list has been read comes into
@@ -234,7 +234,7 @@ async function look(t) {
       await c.f.fill('#input', '');
       await page.keyboard.press('Escape').catch(() => {});
 
-      /* The tab: Claude Code's logo with no mark while the conversation is stopped and read, and still once it is marked
+      /* The tab: its icon with no dot while the conversation is stopped and read, and still once it is marked
          unread, which puts an envelope after its title instead. */
       if (tag === 'dark') {
         /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
@@ -247,18 +247,18 @@ async function look(t) {
         const plain = iconName('stopped', tag);
         const read = await readFocused(page, proc, isFocused, async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 25000);
         const before = read.value;
-        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no mark (${plain})`,
+        check(!!before, `${name}: once read, the stopped conversation's tab has its icon with no dot (${plain})`,
           { icon: await tabIcon(), focused: (await isFocused().catch(() => null)) === true, fronted: read.fronted.length > 12 ? [...read.fronted.slice(0, 6), `… ${read.fronted.length - 12} more …`, ...read.fronted.slice(-6)] : read.fronted });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }
       const plain = iconName('stopped', tag);
       const envelope = ` ${tag === 'dark' ? COLOUR : TEXT}`;
       const after = await until(async () => { const v = await tabIcon(); const l = await tabLabel(); return fileOf(v) === plain && l.endsWith(envelope) ? { icon: v, label: l } : null; }, 15000, 200);
-      check(!!after, `${name}: marked unread, the tab keeps Claude Code's logo with no mark (${plain}) and its title ends in an envelope (${JSON.stringify(envelope)})`,
+      check(!!after, `${name}: marked unread, the tab keeps its icon with no dot (${plain}) and its title ends in an envelope (${JSON.stringify(envelope)})`,
         { icon: await tabIcon(), label: await tabLabel() });
       if (tag === 'dark') {
         await shot('claude-official-glyphs-02-dark-tab-unread', { features: ['claude-official-glyphs'], part: TAB_ROW,
-          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is Claude Code's orange starburst logo with no dot of any colour and no ring, and its title is followed by a colour envelope with an arrow into it.` });
+          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is three orange blocks with a thin light grey edge, a wide one on top whose lower corners are cut off and two side by side under it, with no dot of any colour and no ring, and its title is followed by a colour envelope with an arrow into it.` });
       }
     }
   } finally {

@@ -15,6 +15,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -34,9 +35,23 @@ const CLAUDE = read(IMAGES, 'logos', 'claude.svg');
 const CLAUDE_PATH = /<path d="([^"]+)"/.exec(CLAUDE)[1];
 const PACKED = {
   claude: { light: path.join(IMAGES, 'logos', 'claude.svg'), dark: path.join(IMAGES, 'logos', 'claude.svg') },
-  codex: { light: path.join(IMAGES, 'logos', 'codex.svg'), dark: path.join(IMAGES, 'tabs', 'codex-dark.svg') },
+  codex: { light: path.join(IMAGES, 'logos', 'codex.svg'), dark: path.join(IMAGES, 'logos', 'codex-dark.svg') },
   opencode: { light: path.join(IMAGES, 'logos', 'opencode-light.svg'), dark: path.join(IMAGES, 'logos', 'opencode-dark.svg') },
 };
+
+test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg and a white copy of it, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
+  const LOGOS = path.join(IMAGES, 'logos');
+  const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(LOGOS, f))).digest('hex');
+  assert.deepEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex-dark.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
+    "one logo for Claude Code, Codex's in black and in white, one for each theme for OpenCode, and none of the Claude Code panel's badged copies");
+  assert.equal(sha('claude.svg'), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
+  assert.equal(sha('codex.svg'), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
+  assert.equal(read(LOGOS, 'codex-dark.svg'), CODEX_WHITE);
+  assert.equal(sha('opencode-light.svg'), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
+  assert.equal(sha('opencode-dark.svg'), '502ff18efbef0432d8a702481669767c0738d744d18c45d6c3bd3b776d2d6a8e');
+  for (const f of ['claude.svg', 'codex.svg', 'codex-dark.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 24 24"/);
+  for (const f of ['opencode-light.svg', 'opencode-dark.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 240 300"/);
+});
 
 /* Runs `fn` with every fs write recorded; gives [what fn gave, the paths written]. */
 function writes(fn) {
@@ -52,7 +67,7 @@ test("logoFiles gives each agent's official logo packed with Agent Tower, by the
   assert.deepEqual(got, [PACKED.claude, PACKED.codex, PACKED.opencode]);
   assert.deepEqual(written, [], 'no copy in the extension\'s storage');
   assert.deepEqual(logoFiles(ROOT), PACKED.opencode, 'OpenCode\'s when no agent is named');
-  assert.equal(read(PACKED.codex.dark), CODEX_WHITE, "Codex's in a dark theme is its packed logo in white, the file its restored tabs show");
+  assert.equal(read(PACKED.codex.dark), CODEX_WHITE, "Codex's in a dark theme is its packed logo in white");
   assert.equal(logoFiles(ROOT, 'nobody'), null);
   assert.equal(logoFiles(path.join(os.tmpdir(), 'no-such-extension-folder'), 'claude'), null);
 });
