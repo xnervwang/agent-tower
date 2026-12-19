@@ -16,6 +16,60 @@ Wherever you run the agents, work plans and supervisors need Python 3.7 or later
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
+## What it adds to VS Code
+
+### Activity bar
+
+- [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
+- [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
+
+### Secondary side bar
+
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the three agents and works like a chat tab.
+
+### Bottom panel
+
+- [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
+- [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
+- [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
+
+### Status bar
+
+- [Conversation count](docs/notifications.md#the-status-bar-count): counts the conversations that need you across all projects on this machine; click to focus **Conversations**.
+- [Token mode](docs/token-costs.md#choose-a-token-mode): shows the current token mode; click to choose another.
+- [Agent Tower](docs/chat.md#commands): brings the last-used chat tab or the chat sidebar to the front.
+
+### View title bars and rows
+
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, **Agent Tower: Write About This Row in Its Conversation**
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
+
+### Editor area
+
+- [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
+- [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
+- [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
+- [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**
+- [Show Latest Changes](docs/claude.md#changed-files)
+- [Resolve Merge Conflicts](docs/chat.md#commands)
+
+### Right-click menus and the editor
+
+- [Add to Conversation](docs/chat.md#commands)
+- [Add to Codex Chat](docs/codex.md#commands) and **Add File to Codex Chat**
+- [Fix with Agent Tower](docs/chat.md#commands)
+- [Implement with Codex](docs/codex.md#start-a-codex-conversation)
+- [Agent Tower: Add Cell to Chat](docs/chat.md#commands)
+- [Chat page menu](docs/chat.md#selections-links-images-and-the-page-menu): **Quote Reply Text**, **Copy Link**, **Open in Integrated Browser**, **Reveal in Explorer View**, **Add to Group...**
+
+### Elsewhere
+
+- [Get started with Agent Tower](docs/getting-started.md#start-your-first-conversation) walkthrough on VS Code's **Welcome** page
+- [Agent Tower output channel](docs/getting-started.md#check-that-it-works) in the **Output** panel
+- [Agent Tower Chat output channel](docs/chat.md#commands) in the **Output** panel
+
 ## Handbook
 
 - [Getting started](docs/getting-started.md): from installing to your first conversation

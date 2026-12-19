@@ -214,8 +214,7 @@
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged',
       description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.', section: 'Model', place: 6 },
-    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
-    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0 },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], rawLabel: 'Manage plugins', description: 'Install, enable, or disable plugins', section: 'Customize', place: 1,
       slashRow: { filterOnly: true, description: 'Install, enable, or disable plugins' } },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
@@ -251,12 +250,17 @@
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
-     /status does. */
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
+     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
+     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     rules Allow in this project saved, which it removes (src/host/opencode-store.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
   const AGENT_WORDS = Object.freeze({
     [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      export: Object.freeze({ description: 'Copy the session as Markdown or save it to a file', note: 'Copy or save as Markdown' }),
+      mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
+      permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
       terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),

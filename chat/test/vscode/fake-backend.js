@@ -30,8 +30,8 @@
  * host lets go of it, as a Claude Code program does until it exits (runningElsewhere() in a window says so).
  * A message a supervisor sent for the user, or one another conversation sent through Agent Tower, names its sender on
  * its first line. It is answered by the prompt or the "Demo: <name>" on its last line, or else with a short reply of
- * its own, never with the script's next turn. A supervisor's notice or hand-off gets a
- * short reply too.
+ * its own, never with the script's next turn. A supervisor's notice or hand-off, and a notice Agent Tower sends the
+ * conversation itself, gets a short reply too.
  * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
  * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
@@ -39,7 +39,8 @@
  * Code's engine does (the totals, the modes commit can take, a link listed as skipped): the files go back when the
  * rewind is committed, in the mode commit names, and the conversation then gets the engine's codeRewind line. A file
  * written with `backupFailed` is neither listed nor put back, and counted as the engine's skippedForFailedBackup. It can
- * also fork from before a message, with the files or without.
+ * also fork from before a message, with the files or without. With DEMO, a session's sessionChanges() gives the files its
+ * turns wrote, as the real backend does (changesOf).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -433,8 +434,10 @@ const supervising = (t, kind, input, good) => {
       { type: 'toolResult', id: call, content: said, isError: !good.test(said) }, ...streamText(good.test(said) ? 'Done.' : 'It was not done.', 12)]),
   ];
 };
-/* How a supervisor's notice or hand-off begins (src/notices.js). */
-const NOTICE = /^\s*(?:Supervisor notice from |Steward notice from |Handoff from )/;
+/* How a supervisor's notice or hand-off begins (src/notices.js), or a notice Agent Tower sends the conversation itself
+   (src/opencode/tower-turns.js). */
+const NOTICE = /^\s*(?:Supervisor notice from |Steward notice from |Handoff from |Agent Tower notice, not a message from the user:)/;
+const { isTowerNotice } = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'tower-turns.js'));
 
 /*
  * The prompts a window test sends, with the turn a model would answer each with. `t` gives a session's id
@@ -684,6 +687,35 @@ function failedBackups(s, messageId) {
   return new Set((s.writes || []).filter((w) => later.has(w.msg) && w.backupFailed).map((w) => w.file)).size;
 }
 
+/* A whole-file unified patch of `rel` from `before` to `after` (null for a file that is not there), as OpenCode 2's
+   session.diff gives one without context: every line of the old text removed, every line of the new one added. */
+function wholePatch(rel, before, after) {
+  const lines = (t) => (t ? t.replace(/\n$/, '').split('\n') : []);
+  const a = lines(before);
+  const b = lines(after);
+  const bare = (t) => (t && !t.endsWith('\n') ? ['\\ No newline at end of file'] : []);
+  return [`diff --git a/${rel} b/${rel}`, `--- ${before === null ? '/dev/null' : `a/${rel}`}`, `+++ ${after === null ? '/dev/null' : `b/${rel}`}`,
+    `@@ -${a.length ? 1 : 0},${a.length} +${b.length ? 1 : 0},${b.length} @@`, ...a.map((l) => `-${l}`), ...bare(before), ...b.map((l) => `+${l}`), ...bare(after), ''].join('\n');
+}
+/* What session `s` changed, as the real backend's sessionChanges() gives it (src/opencode/index.js): each file it wrote,
+   from its text before the first write to its text now. With AGENT_TOWER_CHAT_FAKE_SNAPSHOTS=off, as OpenCode with its
+   snapshot setting false: no files, and no snapshots. */
+function changesOf(s) {
+  if (process.env.AGENT_TOWER_CHAT_FAKE_SNAPSHOTS === 'off') return { files: [], root: s.cwd, repository: true, snapshots: false };
+  const first = new Map();
+  for (const w of s.writes || []) if (!first.has(w.file)) first.set(w.file, w.before);
+  const files = [];
+  for (const [file, before] of first) {
+    const after = readText(file);
+    if (after === before) continue;
+    const rel = path.relative(s.cwd, file).split(path.sep).join('/');
+    const patch = wholePatch(rel, before, after);
+    const count = (t) => (t ? t.replace(/\n$/, '').split('\n').length : 0);
+    files.push({ file: rel, status: before === null ? 'added' : after === null ? 'deleted' : 'modified', additions: count(after), deletions: count(before), patch });
+  }
+  return { files, root: s.cwd, repository: true, snapshots: true };
+}
+
 /* The events of `s` before the turn of its user message `messageId`. */
 function eventsBefore(s, messageId) {
   const at = s.events.findIndex((e) => e.type === 'userMessage' && e.messageId === messageId);
@@ -900,6 +932,9 @@ function createOpenCode(opts = {}) {
       }
       return body !== null ? streamText('Noted; on it.', 12) : null;
     };
+    /* A notice of Agent Tower's is synthetic, as the real backend's mapper marks it (src/opencode/mapper.js). */
+    const emitAll = c.emit;
+    c.emit = (ev) => emitAll.call(c, ev && ev.type === 'userMessage' && ev.synthetic !== true && isTowerNotice(ev.text) ? { ...ev, synthetic: true } : ev);
     Object.assign(c, {
       id: saved.id, cwd: saved.cwd, title: saved.title, status: 'idle', waitingTool: '', lastUserAt: saved.lastUserAt, lastReplyAt: saved.lastReplyAt,
       respondPermission: (rid, d) => c.respond(rid, d),
@@ -954,6 +989,14 @@ function createOpenCode(opts = {}) {
         options: () => Object.entries(OPTION_VALUES).map(([id, o]) => ({ id, name: o.name, value: picked[id], values: o.values })),
         /* OpenCode answers a change with the options as they are now. */
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
+        /* The conversation's changes, as OpenCode 2 gives them (changesOf). */
+        showsChanges: () => true,
+        sessionChanges: async () => {
+          /* How often the changes were read, for a window test that checks nothing reads them between clicks. */
+          const n = globalThis.__agentTowerChatFakeChanges || (globalThis.__agentTowerChatFakeChanges = { count: 0 });
+          n.count++;
+          return changesOf(read().sessions[saved.id] || saved);
+        },
       });
     }
     /* A stop ends a call's wait in the foreground, as it ends any other wait of the turn. */
@@ -1131,6 +1174,33 @@ function createOpenCode(opts = {}) {
     info: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, pid: process.pid, agent: { name: 'fake' } }),
     dataPaths: async () => ({ db: file }),
     mcpList: async () => 'No MCP servers configured (the fake backend has none)',
+    /* OpenCode 2's saved data (src/opencode/index.js savedData) from fake-saved.json in the chat pages' folder, which a
+       window test writes: { project, rules, servers, skills }. A rule removed and a server added are written back, a
+       server to `servers` with the file `opencode mcp add` would write; instructions are read from the folders as the
+       real backend reads them. */
+    savedData: async (op, args = {}) => {
+      const fileOf = path.join(chatHome(), 'fake-saved.json');
+      let d = {};
+      try { d = JSON.parse(fs.readFileSync(fileOf, 'utf8')); } catch (_) { d = {}; }
+      const save = () => fs.writeFileSync(fileOf, JSON.stringify(d, null, 2));
+      const saved = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'saved-data.js'));
+      const cwd = String((args && args.cwd) || '');
+      const configDir = path.join(chatHome(), 'fake-opencode-config');
+      if (op === 'instructions') return saved.instructionFiles({ cwd, configDir });
+      if (op === 'permissions') return { project: d.project || (cwd ? { id: 'fake-project', directory: cwd } : null), rules: d.rules || [] };
+      if (op === 'removePermission') { d.rules = (d.rules || []).filter((r) => r.id !== args.id); save(); return true; }
+      if (op === 'mcpServers') return { servers: d.servers || [], project: cwd ? saved.configFileIn(cwd) : '', global: saved.configFileIn(configDir) };
+      if (op === 'addMcpServer') {
+        saved.mcpAddArgs(args);
+        const file = args.global ? saved.configFileIn(configDir) : saved.configFileIn(cwd);
+        const server = args.url ? { type: 'remote', url: args.url, disabled: false } : { type: 'local', command: args.command, disabled: false };
+        d.servers = (d.servers || []).filter((x) => x.name !== args.name).concat([{ name: args.name, ...server, file }]);
+        save();
+        return { file };
+      }
+      if (op === 'skills') return { started: true, skills: d.skills || [] };
+      throw new Error(`the fake backend has no ${op}`);
+    },
     /* The credentials a window test wrote to fake-credentials.json in the chat pages' folder, in the shape of the real
        backend's credentials(); none until it writes one. */
     credentials: async () => {

@@ -252,9 +252,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const leftCache = path.join(home, 'plugins', 'cache', 'codex-plus', 'agent-work-plan', '1.0.0');
     fs.mkdirSync(leftCache, { recursive: true });
     const fresh = await engine.pluginStatus({ source: tree, python: S });
-    eq([fresh.installed.why, fresh.load, fresh.others, Object.keys(fresh).sort()],
-      ['not installed', 'no entry', [], ['home', 'installed', 'load', 'others', 'pluginsOff', 'unloadedByTokenMode']],
-      'before the install the status says what Codex holds, and that it loads no other copy');
+    eq([fresh.installed.why, fresh.load, fresh.others, fresh.stagedBy, Object.keys(fresh).sort()],
+      ['not installed', 'no entry', [], null, ['home', 'installed', 'load', 'others', 'pluginsOff', 'stagedBy', 'unloadedByTokenMode']],
+      'before the install the status says what Codex holds, that it loads no other copy, and that no build staged it');
     const done = await engine.installPlugin({ source: tree, python: S });
     const st = await engine.pluginStatus({ source: tree, python: S });
     eq([done.version, done.loaded, done.stage === names.stageDir(aph), config().includes('[marketplaces.agent-tower]'),
@@ -276,6 +276,25 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const here = sourceNow();
     eq([there === elsewhere, here === names.stageDir(aph)], [true, true],
       'a marketplace of this name registered from another folder is registered again from the Agent Tower folder');
+
+    /* The build that staged the marketplace is noted beside it, and an older build's install leaves a newer build's copy. */
+    const stage = names.stageDir(aph);
+    const ownStamp = (await engine.pluginStatus({ source: tree })).stagedBy;
+    const later = { version: '999.0.0', installed: 0 };
+    const laterTree = makeTree(path.join(tmp('codex-plugin-later'), 'codex-plugin'), { line: '# a later build\n' });
+    await engine.installPlugin({ source: laterTree, python: S, build: later });
+    await engine.setPluginLoaded({ enabled: false });
+    const left = await engine.installPlugin({ source: tree, python: S, load: 'keep' });
+    const loadedAgain = await engine.installPlugin({ source: tree, python: S, load: true });
+    eq([ownStamp && ownStamp.version, plugin.stagedBy(stage), left.newer, left.loaded, loadedAgain.newer, loadedAgain.loaded,
+      plugin.installedDigest(home, '1.0.0') === plugin.sourceDigest(laterTree), fs.existsSync(path.join(names.cacheDir(home), '1.0.0', plugin.STAGED_BY))],
+    [JSON.parse(read(path.join(root, 'package.json'))).version, later, later, false, later, true, true, false],
+    'the stage notes the build that staged it, outside the plugin Codex copies; an older build\'s start-up install leaves the newer one\'s copy as it is, and its Install command only has Codex load it');
+    /* As a build that notes nothing leaves the stage. */
+    fs.rmSync(path.join(stage, plugin.STAGED_BY));
+    await engine.installPlugin({ source: tree, python: S });
+    eq([plugin.installedDigest(home, '1.0.0') === plugin.sourceDigest(tree), (plugin.stagedBy(stage) || {}).version],
+      [true, JSON.parse(read(path.join(root, 'package.json'))).version], 'a copy no build noted is replaced, and the stage notes this build');
 
     /* The trust in the hooks. */
     const first = await engine.pluginHooks();

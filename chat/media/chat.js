@@ -3429,12 +3429,48 @@
     return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
       .map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);
   }
+  /* On a Claude Code or OpenCode page, the messages typed in its kind's other conversations, which Up goes on to after
+     the conversation's own, as the claude and opencode programs' terminal UIs do (media/prompt-recall.js); asked for the
+     first time Up goes past the oldest message there is. */
+  const PR = (AGENT === 'Claude Code' || AGENT === 'OpenCode') && window.PromptRecall ? window.PromptRecall.create({ post: (m) => api.postMessage(m) }) : null;
+  /* Whether this page has slash command `name`: one of the agent's or the page's own (slashCommands). */
+  const slashKnown = (name) => {
+    const n = String(name || '').toLowerCase();
+    const named = (c) => !!c && typeof c.name === 'string' && (c.name.toLowerCase() === n || (Array.isArray(c.aliases) && c.aliases.some((a) => String(a).toLowerCase() === n)));
+    return commands.some(named) || hostCommands.some(named) || pageCommands().some(named);
+  };
   /* What Up and Down go through: a Codex conversation with no message of its own yet has the messages sent in any
-     Codex conversation before its own, as Codex's new chat page does (CH.prompts). */
+     Codex conversation before its own, as Codex's new chat page does (CH.prompts); a Claude Code or OpenCode
+     conversation has its kind's other conversations' messages before its own (PR). */
   function sentTexts() {
+    if (PR) return window.PromptRecall.history(ownTexts(), PR.list() || [], slashKnown);
     const none = !userEntries.some((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
     const before = none && AGENT === 'Codex' && CH && typeof CH.prompts === 'function' ? CH.prompts() : [];
     return before.length ? [...before, ...ownTexts()].slice(-200) : ownTexts();
+  }
+  /* Up (dir -1) or Down (1) in the message box through the messages sent before (C.historyStep); whether it brought one
+     back or the words typed before. */
+  function recallStep(dir) {
+    const history = sentTexts();
+    const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir, draft: recall.draft });
+    if (!step) return false;
+    if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
+    recall.at = step.at;
+    input.value = step.text;
+    /* A Claude Code page puts the caret at the end of a message brought back, and its box at the bottom, as the
+       Claude Code panel's new look does, so that one Down empties the box again. */
+    const end = dir < 0 && AGENT !== 'Claude Code' ? 0 : step.text.length;
+    input.setSelectionRange(end, end);
+    input.dispatchEvent(new Event('input'));
+    if (AGENT === 'Claude Code') input.scrollTop = input.scrollHeight;
+    return true;
+  }
+  /* Whether Up would bring back an older message than any there is: the box is empty, or shows the oldest one brought
+     back with the caret on its first line. */
+  function recallGoesOn() {
+    const t = input.value;
+    if (t.slice(0, input.selectionStart).includes('\n')) return false;
+    return !t || (recall.at === 0 && sentTexts()[0] === t);
   }
   let attSeq = 0;
   /* The Pasted text cards Undo can take off (C.pasteMarks), each card's id mapped to the box's text right after its
@@ -3526,6 +3562,8 @@
   /* Codex's sign-in page, shown over a new Codex conversation's page in a tab while Codex wants a sign-in, as Codex's
      own page in a tab shows it (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
   const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
+  /* An OpenCode page's Review changes in its header (opencode-changes.js). */
+  const OCC = AGENT === 'OpenCode' && window.OpenCodeChanges ? window.OpenCodeChanges.create({ api, el, tools: $('tools'), spacer: $('tools').querySelector('.spacer') }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -3568,6 +3606,10 @@
   }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
   const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
+  /* An OpenCode page's Export session, opened as a Claude Code page's, its text the conversation as OpenCode's own
+     export writes it, made from the page's rows when it opens (session-export.js). */
+  const SX = AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
+    words: () => DECISION_WORDS }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -14920,7 +14962,9 @@
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or box
-     of the page is open, or the page does not have the focus. `sent` marks one this page has answered. On a Codex page
+     of the page is open, or the page does not have the focus, nor once the focus has been put on another control in
+     those 100 ms: a dialog opened then holds it, and gives it back to the button that opened it as it closes. `sent`
+     marks one this page has answered. On a Codex page
      an approval answered here (`here`, from answer() and answerApproval()) gives the focus back at once, as Codex's own
      page does, with the box's words and caret as they were, before the host says the request is over. */
   let asksWaiting = 0;
@@ -14939,8 +14983,11 @@
     clearTimeout(refocusTimer);
     refocusTimer = 0;
     if (CH && here === true) { refocusBox(); return; }
+    const from = document.activeElement;
     refocusTimer = setTimeout(() => {
       refocusTimer = 0;
+      const at = document.activeElement;
+      if (at && at !== from && at !== document.body && at !== document.documentElement) return;
       refocusBox();
     }, 100);
   }
@@ -15791,6 +15838,66 @@
     return box;
   }
 
+  /* An OpenCode page's Recent models, as a Codex page has them (media/recent-models.js): up to three combinations of
+     model and effort picked on OpenCode pages, the latest first, over the list of models and out of its scroll, so that
+     a long list never hides them. The host keeps them as the user picks (src/host/recent-models.js createRecentPicks)
+     and tells them when the page asks, once it has loaded and each time the menu opens, and once a pick is kept
+     ('recentModels' { entries }). The rows are worked out as the menu is drawn, from the models listed and the efforts
+     of the model in use, so that a model no longer listed, and an effort the model in use does not take, are left out;
+     the entries stay. A filter typed in the box hides them. */
+  const RM = AGENT === 'OpenCode' && window.RecentModels ? window.RecentModels : null;
+  let recentKept = [];
+  const modelRecent = el('div', 'model-recent');
+  modelRecent.hidden = true;
+  if (RM) {
+    modelMenu.insertBefore(modelRecent, modelList);
+    api.postMessage({ type: 'recentModels' });
+  }
+  function renderRecent(query) {
+    if (!RM) return;
+    const current = menuCurrent();
+    const e = effortNow();
+    const efforts = e ? e.values.map((v) => v.value) : lastOptions.length ? [] : null;
+    const rows = query ? [] : RM.recentRows({ kind: 'opencode', recent: recentKept, models: models.list, current: { model: current, effort: e ? e.value : '' }, efforts });
+    /* An effort by OpenCode's name for it where the model in use lists it, else as OpenCode names one: its value with a
+       capital. */
+    const named = (r) => {
+      const at = r.model === current && e ? e.values.find((v) => v.value === r.effort) : null;
+      return at ? at.name || at.value : r.effort.charAt(0).toUpperCase() + r.effort.slice(1);
+    };
+    modelRecent.hidden = !rows.length;
+    modelRecent.replaceChildren(...(rows.length ? [el('div', 'model-group-label', 'Recent models'), ...rows.map((r) => modelRow('model-recent-row', r.name,
+      [r.effort ? named(r) : '', r.provider].filter(Boolean).join(' · '), { recentModel: r.model, recentEffort: r.effort }, false))] : []));
+  }
+  /* The entries the host told, drawn at once while the menu is open, the row lit before staying lit. */
+  function takeRecent(entries) {
+    const next = (Array.isArray(entries) ? entries : []).filter((x) => x && typeof x.model === 'string' && x.model).slice(0, RM.MAX_RECENT)
+      .map((x) => ({ model: x.model, effort: typeof x.effort === 'string' ? x.effort : '' }));
+    if (JSON.stringify(next) === JSON.stringify(recentKept)) return;
+    recentKept = next;
+    if (modelMenu.hidden) return;
+    const keyOf = (r) => (r ? JSON.stringify([r.dataset.modelId || '', r.dataset.recentModel || '', r.dataset.recentEffort || '', r.dataset.action || '',
+      r.dataset.family || '', r.dataset.option || '', r.classList.contains('model-effort-label')]) : '');
+    const lit = keyOf(modelRows()[modelIndex]);
+    renderModelMenu();
+    const i = modelRows().findIndex((r) => keyOf(r) === lit);
+    if (i >= 0) { modelIndex = i; markModel(); }
+  }
+  /* A row of Recent models picked: the effort alone for the model in use, as the slider picks it, else the model with
+     the effort to run it at once it is set (chat-panel.js setModel `effort`). An effort of '' is OpenCode's default. */
+  function pickRecent(model, effort) {
+    if (!model) return;
+    const value = effort || 'default';
+    if (model === menuCurrent()) {
+      const e = effortNow();
+      if (e && e.value !== value && e.values.some((v) => v.value === value)) pickEffort(value);
+      return;
+    }
+    models.selection = model;
+    modelPicked = model;
+    api.postMessage({ type: 'setModel', id: model, effort: value });
+  }
+
   function renderModelMenu() {
     /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
     const current = menuCurrent();
@@ -15803,6 +15910,7 @@
     if (AGENT === 'OpenCode') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     modelActions.replaceChildren(...actions);
     modelActions.hidden = !actions.length;
+    renderRecent(query);
     /* A Codex page's list is Codex's (codex-chrome.js listRows): Default, the recommended set, over its models by Codex's
        names, the experimental ones under Experiments, and Codex's words and Retry where it could not list them; no row
        for a model Codex does not list, as Codex's list has none. */
@@ -15913,7 +16021,7 @@
 
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-more, .model-variant';
+  const ROWS = MF ? '.model-action, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-recent-row, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
@@ -15960,6 +16068,7 @@
     modelFilter.value = '';
     const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
+    if (RM) api.postMessage({ type: 'recentModels' });
     if (MM) foldAgain();
     modelMenu.hidden = false;
     placeModels();
@@ -16005,6 +16114,7 @@
       return;
     }
     if (row.classList.contains('model-switch')) { flipSwitch(row); return; }
+    if (row.classList.contains('model-recent-row')) { closeModels(true); pickRecent(row.dataset.recentModel || '', row.dataset.recentEffort || ''); return; }
     if (row.dataset.family) { toggleFamily(row.dataset.family); return; }
     closeModels(true);
     /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
@@ -17784,6 +17894,16 @@
       it.run();
       return;
     }
+    /* An OpenCode page's Export session opens its dialog at once too, as a Claude Code page's below
+       (session-export.js); the box is left as it was before the slash. */
+    if (menu.kind === 'slash' && SX && SX.opensAtOnce(it)) {
+      putBox(unslashed(), menu.token.start);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      it.run();
+      return;
+    }
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
        (claude-export.js); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
@@ -18237,19 +18357,20 @@
     /* Up and Down in an empty box bring back the messages sent before (C.historyStep). */
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)
       && input.selectionStart === input.selectionEnd) {
-      const history = sentTexts();
-      const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir: e.key === 'ArrowUp' ? -1 : 1, draft: recall.draft });
-      if (step) {
+      if (recallStep(e.key === 'ArrowUp' ? -1 : 1)) {
         e.preventDefault();
-        if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
-        recall.at = step.at;
-        input.value = step.text;
-        /* A Claude Code page puts the caret at the end of a message brought back, and its box at the bottom, as the
-           Claude Code panel's new look does, so that one Down empties the box again. */
-        const end = e.key === 'ArrowUp' && AGENT !== 'Claude Code' ? 0 : step.text.length;
-        input.setSelectionRange(end, end);
-        input.dispatchEvent(new Event('input'));
-        if (AGENT === 'Claude Code') input.scrollTop = input.scrollHeight;
+        return;
+      }
+      /* Up past the oldest message on a Claude Code or OpenCode page before its kind's other conversations' messages
+         have come: they are asked for, and this Up is taken once they come if the box is still as it was. */
+      if (e.key === 'ArrowUp' && PR && !PR.list() && recallGoesOn()) {
+        e.preventDefault();
+        const was = { text: input.value, at: recall.at, count: sentTexts().length };
+        PR.ask(() => {
+          if (input.value !== was.text || recall.at !== was.at || document.activeElement !== input) return;
+          if (recall.at >= 0) recall.at += sentTexts().length - was.count;
+          recallStep(-1);
+        });
         return;
       }
     }
@@ -19169,9 +19290,12 @@
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
+    if (OCC && OCC.handles(m.type)) { OCC.onMessage(m); return; }
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
+    if (SX && SX.handles(m.type)) { SX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
+    if (RM && m.type === 'recentModels') { takeRecent(m.entries); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */
@@ -19466,6 +19590,8 @@
       acting.delete(String(m.key || ''));
       if (goalBar && m.key === 'goal') goalBar.done();
       if (agentMap) drawMap();
+    } else if (m.type === 'promptHistory') {
+      if (PR) PR.take(m);
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];

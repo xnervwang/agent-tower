@@ -38,6 +38,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.opencode.wakeUps` | `true` | User | [OpenCode](opencode.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.opencode.detachedEndNotices` | `true` | User | [OpenCode](opencode.md#when-a-detached-command-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.todoList` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.profile` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |
@@ -101,7 +103,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.enableNewConversationShortcut` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.promptSuggestions` | `true` | User or Workspace | [Claude Code](claude.md#side-questions-and-suggestions) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.codex.commentCodeLens` | `true` | User or Workspace | [Codex](codex.md#start-a-codex-conversation) |
+| `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
@@ -158,7 +160,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
 | **Agent Tower: Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last, in a trusted workspace | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
-| **Implement with Codex** | no | The link above a TODO comment in a file | [Codex](codex.md#start-a-codex-conversation) |
+| **Implement TODO Comment** | no | The link above a TODO comment in a file, named **Implement with Claude Code**, **Implement with Codex** or **Implement with OpenCode** after the agent `agentTower.chat.commentCodeLens` picks | [Chat pages](chat.md#start-a-conversation) |
 | **Session History** | yes, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Hide Session History** | yes, while the view's list is open, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view, while the list is open | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes, in a trusted workspace | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |

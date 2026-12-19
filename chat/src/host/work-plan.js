@@ -7,13 +7,15 @@
  * The work plan in this window. The plugin and the shared scripts are copied to where OpenCode finds them
  * (src/workplan).
  *
- *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } from Agent Tower's token mode
+ *   config.json   { enabled, brief, tellTimeZone, wakeUps, replyImages, skillSearch, unloaded } from Agent Tower's token mode
  *                 (src/shared/token-mode.js): Interface turns them off and sets unloaded, which the plugin treats as
  *                 being unloaded (opencode-plugin/agent-work-plan/index.js). skillSearch is Agent Tower's
  *                 agentTower.skillSearch, off in Interface (skillSearchValue).
  *                 Essential keeps the plan and the time-zone note without the brief, All keeps all three, and in Custom
  *                 agentTower.chat.workPlan, agentTower.chat.conversationBrief and
- *                 agentTower.chat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface while
+ *                 agentTower.chat.tellOpenCodeYourTimeZone decide; wakeUps, which has the plugin offer set_wakeup and
+ *                 clear_wakeup (src/host/wakeups.js), is on in All features, and in Custom while
+ *                 agentTower.chat.opencode.wakeUps is. replyImages is on outside Interface while
  *                 agentTower.chat.replyImages is: the chat page draws the local images a reply links. Written at
  *                 activation and on every change of those settings and of agentTower.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.
@@ -39,7 +41,7 @@ const noticeTime = require('../shared/notice-time');
 
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,
-  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone` });
+  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps` });
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
 const REPLY_IMAGES = `${brand.prefix}.replyImages`;
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
@@ -83,7 +85,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   const values = () => {
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
-    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), wakeUps: !unloaded && runs('wakeUps'),
       replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode), unloaded, ...planOffer.offerValues(vscode) };
   };

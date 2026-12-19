@@ -36,4 +36,12 @@ module.exports = async ({ eq, root }) => {
     'every 5 minutes', 'when the user tells you to stop', 'set the 15-to-30-minute wake-up again', 'set it again before then'];
   eq([!!wakeups.trim(), codex.filter((x) => !wakeups.includes(x))], [true, []],
     "Codex's fill tells a supervisor to set its 5-minute wake-up again before the seven days are up");
+
+  /* OpenCode's supervisor has the same wake-up as Codex's (chat/src/host/wakeups.js), while its tools are there. */
+  const openCode = section(rendered('opencode'));
+  const oc = ['`set_wakeup`', '`clear_wakeup`', 'expires seven days after it was set', 'every 15 to 30 minutes', 'leaving or going to sleep',
+    'every 5 minutes', 'when the user tells you to stop', 'set the 15-to-30-minute wake-up again', 'set it again before then',
+    '`agentTower.chat.opencode.wakeUps`', '`agentTower.chat.opencode.detachedEndNotices`', 'Without the wake-up tools'];
+  eq([!!openCode.trim(), oc.filter((x) => !openCode.includes(x)), openCode.includes('Nothing wakes you on a schedule. Rows')], [true, [], false],
+    "OpenCode's fill gives a supervisor the wake-up tools and the detached-command notices, and says what wakes it while they are off");
 };

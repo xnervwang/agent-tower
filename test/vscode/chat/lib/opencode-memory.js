@@ -9,8 +9,10 @@
  * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the tab
  * is shown again, after a reload of the page or the window, or after the tab is closed and the conversation reopened:
  *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free model,
- *        auto leaves it out; the menu has no list of models used recently, as Codex's page has; a model picked in one
- *        conversation applies to it only, and agentTower.chat.model and another conversation's model are unchanged
+ *        auto leaves it out; a model picked in one conversation applies to it only, and agentTower.chat.model and
+ *        another conversation's model are unchanged; the combinations of model and effort picked are listed under
+ *        Recent models, the latest first, as Codex's page lists its own, one whose model the list no longer has is
+ *        left out until the list has it again, and the / list has none of them
  *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
  *        brings Ask before edits and Edit automatically back
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
@@ -194,15 +196,56 @@ async function run(t) {
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
       await show(X);
       x.f = await pageOf(X);
-      const menu = await menuIds(x.f);
+      /* Recent models over the list (chat/media/recent-models.js): a combination is kept once nothing else has been picked
+         for a moment (chat/src/host/recent-models.js PICK_QUIET_MS), and the page is told the entries then. */
+      const recentOf = (f) => f.evaluate(() => {
+        const box = document.querySelector('#modelMenu .model-recent');
+        const label = box && !box.hidden ? box.querySelector('.model-group-label') : null;
+        return { label: label ? label.textContent : '', rows: box && !box.hidden ? [...box.querySelectorAll('.model-recent-row')].map((r) => ({ model: r.dataset.recentModel,
+          effort: r.dataset.recentEffort, name: r.querySelector('.menu-name').textContent, desc: r.querySelector('.menu-desc').textContent })) : [] };
+      });
+      const menuOpen = async (f) => { if (await f.evaluate(() => document.getElementById('modelMenu').hidden)) await f.click('#model'); };
+      const effortTo = async (f, value) => { await menuOpen(f); await f.click(`#modelMenu .model-effort-steps .effort-step[data-effort="${value}"]`); };
+      const recentUntil = (f, ok, ms = 15000) => until(async () => { await menuOpen(f); const r = await recentOf(f); return ok(r.rows) ? r : null; }, ms);
+      const is = (r, model, effort) => !!r && r.model === model && r.effort === effort;
+      const backendList = (body, arg) => call(`const fb = require(process.env.AGENT_TOWER_CHAT_TEST_BACKEND); ${body}`, arg);
+      await effortTo(x.f, 'high');
+      const one = await recentUntil(x.f, (r) => is(r[0], 'fake/fake-large', 'high'));
+      await pickModel(x.f, 'fake/fake-small');
+      await until(() => x.f.evaluate(() => document.getElementById('model').dataset.current === 'fake/fake-small' || null).catch(() => null), 15000);
+      await effortTo(x.f, 'low');
+      const two = await recentUntil(x.f, (r) => is(r[0], 'fake/fake-small', 'low') && r.some((z) => is(z, 'fake/fake-large', 'high')));
+      check(!!one && !!two && two.label === 'Recent models' && two.rows[0].name === 'Fake Small' && /^Low · /.test(two.rows[0].desc)
+        && two.rows.some((z) => is(z, 'fake/fake-large', 'high') && z.name === 'Fake Large' && /^High · /.test(z.desc)),
+        'with two combinations of model and effort picked, the model menu lists them under Recent models, the latest first, each by its model\'s name with its effort',
+        { first: one, second: two, now: await recentOf(x.f).catch(() => null) });
+      /* Fake Large gone from the fake backend's list, which Reload the model list reads again. */
+      const dropped = await backendList('const i = fb.MODELS.findIndex((m) => m.id === arg); return i < 0 ? null : { i, m: fb.MODELS.splice(i, 1)[0] };', 'fake/fake-large').catch(() => null);
+      let without = null;
+      let again = null;
+      try {
+        if (dropped) {
+          await pickModel(x.f, 'reload');
+          without = await recentUntil(x.f, (r) => is(r[0], 'fake/fake-small', 'low') && !r.some((z) => z.model === 'fake/fake-large'));
+        }
+      } finally {
+        if (dropped) await backendList('if (!fb.MODELS.some((m) => m.id === arg.m.id)) fb.MODELS.splice(arg.i, 0, arg.m); return true;', dropped).catch(() => {});
+      }
+      if (dropped) {
+        await pickModel(x.f, 'reload').catch(() => {});
+        again = await recentUntil(x.f, (r) => r.some((z) => is(z, 'fake/fake-large', 'high')));
+      }
+      check(!!dropped && !!without && !!again, 'a combination whose model the list no longer has is left out of Recent models, and is there again once the list has the model again',
+        { dropped: dropped && dropped.m ? dropped.m.id : null, without, again, now: await recentOf(x.f).catch(() => null) });
+      await effortTo(x.f, 'default').catch(() => {});
+      await page.keyboard.press('Escape').catch(() => {});
+      if (!(await x.f.evaluate(() => document.getElementById('modelMenu').hidden))) await x.f.click('#model').catch(() => {});
       await x.f.fill('#input', '/');
       await until(() => x.f.evaluate(() => (!document.getElementById('menu').hidden ? true : null)).catch(() => null), 5000);
       const slash = await x.f.evaluate(() => document.getElementById('menu').innerText);
       await x.f.fill('#input', '');
       await x.f.press('#input', 'Escape').catch(() => {});
-      check(!/recent/i.test(menu.words) && !menu.labels.some((l) => /recent/i.test(l || '')) && !/recent models/i.test(slash),
-        'with models picked one after another, neither the model menu nor the / list shows recently used models', { labels: menu.labels, actions: menu.actions, slash: slash.slice(0, 400) });
-      await pickModel(x.f, 'fake/fake-small').catch(() => {});
+      check(!/recent models/i.test(slash), 'the / list has no Recent models: they are in the model menu', { slash: slash.slice(0, 400) });
     });
 
     // LM2. Bypass permissions.

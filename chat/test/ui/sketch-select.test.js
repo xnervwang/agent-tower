@@ -180,6 +180,19 @@ test('the arrow keys move the object picked, a run of them one step; Delete take
   assert.equal(e.getSnapshot().selectionId, o.id);
 });
 
+test('an arrow key moves the object picked a screen pixel, and Shift ten, on a canvas drawn at any size', () => {
+  const e = editor();
+  rect(e, 50, 50, 150, 100);
+  e.setSurface(BOX, 2);
+  e.nudge({ x: 1, y: 0 }, { group: 'run-1' });
+  e.nudge({ x: 0, y: 10 }, { group: 'run-2' });
+  assert.deepEqual([objects(e)[0].bounds.x, objects(e)[0].bounds.y], [50.5, 55], 'at two pixels a unit');
+  e.setSurface(BOX, 0.5);
+  e.nudge({ x: 1, y: 0 }, { group: 'run-3' });
+  e.nudge({ x: 0, y: 10 }, { group: 'run-4' });
+  assert.deepEqual([objects(e)[0].bounds.x, objects(e)[0].bounds.y], [52.5, 75], 'at half a pixel a unit');
+});
+
 test('Paste adds a copy 12 screen pixels off, picked, back the other way where that would leave the canvas', () => {
   const e = editor();
   const o = rect(e, 50, 50, 150, 100);
