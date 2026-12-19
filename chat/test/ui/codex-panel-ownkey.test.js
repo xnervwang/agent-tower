@@ -15,7 +15,10 @@
  * tabs until it is; before it clicks the plan's title, keyboardFound puts the keyboard in the page with VS Code having
  * found it there, which VS Code does only some time after the page has it, and a finding that comes after the plan's tab
  * opened would make the conversation's group active again. Both click the log where nothing is on it: the message
- * pinned over the log's top is not in the log and takes a click there.
+ * pinned over the log's top is not in the log and takes a click there. Then groupBack makes the conversation's group
+ * active itself, with a click on the conversation's tab, a moment after the plan's tab took the keyboard, as VS Code does
+ * when it finds the page's keyboard late, and the step checks that the tab comes to the front again
+ * (src/host/plan-preview.js frontAgain).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -96,10 +99,62 @@ test('the step presses its number key through pressInPage, and no key straight t
   assert.doesNotMatch(run, /page\.keyboard\.press\(/);
 });
 
-test('the plan\'s tab is checked once it is in front, as it comes there a moment after it opens, not as soon as it is there', () => {
+test('the plan\'s tab is checked once it is in front again after the conversation\'s group came forward, as it comes there a moment after it opens, not as soon as it is there', () => {
   const src = fs.readFileSync(STEP_FILE, 'utf8');
-  assert.match(src, /const tab = await until\(async \(\) => \{ planTabs = await call\(PLAN_TABS\); return planTabs\.length === 1 && planTabs\[0\]\.active \? planTabs : null; \}, 10000\);/);
-  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front", tab \|\| planTabs\);/);
+  assert.match(src, /const tab = await until\(async \(\) => \{ planTabs = await call\(PLAN_TABS\); fronts = await call\(FRONTS_READ\)\.catch\(\(\) => \[\]\);\n\s*return planTabs\.length === 1 && planTabs\[0\]\.active && order\(fronts\)\.again > 0 \? planTabs : null; \}, 10000\);/);
+  assert.match(src, /check\(back\.taken && back\.clicked && made\.chat > 0 && fronts\[made\.chat\]\.at - fronts\[made\.plan\]\.at < REFRONT_MS,/,
+    'the step checks that it made the conversation\'s group active again within the time the host waits for it');
+  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front, and brings it to the front again when the conversation's group is made active a moment later",/);
+  const run = src.slice(src.indexOf('async function run('));
+  const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
+  const back = run.indexOf('const back = await groupBack(t, chat, convTab);');
+  assert.ok(click > 0 && back > click, 'groupBack comes after the click on the plan\'s title');
+  assert.equal(run.slice(click, back).split('await ').length - 1, 1, 'nothing else is awaited between the click and groupBack');
+  assert.ok(run.indexOf('const convTab = await call(FRONTS, uri)') < run.indexOf('await keyboardFound(t, chat, uri, '), 'what comes to the front is read from before keyboardFound');
+});
+
+/* The page and the window as groupBack drives them: the page holds the keyboard for `held` reads, then the plan's tab
+   has it; the tab bar has the conversation's tab `tab` in front of its group (none when null). The clicks of the pointer
+   are recorded with whether the page held the keyboard then, and the wait's bounds. */
+function backStandIns({ held = 3, tab = 'Codex' } = {}) {
+  const st = { reads: 0 };
+  const clicks = [];
+  const document = { hasFocus: () => st.reads++ < held };
+  const chat = { evaluate: async (fn, arg) => nodeVm.runInNewContext(`(${fn.toString()})(arg)`, { document, arg }) };
+  /* A locator over the tab bar: '.tabs-container .tab.active' filtered by a name that matches `tab`. */
+  const locator = (sel, opts = {}) => ({ sel, opts, filter(f) { return locator(sel, { ...opts, ...f }); }, first() { return this; },
+    boundingBox: async () => {
+      if (sel !== '.tabs-container .tab.active' || !opts.has || tab == null) return null;
+      const re = opts.has.opts.hasText;
+      return opts.has.sel === '.label-name' && re instanceof RegExp && re.test(tab) && !re.test(`${tab} 2`) ? { x: 300, y: 40, width: 80, height: 30 } : null;
+    } });
+  const page = { locator, mouse: { click: async (x, y) => { clicks.push({ x, y, pageHeld: st.reads <= held }); } } };
+  const waits = [];
+  const until = async (fn, ms, every) => {
+    waits.push([ms, every]);
+    for (let i = 0; i < 20; i++) { const v = await fn(); if (v) return v; }
+    return null;
+  };
+  return { t: { page, until }, chat, clicks, waits };
+}
+
+test("groupBack clicks the conversation's tab in front of its group once the plan's tab has taken the keyboard, read often, and clicks nothing when it never does", async () => {
+  assert.equal(typeof STEP.groupBack, 'function', 'codex-own.js exports groupBack');
+  const s = backStandIns({ held: 3 });
+  assert.deepEqual(await STEP.groupBack(s.t, s.chat, 'Codex'), { taken: true, clicked: true });
+  assert.deepEqual(s.clicks, [{ x: 340, y: 55, pageHeld: false }], 'the middle of the tab, after the page gave up the keyboard');
+  assert.deepEqual(s.waits, [[5000, 10]], 'read every 10 ms, so that the click comes well within the time the host waits');
+  const never = backStandIns({ held: 1000 });
+  assert.deepEqual(await STEP.groupBack(never.t, never.chat, 'Codex'), { taken: false, clicked: false });
+  assert.deepEqual(never.clicks, []);
+  const notab = backStandIns({ held: 0, tab: null });
+  assert.deepEqual(await STEP.groupBack(notab.t, notab.chat, 'Codex'), { taken: true, clicked: false }, 'no such tab in front: no click');
+  assert.deepEqual(notab.clicks, []);
+  const nolabel = backStandIns({ held: 0 });
+  assert.deepEqual(await STEP.groupBack(nolabel.t, nolabel.chat, ''), { taken: true, clicked: false }, 'the conversation\'s tab not found: no click');
+  const odd = backStandIns({ held: 0, tab: 'a.b (1)' });
+  assert.deepEqual(await STEP.groupBack(odd.t, odd.chat, 'a.b (1)'), { taken: true, clicked: true }, 'a label is matched as it is, its . and ( included');
+  assert.doesNotMatch(STEP.groupBack.toString(), /keyboard/, 'no key: a Cmd+1 pressed from the window does not switch groups on macOS');
 });
 
 /* The extension host and VS Code's editor groups as keyboardFound drives them: `front` is the active group's tab, 'chat'

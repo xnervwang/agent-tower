@@ -262,6 +262,109 @@ test("the plan's row opens its tab again with the focus, the open request's comm
   chat.dispose();
 });
 
+/* A PlanPreview of its own over a stand-in VS Code whose panels say where they are as VS Code does
+   (onDidChangeViewState): `say(tab, { active, visible })` puts the tab there and tells it; `clock.at` is the time the
+   preview reads. */
+function previewAlone() {
+  const { PlanPreview } = require('../../src/host/plan-preview');
+  const vscode = createFakeVscode();
+  vscode.ViewColumn = { Beside: -2 };
+  const tabs = [];
+  vscode.window.createWebviewPanel = (viewType, title, show) => {
+    const p = createFakePanel();
+    Object.assign(p, { title, opened: show, active: true, viewColumn: -2, reveals: [] });
+    p.reveal = (col, preserve) => { p.reveals.push([col, preserve]); };
+    tabs.push(p);
+    return p;
+  };
+  const clock = { at: 5000 };
+  const preview = new PlanPreview({ vscode, extensionUri: Uri.file(ROOT), now: () => clock.at });
+  const say = (tab, { active, visible = true }) => { tab.active = active; tab.viewColumn = 2; if (visible) tab.show(); else tab.hide(); };
+  return { preview, tabs, clock, say };
+}
+
+test("the plan's tab brought to the front with the focus comes to the front again, once, when VS Code makes the conversation's group active again a moment later", () => {
+  const { REFRONT_MS } = require('../../src/host/plan-preview');
+  assert.equal(REFRONT_MS, 1000, "four of the 250 ms looks VS Code takes at a webview page's keyboard");
+  /* Opened with the focus (the plan's row): VS Code says it is the active one, then that the conversation's group is
+     the active one, the tab still in front of its own. */
+  const a = previewAlone();
+  a.preview.view(PLAN);
+  const [tab] = a.tabs;
+  assert.deepEqual(tab.opened, { viewColumn: -2, preserveFocus: false });
+  a.say(tab, { active: true });
+  assert.deepEqual(tab.reveals, [], 'nothing while it is the active one');
+  a.clock.at += REFRONT_MS - 1;
+  a.say(tab, { active: false });
+  assert.deepEqual(tab.reveals, [[2, false]], 'brought to the front with the focus where it is');
+  a.say(tab, { active: true });
+  a.say(tab, { active: false });
+  assert.deepEqual(tab.reveals, [[2, false]], 'only once');
+  /* Brought to the front with the focus again while it is the active one, an open tab waits likewise. */
+  a.say(tab, { active: true });
+  a.preview.view(PLAN);
+  assert.equal(tab.reveals.length, 2, 'the row brings it to the front');
+  a.say(tab, { active: false });
+  assert.equal(tab.reveals.length, 3, 'and once more as the conversation\'s group comes forward again');
+  /* An open tab behind the conversation's group: brought to the front, it waits for VS Code to say it is the active one
+     before it counts the group taking it back. */
+  a.preview.view(PLAN);
+  assert.equal(tab.reveals.length, 4);
+  a.say(tab, { active: false, visible: true });
+  assert.equal(tab.reveals.length, 4, 'not before VS Code said it is the active one');
+  a.say(tab, { active: true });
+  a.say(tab, { active: false });
+  assert.equal(tab.reveals.length, 5);
+});
+
+test("the plan's tab is not brought to the front again when the group comes forward too late, after VS Code has not yet said it is the active one, without the focus, or once the user went to another tab of its group", () => {
+  const { REFRONT_MS } = require('../../src/host/plan-preview');
+  /* Too late: the user's own going back to the conversation. */
+  const late = previewAlone();
+  late.preview.view(PLAN);
+  late.say(late.tabs[0], { active: true });
+  late.clock.at += REFRONT_MS + 1;
+  late.say(late.tabs[0], { active: false });
+  assert.deepEqual(late.tabs[0].reveals, []);
+  /* A new tab is taken for the active one before VS Code says so; a word that it is not, before any that it is, is the
+     tab's opening, not the conversation's group coming forward. */
+  const early = previewAlone();
+  early.preview.view(PLAN);
+  early.say(early.tabs[0], { active: false });
+  assert.deepEqual(early.tabs[0].reveals, []);
+  early.say(early.tabs[0], { active: true });
+  early.say(early.tabs[0], { active: false });
+  assert.deepEqual(early.tabs[0].reveals, [[2, false]], 'then once it was');
+  /* A plan request opens its tab without the focus, the conversation keeping it. */
+  const quiet = previewAlone();
+  quiet.preview.show('r1', PLAN);
+  assert.deepEqual(quiet.tabs[0].opened, { viewColumn: -2, preserveFocus: true });
+  quiet.say(quiet.tabs[0], { active: true });
+  quiet.say(quiet.tabs[0], { active: false });
+  assert.deepEqual(quiet.tabs[0].reveals, []);
+  /* Brought to the front with the focus, then shown without it: the wait ends. */
+  const then = previewAlone();
+  then.preview.view(PLAN);
+  then.say(then.tabs[0], { active: true });
+  then.preview.show('r2', PLAN);
+  then.say(then.tabs[0], { active: false });
+  assert.deepEqual(then.tabs[0].reveals, []);
+  /* Another tab of its group taken: the tab is no longer in front, and stays behind. */
+  const other = previewAlone();
+  other.preview.view(PLAN);
+  other.say(other.tabs[0], { active: true });
+  other.say(other.tabs[0], { active: false, visible: false });
+  other.say(other.tabs[0], { active: false, visible: true });
+  assert.deepEqual(other.tabs[0].reveals, [], 'and the wait is over');
+  /* Closed: nothing. */
+  const gone = previewAlone();
+  gone.preview.view(PLAN);
+  gone.say(gone.tabs[0], { active: true });
+  gone.preview.dispose();
+  gone.say(gone.tabs[0], { active: false });
+  assert.deepEqual(gone.tabs[0].reveals, []);
+});
+
 test("the comments the chat page kept go back to its panel when the window is loaded again and the request is still open", async () => {
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(CHAT, /keep\(\{ planNotes: Object\.fromEntries\(\[\.\.\.planNotes\]\.slice\(-PLAN_NOTES_KEPT\)\) \}\);/, "kept in the page's saved state as the host gives them");

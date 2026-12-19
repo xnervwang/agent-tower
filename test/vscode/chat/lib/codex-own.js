@@ -21,6 +21,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { REFRONT_MS } = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'host', 'plan-preview.js'));
 const { codexPage, dropStandIn, pointerAway, pngOf } = require('./cx-timeline-rows');
 const ICONS = require('./cx-icons');
 
@@ -223,6 +224,41 @@ async function keyboardFound({ call, until }, chat, uri, file) {
   }
 }
 
+/*
+ * What the active group shows in front, each time that changes, from when FRONTS is called until FRONTS_STOP: [{ w, at }],
+ * `w` 'plan' for a plan tab, 'chat' for the conversation's tab `arg` (its uri), 'other' for anything else. FRONTS gives
+ * the conversation's tab's label, or ''.
+ */
+const FRONTS = `const g = globalThis.__codexOwnFronts = { seen: [], subs: [] };
+  const read = () => { const a = vscode.window.tabGroups.activeTabGroup; const i = a && a.activeTab && a.activeTab.input;
+    return i instanceof vscode.TabInputWebview && /planPreview/.test(i.viewType) ? 'plan' : i instanceof vscode.TabInputCustom && i.uri.toString() === arg ? 'chat' : 'other'; };
+  const note = () => { const w = read(); const last = g.seen[g.seen.length - 1]; if (!last || last.w !== w) g.seen.push({ w, at: Date.now() }); };
+  note();
+  g.subs.push(vscode.window.tabGroups.onDidChangeTabGroups(note), vscode.window.tabGroups.onDidChangeTabs(note));
+  const t = vscode.window.tabGroups.all.flatMap((x) => x.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.toString() === arg);
+  return t ? t.label : '';`;
+const FRONTS_READ = 'const g = globalThis.__codexOwnFronts; return g ? g.seen : [];';
+const FRONTS_STOP = 'const g = globalThis.__codexOwnFronts; if (g) for (const s of g.subs) s.dispose(); delete globalThis.__codexOwnFronts; return true;';
+
+/*
+ * After a click on the plan's title in the page `chat`, does what VS Code does when it finds the page holding the
+ * keyboard only after the plan's tab came to the front (src/host/plan-preview.js REFRONT_MS): makes the conversation's
+ * group the active one again. Once the plan's tab has taken the keyboard from the page, as it does a moment after it
+ * comes to the front, the conversation's tab `label`, in front of its group, is clicked in VS Code's tab bar, which
+ * makes that group the active one at once; a look VS Code takes at the page meanwhile finds it as it found it before
+ * the click on the title, so that only the click on the tab makes the conversation's group active. Gives
+ * { taken, clicked }: taken once the plan's tab had the keyboard, clicked once the tab was clicked.
+ */
+async function groupBack({ page, until }, chat, label) {
+  const taken = !!(await until(() => chat.evaluate(() => (document.hasFocus() ? null : true)).catch(() => null), 5000, 10));
+  if (!taken || !label) return { taken, clicked: false };
+  const name = page.locator('.label-name').filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
+  const box = await page.locator('.tabs-container .tab.active').filter({ has: name }).first().boundingBox().catch(() => null);
+  if (!box) return { taken, clicked: false };
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  return { taken, clicked: true };
+}
+
 /* The window's plan tabs (src/host/plan-preview.js): label and whether in front. */
 const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType))
   .map((x) => ({ label: x.label, active: x.isActive && g.isActive })));`;
@@ -285,13 +321,26 @@ async function run(t) {
   /* The plan's title opens the plan's tab, the one a Claude Code page opens for its plan, clicked in a page that holds
      the keyboard as VS Code has found it, as for a user who has been reading the conversation (keyboardFound). */
   await unasked();
+  const convTab = await call(FRONTS, uri).catch(() => '');
   const keys = await keyboardFound(t, chat, uri, path.join(path.dirname(settingsFile), 'beside.txt'));
   check(keys.found, "the conversation's page holds the keyboard, and VS Code has found that it does, before the plan's title is clicked", keys);
   await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
-  /* The tab can be there a moment before it is in front, so the tabs are read until the plan's is in front. */
+  /* VS Code makes the conversation's group active again a moment after the plan's tab came to the front (groupBack),
+     as it does when it finds the page holding the keyboard late; the tab comes to the front again. The tab can be
+     there a moment before it is in front, so the tabs are read until the plan's is in front. */
+  const back = await groupBack(t, chat, convTab);
   let planTabs = [];
-  const tab = await until(async () => { planTabs = await call(PLAN_TABS); return planTabs.length === 1 && planTabs[0].active ? planTabs : null; }, 10000);
-  check(!!tab && tab[0].label === 'Fix x.js', "a click on the plan's title opens the plan's tab, Fix x.js, in front", tab || planTabs);
+  let fronts = [];
+  const order = (f) => { const i = f.findIndex((x) => x.w === 'plan'); const j = i < 0 ? -1 : f.findIndex((x, k) => k > i && x.w === 'chat');
+    return { plan: i, chat: j, again: j < 0 ? -1 : f.findIndex((x, k) => k > j && x.w === 'plan') }; };
+  const tab = await until(async () => { planTabs = await call(PLAN_TABS); fronts = await call(FRONTS_READ).catch(() => []);
+    return planTabs.length === 1 && planTabs[0].active && order(fronts).again > 0 ? planTabs : null; }, 10000);
+  await call(FRONTS_STOP).catch(() => {});
+  const made = order(fronts);
+  check(back.taken && back.clicked && made.chat > 0 && fronts[made.chat].at - fronts[made.plan].at < REFRONT_MS,
+    `the plan's tab took the keyboard after it came to the front, and the conversation's group was made active again within ${REFRONT_MS} ms of that`, { back, fronts });
+  check(!!tab && tab[0].label === 'Fix x.js', "a click on the plan's title opens the plan's tab, Fix x.js, in front, and brings it to the front again when the conversation's group is made active a moment later",
+    { tab: tab || planTabs, fronts });
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType));
     if (t.length) await vscode.window.tabGroups.close(t); return true;`).catch(() => {});
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
@@ -382,4 +431,4 @@ async function run(t) {
   await dropStandIn(call);
 }
 
-module.exports = { run, viewOf, readPage, pressInPage, keyboardFound };
+module.exports = { run, viewOf, readPage, pressInPage, keyboardFound, groupBack, FRONTS, FRONTS_READ, FRONTS_STOP };
