@@ -48,6 +48,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const brand = require('../brand');
+const { pageUri } = require('../../../src/page-mark');
 const { HOOK_LAYERS } = require('../../media/codex-settings');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
@@ -621,8 +622,8 @@ function createCodexSettings(deps) {
   };
 
   function html(webview) {
-    const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, 'media', name));
-    const icons = webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, ...CODICONS, 'codicon.css'));
+    const media = (name) => pageUri(webview, vscode.Uri.joinPath(deps.extensionUri, 'media', name));
+    const icons = pageUri(webview, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS, 'codicon.css'));
     const nonce = crypto.randomBytes(16).toString('base64');
     const src = webview.cspSource;
     return `<!DOCTYPE html>

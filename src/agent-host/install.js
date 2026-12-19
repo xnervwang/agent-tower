@@ -92,6 +92,8 @@ const COPIED = Object.freeze([
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
+  /* The addresses its page loads its files from, which codex-settings-panel.js requires. */
+  'src/page-mark.js',
   'chat/media/codex-settings.js',
   /* What the OpenCode engine requires to stop the commands a conversation left running (agent-stop.js stopSession). */
   'chat/src/host/agent-stop.js',

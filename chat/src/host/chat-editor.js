@@ -38,6 +38,10 @@ const BUSY_PAGE = 'This conversation is open in another VS Code window, which ma
   + 'Choose "Take over here" in the notification to continue it.';
 const TAKING_BACK_PAGE = 'Reopening this conversation from before the window reloaded…';
 const OPENING = 'Opening this conversation here…';
+/* How long a tab waits for its conversation to open before it says so, in place of a page with nothing on it, and how
+   often the log then tells how long it has waited and what for (slowOpen()). */
+const SLOW_OPEN_MS = 3000;
+const SLOW_LOG_MS = 30000;
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';"></head>
@@ -160,6 +164,8 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            optional: keeps a message the history page sent that the background process did not take,
  *                            as it let go of the conversation first, to be sent once the conversation opens here
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
+ *   openingStage(sessionId)  optional: what opening the conversation waits for now, in words for the log (the
+ *                            conversation host's answer, its history, the model list), or ''
  *   renameRestored(uri, keep, readState)
  *                            optional: whether the tab of `uri` is a restored tab that is moved under a resource
  *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
@@ -302,10 +308,36 @@ class ChatEditorProvider {
     }
   }
 
+  /* While `id` opens in `tab`: after SLOW_OPEN_MS the tab says it is opening, unless it shows a page already (a history
+     page, the page a conversation takes over, the side bar's), and the log names the conversation and what the opening
+     waits for (deps.openingStage), again every SLOW_LOG_MS. done() ends it, and logs how long it took once it was slow. */
+  slowOpen(id, tab) {
+    const started = Date.now();
+    let slow = false;
+    const stage = () => { try { const s = this.deps.openingStage ? String(this.deps.openingStage(id) || '') : ''; return s ? `, waiting for ${s}` : ''; } catch (_) { return ''; } };
+    const first = setTimeout(() => {
+      if (tab.gone) return;
+      slow = true;
+      if (!tab.view && !tab.adopt && !tab.panel.inSidebar) { try { tab.panel.webview.html = page(OPENING); } catch (_) { /* the opening goes on */ } }
+      this.log(`opening ${id} in its tab: nothing yet after ${SLOW_OPEN_MS / 1000} s${stage()}`);
+    }, SLOW_OPEN_MS);
+    const again = setInterval(() => { if (!tab.gone) this.log(`opening ${id} in its tab has waited ${Math.round((Date.now() - started) / 1000)} s${stage()}`); }, SLOW_LOG_MS);
+    for (const x of [first, again]) if (x && typeof x.unref === 'function') x.unref();
+    return {
+      done: () => {
+        clearTimeout(first);
+        clearInterval(again);
+        if (slow) this.log(`opening ${id} in its tab took ${Date.now() - started} ms`);
+      },
+    };
+  }
+
   async openIn(id, tab) {
     const { manager } = this.deps;
     const { panel } = tab;
-    let r = await this.take(id);
+    const waiting = this.slowOpen(id, tab);
+    let r;
+    try { r = await this.take(id); } finally { waiting.done(); }
     if (!tab.gone && !r.ok && r.pid && this.deps.busy) {
       let own = false;
       try { own = !!(this.deps.ownWindow && this.deps.ownWindow(id)); } catch (_) { own = false; }
