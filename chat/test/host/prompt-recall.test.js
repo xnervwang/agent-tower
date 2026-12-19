@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const R = require('../../src/host/prompt-recall');
 const codex = require('../../src/host/codex-prompt-history');
+const supervisorLine = require('../../src/shared/supervisor-line');
 
 /* A global state that counts its writes. */
 const memoOf = (init = {}) => {
@@ -72,6 +73,7 @@ test('only what the user typed is kept: not a message another conversation or a 
     { type: 'userMessage', text: 'added', at: 1, synthetic: true },
     { type: 'userMessage', text: 'from another', at: 1, sender: { sessionId: 'x' } },
     { type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 },
+    { type: 'userMessage', text: `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`, at: 1 },
     { type: 'assistantText', text: 'a reply', at: 1 },
   ];
   for (const ev of sent) r.recordEvent('claude', ev, A);
