@@ -43,9 +43,10 @@ function escapeOnOpenCodeCard(words) {
   const button = (decision) => ({ dataset: { decision, ...(decision === 'deny' ? { esc: 'Esc' } : {}) }, disabled: false });
   const entry = { decide: [button('allowOnce'), button('allowSession'), button('deny')], sent: false, approvalCard: false,
     denyBox: { value: words, hidden: false, disabled: false, blur() {} }, item: { kind: 'permission', requestId: 'r1', decision: null, request: {} } };
-  const names = ['CESC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'RC', 'CLOUD', 'CE', 'P', 'planNotes', 'document', 'api', 'noteAsks', 'answerApproval'];
+  /* CH, a Codex page's own module, unset as on an OpenCode page. */
+  const names = ['CESC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'RC', 'CLOUD', 'CE', 'P', 'planNotes', 'document', 'api', 'noteAsks', 'answerApproval', 'CH', 'fill'];
   const values = [RC, true, C, { status: 'waiting' }, { escapeStops: true }, input, null, null, null, { planFeedback: (w) => String(w || '').trim() },
-    new Map(), { activeElement: null }, { postMessage: (m) => posted.push(m) }, () => {}, () => { throw new Error('not an approval card'); }];
+    new Map(), { activeElement: null }, { postMessage: (m) => posted.push(m) }, () => {}, () => { throw new Error('not an approval card'); }, null, () => {}];
   const run = new Function(...names, `${fnText('answer')}\n${fnText('escapeFromDeny')}\nreturn escapeFromDeny;`)(...values);
   const took = run(entry);
   return { took, posted, input: input.value };

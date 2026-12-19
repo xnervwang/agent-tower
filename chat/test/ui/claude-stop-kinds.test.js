@@ -65,8 +65,9 @@ test('Esc in the box answers no without the box\'s words; a plan\'s comments sti
   const run = (o = {}) => {
     const sent = [];
     const notes = new Map(o.notes ? [['r1', o.notes]] : []);
-    const answer = new Function('planNotes', 'P', 'CLOUD', 'CE', 'api', 'noteAsks', 'answerApproval', 'document', `${fn}\nreturn answer;`)(
-      notes, P, null, null, { postMessage: (m) => sent.push(m) }, () => {}, () => sent.push('approval'), { activeElement: null });
+    /* CH, a Codex page's own module, unset as on a Claude Code page. */
+    const answer = new Function('planNotes', 'P', 'CLOUD', 'CE', 'api', 'noteAsks', 'answerApproval', 'document', 'CH', 'fill', `${fn}\nreturn answer;`)(
+      notes, P, null, null, { postMessage: (m) => sent.push(m) }, () => {}, () => sent.push('approval'), { activeElement: null }, null, () => {});
     const entry = { approvalCard: false, decide: [{ disabled: false }, { disabled: false }, { disabled: false }], item: { requestId: 'r1' },
       denyBox: { value: o.words || '', hidden: false, disabled: false, blur() {} }, places: [], place: '' };
     answer(entry, 'deny', o.opts);
