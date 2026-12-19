@@ -5,12 +5,14 @@
 'use strict';
 /*
  * Messages sent to a Claude Code conversation whose program no longer knows its whole transcript, for
- * test/vscode/chat/run.js (step claude-stale-send) on the stand-in claude program (helper/claude-stand-in.js, with its
- * transcript) in the conversation host. The program's turn schedules a session-only recurring prompt
- * (helper/stand-in-turns/claude-stale-loop.js), so its pending list is never empty. Then another process adds a turn
- * to the transcript: this step starts a helper process, writes a session record saying it has the conversation open,
- * appends the turn's records and ends the helper. The engine then has to let the old program go and answer the next
- * message with a new one (src/engines/claude/conversation.js catchUp(), relaunchNow()):
+ * test/vscode/chat/run.js (step claude-stale-send) on the stand-in claude program (helper/claude-stand-in.js) in the
+ * conversation host. The stand-in writes the transcript as Claude Code's programs write one they take up one after
+ * another (CLAUDE_STAND_IN_CHAIN): each goes on from its last record, and gives its own records uuids no other gives.
+ * The program's turn schedules a session-only recurring prompt (helper/stand-in-turns/claude-stale-loop.js), so its
+ * pending list is never empty. Then another process adds a turn to the transcript: this step starts a helper process,
+ * writes a session record saying it has the conversation open, appends the turn's records and ends the helper. The
+ * engine then has to let the old program go and answer the next message with a new one
+ * (src/engines/claude/conversation.js catchUp(), relaunchNow()):
  *
  *   CS1  the stand-in's channel, the folder trusted, the conversation host on;
  *   CS2  a turn schedules the prompt and starts a command in the background;
@@ -113,7 +115,8 @@ async function run(t) {
   };
   try {
     // CS1.
-    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }]);
+    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_CHAIN: '1' } }]);
     await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder);
     await setting('agentTower.chat.runInBackground', true);
