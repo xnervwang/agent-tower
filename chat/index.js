@@ -2721,7 +2721,7 @@ function start(context, log, gate, channel, core) {
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons: Claude Code's and Codex's from the official logos packed with Agent Tower (src/host/logo.js). */
+  /* Each agent's tab icons: Agent Tower's icon's three blocks in the agent's colour, with its state's dot (src/host/logo.js). */
   const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */

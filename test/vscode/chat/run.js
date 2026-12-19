@@ -49,9 +49,9 @@
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
- * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: Claude Code's and
- * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
- * official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
+ * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: each tab with Agent
+ * Tower's icon's three blocks in its agent's colour, the same icons in a window with stand-ins of Claude Code's and
+ * Codex's official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
  * drawn: the session list and its New bar's menu, the Conversations view, a chat page's history list, the empty pages
  * of a new Claude Code and a new Codex conversation, and the editor title bar's Codex button, beside the Agent Tower

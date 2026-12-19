@@ -98,7 +98,7 @@ The notification shows up to 120 characters of a plan question or the descriptio
 
 ## Which window shows a notification
 
-You see notifications only in the VS Code window that has focus. It doesn't notify you about the conversation in front of you or any conversation open in one of its tabs or in its **Agent Tower Chat** sidebar. Such a conversation still counts in the status bar, and its chat tab icon shows what it's doing.
+You see notifications only in the VS Code window that has focus. It doesn't notify you about the conversation in front of you or any conversation open in one of its tabs or in its **Agent Tower Chat** sidebar. Such a conversation still counts in the status bar, and its [chat tab icon](chat.md#a-chat-tabs-icon) shows what it's doing.
 
 Close the tab while the conversation is waiting for you, and you'll get a notification a few seconds later if its agent keeps running in the background.
 

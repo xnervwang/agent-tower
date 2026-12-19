@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The block a chat page shows while it opens (src/ui/opening-splash.js): the agent's official logo, drawn from the files
- * its tab's icon is made from (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
+ * drawn beside its conversations (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
  * the theme's colours, with the logo slowly fading in and out, still where motion is reduced, and no spinner. The
  * chat page has it as the first thing in its body, shown while the body is hidden, and media/chat.js takes it away once
  * the page shows the conversation as a whole.
@@ -27,7 +27,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 /* The `d` attributes of an SVG file's paths. */
 const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
 
-test("each agent's block draws the official logo files its tab icon uses, one for each theme where there are two", () => {
+test("each agent's block draws the official logo files drawn beside its conversations, one for each theme where there are two", () => {
   for (const engine of ['claude', 'codex', 'opencode']) {
     const files = logoFiles(ROOT, engine);
     const html = splash.markup({ engine });

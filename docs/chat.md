@@ -45,6 +45,19 @@ With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a ne
 
 Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in your active editor group when you pick them from the **Conversations** sidebar or the list of conversations shown by **Session History**. The history button in the **Agent Tower Chat** view's title bar opens the same list. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
+### A chat tab's icon
+
+Agent Tower's Marketplace icon has an orange block on top, a green block at the bottom left and a blue block at the bottom right. A chat tab uses the same three blocks, all in the colour of its agent's block: orange for Claude Code, green for Codex or blue for OpenCode. Each block has a thin edge, dark grey in a light theme and light grey in a dark theme. The tab icon looks the same whether or not you have the official Claude Code and Codex extensions installed.
+
+For all three agents, the top right of the icon shows the conversation's status. The blocks are cut away around the dot so you can see it at tab size.
+
+- Green dot: A turn is running.
+- Green ring: Only background work started by the conversation is running.
+- Red dot: The conversation is waiting for you, for example to grant permission or answer a question. The dot is also red if no turn is running and the conversation's work plan contains a question asked after your last message.
+- No dot: The conversation has stopped.
+
+An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
+
 ### While a conversation opens
 
 The agent logo appears in the middle of the page as soon as the chat tab opens and stays there until your conversation appears. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.
