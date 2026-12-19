@@ -1377,8 +1377,8 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
-    /* The menus' Undo and Redo ask the page whether the focus is its own (src/host/menu-undo.js). */
-    panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), webview: panel.webview, panel }));
+    /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
+    panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in

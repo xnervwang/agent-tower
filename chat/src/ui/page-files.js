@@ -699,6 +699,8 @@ const SCRIPTS = Object.freeze([
   ['highlight', 'highlight.min.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
+  /* Undo and Redo from VS Code's Edit menu and the Command Palette, which chat.js attaches as window.EditHistory. */
+  ['media', 'edit-history.js'],
   ['media', 'context-ring.js'],
   ['media', 'context-usage.js'],
   ['media', 'plan-bar.js'],
@@ -706,8 +708,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
-  /* Undo and Redo from VS Code's Edit menu and the Command Palette, which chat.js attaches as window.EditHistory. */
-  ['media', 'edit-history.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

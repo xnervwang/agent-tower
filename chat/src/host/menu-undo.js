@@ -13,30 +13,26 @@
  * palette have no key for it to take.
  *
  * So while a chat tab is the active editor, commands undo and redo of this extension's own go before VS Code's (VS
- * Code runs the command registered last). Each asks the chat pages that are shown whether the focus is theirs
- * (media/edit-history.js): the one that has it carries the command out there as VS Code does in a webview with the
- * focus, and when none has it, or none answers within ANSWER_MS, VS Code's own command runs (default:undo,
- * default:redo) for the editor, input or view that has the focus, as it would have. Once no chat tab is in front the
- * two commands are VS Code's again. Nothing is written to the tab's document, which stays without unsaved changes.
+ * Code runs the command registered last). Each tells the chat pages that are shown, and the one the focus is in, or
+ * comes back to as the menu or the palette closes, carries the command out there as VS Code does in a webview with
+ * the focus (media/edit-history.js). Each also runs VS Code's own command (default:undo, default:redo), as VS Code would
+ * have: for the editor, input or view that has the focus, and with the focus in the chat tab, its empty history. Once
+ * no chat tab is in front the two commands are VS Code's again. Nothing is written to the tab's document, which stays
+ * without unsaved changes.
  */
 
 const COMMANDS = Object.freeze(['undo', 'redo']);
-/* How long a page has to answer whether the focus is its own: past it, VS Code's own command runs. */
-const ANSWER_MS = 500;
 
 /*
  * deps:
  *   vscode
  *   viewType    the chat tab's custom editor (agentTower.chat.chat)
  *   log(line)   optional
- *   answerMs    optional, ANSWER_MS
- * Returns { page({ post, webview, panel }) => dispose, front(), dispose() }: page() lists a chat page until the
- * function it returns is called; front() is whether the two commands are this extension's now.
+ * Returns { page({ post, panel }) => dispose, front(), dispose() }: page() lists a chat page until the function it
+ * returns is called; front() is whether the two commands are this extension's now.
  */
-function create({ vscode, viewType, log = () => {}, answerMs = ANSWER_MS }) {
+function create({ vscode, viewType, log = () => {} }) {
   const pages = new Set();
-  const waits = new Map();
-  let seq = 0;
   let mine = null;
   let warned = false;
   const subs = [];
@@ -51,41 +47,10 @@ function create({ vscode, viewType, log = () => {}, answerMs = ANSWER_MS }) {
   /* Whether page `p` is one the focus can be in: a page behind another tab is not. */
   const shown = (p) => !p.panel || p.panel.visible !== false;
 
-  /* Asks every page shown whether the focus is its own, the one that has it carrying `command` out; resolves true
-     once one says so, false when none does in time. */
-  const ask = (command) => {
-    const asked = [...pages].filter(shown);
-    if (!asked.length) return Promise.resolve(false);
-    const id = ++seq;
-    return new Promise((resolve) => {
-      const done = (yes) => {
-        const w = waits.get(id);
-        if (!w) return;
-        waits.delete(id);
-        clearTimeout(w.timer);
-        resolve(yes);
-      };
-      const timer = setTimeout(() => done(false), answerMs);
-      waits.set(id, { left: asked.length, done, timer });
-      for (const p of asked) {
-        try { p.post({ type: 'editHistory', id, command }); } catch (_) { answered({ id, mine: false }); }
-      }
-    });
-  };
-
-  /* A page's answer { id, mine }. */
-  const answered = (m) => {
-    const w = waits.get(m && m.id);
-    if (!w) return;
-    if (m.mine === true) { w.done(true); return; }
-    w.left -= 1;
-    if (w.left <= 0) w.done(false);
-  };
-
-  const run = (command) => async (...args) => {
-    let taken = false;
-    try { taken = await ask(command); } catch (_) { taken = false; }
-    if (taken) return undefined;
+  const run = (command) => (...args) => {
+    for (const p of [...pages].filter(shown)) {
+      try { p.post({ type: 'editHistory', command }); } catch (_) { /* gone */ }
+    }
     return vscode.commands.executeCommand(`default:${command}`, ...args);
   };
 
@@ -115,26 +80,19 @@ function create({ vscode, viewType, log = () => {}, answerMs = ANSWER_MS }) {
   sync();
 
   return {
-    page({ post, webview, panel = null }) {
+    page({ post, panel = null }) {
       const p = { post, panel };
       pages.add(p);
-      const off = webview && typeof webview.onDidReceiveMessage === 'function'
-        ? webview.onDidReceiveMessage((m) => { if (m && m.type === 'editHistoryDone') answered(m); })
-        : null;
-      return () => {
-        pages.delete(p);
-        if (off) { try { off.dispose(); } catch (_) { /* gone */ } }
-      };
+      return () => { pages.delete(p); };
     },
     front: () => !!mine,
     dispose() {
       give();
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
       subs.length = 0;
-      for (const w of [...waits.values()]) w.done(false);
       pages.clear();
     },
   };
 }
 
-module.exports = { create, COMMANDS, ANSWER_MS };
+module.exports = { create, COMMANDS };

@@ -10,15 +10,17 @@
  * and redo commands to a chat tab's own history, which holds nothing, ahead of its page. On each page, words typed in
  * the message box and then:
  *   the palette    its Undo takes the words back and its Redo brings them back
- *   the Edit menu  the same, from the window's own menu bar, on Linux and Windows; a Mac's menu bar is the system's,
- *                  out of a page's reach, and its Undo runs the command as the next line does, the focus left in place
+ *   the Edit menu  the same, from the window's own menu bar on Linux and Windows, opened with a click and its item
+ *                  taken with the arrow keys and Enter; a Mac's menu bar is the system's, out of a page's reach, and
+ *                  its Undo runs the command as the next line does, the focus left in place
  *   the command    undo and redo run as an extension runs them, with the focus left in the box
  * and on the Claude Code page also:
  *   no focus       with the box's focus taken off it and nothing else on the page focused, the palette's Undo takes
  *                  the box's words back, the box taking the focus again, as VS Code does in a webview
  *   elsewhere      with the focus in the Quick Open box, Undo there takes back what was typed there and leaves the
  *                  message box as it is
- * The tab never shows unsaved changes. The channel settings are put back as they were.
+ * The tab never shows unsaved changes. A note after each says what the page heard and when: the host telling it of
+ * the command, and its focus coming and going. The channel settings are put back as they were.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
@@ -40,6 +42,21 @@ function boxNow() {
   const a = document.activeElement;
   return { value: i ? i.value : null, focused: document.activeElement === i, frame: document.hasFocus(), held,
     active: a ? `${a.tagName}${a.id ? `#${a.id}` : ''}` : '' };
+}
+/* In the page: a record of the page's focus and of each Undo or Redo the host tells it of (src/host/menu-undo.js), with
+   the milliseconds since the record was started, for the step's notes. */
+function watch() {
+  if (window.__menuUndoWatch) { window.__menuUndoWatch.at = performance.now(); window.__menuUndoWatch.events = []; return true; }
+  const w = window.__menuUndoWatch = { at: performance.now(), events: [] };
+  const note = (what) => {
+    let held = null;
+    try { held = window.parent.document.hasFocus(); } catch (_) { held = null; }
+    w.events.push(`${what}@${Math.round(performance.now() - w.at)}${document.hasFocus() ? '+frame' : ''}${held ? '+held' : ''}`);
+  };
+  window.addEventListener('focus', () => note('focus'));
+  window.addEventListener('blur', () => note('blur'));
+  window.addEventListener('message', (e) => { if (e.data && e.data.type === 'editHistory') note(`told-${e.data.command}`); });
+  return true;
 }
 /* In the page: `words` in the box, the caret after them, as typed there. */
 function putIn(words) {
@@ -90,15 +107,21 @@ async function run(t) {
     else await page.locator('.quick-input-widget .quick-input-list .monaco-list-row').nth(row.i).click();
     return '';
   };
-  /* Runs the Edit menu's `label` ("Undo", "Redo") from the window's menu bar. */
+  /* Runs the Edit menu's `label` ("Undo", "Redo") from the window's menu bar: the menu opened with a click on Edit,
+     the item lit with the arrow keys and taken with Enter, as the menu's own keys take it (the menu does not take a
+     click sent this way on its items). */
   const menu = async (label) => {
     const edit = page.locator('.menubar .menubar-menu-button').filter({ hasText: /^\s*Edit\s*$/ });
     if (!(await edit.count())) return 'no Edit in the window\'s menu bar';
     await edit.first().click();
     const item = page.locator('.monaco-menu .action-menu-item').filter({ has: page.locator('.action-label', { hasText: new RegExp(`^\\s*${label}\\s*$`) }) });
     try { await item.first().waitFor({ state: 'visible', timeout: 5000 }); } catch (_) { await page.keyboard.press('Escape'); return `no ${label} in the Edit menu`; }
-    await item.first().click();
-    return '';
+    const lit = () => page.locator('.monaco-menu .action-item.focused .action-label').first().textContent({ timeout: 500 }).then((x) => String(x || '').trim(), () => '');
+    for (let n = 0; n < 12 && (await lit()) !== label; n++) await page.keyboard.press('ArrowDown');
+    if ((await lit()) !== label) { await page.keyboard.press('Escape'); return `${label} not lit in the Edit menu`; }
+    await page.keyboard.press('Enter');
+    const closed = await until(async () => !(await item.first().isVisible().catch(() => false)), 3000, 50);
+    return closed ? '' : 'the Edit menu stayed open';
   };
   /* The command `id` run as an extension runs it, the focus where it is. */
   const command = async (id) => { await call('await vscode.commands.executeCommand(arg); return true;', id); return ''; };
@@ -106,10 +129,13 @@ async function run(t) {
   /* The box of page `f`, on agent `name`'s page. */
   const history = async (f, name, { more = false } = {}) => {
     const expect = async (what, how, want) => {
+      await f.evaluate(watch).catch(() => false);
       const failed = await how();
       const { r, held } = await settle(f, want);
       const w = await page.evaluate(windowNow).catch(() => ({}));
-      check(!failed && held && !w.dirty, `${name}: ${what}`, { failed, box: r, window: w });
+      const events = await f.evaluate(() => (window.__menuUndoWatch || {}).events || []).catch(() => []);
+      console.log(`  note  menu-undo: ${name}: ${what}: ${events.join(' ') || 'nothing heard'}`);
+      check(!failed && held && !w.dirty, `${name}: ${what}`, { failed, box: r, window: w, events });
       return r;
     };
     const typed = async () => {
@@ -153,7 +179,8 @@ async function run(t) {
       await page.keyboard.type('xyz', { delay: 10 });
       await until(async () => (await quick()) === 'xyz', 3000, 50);
       await press(KEYS.undo);
-      const back = await until(async () => (await quick()) === '', 4000, 50);
+      /* How much one Undo takes back there is VS Code's: its box takes each key as an edit of its own. */
+      const back = await until(async () => { const v = await quick(); return typeof v === 'string' && v.length < 3 && 'xyz'.startsWith(v); }, 4000, 50);
       check(back, `${name}: with the focus in Quick Open's box, Undo (${KEYS.undo}) takes back what was typed there`, await quick());
       const box = await read(f);
       check(box.value === WORDS, `${name}: and leaves the message box as it was`, box);
