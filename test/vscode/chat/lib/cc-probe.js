@@ -110,7 +110,14 @@
  *                 view. At each, Focus view's rows of the subagents (subRows()) and its folded rows
  *                 (foldRows()), each Agent call's row (agentCards()) and the working line (workingLine())
  *                 measured; with three ended, what each Agent call's row shows below its head (agentOpen()),
- *                 then again with one that finished and the one stopped opened by their titles
+ *                 then again with one that finished and the one stopped opened by their titles; then three
+ *                 commands run in the background (the turn bgcmds), as they run and once one has completed, one
+ *                 failed and one was stopped, each command's row (bgRows()) and the lines of the tasks' ends
+ *                 (taskLines()) noted
+ *   bgreopen      a conversation opened again whose commands and subagent ran in the background and ended    C1.28
+ *                 (writeBgReopen()): each command's row, the subagent's row, the lines of the tasks' ends and the
+ *                 log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real program wrote,
+ *                 that one too
  *   fired        a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -141,7 +148,7 @@ const TURNS = require('../helper/stand-in-turns/cc-probe');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates];
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates, ...TURNS.BGCMDS.gates];
 /* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
@@ -417,6 +424,54 @@ function workingLine() {
   if (t) return { text: tidy(t.innerText), clock: [...t.querySelectorAll('.tool-clock')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => tidy(e.innerText)) };
   const row = document.querySelector('[class*="spinnerRow"]');
   return row ? { text: tidy(row.innerText), clock: [] } : null;
+}
+
+/* The call row of each command named in `descs` (its description) as each page draws it now: its head's words, what
+   the row says after them, its dot, and on Claude Code's panel the background states it marks the row with
+   (data-in-background) and on Agent Tower's page the row's classes. { desc, found: false } for one not shown. */
+function bgRows(descs) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const dotOf = (e) => { const d = getComputedStyle(e, '::before'); return { background: d.backgroundColor, border: `${d.borderTopWidth} ${d.borderTopStyle} ${d.borderTopColor}`, shadow: d.boxShadow, animation: d.animationName, size: `${d.width} ${d.height}` }; };
+  return descs.map((desc) => {
+    const t = [...document.querySelectorAll('#log .tool.tl')].find((r) => shown(r) && tidy((r.querySelector(':scope > .tool-head .tool-summary') || {}).textContent) === desc);
+    if (t) {
+      const head = t.querySelector(':scope > .tool-head');
+      const state = head && head.querySelector(':scope > .tool-state');
+      return { desc, head: tidy(head && head.innerText), state: shown(state) ? tidy(state.textContent) : '', text: tidy(t.innerText).slice(0, 200), dot: dotOf(t), cls: String(t.className).slice(0, 160) };
+    }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let hit = null;
+    for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (n.nodeValue.trim() === desc && p && p.getClientRects().length && !p.closest('[role="dialog"]')) hit = p;
+    }
+    const row = hit && hit.closest('[class*="timelineMessage"]');
+    if (!row) return { desc, found: false };
+    const marks = [...row.querySelectorAll('[data-in-background]')].map((e) => e.getAttribute('data-in-background'));
+    return { desc, head: tidy(hit.parentElement ? hit.parentElement.innerText : hit.innerText).slice(0, 160), text: tidy(row.innerText).slice(0, 200), marks, dot: dotOf(row), cls: String(row.className).slice(0, 160) };
+  });
+}
+
+/* The lines each page draws for the end of a task that ran in the background, in the page's order (Agent Tower's
+   .task-line, Claude Code's [data-task-line]): { kind, name, end, text }; the words of every line the log draws as the
+   program's own (Agent Tower's notices, Claude Code's meta messages); and the messages of another sender the log shows
+   (Agent Tower's user rows with a sender, a subagent's report among them). */
+function taskLines() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const part = (l, sel) => tidy((l.querySelector(sel) || {}).textContent);
+  const lines = [...document.querySelectorAll('#log .task-line, [data-task-line]')].filter(shown)
+    .map((l) => ({ kind: part(l, '.task-kind, [data-task-kind]'), name: part(l, '.task-name, [data-task-name]'), end: part(l, '.task-end, [data-task-end]'), text: tidy(l.textContent) }));
+  const meta = [...document.querySelectorAll('#log > .notice, [class*="metaMessage_"]')].filter(shown).map((e) => tidy(e.innerText).slice(0, 200));
+  const speech = [...document.querySelectorAll('#log .msg.user.peer')].filter(shown).map((e) => tidy(e.innerText).slice(0, 200));
+  return { lines, meta, speech };
+}
+
+/* The log's words as the page shows them, at most 6000 characters: Agent Tower's #log, or Claude Code's messages. */
+function logWords() {
+  const log = document.querySelector('#log') || document.querySelector('[class*="messagesContainer"]') || document.body;
+  return String(log.innerText || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 6000);
 }
 
 /* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
@@ -786,6 +841,144 @@ function writeFired(prep) {
   ccData.copyAs(prep.home, prep.folder, FIRED_ID, ccData.officialSideId(FIRED_ID));
   prep.sources.fired = FIRED_ID;
   prep.shapes[FIRED_ID] = ccData.shapeOf(file);
+}
+
+/*
+ * The probe bgreopen's conversation, its records as Claude Code 2.1.351 writes them: one message typed; an answer that
+ * runs three commands in the background and starts a subagent in the background; then, each in a turn the program
+ * began on its own and answered, the notice of the first command's end (completed), of the second's (failed with exit
+ * code 1) and of the subagent's (its report and what it used). The third command, which the app stopped, leaves only
+ * a queued notice, no record of it. The subagent's transcript and metadata are written beside it. The times are set so
+ * that each way of telling how long the subagent ran gives another number: its notice's <duration_ms> 3 s, its own
+ * transcript 8 s, its call to its notice 25 s. Written for both pages before the probe runs, as writeFired() writes
+ * its conversation.
+ */
+const REOPEN_ID = '7d2f1b3c-4e5a-4b6c-9d7e-8f90a1b2c3e4';
+const REOPEN = Object.freeze({
+  prompt: 'Build the docs, check the links and watch the logs in the background, and count the files meanwhile.',
+  agent: Object.freeze({ description: 'Count the files', prompt: 'List the files and count them.', subagent_type: 'general-purpose', run_in_background: true }),
+  agentId: 'a1b2c3d4e5f607182',
+  report: 'There are 2 files.',
+  usage: Object.freeze({ tokens: 10642, uses: 1, ms: 3095 }),
+  started: 'Started all four.',
+  answers: Object.freeze(['The docs build finished.', 'The link check failed with exit code 1.', 'The file count is 2.']),
+});
+function writeBgReopen(prep) {
+  const B = TURNS.BGCMDS;
+  const t0 = Date.now() - 3 * 3600000;
+  const at = (s) => new Date(t0 + Math.round(s * 1000)).toISOString();
+  const id = (kind, n) => `${REOPEN_ID.slice(0, 8)}-${kind}-4000-8000-${String(n).padStart(12, '0')}`;
+  const tasks = ['b7ean1vmx', 'bqdbsp8mx', 'b0e25rlix'];
+  const calls = ['toolu_probe_reopen_build', 'toolu_probe_reopen_links', 'toolu_probe_reopen_logs'];
+  const agentCall = 'toolu_probe_reopen_agent';
+  const runs = ['0mprobe01-11111111', '0mprobe02-22222222', '0mprobe03-33333333', '0mprobe04-44444444'];
+  const outDir = path.join(prep.home, 'reopen-tasks');
+  fs.mkdirSync(outDir, { recursive: true });
+  const files = [...tasks, REOPEN.agentId].map((t, i) => { const f = path.join(outDir, `${t}.output`); fs.writeFileSync(f, i < 2 ? `${B.outputs[i]}\n` : ''); return f; });
+  let parent = null;
+  let n = 0;
+  const base = { isSidechain: false, userType: 'external', entrypoint: 'sdk-cli', cwd: prep.folder, sessionId: REOPEN_ID, version: ccData.VERSION, gitBranch: 'HEAD' };
+  const rec = (s, body) => {
+    n += 1;
+    const uuid = id('0000', n);
+    const r = { parentUuid: parent, ...base, ...body, uuid, timestamp: at(s) };
+    parent = uuid;
+    return r;
+  };
+  const model = 'claude-sonnet-5-5';
+  const usage = { input_tokens: 4, output_tokens: 40, cache_read_input_tokens: 19000, cache_creation_input_tokens: 400 };
+  const said = (s, msg, content, stop) => rec(s, { type: 'assistant', message: { model, id: msg, type: 'message', role: 'assistant', content, stop_reason: stop, stop_sequence: null, usage } });
+  const answer = (s, msg, text) => said(s, msg, [{ type: 'text', text }], 'end_turn');
+  const result = (s, call, content, toolUseResult) => rec(s, { type: 'user', message: { role: 'user', content: [{ tool_use_id: call, type: 'tool_result', content }] }, toolUseResult, permissionMode: 'default' });
+  const notice = (s, run, content) => rec(s, { type: 'user', message: { role: 'user', content }, permissionMode: 'default', origin: { kind: 'task-notification', producer: 'session-task', runId: run },
+    promptSource: 'system', rowSource: 'recorded', turnOrigin: 'task_notification', queueSkipAttachments: true });
+  const cmdNotice = (i, status, summary) => ['<task-notification>', `<task-id>${tasks[i]}</task-id>`, `<tool-use-id>${calls[i]}</tool-use-id>`, `<output-file>${files[i]}</output-file>`,
+    `<status>${status}</status>`, `<summary>${summary}</summary>`, '</task-notification>'].join('\n');
+  const records = [rec(0, { type: 'user', message: { role: 'user', content: [{ type: 'text', text: REOPEN.prompt }] }, permissionMode: 'default', promptSource: 'sdk', rowSource: 'local', turnOrigin: 'sdk' })];
+  B.commands.forEach((c, i) => {
+    records.push(said(1 + i * 0.6, 'msg_probe_reopen_calls', [{ type: 'tool_use', id: calls[i], name: 'Bash', input: c }], 'tool_use'));
+    records.push(result(1.05 + i * 0.6, calls[i], `Command running in background with ID: ${tasks[i]}. Output is being written to: ${files[i]}`,
+      { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: tasks[i], backgroundOutputPath: files[i] }));
+  });
+  records.push(said(3, 'msg_probe_reopen_calls', [{ type: 'tool_use', id: agentCall, name: 'Agent', input: REOPEN.agent }], 'tool_use'));
+  records.push(result(3.05, agentCall, [{ type: 'text', text: `Async agent launched successfully.\nagentId: ${REOPEN.agentId}\nThe agent is working in the background. You will be notified automatically when it completes.` }],
+    { isAsync: true, status: 'async_launched', agentId: REOPEN.agentId, description: REOPEN.agent.description, prompt: REOPEN.agent.prompt, outputFile: files[3], canReadOutputFile: true, canContinueAgent: true }));
+  records.push(answer(4, 'msg_probe_reopen_started', REOPEN.started));
+  records.push(notice(5, runs[0], cmdNotice(0, 'completed', `Background command "${B.commands[0].description}" completed (exit code 0)`)));
+  records.push(answer(6, 'msg_probe_reopen_a1', REOPEN.answers[0]));
+  records.push(notice(7, runs[1], cmdNotice(1, 'failed', `Background command "${B.commands[1].description}" failed with exit code 1`)));
+  records.push(answer(8, 'msg_probe_reopen_a2', REOPEN.answers[1]));
+  records.push(notice(28, runs[3], ['<task-notification>', `<task-id>${REOPEN.agentId}</task-id>`, `<tool-use-id>${agentCall}</tool-use-id>`, `<output-file>${files[3]}</output-file>`,
+    '<status>completed</status>', `<summary>Agent "${REOPEN.agent.description}" finished</summary>`,
+    '<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>',
+    `<result>${REOPEN.report}</result>`, `<usage><subagent_tokens>${REOPEN.usage.tokens}</subagent_tokens><tool_uses>${REOPEN.usage.uses}</tool_uses><duration_ms>${REOPEN.usage.ms}</duration_ms></usage>`,
+    '</task-notification>'].join('\n')));
+  records.push(answer(29, 'msg_probe_reopen_a3', REOPEN.answers[2]));
+  /* The command the app stopped: its notice queued, never written as a record. */
+  records.push({ type: 'queue-operation', operation: 'enqueue', timestamp: at(29.5), sessionId: REOPEN_ID, stoppedTaskId: tasks[2],
+    content: ['<task-notification>', `<task-id>${tasks[2]}</task-id>`, `<tool-use-id>${calls[2]}</tool-use-id>`, `<output-file>${files[2]}</output-file>`, '<status>killed</status>',
+      `<summary>Task "${B.commands[2].description}" was stopped by the user or by the app connected to this session</summary>`,
+      '<note>When told to continue, leave this one off, even if no other work is left. Start it again for a new request that needs it.</note>', '</task-notification>'].join('\n') });
+  const file = ccData.write(prep.home, prep.folder, REOPEN_ID, records);
+  /* The subagent's own transcript, 8 s from its prompt to its report, and its metadata. */
+  const sub = path.join(path.dirname(file), REOPEN_ID, 'subagents');
+  fs.mkdirSync(sub, { recursive: true });
+  let sp = null;
+  let m = 0;
+  const srec = (s, body) => { m += 1; const uuid = id('5000', m); const r = { parentUuid: sp, ...base, isSidechain: true, agentId: REOPEN.agentId, ...body, uuid, timestamp: at(s) }; sp = uuid; return r; };
+  const subRecords = [
+    srec(3.5, { type: 'user', message: { role: 'user', content: REOPEN.agent.prompt }, rowSource: 'local' }),
+    srec(5, { type: 'assistant', message: { model, id: 'msg_probe_reopen_sub1', type: 'message', role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_probe_reopen_ls', name: 'Bash', input: { command: 'ls', description: 'List the files' } }], stop_reason: 'tool_use', stop_sequence: null, usage } }),
+    srec(5.1, { type: 'user', message: { role: 'user', content: [{ tool_use_id: 'toolu_probe_reopen_ls', type: 'tool_result', content: 'README.md\nnotes.txt' }] } }),
+    srec(11.5, { type: 'assistant', message: { model, id: 'msg_probe_reopen_sub2', type: 'message', role: 'assistant', content: [{ type: 'text', text: REOPEN.report }], stop_reason: 'end_turn', stop_sequence: null, usage } }),
+  ];
+  fs.writeFileSync(path.join(sub, `agent-${REOPEN.agentId}.jsonl`), subRecords.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  fs.writeFileSync(path.join(sub, `agent-${REOPEN.agentId}.meta.json`), JSON.stringify({ agentType: 'general-purpose', isBuiltIn: true, launchedWithDefaults: true, description: REOPEN.agent.description,
+    toolUseId: agentCall, spawnDepth: 1, requestShape: 'background', requestNonInteractive: true, model, modelNotNamed: true, finished: true }));
+  const last = new Date(t0 + 29500);
+  fs.utimesSync(file, last, last);
+  ccData.copyAs(prep.home, prep.folder, REOPEN_ID, ccData.towerId(REOPEN_ID));
+  ccData.copyAs(prep.home, prep.folder, REOPEN_ID, ccData.officialSideId(REOPEN_ID));
+  prep.sources.bgreopen = REOPEN_ID;
+  prep.shapes[REOPEN_ID] = ccData.shapeOf(file);
+  /* A transcript the real program wrote, named by AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT (from the work tree's root, or
+     absolute), with the folder of its subagents beside it: copied in as a conversation of the folder, its records'
+     folder made this one's. */
+  const real = process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT ? path.resolve(process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT) : '';
+  if (real && fs.existsSync(real)) {
+    const rid = path.basename(real, '.jsonl');
+    const first = fs.readFileSync(real, 'utf8').split('\n').map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).find((r) => r && typeof r.cwd === 'string');
+    const from = first ? first.cwd : '';
+    const swap = (text) => (from ? text.split(JSON.stringify(from).slice(1, -1)).join(JSON.stringify(prep.folder).slice(1, -1)) : text);
+    const dir = ccData.projectDir(prep.home, prep.folder);
+    fs.writeFileSync(path.join(dir, `${rid}.jsonl`), swap(fs.readFileSync(real, 'utf8')));
+    const subs = path.join(path.dirname(real), rid, 'subagents');
+    if (fs.existsSync(subs)) {
+      fs.mkdirSync(path.join(dir, rid, 'subagents'), { recursive: true });
+      for (const f of fs.readdirSync(subs)) fs.writeFileSync(path.join(dir, rid, 'subagents', f), swap(fs.readFileSync(path.join(subs, f), 'utf8')));
+    }
+    ccData.copyAs(prep.home, prep.folder, rid, ccData.towerId(rid));
+    ccData.copyAs(prep.home, prep.folder, rid, ccData.officialSideId(rid));
+    prep.sources.bgreal = rid;
+    prep.shapes[rid] = ccData.shapeOf(path.join(dir, `${rid}.jsonl`));
+  }
+}
+
+/* What probe bgreopen notes of a conversation opened again, under `label`: the rows of its commands and its subagent's
+   row (bgRows(), agentCards()), the lines of the tasks' ends (taskLines()) and the log's words; then a picture with
+   the commands in view and one with the ends of the tasks in view. */
+async function reopened(P, label, { commands, agent, last }) {
+  await sleep(1500);
+  await P.settle(3000);
+  P.note('bg rows', { label, rows: await P.frame.evaluate(bgRows, commands).catch((e) => e.message) });
+  P.note('agent cards', { label, cards: await P.frame.evaluate(agentCards, [agent]).catch((e) => e.message) });
+  P.note('task lines', { label, lines: await P.frame.evaluate(taskLines).catch((e) => e.message) });
+  P.note('log words', { label, words: await P.frame.evaluate(logWords).catch((e) => e.message) });
+  await P.scrollTo(commands[0]);
+  await P.snap(`${label}-calls`);
+  await P.scrollTo(last);
+  await sleep(600);
+  await P.snap(`${label}-ends`);
 }
 
 const PROBES = {
@@ -1183,9 +1376,36 @@ const PROBES = {
       /* The background one's row once it has ended, in view. */
       await P.scrollTo(R.agents[1].description);
       await look('all-ended-card');
+      /* Three commands run in the background (the turn bgcmds), ended one at a time: one completes and one fails, each
+         notice taken up in a turn of the program's own, and one the app stops. Each command's row (bgRows()) and the
+         lines of the tasks' ends (taskLines()) are noted as they run and once all have ended. */
+      const B = TURNS.BGCMDS;
+      const commands = B.commands.map((c) => c.description);
+      const lookBg = async (label) => {
+        await sleep(1200);
+        await P.settle(2500);
+        P.note('bg rows', { label, rows: await P.frame.evaluate(bgRows, commands).catch((e) => e.message) });
+        P.note('task lines', { label, lines: await P.frame.evaluate(taskLines).catch((e) => e.message) });
+        await P.scrollTo(commands[0]);
+        await P.snap(label);
+      };
+      await P.box();
+      await P.send('[turn:cc-probe] bgcmds');
+      if (!(await P.waitText(B.started, 20000))) P.note('no bgcmds turn', {});
+      await lookBg('bg-running');
+      P.gate(B.gates[0]);
+      if (!(await P.waitText(B.answers[0], 20000))) P.note('no answer to the first notice', {});
+      P.gate(B.gates[1]);
+      if (!(await P.waitText(B.answers[1], 20000))) P.note('no answer to the second notice', {});
+      P.gate(B.gates[2]);
+      await sleep(1500);
+      await lookBg('bg-ended');
+      await P.scrollTo(B.answers[1]);
+      await sleep(600);
+      await P.snap('bg-ended-tail');
     } finally {
       if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
-      for (const g of R.gates) P.gate(g);
+      for (const g of [...R.gates, ...TURNS.BGCMDS.gates]) P.gate(g);
     }
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
@@ -1741,6 +1961,13 @@ const PROBES = {
     await sleep(2500);
     await P.snap('rewind', { window: true });
     await P.key('Escape');
+  } },
+  bgreopen: { place: 'mid', items: ['C1.28'], before: async (t, prep) => { writeBgReopen(prep); }, run: async (P) => {
+    const commands = TURNS.BGCMDS.commands.map((c) => c.description);
+    if (await P.open('bgreopen')) await reopened(P, 'reopen', { commands, agent: REOPEN.agent.description, last: REOPEN.answers[2] });
+    if (!P.prep.sources.bgreal) return;
+    await P.t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    if (await P.open('bgreal')) await reopened(P, 'real', { commands, agent: REOPEN.agent.description, last: 'found 2 entries' });
   } },
   clear: { place: 'mid', items: ['C7.24'], run: async (P) => {
     if (!(await P.open('history'))) return;

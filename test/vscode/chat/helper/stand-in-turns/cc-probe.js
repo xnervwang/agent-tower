@@ -42,9 +42,17 @@
  *              Once the background one has ended, the program takes up the notice of its end in a turn of its own,
  *              as it does between turns: it starts again and the model answers SUBROWS.takenUp, with no message for
  *              the notice on its output and the notice kept in its transcript
+ *   bgcmds     the model runs the three commands of BGCMDS.commands in the background in one answer and ends the
+ *              turn; once gate `bgcmds-0` opens the first completes and the program takes up the notice of its end in a
+ *              turn of its own (its init, then BGCMDS.answers[0]), with no message for the notice on its output and the
+ *              notice kept in its transcript; once `bgcmds-1` opens the second fails with exit code 1 and is taken up
+ *              the same way; once `bgcmds-2` opens the third is stopped as the app's stop_task stops it, with no record
+ *              of its notice and no turn. Each notice says how long its command ran (BGCMDS.ran), as Claude Code
+ *              2.1.351 gives it
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const kit = require('./t7-bg-kit');
 
@@ -145,6 +153,26 @@ const SUBROWS = Object.freeze({
   awayUsage: Object.freeze({ total_tokens: 22400, tool_uses: 3, duration_ms: 3400 }),
   takenUp: 'The changelog check is done: every tag is named.',
 });
+/* The words, calls and gates of the bgcmds turn: three commands the model runs in the background in one answer, each
+   ending at a gate of its own, as Claude Code 2.1.351 ends them: the first completes, the second fails with exit code 1
+   and the third is stopped by the app (a stop_task request). `ran` is how long each ran, as the program says it. */
+const BGCMDS = Object.freeze({
+  opening: 'I will build the docs, check the links and watch the logs in the background.',
+  commands: Object.freeze([
+    Object.freeze({ command: 'npm run docs:build', description: 'Build the docs', run_in_background: true }),
+    Object.freeze({ command: 'npm run docs:links', description: 'Check the links', run_in_background: true }),
+    Object.freeze({ command: 'tail -f logs/app.log', description: 'Watch the logs', run_in_background: true }),
+  ]),
+  outputs: Object.freeze(['built 12 pages', 'broken: docs/guide.md#setup', '']),
+  ran: Object.freeze([2018, 3017, 6012]),
+  started: 'Started all three.',
+  answers: Object.freeze(['The docs build finished.', 'The link check failed with exit code 1.']),
+  gates: Object.freeze(['bgcmds-0', 'bgcmds-1', 'bgcmds-2']),
+});
+/* The notice the program gives the model once a command it ran in the background (task `taskId`, call `toolId`,
+   output in `file`) has ended with `status` and `summary`, as its transcript writes it. */
+const commandNotice = (taskId, toolId, file, status, summary) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
+  `<output-file>${file}</output-file>`, `<status>${status}</status>`, `<summary>${summary}</summary>`, '</task-notification>'].join('\n');
 /* The notice the program gives the model once subagent `title` that ran in the background (task `taskId`, call
    `toolId`) has finished with `report`, having used `usage`, as its transcript writes it. */
 const agentNotice = (taskId, toolId, title, report, usage) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
@@ -360,10 +388,52 @@ async function play(ctx, words) {
       ctx.out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: 0,
         usage: ctx.usage, num_turns: 1, result: R.takenUp, ...ctx.base() });
     });
+  } else if (what === 'bgcmds') {
+    const B = BGCMDS;
+    const calls = B.commands.map(() => ctx.id('toolu'));
+    const tasks = B.commands.map(() => ctx.id('task'));
+    const runs = B.commands.map(() => ctx.id('run'));
+    const files = tasks.map((t, i) => { const f = kit.fileOf(`${t}.output`); try { fs.writeFileSync(f, B.outputs[i] ? `${B.outputs[i]}\n` : ''); } catch (_) { /* no file */ } return f; });
+    /* The tasks running in the background, as the program lists them each time the list changes. */
+    const away = new Map();
+    const listed = () => kit.sys(ctx, 'background_tasks_changed', { tasks: [...away.values()] });
+    ctx.answer([{ type: 'text', text: B.opening }, ...B.commands.map((c, i) => ({ type: 'tool_use', id: calls[i], name: 'Bash', input: c }))], 'tool_use');
+    B.commands.forEach((c, i) => {
+      away.set(tasks[i], { task_id: tasks[i], run_id: runs[i], task_type: 'local_bash', description: c.description, start_time: Date.now() });
+      listed();
+      kit.sys(ctx, 'task_started', { task_id: tasks[i], run_id: runs[i], tool_use_id: calls[i], description: c.description, is_backgrounded: true, task_type: 'local_bash' });
+      kit.backgroundResult(ctx, calls[i], tasks[i], files[i]);
+    });
+    ctx.answer([{ type: 'text', text: B.started }], 'end_turn');
+    ctx.end(B.started);
+    /* Command `i` ends with `status` (the task's: 'completed', 'failed' or 'killed') and `summary`, the notice's status
+       `told`; with `answer`, the program then takes up the notice in a turn of its own, with no message for it on its
+       output and the notice kept in its transcript. A command the app stopped is told to the model with no record of
+       its notice and no turn, as Claude Code 2.1.351 does. */
+    const ended = (i, status, told, summary, answer) => {
+      kit.sys(ctx, 'task_updated', { task_id: tasks[i], run_id: runs[i], patch: { status, end_time: Date.now() } });
+      kit.sys(ctx, 'task_notification', { task_id: tasks[i], run_id: runs[i], tool_use_id: calls[i], status: told, output_file: files[i], summary, duration_ms: B.ran[i] });
+      away.delete(tasks[i]);
+      listed();
+      if (!answer) return;
+      ctx.keep({ type: 'user', uuid: crypto.randomUUID(), timestamp: new Date().toISOString(), origin: { kind: 'task-notification', producer: 'session-task', runId: runs[i] },
+        promptSource: 'system', rowSource: 'recorded', turnOrigin: 'task_notification', message: { role: 'user', content: commandNotice(tasks[i], calls[i], files[i], told, summary) } });
+      ctx.out({ type: 'system', subtype: 'init', model: ctx.model, tools: ['Bash', 'Read', 'Agent'], cwd: ctx.cwd, ...ctx.base() });
+      ctx.answer([{ type: 'text', text: answer }], 'end_turn');
+      ctx.end(answer);
+    };
+    (async () => {
+      if ((await kit.gate(B.gates[0])) === null) return;
+      ended(0, 'completed', 'completed', `Background command "${B.commands[0].description}" completed (exit code 0)`, B.answers[0]);
+      if ((await kit.gate(B.gates[1])) === null) return;
+      ended(1, 'failed', 'failed', `Background command "${B.commands[1].description}" failed with exit code 1`, B.answers[1]);
+      if ((await kit.gate(B.gates[2])) === null) return;
+      ended(2, 'killed', 'stopped', B.commands[2].description, '');
+    })();
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS };
