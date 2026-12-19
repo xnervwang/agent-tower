@@ -9,7 +9,8 @@
  * Claude Code page and Agent Tower's Codex page each get words in their message box, then the palette's Undo and Redo
  * (TRIES times each, in turn), then the palette opened and closed with Escape and words typed after it. A note after
  * each gives what the box held and a time line of the focus in three places: the window (W), the webview's frame that
- * holds the page (H) and the page (P), with the moments the step pressed its keys. Then each extension's side bar: Claude
+ * holds the page (H) and the page (P), with the moments the step pressed its keys, and the editing commands the page ran
+ * and the focus() it asked for, each with whether its frame and the frame that holds it had the focus then. Then each extension's side bar: Claude
  * Code's panel in front with the focus in its side bar view's box, and an Agent Tower chat tab in front with the focus
  * in the box of Agent Tower's side bar new conversation page, each given words and the palette's Undo. The probes judge
  * nothing. Taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's extension.
@@ -24,7 +25,7 @@ const { front } = require('./window-front');
 const I = cc.internals;
 const KEYS = keysOf(process.platform);
 const WORDS = 'one two';
-const TRIES = 3;
+const TRIES = 5;
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -44,6 +45,13 @@ function watch([t0, layer]) {
   document.addEventListener('focusin', (e) => push(`in ${desc(e.target)}`), true);
   document.addEventListener('focusout', (e) => push(`out ${desc(e.target)}`), true);
   window.addEventListener('message', (e) => { if (e.data && e.data.type === 'editHistory') push(`told-${e.data.command}`); });
+  /* In a page, each editing command run and each focus() asked for, with what came of it: what the page did. */
+  const held = () => { try { return window.parent !== window && window.parent.document.hasFocus(); } catch (_) { return null; } };
+  const where = () => `${document.hasFocus() ? '+frame' : ''}${held() ? '+held' : ''}`;
+  const exec = document.execCommand.bind(document);
+  document.execCommand = (c, ...a) => { const w0 = where(); const ok = exec(c, ...a); push(`exec ${c}${w0}=${ok}`); return ok; };
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (...a) { const w0 = where(); focus.apply(this, a); push(`focus() ${desc(this)}${w0} -> ${desc(document.activeElement)}${document.hasFocus() ? '+' : '-'}`); };
   setInterval(() => { const s = state(); if (s !== r.last) { r.last = s; push(s); } }, 15);
   r.last = state();
   push(r.last);
