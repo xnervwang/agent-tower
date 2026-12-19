@@ -45,6 +45,16 @@ const THINKING_BUDGET = 31999;
 /* The permission modes, in the order Claude Code's Shift+Tab goes through them; Don't ask (dontAsk), which denies what
    needs approval, comes first. */
 const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
+/* The permission mode a new conversation starts in, from the window's Claude Code settings `s` (the chat host's
+   claudeSettings(): initialPermissionMode is the mode its setting names, else the one picked last), as Claude Code's
+   own claudeCode.initialPermissionMode names it: 'manual' is the default mode, and Bypass permissions is the default
+   mode too unless allowDangerouslySkipPermissions is on; '' when none is named, which leaves it to Claude Code. */
+function startingMode(s) {
+  const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
+  const m = asked === 'manual' ? 'default' : asked;
+  if (!MODES.includes(m)) return '';
+  return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+}
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
 const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/extensions', '.vscode-insiders/extensions', '.vscode-server-insiders/extensions']);
 /* Claude Code's VS Code extension, whose folder a window reports (claudeSettings().extensionPath). */
@@ -308,7 +318,7 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
 
 module.exports = {
-  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING,
 };
