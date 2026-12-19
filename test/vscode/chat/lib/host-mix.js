@@ -37,7 +37,8 @@ const ASKS = 'Hello there, please fix the failing test';
 const EDITOR = '#workbench\\.parts\\.editor';
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 
-/* The released package: AGENT_TOWER_OLD_VSIX, or OLD_VERSION from Open VSX, downloaded into `dir` once. */
+/* The released package: AGENT_TOWER_OLD_VSIX, or OLD_VERSION downloaded into `dir` once, from the Visual Studio
+   Marketplace, which keeps every release, or else from Open VSX, which keeps only the latest few. */
 async function oldPackage(dir) {
   const given = process.env.AGENT_TOWER_OLD_VSIX;
   if (given && fs.existsSync(given)) return given;
@@ -45,10 +46,20 @@ async function oldPackage(dir) {
   const file = path.join(dir, `agent-tower-${version}.vsix`);
   if (fs.existsSync(file)) return file;
   fs.mkdirSync(dir, { recursive: true });
-  const url = `https://open-vsx.org/api/xnervwang/agent-tower/${version}/file/xnervwang.agent-tower-${version}.vsix`;
-  const r = await fetch(url, { redirect: 'follow' });
-  if (!r.ok) throw new Error(`downloading ${url}: HTTP ${r.status}`);
-  fs.writeFileSync(`${file}.part`, Buffer.from(await r.arrayBuffer()));
+  const urls = [
+    `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/xnervwang/vsextensions/agent-tower/${version}/vspackage`,
+    `https://open-vsx.org/api/xnervwang/agent-tower/${version}/file/xnervwang.agent-tower-${version}.vsix`,
+  ];
+  const failed = [];
+  let body = null;
+  for (const url of urls) {
+    const r = await fetch(url, { redirect: 'follow' }).catch((e) => ({ ok: false, status: e.message }));
+    const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+    if (b && b.subarray(0, 2).toString() === 'PK') { body = b; break; }
+    failed.push(`${url}: ${b ? 'not a .vsix' : `HTTP ${r.status}`}`);
+  }
+  if (!body) throw new Error(`downloading Agent Tower ${version}: ${failed.join('; ')}`);
+  fs.writeFileSync(`${file}.part`, body);
   fs.renameSync(`${file}.part`, file);
   return file;
 }
