@@ -7,7 +7,7 @@
  * A new Codex conversation opened in a tab shows Codex's sign-in page (src/host/codex-cmds.js page(),
  * media/codex-signin.js on the page), as Codex's own tab does: while the conversation waits for its first message and
  * Codex wants a sign-in, the page hears homeCodex { signIn: true } once loaded, its homeSignIn asks reach Codex's
- * sign-in as the home page's do, and the page gets their answers and hears when Codex says a sign-in ended; once Codex
+ * sign-in as the home page's do, and the page receives their answers and the end of each sign-in; once Codex
  * is signed in the page is told to show the conversation. A page in the side bar, a conversation with messages, and a
  * page not showing the sign-in page are left alone. The view's title bar has no Session History and no New Session
  * while the view shows Codex's sign-in page. The engine is a stand-in that answers in the shapes
@@ -100,7 +100,7 @@ test('a new Codex conversation\'s page in a tab shows Codex\'s sign-in page whil
   const before = engine.asked.length;
   p.onMessage({ type: 'homeSignIn', how: 'chatgpt' });
   await settle();
-  assert.equal(engine.asked.length, before, 'a page that no longer shows the sign-in page starts no sign-in');
+  assert.equal(engine.asked.length, before, 'back on the conversation, the page cannot start a sign-in');
   p.dispose();
   c.dispose();
 });

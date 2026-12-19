@@ -235,7 +235,7 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   t.plan.dispose();
 });
 
-test('as a message starts a turn, the pages ask to trust the hooks waiting for trust, and the turn does not wait for the answer; only what the ask named is trusted, and a list that changed is asked about again', async () => {
+test('as a message starts a turn, the pages ask to trust the waiting hooks and the turn goes on without the answer; only the hooks the ask named are trusted, and a changed list is asked about again', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
@@ -654,7 +654,7 @@ test('when Codex\'s home changes while the trust dialog is open, nothing is trus
   await t.control.state.handlers[COMMANDS.trust]();
   const names = t.f.names();
   assert.deepEqual([asked, names.filter((n) => n === 'trustPluginHooks').length, names.filter((n) => n === 'pluginHooks').length], [2, 1, 3],
-    'two trust answers, one trust written, and three lists of the hooks');
+    'two answers to the trust dialog, the trust written once, and the hooks listed three times');
   assert.ok(names.lastIndexOf('pluginHooks') < names.indexOf('trustPluginHooks'), 'the trust is written after the last list');
   assert.equal(t.plan.planNotice(), null);
   t.plan.dispose();

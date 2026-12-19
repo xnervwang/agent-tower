@@ -828,14 +828,14 @@ function createEngine(ctx = {}) {
     return s._approvalConfig.get(cwd);
   }
   const folderConfig = (s, cwd) => configReading(s, cwd).then((r) => r.config || null);
-  /* Forgets the engine's readings of config.toml on handle `s` for new conversations (configReading(), folderless(),
-     permission-picks.js) after the engine writes the file. */
+  /* Clears what handle `s` has cached from config.toml for new conversations (configReading(), folderless(),
+     permission-picks.js), once the engine has written the file. */
   const forgetConfig = (s) => { if (s) { s._approvalConfig = null; s._noFolderConfig = null; s._permissionPicks = null; } };
-  /* A part of a config key path: bare when it is letters, digits, `_` and `-` only, JSON-quoted otherwise. */
+  /* A part of a config key path, quoted where TOML does not allow it as a bare key. */
   const keyPart = (k) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
   /*
    * The model and effort picked in a conversation's model menu, saved in config.toml on handle `s` for the
-   * conversations started after it, as Codex's composer saves them (its setDefaultModelConfig). The keys are model and
+   * conversations started after it, as Codex's composer's setDefaultModelConfig saves them. The keys are model and
    * model_reasoning_effort, in the profile that config.toml selects, if any; the app-server reads config.toml again.
    */
   async function keepModel(s, { model, effort }) {
@@ -850,12 +850,12 @@ function createEngine(ctx = {}) {
       { keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' }], filePath: null, expectedVersion: null, reloadUserConfig: true });
     forgetConfig(s);
   }
-  /* Whether channel `name` is signed in with ChatGPT, as its authState() says. */
+  /* Whether channel `name` is signed in with ChatGPT. */
   async function chatgptOn(name) {
     if (typeof engine.authState !== 'function') return false;
     try { const a = await engine.authState({ channel: name }); return !!a && a.authMethod === 'chatgpt'; } catch (_) { return false; }
   }
-  /* The model and effort of a new conversation (new-choice.js), from config.toml `config` and what `opts` asks for
+  /* A new conversation's model and effort (new-choice.js), from config.toml `config` and what `opts` asks for
      ({ model, effort }); the sign-in is read only where it can change the model: a config.toml model on the openai
      provider that Codex does not list. */
   async function startChoice(s, name, config, opts = {}) {
@@ -870,8 +870,8 @@ function createEngine(ctx = {}) {
    * The approval settings a new conversation starts with, from `approval` (startSettings()) and Codex's requirements
    * and permission profiles for its folder (`picks`, permission-picks.js readPicks), which Codex's composer also waits
    * for before it starts a new chat: Approve for me where the requirements make `model` run with automatic review;
-   * none (Codex then works them out) where the requirements leave out the mode picked last, or, with no mode picked
-   * last, where `approval` is Ask for approval and the requirements do not allow the default profile.
+   * none, leaving Codex to work them out, where the requirements leave out the mode picked last, or where no mode was
+   * picked and `approval` is Ask for approval but the requirements do not allow the default profile.
    */
   function startUnder(approval, picks, model) {
     if (!picks) return approval;
@@ -1777,8 +1777,7 @@ function createEngine(ctx = {}) {
          (startUnder()). */
       const [, , here, picks] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd), readPicks(s, cwd)]);
       const own = await folderConfig(s, cwd);
-      /* The page that waited for this message (opts.replaces), whose effort is taken for a model Codex does not list
-         when the options give none. */
+      /* The page that waited for this message (opts.replaces), whose effort is taken when the options give none. */
       const waited = typeof opts.replaces === 'string' ? open.get(opts.replaces) : null;
       const waitedEffort = !opts.effort && waited && typeof waited.standsBy === 'function' && waited.standsBy() && typeof waited._effort === 'function'
         && modelIdOfConv(waited) === String(opts.model || '').replace(/^codex\//, '') ? String(waited._effort() || '') : '';
@@ -1800,8 +1799,8 @@ function createEngine(ctx = {}) {
       const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(startConfig ? { config: startConfig } : {}), ...(approval || {}),
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
-      /* A model Codex does not list runs at the effort new-choice.js picks for a new conversation, which each turn then
-         carries. */
+      /* A model Codex does not list runs at the effort new-choice.js picks for a new conversation (the waiting page's,
+         where it had one), which each turn then carries. */
       const effort = opts.effort || r.reasoningEffort || newChoice({ asked: r.model || model || choice.model, askedEffort: choice.effort, config: own, models: modelsHere(s) }).effort || '';
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort, policy: policyOf(r), config, memories, picks, picksRead: true });
       if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);

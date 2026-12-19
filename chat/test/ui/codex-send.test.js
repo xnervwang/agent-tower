@@ -6,10 +6,10 @@
 /*
  * A Codex page's send button and message box as Codex's own panel has them (media/codex-cmds.js): no hover on either,
  * the button named Send, Queue or Steer while a turn runs, Resume after a turn that was interrupted or failed in a way
- * Codex retries, and Persistent mode's Sleeping with the time slept and the effort the turn started with. And which of
- * the stop and send buttons the row under the box shows (media/chat.js paintSend): while a turn runs, the stop button
- * with the box empty and the send button alone, no stop button beside it, once words or files are in the box. And that
- * a click on the send button (Send, Queue or Steer) leaves the keyboard in the message box (keepBoxFocus).
+ * Codex retries, and Persistent mode's Sleeping with the time slept and the effort the turn started with. While a turn
+ * runs, the row under the box shows the stop button with the box empty and the send button in its place once words or
+ * files are in the box (media/chat.js paintSend). A click on the send button leaves the keyboard in the message box
+ * (keepBoxFocus).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -237,7 +237,7 @@ test('while a Codex turn runs, words or files in the box put the send button in 
   const s = { busy: false, files: false };
   const composerSet = { followUp: 'queue' };
   const paint = make('Codex', () => s.busy, input, () => s.files, stopBtn, sendBtn, { queue: true }, composerSet, () => {});
-  /* The row as Codex's own page has it in each case: [stop shown, send shown, the send button's name]. */
+  /* The row in each case: [stop shown, send shown, the send button's name]. */
   const row = () => { paint(); return [!stopBtn.hidden, !sendBtn.hidden, sendBtn.hidden ? '' : name.label]; };
   assert.deepEqual(row(), [false, true, 'Send'], 'no turn running, the box empty');
   input.value = 'Fix the totals';
@@ -246,15 +246,15 @@ test('while a Codex turn runs, words or files in the box put the send button in 
   s.busy = true;
   assert.deepEqual(row(), [true, false, ''], 'a turn running, the box empty: the stop button alone');
   input.value = 'and then tell me what it printed';
-  assert.deepEqual(row(), [false, true, 'Queue'], 'a turn running, words typed: Queue alone, no stop button');
+  assert.deepEqual(row(), [false, true, 'Queue'], 'a turn running, words typed: Queue in the stop button\'s place');
   composerSet.followUp = 'steer';
   assert.deepEqual(row(), [false, true, 'Steer'], 'messages joining the turn: Steer alone');
   composerSet.followUp = 'queue';
   input.value = '   ';
-  assert.deepEqual(row(), [true, false, ''], 'the words taken out again: the stop button back');
+  assert.deepEqual(row(), [true, false, ''], 'only spaces in the box: the stop button again');
   input.value = '';
   s.files = true;
-  assert.deepEqual(row(), [false, true, 'Queue'], 'a file alone in the box: Queue alone');
+  assert.deepEqual(row(), [false, true, 'Queue'], 'only a file in the box: Queue in the stop button\'s place');
   s.files = false;
   s.busy = false;
   assert.deepEqual(row(), [false, true, 'Send'], 'the turn over');
@@ -271,17 +271,17 @@ test('on a Codex page a click on Send, Queue or Steer leaves the keyboard in the
   const make = new Function('AGENT', 'sendBtn', 'input', 'canFocus', 'selectedInLog', 'document', `${pageFn('keepBoxFocus')}\nreturn keepBoxFocus;`);
   const sendBtn = { id: 'send' };
   const log = { id: 'log' };
-  /* How many times the box was given the focus, the message sent by `submitter` with the keyboard on `on` (the button,
-     as a click on it puts it there). */
+  /* How many times the box was given the focus when `submitter` sent the message with the keyboard on `on` (by default
+     the button, where a click leaves it). */
   const run = (agent, submitter, o = {}) => {
     const input = { focused: 0, focus() { this.focused++; } };
     make(agent, sendBtn, input, (x) => x === input && o.shown !== false, () => o.selected === true, { activeElement: 'on' in o ? o.on : sendBtn })({ submitter });
     return input.focused;
   };
-  assert.equal(run('Codex', sendBtn), 1, 'sent with the button: the keyboard goes to the box, where the button that hides would leave it on nothing');
+  assert.equal(run('Codex', sendBtn), 1, 'sent with the button: the keyboard goes to the box rather than staying on the button that hides');
   assert.equal(run('Codex', null), 0, 'sent with no button (Enter in the box sends without the form)');
   assert.equal(run('Codex', { id: 'other' }), 0, 'sent by another button');
-  assert.equal(run('Codex', sendBtn, { on: log }), 0, 'the keyboard on the log, the button clicked by a script: it stays on the log');
+  assert.equal(run('Codex', sendBtn, { on: log }), 0, 'the button clicked by a script while the keyboard is on the log: the keyboard stays there');
   assert.equal(run('Codex', sendBtn, { selected: true }), 0, 'words selected in the log stay selected');
   assert.equal(run('Codex', sendBtn, { shown: false }), 0, 'the box not shown');
   for (const agent of ['Claude Code', 'OpenCode']) assert.equal(run(agent, sendBtn), 0, `${agent}: as it was`);

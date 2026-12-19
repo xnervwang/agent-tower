@@ -21,9 +21,10 @@
  *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window'). VS Code's
  *                           own requests reach the proxy only on Windows. The proxy recognizes them by the VS Code name
  *                           in Chromium's user agent. On Windows it also reads which program made a connection to
- *                           another host, and the programs that started it: one with no codex among them, or one
- *                           whose name could not be read that asked for a host of Anthropic's, is refused all the
- *                           same and recorded as kind 'other', not as codex's. Resolves with
+ *                           another host, with its parent processes. A connection from a program with no codex in
+ *                           that chain, or from one whose name could not be read and that asked for one of
+ *                           Anthropic's hosts, is refused all the same but recorded as kind 'other', not as codex's.
+ *                           Resolves with
  *                           { dir, port, url, env(), events(), stop() }; env()
  *                           gives the variables that point a program's connections at the proxy, plus the one that
  *                           keeps codex's remote control from starting (proxyEnv()).
@@ -476,18 +477,18 @@ function record(dir, e) {
   fs.appendFileSync(path.join(dir, EVENTS), `${JSON.stringify({ at: new Date().toISOString(), ...e })}\n`);
 }
 
-/* On Windows, where the whole window has the proxy's variables, the program at the other end of a connection to the
-   proxy (port `to`) from port `from` of this machine, and the programs that started it, nearest first: [{ pid, name }],
-   [] when they could not be read. The program's id is read with netstat, quick enough to find the connection still
-   open (Claude Code's program closes one the proxy has not answered within some 20 ms), and the names and the
-   programs that started it with PowerShell afterwards, from the id. */
+/* On Windows, where the whole window has the proxy's variables: the program at the other end of a connection to the
+   proxy (port `to`) from port `from` of this machine, followed by its parent processes, nearest first: [{ pid, name }],
+   [] when they could not be read. netstat reads the program's id quickly enough to find the connection still open
+   (Claude Code's program closes one the proxy has not answered within some 20 ms); PowerShell then reads the names and
+   the parents from the id. */
 const WHO = (pid) => [
   '$all = @{}; foreach ($x in Get-CimInstance Win32_Process) { $all[[int]$x.ProcessId] = $x }',
   `$p = ${Number(pid)}; $seen = @{}`,
   'while ($p -gt 0 -and $all.ContainsKey($p) -and -not $seen.ContainsKey($p)) { $seen[$p] = 1; $x = $all[$p]; Write-Output "$($x.ProcessId)`t$($x.Name)"; $p = [int]$x.ParentProcessId }',
 ].join('\n');
-/* The id of the program whose connection from port `from` to port `to` of this machine netstat's output `text`
-   lists, 0 when it lists none. */
+/* The program id that netstat's output `text` lists for the connection from local port `from` to port `to`, or 0
+   when it lists none. */
 function pidIn(text, from, to) {
   for (const line of String(text || '').split(/\r?\n/)) {
     const m = /^\s*TCP\s+127\.0\.0\.1:(\d+)\s+127\.0\.0\.1:(\d+)\s+\S+\s+(\d+)\s*$/i.exec(line);
@@ -500,9 +501,9 @@ const runOut = (file, args) => new Promise((done) => {
   /* PowerShell started with a pipe for its input can wait for it to close before it runs the command. */
   if (child.stdin) child.stdin.end();
 });
-/* The programs that started each program read, by its id: a program refused once asks again and again (Claude Code's,
+/* The parent chain of each program already read, by its id: a program refused once asks again and again (Claude Code's,
    a dozen times in half a minute), and reading every program on the machine each time with PowerShell, several at
-   once, takes the machine's processors from the window under test. One PowerShell runs at a time. */
+   once, would starve the window under test of CPU. One PowerShell runs at a time. */
 const chains = new Map();
 let chainQueue = Promise.resolve();
 function chainOf(pid) {
@@ -523,7 +524,8 @@ function windowsProgramOf(from, to) {
   });
 }
 
-/* A program `chain` (programOf's) holds a codex: the codex itself, or a program a codex started (its git, say). */
+/* Whether `chain` (programOf's) includes a codex, as the program itself or as one of its parents (for a git that a
+   codex started, say). */
 const isCodex = (chain) => chain.some((x) => /^codex(\.exe)?$/i.test(String(x && x.name)));
 /* Hosts of Anthropic's, which a codex reaches only through a model provider at one of them, and checkConfig() refuses a
    provider that is not on this machine before the codex starts: one asked for by a program whose name could not be
@@ -543,8 +545,8 @@ function attribute(e, chain) {
 }
 
 /* The proxy of guard folder `dir`, listening once it has written its port to <dir>/port. A connection to another host
-   is answered once `programOf` (on Windows windowsProgramOf, elsewhere none: only the wrapped codex programs have the
-   proxy there) has said which program made it. */
+   is answered once `programOf` has said which program made it. On Windows that is windowsProgramOf; elsewhere there is
+   none, since only the wrapped codex programs use the proxy there. */
 function serve(dir, { programOf = process.platform === 'win32' ? windowsProgramOf : null } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const who = async (sock) => {
@@ -672,7 +674,7 @@ function describe(e) {
   const chain = Array.isArray(e.program) && e.program.length ? e.program.map((x) => `${x.name} (${x.pid})`).join(' started by ') : '';
   if (e.kind === 'other') {
     const who = chain && !e.by ? `${chain}, not a codex,` : `a program whose name could not be read${chain ? ` (${chain})` : ''}, not a codex as it asked for a host of Anthropic's,`;
-    return `${who} tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''} through the proxy the window has on Windows; refused, and not counted against codex`;
+    return `${who} tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''} through the window's proxy on Windows; refused, and not counted against codex`;
   }
   return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}${chain ? `: ${chain}` : ''}; the tests' codex programs may connect only to this machine`;
 }

@@ -31,7 +31,7 @@
  *                      in below.
  *   cx-composer-turn   a turn, in Codex's default mode, that asks to run three commands: Enter in the empty box answers
  *                      the first request with its first answer; a click on the second's card leaves the focus on its
- *                      Allow once, where Enter answers it; a click on its first button answers the third; then
+ *                      Allow once, where Enter answers it; a click on the third's first button answers it; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
@@ -304,7 +304,7 @@ async function menu(t) {
   const { page, check, shot, until, sleep } = t;
   await standIn(t);
   const { id, chat } = await openCodex(t);
-  if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, id, chat); return; }
+  if (!check(!!chat, 'a new Codex conversation opens a Codex page on the stand-in app-server')) { await leave(t, id, chat); return; }
 
   /* Read with the menu shut once the log's room under the bottom bar matches the bar's current height (chat.js floatH:
      the bar's offsetHeight as the log's padding), which the page sets a moment after the bar changes. */
@@ -345,16 +345,16 @@ async function menu(t) {
     'the words beside a row\'s name start after it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
   check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
     'the names of the rows led by an icon start at one left edge', column);
-  /* The menu's Codex section, as Codex's own command list draws it: every row led by an icon, Compact and Init too, and
-     the list as wide as the message box. */
+  /* The menu's Codex section, as Codex's own command list draws it: every row led by an icon, and the list as wide as
+     the message box. */
   const own = named.filter((r) => r.section === 'Codex');
   const ownLeft = own.map((r) => r.name.left);
   check(own.length > 2 && own.every((r) => r.led) && own.filter((r) => /^(Compact|Init)$/.test(r.text)).every((r) => r.icon)
     && own.some((r) => /^Compact$/.test(r.text)) && ownLeft.every((x) => SP.near(x, ownLeft[0], px, 1)),
-  'in the "/" menu\'s Codex section every row starts with an icon, Compact and Init with icons of their own, so that every name starts at the same left edge',
+  'in the "/" menu\'s Codex section every row, Compact and Init too, starts with an icon, so that every name starts at the same left edge',
     own.map((r) => ({ text: r.text, led: r.led, icon: r.icon, left: r.name.left })));
   check(!!words.menu && SP.near(words.menu.left, words.box.left, px, 1) && SP.near(words.menu.right, words.box.right, px, 1),
-    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, with its left and right edges at the box's edges`, { menu: words.menu, box: words.box });
+    `on a page ${words.page} pixels wide the "/" menu lines up with both edges of the message box`, { menu: words.menu, box: words.box });
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
     expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
@@ -391,7 +391,7 @@ async function menu(t) {
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
   check(!!d && d.inDock && !d.overPage && d.modal === null && d.role === 'region' && d.title === 'Status' && d.close === 'Close' && d.box && d.inputFocus,
-    'Enter takes the lit row: Codex\'s Status card, titled Status and with a Close button, sits in the dock over the message box, not over the page, and the message box keeps the focus', d);
+    'Enter takes the lit row: Codex\'s Status card opens in the dock over the message box, not over the page, and the box keeps the focus', d);
   check(!!d && d.input === '' && d.users === users, 'the words typed go and nothing is sent', d);
   check(!!d && !d.rows.some((r) => r[0] === 'Session/Chat:') && d.rows.some((r) => r[0] === 'Rate limit:' && r[1] === 'Unavailable'),
     'before the first message the card names no conversation, as Codex\'s /status, and says the rate limit is unavailable', d);
@@ -405,7 +405,7 @@ async function menu(t) {
   if (check(!!(await until(() => chat.evaluate(readStatus), 10000)), '"/status" and Enter open the card again before its Close button is used')) {
     await chat.click('#codexStatus .cx-status-close');
     const gone = await until(() => chat.evaluate(statusGone), 5000);
-    check(!!gone, 'its Close button closes it');
+    check(!!gone, 'the Close button closes the card');
     check(!!gone && gone.focus === 'input', 'after its Close button is clicked, the message box has the focus', gone);
   }
   await reasoningIcons(t, chat);
@@ -437,7 +437,7 @@ async function modelRing(t, chat) {
     const width = parseFloat(c.outlineWidth) || 0, offset = parseFloat(c.outlineOffset) || 0;
     const b = m.getBoundingClientRect(), p = pill ? pill.getBoundingClientRect() : b;
     const clip = pill ? getComputedStyle(pill).overflow !== 'visible' : false;
-    /* The ring's outer edge: its offset plus its width outside the button. */
+    /* How far the ring reaches past the button's edge; a negative offset draws it inside. */
     const out = offset + width;
     return { style: c.outlineStyle, width, offset, two, color: c.outlineColor, clip,
       inside: b.left - out >= p.left - 0.5 && b.right + out <= p.right + 0.5 && b.top - out >= p.top - 0.5 && b.bottom + out <= p.bottom + 0.5 };
@@ -753,13 +753,13 @@ async function pageStep(t) {
   /* Any left are closed by their ×, so that they are not in the next picture. */
   await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
 
-  /* Files dropped from the system are added as a file picked with "+" is (chat.js addFiles, codex-messages.js
+  /* Files dropped from the system are added like a file picked with "+" (chat.js addFiles, codex-messages.js
      fileTile): a PDF, which "+" takes by its path, is added without a toast and shown as the same square as the picked
-     file, with both names, and the name of a picture's chip beside them, on one line. Dropping the picked file twice more adds
-     nothing, as Codex's panel lists a file picked twice only once, and a file picked after a copy of it was dropped
-     takes the copy's place. The extension compares the bytes ('sameFile'), and the page waits for all of its replies
-     before each look. "+" > Files and folders hands the extension the paths it picked
-     ('dropFiles', codex-chrome.js cxChromePicked), as the page does here. */
+     file, with both names, and the name of a picture's chip beside them, on one line. Dropping the picked file twice
+     more adds nothing, as Codex's panel lists a file picked twice only once, and a file picked after a copy of it was
+     dropped takes the copy's place. The extension compares the bytes ('sameFile'), and the page waits for all of its
+     replies before each look. "+" > Files and folders hands the extension the paths it picked ('dropFiles',
+     codex-chrome.js cxChromePicked), as the page does here. */
   const dropDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-composer-drop-'));
   const NOTE_WORDS = 'Export notes\nRows are joined with commas.\n';
   const OTHER_WORDS = 'Other notes\n';
@@ -813,7 +813,7 @@ async function pageStep(t) {
   const said = await refusals();
   check(took && !!picked && !!row && row.tiles.map((x) => x.name).join(', ') === 'notes.txt, notes.pdf' && samePath(row.tiles[0].title, notesPath) && !said.length
     && !row.chips.length && !row.others.length,
-  'a PDF dropped on a Codex page is added as a file picked with "+" is, with no toast, and dropping the picked file twice more adds nothing', { took, picked, row: row || await readRow(), said });
+  'a PDF dropped on a Codex page is added like a file picked with "+", with no toast, and the picked file dropped twice more is not added again', { took, picked, row: row || await readRow(), said });
   check(!!row && row.tiles.length === 2 && SP.near(row.tiles[0].w, row.tiles[1].w, px, 1) && SP.near(row.tiles[0].h, row.tiles[1].h, px, 1)
     && SP.near(row.tiles[0].bottom, row.tiles[1].bottom, px, 1) && SP.near(row.tiles[0].nameMid, row.tiles[1].nameMid, px, 1),
   'the dropped file is the same square as the picked one, bottoms in line and the two names on one line', row);
@@ -873,17 +873,17 @@ async function turn(t) {
   await start.fill('#input', 'three');
   await start.press('#input', 'Enter');
   const chat = await frameWith(page, 'body[data-agent="Codex"] #log .permission', 30000);
-  if (!check(!!chat, 'the message starts a turn whose first request shows in the page', requests().map((r) => r.method).slice(-20))) { await leave(t, startId, start); return; }
+  if (!check(!!chat, 'the message starts a turn, and its first request shows in the page', requests().map((r) => r.method).slice(-20))) { await leave(t, startId, start); return; }
   const cards = () => chat.evaluate(readCards);
   const open = (r, n) => r.cards.some((c) => c.open && c.text.includes(`echo ${n}`));
   const waitFor = (n) => until(() => cards().then((r) => (open(r, n) && ![1, 2, 3].filter((x) => x !== n).some((x) => open(r, x)) ? r : null)), 15000);
 
   const one = await waitFor(1);
-  if (!check(!!one, 'the request to run echo 1 waits with its answers', await cards())) { await leave(t, startId, chat); return; }
+  if (!check(!!one, 'the request to run echo 1 shows with its answers', await cards())) { await leave(t, startId, chat); return; }
   /* The request takes the message box's place as on Codex's own page, the box and its row of buttons out of the page
      while it waits, with the keyboard on its first answer: Enter answers it with that answer. */
   const onOne = await until(() => cards().then((r) => (r.focusText === 'Allow once' && !r.boxShown ? r : null)), 5000) || await cards();
-  check(onOne.focusText === 'Allow once' && !onOne.boxShown, 'the request takes the message box\'s place, the box leaves the page, and the keyboard is on its Allow once', onOne);
+  check(onOne.focusText === 'Allow once' && !onOne.boxShown, 'the request takes the message box\'s place, and its Allow once has the focus', onOne);
   await page.keyboard.press('Enter');
   const two = await waitFor(2);
   check(!!two && two.users === one.users && two.input === '', 'Enter on it picks the waiting request\'s first answer and sends nothing', two || await cards());
@@ -899,9 +899,9 @@ async function turn(t) {
     'a click on the words of a request\'s card leaves the keyboard on its Allow once, where the request put it', focused);
   await page.keyboard.press('Enter');
   const three = await waitFor(3);
-  check(!!three && three.users === one.users && three.input === '', 'Enter then picks that request\'s first answer and sends nothing', three || await cards());
-  /* While the third waits, the page's script puts a draft in the box, which is out of the page, as words typed before
-     the request came stay there. */
+  check(!!three && three.users === one.users && three.input === '', 'Enter on that card then answers it with Allow once, sending nothing', three || await cards());
+  /* While the third waits and the box is hidden, the page's script puts a draft in it, as words typed before the
+     request came stay there. */
   await chat.evaluate((d) => { const i = document.getElementById('input'); i.value = d; i.dispatchEvent(new Event('input', { bubbles: true })); }, DRAFT);
   const pressed = await chat.evaluate(pressFirst, 'echo 3');
   check(pressed, 'the third request is answered by its first button');
@@ -920,7 +920,7 @@ async function turn(t) {
   check(!!kept && kept.draft === DRAFT && kept.focus === 'input', 'Keep manual approvals puts the message box back with its draft and the focus in it', kept || await chat.evaluate(readNudge));
   if (typeof keptManual === 'boolean') {
     const left = await ext('return api.test.keepManualApprovals(arg);', keptManual).catch((e) => ({ error: e.message }));
-    check(left === keptManual, 'Keep manual approvals is set back to what the step found', { found: keptManual, left });
+    check(left === keptManual, 'Keep manual approvals goes back to how the step found it', { found: keptManual, left });
   }
   await shot('cx-composer-nudge-kept', { features: ['codex approval suggestion'], part: EDITOR,
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });

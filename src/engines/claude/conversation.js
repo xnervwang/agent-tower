@@ -986,25 +986,35 @@ function createConversation(opts) {
 
   const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0, lastSaidAt: 0 };
   /* What the turn in progress has said since its last tool call (quiet-reply.js), and lastReplyAt as it was before the
-     turn, or before the message sent during it that the rest of it answers: a turn that ends quietly puts it back. */
+     turn, or before the message sent during it that the rest of it answers: a turn that ends quietly puts it back.
+     Words that are a quiet reply so far, or the start of [[quiet]] as it streams, do not move lastReplyAt while they may
+     still be the turn's quiet end (`heldAt`, when they came): the conversation host writes lastReplyAt as it goes, and
+     a session list reading it then would mark the conversation unread until the turn ends. Once they turn out to be
+     words to read, by more words, a tool call or a turn that does not end quietly, they are the last reply. */
   let replyTail = createReplyTail();
   let replyBefore = 0;
+  let heldAt = 0;
+  const release = () => { if (heldAt) conv.lastReplyAt = Math.max(conv.lastReplyAt, heldAt); heldAt = 0; };
   const noteReply = (ev) => {
     if (ev.type === 'turnStart') {
       replyTail = createReplyTail();
       replyBefore = conv.lastReplyAt;
+      heldAt = 0;
     } else if (ev.type === 'userMessage') {
       /* A message that comes during the turn, the user's or another conversation's, a task's end or a timer's, starts
          what the rest of the turn answers, as such a record starts a turn in the transcript (quiet-reply.js). */
-      if (!replyTail.quiet()) replyBefore = conv.lastReplyAt;
+      if (replyTail.quiet()) heldAt = 0;
+      else { release(); replyBefore = conv.lastReplyAt; }
       replyTail = createReplyTail();
     } else if (ev.type === 'text') {
       replyTail.text(ev.delta);
-      conv.lastReplyAt = conv.lastSaidAt = ev.at || now();
+      conv.lastSaidAt = ev.at || now();
+      if (replyTail.mayBeQuiet()) heldAt = conv.lastSaidAt;
+      else { heldAt = 0; conv.lastReplyAt = conv.lastSaidAt; }
     } else if (ev.type === 'reasoning') replyTail.thinking();
-    else if (ev.type === 'toolCall' || ev.type === 'toolResult') replyTail.call();
+    else if (ev.type === 'toolCall' || ev.type === 'toolResult') { release(); replyTail.call(); }
     else if (ev.type === 'turnEnd') {
-      if (replyTail.quiet()) conv.lastReplyAt = replyBefore;
+      if (replyTail.quiet()) { heldAt = 0; conv.lastReplyAt = replyBefore; } else release();
       replyTail = createReplyTail();
       replyBefore = conv.lastReplyAt;
     }

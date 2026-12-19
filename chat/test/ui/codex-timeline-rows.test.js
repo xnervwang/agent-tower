@@ -310,7 +310,7 @@ test("Agent Tower's notice to a supervisor looks the same on every page, while C
   ownEntry.el.append(el('summary'), ownEntry.body);
   const { p } = page(() => [towerEntry, ownEntry]);
   p.paintTimeline();
-  assert.equal(towerEntry.el.open, false, 'the notice to a supervisor stays folded to its summary line');
+  assert.equal(towerEntry.el.open, false, 'the notice to a supervisor stays closed, showing only its summary line');
   assert.ok(!towerEntry.el.classList.contains('cx-hook') && !towerEntry.el.classList.contains('cx-notice') && !towerEntry.el.classList.contains('cx-folded'), 'and gets none of the classes of a folded Codex row');
   assert.equal(findIn(towerEntry.el, /\bcx-fold-line\b/), null, 'with no line of its own from the Codex page');
   assert.equal((towerEntry.el.listeners.click || []).length, 0, 'and no click listener that would open it');
@@ -402,8 +402,8 @@ test('a reply\'s time is at the end of the time line under its words, after the 
   assert.equal(meta.children[meta.children.length - 1], t, 'at its end');
   meta.append(el('span', 'call-figures'));
   p.paintTimeline();
-  assert.equal(meta.children[meta.children.length - 1], t, 'and still at the end of the line once more is added after it');
-  /* In the time line's font size and colour, after the figures. */
+  assert.equal(meta.children[meta.children.length - 1], t, 'and still at the end once call figures are added after it');
+  /* In the time line's font size and colour. */
   assert.match(CSS, /\nbody\[data-agent="Codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
 });
 

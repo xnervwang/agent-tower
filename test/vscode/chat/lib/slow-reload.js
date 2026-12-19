@@ -11,7 +11,9 @@
  * tab. It looks again a moment later, by when VS Code has, and leaves the tab as it is rather than closing it and
  * opening it again; and a message typed into the tab after each reload is answered. AGENT_TOWER_CHAT_SLOW_RELOADS sets
  * how many reloads there are, 2 by default. Last, with the conversation behind the page let go of in the window, a
- * message typed there goes back to the box and the page says it was not sent.
+ * message typed there is kept by the window until the conversation host says it has it (src/agent-host/remote.js
+ * send()), which then has the conversation answer it: the box lets it go, the page says nothing of it not being sent,
+ * and once the conversation's tab opens again its page has the message once, with the reply after it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +30,19 @@ const BUSY = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   while (Date.now() - from < arg.ms) { Math.sqrt(from); }
   return { active: !!(e && e.isActive), waitedMs: from - t0, heldMs: Date.now() - from };`;
 const REOPENED = /has no extension host behind it: opening it again/;
+/* The window's lines of a message's send through the conversation host (src/agent-host/remote.js send()): the message
+   kept while it reaches the conversation there, and dropped from what the window keeps once the host has it. */
+const REACHING = /sending ([0-9a-f]+) to [^:]*: reaching its conversation in the host/;
+const HAS_IT = (op) => new RegExp(`sending ${op} to [^:]*: the host has it`);
+
+/* In the page: its status, how many of its messages hold `w`, and how many replies come after the last of them. */
+function readOnce(w) {
+  const text = (r) => r.innerText.replace(/\s+/g, ' ').trim();
+  const rows = [...document.querySelectorAll('#log .msg')].filter((r) => !r.classList.contains('queued-msg'));
+  const mine = rows.filter((r) => r.classList.contains('user') && text(r).includes(w));
+  const at = mine.length ? rows.indexOf(mine[mine.length - 1]) : -1;
+  return { status: document.body.dataset.status || '', users: mine.length, replies: at < 0 ? 0 : rows.slice(at + 1).filter((r) => r.classList.contains('reply')).length };
+}
 
 /* The lines the chat's log gained since `mark` (marks()), from each window's log of the newest log folder. */
 function logOf(user) {
@@ -106,21 +121,42 @@ async function run(t) {
     console.log(`  note  slow reloads: the tab was opened again after ${reopened} of ${times}`);
     await shot('slow-reload-01-answered', { features: ['slow reload'], part: EDITOR,
       expect: `A chat tab in front; the end of its page shows the message "Reply with only the word slowword${times}." and under it the reply "slowword${times}".` });
-    /* The page left with a conversation this window let go of, as one that lost it: a message typed there goes back to
-       the box, and the page says it was not sent. */
+    /* The page left with a conversation this window let go of, as one that lost it: a message typed there is kept by
+       the window until the conversation host has it, and the conversation the host keeps answers it, once. */
     if (f) {
       const dropped = await ext('return api.test.dropConversationOf(arg);', id);
-      const LOST = 'Reply with only the word slowlost.';
+      const WORD = 'slowlost';
+      const LOST = `Reply with only the word ${WORD}.`;
+      const mark = marks(user);
       await f.fill('#input', LOST);
       await f.press('#input', 'Enter');
-      const back = await until(() => f.evaluate((w) => {
-        const n = document.getElementById('note');
-        return document.getElementById('input').value === w && n && !n.hidden && /sent/.test(n.textContent) ? n.textContent.trim() : null;
-      }, LOST).catch(() => null), 15000);
-      check(dropped && !!back, 'a message typed into a page whose conversation this window let go of goes back to the box, and the page says it was not sent',
-        { dropped, back, page: await look(f) });
-      await shot('slow-reload-02-not-sent', { features: ['message not sent'], part: EDITOR,
-        expect: `The same chat tab; the message box holds "${LOST}", the log does not show it as a message, and the line above the box says "Your message wasn’t sent. It’s back in the message box."` });
+      const sends = () => since(user, mark).filter((l) => /sending [0-9a-f]+ to /.test(l));
+      const kept = await until(() => {
+        const lines = sends();
+        const m = lines.map((l) => REACHING.exec(l)).find(Boolean);
+        const has = m ? lines.filter((l) => HAS_IT(m[1]).test(l)).length : 0;
+        return m && has ? { op: m[1], reaching: lines.filter((l) => REACHING.test(l)).length, has } : null;
+      }, 60000);
+      const left = await look(f);
+      check(dropped && !!kept && kept.has === 1 && left.box === '' && !/sent/.test(left.note || ''),
+        'a message typed into a page whose conversation this window let go of is kept by the window until the conversation host has it: the box lets it go and the page says nothing of it not being sent',
+        { dropped, kept, page: left, log: sends().slice(-8) });
+      await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
+      await sleep(1500);
+      await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", arg); return true;', id).catch(() => false);
+      const g = await frameWith(page, '#input', 30000, id);
+      const read = () => (g ? g.evaluate(readOnce, WORD).catch(() => null) : Promise.resolve(null));
+      const answered = await until(async () => { const r = await read(); return r && r.status === 'idle' && r.users >= 1 && r.replies >= 1 ? r : null; }, 60000, 300);
+      /* A second send would come in after the first is answered. */
+      if (answered) await sleep(2000);
+      const once = answered ? await read() : null;
+      check(!!once && once.users === 1 && once.replies >= 1,
+        'once the conversation\'s tab opens again its page has that message once, with the reply after it: the host sent it once and it was not lost',
+        { answered, once, page: g ? await look(g) : null, log: sends().slice(-8) });
+      if (g) {
+        await shot('slow-reload-02-kept', { features: ['slow reload'], part: EDITOR,
+          expect: `The same conversation's chat tab, opened again; the end of its page shows the message "${LOST}" once and under it the reply "${WORD}". No line above the message box saying a message was not sent.` });
+      }
     }
   } finally {
     if (id) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});

@@ -242,15 +242,14 @@ async function run(t) {
       return null;
     }, 60000);
     /* Close every editor first. An earlier step may have left a file with unsaved changes open; closeAllEditors would
-       then ask in a dialog whether to save it and keep every tab open. Such a file is closed without its changes. */
+       then ask in a dialog whether to save it and keep every tab open, so such a file is closed without saving. */
     await dismissDialogs(page).catch(() => 0);
     const left = await call(`const docs = vscode.workspace.textDocuments.filter((d) => d.isDirty);
       for (const d of docs) { await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
       await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll");
       return { reverted: docs.map((d) => d.uri.toString()), tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label) };`).catch((e) => ({ error: String(e) }));
-    if (left.reverted && left.reverted.length) note(`cx-queue-reload-official: closed without saving, left open by an earlier step: ${left.reverted.join(', ')}`);
+    if (left.reverted && left.reverted.length) note(`cx-queue-reload-official: an earlier step left these open with unsaved changes, now closed without saving: ${left.reverted.join(', ')}`);
     check(!!left.tabs && left.tabs.length === 0, 'cx-queue-reload-official: no editor is left open when Agent Tower\'s part begins', left);
-    /* The new conversation's page is the first Codex frame that was not there before the command ran. */
     const old = new Set(page.frames());
     await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     const opened = await pageOf('', old);

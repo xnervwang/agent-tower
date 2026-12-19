@@ -10,7 +10,7 @@
 const fs = require('fs');
 
 const HOLD = Object.freeze({ command: 'sleep 3600 # held by the host-mix step', done: 'The held command ended.' });
-const ASK = Object.freeze({ command: 'echo asked by the host-mix step', allowed: 'The asked command ran.', denied: 'The asked command was refused.' });
+const ASK = Object.freeze({ command: 'echo asked by the host-mix step', allowed: 'The approved command ran.', denied: 'The command was refused.' });
 
 const waitFor = (file) => new Promise((resolve) => {
   const look = () => { if (fs.existsSync(file)) resolve(); else setTimeout(look, 200); };

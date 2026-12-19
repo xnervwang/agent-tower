@@ -23,7 +23,7 @@
  * as wide as the editor area the pill counts the turn's command with its own ("1 terminal · goal paused",
  * "2 terminals"). The box changes height only as the user types or attaches something, or as the page's width changes;
  * nothing else the turn shows is to make it taller or shorter. The theme, the layout and the channel setting go back as
- * they were, and the tab closes by the id it is named by (lib/own-tabs.js).
+ * they were, and the tab it opened closes by its id (lib/own-tabs.js).
  */
 const fs = require('fs');
 const os = require('os');
@@ -345,7 +345,7 @@ async function run(t) {
   const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
   let chat = null, k = 0;
-  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
   const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {

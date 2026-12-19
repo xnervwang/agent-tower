@@ -13,8 +13,7 @@
  * "You can change this later in settings", whose settings opens Codex Settings at its Hooks, then Not now, Allow all
  * and Allow selected. Allowing trusts the hooks (the host asks Codex), and the dialog closes once that is done; a
  * failure is said in it ("Could not allow hooks", or that another layer of the configuration overrides these settings).
- * While it is open, Tab and Shift+Tab move the focus round its controls only, and Esc closes it wherever the focus is,
- * as Codex's dialog does.
+ * While it is open, Tab and Shift+Tab keep the focus among its controls, and Esc closes it wherever the focus is.
  *
  * The page loads it as window.CodexHooks before codex-composer.js, which makes it (create(deps), deps as its own).
  */

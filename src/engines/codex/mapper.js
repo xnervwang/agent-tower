@@ -285,7 +285,7 @@ function imageOf(c) {
  * paste named by its start, or null for a text that does not begin with one of the headings, which is then the user's
  * words as they are. It reads the head Codex's own page and Codex Plus wrote as well: the words under the last
  * "## My request for Codex:", and before the files a "# Context from my IDE setup:" section (the active file, its
- * selection, the open tabs), which Codex's page leaves out of the message it draws; this function leaves it out too.
+ * selection, the open tabs), which is left out of the message drawn, as on Codex's page.
  */
 /* The message Codex's page sends as the first turn of a conversation started with a goal: "/goal <objective>". */
 const GOAL_TURN = /^\/goal\s+(\S[\s\S]*)$/i;
@@ -364,7 +364,7 @@ function requestOf(text) {
 /* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
    them: a message another conversation sent (src/message-line.js), one a supervisor passed on for the user
    (src/supervisor-line.js), or a hand-off Agent Tower passed on to a supervisor (src/supervisors/relay.js handoffText),
-   whose words are that conversation's own, as the chat page draws them. Any other message comes back unchanged. */
+   whose words are shown as that conversation's own on the chat page. Any other message comes back unchanged. */
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
 const HANDOFF_WROTE = /^\s*Handoff from (?:"[^"\n]*"|a conversation you (?:manage|lead)) \([^)\s]+\), passed on by [^\n]*?What it wrote:\r?\n/;
@@ -426,7 +426,7 @@ function webSearchInputOf(item) {
   return { query, ...(queries.length > 1 ? { queries } : {}) };
 }
 
-/* Whether a web search item names its search: a query, a page to open or a list of queries. */
+/* Whether a web search item has a query, a page to open or a list of queries. */
 function searchNamed(item) {
   const i = webSearchInputOf(item);
   return !!(i.query || i.url || i.pattern || (i.queries && i.queries.length));
@@ -927,8 +927,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
  * rollout has them, as a question answered live ends then. The commands and file changes an older Codex recorded only
  * as the model's calls (older-calls.js) are drawn the same way as those thread/read gives, each at the point of the
- * turn where it ran: just before the next message, and after the reasoning that preceded it when the turn's reasoning
- * between each two messages is the rollout's, as thread/read gives it in order. Such a file
+ * turn where it ran: just before the next message and, where thread/read's reasoning between each two messages matches
+ * the rollout's, after the reasoning that came before it. Such a file
  * change gives its turn no turn/diff/updated row: that row's diff opens each file at the lines the change touched and
  * its Undo reverts the turn's changes that Codex keeps, and an older Codex's patch gives neither the line numbers nor
  * a change Codex keeps. Each of the model's messages is a reply of its own (`replyId`, its item's id), so that two in a
@@ -1153,8 +1153,8 @@ function originOf(t) {
 /*
  * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
  * recencyAt; when the user last wrote and when the last reply landed take a request of their own
- * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` on the rows whose times it reads, and gives a
- * row whose times it will read but has not yet `detail: false` and no `lastUserAt`). `branch` is
+ * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` on the rows whose times it reads; a row whose
+ * times it has yet to read gets `detail: false` and no `lastUserAt`). `branch` is
  * the one Codex recorded when the conversation started. A thread whose status is 'notLoaded' (Codex keeps it on disk only)
  * is idle, as is every status but active.
  */

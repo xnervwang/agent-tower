@@ -21,9 +21,9 @@
  *     come in the order the rollout has them, each message a row of its own with its words alone, each command a call's
  *     row naming its command and each file change one naming its files; and no row of a reply on the page holds the
  *     words of two of the conversation's messages, as when they ran together ("simple.Simple");
- *   - message: in each of the user's messages with no time over it, the first line starts where its box starts, as the
- *     lines under it do, within a pixel, and so does that message pinned at the top of the log once it is
- *     scrolled out of sight; its fenced code is a block in its own font, and the fence lines take no room;
+ *   - message: in each of the user's messages with no time over it, the first line starts within a pixel of where its
+ *     box starts, as the lines under it do, also when the message is pinned at the top of the log after scrolling out
+ *     of sight; its fenced code is a block in its own font, and the fence lines take no room;
  *   - patch: after the last turn's message its rows come in the order the rollout has them, as for replies, and each
  *     file change is drawn as a file change card that names its files and shows the patch's removed and added lines.
  * What was read is written to <out>/corpus-cx-log.json; the pictures of Codex's own page to <out>/corpus-cx-log/.
@@ -80,8 +80,8 @@ function patchOf(text) {
 const callBetween = (t) => /MC+M/.test(t.items.map((i) => i.kind).join(''));
 /* Whether a turn calls apply_patch between two of the model's messages. */
 const patchBetween = (t) => /M[CP]*P[CP]*M/.test(t.items.map((i) => i.kind).join(''));
-/* A turn's rows as the page is to show them, from the user's last message in it on: a message's words, a command, and
-   the files a file change names. */
+/* A turn's rows as the page should show them, starting at the user's last message in the turn: a message's words, a
+   command, and the names of the files a file change touches. */
 const rowsWanted = (turn, words) => turn.items.map((i) => (i.kind === 'M' ? `M:${words(i.text)}` : i.kind === 'C' ? `C:${i.command}` : `P:${i.files.join(',')}`));
 /* The rows the page shows, in rowsWanted()'s form wherever a row matches the one wanted in its place. */
 const rowsSeen = (got, want) => got.tail.map((r, k) => {

@@ -6,18 +6,20 @@
 /*
  * A message queued behind a Codex turn when the turn ends just as the conversation host may hand over to a newer
  * build, for test/vscode/chat/run.js (step host-handover-queued) on the fake backend and the stand-in Codex app-server
- * (test/fake-codex/release-file.js over conv.js). A window of its own, with agentTower.chat.runInBackground on, runs a
- * build of its own of the package under test (lib/own-build.js).
+ * (test/fake-codex/conv.js, with release-file.js letting the step release the stand-in's held turns through a file). A
+ * window of its own, with agentTower.chat.runInBackground on, runs a build of the package under test whose build id
+ * differs from the package's own (lib/own-build.js).
  *
  * In its host a Codex conversation runs a turn held until the step releases it, and a second message, sent while it
- * runs, waits in Codex's queue. The package under test is then installed over it with --force, in the same folders,
- * and the window is only reloaded: that build is newer, and the older host hands over to it with the Codex turn still
- * running, leaving its app-server to the next host. The step releases the turn under the newer host. Codex starts the
- * queued message as a turn of its own a moment after the turn before it has completed; that turn too is held, and the
- * step releases it a few seconds later. The queued message has to be answered once, on its page and in Codex's record,
- * by the app-server that ran from the start.
+ * runs, waits in Codex's queue. The package under test is then installed over that build with --force, in the same
+ * extensions and user data folders, and the window is only reloaded: the package under test is the newer build, and
+ * the older host hands over to it with the Codex turn still running, leaving its app-server to the next host. The step
+ * releases the turn under the newer host. Codex starts the queued message as a turn of its own a moment after the turn
+ * before it has completed; that turn too is held, and the step releases it a few seconds later. The queued message has
+ * to be answered once, on its page and in Codex's record (the stand-in's saved state), by the app-server that ran from
+ * the start.
  *
- * It takes the picture hq1-after-handover of the Codex page once the host runs the newer build.
+ * The step takes the picture hq1-after-handover of the Codex page once the host runs the newer build.
  *
  * The step prints a timeline of what it did and what the host logged, and copies the host's log and the window's logs
  * into the run's folder.
@@ -32,7 +34,8 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
-/* The first message, whose turn runs until released, and the one queued behind it, whose turn does too. */
+/* The first message and the one queued behind it. Both start with "hold", so the stand-in holds each turn until the
+   step releases it. */
 const FIRST = 'hold';
 const QUEUED = 'hold the queued words';
 const REPLY = `Done: ${QUEUED}`;
@@ -41,7 +44,8 @@ const HANDOVER_MS = 120000;
 /* How long the queued message's turn runs before the step releases it. */
 const QUEUED_RUNS_MS = 5000;
 
-/* The build of the host copy a host process runs from (src/agent-host/install.js names the copy after it). */
+/* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
+   its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
 /* t: { check, shot, until, sleep, frameWith, second, root, home, vsix, code, env, out } */
@@ -54,7 +58,8 @@ async function run(t) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step on this home, nor a claim of its build. */
+  /* No host of an earlier step on this home, nor a build.json in d.run, the record of the build an earlier window asked
+     the host to run. */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
@@ -119,7 +124,7 @@ async function run(t) {
     const fc = cxStart ? await say(cxStart, FIRST) : null;
     const cx = fc ? await until(async () => { const id = await fc.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== cxStart ? id : null; }, 30000) || cxStart : '';
     const working = !!cx && !!(await until(async () => { const f = await t.frameWith(w.page, '#input', 2000, cx); return f ? f.evaluate(() => document.body.dataset.status === 'working' || null).catch(() => null) : null; }, 30000));
-    check(working, `${label}: a Codex conversation runs a turn that does not end yet`, { cxStart, cx });
+    check(working, `${label}: a Codex conversation has a turn running, held by the stand-in`, { cxStart, cx });
     mark('the Codex turn runs');
     const fq = cx ? await say(cx, QUEUED) : null;
     const queued = !!fq && !!(await until(() => hostLogLines().some((l) => /: the conversation took a message \(queued\)/.test(l.text)) || null, 30000));
@@ -127,11 +132,12 @@ async function run(t) {
     mark('a message is queued behind the turn');
     const first = hostProcesses(base);
     const oldBuild = buildOfProc(first[0]);
-    check(first.length === 1 && !!oldBuild, `${label}: one host runs, from the copy of the window's own build`, first);
+    check(first.length === 1 && !!oldBuild, `${label}: exactly one host runs, from the copy of the window's own build`, first);
     const servers = appServers();
     check(servers.length === 1, `${label}: one stand-in app-server runs the conversation`, servers);
 
-    // Q2. The package under test over it, the window reloaded only: a newer build, which the host hands over to with the turn running.
+    // Q2. Install the package under test over it and only reload the window: the host now has a newer build, which it
+    // hands over to with the turn running.
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the window's own build, in the same folders`, r1.out);
@@ -164,8 +170,8 @@ async function run(t) {
     const words = await countIdle(cx, QUEUED);
     const kept = record(cx);
     mark(`its page has the reply ${replies || 0} time(s) and the message's words ${words} time(s); Codex's record has ${kept.turns} turn(s) of it, ${kept.replied} with a reply`);
-    check(replies === 1 && words === 2, `${label}: on its page the queued message has its reply, once`, { replies, words });
-    check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record has one turn of the queued message, with its reply`, kept);
+    check(replies === 1 && words === 2, `${label}: the queued message gets exactly one reply on its page`, { replies, words });
+    check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record holds one turn for the queued message, with its reply`, kept);
     check(JSON.stringify(appServers()) === JSON.stringify(servers), `${label}: the app-server that ran from the start answered it`, { before: servers, now: appServers() });
     await front(cx);
     await w.page.mouse.move(2, 450);

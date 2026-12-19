@@ -13,15 +13,15 @@
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
  * modes; Esc closes the list, the card stays, and picking All features in it writes the mode and takes the card away on
  * every page, after which a message asks nothing. With the mode to be picked again and no mode in the user settings,
- * the Codex page's next message asks again, and Not now on the OpenCode page takes the card away on every page, leaving
- * the mode unset. While a request waits on a page the card steps aside there (chat/media/dock-yield.js): on the Codex
- * page laid out 300 pixels wide, a command's approval in the log and then a question of Codex's own over the box each
- * leave the card out of the page, still asking, the request whole on the page with each of its answers its own to
- * click, and the page's header in view; answered, the card is back. Without a request the rail there, as the page draws
- * it, ends 4px over the bottom bar's top, which covers it. On the Claude Code page a command's approval does the same.
- * The ask is left off and answered afterwards, and the channels, the layout and the mode go back to their defaults. The
- * three tabs close: the Codex one, which goes on naming the conversation that waited after the one its first message
- * started has taken its page over, by both ids; none is left open for a later step to find.
+ * the Codex page's next message asks again, and Not now on the OpenCode page takes the card away on every page,
+ * leaving the mode unset. While a request waits on a page the card steps aside there (chat/media/dock-yield.js): on the
+ * Codex page laid out 300 pixels wide, a command's approval in the log and then a question of Codex's own over the box
+ * each leave the card out of the page, still asking, the request whole on the page with each of its answers its own to
+ * click, and the page's header in view; answered, the card is back. Without a request the rail there, as the page
+ * draws it, ends 4px over the bottom bar's top, which covers it. On the Claude Code page a command's approval does the
+ * same. The ask is left off and answered afterwards, and the channels, the layout and the mode go back to their
+ * defaults. The three tabs close, the Codex one by both ids: it keeps the id of the conversation that waited even after
+ * the conversation its first message started has taken over its page. None is left open for a later step to find.
  */
 const fs = require('fs');
 const path = require('path');
@@ -154,7 +154,8 @@ async function run(t) {
   const CARD = (r) => !!r && !!r.card && r.card.title === TITLE && r.card.desc === `${DETAIL} Learn More` && r.card.role === 'status' && r.card.icon
     && JSON.stringify([r.card.more, r.card.later, r.card.choose]) === JSON.stringify([{ text: 'Learn More', disabled: false }, { text: 'Not now', disabled: false },
       { text: 'Choose a Mode...', disabled: false }]);
-  /* `cxTab`: the id the Codex tab is named by, its first conversation's; `cxId`, the conversation its page shows. */
+  /* `cxTab`: the id in the Codex tab's resource path, which is its first conversation's; `cxId`: the conversation its
+     page shows. */
   let cl = null, cxId = '', cxTab = '', ocId = '', narrowed = false;
   const ids = () => [cl && cl.id, cxId, ocId].filter(Boolean);
   const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
@@ -225,7 +226,7 @@ async function run(t) {
     check(!!appr, `while the approval waits on the page ${NARROW}px wide, the card is out of the page and still asking, the approval whole with each answer its own to click, and the page's header in view`,
       appr || await yieldOf(fa));
     await shot('tka5-codex-approval-narrow', { features: ['token mode ask'], part: EDITOR,
-      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row with the title. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", with all its answers fully in view and no scroll bar inside the card. No card "${TITLE}" anywhere on the page. At the bottom, Work locally, and no message box while the approval waits.` });
+      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row shows the title. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", with all its answers fully in view and no scroll bar inside the card. No card "${TITLE}" anywhere on the page. At the bottom, Work locally shows and there is no message box while the approval waits.` });
     await fa.click('#log > .permission:not(.settled) .perm-actions button[data-decision]');
     const back1 = await until(async () => { const y = await yieldOf(fa); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
     check(!!back1 && CARD(await fa.evaluate(readPage)), 'approved, the card is back over the message box as it was, still asking', back1 || await yieldOf(fa));
@@ -287,7 +288,8 @@ async function run(t) {
     const none = await until(async () => { const r = await read(cl.id); return r && r.card ? r : null; }, QUIET_MS);
     check(!!later && !none, 'a message after that gets its answer with no question', { later: !!later, card: none && none.card });
 
-    /* Owed again with no mode set: the Codex page's next message asks, and Not now on the OpenCode page answers. */
+    /* The ask is owed again with no mode set: the Codex page's next message asks, and Not now on the OpenCode page
+       answers it. */
     await setting('agentTower.tokenMode', null);
     await asked({ start: 'new' });
     f = await front(cxId);
@@ -319,15 +321,15 @@ async function run(t) {
     if (narrowed) await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await asked({ on: false, start: 'asked' }).catch(() => {});
     await setting('agentTower.tokenMode', null).catch(() => {});
-    /* The Codex tab by the id it is named by as well as by its page's: closed by the latter alone, it stays open, and a
-       later step finds its page first. */
+    /* Closes the Codex tab by the id in its resource path as well as by its page's: closed by the page's id alone, it
+       stays open, and a later step finds its page first. */
     const closing = [ocId, cxTab, cxId].filter(Boolean);
     if (closing.length) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', closing).catch(() => {});
     if (cl) await cl.close();
     const mine = [cl && cl.id, ...closing].filter(Boolean);
     if (mine.length) {
       const left = await call('return { tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.path.split("/")[1]), groups: vscode.window.tabGroups.all.length };').catch(() => null);
-      check(!!left && !left.tabs.some((id) => mine.includes(id)) && left.groups === 1, 'at its end none of the tabs it opened is left open, the Codex one included, and the editor area is one group again', { mine, ...(left || {}) });
+      check(!!left && !left.tabs.some((id) => mine.includes(id)) && left.groups === 1, 'at its end no tab it opened is left open, the Codex tab included, and the editor area is one group again', { mine, ...(left || {}) });
     }
     await setting('agentTower.chat.codex.channels', wasChannels === undefined ? null : wasChannels).catch(() => {});
     await sleep(500);

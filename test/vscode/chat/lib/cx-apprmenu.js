@@ -140,7 +140,7 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
   /* An earlier step can leave the secondary side bar open, which narrows the editor area below the 541 pixels this
-     page needs; the step closes it and opens it again afterwards. */
+     page needs, so it is closed for this step and opened again after it. */
   const putSide = await sideBarAway(t);
   const opened = await cx.codexPage(t);
   if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) { await putSide(); return; }
