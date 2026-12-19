@@ -14,13 +14,20 @@
  *     the element that holds the rows) or a part inside a row, each with its row's id (data-id, or its words where the
  *     row has no id), and whether an element put in is one that was taken out a moment before (moved, not built anew);
  *   - the log's scrollTop, scrollHeight and clientHeight on every animation frame where one of them changed;
- *   - how many rows the log shows, whether the page is hidden, and the page's turn status, on each frame they change;
+ *   - how many rows the log shows, whether the page is hidden, whether the opening block (#atSplash) is over it, whether
+ *     its message box shows with the box's row of buttons held back (#tools hidden while the page opens), and the
+ *     page's turn status, on each frame they change;
+ *   - every image and every Mermaid diagram's picture (.diagram-picture) under the log taken out or put in, by its
+ *     source, and whether one put in is one the log had shown before (put back, not made anew);
  *   - the names the step gives what it is doing (mark()).
  * The log is the element `log` names (Agent Tower's #log), or with 'auto' Agent Tower's #log where the page has one and
  * otherwise the largest element of the page that scrolls up and down (Claude Code's and Codex's own pages, which give
  * theirs no id); its rows are the children of the first
  * element under it with more than one child. install() puts watch() in every frame the window loads from then on, so
- * that a page built again (a tab shown again, a reload) is read from its start.
+ * that a page built again (a tab shown again, a reload) is read from its start, and in every page of a webview
+ * openingWatch(), which tells the test through a binding each time the page shows or stops showing the opening block,
+ * with the webview's origin (one for each tab) and the conversation, so that the tabs which showed it are known after
+ * those pages are gone (openings()).
  *
  * In the test, judge() reads one stretch of such a record:
  *   cls        the sum of the layout-shift scores with no input just before them, and the largest one
@@ -31,6 +38,9 @@
  *              step's own between
  *   shrunk     frames on which the log's scrollHeight fell by more than SHRINK_PX
  *   blank      frames on which the log showed no row after it had shown some, or the page was hidden after it showed
+ *   bareBox    frames on which the page, with no opening block over it, showed its message box without the box's row
+ *              of buttons
+ *   media      images and diagram pictures drawn, taken out and made anew with the same source within REDRAW_MS
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,6 +76,14 @@ function watch(cfg) {
   const addedAt = new WeakMap();
   const taken = new WeakSet();
   const painted = new WeakSet();
+  /* The images and diagram pictures the log has had. */
+  const mediaSeen = new WeakSet();
+  const mediaIn = (n) => (n.nodeType !== 1 ? [] : [...(n.matches('img, .diagram-picture') ? [n] : []), ...n.querySelectorAll('img, .diagram-picture')]);
+  const mediaKey = (m) => {
+    if (m.tagName === 'IMG') { const src = (m.dataset && m.dataset.src) || m.getAttribute('src') || ''; return `img:${src.length}:${src.slice(-24)}`; }
+    const pre = m.parentElement && m.parentElement.querySelector('pre');
+    return `diagram:${pre ? String(pre.textContent).slice(0, 60) : ''}`;
+  };
   const findLog = () => {
     const sel = cfg.log || '#log';
     if (sel !== 'auto') return document.querySelector(sel);
@@ -104,6 +122,7 @@ function watch(cfg) {
   const observe = () => {
     if (mo) mo.disconnect();
     rowsAt = rowsOf(log);
+    for (const m of mediaIn(log)) mediaSeen.add(m);
     mo = new MutationObserver((recs) => {
       const t = epoch();
       for (const r of recs) {
@@ -117,6 +136,7 @@ function watch(cfg) {
           if (!host || !drawn(n, host)) continue;
           taken.add(n);
           push(st.muts, { t, m: st.mark, k: 'del', l: atRows ? 'row' : 'part', row: keyOf(host), tag: describe(n), w: words(n), n: n.getElementsByTagName('*').length });
+          for (const x of mediaIn(n)) push(st.muts, { t, m: st.mark, k: 'del', l: 'media', row: keyOf(host), tag: describe(x), key: mediaKey(x) });
         }
         for (const n of r.addedNodes) {
           if (n.nodeType !== 1) continue;
@@ -124,6 +144,10 @@ function watch(cfg) {
           const host = atRows ? n : row;
           if (!host) continue;
           push(st.muts, { t, m: st.mark, k: taken.has(n) ? 'move' : 'add', l: atRows ? 'row' : 'part', row: keyOf(host), tag: describe(n), w: words(n) });
+          for (const x of mediaIn(n)) {
+            push(st.muts, { t, m: st.mark, k: mediaSeen.has(x) ? 'move' : 'add', l: 'media', row: keyOf(host), tag: describe(x), key: mediaKey(x) });
+            mediaSeen.add(x);
+          }
         }
       }
     });
@@ -153,8 +177,12 @@ function watch(cfg) {
       const mid = document.getElementById('middle');
       const hid = document.hidden || !body || getComputedStyle(body).visibility === 'hidden' || (!!mid && getComputedStyle(mid).opacity === '0');
       const s = body ? (body.dataset.status || '') : '';
-      const sig = `${vis}|${hid ? 1 : 0}|${s}`;
-      if (sig !== lastSig) { push(st.seen, { t, vis, hid, s, m: st.mark }); lastSig = sig; }
+      const cover = !!document.getElementById('atSplash');
+      const box = document.getElementById('composer');
+      const tools = document.getElementById('tools');
+      const bare = !!box && !!tools && box.getClientRects().length > 0 && getComputedStyle(tools).visibility === 'hidden';
+      const sig = `${vis}|${hid ? 1 : 0}|${s}|${cover ? 1 : 0}|${bare ? 1 : 0}`;
+      if (sig !== lastSig) { push(st.seen, { t, vis, hid, s, cover, bare, m: st.mark }); lastSig = sig; }
     }
     if (cfg.maxMs && t - st.from > cfg.maxMs) { st.on = false; if (mo) mo.disconnect(); return; }
     requestAnimationFrame(tick);
@@ -219,13 +247,68 @@ function stop() {
   return got;
 }
 
+/* In every page of a webview: tells the binding __fwOpening each time the page starts or stops showing the opening
+   block (#atSplash), with the time, the webview (the id its frames' addresses carry: every webview of a window has the
+   same origin), the conversation the block or the page names and whether the page is a chat page, until `cfg.until`. */
+function openingWatch(cfg) {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || location.protocol === 'vscode-file:') return false;
+  if (cfg.until && Date.now() > cfg.until) return false;
+  const epoch = () => Math.round((performance.timeOrigin + performance.now()) * 10) / 10;
+  let was = null;
+  const tell = (gone = false) => {
+    const sp = document.getElementById && document.getElementById('atSplash');
+    const on = !gone && !!sp;
+    if (on === was) return;
+    was = on;
+    const conv = (sp && sp.dataset.conversation) || (document.body && document.body.dataset.conversation) || '';
+    /* Every webview of the window has the same origin; its frames' addresses name the webview (id=). */
+    let view = '';
+    try { view = new URLSearchParams(location.search).get('id') || ''; } catch (_) { view = ''; }
+    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), view: view || location.href.slice(0, 160), href: location.href.slice(0, 160), splash: on, conv, chat: !!document.getElementById('log') }); } catch (_) { /* gone */ }
+  };
+  const end = Date.now() + (cfg.maxMs || 120000);
+  const look = () => { if (Date.now() > end) return; tell(); setTimeout(look, 8); };
+  look();
+  addEventListener('pagehide', () => tell(true));
+  return true;
+}
+
 /* ---- in the test ---- */
 
-/* The page frames of window `page` loaded in the next `ms` milliseconds start a watch as soon as they have a log. */
+/* The page frames of window `page` loaded in the next `ms` milliseconds start a watch as soon as they have a log, and
+   tell the test when they show the opening block (openingWatch, read with openings()). */
 async function install(page, { ms = 20 * 60000, maxMs = 10 * 60000, log = '#log' } = {}) {
   if (page.__fwUntil && page.__fwUntil > Date.now() + 60000) return;
   page.__fwUntil = Date.now() + ms;
   await page.addInitScript(watch, { until: page.__fwUntil, maxMs, log, mark: 'opening' });
+  if (!page.__fwOpen) {
+    page.__fwOpen = [];
+    try {
+      await page.exposeBinding('__fwOpening', (src, ev) => { if (ev && typeof ev === 'object') page.__fwOpen.push({ ...ev, at: Date.now() }); });
+      await page.addInitScript(openingWatch, { until: page.__fwUntil, maxMs });
+      page.__fwOpenOk = true;
+    } catch (e) { page.__fwOpenErr = String(e && e.message); }
+  }
+}
+/* What the webviews of window `page` told of the opening block of conversation `conv` between wall-clock times `from`
+   and `to`: { ok, tabs } with, for each webview (one tab) that showed it, when it first showed it and when it last
+   stopped showing it, and every event in the stretch (`seen`); `err` where the window could not be told. */
+function openings(page, conv, from, to) {
+  if (!page.__fwOpenOk) return { ok: false, err: page.__fwOpenErr || 'not installed', tabs: [] };
+  const evs = page.__fwOpen.filter((e) => e.t >= from && e.t <= to);
+  const tabs = new Map();
+  for (const e of evs) {
+    if (!e.splash || (conv && e.conv && e.conv !== conv)) continue;
+    const x = tabs.get(e.view) || { view: e.view, first: e.t, shows: 0 };
+    x.shows++;
+    tabs.set(e.view, x);
+  }
+  for (const x of tabs.values()) {
+    const offs = evs.filter((e) => e.view === x.view && !e.splash && e.t >= x.first);
+    x.last = offs.length ? offs[offs.length - 1].t : null;
+  }
+  return { ok: true, tabs: [...tabs.values()].sort((a, b) => a.first - b.first), events: evs.length,
+    seen: evs.map((e) => ({ t: Math.round(e.t - from), view: String(e.view).slice(0, 12), splash: e.splash, conv: String(e.conv).slice(0, 8), chat: e.chat })) };
 }
 const begin = (f, opts = {}) => f.evaluate(watch, { log: '#log', maxMs: 10 * 60000, ...opts });
 
@@ -310,10 +393,18 @@ function judge(got, from, to, { own = [] } = {}) {
     if (s.vis > 0) had = true;
     if (!s.hid) shown = true;
   }
+  const bareBox = seen.filter((s) => s.t >= from && !s.hid && !s.cover && s.bare).map((s) => ({ at: s.t, m: s.m }));
+  const media = [];
+  const mdels = muts.filter((m) => m.l === 'media' && m.k === 'del');
+  for (const d of mdels) {
+    const a = muts.find((m) => m.l === 'media' && m.k === 'add' && m.row === d.row && m.key === d.key && m.t >= d.t && m.t <= d.t + REDRAW_MS);
+    if (a) media.push({ row: d.row, key: d.key, at: d.t, tag: d.tag, m: d.m });
+  }
+  const mediaShown = muts.filter((m) => m.l === 'media' && m.k !== 'del').length;
   const frames = got.frames.filter((t) => t >= from && t <= to).length;
   const heights = sc.length ? { first: sc[0].h, last: sc[sc.length - 1].h, min: Math.min(...sc.map((s) => s.h)), max: Math.max(...sc.map((s) => s.h)) } : null;
   return { read: true, lsOk: got.lsOk, ms: Math.round(to - from), pageFrames: frames, cls, maxShift: top.length ? top[0].v : 0, shifts: shifts.length, top,
-    rebuilt, moved, redrawnAll, redrawn, rowDels: dels.length, back, behind, shrunk, blank, heights,
+    rebuilt, moved, redrawnAll, redrawn, rowDels: dels.length, back, behind, shrunk, blank, bareBox, media, mediaShown, heights,
     end: sc.length ? r1(fromEnd(sc[sc.length - 1])) : null };
 }
 
@@ -328,6 +419,8 @@ function events(j) {
   for (const b of j.behind) out.push({ at: b.at, what: `log left its end by up to ${b.far}px for ${b.ms}ms` });
   for (const s of j.shrunk) out.push({ at: s.at, what: `log height fell from ${s.from} to ${s.to}` });
   for (const b of j.blank) out.push({ at: b.at, what: b.what });
+  for (const b of (j.bareBox || []).slice(0, 3)) out.push({ at: b.at, what: 'message box shown without its row of buttons' });
+  for (const x of (j.media || []).slice(0, 5)) out.push({ at: x.at, what: `${x.key.split(':')[0]} of row ${x.row} taken out and made anew` });
   return out.sort((a, b) => a.at - b.at).slice(0, 30);
 }
 
@@ -363,4 +456,4 @@ function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
   return { frames: mine.length, fps: span ? Math.round(mine.length / span) : 0, events: lines };
 }
 
-module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, watch, mark, take, stop, install, begin, screencast, judge, events, keep };
+module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, watch, openingWatch, mark, take, stop, install, openings, begin, screencast, judge, events, keep };

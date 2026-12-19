@@ -3244,16 +3244,21 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  /* Set once the conversation's first rows have been drawn (rowsDrawn). */
+  /* Set once the conversation's first rows have been drawn (rowsDrawn); `bareIn` when it had none, a new
+     conversation's empty page. */
   let rowsIn = false;
+  let bareIn = false;
   /* Called once, as the page first shows the conversation: its first rows drawn, and no longer held back as a whole
-     ('rows'). The opening block of its HTML is removed then (dropSplash). */
+     ('rows'). The opening block of its HTML is removed then (dropSplash). An empty page, which has nothing else to show,
+     shows with its message box's row of buttons ('tools'), so that the box is never seen without them: a first message
+     sent at once does not bring them in a frame or two after itself. */
   const onWhole = [];
   function wholeNow() {
-    if (rowsIn && !opening.has('rows')) for (const f of onWhole.splice(0)) f();
+    if (rowsIn && !opening.has('rows') && !(bareIn && (opening.has('tools') || showing.has('tools')))) for (const f of onWhole.splice(0)) f();
   }
-  function rowsDrawn() {
+  function rowsDrawn(bare = false) {
     rowsIn = true;
+    bareIn = bare === true;
     opened('rows');
     opened('title');
     wholeNow();
@@ -3266,7 +3271,7 @@
       if (opening.size) document.body.dataset.opening = [...opening].join(' ');
       else delete document.body.dataset.opening;
       if (part === 'tools' && rowsIn) opened('rows');
-      if (part === 'rows') wholeNow();
+      if (part === 'rows' || part === 'tools') wholeNow();
     };
     /* On a Codex page the page as a whole ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and
        the message box's row with them, or `late`, when OPENING_MS have passed whatever came. */
@@ -4202,6 +4207,7 @@
       return;
     }
     const unwrappedBlocks = unwrappedCodeBlocks(target);
+    const drawn = drawnMedia(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
     /* On every agent's page a code block's long lines break at the panel's edge, as in the Claude Code panel's new look,
        rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button, which makes them scroll again.
@@ -4235,12 +4241,41 @@
       const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
-      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) {
+        /* One drawn before with the same code keeps its block, its picture in it, rather than drawing it again. */
+        const was = drawn.diagram(pre.textContent.replace(/\n$/, ''));
+        if (was) { wrap.replaceWith(was); continue; }
+        window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      }
     }
+    drawn.images(target);
     keepOptions(target);
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
+  }
+  /* The images and the Mermaid diagrams `target` shows, before renderMarkdown draws its text again: a reply that streams
+     is drawn again with each piece that comes, and a picture made anew each time would be decoded or laid out again,
+     its place empty meanwhile. Those drawn again with the same source are put back as they were: images(target) puts
+     each image the new text has where one of the same source and words was before, diagram(code) gives the block of a
+     diagram of that code drawn before, once each. */
+  function drawnMedia(target) {
+    const pics = new Map();
+    const charts = new Map();
+    const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+    const picKey = (img) => `${img.dataset.src || img.getAttribute('src') || ''}\n${img.getAttribute('alt') || ''}`;
+    for (const img of target.querySelectorAll('img')) if (img.dataset.src || img.getAttribute('src')) push(pics, picKey(img), img);
+    for (const box of target.querySelectorAll('div.code')) if (box._diagram && typeof box._diagram.code === 'string') push(charts, box._diagram.code, box);
+    return {
+      diagram: (code) => { const a = charts.get(code); return a && a.length ? a.shift() : null; },
+      images(into) {
+        if (!pics.size) return;
+        for (const img of [...into.querySelectorAll('img')]) {
+          const a = pics.get(picKey(img));
+          if (a && a.length) img.replaceWith(a.shift());
+        }
+      },
+    };
   }
   /*
    * Where an inline code of a reply does not break, on every agent's page, as the Claude Code panel keeps it: one that
@@ -4666,10 +4701,14 @@
         const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
+    }
+    {
       /* And the last row of the log at rest (data-log-end), when nothing shows after it, not even the working line or
          the queue: a reply, a note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its
-         figures. The page keeps the same room under each of them over the message box (chat.css), so that the end of
-         the conversation does not sit on the bar's fading strip. A request or a question waiting for its answer keeps
+         figures. A Claude Code or OpenCode page keeps the same room under each of them over the message box (chat.css),
+         so that the end of the conversation does not sit on the bar's fading strip; a Codex page keeps the working
+         line's room under a reply that ends its turn, which carries the turn's figures in the line's place, so that the
+         log scrolled to its end does not move as the line goes. A request or a question waiting for its answer keeps
          its own place over the box, and a call's row is not the end of a turn at rest. The figures of a turn the page
          does not show and the rows of a quiet turn are passed over. renderStatus marks the rows again as the working
          line shows or hides. */
@@ -19159,7 +19198,7 @@
         keepQueuedLast();
         /* A page held back until its rows were drawn (opened 'rows') shows now; the rest of this function, which puts
            the log at its place, runs before the page is next drawn. */
-        rowsDrawn();
+        rowsDrawn(!(m.items || []).length);
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();

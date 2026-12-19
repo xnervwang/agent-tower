@@ -2326,10 +2326,11 @@
     };
     function paintTitle() {
       backBtn.hidden = !child;
-      /* A conversation with no message yet has no header of Codex's own, as Codex's page opened for a new chat has
-         none; the shared header shows on every page, as on the other agents' pages. */
+      /* A conversation with no message yet shows no header of Codex's own, as Codex's page opened for a new chat has
+         none; the shared header shows on every page, as on the other agents' pages. The header keeps its room meanwhile
+         (data-fresh, codex-chrome.css), so that the page under it does not move down as the first message comes. */
       const fresh = !child && !String((deps.head() && deps.head().title) || '').trim() && !(typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
-      if (bar.hidden !== fresh) bar.hidden = fresh;
+      if (bar.hasAttribute('data-fresh') !== fresh) { if (fresh) bar.setAttribute('data-fresh', ''); else bar.removeAttribute('data-fresh'); }
       if (childTitleEl.hidden !== !child) childTitleEl.hidden = !child;
       if (child) {
         const h = deps.head();

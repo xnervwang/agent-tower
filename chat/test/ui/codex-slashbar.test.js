@@ -454,23 +454,23 @@ test('Work locally and the sidebar header show or hide from the page\'s first fr
   assert.deepEqual([said(htmlOf('codex', plain, false)), said(htmlOf('codex', dir, true)), said(htmlOf('opencode', plain, false)), said(htmlOf('claude', plain, false))],
     [{ git: false, started: false }, { git: true, started: true }, null, null]);
   /* From that, before any message of the host's and before the page's first state: a new conversation outside git has
-     no Work locally row, nor, in the sidebar, Codex's header; an opened conversation keeps the row, and so does the
+     no Work locally row, nor, in the sidebar, Codex's header shown (it keeps its room); an opened conversation keeps the row, and so does the
      host's later word. */
   withPage({ head: null, body: { cxWhere: JSON.stringify({ git: false, started: false }) } }, (p) => {
-    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [true, true], 'a new conversation outside git');
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hasAttribute('data-fresh')], [true, true], 'a new conversation outside git');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });
     assert.equal(p.doc.body.querySelector('.cx-where').hidden, true);
   });
   withPage({ head: null, body: { cxWhere: JSON.stringify({ git: true, started: false }) } }, (p) => {
-    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [false, true], 'a new conversation in a repository');
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hasAttribute('data-fresh')], [false, true], 'a new conversation in a repository');
   });
   withPage({ head: null, body: { cxWhere: JSON.stringify({ git: false, started: true }) } }, (p) => {
-    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [false, false], 'an opened conversation');
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hasAttribute('data-fresh')], [false, false], 'an opened conversation');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: true });
     assert.equal(p.doc.body.querySelector('.cx-where').hidden, false);
   });
   withPage({ head: null }, (p) => {
-    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [false, false], 'with nothing in the HTML, both wait for the host or the first state');
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hasAttribute('data-fresh')], [false, false], 'with nothing in the HTML, both wait for the host or the first state');
   });
 });
 

@@ -8,7 +8,7 @@
  * (chat/src/ui/claude-page-head.js with sideBar, chat/media/claude-side-head.css). For test/vscode/chat/run.js on the
  * stand-in claude program, on a new conversation in the secondary side bar.
  *
- * In Dark 2026: before the conversation has a title the header is not drawn. Once the host has renamed it, the header
+ * In Dark 2026: before the conversation has a title the header is not shown, keeping its room. Once the host has renamed it, the header
  * is drawn first on the page with the title in bold in the strong ink from the column's left edge, and Bookmarks alone
  * after it: no Session history or New session (the view's title bar has them), no hairline under the header, which is
  * 28px high with Bookmarks a 24px square 2px under its top and its corners of 6px, its mark a 16px square in lines
@@ -55,7 +55,7 @@ function readSide() {
   const panel = document.getElementById('marksPanel');
   const col = Math.max(parseFloat(getComputedStyle(document.body).getPropertyValue('--chat-edge')) || 16, (head.clientWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue('--dock')) || 1280)) / 2);
   return {
-    ...out, first: document.body.firstElementChild === head, sideBar: head.hasAttribute('data-side-bar'), display: hs.display, rect: r(head), col,
+    ...out, first: document.body.firstElementChild === head, sideBar: head.hasAttribute('data-side-bar'), display: hs.display, visibility: hs.visibility, rect: r(head), col,
     border: hs.borderBottomWidth, padTop: hs.paddingTop, padBottom: hs.paddingBottom,
     tokens: { ghost: probe('var(--cc-ghost-hover)', 'backgroundColor'), strong: probe('var(--cc-ink-strong)') },
     text: text ? { rect: r(text), named: text.hasAttribute('data-named'), opacity: k(text).opacity, color: k(text).color } : null,
@@ -135,13 +135,15 @@ async function run(t) {
     const u = await inTheme('dark') || await read();
     check(u.place === 'sidebar' && !!u.rect && u.sideBar && u.first, 'the page in the side bar has the panel\'s header there, first on the page', u);
     check(u.buttons.map((b) => b.id).join() === 'headMarks', 'its one button is Bookmarks: Session history and New session are the view\'s title bar\'s', u.buttons);
-    check(u.display === 'none' && !!u.text && !u.text.named, 'before the conversation has a title the header is not drawn', { display: u.display, text: u.text });
+    check(u.visibility === 'hidden' && u.display !== 'none' && !!u.rect && near(u.rect.h, 28) && !!u.text && !u.text.named,
+      'before the conversation has a title the header is not shown, and keeps its 28px room, so that the page under it does not move down once it has one',
+      { display: u.display, visibility: u.visibility, rect: u.rect, text: u.text });
 
     // SH2. The host renames the conversation: the header shows the title and Bookmarks.
     const id = u.conversation;
     await rename(id, FIRST);
-    const n = await until(async () => { const x = await read(); return x && x.display !== 'none' && x.text && x.text.named && x.inner.words === FIRST ? x : null; }, 20000, 200) || await read();
-    if (!check(n.display !== 'none' && !!n.text && n.text.named && n.inner.words === FIRST, `once the conversation is named "${FIRST}" the header is drawn with it`, n)) return;
+    const n = await until(async () => { const x = await read(); return x && x.visibility === 'visible' && x.text && x.text.named && x.inner.words === FIRST ? x : null; }, 20000, 200) || await read();
+    if (!check(n.visibility === 'visible' && near(n.rect.y, u.rect.y) && !!n.text && n.text.named && n.inner.words === FIRST, `once the conversation is named "${FIRST}" the header is drawn with it, where its room was`, n)) return;
     await away();
     const r = await until(async () => { const x = await read(); return x && x.text && x.text.opacity === '1' ? x : null; }, 5000, 100) || await read();
     check(near(r.rect.h, 28) && r.border === '0px' && r.padTop === '0px' && r.padBottom === '0px', 'the header is 28px high, no hairline under it, nothing over or under its buttons', r);
