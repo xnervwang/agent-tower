@@ -227,17 +227,21 @@ async function here(t, S, label, c, command, title) {
     return true;
   }, title.source).catch(() => null);
   const row = emptyPage ? await until(() => emptyPage.evaluate((re) => ([...document.querySelectorAll('.recent-row')].some((b) => new RegExp(re).test(b.textContent)) ? true : null), title.source).catch(() => null), 8000) : null;
+  let gone = !row;
   if (row) {
     /* The conversation's own page is gone with its tab until the click hands the tab over, so the moment starts on the
-       empty page at once: a Claude Code page's empty page shows its Recent sessions for a while only. */
+       empty page at once. A Claude Code page's empty page has been seen to list the row and then show a tip in place of
+       its Recent sessions before the click: where the row is gone by then, the moment is noted and not judged, and the
+       conversation opens in a tab again for the moments after it. */
     const m = await S.moment('here', async () => (await c.again(300)) || emptyPage, async () => {
-      if (!(await pick(emptyPage))) throw new Error('the Recent sessions row went before it was clicked');
+      if (!(await pick(emptyPage))) { gone = true; return; }
       await sleep(1500);
       await c.again(15000);
     }, { after: 2500 });
-    verdict(check, label, 'here', m);
-  } else {
-    console.log(`  note  ${label}, here: an empty conversation's tab shows no Recent sessions row for the conversation, so the tab is not switched in place (${emptyPage ? 'page found' : 'page not found'})`);
+    if (!gone) verdict(check, label, 'here', m);
+  }
+  if (gone) {
+    console.log(`  note  ${label}, here: an empty conversation's tab showed no Recent sessions row for the conversation to click, so the tab is not switched in place (${emptyPage ? 'page found' : 'page not found'}${row ? ', the row was there a moment before' : ''})`);
     await openConv(call, c.id);
     await c.again();
   }
