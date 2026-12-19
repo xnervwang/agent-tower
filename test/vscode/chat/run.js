@@ -560,9 +560,13 @@ async function main() {
     return false;
   };
 
-  /* On Windows the whole window has the guard's proxy, so a connection may be another program's it started. */
-  const netWhere = WIN && (guarded.skipped.length || guarded.path) ? ' (on Windows the window as a whole has the guard\'s proxy: a program other than codex it started may be the one)' : '';
-  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => check(false, `codex-net-guard: ${codexNetGuard.describe(e)}${e.kind === 'refused' ? '' : netWhere}`, e));
+  /* On Windows the whole window has the guard's proxy, so a connection may be another program's it started: the guard
+     names the program when it can, and one that is not a codex (kind 'other') is a note, not a failure. */
+  const netWhere = WIN && (guarded.skipped.length || guarded.path) ? ' (on Windows the window as a whole has the guard\'s proxy, and the program that made it could not be read)' : '';
+  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => {
+    if (e.kind === 'other') { console.log(`  note  codex-net-guard: ${codexNetGuard.describe(e)}`); return; }
+    check(false, `codex-net-guard: ${codexNetGuard.describe(e)}${e.kind === 'refused' || (e.program && e.program.length) ? '' : netWhere}`, e);
+  });
   /* Once the windows are closed: what the guard recorded last, its record in <out>/codex-net-guard.json, and a note. */
   let netDone = false;
   const finishNetGuard = () => {
@@ -573,7 +577,8 @@ async function main() {
     const netEvents = netGuard.events();
     fs.writeFileSync(path.join(OUT, 'codex-net-guard.json'), JSON.stringify({ path: guarded.path, wrapped: guarded.wrapped, skipped: guarded.skipped, events: netEvents }, null, 2));
     console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
-      + `${netEvents.filter((e) => e.kind !== 'local' && e.kind !== 'window').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine`
+      + `${netEvents.filter((e) => e.kind !== 'local' && e.kind !== 'window' && e.kind !== 'other').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine`
+      + `${netEvents.some((e) => e.kind === 'other') ? `, ${netEvents.filter((e) => e.kind === 'other').length} of other programs the window started refused and not counted` : ''}`
       + `${netEvents.some((e) => e.kind === 'window') ? `, ${netEvents.filter((e) => e.kind === 'window').length} of VS Code's own passed on` : ''} (<out>/codex-net-guard.json)`);
   };
   const compared = comparing ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;

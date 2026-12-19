@@ -384,8 +384,7 @@ async function outerBoxOf(P) {
    Agent Tower's. A page started before keeps the profile it was started with, so a probe with a profile of its own
    opens a new conversation. */
 async function useProfile(t, prep, name) {
-  const text = fs.readFileSync(prep.wrapper, 'utf8').replace(/CLAUDE_STAND_IN_PROFILE=('[^']*'|"[^"]*"|[^ ;]*)/, `CLAUDE_STAND_IN_PROFILE='${name}'`);
-  fs.writeFileSync(prep.wrapper, text);
+  cc.rewriteWrapper(prep, { CLAUDE_STAND_IN_PROFILE: name });
   await setting(t, 'agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower, CLAUDE_STAND_IN_PROFILE: name } }]);
 }

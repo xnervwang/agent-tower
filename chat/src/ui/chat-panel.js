@@ -1200,8 +1200,13 @@ class ChatPanel {
        first frame is then the page as it stays, not its header without the title, an empty log and an empty message
        box. */
     const wholePage = engine === 'codex' && heldWelcome;
+    /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
+       until they are drawn ('title'): its header is drawn there only once the conversation has a title
+       (media/claude-side-head.css), which comes with them, so that its first frames would otherwise have no header and
+       the log at the page's top, both moving once the messages come. */
+    const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
-      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
+      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
     /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
        placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
        messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js

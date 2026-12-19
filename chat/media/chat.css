@@ -433,6 +433,12 @@ body[data-opening~="view"] #log {
 body[data-opening~="recent"] #welcome :is(.welcome-words > p, #recent) {
   visibility: hidden;
 }
+/* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages (src/ui/chat-panel.js
+   data-opening "title"): the whole page, until they are drawn, so that its first frame seen has the header the title
+   brings (claude-side-head.css). Kept from sight, not from layout or the focus, as a Codex page's (codex-chrome.css). */
+body[data-opening~="title"] > * {
+  opacity: 0;
+}
 
 /* ---------- the conversation ---------- */
 

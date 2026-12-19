@@ -3104,7 +3104,9 @@
      message box's row of buttons, until the models come, which the host sends after what else the row shows (the
      options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
      read-only banner is in its place over it; 'recent', a new conversation's hint, until the latest conversations
-     that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows. Each shows once its message has been drawn, and all of them after
+     that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows; 'rows', a
+     Codex page that opens on messages, until they and the row of buttons are drawn; 'title', a Claude Code or OpenCode
+     page in the sidebar that opens on messages, until they are drawn with the title its header waits for. Each shows once its message has been drawn, and all of them after
      OPENING_MS whatever came (the worktree bar's log after OPENING_WORKTREE_MS), so that a host that sends one of them late leaves no part hidden. */
   const OPENING_MS = 2000;
   const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
@@ -3133,6 +3135,7 @@
   function rowsDrawn() {
     rowsIn = true;
     opened('rows');
+    opened('title');
   }
   function opened(part, late = false) {
     if (!opening.has(part) || showing.has(part)) return;

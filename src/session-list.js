@@ -263,6 +263,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const dueListeners = new Set();
   const dueSig = new Map();
   let look = { here: new Set(), front: '', where: new Map(), screen: new Set() };
+  /* The look the closings were last noted against (noteClosed): the last refresh's, or a tab change's since (noteTabs). */
+  let tabLook = look;
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
@@ -355,6 +357,30 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function noteClosed(was, next) {
     const gone = [...was.here].filter((k) => !next.here.has(k) && !tellsClosings(JSON.parse(k)[0]));
     remember(gone, (k) => was.where.get(k));
+  }
+  /* As the tabs change: the conversations of the last look that were in a tab and are in none now, nor shown by their
+     source elsewhere, are closed then. A refresh notes them only once every source has been read, which with thousands
+     of conversations takes seconds, and a window reloaded or closed in the meantime would never note them. */
+  function noteTabs() {
+    if (closed || !tabLook.here.size) return;
+    const groups = (vscode.window.tabGroups && vscode.window.tabGroups.all) || [];
+    const inTabs = new Set();
+    for (const e of entries()) {
+      for (const g of groups) for (const t of g.tabs || []) {
+        const id = sources.call(e.source, 'sessionForTab', [t], null);
+        if (sources.usableId(id)) inTabs.add(keyOf(e.id, id));
+      }
+    }
+    const shown = (k) => {
+      const [sourceId, id] = JSON.parse(k);
+      const e = entryOf(sourceId);
+      const shows = e && sources.optional(e.source, 'shows');
+      try { return !!shows && shows(id) === true; } catch (_) { return false; }
+    };
+    const gone = [...tabLook.here].filter((k) => tabLook.where.get(k) === 'tab' && !inTabs.has(k) && !tellsClosings(JSON.parse(k)[0]) && !shown(k));
+    if (!gone.length) return;
+    remember(gone, () => 'tab');
+    tabLook = Object.assign({}, tabLook, { here: new Set([...tabLook.here].filter((k) => !gone.includes(k))) });
   }
   /* An entry kept before OpenCode's conversations moved to the new source id carries the earlier one; it is read with the
      one this window's source registered. */
@@ -1883,7 +1909,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (history.pending()) history.flush();
       look = lookNow();
       if (look.front) { const [fs0, fid] = JSON.parse(look.front); lastFront.set(fs0, fid); }
-      noteClosed(was, look);
+      noteClosed(tabLook, look);
+      tabLook = look;
       elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
       build();
       if (unarchiveWritten()) build();
@@ -1934,7 +1961,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const watched = new Set();
   function attach() { for (const e of entries()) if (!watched.has(e)) { watched.add(e); watch(e); const st = lists.get(e.id); if (st) st.dirty = true; } }
   subs.push(store.onDidChange(() => schedule(30)));
-  if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(() => { closeTempsNow(); schedule(50); }));
+  if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(() => { noteTabs(); closeTempsNow(); schedule(50); }));
   /* The window coming back to the focus puts its conversation in front again (markSeen). */
   if (typeof vscode.window.onDidChangeWindowState === 'function') subs.push(vscode.window.onDidChangeWindowState(() => schedule(50)));
 
