@@ -183,7 +183,7 @@ async function clickCard(chat, ms) {
     for (let y = 4; y < r.height - 2; y += 4) for (const x of [2, 4, 6]) { const n = document.elementFromPoint(r.x + x, r.y + y); if (n && plain(n)) return { x, y }; }
     return null;
   }, CARD).catch(() => null);
-  if (!at) return 'no point of the card with nothing on it';
+  if (!at) return 'no empty point on the card';
   return chat.click(CARD, { position: at, timeout: ms }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0]);
 }
 
@@ -342,8 +342,8 @@ async function run(t) {
     "its Hook stats count the turn's two runs, one blocked, and list them in order", stats);
   await chat.evaluate(() => { const b = document.querySelector('.hook-cover .hook-close'); if (b) b.click(); });
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
-  /* The plan's title opens the same plan tab a Claude Code page opens. It is clicked in a page that VS Code already knows
-     has the focus, as for a user who has been reading the conversation (keyboardFound). */
+  /* The plan's title opens the same plan tab a Claude Code page opens. It is clicked in a page that VS Code already
+     knows has the focus, as for a user who has been reading the conversation (keyboardFound). */
   await unasked();
   const convTab = await call(FRONTS, uri).catch(() => '');
   const keys = await keyboardFound(t, chat, uri, path.join(path.dirname(settingsFile), 'beside.txt'));

@@ -15,8 +15,8 @@
  * line read, and `nextId` the id of the next request. `threads` has an entry for each open conversation loaded in
  * it (conversation.js durable()): the thread without its turns, its current settings, its state when its running turn
  * began (or its current state when no turn runs), the output byte that turn began at, the turn itself, the requests
- * the app-server has made of it, and the requests it sent that start or join a turn. Only byte places, ids, settings and the conversation's own bookkeeping
- * go in: no message's words, nor what the app-server said.
+ * the app-server has made of it, and the requests it sent that start or join a turn. Only byte offsets, ids, settings
+ * and the conversation's own bookkeeping go in: no message text and nothing the app-server said.
  *
  * Written at once as a turn starts or ends, the app-server asks something, a conversation opens or closes, and before
  * a request that starts or joins a turn is written (save); after an answer has been written to the app-server

@@ -109,8 +109,8 @@ test('chat.js lets a Codex question\'s card handle no key while something is ope
 
 /* ---------- Implement this plan? ---------- */
 
-/* Implement this plan? on a stand-in document keeping its keydown listeners, plan mode on; `covered()` says whether
-   something is open over the page. */
+/* Implement this plan? built on a stand-in document that keeps its keydown listeners, with plan mode on; `covered()`
+   says whether something is open over the page. */
 function implement() {
   const box = el('div', 'implement-ask');
   const yesOld = el('button', 'implement-yes');
@@ -165,7 +165,7 @@ test('Implement this plan? marks Yes as picked, as Codex\'s card marks its only 
   assert.deepEqual(marked(), [false, 'false'], 'the typed words are now the pick');
   m.onCard('ArrowUp', m.words);
   assert.deepEqual(marked(), [true, 'true'], 'Up in the box picks Yes, and it shows');
-  /* A plan's question coming in starts on Yes, or on the words left in its box. */
+  /* When a plan's question comes in, the pick starts on Yes, or on the words left in its box. */
   m.words.value = '';
   fire(m.words, 'input');
   m.pg.implementComing();
@@ -218,7 +218,7 @@ const CODEX_ICONS = [
   "  388825.566ef30fff.js. SPINNER, module wWoP of 388825.566ef30fff.js; ACHIEVED, checkmark-circle-light-16.",
 ].join('\n');
 
-test('ThirdPartyNotices.txt lists every drawing the Codex pages copy from the Codex extension, and each it names is in the file it names', () => {
+test('ThirdPartyNotices.txt lists every drawing the Codex pages copy from the Codex extension, and each constant it lists is in the file it gives', () => {
   assert.equal(codexIcons(), CODEX_ICONS, 'the section, word for word');
   const named = [];
   for (const line of CODEX_ICONS.split('\n- ').slice(1)) {
@@ -432,7 +432,7 @@ test("Left and Right switch between the model's questions with the focus on the 
   assert.equal(b.picked(), '000');
 });
 
-test("Esc puts the model's questions away with what was picked kept, as Codex's card goes on Esc, and Answer question brings them back", () => {
+test("Esc puts the model's questions away and keeps the pick, as Codex's card does, and Answer question brings them back", () => {
   const a = asking();
   a.press('ArrowUp');
   assert.equal(a.press('Escape'), true);

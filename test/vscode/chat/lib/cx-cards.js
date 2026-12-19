@@ -30,7 +30,7 @@
  *   the other       dialogs of the page, as Codex's dialogs take the keys: a reply's Auto-review stats, Chat memories
  *   dialogs         and the refusal of an Undo keep the focus among their controls, Tab and Shift+Tab going round them,
  *                   and Esc closes each with the focus outside it; Share feedback, which is not modal, goes round
- *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there;
+ *                   its controls while the focus is in it and leaves Esc to the message box once the focus moves there;
  *                   the Auto-review stats button's hover goes away once the log is redrawn without that button
  */
 const fs = require('fs');
@@ -313,13 +313,13 @@ async function run(t) {
       const onFirst = await until(async () => { const r = await ask(); return r.focus.inCard ? r : null; }, 5000) || await ask();
       check(onFirst.focus.onCard,
         'asked while no field has the focus, the question puts the focus on its card, as Codex does with its question card', onFirst.focus);
-      /* Up and Down pick on the card as on Codex's card: from Staging, which the card starts on, Down picks Production
-         and Up goes back to Staging, nothing sent and the focus left on the card. */
+      /* Up and Down on the card, as on Codex's: the card starts on Staging, Down picks Production and Up picks Staging
+         again, without sending anything and with the focus left on the card. */
       const pickedOf = (r) => (r.card ? r.card.options.filter((o) => o.checked).map((o) => o.label).join(',') : '');
       await page.keyboard.press('ArrowDown');
       const downed = await until(async () => { const r = await ask(); return pickedOf(r) === 'Production' ? r : null; }, 5000) || await ask();
       check(pickedOf(downed) === 'Production' && downed.focus.onCard && downed.replies.length === 1,
-        'Down on the card picks Production, the answer after Staging that the card starts on, with nothing sent and the focus on the card', downed);
+        'Down on the card picks Production, the answer after Staging, without sending anything and with the focus left on the card', downed);
       await page.keyboard.press('ArrowUp');
       const upped = await until(async () => { const r = await ask(); return pickedOf(r) === 'Staging' ? r : null; }, 5000) || await ask();
       check(pickedOf(upped) === 'Staging' && upped.focus.onCard && upped.replies.length === 1, 'and Up picks Staging again', upped);

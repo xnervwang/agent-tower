@@ -356,8 +356,8 @@ test('answer() on a Codex page redraws its card as answered, which hides it when
   assert.match(PAGE.slice(j, PAGE.indexOf('\n  }\n', j)), /entry\.sent = true;[\s\S]*?api\.postMessage\(\{ type: 'question'[^\n]*\n\s*noteAsks\(true\);$/, 'an MCP tool\'s approval too');
   assert.match(PAGE, /if \(CH && here === true\) \{ refocusBox\(\); return; \}\n\s*const from = document\.activeElement;\n\s*refocusTimer = setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n[^\n]*\n[^\n]*\n\s*refocusBox\(\);\n\s*\}, 100\);/,
     'at once on a Codex page, after 100 ms otherwise');
-  /* fill: an answered request leaves no row once the host says so; on a Codex page one answered here goes at once when
-     its call has a row. */
+  /* fill: an answered request leaves no row once the host says so; on a Codex page, a request answered here goes at
+     once if its call has a row. */
   assert.match(PAGE, /if \(!decided && AGENT === 'Codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
   /* codex-timeline.js: such a card is not marked open for its keys (cx-asking), nor shown over the next one. */
   const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
@@ -425,7 +425,7 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   p.noteAsks();
   assert.equal(covered(p), false, 'its card gone, the box is back');
   assert.equal(p.doc.activeElement, p.box, 'with the focus in it');
-  assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'and what it held');
+  assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'with the words and caret it had');
   /* Folded, the card gives the box back. */
   const two = p.question('q2');
   p.noteAsks();
@@ -442,7 +442,7 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   p.asked.ask = null;
   p.noteAsks();
   assert.equal(covered(p), false, 'and once it goes');
-  /* Implement this plan? takes the place while it shows. */
+  /* While Implement this plan? shows, it takes the message box's place. */
   p.implementBox.hidden = false;
   p.noteAsks();
   assert.equal(covered(p), true, 'Implement this plan? showing');

@@ -19,7 +19,7 @@ const P = require('../../media/chat.js');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-/* A stand-in element: its class and tag for simple selectors (`.a`, `tag`, `input.a`), its parent, the focus. */
+/* A stand-in element with a class and tag for simple selectors (`.a`, `tag`, `input.a`), a parent, and focus(). */
 function maker(doc) {
   const matches = (n, sel) => String(sel).split(',').map((x) => x.trim()).some((x) => {
     const m = /^([a-z]*)((?:\.[\w-]+)*)$/i.exec(x);
@@ -178,7 +178,7 @@ test('Left and Right show the previous or next question on a card with several, 
 test("on the question's text, in a text box, with a modifier held or on a folded card, the arrows do nothing", () => {
   const c = card();
   assert.equal(c.press('ArrowDown', c.fields[0].legend), false, 'on the question\'s words');
-  assert.equal(c.press('ArrowUp', c.fields[0].text), false, 'in a box for words');
+  assert.equal(c.press('ArrowUp', c.fields[0].text), false, 'in a text box');
   assert.equal(c.press('ArrowDown', c.entry.el, { shiftKey: true }), false, 'with Shift');
   assert.equal(c.press('ArrowDown', c.entry.el, { isComposing: true }), false, 'while composing');
   c.entry.askFolded = true;

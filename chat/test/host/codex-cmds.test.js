@@ -191,7 +191,7 @@ test('agentTower.chat.commentCodeLens picks the agent of the link over TODO comm
   c.dispose();
 });
 
-test('the link over TODO comments shows only while the program of the agent it picks is found, and the file is not read meanwhile', async () => {
+test('the link over TODO comments shows only once the picked agent\'s program is found, and the file is not read until then', async () => {
   const answers = { claude: false, opencode: null };
   let asks = 0;
   const { c, st } = make({ config: { commentCodeLens: 'claude' }, lookProgram: async (engine) => { asks++; return answers[engine]; } });
@@ -219,7 +219,7 @@ test('the link over TODO comments shows only while the program of the agent it p
   st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.claude.channels' });
   p.provideCodeLenses(doc);
   await settle();
-  assert.deepEqual(p.provideCodeLenses(doc), [], 'its channels changed and name no program now');
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'its channels were changed to name no program');
   st.config.commentCodeLens = 'opencode';
   st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.commentCodeLens' });
   p.provideCodeLenses(doc);
@@ -256,7 +256,7 @@ test('the link over TODO comments waits for the setting it replaces to be carrie
   st.config.commentCodeLens = 'off';
   carried();
   await settle();
-  assert.equal(changes, 1, 'the lenses are asked for again once it is');
+  assert.equal(changes, 1, 'the lenses are asked for again once it is carried over');
   assert.deepEqual(p.provideCodeLenses(doc), [], 'and follow the value carried over');
   st.config.commentCodeLens = 'codex';
   assert.equal(p.provideCodeLenses(doc).length, 1);

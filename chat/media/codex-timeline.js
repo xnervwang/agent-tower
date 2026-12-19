@@ -1219,7 +1219,7 @@
       paintAutoDeclined(entry, auto, shut);
       plainHead(entry, noOpen);
     }
-    /* A row that does not open (`plain`) gets a plain head instead of the button chat.js makes of every call's head. */
+    /* A row that does not open (`plain`) gets a plain head; chat.js makes every call's head a button. */
     function plainHead(entry, plain) {
       const h = entry.head;
       if (plain) {
@@ -2453,7 +2453,7 @@
       entry.cxAuth.hidden = false;
     }
     /*
-     * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
+     * A turn draws these lines (reconnectWords) while Codex reconnects to the model, from the head's retry, after the
      * signal Codex's page puts before them. Each run of reconnects has one line, and each further reconnect updates it
      * while nothing has come after it. The line sits after the row that was last when its run began. Once something of
      * the turn comes after it, the line goes, as Codex's page drops the retry with the next words of the reply. If
