@@ -225,7 +225,7 @@ test('a running subagent\'s details show Now and its running call, or else Last 
   const read = tool('Read', { file_path: `${CWD}/src/a.js` });
   const child = (entries, last = 'raw last') => ({ childId: 'c1', entries, last });
   assert.deepEqual(at(sub, child([read, tool('Bash', { command: 'npm test', description: 'Run the tests' }, 'running')])).text, 'NowBash Run the tests', 'Now: the call with no result yet');
-  assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have none');
+  assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have no result yet');
   const last = at(sub, child([{ kind: 'text', text: 'Reading.' }, read]));
   assert.equal(last.text, 'LastRead a.js', 'Last: its last call once none runs, a file named without its folder, which the panel\'s rows draw apart from the head');
   assert.equal(at(sub, child([tool('Read', { file_path: `${CWD}/src/lib/c.js`, offset: 10, limit: 5 })])).text, 'LastRead c.js (lines 10-14)', 'and with the lines read');

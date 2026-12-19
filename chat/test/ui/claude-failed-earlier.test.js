@@ -7,7 +7,7 @@
  * The hover of a Claude Code page's agents pill leads with the subagents that failed before your last message, as the
  * Claude Code panel's pill does: "1 agent failed earlier · No agents are working · Click to open the agent map", once
  * no subagent on the map is running and none has failed since your last message (media/claude-map-states.js
- * failedEarlier(), which media/chat.js passes the pill's hover through).
+ * failedEarlier(), which media/chat.js runs the pill's hover through).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -6,10 +6,11 @@
 /*
  * Tests for messages that wait to be written at all (src/engines/claude/conversation.js waitToWrite()): the agent's
  * sendWait event says why, head().sendWait keeps it until an event with no reason clears it, and the page draws it as a
- * line over the held rows, with Switch now while the old program's turn keeps them, which the panel takes to the
- * agent's switchNow(). And the panel's send: it saves the edited files first for a limited time, and a conversation
- * that keeps its sends (the conversation host's) is given the message's operation id and the save to run once it has
- * kept the message; a message reported as never having reached the host goes back to the box. Events are made up.
+ * line over the held rows. While the old program's turn holds them, the line has Switch now, which the panel passes on
+ * to the agent's switchNow(). And the panel's send: it saves the edited files first for a limited time, and a
+ * conversation that keeps its sends (the conversation host's) is given the message's operation id and the save to run
+ * once it has kept the message; a message reported as never having reached the host goes back to the box. Events are
+ * made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
