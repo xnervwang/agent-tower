@@ -11,7 +11,7 @@
  * time and "Scheduled task started", with no chevron. Clicking it does not open an empty box, and the list holds only
  * the typed message. After a reload the log has a supervisor's message, another conversation's message passed on by
  * Agent Tower, one sent with SendMessage, what a `claude --bg` session handed back and a scheduled prompt with its
- * text, and the list is unchanged. The setting is restored.
+ * text, and the list still has only that one row. The setting is restored.
  */
 const common = require('./t3-replies-common');
 const { LINES } = require('../helper/stand-in-turns/claude-not-typed');
