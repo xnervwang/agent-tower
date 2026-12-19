@@ -2023,23 +2023,22 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
   }
 
-  /* The information box's rows (src/host/info-rows.js): its six, and for OpenCode the version running. */
+  /* The information box's rows (src/host/info-rows.js): its five, and for OpenCode the version running. */
   async function infoRows(id) {
     const e = manager.get(id);
     const engine = backend.engineOf(id) || 'opencode';
     const cwd = e ? e.cwd : '';
-    const mode = tokenMode.labelOf(tokenMode.modeNow(vscode)) || '';
     if (engine !== 'opencode') {
       /* What the engine knows of the program running it (its process, where it keeps the conversation), when it says. */
       let own = [];
       try { const c = e && e.conversation; own = c && typeof c.info === 'function' ? await c.info() : []; } catch (err) { own = [{ label: 'Details', value: `unknown: ${(err && err.message) || err}` }]; }
-      return infoBoxRows.engineRows({ id, cwd, own, mode });
+      return infoBoxRows.engineRows({ id, cwd, own });
     }
     const info = backend.info();
     let db = '';
     try { db = (await backend.dataPaths()).db || 'not named by OpenCode'; } catch (err) { db = `unknown: ${(err && err.message) || err}`; }
     const version = info && info.version ? info.version.text || `${info.version.major}.${info.version.minor}.${info.version.patch}` : '';
-    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db, mode });
+    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db });
   }
 
   /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is

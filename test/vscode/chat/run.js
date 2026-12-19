@@ -1287,9 +1287,9 @@ async function main() {
         const infoProcess = ((infoRows || []).find((r) => r[0] === 'Process') || [])[1] || '';
         const infoVersion = ((infoRows || []).find((r) => r[0] === 'Version') || [])[1] || '';
         const ranVersion = ((await ext('return api.test.backendInfo();')) || {}).version || {};
-        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess)
+        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess)
           && !!infoVersion && infoVersion === ranVersion.text,
-          "the info button opens a box with the session id, the agent's process, the version of the OpenCode running, the folder, where the agent keeps the conversation and the token mode", { infoRows, ranVersion });
+          "the info button opens a box with the session id, the agent's process, the version of the OpenCode running, the folder, and where the agent keeps the conversation", { infoRows, ranVersion });
         /* Copy all at the box's bottom right, under its last row, copies every row as "<label>: <value>", one a line, as
            OpenCode Agent Plus copies them, and says Copied for a moment. */
         const allPlace = await chat.evaluate(() => {
@@ -1308,7 +1308,7 @@ async function main() {
         check(!!allPlace && allPlace.words === 'Copy all' && allPlace.last && allPlace.below && allPlace.inside && allPlace.right <= 12 && copiedAll === allWant && allSays === 'Copied',
           'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one per line, and says Copied', { allPlace, copiedAll, allWant, allSays });
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, and Transcripts (a path), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);
@@ -3156,12 +3156,12 @@ async function main() {
             /* On Windows the folder's drive letter can come back upper or lower case. */
             const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
             const ranVersion = ((await ext('return api.test.backendInfo();')) || {}).version || {};
-            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
               && !!infoOf.Version && infoOf.Version === ranVersion.text
-              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db) && infoOf['Token mode'] === 'All features',
-            "the info box shows the session, OpenCode's acp process, the version of that OpenCode, the folder, the session database and the token mode, in that order", { infoOf, ranVersion });
+              && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db),
+            "the info box shows the session, OpenCode's acp process, the version of that OpenCode, the folder and the session database, in that order", { infoOf, ranVersion });
             await shot('21-info', { features: ['session info'],
-              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Version (${ranVersion.text || 'the version of OpenCode'}), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
+              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Version (${ranVersion.text || 'the version of OpenCode'}), Project and Transcripts (a path ending ${path.basename(runs.db)}), each a grey label and its value; no Copy all button.`,
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
