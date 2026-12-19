@@ -17306,6 +17306,29 @@
       list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
         run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
     }
+    /* An OpenCode page's /effort, /bookmarks, /mention and /help, as a Claude Code page has them above, none of them
+       standing in for a command of OpenCode's own: one OpenCode lists by the same name (its own or one of the user's
+       commands) hides the page's (composer.js slashItems). /effort opens the model menu at its efforts, which set the
+       OpenCode conversation's effort option; /help the menu a slash in the box opens, which lists every command this
+       page has and OpenCode's, as a Claude Code page's /help does where it has no Slash commands dialog. */
+    if (AGENT === 'OpenCode') {
+      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {
+        own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard',
+          run: () => openAfterPick(() => {
+            if (modelMenu.hidden) openModels();
+            const step = effortBox.hidden ? null : effortBox.querySelector('[role="slider"]') || effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button');
+            if (step) step.focus();
+          }) });
+      }
+      own({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark',
+        run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
+      if (caps.files) {
+        own({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
+          run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      }
+      own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
+        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+    }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
        whether or not agentTower.chat.focusViewButton shows that button. Codex's own / list has none of it. */

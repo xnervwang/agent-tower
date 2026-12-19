@@ -413,6 +413,7 @@ const NEEDS = {
   'opencode-request-escape-focus': [],
   'opencode-export': [],
   'opencode-implement-plan': [],
+  'opencode-page-commands': [],
   'cx-replyimg': [],
   'replyimg-keys': [],
   'composer-image-view': [],
