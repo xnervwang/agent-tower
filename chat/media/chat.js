@@ -3432,6 +3432,23 @@
   /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
      (claude-chrome.js). */
   const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;
+  /* A Claude Code page's box of the sign-in command the program runs, its usage warning and the band of the model that
+     answers after a refusal, over the message box (claude-banners.js). */
+  const BN = AGENT === 'Claude Code' && window.ClaudeBanners ? window.ClaudeBanners.create({ el, icon, dock, form, now: () => hostNow(),
+    render: (target, text) => renderMarkdown(target, text), openLink: (href) => api.postMessage({ type: 'openLink', href }),
+    openUsage: () => { if (CL && typeof CL.openUsage === 'function') CL.openUsage(); },
+    /* A usage warning closed, kept closed for the account's other conversations; the offer to ask the admin taken. */
+    closeWarning: (key) => api.postMessage({ type: 'claudeLimitClosed', key }), askAdmin: () => api.postMessage({ type: 'claudeLimitAsk' }),
+    busy: () => !!head && head.status !== 'idle', family: () => pickedFamily(),
+    quiet: () => (!head || (head.status === 'idle' && !(Array.isArray(head.queued) && head.queued.length))) && !openPermission() && !(menu && menu.items && menu.items.length) }) : null;
+  /* The family of the model picked on a Claude Code page ('fable', 'opus'...), as the Claude Code panel tells it from
+     the session's model selection: of the model its row resolves to, else of its name; Default's with none picked. */
+  function pickedFamily() {
+    const id = models.selection || 'claude/default';
+    const row = models.list.find((r) => r && r.id === id);
+    const of = (v) => ['opus', 'sonnet', 'haiku', 'fable'].find((f) => String(v || '').toLowerCase().includes(f)) || '';
+    return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
+  }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
   const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
@@ -12526,6 +12543,7 @@
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
     thoughtWithHead(h);
+    if (BN) BN.statusChanged();
     document.title = h.title || 'New conversation';
     paintPageHead();
     document.body.dataset.status = h.status;
@@ -15481,6 +15499,7 @@
       models.selection = row.dataset.modelId;
       modelPicked = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
+      if (BN) BN.modelPicked();
     }
   }
 
@@ -17527,6 +17546,7 @@
     const msg = { type: 'send', text };
     /* Sent under a card over the box, by whichever key sends (CS.sent). */
     if (CS) CS.sent();
+    if (BN) BN.sent();
     if (TIPS) TIPS.sent(tipStore);
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
@@ -18573,6 +18593,7 @@
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
+    if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
     if (m.type === 'reset') {
@@ -18683,6 +18704,8 @@
       lastModels = m;
       applyModels(m);
       opened('tools');
+      /* The Fable limit's warning follows the model the list checks (claude-banners.js). */
+      if (BN) BN.modelChanged();
     } else if (m.type === 'conversations') {
       applyConversations(m);
     } else if (m.type === 'supervisorBadge') {

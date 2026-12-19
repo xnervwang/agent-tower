@@ -5445,6 +5445,16 @@ async function main() {
        failure, both as the program marks an API error and as an ordinary reply before the error, live and replayed from
        a transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
+    /* What a Claude Code conversation's program says beside the conversation: its sign-in command's box, the usage
+       warning and the Account and usage dialog that follows it, the band of the model that answers after a refusal
+       with the answer it took back gone, and the notices that show a notification, on the stand-in claude program
+       (lib/claude-side-notes.js). */
+    if (!real && step('claude-side-notes')) await require('./lib/claude-side-notes').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The usage banner's words and states as Claude Code's panel gives them: a credit offer's label, a grace period, the
+       line that a window reached was reset, the Fable limit's warning following the model picked, a warning closed in
+       one conversation staying closed in another of the account, and the offer to ask the admin, on the stand-in
+       claude program (lib/claude-limit-words.js). */
+    if (!real && step('claude-limit-words')) await require('./lib/claude-limit-words').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
        (lib/error-links.js). */
     if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });

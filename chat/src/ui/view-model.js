@@ -3362,6 +3362,23 @@ function reduce(s, ev, now) {
       return { ...s, qseq, queued: [...s.queued, q] };
     }
 
+    /* What a Claude Code program took back when its model refused and it ran the turn again on a fallback model
+       (src/engines/claude/mapper.js `retracted`): the rows of the replies it names and of the calls it names leave the
+       page, as Claude Code's panel takes those messages out of its transcript. Only a Claude Code conversation sends it. */
+    case 'retracted': {
+      const replies = new Set(Array.isArray(ev.replyIds) ? ev.replyIds.filter((x) => typeof x === 'string' && x) : []);
+      const tools = new Set(Array.isArray(ev.toolIds) ? ev.toolIds.filter((x) => typeof x === 'string' && x) : []);
+      if (!replies.size && !tools.size) return s;
+      let out = s;
+      for (const it of s.items) {
+        if (!it || it.hidden === true) continue;
+        const ofReply = !!it.replyId && replies.has(it.replyId) && (it.kind === 'text' || it.kind === 'reasoning' || it.kind === 'tool');
+        const ofCall = it.kind === 'tool' && !!it.toolId && tools.has(it.toolId);
+        if (ofReply || ofCall) out = replace(out, it.id, { hidden: true });
+      }
+      return out;
+    }
+
     default:
       return s;
   }

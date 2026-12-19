@@ -1,0 +1,171 @@
+# BSD 3-Clause License
+# Copyright (c) 2026, Xnerv Wang
+# All rights reserved.
+
+# Every three hours, against the newest Claude Code the Agent SDK describes.
+#
+# This check can go red without anything in this repository having changed. The Claude engine runs whatever claude it
+# finds and follows its stream-json protocol, and Claude Code changes that protocol most weeks: a new type of message, a
+# new subtype of a system message, a control request under a new name. Nothing in the engine fails then; the conversation
+# just stops showing that part. test/claude-against-latest.js takes the sdk.d.ts of npm's @anthropic-ai/claude-agent-sdk
+# in the version for the newest Claude Code (about 1.6 MB to download), reads from it every message type, system subtype
+# and control request, and compares them with the lists in src/engines/claude/protocol-known.js. It then compares the
+# settings schema the package carries with SchemaStore's newest, which only prints hints.
+#
+# The exit code is left to fail the step. 1 is a name in no list, one the engine handles that the release no longer has,
+# or a declaration the check could not read; anything else is the check not having run at all, which is also worth a red
+# run, because a check that quietly stopped working reads the same as one that keeps passing.
+#
+# A difference (exit 1) also goes into an issue naming the Claude Code release and quoting the lines that failed, so it
+# is seen without anyone opening the runs. A release has at most one issue: a later failure reopens it if it was closed,
+# and a later pass against the same release closes it, naming the commit the check passed on. A check that could not run
+# (exit 2) leaves every issue as it is: it says nothing about the release. Only a scheduled run and one started by hand
+# touch an issue; run by hand with issue_preview, the workflow only writes in the run's summary what it would do.
+#
+# What the engine does not handle yet, and what a release no longer has that the engine does not rely on, print as notes.
+name: claude-against-latest
+
+on:
+  schedule:
+    # 11 minutes past every third hour: away from the hour and the half hour, when runs are likeliest to be dropped, and
+    # away from codex-against-latest's 41.
+    - cron: '11 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The Claude Code release to check (empty for the newest the Agent SDK describes)
+        type: string
+        default: ''
+      issue_preview:
+        description: Say in the run's summary what this run would do to the issue of its Claude Code release, and do nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  claude-against-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: node test/claude-against-latest.js
+        id: latest
+        env:
+          CLAUDE_PROTOCOL_VERSION: ${{ inputs.version || '' }}
+          # Lifts GitHub's limit on unauthenticated requests for the settings schema's hint.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          code=0
+          node test/claude-against-latest.js 2>&1 | tee report.txt || code=$?
+          version=$(sed -n 's/^Claude Code \([^ ]*\) from .*/\1/p' report.txt | head -n 1)
+          { echo "code=$code"; echo "version=$version"; } >> "${GITHUB_OUTPUT:-/dev/null}"
+          if [ "$code" -eq 0 ]; then exit 0; fi
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Claude Code $version has something in its stream-json protocol the Claude engine's lists do not have, or no longer has something the engine handles. src/engines/claude/protocol-known.js and the engine need updating."
+          else
+            echo "::error::The check did not run (exit $code), so whether the engine still knows Claude Code's protocol is unknown."
+          fi
+          exit "$code"
+
+      - name: Put the report in the run summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Against the latest Claude Code'
+            if [ "${{ steps.latest.outputs.code }}" != '0' ] && [ "${{ steps.latest.outputs.code }}" != '1' ]; then
+              echo 'The check could not run, so it says nothing about the release.'
+            fi
+            echo '```'
+            cat report.txt || echo 'the check produced no report'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, or close, the issue of this Claude Code release
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (steps.latest.outputs.code == '0' || steps.latest.outputs.code == '1')
+        uses: actions/github-script@v9
+        env:
+          CODE: ${{ steps.latest.outputs.code }}
+          VERSION: ${{ steps.latest.outputs.version }}
+          PREVIEW: ${{ inputs.issue_preview }}
+        with:
+          script: |
+            const fs = require('fs');
+            const passed = process.env.CODE === '0';
+            const version = process.env.VERSION || '';
+            const preview = process.env.PREVIEW === 'true';
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            const commit = `[${context.sha.slice(0, 7)}](${context.serverUrl}/${repo.owner}/${repo.repo}/commit/${context.sha})`;
+            const title = `Claude Code ${version || 'an unknown release'} differs from the stream-json protocol the Claude engine knows`;
+            const said = [];
+            const act = async (what, fn) => { said.push(what); core.info(what); if (!preview) await fn(); };
+            const done = async () => {
+              if (preview) await core.summary.addHeading('What this run does to the issue of this release', 3).addRaw(said.join('\n\n') || 'Nothing.').write();
+            };
+
+            // Closed issues are searched too: the check runs every three hours, and a release stays the newest for a day or more.
+            const all = await github.paginate(github.rest.issues.listForRepo, { ...repo, state: 'all', per_page: 100 });
+            const already = all.find((i) => !i.pull_request && i.title === title);
+
+            if (passed) {
+              if (!version || !already || already.state !== 'open') {
+                said.push(version ? `No open issue is titled "${title}", so none is closed.` : 'The report names no release, so no issue is closed.');
+                return done();
+              }
+              await act(`Closes #${already.number}, saying the check passed on ${context.sha.slice(0, 7)} against Claude Code ${version}.`, async () => {
+                await github.rest.issues.createComment({ ...repo, issue_number: already.number, body: `The check passed on ${commit} against Claude Code ${version}.` });
+                await github.rest.issues.update({ ...repo, issue_number: already.number, state: 'closed', state_reason: 'completed' });
+              });
+              return done();
+            }
+
+            let report = 'the check produced no report';
+            try { report = fs.readFileSync('report.txt', 'utf8'); } catch (_) {}
+            // An issue body holds at most 65536 characters; the run's summary has the whole report.
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const LIMIT = 40000;
+            let failing = report.split('\n').filter((l) => /^FAIL\b|^Claude Code /.test(l)).join('\n');
+            if (failing.length > LIMIT) failing = failing.slice(0, LIMIT) + '\n... cut here; the run summary has every line';
+
+            const body = [
+              // GitHub shows each newline of an issue body as a line break, so each paragraph is one string.
+              `The check of the Claude engine against the latest Claude Code failed on Claude Code **${version}**.`,
+              '',
+              'The Claude engine runs the claude program it finds and follows its stream-json protocol: the messages it '
+                + 'writes, the subtypes of its system messages, and the control requests either side sends. When a release '
+                + 'sends something under a name the engine does not know, nothing fails: the conversation stops showing that '
+                + 'part, or a request the program sends goes unanswered.',
+              '',
+              '### What the check said',
+              '',
+              `The lines that failed are below; the whole report is in the summary of [the run](${run}).`,
+              '',
+              '```',
+              failing.trim() || report.trim().slice(-LIMIT),
+              '```',
+              '',
+              '### Where to look',
+              '',
+              'The lists, each entry saying where the engine handles it or why it does not, are in '
+                + '`src/engines/claude/protocol-known.js`; the engine is in `src/engines/claude/`. Run '
+                + '`node test/claude-against-latest.js` to reproduce, with `CLAUDE_PROTOCOL_VERSION` set to check one release.',
+            ].join('\n');
+
+            if (already && already.state === 'open') {
+              said.push(`#${already.number} is open for this release already, so it is left as it is.`);
+            } else if (already) {
+              await act(`Opens #${already.number} again, saying the check failed again on ${context.sha.slice(0, 7)}.`, async () => {
+                await github.rest.issues.update({ ...repo, issue_number: already.number, state: 'open' });
+                await github.rest.issues.createComment({ ...repo, issue_number: already.number,
+                  body: `The check failed again on ${commit} against Claude Code ${version}; the lines that failed are in the summary of [the run](${run}).` });
+              });
+            } else {
+              await act(`Opens "${title}":\n\n${'```'}markdown\n${body}\n${'```'}`, () => github.rest.issues.create({ ...repo, title, body }));
+            }
+            return done();

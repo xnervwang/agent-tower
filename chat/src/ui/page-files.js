@@ -54,6 +54,9 @@ const STYLES = Object.freeze([
   ['media', 'codex-messages.css'],
   ['media', 'codex-chrome.css'],
   ['media', 'claude-extras.css'],
+  /* The sign-in command's box, the usage warning and the fallback model's band of a Claude Code page
+     (media/claude-banners.js). */
+  ['media', 'claude-banners.css'],
   ['media', 'claude-permission-mode.css'],
   ['media', 'claude-tool-notes.css'],
   /* A file's call row on a Claude Code or OpenCode page, after chat.css, whose rules for the row's parts it replaces. */
@@ -489,6 +492,9 @@ const SCRIPTS = Object.freeze([
      claude-chrome.js, claude-export.js and context-usage.js. */
   ['media', 'claude-signs.js'],
   ['media', 'claude-extras.js'],
+  /* What a Claude Code page shows over its message box of the sign-in command, the usage windows and a fallback model,
+     after claude-extras.js, whose resetText it reads. */
+  ['media', 'claude-banners.js'],
   ['media', 'claude-permission-mode.js'],
   /* The room kept for plan mode's words on a Claude Code page (claude-mode-pill.css --cl-plan-room). */
   ['media', 'claude-mode-hold.js'],
