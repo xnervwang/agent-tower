@@ -1565,7 +1565,10 @@ function createHost(deps) {
   function onMessage(c, msg) {
     if (!c.authed) { onHello(c, msg); return; }
     const { id, method, params } = msg;
-    if (closing) { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); return; }
+    /* A host that has decided to hand over closes on the next turn of its event loop (handoff.js leave()): a message
+       that comes before then is refused as it would be then, so that its window sends it to the next host rather than
+       to a turn the closing cuts off. */
+    if (closing || (method === 'send' && handoff.left)) { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); return; }
     if (typeof method !== 'string' || !Object.prototype.hasOwnProperty.call(handlers, method)) {
       if (id !== undefined) send(c, { id, error: { message: `no such request: ${String(method).slice(0, 60)}`, code: 'unsupported' } });
       return;
