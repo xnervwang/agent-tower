@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Through extension.js with an Agent Tower that keeps temporary conversations: after VS Code opens the folder again,
- * a chat tab of a temporary conversation that VS Code restored behind another tab, and so has no page to name it, is
+ * a temporary conversation's chat tab that VS Code restored behind another tab, so that no page names it, is
  * named, for any agent, with the hourglass before its title, as its page would draw it; one that becomes temporary
  * later gets the hourglass, and one that is kept loses it; a tab VS Code dropped that the record of the
  * window's chat tabs opens again behind the others (src/host/tab-record.js) is named the same way; and a resource's
@@ -103,10 +103,10 @@ test('restored tabs of temporary conversations are named with the hourglass, inc
   assert.strictEqual(await api.test.startTabs(), true);
   const now = names();
   assert.ok(now.includes(`${OC}/${HOURGLASS} Docs for the parser`), `OpenCode's temporary one is named with the hourglass: ${now}`);
-  assert.ok(now.includes(`${CL}/${HOURGLASS} Port the lexer to Rust a\u2026`), `and Claude Code's, its title shortened as a tab's is: ${now}`);
+  assert.ok(now.includes(`${CL}/${HOURGLASS} Port the lexer to Rust a\u2026`), `and Claude Code's, its title shortened as tab titles are: ${now}`);
   assert.ok(now.includes(`${CX}/Fix the build`), `an ordinary one is named without it: ${now}`);
   assert.ok(opened.includes(`/${GONE}/A dropped one`), `a dropped ordinary tab is opened again under its title: ${opened}`);
-  assert.ok(opened.includes(`/${GONE_TEMP}/${HOURGLASS} A dropped temporary one`), `a dropped temporary Claude Code tab that the record opens again is named with the hourglass: ${opened}`);
+  assert.ok(opened.includes(`/${GONE_TEMP}/${HOURGLASS} A dropped temporary one`), `and a dropped temporary Claude Code tab: ${opened}`);
   assert.ok(!opened.some((p) => p.startsWith(`/${GONE_OC_TEMP}/`)), `the record leaves a temporary OpenCode one closed, as before: ${opened}`);
   assert.strictEqual(control.groups[0].activeTab.label, 'notes.txt', 'the tab in front stays in front');
   assert.deepStrictEqual(api.test.chatPages(), [], 'no page is made');

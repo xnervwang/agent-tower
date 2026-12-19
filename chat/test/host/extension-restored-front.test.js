@@ -57,8 +57,7 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 20));
   }
 };
-/* A panel that counts the pages put in it, leaving out the opening block's page (src/ui/opening-splash.js page()),
-   which runs no script and which a tab shows until it has another. */
+/* A panel that counts the pages put in it, leaving out the opening block's page (src/ui/opening-splash.js page()). */
 function countedPanel() {
   const panel = control.panel();
   let html = '';

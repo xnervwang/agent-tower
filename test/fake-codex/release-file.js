@@ -17,7 +17,7 @@ const conv = require('./conv');
 
 const file = process.env.FAKE_CODEX_RELEASE || '';
 const read = () => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return ''; } };
-/* The stand-in's helpers as the last request gave them: what a release sends its notifications with. */
+/* The helpers that came with the last request; a release sends its notifications through them. */
 let fake = null;
 let seen = read();
 

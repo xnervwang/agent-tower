@@ -77,7 +77,7 @@ test('Undo and Redo are Cmd+Z and Cmd+Shift+Z on a Mac, with Cmd+Y too on a Code
   assert.equal(C.historyKey(null, false), '');
 });
 
-test('a Pasted text card stays for Undo while the box keeps its words and nothing is attached after it', () => {
+test('a Pasted text card can still be undone until the box\'s text changes or something else is attached', () => {
   const marks = new Map([[3, 'one'], [5, 'one']]);
   assert.deepEqual([...C.pasteMarks(marks, { text: 'one', last: 5, held: [3, 5] })], [[3, 'one'], [5, 'one']]);
   assert.deepEqual([...C.pasteMarks(marks, { text: 'one', last: 5, held: [5] })], [[5, 'one']], 'one taken off with its × is gone');
@@ -122,10 +122,10 @@ test('Ctrl+Z or Cmd+Z takes the last Pasted text card off before VS Code undoes 
   const paste = fn('pasteText');
   assert.match(paste, /const keep = \(\) => \{ if \(documents\.some\(\(d\) => d\.id === id\)\) pasteHeld\.set\(id, input\.value\); \};\n {4}if \(to <= from\) keep\(\);/,
     'the card is kept with the words after the paste');
-  assert.doesNotMatch(paste, /setRangeText/, 'the selection the paste replaces goes as the browser deletes it');
+  assert.doesNotMatch(paste, /setRangeText/, 'the browser deletes the selection the paste replaces (no setRangeText)');
   assert.match(paste, /queueMicrotask\(\(\) => \{\n {8}if \(input\.value === was && !putBox\(was\.slice\(0, from\) \+ was\.slice\(to\), from, \{ quiet: false \}\)\) input\.dispatchEvent\(new Event\('input'\)\);\n {8}keep\(\);/,
     'after the paste: VS Code pastes through an editing command, and the browser runs no other command inside one');
-  assert.ok(paste.indexOf('if (to <= from) keep();') < paste.indexOf('renderAttachments();'), 'kept before the cards are drawn, which drops those no longer kept');
+  assert.ok(paste.indexOf('if (to <= from) keep();') < paste.indexOf('renderAttachments();'), 'kept before renderAttachments(), which prunes the cards no longer held');
   assert.match(fn('prunePasteHeld'), /C\.pasteMarks\(pasteHeld, \{ text: input\.value, last, held: /);
   assert.match(fn('renderAttachments'), /^\n {2}function renderAttachments\(\) \{\n {4}prunePasteHeld\(\);/);
 });

@@ -46,17 +46,17 @@ test('on each agent\'s page, typing that changes nothing writes neither button\'
     paint();
     const was = [stopBtn.writes, sendBtn.writes];
     for (const w of ['f', 'fi', 'fix', 'fix t', 'fix th']) { input.value = w; paint(); }
-    assert.deepEqual([stopBtn.writes, sendBtn.writes], was, `${agent}: with no turn running, five typed keys leave both buttons' hidden unwritten`);
+    assert.deepEqual([stopBtn.writes, sendBtn.writes], was, `${agent}: five keys with no turn running`);
     assert.deepEqual([stopBtn.hidden, sendBtn.hidden], [true, false], `${agent}: Send shows, Stop does not`);
     s.busy = true;
     input.value = '';
     paint();
     assert.deepEqual([stopBtn.hidden, sendBtn.hidden], [false, true], `${agent}: a turn running with the box empty, Stop shows in Send's place`);
-    assert.deepEqual([stopBtn.writes, sendBtn.writes], [was[0] + 1, was[1] + 1], `${agent}: each written once as it changes`);
+    assert.deepEqual([stopBtn.writes, sendBtn.writes], [was[0] + 1, was[1] + 1], `${agent}: written once each`);
   }
 });
 
-test('a key typed with no list open leaves the closed list\'s hidden unwritten', () => {
+test('a key typed with no list open does not write the closed list\'s hidden', () => {
   const make = new Function('menuEl', 'state', `let menu = state.menu, slashAsked = false, fileTimer = 0;\n${pageFn('closeMenu')}\nreturn () => { menu = state.menu; closeMenu(); state.menu = menu; };`);
   const menuEl = Object.assign(counted(true), { dataset: {}, replaceChildren() {} });
   const state = { menu: null };

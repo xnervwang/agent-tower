@@ -24,7 +24,7 @@ const KNOWN = 'c1a0d000-1111-4222-8333-4444dddd0001';
 const OTHER = 'c1a0d000-1111-4222-8333-4444dddd0002';
 
 for (const engine of ['claude', 'codex']) {
-  test(`${engine}: openHere opens one the backend does not know only when the user asked for it here`, async () => {
+  test(`${engine}: openHere opens a conversation the backend does not know only when the user asked to open it here`, async () => {
     const opened = [];
     const agent = AGENTS.find((a) => a.engine === engine);
     const manager = { has: () => false, get: () => null, snapshot: () => null, list: () => [], panelOf: () => null, onDidChange: () => ({ dispose() {} }) };
@@ -34,7 +34,7 @@ for (const engine of ['claude', 'codex']) {
     assert.equal(await source.openHere(KNOWN, { title: 'K', cwd: '/w' }), true, 'one the backend knows opens');
     assert.equal(await source.openHere(OTHER, { title: 'O', cwd: '/x' }), false, 'one it does not know stays closed unless asked for');
     assert.equal(await source.openHere(OTHER, { title: 'O', cwd: '/x' }, { asked: true }), true, 'asked for here, it opens');
-    assert.equal(await source.openHere('../x', {}, { asked: true }), false, 'an id of no conversation does not');
+    assert.equal(await source.openHere('../x', {}, { asked: true }), false, 'an id that names no conversation does not open');
     assert.deepEqual(opened, [KNOWN, OTHER]);
   });
 }
@@ -57,6 +57,6 @@ test('claude: rowOf() gives the title and folder of a conversation of another pr
     open: async () => true, isChatTab: () => false, sessionOfUri: () => '', folders: () => [], log: () => {} }).source;
   assert.deepEqual(make(agent).rowOf(OTHER), { title: 'Parser fix', cwd: work }, 'its title and the folder its transcript was started in');
   assert.equal(make(agent).rowOf(KNOWN), null, 'none for a conversation with no transcript');
-  assert.equal(make(AGENTS.find((a) => a.engine === 'codex')).rowOf(OTHER), null, 'the Codex source tells none');
+  assert.equal(make(AGENTS.find((a) => a.engine === 'codex')).rowOf(OTHER), null, 'the Codex source returns null');
   fs.rmSync(base, { recursive: true, force: true });
 });

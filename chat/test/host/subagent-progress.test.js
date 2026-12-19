@@ -6,8 +6,8 @@
 /*
  * A running subagent's `progress`, its step and tool as the engine's progress messages give them
  * (src/engines/claude/subagent-data.js), goes from its events through the session manager's snapshot to its card on the
- * agent map, where a Claude Code page words it (media/claude-subagent-progress.js); a later event without it keeps the
- * last one, and an ended subagent has none.
+ * agent map, where a Claude Code page shows it as text (media/claude-subagent-progress.js); a later event without it
+ * keeps the last one, and an ended subagent has none.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,7 +65,7 @@ test("a running subagent's progress reaches its card on the agent map, and a lat
   assert.deepEqual(card().progress, { step: 'x' }, 'only its known fields of the right kind are kept');
   c.fire({ type: 'subagent', childId: 'a1', title: 'Survey the sources', status: 'done', at: 150000 });
   const ended = mapOf(manager.snapshot(A), null).subagents.find((s) => s.id === 'a1');
-  assert.ok(!ended || !('progress' in ended), 'an ended subagent has none');
+  assert.ok(!ended || !('progress' in ended), 'an ended subagent has no progress');
   done();
 });
 

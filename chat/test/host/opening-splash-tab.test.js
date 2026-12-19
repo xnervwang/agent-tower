@@ -7,9 +7,9 @@
  * A chat tab shows the opening block (src/ui/opening-splash.js) from the moment it is resolved until its chat page is
  * made (src/host/chat-editor.js): the agent's logo, its name with the conversation's title, and Opening…. Once the
  * opening has taken SLOW_OPEN_MS, a line under the block says what it waits for, and the block is drawn again as that
- * changes, or as the window learns the conversation's agent or title. A page to be taken over as it is keeps it; a
- * restored tab's stub page that reads its saved state shows the block too; Retry shows it again. VS Code's resolve
- * (resolveShown) ends once the block is in place, and settled() once the conversation has opened.
+ * changes, or as the window learns the conversation's agent or title. A page that will be taken over as it is never
+ * gets the block; a restored tab's stub page that reads its saved state shows the block too; Retry shows it again.
+ * VS Code's resolve (resolveShown) ends once the block is in place, and settled() once the conversation has opened.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -75,7 +75,7 @@ test('a tab shows the opening block from the moment it is resolved until its pag
   assert.strictEqual(s.shown.length, 1, 'the chat page is made once the conversation opens');
 });
 
-test('after a few seconds the block says what the opening waits for, and is drawn again as that changes; the log says so too', async (t) => {
+test('after a few seconds the block says what the opening waits for, and is drawn again as that changes', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   let stage = "the conversation host's answer";
   let look = { engine: '', title: '' };
@@ -99,7 +99,7 @@ test('after a few seconds the block says what the opening waits for, and is draw
   assert.deepStrictEqual(words(panel.webview.html), ['Codex', 'Opening…', 'Waiting for its history']);
   stage = '';
   t.mock.timers.tick(1000);
-  assert.deepStrictEqual(words(panel.webview.html), ['Codex', 'Opening…', 'Taking longer than usual'], 'with no stage, that it is slow');
+  assert.deepStrictEqual(words(panel.webview.html), ['Codex', 'Opening…', 'Taking longer than usual'], 'with no stage, only that it is slow');
   s.release();
   await done;
   const last = panel.webview.html;
@@ -161,7 +161,7 @@ test("a restored tab's stub page shows the block too", async () => {
   await flush();
 });
 
-test('VS Code is given a resolve that ends as soon as the tab has the block, so that VS Code shows the tab at once; settled() ends with the opening', async () => {
+test('VS Code is given a resolve that ends as soon as the tab has the block; settled() ends with the opening', async () => {
   const s = setup();
   const panel = control.panel();
   const r = s.provider.resolveShown(s.provider.openCustomDocument(uriOf(A)), panel);

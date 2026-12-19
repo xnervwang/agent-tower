@@ -27,7 +27,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 /* The `d` attributes of an SVG file's paths. */
 const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
 
-test("each agent's block draws the official logo its tab's icon is made from, a drawing for each theme where the logo has two", () => {
+test("each agent's block draws the official logo files its tab icon uses, one for each theme where there are two", () => {
   for (const engine of ['claude', 'codex', 'opencode']) {
     const files = logoFiles(ROOT, engine);
     const html = splash.markup({ engine });
@@ -54,15 +54,15 @@ test('the block names the agent, then the title (escaped) when there is one, the
   assert.deepEqual(words(splash.markup({ engine: 'codex', title: 'Codex' })), ['Codex', 'Opening…'], 'a title that is only the agent\'s name is not said twice');
   assert.deepEqual(words(splash.markup({ engine: 'codex', title: '<img src=x onerror=1> & "q"' })), ['Codex · &lt;img src=x onerror=1&gt; &amp; &quot;q&quot;', 'Opening…'], 'escaped');
   assert.deepEqual(words(splash.markup({ engine: '', title: 'Notes' })), ['Agent Tower · Notes', 'Opening…'], 'an agent not known yet');
-  assert.match(splash.markup({ engine: '' }), /<svg class="at-splash-logo"[^>]*viewBox="0 0 1024 1024"[\s\S]*id="at-splash-g"[\s\S]*url\(#at-splash-g\)/, "Agent Tower's mark, its ids its own");
+  assert.match(splash.markup({ engine: '' }), /<svg class="at-splash-logo"[^>]*viewBox="0 0 1024 1024"[\s\S]*id="at-splash-g"[\s\S]*url\(#at-splash-g\)/, "Agent Tower's mark, with ids of its own");
   assert.deepEqual(words(splash.markup({ engine: 'claude', why: 'Waiting for its history' })), ['Claude Code', 'Opening…', 'Waiting for its history']);
   const late = splash.markup({ engine: 'claude', pageLate: true });
   assert.match(late, /<div class="at-splash-why" data-late="" data-drawing="Drawing the conversation">Loading the page's files<\/div>/,
-    "a chat page's line, shown only after a delay: first about loading the page's files, then about drawing the conversation");
+    "a chat page's line, shown only after a delay");
   assert.match(splash.markup({ engine: 'claude' }), /^<div id="atSplash" role="status" aria-live="polite" data-engine="claude">/, 'a screen reader hears it');
 });
 
-test("its colours are the theme's and its background the page's; the logo fades in and out, still where motion is reduced, and nothing spins", () => {
+test("its colours are the theme's and its background the page's; the logo fades in and out and nothing spins", () => {
   const css = splash.style();
   assert.match(css, /#atSplash \{[^}]*position: fixed; inset: 0;[^}]*visibility: visible;[^}]*background: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);[^}]*color: var\(--vscode-foreground\);/);
   assert.match(css, /:root\[data-place="sidebar"\] #atSplash \{ background: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\); \}/);
@@ -105,7 +105,7 @@ test("the chat page has the block first in its body, styled before the page's st
   const side = Object.assign(createFakePanel(), { inSidebar: true });
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel: side, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
-  try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash"/, "in the sidebar, on the side bar's background"); } finally { chat.dispose(); }
+  try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash"/, "in the sidebar, on its background"); } finally { chat.dispose(); }
 });
 
 /* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves (as page-opening.test.js). */
@@ -139,7 +139,7 @@ test('the page takes the block away as it first shows the conversation as a whol
   q.rowsDrawn();
   assert.equal(qGone, 0, 'a Codex page that holds the whole page back keeps the block until the row of buttons shows too');
   q.opened('tools');
-  assert.equal(qGone, 1, 'and gives it up as the whole page shows');
+  assert.equal(qGone, 1, 'and removes it once the whole page shows');
 
   const r = openingBlock('tools rows');
   let rGone = 0;

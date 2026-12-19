@@ -11,9 +11,9 @@
  * new width, as the page resizes with its tab or the side bar, is fitted in the resize event's frame: the event
  * requests an animation frame callback, which runs before that frame is laid out, while the box's ResizeObserver
  * reports the width only after the frame was laid out with the old one; the observer then fits nothing more for that
- * width. A width the observer reports that the row was not fitted at, as when the resize event comes a frame late, is
- * fitted at once in the observer, before the frame is drawn. The window steps narrow-row-frames and cx-jumps read the
- * row on every frame.
+ * width. When the observer reports a width the row has not been fitted at, as when the resize event comes a frame
+ * late, the row is fitted at once in the observer, before the frame is drawn. The window steps narrow-row-frames and
+ * cx-jumps read the row on every frame.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

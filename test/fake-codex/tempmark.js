@@ -6,7 +6,7 @@
 /*
  * The stand-in app-server's answer for the window step of a temporary conversation's hourglass
  * (test/vscode/chat/lib/temp-mark.js), loaded through FAKE_CODEX_EXTRA:
- *   "tempmark retitle <title>"   the conversation renames itself as a Codex conversation does from its shell: a command
+ *   "tempmark retitle <title>"   the conversation renames itself from its shell, as Codex conversations do: a command
  *                                that runs the work plan plugin's retitle.py with the title on standard input and the
  *                                thread's id in CODEX_THREAD_ID; the window that has it open sees the command, takes
  *                                the request and renames it, and the turn ends with what retitle.py printed

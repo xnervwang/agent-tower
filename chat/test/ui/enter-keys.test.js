@@ -42,7 +42,7 @@ const ctrlJ = (o = {}) => key({ key: 'j', keyCode: 74, ctrlKey: true, ...o });
 const altEnter = (o = {}) => key({ altKey: true, ...o });
 
 /* A textarea holding `value` with the caret at its end, and a document whose editing puts text in at the caret as a
-   browser does; `refuse` names commands it refuses. */
+   browser does; execCommand fails for the commands in `refuse`. */
 function box(value = 'one') {
   const b = { value, selectionStart: value.length, selectionEnd: value.length, scrollHeight: 40, scrollTop: 0, inputs: 0, selected: false,
     setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; }, dispatchEvent() { this.inputs += 1; return true; }, focus() {}, select() { this.selected = true; } };
@@ -113,7 +113,7 @@ test('a key less than five seconds after Ctrl+K, Ctrl+M or Ctrl+; is the second 
   assert.equal(EK.startsChord(key({ key: 'k', keyCode: 75, ctrlKey: true, shiftKey: true })), false, 'Ctrl+Shift+K is not one');
 });
 
-test('a Ctrl+J taken as a new line goes on to VS Code only on a Mac and as the second key of a chord', () => {
+test('a Ctrl+J taken as a new line goes on to VS Code only on a Mac or as the second key of a chord', () => {
   assert.equal(EK.ctrlJGoesOn(false, false), false);
   assert.equal(EK.ctrlJGoesOn(true, false), true);
   assert.equal(EK.ctrlJGoesOn(false, true), true);
@@ -127,7 +127,7 @@ test('a new line goes in at the caret through the browser\'s editing, and the bo
   assert.deepEqual(d.cmds, ['insertLineBreak']);
   assert.equal(b.value, 'a\n');
   assert.equal(b.scrollTop, 18);
-  /* A browser that refuses the command: the words are put in and the box's listeners told. */
+  /* A browser that refuses the command: newLineIn sets the value itself and fires an input event. */
   const r = box('ab');
   r.setSelectionRange(1, 1);
   assert.equal(EK.newLineIn(r, doc(r, ['insertLineBreak'])), true);
@@ -179,7 +179,7 @@ test('Ctrl+J starts a new line on a Claude Code and an OpenCode page, and VS Cod
     assert.equal(pageKeys(ctrlJ(), { agent, menu: LIST }).value, 'one\n', `${agent}, a list open`);
   }
   const mac = pageKeys(ctrlJ(), { mac: true });
-  assert.deepEqual([mac.value, mac.stopped], ['one\n', false], 'a Mac lets it go on');
+  assert.deepEqual([mac.value, mac.stopped], ['one\n', false], 'on a Mac VS Code gets it too');
   const chord = pageKeys(ctrlJ(), { second: true });
   assert.deepEqual([chord.value, chord.stopped], ['one\n', false], 'Ctrl+K Ctrl+J goes on to VS Code');
   const off = pageKeys(ctrlJ(), { ctrlJOn: false });
@@ -203,7 +203,7 @@ test('the box\'s keys: the new lines come before the list\'s keys and Enter, and
   assert.match(PAGE, /composerSet = \{ ctrlEnter: m\.ctrlEnter === true, ctrlJ: m\.ctrlJ !== false,/);
 });
 
-test('the setting ctrlJInsertsNewline is on by default and reaches every page, and the page loads enter-keys.js', () => {
+test('the ctrlJInsertsNewline setting is on by default and reaches every page; enter-keys.js loads before chat.js', () => {
   const pkg = JSON.parse(read('package.json'));
   const props = Object.assign({}, ...[].concat(pkg.contributes.configuration).map((c) => c.properties || {}));
   const s = props['agentTower.chat.ctrlJInsertsNewline'];
@@ -217,11 +217,10 @@ test('the setting ctrlJInsertsNewline is on by default and reaches every page, a
   assert.match(read('chat', 'src', 'ui', 'chat-panel.js'), /type: 'composer', ctrlEnter: c\.ctrlEnter === true, ctrlJ: c\.ctrlJ !== false,/);
   const files = require('../../src/ui/page-files.js');
   const list = files.SCRIPTS.map((f) => f[1]);
-  /* It uses nothing of the other page scripts; chat.js reads window.EnterKeys, so it comes before chat.js. */
+  /* It needs none of the other page scripts; chat.js reads window.EnterKeys, so it loads before chat.js. */
   assert.ok(list.indexOf('enter-keys.js') > 0 && list.indexOf('enter-keys.js') < list.indexOf('chat.js'), list.join(' '));
 });
 
-/* The home page's message box and its keys, from the page drawn with `keys`, on a box holding `value`. */
 function home({ keys, codex = false, listed = false, mac = false, value = 'one' } = {}) {
   const html = sidebar.emptyPage('n', null, 1, keys);
   const at = html.indexOf('let boxKeys = ');
@@ -261,14 +260,14 @@ test('the home page\'s box sends with Enter, or with Ctrl or Cmd+Enter by the se
   assert.equal(h.sent(), 3);
 });
 
-test('the home page\'s box has the new lines of a conversation\'s page, Ctrl+J but on Codex\'s', () => {
+test('the home page\'s box takes Alt+Enter and Ctrl+J as a conversation\'s page does, except Ctrl+J on Codex\'s home page', () => {
   const h = home();
   const e = h.press(altEnter());
   assert.deepEqual([h.sent(), h.b.value, e.prevented, e.stopped], [0, 'one\n', true, false]);
   const j = h.press(ctrlJ());
   assert.deepEqual([h.b.value, j.prevented, j.stopped], ['one\n\n', true, true]);
   const m = home({ mac: true });
-  assert.equal(m.press(ctrlJ()).stopped, false, 'a Mac lets it go on');
+  assert.equal(m.press(ctrlJ()).stopped, false, 'on a Mac VS Code gets it too');
   const off = home({ keys: { ctrlJ: false } });
   assert.deepEqual([off.press(ctrlJ()).prevented, off.b.value], [false, 'one']);
   const cx = home({ codex: true });
@@ -315,7 +314,7 @@ test('the home page\'s box selects all, undoes and redoes itself, keeping the ke
   assert.equal(cx.d.cmds.at(-1), 'redo', 'but on Codex\'s home page, as Codex\'s composer has it');
 });
 
-test('the home page embeds the keys\' files before Codex\'s part, and a pick from Codex\'s lists goes in through the browser\'s editing, so that Undo takes it back', () => {
+test('the home page embeds the keys\' files before Codex\'s part, and Codex\'s picks go in through putIn', () => {
   const html = sidebar.emptyPage('n', null, 1);
   const pos = (s) => html.indexOf(s);
   assert.ok(pos('root.ChatComposer = api') > 0 && pos('root.EnterKeys = api') > 0 && pos('root.CodexCmds = api') > 0);

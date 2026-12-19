@@ -139,7 +139,7 @@ test('the tracker: this window registers a conversation Agent Tower left unregis
   assert.ok(logged.some((l) => /did not register .* as temporary: only a new conversation/.test(l)), logged.join('\n'));
 });
 
-test('the tracker: register() marks a conversation this window started as temporary on its own and registers it at once', async () => {
+test('the tracker: register() marks as temporary a conversation this window started on its own, and registers it at once', async () => {
   const core = fakeCore();
   const { t, timers } = tracker();
   t.attach(core);

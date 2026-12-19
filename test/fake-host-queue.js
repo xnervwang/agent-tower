@@ -10,12 +10,12 @@
  *
  * A message HOLD begins a turn that works until the check ends it (endHeld(how): 'end', 'stop' as the user's stop does,
  * 'letGo' with no end). A message sent while a turn runs is queued in the program, as Codex's is (a `queue` event lists
- * it), or with `holdsBack` held behind the turn as OpenCode's engine shows it (a userMessage `held`); once the turn
- * before it has ended, the program starts it as a turn of its own after `startMs` (a pass of the event loop when 0),
- * and that turn answers after `replyMs`. With `listFirst` the queue read without it comes before its turnStart, as on a
- * slow machine; with `noStart` it never starts. A stopped turn leaves the queue paused, as in Codex. A turn cut off by
- * the conversation's dispose() ends 'aborted' in the conversation's record, as Codex's record has a turn its
- * app-server was stopped in. Options:
+ * it), or, with `holdsBack`, kept behind the turn as OpenCode's engine shows it (a userMessage marked `held`); once the
+ * turn before it has ended, the program starts it as a turn of its own after `startMs` (a pass of the event loop when
+ * 0), and that turn answers after `replyMs`. With `listFirst` the queue is listed without the message before the
+ * message's turnStart, as on a slow machine; with `noStart` it never starts. A stopped turn leaves the queue paused, as
+ * in Codex. A turn cut off by the conversation's dispose() ends 'aborted' in the conversation's record, as Codex's
+ * record has a turn its app-server was stopped in. Options:
  *
  *   suspends, dropsHeld    the engine has suspend() / suspendDropsHeld, as in 98x-agent-host-handover-busy.js
  *   taken                  its conversations have takenSignal; a held message the program picks up is reported taken at
@@ -55,14 +55,15 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
     /* The program's queue: [{ item, resolve }]. */
     const queue = [];
     const listQueue = (paused) => emit({ type: 'queue', items: queue.map((q) => q.item), ...(paused ? { paused: 'interrupted' } : {}) });
-    /* Its program takes a held message up: shown without `held`, and taken once the program says so. */
+    /* The program picks up a held message: it is shown again without `held`, and reported taken only at giveTaken(). */
     const takeUp = (q) => {
       emit({ type: 'userMessage', text: q.item.text, messageId: q.item.id, at: Date.now() });
       q.takenUp = true;
     };
     const running = [];
     w.giveTaken = () => { for (const q of running) if (q.takenUp && !q.given) { q.given = true; counts.taken += 1; emit({ type: 'userMessageTaken', messageId: q.item.id }); } };
-    /* A turn the program runs by itself for `text`, answered after replyMs unless the conversation is let go of first. */
+    /* A turn the program runs on its own for `text`; it answers after replyMs unless the conversation is disposed
+       first. */
     const ownTurn = (turnId, text, q, done) => {
       conv.status = 'working';
       emit({ type: 'turnStart', turnId, at: Date.now() });
@@ -173,7 +174,7 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
     windows.push(w);
     return w;
   };
-  /* The request a window of build b2, installed later, sends to have the host hand over. */
+  /* The yield request that a later-installed window of build b2 sends to make the host hand over. */
   const askOver = () => remote.askHost('yield', { d, params: { build: 'b2', loadedAt: 200, installed: 2000, version: 't' } });
   const tearDown = async () => {
     for (const c of wrapped.values()) c.endHeld('letGo');

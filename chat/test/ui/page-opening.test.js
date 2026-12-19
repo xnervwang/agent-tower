@@ -192,7 +192,7 @@ test('a Codex page that opens on messages holds the whole page back, Codex\'s ma
   assert.equal('opening' in r.body.dataset, false, 'if the rows never come, the page is held only a few seconds');
 });
 
-test('a Claude Code or OpenCode page in the sidebar that opens on messages holds the whole page back until they are drawn', () => {
+test('in the sidebar, a Claude Code or OpenCode page that opens on messages holds the whole page back until the messages are drawn', () => {
   for (const engine of ['claude', 'opencode']) {
     const held = htmlOf(engine, { opensOnMessages: true }, { sidebar: true });
     assert.deepEqual(opening(held), ['tools', 'title'], `${engine} in the sidebar`);
@@ -201,7 +201,7 @@ test('a Claude Code or OpenCode page in the sidebar that opens on messages holds
     assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} in a tab holds back only the row of buttons, as its header is drawn untitled too`);
     assert.deepEqual(opening(htmlOf(engine, {}, { sidebar: true })).includes('title'), false, `${engine}: a new conversation in the sidebar is not held`);
   }
-  assert.match(CSS, /body\[data-opening~="title"\] > :not\(#atSplash\) \{\s*opacity: 0;\s*\}/, 'all but the opening block is hidden with opacity, so the page can still take the focus');
+  assert.match(CSS, /body\[data-opening~="title"\] > :not\(#atSplash\) \{\s*opacity: 0;\s*\}/, 'all but the opening block is hidden with opacity');
   const side = fs.readFileSync(path.join(ROOT, 'media', 'claude-side-head.css'), 'utf8');
   assert.match(side, /#pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\]/, 'the header it waits for is the one drawn only with a title');
   const p = openingBlock('tools title');

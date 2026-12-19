@@ -103,7 +103,7 @@ test('at auto, New Conversation starts the first of Claude Code, Codex and OpenC
   control.setConfig('agentTower.chat.engine', 'opencode');
 });
 
-test("the New bar's agent comes first, then the engine setting, then the agent auto found; source ids map to engines and back", () => {
+test("the New bar's agent comes first, then the engine setting, then the agent auto found", () => {
   const { chosen, sourceOf, engineOfSource } = require('../../src/host/new-engine');
   const of = (listed, setting) => chosen({ listed, setting, auto: 'claude' });
   assert.deepStrictEqual([of('codex', 'opencode'), of('opencode', 'auto'), of('claude', 'codex')], ['codex', 'opencode', 'claude'], "the New bar's agent, whatever the setting");

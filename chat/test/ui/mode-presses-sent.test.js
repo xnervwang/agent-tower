@@ -30,8 +30,8 @@ function partOf(from, to) {
 const HANDLERS = partOf('  for (const [id, sel] of Object.entries(optionSels)) {\n    sel.addEventListener(\'change\'', '  /* ---------- attachments ---------- */');
 
 /* A page of `agent` whose mode the host last named `current`, with OpenCode's own permission modes shown or not
-   (`perm`): the messages it sends for the presses that set the mode to each of `presses` in turn, the host answering
-   none of them meanwhile. */
+   (`perm`): the messages it sends as the mode is set to each value of `presses` in turn, with no answer from the
+   host in between. */
 function pressed({ agent, perm = false, current, presses }) {
   const sent = [];
   const listeners = {};
@@ -42,7 +42,7 @@ function pressed({ agent, perm = false, current, presses }) {
   return { sent, current: sel.dataset.current };
 }
 
-test('a Codex page sends every press, the one back to the mode the host named last too', () => {
+test('a Codex page sends every press, including the one that returns to the mode the host named last', () => {
   const r = pressed({ agent: 'Codex', current: 'ask', presses: ['auto-review', 'ask'] });
   assert.deepEqual(r.sent, [{ type: 'setOption', id: 'mode', value: 'auto-review', inPage: true }, { type: 'setOption', id: 'mode', value: 'ask', inPage: true }]);
   const round = pressed({ agent: 'Codex', current: 'full-access', presses: ['ask', 'auto-review', 'full-access'] });

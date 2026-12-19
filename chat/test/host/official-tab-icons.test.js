@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The icons on Claude Code, Codex and OpenCode chat tabs: the agents' official logos, packed with Agent Tower
- * (images/logos/), plain once stopped and with the same dot for each other state cut into them, for all three agents;
+ * (images/logos/), plain once stopped and otherwise with a dot cut into them that is the same for all three agents;
  * the same whether or not Claude Code's and Codex's official extensions are installed, which Agent Tower does not look
  * for (src/host/logo.js tabIcons, tabIconSets, index.js iconFor). A reply nobody has read is the envelope after the
  * tab's title, not a mark on its icon.
@@ -43,7 +43,7 @@ test("the dots are the same for every agent's tabs: filled green while a turn ru
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'four states, none of them a single agent\'s');
 });
 
-test("Claude Code's tabs carry its packed logo with the same dots as every agent's tabs, and none of the Claude Code panel's own badges", () => {
+test("Claude Code's tabs carry its packed logo with the same dots as every agent's tabs", () => {
   const store = temp('claude-tabs');
   try {
     const files = tabIcons(ROOT, store, 'claude');
@@ -62,7 +62,7 @@ test("Claude Code's tabs carry its packed logo with the same dots as every agent
       assert.ok(read(files.working[theme]).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.working}"/>`), `working, ${theme}: a green dot`);
       assert.ok(read(files.waiting[theme]).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.waiting}"/>`), `waiting, ${theme}: a red dot`);
       assert.ok(read(files.background[theme]).includes(`<circle cx="18.5" cy="5.5" r="4.4" fill="none" stroke="${DOTS.background.ring}" stroke-width="2.2"/>`), `background, ${theme}: a green ring`);
-      assert.strictEqual(read(files.working[theme]), read(files.working[theme === 'light' ? 'dark' : 'light']), 'the same in both themes, as the logo is');
+      assert.strictEqual(read(files.working[theme]), read(files.working[theme === 'light' ? 'dark' : 'light']), 'the same in both themes');
     }
     const all = TAB_STATES.map((s) => read(files[s].dark) + read(files[s].light)).join('');
     assert.doesNotMatch(all, /<circle[^>]*(#3b82f6|#d97757|#c6613f)/i, "no blue or orange dot or ring: none of the panel's pending, done or running badges");
@@ -143,7 +143,7 @@ test('the tab icons read only files packed with Agent Tower, so whether the offi
   assert.ok(!opened.some((f) => f.includes(`${path.sep}marks${path.sep}`) || f === path.join(ROOT, 'images', 'sidebar.svg')), 'no tab falls back to a mark Agent Tower draws');
   const SRC = read(path.join(ROOT, 'src', 'host', 'logo.js'));
   assert.doesNotMatch(SRC, /vscode|getExtension|anthropic\.claude-code|openai\.chatgpt/, 'logo.js asks VS Code for no extension');
-  assert.doesNotMatch(SRC, /claude-pending|claude-done|badges|CLAUDE_RING|claudeRunning/, "no agent's tabs have marks of their own");
+  assert.doesNotMatch(SRC, /claude-pending|claude-done|badges|CLAUDE_RING|claudeRunning/, "logo.js keeps no badges of a single agent");
 });
 
 test("an agent's set is made the first time it is asked for and kept the same after that", () => {
