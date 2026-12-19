@@ -9,8 +9,8 @@
  * FAKE_CODEX_EXTRA in place of conv.js.
  *
  * FAKE_CODEX_RELEASE names a file. Each time its contents change from what they were when this process started, or
- * from what it last saw, the turns held in this process end as fake/release ends them; a held turn of another process
- * (an app-server of the next conversation host) is that process's. Every method is conv.js's.
+ * from what it last saw, the turns held in this process end as fake/release ends them; a turn held in another process
+ * (the app-server of the next conversation host) is left to that process. conv.js answers every method.
  */
 const fs = require('fs');
 const conv = require('./conv');

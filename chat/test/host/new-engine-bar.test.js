@@ -24,7 +24,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'at-new-bar-'));
 process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
-/* No agent program is found: PATH is an empty folder, so no real program runs. */
+/* PATH is an empty folder, so no real agent program is found or run. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'at-new-bar-path-'));
 const extension = require('../../index');
 test.after(() => extension.deactivate());
@@ -89,7 +89,7 @@ test("a new conversation that names no agent starts the New bar's, and the setti
   assert.strictEqual(await started('agentTower.chat.newConversation'), 'codex', 'with no bar, the engine setting');
 });
 
-test('setting agentTower.chat.engine to an agent picks it on the New bar; auto picks nothing and hands the core the agent auto finds', async () => {
+test('setting agentTower.chat.engine to an agent picks it on the New bar, and auto picks none', async () => {
   bar.chosen.length = 0;
   bar.defaults.length = 0;
   control.setConfig('agentTower.chat.engine', 'claude');
@@ -101,7 +101,7 @@ test('setting agentTower.chat.engine to an agent picks it on the New bar; auto p
   assert.deepStrictEqual(bar.chosen, ['claude-code'], 'a model setting picks no agent');
 });
 
-test('Choose Model for New Conversations with a model of another agent than the one new conversations start picks that agent', async () => {
+test('picking another agent\'s model in Choose Model for New Conversations picks that agent on the New bar', async () => {
   bar.chosen.length = 0;
   bar.agent = 'claude-code';
   tell();

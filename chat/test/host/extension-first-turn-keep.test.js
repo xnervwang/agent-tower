@@ -59,8 +59,8 @@ const until = async (fn, ms = 60000) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* A panel that counts each time a page is put in it, but for the page of the opening block alone, which a tab shows
-   until it has another (src/ui/opening-splash.js page()): it runs no script. */
+/* A panel that counts the pages put in it, leaving out the opening block's page (src/ui/opening-splash.js page()),
+   which runs no script and which a tab shows until it has another. */
 function countedPanel() {
   const panel = control.panel();
   let html = '';

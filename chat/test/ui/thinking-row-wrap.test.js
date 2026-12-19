@@ -36,7 +36,7 @@ test("a thinking row's dot ends its line, and a call's figures are written as be
 });
 
 test('a thinking row with no time to show leaves no 6px and no space before its model', () => {
-  assert.match(rule('details.reasoning:not(.aside) > summary > .time:empty'), /display: none;/, 'the empty time is not shown, and neither is its 6px margin');
+  assert.match(rule('details.reasoning:not(.aside) > summary > .time:empty'), /display: none;/, 'the empty time is hidden, its 6px margin with it');
   const lead = rule('details.reasoning:not(.aside) > summary > .time:empty + .call-figures::before,\nbody[data-off~="timestamps"] details.reasoning:not(.aside) > summary > .call-figures::before');
   assert.match(lead, /content: none;/, 'the model starts where the row does, with no time before it and with the times turned off');
   assert.match(rule('details.reasoning .time, details.reasoning .elapsed'), /margin-right: 6px;/, 'a time that shows keeps its 6px');

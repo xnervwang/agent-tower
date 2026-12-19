@@ -7,9 +7,9 @@
  * What a key typed into the message box writes (media/chat.js): the send button's state (paintSend), the list under the
  * box closed when no list is open (closeMenu) and a Claude Code page's "Esc to stop" (paintStopHint) run on every key,
  * and each writes an element's `hidden` only when it changes. The row's and the dock's mutation observers
- * (media/composer-fit.js, media/dock-yield.js) are told of every write of it, even of the value it has, and each
- * reads the row or the whole page again for it: on a long conversation's page that took milliseconds a key. The window
- * step typing-lag times the keys themselves.
+ * (media/composer-fit.js, media/dock-yield.js) see every write of `hidden`, even one that leaves its value as it was,
+ * and each reads the row or the whole page again for it: on a long conversation's page that took milliseconds a key.
+ * The window step typing-lag times the keys themselves.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,7 +32,7 @@ function counted(hidden) {
   return e;
 }
 
-test('typing into the box with nothing changing writes no button\'s hidden, on each agent\'s page, and a change writes it once', () => {
+test('on each agent\'s page, typing that changes nothing writes neither button\'s hidden, and a change writes each once', () => {
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const make = new Function('AGENT', 'running', 'input', 'attached', 'stopBtn', 'sendBtn', 'caps', 'composerSet', 'paintStopHintNow',
       `${pageFn('paintSend')}\nreturn paintSend;`);
@@ -46,7 +46,7 @@ test('typing into the box with nothing changing writes no button\'s hidden, on e
     paint();
     const was = [stopBtn.writes, sendBtn.writes];
     for (const w of ['f', 'fi', 'fix', 'fix t', 'fix th']) { input.value = w; paint(); }
-    assert.deepEqual([stopBtn.writes, sendBtn.writes], was, `${agent}: five keys with no turn running write neither button's hidden`);
+    assert.deepEqual([stopBtn.writes, sendBtn.writes], was, `${agent}: with no turn running, five typed keys leave both buttons' hidden unwritten`);
     assert.deepEqual([stopBtn.hidden, sendBtn.hidden], [true, false], `${agent}: Send shows, Stop does not`);
     s.busy = true;
     input.value = '';

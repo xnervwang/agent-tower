@@ -7,10 +7,9 @@
  * Through extension.js with the window tests' fake backend and an Agent Tower whose session list keeps the New bar's
  * hourglass (src/host.js newAgent.takeTemporary): while it is on, a conversation the user starts from one of the
  * chat pages' own New Conversation entries (New Conversation, the agent's own command, New Conversation in the
- * Sidebar and the sidebar's New Session, Ctrl+N on a chat page, a page's /new) is temporary as one from the bar is:
- * the engine is told so, its tab is marked at once and it is registered with Agent Tower by its source, and the
- * hourglass is taken. While it is off, none is, and a conversation the window starts for itself (the session list's
- * own create) does not take it.
+ * Sidebar and the sidebar's New Session, Ctrl+N on a chat page, a page's /new) is temporary as one from the bar is,
+ * and takes the hourglass. While it is off, none is, and a conversation the window starts for itself (the session
+ * list's own create) does not take it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -77,7 +76,7 @@ const until = async (fn, ms = 10000) => {
 /* The fake backend's record, empty until it has written one. */
 const fakeDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; } };
 
-test("with the hourglass on, each New Conversation entry of the chat pages starts a temporary conversation and takes it", async () => {
+test("with the hourglass on, each New Conversation entry of the chat pages takes it and starts a temporary conversation", async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
   await until(() => core.sources[0] && core.sources[0].features.includes('temporary'));

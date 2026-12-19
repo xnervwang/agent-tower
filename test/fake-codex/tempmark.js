@@ -52,7 +52,7 @@ function handle(method, params, fake) {
   setImmediate(async () => {
     n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     n('item/started', { item, startedAtMs: Date.now() });
-    /* The window takes the request only once it has seen the command among the conversation's events. */
+    /* Give the window time to see the command before retitle.py writes the request. */
     await new Promise((r) => setTimeout(r, 300));
     const at = Date.now();
     const r = await retitle(title, threadId);

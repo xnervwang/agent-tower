@@ -86,9 +86,8 @@ async function run(threadId, turnId, text, fake) {
     fake.send({ method: 'warning', params: { threadId, message: 'Another warning.' } });
     reply('Answered.');
   } else if (text === 'three' || text === 'four') {
-    /* "four" with APPROVALS_GO asks for each approval after the first once the check creates `<APPROVALS_GO>.<N>`, or
-       HOLD_MS later, so that the check sees where the page puts the keyboard's focus after an answer before the next
-       request comes. */
+    /* "four" with APPROVALS_GO holds each approval after the first, so that the check sees where the page puts the
+       focus after an answer before the next request comes. */
     const go = text === 'four' ? process.env.APPROVALS_GO || '' : '';
     const got = [];
     for (let i = 1; i <= (text === 'four' ? 4 : 3); i++) {

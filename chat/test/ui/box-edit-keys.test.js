@@ -52,7 +52,7 @@ test('the Undo that takes a Pasted text card off is the Z key with Ctrl or Cmd a
   assert.equal(C.undoPasteKey(null), false);
 });
 
-test('Undo and Redo are the Cmd keys on a Mac and the Ctrl keys elsewhere, with Cmd+Y on a Codex page on a Mac', () => {
+test('Undo and Redo are Cmd+Z and Cmd+Shift+Z on a Mac, with Cmd+Y too on a Codex page, and the Ctrl keys elsewhere', () => {
   const y = (o) => key({ key: 'y', keyCode: 89, ...o });
   assert.equal(C.historyKey(key({ metaKey: true }), true), 'undo');
   assert.equal(C.historyKey(key({ metaKey: true, shiftKey: true, key: 'Z' }), true), 'redo');
@@ -88,7 +88,7 @@ test('a Pasted text card stays for Undo while the box keeps its words and nothin
   assert.notEqual(C.pasteMarks(marks, { text: 'one', last: 5, held: [3, 5] }), marks, 'a new map');
 });
 
-test('the edit from the box\'s words to the next ones leaves out what both start and end with', () => {
+test('the edit from the box\'s old words to the new ones skips the start and the end they share', () => {
   assert.deepEqual(C.boxEdit('@REA', '@README.md '), { start: 4, end: 4, insert: 'DME.md ' });
   assert.deepEqual(C.boxEdit('see /co now', 'see /compact now'), { start: 7, end: 7, insert: 'mpact' });
   assert.deepEqual(C.boxEdit('do /fork it', 'do it'), { start: 3, end: 9, insert: '' });
@@ -97,7 +97,7 @@ test('the edit from the box\'s words to the next ones leaves out what both start
   assert.deepEqual(C.boxEdit('aaa', 'aaaa'), { start: 3, end: 3, insert: 'a' });
   assert.equal(C.boxEdit('same', 'same'), null);
   assert.deepEqual(C.boxEdit(null, 'x'), { start: 0, end: 0, insert: 'x' });
-  /* No surrogate pair is split: the emoji changes whole. */
+  /* No surrogate pair is split: the whole emoji is replaced. */
   assert.deepEqual(C.boxEdit('a\u{1F600}b', 'a\u{1F603}b'), { start: 1, end: 3, insert: '\u{1F603}' });
   assert.deepEqual(C.boxEdit('\u{1F600}', '\u{1F600}\u{1F600}'), { start: 2, end: 2, insert: '\u{1F600}' });
   for (const [a, b] of [['@REA', '@README.md '], ['x /st y', 'x /status y'], ['a\u{1F600}b', 'a\u{1F603}b'], ['abc', '']]) {
@@ -124,13 +124,13 @@ test('Ctrl+Z or Cmd+Z takes the last Pasted text card off before VS Code undoes 
     'the card is kept with the words after the paste');
   assert.doesNotMatch(paste, /setRangeText/, 'the selection the paste replaces goes as the browser deletes it');
   assert.match(paste, /queueMicrotask\(\(\) => \{\n {8}if \(input\.value === was && !putBox\(was\.slice\(0, from\) \+ was\.slice\(to\), from, \{ quiet: false \}\)\) input\.dispatchEvent\(new Event\('input'\)\);\n {8}keep\(\);/,
-    'once the paste is over: VS Code pastes through an editing command, inside which the browser runs no other');
+    'after the paste: VS Code pastes through an editing command, and the browser runs no other command inside one');
   assert.ok(paste.indexOf('if (to <= from) keep();') < paste.indexOf('renderAttachments();'), 'kept before the cards are drawn, which drops those no longer kept');
   assert.match(fn('prunePasteHeld'), /C\.pasteMarks\(pasteHeld, \{ text: input\.value, last, held: /);
   assert.match(fn('renderAttachments'), /^\n {2}function renderAttachments\(\) \{\n {4}prunePasteHeld\(\);/);
 });
 
-test('the box undoes and redoes itself and keeps the keys from VS Code, after a Pasted text card is taken off', () => {
+test('Undo and Redo run in the page with document.execCommand and are kept from VS Code, after a Pasted text card is taken off', () => {
   const keys = boxKeys();
   assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, AGENT === 'Codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
   assert.ok(keys.indexOf('C.undoPasteKey(e) && undoPaste()') < keys.indexOf('C.historyKey('), 'a card goes before the box undoes');
@@ -148,7 +148,7 @@ test('a pick from the box\'s menus goes in through the browser\'s editing, which
   assert.ok((accept.match(/putBox\(/g) || []).length >= 7, 'every pick goes through putBox');
 });
 
-test('the box\'s input handler leaves the menu alone while a pick goes in and the caret after the words Undo brings back', () => {
+test('the box\'s input handler does not update the menu while a pick goes in, and puts the caret after the words Undo brings back', () => {
   const at = PAGE.indexOf("  input.addEventListener('input', (e) => {");
   assert.ok(at > 0);
   const handler = PAGE.slice(at, PAGE.indexOf('\n  });', at));

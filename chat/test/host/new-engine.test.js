@@ -41,7 +41,7 @@ const records = () => { try { return JSON.parse(fs.readFileSync(path.join(proces
    the one the status bar names while it starts; OpenCode's is the fake backend, which records the model it was given. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-engine-path-'));
 
-test("New Conversation starts the engine setting's agent whatever agent the model setting's model belongs to", async () => {
+test("New Conversation starts the engine setting's agent, whatever the model setting says", async () => {
   extension.activate(context);
   const AGENT = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
   const started = async (command) => {
@@ -108,7 +108,7 @@ test("the New bar's agent comes first, then the engine setting, then the agent a
   const of = (listed, setting) => chosen({ listed, setting, auto: 'claude' });
   assert.deepStrictEqual([of('codex', 'opencode'), of('opencode', 'auto'), of('claude', 'codex')], ['codex', 'opencode', 'claude'], "the New bar's agent, whatever the setting");
   assert.deepStrictEqual([of('', 'opencode'), of('', 'codex'), of('', 'auto'), of('', undefined), of('other', 'auto'), of('', 'nope')],
-    ['opencode', 'codex', 'claude', 'claude', 'claude', 'claude'], "with none of the three on the bar, the setting's agent, and at auto (or a value it does not know) the one auto found");
+    ['opencode', 'codex', 'claude', 'claude', 'claude', 'claude'], "with no known agent on the bar, the setting's agent; at auto or an unknown value, the one auto found");
   assert.deepStrictEqual(['claude', 'codex', 'opencode', 'auto', ''].map(sourceOf), ['claude-code', 'codex', 'opencode', '', '']);
   assert.deepStrictEqual(['claude-code', 'codex', 'opencode', 'opencode-plus', 'other', ''].map(engineOfSource), ['claude', 'codex', 'opencode', 'opencode', '', ''],
     "OpenCode's earlier source id is OpenCode too");

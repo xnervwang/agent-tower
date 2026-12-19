@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The stop button of the message box puts the keyboard back in the message box once it has stopped the turn, on every
+ * Once the stop button under the message box has stopped the turn, it puts the focus back in the box, on every
  * agent's page, as a click on the Claude Code panel's Stop does: the button hides when the turn ends (paintSend), and
  * the focus it held would otherwise go to the page's body. Words selected in the log stay selected, as on the panel,
  * which leaves the focus alone then. The page's handler is run on stand-ins.
@@ -51,6 +51,6 @@ test('the stop button leaves the focus alone while words are selected in the log
   assert.deepEqual(clickStop({ focusable: false }), ['stopTurn'], 'a box hidden or disabled is not focused');
 });
 
-test('the stop button does the same on every agent\'s page: its handler does not ask which agent the page is for', () => {
-  assert.doesNotMatch(HANDLER, /AGENT|CX\b|CH\b|MPK/, 'no page of one agent alone');
+test('the stop button does the same on every agent\'s page', () => {
+  assert.doesNotMatch(HANDLER, /AGENT|CX\b|CH\b|MPK/, 'its handler does not check which agent the page is for');
 });

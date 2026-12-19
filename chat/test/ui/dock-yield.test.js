@@ -167,7 +167,7 @@ test('a question docked over the box, a plan to implement and Approve for me cou
 });
 
 test('the requests are looked for among the children of the log and the dock, not by matching every element of the page', () => {
-  assert.deepEqual([...DY.PARENTS], ['log', 'dock'], 'each part of the list names a child of the log or of the dock');
+  assert.deepEqual([...DY.PARENTS], ['log', 'dock'], 'every selector in the list starts at the log or the dock');
   const p = page();
   try {
     /* Elements that match a selector as a browser's do, and a page that counts what it is asked. */
@@ -198,7 +198,7 @@ test('the requests are looked for among the children of the log and the dock, no
   }
 });
 
-test('an attribute written again with the value it had is no change, and the dock is not looked at again for it', () => {
+test('an attribute rewritten with the value it had is not a change, and the dock is not checked again for it', () => {
   const el = (attrs) => ({ getAttribute: (n) => (n in attrs ? attrs[n] : null) });
   assert.equal(DY.changed({ type: 'attributes', target: el({ hidden: '' }), attributeName: 'hidden', oldValue: '' }), false, 'hidden set on a hidden button');
   assert.equal(DY.changed({ type: 'attributes', target: el({ class: 'a b' }), attributeName: 'class', oldValue: 'a b' }), false, 'the same classes');

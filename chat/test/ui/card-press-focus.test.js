@@ -80,7 +80,7 @@ test('a press on the card leaves the focus where it was, except on its controls,
   assert.equal(P.pressKeepsFocus(p.title, p.card), true, 'its title');
   assert.equal(P.pressKeepsFocus(p.card, p.card), true, 'the card itself, including the space around its parts');
   assert.equal(P.pressKeepsFocus(p.allow, p.card), false, 'an answer takes the press');
-  assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'a press inside an answer is taken by the answer too');
+  assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'and so does an element inside an answer');
   assert.equal(P.pressKeepsFocus(p.key, p.card), false, 'the label row of the box for other words passes the focus to the box');
   assert.equal(P.pressKeepsFocus(p.box, p.card), false, 'the box for other words');
   assert.equal(P.pressKeepsFocus(p.command, p.card), false, 'a command box the user can change');

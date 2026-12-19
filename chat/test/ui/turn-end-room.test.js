@@ -113,7 +113,7 @@ test("the retry or compaction line under your message keeps its own room", () =>
   assert.ok(![PLAIN, RETRY, COMPACT].some((s) => s.includes('.msg.user')));
 });
 
-test("on a Codex page the turn's figures that replace the line take up the same room as the line", () => {
+test("on a Codex page the turn's figures take up the same room as the line they replace", () => {
   assert.deepEqual(css.of(CHAT, CODEX_LINE), { 'min-height': '20px' });
   assert.ok(css.compare(css.specificity(CODEX_LINE), css.specificity(LINE)) > 0);
   const l = lineWith(css.of(CHAT, CODEX_LINE));

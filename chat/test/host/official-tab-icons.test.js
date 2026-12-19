@@ -29,7 +29,7 @@ const inner = (svg) => { const open = /<svg\b[^>]*>/.exec(svg); return svg.slice
 
 test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
   assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
-    "one logo each for Claude Code and Codex, with no copy for a second theme and none of the Claude Code panel's badged copies; OpenCode has one for each theme");
+    "one logo each for Claude Code and Codex, one for each theme for OpenCode, and none of the Claude Code panel's badged copies");
   assert.strictEqual(sha(path.join(LOGOS, 'claude.svg')), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
   assert.strictEqual(sha(path.join(LOGOS, 'codex.svg')), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
   assert.strictEqual(sha(path.join(LOGOS, 'opencode-light.svg')), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
@@ -43,7 +43,7 @@ test("the dots are the same for every agent's tabs: filled green while a turn ru
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'four states, none of them a single agent\'s');
 });
 
-test("Claude Code's tabs carry its packed logo with the dots every agent's tabs have: none once stopped, green while a turn runs, a green ring while only background work runs, red while it waits, and none of the Claude Code panel's own badges", () => {
+test("Claude Code's tabs carry its packed logo with the same dots as every agent's tabs, and none of the Claude Code panel's own badges", () => {
   const store = temp('claude-tabs');
   try {
     const files = tabIcons(ROOT, store, 'claude');
@@ -173,7 +173,7 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);
   assert.ok(label, 'the window gives the editor its tabs\' titles');
   assert.match(label[1], /marks\.withMarks\(s\.title, \{ steward: crowns\.has\(s\.sessionId\), unseen: s\.unseen \|\| unreadMarks\.has\(s\.sessionId\), envelope: envelope\.envelope\(vscode\) \}\)/);
-  assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same whichever agent's the conversation is");
+  assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same for every agent");
   assert.doesNotMatch(INDEX, /extensionFolder|vscode\.extensions\.onDidChange/);
   /* The window tests' tab drawn as another agent's is filled only through the test handle, which only they get. */
   assert.deepStrictEqual([...INDEX.matchAll(/tabsDrawnAs\.(set|delete)\(/g)].length, 2);

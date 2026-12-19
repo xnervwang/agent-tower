@@ -9,7 +9,7 @@
  * cx-modelstart. The methods answer from the JSON of FAKE_CXMF_STATE, { config, account, requirements, models,
  * readiness }:
  *
- *   model/list                 `models`, else MODELS, where gpt-astra is the default model, with default effort low
+ *   model/list                 `models`, else MODELS, whose default is gpt-astra at effort low
  *   config/read                { config }: `config`, config.toml's keys as Codex gives them (model, model_provider,
  *                              model_reasoning_effort)
  *   account/read               `account` 'chatgpt' (a ChatGPT sign-in), 'apikey' or none; an OpenAI
@@ -26,8 +26,8 @@
  *   turn/start                 answered by the stand-in itself; for a model model/list does not have, it first sends
  *                              the warning notification Codex sends that the model has no metadata in its catalog
  *
- * While the file FAKE_CXMF_HOLD names lists a method (one a line, or comma-separated), the answers to that method are
- * kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
+ * While the file named by FAKE_CXMF_HOLD lists a method (one a line, or comma-separated), the answers to that method
+ * are kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
  * keeps them back in front of a real codex.
  */
 const fs = require('fs');

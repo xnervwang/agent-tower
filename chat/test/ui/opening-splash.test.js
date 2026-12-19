@@ -6,7 +6,7 @@
 /*
  * The block a chat page shows while it opens (src/ui/opening-splash.js): the agent's official logo, drawn from the files
  * its tab's icon is made from (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
- * the theme's colours, with a slow breathing of the logo that stops where motion is reduced and nothing that turns. The
+ * the theme's colours, with the logo slowly fading in and out, still where motion is reduced, and no spinner. The
  * chat page has it as the first thing in its body, shown while the body is hidden, and media/chat.js takes it away once
  * the page shows the conversation as a whole.
  */
@@ -24,7 +24,7 @@ const { createFakeConversation } = require('./fake-conversation');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-/* The paths of an SVG file's drawing, as the file has them. */
+/* The `d` attributes of an SVG file's paths. */
 const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
 
 test("each agent's block draws the official logo its tab's icon is made from, a drawing for each theme where the logo has two", () => {
@@ -47,7 +47,7 @@ test("each agent's block draws the official logo its tab's icon is made from, a 
   assert.match(codex, /at-splash-dark"[\s\S]*?fill="white"/, "Codex's logo is white in a dark theme");
 });
 
-test('the block names the agent, with the title after it where there is one, escaped, and then Opening…', () => {
+test('the block names the agent, then the title (escaped) when there is one, then Opening…', () => {
   const words = (html) => [...html.matchAll(/<div class="at-splash-(?:name|state|why)"[^>]*>([^<]*)<\/div>/g)].map((m) => m[1]);
   assert.deepEqual(words(splash.markup({ engine: 'claude', title: 'Fix the parser' })), ['Claude Code · Fix the parser', 'Opening…']);
   assert.deepEqual(words(splash.markup({ engine: 'opencode' })), ['OpenCode', 'Opening…'], 'a new conversation: the agent alone');
@@ -58,11 +58,11 @@ test('the block names the agent, with the title after it where there is one, esc
   assert.deepEqual(words(splash.markup({ engine: 'claude', why: 'Waiting for its history' })), ['Claude Code', 'Opening…', 'Waiting for its history']);
   const late = splash.markup({ engine: 'claude', pageLate: true });
   assert.match(late, /<div class="at-splash-why" data-late="" data-drawing="Drawing the conversation">Loading the page's files<\/div>/,
-    "a chat page's line, shown only once it takes a while, worded for its files and then for drawing the conversation");
+    "a chat page's line, shown only after a delay: first about loading the page's files, then about drawing the conversation");
   assert.match(splash.markup({ engine: 'claude' }), /^<div id="atSplash" role="status" aria-live="polite" data-engine="claude">/, 'a screen reader hears it');
 });
 
-test("its colours are the theme's, its background where the page is; the logo breathes, still where motion is reduced, and nothing turns", () => {
+test("its colours are the theme's and its background the page's; the logo fades in and out, still where motion is reduced, and nothing spins", () => {
   const css = splash.style();
   assert.match(css, /#atSplash \{[^}]*position: fixed; inset: 0;[^}]*visibility: visible;[^}]*background: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);[^}]*color: var\(--vscode-foreground\);/);
   assert.match(css, /:root\[data-place="sidebar"\] #atSplash \{ background: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\); \}/);
@@ -99,7 +99,7 @@ test("the chat page has the block first in its body, styled before the page's st
     const own = html.indexOf('<style>#atSplash {');
     const sheet = html.indexOf('<link rel="stylesheet"');
     assert.ok(hide > 0 && own > hide && sheet > own, `${engine}: its style comes with the page's first, before its style sheets`);
-    assert.match(html, /style-src [^;]*'unsafe-inline'/, 'the page lets an inline style in');
+    assert.match(html, /style-src [^;]*'unsafe-inline'/, 'the page\'s content security policy allows inline styles');
   }
   assert.match(htmlOf('opencode'), /<div class="at-splash-name">OpenCode<\/div>/, 'no title: the agent alone');
   const side = Object.assign(createFakePanel(), { inSidebar: true });
@@ -137,7 +137,7 @@ test('the page takes the block away as it first shows the conversation as a whol
   let qGone = 0;
   q.onWhole.push(() => qGone++);
   q.rowsDrawn();
-  assert.equal(qGone, 0, 'a Codex page held as a whole keeps it while the row of buttons is still held');
+  assert.equal(qGone, 0, 'a Codex page that holds the whole page back keeps the block until the row of buttons shows too');
   q.opened('tools');
   assert.equal(qGone, 1, 'and gives it up as the whole page shows');
 

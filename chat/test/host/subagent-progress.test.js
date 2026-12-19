@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A running subagent's `progress`, what the engine's progress messages said of it (src/engines/claude/subagent-data.js),
- * goes from its events through the session manager's snapshot to its card on the agent map, where a Claude Code page
- * words it (media/claude-subagent-progress.js); a later event without it keeps the last one, and an ended subagent has
- * none.
+ * A running subagent's `progress`, its step and tool as the engine's progress messages give them
+ * (src/engines/claude/subagent-data.js), goes from its events through the session manager's snapshot to its card on the
+ * agent map, where a Claude Code page words it (media/claude-subagent-progress.js); a later event without it keeps the
+ * last one, and an ended subagent has none.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,7 +48,7 @@ async function opened() {
   return { manager, c: made[0], done: () => { manager.dispose(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
-test("a running subagent's progress reaches its card on the agent map, and a later event without it keeps it", async () => {
+test("a running subagent's progress reaches its card on the agent map, and a later event with none keeps the last", async () => {
   const { manager, c, done } = await opened();
   c.fire({ type: 'turnStart', turnId: 't1', at: 100000 });
   c.fire({ type: 'subagent', childId: 'a1', title: 'Survey the sources', status: 'running', startedAt: 101000, at: 110000,
@@ -59,7 +59,7 @@ test("a running subagent's progress reaches its card on the agent map, and a lat
     progress: { step: 'Running List files', tool: 'Bash', toolUses: 2 } });
   assert.deepEqual(card().progress, { step: 'Running List files', tool: 'Bash', toolUses: 2 }, 'the next one takes its place');
   c.fire({ type: 'subagent', childId: 'a1', title: 'Survey the sources', status: 'running', at: 130000, tokens: 900 });
-  assert.deepEqual([card().progress, card().tokens], [{ step: 'Running List files', tool: 'Bash', toolUses: 2 }, 900], 'an event without it keeps it');
+  assert.deepEqual([card().progress, card().tokens], [{ step: 'Running List files', tool: 'Bash', toolUses: 2 }, 900], 'an event with no progress leaves it as it was');
   c.fire({ type: 'subagent', childId: 'a1', title: 'Survey the sources', status: 'running', at: 140000,
     progress: { step: 'x', tool: 7, summary: '', toolUses: -3, other: 'y' } });
   assert.deepEqual(card().progress, { step: 'x' }, 'only its known fields of the right kind are kept');

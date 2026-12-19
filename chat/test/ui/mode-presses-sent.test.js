@@ -6,8 +6,8 @@
 /*
  * Shift+Tab pressed several times on a Codex or an OpenCode page before the host has answered: each press goes to the
  * host, the last one too when it comes back to the mode the host named last, so that the mode the page ends on is the
- * one the conversation is put in. The page's handler of a change of the mode, run on stand-ins: a change is sent, and
- * the mode it sent is then the one the next press is compared with. A Claude Code page numbers its picks
+ * one the conversation is put in. The page's handler for mode changes is run on stand-ins: it sends each change, and
+ * compares the next press with the mode it sent. A Claude Code page numbers its picks
  * (claude-mode-picks.test.js).
  */
 const test = require('node:test');
@@ -56,11 +56,11 @@ test('an OpenCode page sends every press, with its own permission modes shown an
   assert.deepEqual(plain.sent, [{ type: 'setOption', id: 'mode', value: 'plan' }, { type: 'setOption', id: 'mode', value: 'build' }]);
 });
 
-test('the mode sent is the one the next press is compared with: picking it again sends nothing', () => {
+test('picking the mode just sent again sends nothing', () => {
   for (const agent of ['Codex', 'OpenCode']) {
     const r = pressed({ agent, perm: agent === 'OpenCode', current: 'a', presses: ['b', 'b'] });
     assert.equal(r.sent.length, 1, agent);
     assert.equal(r.current, 'b', agent);
   }
-  assert.equal(pressed({ agent: 'Codex', current: 'a', presses: ['a'] }).sent.length, 0, 'the mode the host named, picked with nothing on its way, is not sent');
+  assert.equal(pressed({ agent: 'Codex', current: 'a', presses: ['a'] }).sent.length, 0, 'picking the mode the host named, with no change on its way, sends nothing');
 });

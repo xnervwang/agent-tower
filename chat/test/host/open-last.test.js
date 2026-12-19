@@ -33,7 +33,7 @@ test('Open brings the chat tab used last back, else a restored tab, else starts 
   assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.openLastConversation`, async \(arg\) => \{\n(?:.*\n){1,7}?\s*const chat = usedChat\(\);\n\s*if \(chat\) \{ chat\.panel\.reveal\(chat\.panel\.viewColumn, false\); return true; \}\n\s*const tab = vscode\.window\.tabGroups\.all\.flatMap\(\(g\) => g\.tabs\)\.find\(\(t\) => ap\.isChatTab\(t\)\);\n\s*if \(tab\) \{ await vscode\.commands\.executeCommand\('vscode\.openWith', tab\.input\.uri, ap\.VIEW_TYPE, \{ preview: false, viewColumn: tab\.group\.viewColumn \}\); return true; \}\n\s*return newConversation\(\);/);
 });
 
-test('with no chat tab open, the chat page Open and the commands that add to a conversation go to is not the empty sidebar\'s page for a new conversation', () => {
+test('with no chat tab open, Open and the commands that add to a conversation do not go to the empty sidebar\'s page for a new conversation', () => {
   const at = INDEX.indexOf('const usedChat = () => {');
   const body = INDEX.slice(at, INDEX.indexOf('\n  };', at));
   assert.ok(at > 0, 'usedChat is there');

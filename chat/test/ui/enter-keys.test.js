@@ -10,7 +10,8 @@
  *   Alt+Enter     a new line (Option+Enter on a Mac), which goes on to VS Code; on a Codex page with a list open it
  *                 is left to the list, as before
  *   Ctrl+J        a new line on a Claude Code or an OpenCode page while agentTower.chat.ctrlJInsertsNewline is on,
- *                 kept from VS Code off a Mac unless it ends one of VS Code's chords; a Codex page leaves it to VS Code
+ *                 which VS Code gets only on a Mac or as the second key of one of its chords; a Codex page does not
+ *                 take it
  *   a list open   Ctrl or Cmd with Enter takes the list's row on a Claude Code or an OpenCode page, as Enter does
  *   the home page its box sends by agentTower.chat.useCtrlEnterToSend, or Codex's Enter setting on Codex's home page,
  *                 and has the same new lines, Select All, Undo and Redo, which it does itself
@@ -66,7 +67,7 @@ function doc(b, refuse = []) {
   };
 }
 
-test('Alt+Enter is Enter with Alt alone, while no input method composes', () => {
+test('Alt+Enter is Enter with Alt alone, and not while an input method is composing', () => {
   assert.equal(EK.altEnterKey(altEnter()), true);
   assert.equal(EK.altEnterKey(altEnter({ shiftKey: true })), false);
   assert.equal(EK.altEnterKey(altEnter({ ctrlKey: true })), false);
@@ -77,7 +78,7 @@ test('Alt+Enter is Enter with Alt alone, while no input method composes', () => 
   assert.equal(EK.altEnterKey(null), false);
 });
 
-test('Ctrl+J is J with Ctrl alone, by its key or its key code, while no input method composes', () => {
+test('Ctrl+J is J with Ctrl alone, found by its key or its key code', () => {
   assert.equal(EK.ctrlJKey(ctrlJ()), true);
   assert.equal(EK.ctrlJKey(ctrlJ({ key: 'J' })), true, 'with Caps Lock on');
   assert.equal(EK.ctrlJKey(ctrlJ({ key: '\u043e' })), true, 'a layout giving another letter, by its key code');
@@ -90,7 +91,7 @@ test('Ctrl+J is J with Ctrl alone, by its key or its key code, while no input me
 
 test('Ctrl+J is a new line on a Claude Code and an OpenCode page while the setting is on, never on a Codex page', () => {
   assert.equal(EK.takesCtrlJ('Claude Code', true), true);
-  assert.equal(EK.takesCtrlJ('OpenCode', undefined), true, 'the setting is on until it is turned off');
+  assert.equal(EK.takesCtrlJ('OpenCode', undefined), true, 'an unset setting counts as on');
   assert.equal(EK.takesCtrlJ('Claude Code', false), false);
   assert.equal(EK.takesCtrlJ('OpenCode', false), false);
   assert.equal(EK.takesCtrlJ('Codex', true), false);
@@ -118,7 +119,7 @@ test('a Ctrl+J taken as a new line goes on to VS Code only on a Mac and as the s
   assert.equal(EK.ctrlJGoesOn(false, true), true);
 });
 
-test('a new line goes in at the caret through the browser\'s editing, and the box scrolls by what it grew', () => {
+test('a new line goes in at the caret through the browser\'s editing, and the box scrolls down by the height it gained', () => {
   const b = box('ab');
   b.setSelectionRange(1, 2);
   const d = doc(b);
@@ -135,7 +136,7 @@ test('a new line goes in at the caret through the browser\'s editing, and the bo
   assert.equal(r.inputs, 1);
 });
 
-test('with a list open, Ctrl or Cmd with Enter takes its row where the page says so, and sends where it does not', () => {
+test('with a list open, Ctrl or Cmd with Enter takes its row when the page passes modsPick, and sends otherwise', () => {
   const at = (o) => C.enterAction({ key: 'Enter', menu: true, ...o });
   assert.equal(at({ ctrlKey: true, modsPick: true }), 'accept');
   assert.equal(at({ metaKey: true, modsPick: true }), 'accept');
@@ -160,7 +161,7 @@ function pageKeys(e, { agent = 'Claude Code', menu = null, ctrlJOn = true, mac =
 }
 const LIST = { items: [{ name: 'README.md' }], index: 0 };
 
-test('Alt+Enter starts a new line on every page and goes on to VS Code; on a Codex page a list open takes it', () => {
+test('Alt+Enter starts a new line on every page and goes on to VS Code; on a Codex page an open list takes it', () => {
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const r = pageKeys(altEnter(), { agent });
     assert.deepEqual([r.left, r.value, r.prevented, r.stopped], [false, 'one\n', true, false], agent);
@@ -171,7 +172,7 @@ test('Alt+Enter starts a new line on every page and goes on to VS Code; on a Cod
   assert.equal(pageKeys(altEnter({ shiftKey: true })).left, true, 'Alt+Shift+Enter is Shift+Enter\'s');
 });
 
-test('Ctrl+J starts a new line on a Claude Code and an OpenCode page, kept from VS Code off a Mac but for a chord', () => {
+test('Ctrl+J starts a new line on a Claude Code and an OpenCode page, and VS Code gets it only on a Mac or as the second key of a chord', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     const r = pageKeys(ctrlJ(), { agent });
     assert.deepEqual([r.left, r.value, r.prevented, r.stopped], [false, 'one\n', true, true], agent);
@@ -220,8 +221,7 @@ test('the setting ctrlJInsertsNewline is on by default and reaches every page, a
   assert.ok(list.indexOf('enter-keys.js') > 0 && list.indexOf('enter-keys.js') < list.indexOf('chat.js'), list.join(' '));
 });
 
-/* The home page's message box: its keys, run from the page drawn with `keys`, on a box holding `value`; Codex's
-   home page with `codex`, one of its lists open with `listed`, on a Mac with `mac`. */
+/* The home page's message box and its keys, from the page drawn with `keys`, on a box holding `value`. */
 function home({ keys, codex = false, listed = false, mac = false, value = 'one' } = {}) {
   const html = sidebar.emptyPage('n', null, 1, keys);
   const at = html.indexOf('let boxKeys = ');
@@ -274,7 +274,7 @@ test('the home page\'s box has the new lines of a conversation\'s page, Ctrl+J b
   const cx = home({ codex: true });
   assert.deepEqual([cx.press(ctrlJ()).prevented, cx.b.value], [false, 'one'], 'Codex\'s home page leaves it to VS Code');
   assert.equal(cx.press(altEnter()).prevented, true);
-  /* One of Codex's lists open takes Enter and Alt+Enter itself. */
+  /* An open Codex list takes Enter and Alt+Enter itself. */
   const listed = home({ codex: true, listed: true });
   assert.deepEqual([listed.press(altEnter()).prevented, listed.press(key()).prevented, listed.sent(), listed.b.value], [false, false, 0, 'one']);
 });
@@ -315,7 +315,7 @@ test('the home page\'s box selects all, undoes and redoes itself, keeping the ke
   assert.equal(cx.d.cmds.at(-1), 'redo', 'but on Codex\'s home page, as Codex\'s composer has it');
 });
 
-test('the home page embeds the keys\' files before Codex\'s part, and Codex\'s picks go in for Undo to take back', () => {
+test('the home page embeds the keys\' files before Codex\'s part, and a pick from Codex\'s lists goes in through the browser\'s editing, so that Undo takes it back', () => {
   const html = sidebar.emptyPage('n', null, 1);
   const pos = (s) => html.indexOf(s);
   assert.ok(pos('root.ChatComposer = api') > 0 && pos('root.EnterKeys = api') > 0 && pos('root.CodexCmds = api') > 0);

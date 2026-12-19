@@ -32,7 +32,7 @@ for (const engine of ['claude', 'codex']) {
       backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: (id) => (id === KNOWN ? engine : '') },
       open: async (id) => { opened.push(id); return true; }, isChatTab: () => false, sessionOfUri: () => '', folders: () => [], log: () => {} });
     assert.equal(await source.openHere(KNOWN, { title: 'K', cwd: '/w' }), true, 'one the backend knows opens');
-    assert.equal(await source.openHere(OTHER, { title: 'O', cwd: '/x' }), false, 'one it does not know is not opened unasked');
+    assert.equal(await source.openHere(OTHER, { title: 'O', cwd: '/x' }), false, 'one it does not know stays closed unless asked for');
     assert.equal(await source.openHere(OTHER, { title: 'O', cwd: '/x' }, { asked: true }), true, 'asked for here, it opens');
     assert.equal(await source.openHere('../x', {}, { asked: true }), false, 'an id of no conversation does not');
     assert.deepEqual(opened, [KNOWN, OTHER]);

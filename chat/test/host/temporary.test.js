@@ -150,7 +150,7 @@ test('the tracker: register() marks a conversation this window started as tempor
   assert.equal(t.is(ID), true, 'marked while Agent Tower is asked');
   await done;
   assert.deepEqual(core.added, [[SOURCE, ID, { by: 'source' }]], 'registered now, by its source');
-  assert.equal(timers[0].cleared, true, 'the later confirmation an answer armed is cancelled');
+  assert.equal(timers[0].cleared, true, 'the timer an answer set for a later confirmation is cleared');
   assert.equal(t.registered(ID), true);
   await t.register(ID);
   assert.equal(core.added.length, 1, 'one registered already is not asked for again');

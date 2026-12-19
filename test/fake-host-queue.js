@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Conversation hosts and windows on a set of folders of their own, in this process, whose engine is the fake one of
- * test/fake-host-engine.js played as an agent that keeps a queue, for test/parts/98xq-agent-host-handover-queued.js and
+ * Conversation hosts and windows that run in this process on folders of their own, with the fake engine of
+ * test/fake-host-engine.js acting as an agent that keeps a queue, for test/parts/98xq-agent-host-handover-queued.js and
  * 98xr-agent-host-carried.js. createQueueCase({ root, tmp, wait }, name, options) gives one such case.
  *
  * A message HOLD begins a turn that works until the check ends it (endHeld(how): 'end', 'stop' as the user's stop does,
@@ -13,12 +13,13 @@
  * it), or with `holdsBack` held behind the turn as OpenCode's engine shows it (a userMessage `held`); once the turn
  * before it has ended, the program starts it as a turn of its own after `startMs` (a pass of the event loop when 0),
  * and that turn answers after `replyMs`. With `listFirst` the queue read without it comes before its turnStart, as on a
- * slow machine; with `noStart` it never starts. A turn stopped leaves the queue paused, as Codex's. A turn cut off by
+ * slow machine; with `noStart` it never starts. A stopped turn leaves the queue paused, as in Codex. A turn cut off by
  * the conversation's dispose() ends 'aborted' in the conversation's record, as Codex's record has a turn its
  * app-server was stopped in. Options:
  *
  *   suspends, dropsHeld    the engine has suspend() / suspendDropsHeld, as in 98x-agent-host-handover-busy.js
- *   taken                  its conversations have takenSignal; a held message taken up is taken at giveTaken()
+ *   taken                  its conversations have takenSignal; a held message the program picks up is reported taken at
+ *                          giveTaken()
  *   resumes                its conversations have resumable() (true after a turn that ended 'aborted' in the record)
  *                          and resumeInterrupted(), which starts a turn that answers "resumed"
  *   capabilities, turnDueMs  for every host (host.js test seams)
@@ -82,7 +83,6 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
         done(end);
       }, replyMs);
     };
-    /* The program starts the next message waiting in its queue as a turn of its own. */
     const runQueued = () => {
       const q = queue[0];
       if (!q || noStart) return;

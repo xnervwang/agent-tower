@@ -105,7 +105,7 @@ test('a new width is fitted in the resize event\'s frame, and the box\'s observe
   assert.equal(p.frames.length, 0, 'and not again on the next frame');
 });
 
-test('a width the box is laid out at with no fitting for it is fitted at once in the box\'s observer, before the frame is drawn', () => {
+test('a new width laid out before any fitting for it is fitted at once in the box\'s observer, before the frame is drawn', () => {
   /* A page dragged in a side bar now and then has a new width laid out with no fitting for it on that frame, as when its
      resize event comes a frame late: the box's observer is then the first to hear of it, after the frame was laid out
      with the old width's steps. */
@@ -118,15 +118,15 @@ test('a width the box is laid out at with no fitting for it is fitted at once in
     assert.equal(p.frames.length, 0, `${agent}: not on the next frame`);
     p.composer.dataset.fit = 'probe';
     p.resize();
-    assert.equal(p.frames.length, 0, `${agent}: a resize event that then comes for that width asks for no fitting of it`);
-    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: and fits nothing more`);
+    assert.equal(p.frames.length, 0, `${agent}: a resize event that then comes for that width asks for no fitting`);
+    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: and the row is not fitted again`);
     p.composer.clientWidth = 228;
     p.resize();
     assert.equal(p.frames.length, 1, `${agent}: a width its resize event gives in time is fitted on that frame`);
     p.run();
     p.composer.dataset.fit = 'probe';
     p.sized();
-    assert.equal(p.frames.length, 0, `${agent}: and the observer then fits nothing more for it`);
+    assert.equal(p.frames.length, 0, `${agent}: and the observer then does not fit it again`);
     assert.equal(p.composer.dataset.fit, 'probe', `${agent}: not even at once`);
   }
 });
