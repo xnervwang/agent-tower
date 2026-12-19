@@ -164,9 +164,10 @@
  * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
  * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
  * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
- * { message }) is called with them, and without the third argument for a denial with none. An OpenCode request is
- * denied without them, its answer having no room for them, and the words then go as the user's next message, which
- * OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
+ * { message }) is called with them, and without the third argument for a denial with none; a Codex card's decline and
+ * cancel carry them as well (CODEX_DENIALS). An OpenCode request is denied without them, its answer having no room for
+ * them, and the words then go as the user's next message, which OpenCode holds behind the turn the denial ends
+ * (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -261,9 +262,13 @@ const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
-   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, and OpenCode's words go as
-   the next message (DENY_NEXT_MESSAGE_ENGINES). Codex's answer is a decision word, so a sentence would be dropped. */
-const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode']);
+   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
+   next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
+   the denial has gone, into the turn while it runs (src/engines/codex/conversation.js tellInstead). */
+const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode', 'codex']);
+/* The answers of a Codex request that deny it besides Deny itself: Codex's decline and cancel (Deny and stop the turn),
+   which carry the box's words as Deny does. */
+const CODEX_DENIALS = new Set(['decline', 'cancel']);
 /* Those whose answer only picks one of the options the agent offered, OpenCode's: the request is denied without the
    words, and they are then sent as a message, which OpenCode holds while a turn runs until it is over
    (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over. */
@@ -3566,7 +3571,8 @@ ${files.scripts}
       case 'permission':
         if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           const requestId = String(msg.requestId);
-          const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
+          const denies = msg.decision === 'deny' || (!!this.conversation && this.conversation.engine === 'codex' && CODEX_DENIALS.has(msg.decision));
+          const message = denies && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           /* Words an OpenCode answer cannot carry go once the request is denied, as a message sent from the box goes;
              none for a request no longer open, which they were for. */
           if (message && DENY_NEXT_MESSAGE_ENGINES.has(this.conversation.engine)) {

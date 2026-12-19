@@ -73,18 +73,43 @@ test('a Claude Code page offers the deny box, and its words reach respond() as t
   chat.dispose();
 });
 
-test('a Codex page has no deny box, and words sent for one are neither passed on nor sent', async () => {
-  for (const engine of [undefined, 'codex']) {
-    const { panel, chat, answers, sent } = setup(engine);
-    panel.fromPage({ type: 'ready' });
-    await settle();
-    assert.equal(posted(panel, 'caps').pop().denyMessage, false, String(engine));
-    panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: 'Use yarn test instead' });
-    await settle();
-    assert.deepEqual(answers, [['p1', 'deny']], String(engine));
-    assert.deepEqual(sent, [], String(engine));
-    chat.dispose();
-  }
+test('a page whose conversation names no engine has no deny box, and words sent for one are neither passed on nor sent', async () => {
+  const { panel, chat, answers, sent } = setup(undefined);
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'caps').pop().denyMessage, false);
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: 'Use yarn test instead' });
+  await settle();
+  assert.deepEqual(answers, [['p1', 'deny']]);
+  assert.deepEqual(sent, []);
+  chat.dispose();
+});
+
+test('a Codex page offers the deny box; its words reach respond() with Deny and with Codex\'s decline and cancel, which the engine sends on itself', async () => {
+  const { panel, chat, answers, sent } = setup('codex');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'caps').pop().denyMessage, true, 'the page shows the box');
+  chat.offers = () => true;
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: '  Use yarn test instead  ' });
+  panel.fromPage({ type: 'permission', requestId: 'p2', decision: 'decline', message: 'Use yarn test instead' });
+  panel.fromPage({ type: 'permission', requestId: 'p3', decision: 'cancel', message: 'Use yarn test instead' });
+  panel.fromPage({ type: 'permission', requestId: 'p4', decision: 'decline' });
+  panel.fromPage({ type: 'permission', requestId: 'p5', decision: 'accept', message: 'ignored' });
+  panel.fromPage({ type: 'permission', requestId: 'p6', decision: 'decline', message: '   ' });
+  panel.fromPage({ type: 'permission', requestId: 'p7', decision: 'cancel', message: 'x'.repeat(5000) });
+  await settle();
+  assert.deepEqual(answers.slice(0, 6), [
+    ['p1', 'deny', { message: 'Use yarn test instead' }],
+    ['p2', 'decline', { message: 'Use yarn test instead' }],
+    ['p3', 'cancel', { message: 'Use yarn test instead' }],
+    ['p4', 'decline'],
+    ['p5', 'accept'],
+    ['p6', 'decline'],
+  ], 'trimmed, with each answer that denies; a denial with none, an allow with words and an empty box call it with two arguments');
+  assert.equal(answers[6][2].message.length, 4000, 'a sentence is cut to 4000 characters');
+  assert.deepEqual(sent, [], 'the panel sends no message of its own: Codex\'s engine sends the words once the denial has gone');
+  chat.dispose();
 });
 
 test('an OpenCode page offers the deny box; its words, which OpenCode\'s answer cannot carry, go as the next message once the request is denied', async () => {
@@ -212,11 +237,11 @@ test('the deny box: Enter denies with its words, Escape leaves it (on Claude Cod
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
   assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyRow \|\| entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
-  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
-    'Escape gives the focus back to the message box, where it does not decline the request (claude-deny-box-lit.test.js)');
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(AGENT === 'Codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
+    'Escape gives the focus back to the message box, where it does not decline the request (claude-deny-box-lit.test.js), or on a Codex page to the card');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
   const answer = /function answer\(entry, decision, opts\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(answer, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/,
+  assert.match(answer, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const denies = decision === 'deny' \|\| \(AGENT === 'Codex' && CODEX_DENIALS\.has\(decision\)\);\n\s*const message = denies && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/,
     'the words, except for a denial by Esc on Claude Code\'s card (claude-stop-kinds.test.js)');
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
   assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/);
@@ -343,8 +368,8 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   assert.equal(P.planFeedback(' words ', []), 'words', 'without comments, only the words');
   assert.equal(P.planFeedback('', [{ selectedText: 'a', comment: 'b'.repeat(P.DENY_MAX) }]).length, P.DENY_MAX);
 
-  assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyRow \|\| entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
-  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = [^\n]*P\.planFeedback\(words, notes\)/, 'a denial sends the comments on the plan with the words');
+  assert.match(PAGE, /const denies = list\.some\(\(c\) => c\.id === 'deny' \|\| \(AGENT === 'Codex' && CODEX_DENIALS\.has\(c\.id\)\)\);\n\s*entry\.actions\.replaceChildren\(\.\.\.entry\.decide, \.\.\.\(denies \? \[entry\.denyRow \|\| entry\.denyBox\] : \[\]\)/, 'the answers an agent lists keep the deny box beside the one that denies');
+  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n(?:\s*const denies = [^\n]*\n)?\s*const message = [^\n]*P\.planFeedback\(words, notes\)/, 'a denial sends the comments on the plan with the words');
   assert.match(PAGE, /'Send feedback and keep planning'/);
   assert.match(CSS, /\.plan-note-btn \{/);
 });
@@ -375,10 +400,22 @@ test('a plan request whose plan has no card shows the plan in the request, where
 test("on a Claude Code or OpenCode request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
   assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
   /* On a card whose answers the agent lists, the box is numbered one more than the answers shown, as the panel's. */
-  assert.match(PAGE, /entry\.denyKey = String\(entry\.decide\.filter\(\(b\) => !b\.hidden\)\.length \+ 1\);/);
-  /* A Codex page numbers its own cards. */
-  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| !entry\.choiceKey \|\| !entry\.denyRow\) return;/);
+  assert.match(PAGE, /: String\(entry\.decide\.filter\(\(b\) => !b\.hidden\)\.length \+ 1\);/);
+  assert.match(PAGE, /function paintDenyKey\(entry\) \{\n\s*if \(!entry\.choiceKey \|\| !entry\.denyRow\) return;/);
   assert.match(PAGE, /paintPlanNotes\(entry, req, decided\);\n\s*paintDenyKey\(entry\);/);
+});
+
+test('on a Codex request the box for what to do instead comes after its last answer, under Deny and Deny and stop the turn, each of which carries its words, and its number goes to it', () => {
+  assert.match(PAGE, /const CODEX_DENIALS = new Set\(\['decline', 'cancel'\]\);/);
+  assert.match(PAGE, /entry\.denyKey = AGENT === 'Codex' \? String\(Math\.max\(0, \.\.\.entry\.decide\.map\(\(b\) => Number\(b\.dataset\.key\) \|\| 0\)\) \+ 1\)/,
+    'numbered one more than its last answer, whose numbers stay though one is hidden: 5 under a command\'s four');
+  assert.match(PAGE, /if \(entry && AGENT === 'Codex' && e\.key === \(entry\.denyKey \|\| '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
+    'its number takes the focus to it, 4 on a card of the three common answers');
+  assert.match(PAGE, /const open = !!entry\.item && !entry\.item\.decision && \(AGENT !== 'Codex' \|\| \(!entry\.item\.subagent && !!\(entry\.item\.request && entry\.item\.request\.tool\)\)\);/,
+    'none for a sub-agent\'s request, nor for one that names no tool, as an MCP server\'s link to open, for which the engine sends no words');
+  const CT = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(CT, /if \(entry\.denyBox && e\.target === entry\.denyBox\) return;\n\s*const no = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b && b\.dataset && b\.dataset\.decision === 'decline'/,
+    'Esc in the box leaves it rather than declining the request as Esc on the card does');
 });
 
 test("a Claude Code request's second answer names the grant the engine gives with it (allowSession)", () => {

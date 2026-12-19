@@ -434,6 +434,8 @@ A shell command's permission request and its tool call row show the agent's desc
 
 An OpenCode request card offers **Allow once**, **Allow in this project** and **Deny**. Choosing **Allow in this project** has the same effect as OpenCode's **Always allow**. OpenCode stops asking about similar requests. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
 
+On a Codex request card, the **Tell Codex what to do instead** box sits below the answers and has the next number after the last answer (for a command, **Deny and stop the turn**). Press the box's number to move focus into it, or press Esc in the box to return focus to the card without answering the request. If you type in the box, pressing Enter denies the request as **Deny** would and sends your words to Codex as your message in the conversation. Choosing **Deny** or **Deny and stop the turn** also sends what you typed. With **Deny**, Codex continues the turn and uses your words in it unless the turn ends before Codex takes them, in which case they start a new turn. With **Deny and stop the turn**, the turn ends and your words start a new turn. The box does not appear on a subagent's request or on an MCP server's request to open a link.
+
 #### Where a request's diff opens
 
 In Claude Code and OpenCode, a request's diff opens in its existing tab if it has one. Otherwise, the diff opens where Claude Code's own panel would open: outside the conversation's group, the first choice is a group showing the file, followed by the group of the text editor you last used, then the leftmost group with an editor in front, and finally the leftmost group with a web page or nothing in front.

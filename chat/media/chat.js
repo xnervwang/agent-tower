@@ -8033,6 +8033,9 @@
     entry.el.classList.toggle('fired', P.firedHead(entry.meta, entry.time, words, tip));
   }
 
+  /* The answers of a Codex request that deny it besides Deny itself: decline (Deny) and cancel (Deny and stop the
+     turn). */
+  const CODEX_DENIALS = new Set(['decline', 'cancel']);
   /* The answers a request offers beyond the common three, in the agent's order, each on a button of its own that the
      keys 1 to 9 press; without them the three buttons made with the request stay. */
   function paintChoices(entry, req) {
@@ -8050,15 +8053,20 @@
       return b;
     });
     /* The answer that denies keeps the box for the words to deny with, as Claude Code's plan card keeps it under
-       "No, keep planning". */
-    entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
+       "No, keep planning"; a Codex request's after its last answer, under Deny and Deny and stop the turn
+       (CODEX_DENIALS), which carry its words as Deny does. */
+    const denies = list.some((c) => c.id === 'deny' || (AGENT === 'Codex' && CODEX_DENIALS.has(c.id)));
+    entry.actions.replaceChildren(...entry.decide, ...(denies ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
   /* The number of the box for other words on a card whose answers the agent lists, as Claude Code's panel numbers it:
-     one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone. */
+     one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone; on a
+     Codex page one more than its last answer's, whose numbers stay as Codex lists them though one is hidden
+     (codex-timeline.js everydayRequest), 5 under a command's four. */
   function paintDenyKey(entry) {
-    if (AGENT === 'Codex' || !entry.choiceKey || !entry.denyRow) return;
-    entry.denyKey = String(entry.decide.filter((b) => !b.hidden).length + 1);
+    if (!entry.choiceKey || !entry.denyRow) return;
+    entry.denyKey = AGENT === 'Codex' ? String(Math.max(0, ...entry.decide.map((b) => Number(b.dataset.key) || 0)) + 1)
+      : String(entry.decide.filter((b) => !b.hidden).length + 1);
     const key = entry.denyRow.querySelector('.perm-key');
     if (key && key.textContent !== entry.denyKey) key.textContent = entry.denyKey;
   }
@@ -8525,7 +8533,9 @@
           if (!act) return;
           e.preventDefault();
           e.stopPropagation();
-          if (act === 'leave') { if (!escapeFromDeny(entry)) input.focus(); }
+          /* Esc only leaves the box on a Codex page, for the card, whose message box is put away under it; a second
+             Esc there declines the request (codex-timeline.js). */
+          if (act === 'leave') { if (!escapeFromDeny(entry)) { if (AGENT === 'Codex') entry.el.focus({ preventScroll: true }); else input.focus(); } }
           else if (entry.item && !entry.item.decision && !entry.sent) answer(entry, 'deny');
         });
         entry.diffBtn = el('button', 'diff', 'View diff');
@@ -14845,7 +14855,8 @@
     keep({ foldedRequests: foldedAsks });
   }
   /* A denial carries what the request's deny box holds, when the box is shown, except with `opts.withoutWords` (Esc on
-     Claude Code's card, whose words go to the message box); the plan's comments go either way. `opts.byEscape` says,
+     Claude Code's card, whose words go to the message box), a Codex page's Deny and stop the turn too; the plan's
+     comments go either way. `opts.byEscape` says,
      on a Claude Code page, that the user declined with Esc, as Claude Code's card tells its program. The box gives up
      the focus first, so that the message box can take it back. */
   function answer(entry, decision, opts) {
@@ -14854,7 +14865,8 @@
     for (const b of entry.decide) b.disabled = true;
     const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
     const words = opts && opts.withoutWords ? '' : entry.denyBox.value;
-    const message = decision === 'deny' && !entry.denyBox.hidden ? P.planFeedback(words, notes) : '';
+    const denies = decision === 'deny' || (AGENT === 'Codex' && CODEX_DENIALS.has(decision));
+    const message = denies && !entry.denyBox.hidden ? P.planFeedback(words, notes) : '';
     planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
@@ -14887,9 +14899,11 @@
     const call = entry.item.toolItem ? nodes.get(entry.item.toolItem) : null;
     if (call && call.item && call.item.kind === 'tool') fill(call, call.item);
   }
-  /* The deny box of an open request, for an agent that takes words with a denial. */
+  /* The deny box of an open request, for an agent that takes words with a denial; on a Codex page not for a request of
+     a sub-agent's, nor one that names no tool (an MCP server's link to open), for which Codex's engine sends none
+     (src/engines/codex/conversation.js respondPermission). */
   function paintDeny(entry) {
-    const open = !!entry.item && !entry.item.decision;
+    const open = !!entry.item && !entry.item.decision && (AGENT !== 'Codex' || (!entry.item.subagent && !!(entry.item.request && entry.item.request.tool)));
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
@@ -15137,6 +15151,8 @@
       /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too; on a card
          whose answers the agent lists, the number after the answers shown (paintDenyKey). */
       if (entry && AGENT !== 'Codex' && e.key === (entry.choiceKey ? entry.denyKey : '4') && !entry.denyBox.hidden && !entry.denyBox.disabled && entry.el.contains(entry.denyBox)) { e.preventDefault(); entry.denyBox.focus(); return; }
+      /* On a Codex page, the number after its last answer (paintDenyKey). */
+      if (entry && AGENT === 'Codex' && e.key === (entry.denyKey || '4') && !entry.denyBox.hidden && !entry.denyBox.disabled && entry.el.contains(entry.denyBox)) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
       const scope = !ask ? null : ask.el.classList.contains('q-one') ? ask.form : ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
