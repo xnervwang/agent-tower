@@ -608,7 +608,7 @@
   /* The width at which the row last needed the narrow box's lines, in the narrow box or as a wider box's fit, with its
      parts then (F.stays). */
   let linesAt = null;
-  /* The box's width the row was last fitted at. */
+  /* The width of the box when the row was last fitted. */
   let fittedAt = -1;
   function fit() {
     queued = false;
@@ -635,8 +635,8 @@
   }
   /* On a Codex page the box is out of the page, of no width, while an approval takes its place (codex-chrome.css). Its
      row is not fitted meanwhile: that would fit it to no room at all, and it would be drawn that way for a frame when
-     the box returns. The steps already taken stay right if the box returns at the same width; a change it missed
-     meanwhile (`missed`) is fitted on its return, before that frame is drawn. */
+     the box returns. If the box comes back at the same width, the steps already taken are still right; a change it
+     missed meanwhile (`missed`) is fitted on its return, before that frame is drawn. */
   const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
   let missed = false;
   /* Fits the row starting with the pill off the model's line, then, on a Codex page in the narrow box, raises the pill
@@ -682,11 +682,11 @@
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {
-    /* The box's observer hears of a new width once the frame has been laid out with it, before the frame is drawn. A
-       width the row was not fitted at (fit() fittedAt) is fitted here, before that frame is drawn: a page in a side bar
-       that is dragged now and then has a new width laid out with no fitting for it on that frame, as when its resize
-       event comes a frame late, and the frame would be drawn with the old width's steps. So is a change the row missed
-       while the box was out of the page. */
+    /* The box's observer hears of a new width once the frame has been laid out with it, before the frame is drawn. If
+       the row has not been fitted to that width yet (fittedAt), it is fitted here: a page in a side bar that is dragged
+       now and then gets a new width with no fitting on that frame, as when its resize event comes a frame late, and
+       the frame would otherwise be drawn with the old width's steps. A change the row missed while the box was out of
+       the page is fitted here too. */
     new ResizeObserver(() => {
       if (outOfPage() || (composer.clientWidth === width && !missed)) return;
       width = composer.clientWidth;
