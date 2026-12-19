@@ -228,7 +228,7 @@ A supervisor can send a message to a conversation after you close its tab, while
 
 ### Tabs a supervisor opens
 
-A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or with no page in the VS Code window whose first folder is its folder, takes the message as yours, and the supervisor peeks it and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
+A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or with no page in the VS Code window whose first folder is its folder, takes the message as yours, and the supervisor peeks it and gets its notices as for any other conversation. You see it once you open it, from the session list or a link. This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
 
 The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
 

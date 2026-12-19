@@ -209,7 +209,10 @@ EOF
 
 With no message, leave out the here-document. Use `--resume` when a plain send says the conversation is not open. The
 Supervisor panel lists conversations that a VS Code window shows or whose agents are running in Agent Tower's background
-process.
+process. A conversation that is not running at all starts again with `--resume` the same way, with no tab, and runs its
+turn on the message: use this when the user agreed that a conversation they are not looking at should do something,
+such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
+later, the tab takes up that same conversation.
 
 Open a conversation only if the user named it and asked you to open it or pass something to it. The user may have said
 it to you this turn, or in another conversation whose transcript you have read to check the user's own words, as with a

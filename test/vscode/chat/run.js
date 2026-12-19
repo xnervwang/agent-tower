@@ -4386,6 +4386,43 @@ async function main() {
       await require('./lib/host-autostop-reload').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeR, folder: p.folder, env: qEnv, log: standInLog,
         termLog: path.join(root, 'autostop-reload-terminal.jsonl'), out: OUT });
     }
+    if (!real && step('host-wake')) {
+      /* lib/host-wake.js gets a window of its own, as temp-close does: its conversations in the conversation host, its own
+         home, chat home and Codex home, Claude Code on the stand-in claude program, Codex on the stand-in app-server and
+         OpenCode on the fake backend with no demo turns. */
+      const q = { exts: path.join(root, 'exts-hostwake'), user: path.join(root, 'user-hostwake'), folder: p.folder, control: path.join(root, 'ctl-hostwake') };
+      const homeW = path.join(root, 'home-hostwake');
+      const homes = cleanEnv(homeW, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-hostwake'), CODEX_HOME: path.join(root, 'codex-home-hostwake'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'hostwake-stand-in.jsonl');
+      const codexLog = path.join(root, 'hostwake-codex.jsonl');
+      let installed = false, last = null;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the host-wake window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
+            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')],
+              env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: path.join(ROOT, 'test', 'fake-codex', 'host-wake.js'), FAKE_CODEX_WAKE_FILE: path.join(root, 'hostwake-codex-threads.json') } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-hostwake-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/host-wake').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow, home: homeW, standInLog, codexLog });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-hostwake'), { recursive: true }); } catch (e) { console.log(`  note  the host-wake window's logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
+    }
     if (!real && step('temp-close')) {
       /* lib/temp-close.js gets a window of its own, with its conversations in the conversation host and its own home,
          chat home and Codex home; Claude Code runs on the stand-in claude program, Codex on the stand-in app-server and
