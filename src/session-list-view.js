@@ -153,9 +153,16 @@ class SessionListView {
       case 'wantDetail': return list.wantDetail(keys);
       case 'noDelete': return list.noteNoDelete(Array.isArray(msg.rows) ? msg.rows.slice(0, 50) : []);
       case 'accountLink': {
-        /* A dialog the list draws in place (Account and usage of a Claude Code conversation). */
-        const r = await list.accountLink(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);
-        if (r && typeof r === 'object' && r.usageDialog) this.tell({ type: 'usageDialog', view: r.usageDialog });
+        /* A dialog the list draws in place (Account and usage of a Claude Code conversation): opened at once with what
+           it shows while its figures are asked for, where the link gives that, then filled with them, or closed when
+           they do not come. `seq` numbers the clicks, so that the page drops the answers of one it has closed. */
+        const sourceId = str(msg.sourceId), i = Number.isInteger(msg.i) ? msg.i : -1;
+        const seq = this.usageSeq = (this.usageSeq || 0) + 1;
+        const w = typeof list.accountWaiting === 'function' ? await list.accountWaiting(sourceId, i) : undefined;
+        if (w && typeof w === 'object' && w.usageDialog) this.tell({ type: 'usageDialog', view: w.usageDialog, seq, waiting: true });
+        const r = await list.accountLink(sourceId, i);
+        if (r && typeof r === 'object' && r.usageDialog) this.tell({ type: 'usageDialog', view: r.usageDialog, seq });
+        else if (w && w.usageDialog) this.tell({ type: 'usageDialog', seq, close: true });
         return r;
       }
       case 'noticeAction': return list.noticeAction(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);

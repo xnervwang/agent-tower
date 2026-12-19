@@ -15,7 +15,9 @@
  *                                            not reported the conversation's account, once the conversation's program
  *                                            has given its figures again where the engine can ask (refreshUsage), as
  *                                            Claude Code's dialog asks each time it opens; with `manageUrl`, the page of
- *                                            Manage usage on claude.ai, while the dialog links it
+ *                                            Manage usage on claude.ai, while the dialog links it. With
+ *                                            { sessionId, waiting: true }, at once, what the dialog shows until then
+ *                                            (ClaudeExtras.waitingUsageView)
  *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
  *                                            Logout runs it, without asking first and with "Signing out of Claude…"
  *                                            while it runs ({ channel?, cwd?, stillSet? }, `cwd` the folder it runs in);
@@ -52,10 +54,11 @@ const { launchOf } = require('../../../src/engines/channels');
 const engineAccount = () => require('../../../src/engines/claude/account');
 
 const COMMANDS = Object.freeze({ usage: `${brand.prefix}.openClaudeAccountUsage`, usageView: `${brand.prefix}.claudeAccountUsageView`, logOut: `${brand.prefix}.logOutOfClaude` });
-/* The dialog's words and figures, as the chat page lays them out (chat/media/claude-extras.js usageView). */
-const usageView = (details, now) => {
+/* The dialog's words and figures, as the chat page lays them out (chat/media/claude-extras.js usageView), or what it
+   shows while they are awaited (`waiting`, waitingUsageView). */
+const usageView = (details, now, waiting = false) => {
   const page = require('../../media/claude-extras');
-  const v = page.usageView(details, now);
+  const v = waiting ? page.waitingUsageView(details, now) : page.usageView(details, now);
   return v.manage ? { ...v, manageUrl: page.MANAGE_USAGE } : v;
 };
 const SHOW_LOGS = 'Show logs';
@@ -232,7 +235,8 @@ function createClaudeAccount({ vscode, log = () => {}, engines, engine = null, o
   /* What the Account and usage dialog shows of the conversation named: the figures the engine keeps for it (its
      accountInfo's `details`), as the chat page's dialog has them. null when there are none. Where the engine can ask
      the conversation's program for them again (refreshUsage), as Claude Code's dialog asks each time it opens, a
-     Promise of that, with the figures of its answer. */
+     Promise of that, with the figures of its answer. With `waiting` ({ sessionId, waiting: true }), what the dialog
+     shows until then, from the figures kept, at once. */
   function detailsView(arg, now = Date.now()) {
     const sessionId = arg && typeof arg.sessionId === 'string' ? arg.sessionId : typeof arg === 'string' ? arg : '';
     const e = figuresEngine();
@@ -240,12 +244,13 @@ function createClaudeAccount({ vscode, log = () => {}, engines, engine = null, o
     const kept = () => {
       try { return e.accountInfo(sessionId); } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
     };
+    const waiting = !!arg && typeof arg === 'object' && arg.waiting === true;
     const viewOf = (info) => {
       const details = info && typeof info === 'object' && typeof info.then !== 'function' ? info.details : null;
       if (!details || typeof details !== 'object') return null;
-      try { return { view: usageView(details, now) }; } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
+      try { return { view: usageView(details, now, waiting) }; } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
     };
-    if (typeof e.refreshUsage !== 'function') return viewOf(kept());
+    if (waiting || typeof e.refreshUsage !== 'function') return viewOf(kept());
     return Promise.resolve().then(() => e.refreshUsage(sessionId)).then((r) => r, (err) => { log(`Account and usage: ${messageOf(err)}`); return null; })
       .then((r) => viewOf(r && typeof r === 'object' ? r : kept()));
   }

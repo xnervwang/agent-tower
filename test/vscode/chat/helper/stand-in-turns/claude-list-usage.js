@@ -11,8 +11,15 @@
  *   calm   the 5-hour window at 30% and the weekly window at 12% (allowed), and no Fable window
  *   near   the 5-hour window at 86%, past the warning share (allowed_warning)
  *   full   the 5-hour window reached (rejected)
+ * It keeps the windows its events have said, as the program holds them, for the get_usage answer of the profile
+ * stand-in-profiles/claude-list-usage.js (usageAnswer()): the windows in get_usage's shape, with the plan's usage
+ * credits CREDITS, a monthly limit of $50.00 of which $12.34 is spent.
  */
 const WARNING = 80;
+const CREDITS = Object.freeze({ is_enabled: true, monthly_limit: 5000, used_credits: 1234, currency: 'USD', utilization: null });
+
+/* The windows said so far: { <window>: { utilization, resetsAt }, meter }. */
+const held = {};
 
 /* The rate_limit_info of `what`. */
 function infoOf(what) {
@@ -34,10 +41,33 @@ function infoOf(what) {
   return null;
 }
 
+/* Puts the windows of an event in those held: one it says is gone leaves, one it leaves out stays. */
+function keep(windows) {
+  for (const [k, w] of Object.entries(windows || {})) {
+    if (w === null) delete held[k];
+    else held[k] = { ...w };
+  }
+}
+
+/* The program's get_usage answer for plan `plan`: no cost yet, the windows held in get_usage's shape (utilization in
+   percent, resets_at an ISO time), and CREDITS. */
+function usageAnswer(plan) {
+  const rateLimits = {};
+  for (const [k, w] of Object.entries(held)) {
+    if (k === 'meter') rateLimits.meter = { ...w };
+    else rateLimits[k] = { utilization: Math.round(w.utilization * 1e4) / 100, resets_at: Number.isFinite(w.resetsAt) ? new Date(w.resetsAt * 1000).toISOString() : null };
+  }
+  return { session: { total_cost_usd: 0, total_api_duration_ms: 0, total_duration_ms: 1000, total_lines_added: 0, total_lines_removed: 0, model_usage: {} },
+    subscription_type: plan, rate_limits_available: true, rate_limits: { ...rateLimits, extra_usage: { ...CREDITS } } };
+}
+
 async function play(ctx, words) {
   const info = infoOf(String(words || '').trim().split(/\s+/)[0]);
-  if (info) ctx.out({ type: 'rate_limit_event', rate_limit_info: info, ...ctx.base() });
+  if (info) {
+    keep(info.unifiedWindows);
+    ctx.out({ type: 'rate_limit_event', rate_limit_info: info, ...ctx.base() });
+  }
   ctx.end('');
 }
 
-module.exports = { play, infoOf, WARNING };
+module.exports = { play, infoOf, usageAnswer, WARNING, CREDITS };

@@ -72,14 +72,14 @@ module.exports = async ({ eq, tmp, root }) => {
     sent.length = 0;
     await hear({ kind: 'accountLink', sourceId: 'claude-code', i: 0 });
     await hear({ kind: 'accountLink', sourceId: 'codex', i: 0 });
-    eq(sent.filter((m) => m.type === 'usageDialog'), [{ type: 'usageDialog', view: VIEWED }], 'the page is told to draw the dialog only for the link that gave its figures');
+    eq(sent.filter((m) => m.type === 'usageDialog'), [{ type: 'usageDialog', view: VIEWED, seq: 1 }], 'the page is told to draw the dialog only for the link that gave its figures');
   }
 
   /* The page draws it over the list, at most 400 pixels wide as the panel's, and closes it with Escape, the cross or a
      click outside. */
   const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
-  eq([/if \(msg\.type === 'usageDialog'\) openUsageDialog\(msg\.view\);/.test(page), /box\.setAttribute\('role', 'dialog'\);/.test(page),
+  eq([/if \(msg\.type === 'usageDialog'\) usageDialog\(msg\);/.test(page), /box\.setAttribute\('role', 'dialog'\);/.test(page),
     /\.sl-dialog-title', 'Account and usage'\)/.test(page) || /'sl-dialog-title', 'Account and usage'/.test(page),
     /if \(ev\.key === 'Escape'\)/.test(page), /if \(view\.manage && typeof view\.manageUrl === 'string' && \/\^https:\\\/\\\/\/\.test\(view\.manageUrl\)\)/.test(page), /close\.addEventListener\('click', closeUsage\)/.test(page), /if \(ev\.target === back\) closeUsage\(\);/.test(page)],
   [true, true, true, true, true, true, true], 'the page draws the dialog it is given, titled Account and usage, with Manage usage on claude.ai when the dialog links it, and Escape, the cross or a click outside closes it');

@@ -1397,11 +1397,28 @@ function dimShare(fg, bg, least) {
 
   /* Account and usage of a Claude Code conversation, drawn in place over the list as Claude Code's Sessions view opens
      it: `view` is the chat page's (chat/media/claude-extras.js usageView), the account's lines, then the plan's usage
-     bars, or the session's figures and its models, or why there are none. A bar near or at its limit carries its level
-     (data-level), and under a bar that resets, how long until then follows when, as on the chat page. Escape, the cross
-     or a click outside closes it. */
+     bars 16px apart and the usage credits row under them, or the session's figures and its models, or why there are
+     none. A bar near or at its limit carries its level (data-level), and under a bar that resets, how long until then
+     follows when, as on the chat page. Until the program's figures come, the dialog shows what the host gives to wait
+     with (waitingUsageView): the windows the meter holds with Loading usage data… at its foot, or those words alone;
+     the figures then take their place in the same box. Escape, the cross or a click outside closes it. */
   let usageBox = null;
+  /* The number of the last View details the host told of. */
+  let usageSeq = 0;
   const closeUsage = () => { if (usageBox) { usageBox.remove(); usageBox = null; } };
+  /* What the host says of View details `msg.seq`: the dialog to wait with (`waiting`) or its figures (`view`), which
+     fill the dialog opened for it in place and are dropped once it was closed; or that it gave none (`close`), which
+     closes the one it opened to wait. A View details clicked since makes the others' answers stale. */
+  function usageDialog(msg) {
+    const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
+    if (seq < usageSeq) return;
+    const fresh = seq > usageSeq || !seq;
+    usageSeq = seq;
+    if (msg.close === true) { if (!fresh) closeUsage(); return; }
+    if (!fresh && !usageBox) return;
+    if (!fresh) fillUsage(msg.view);
+    else openUsageDialog(msg.view);
+  }
   function openUsageDialog(view) {
     closeUsage();
     if (!view || typeof view !== 'object') return;
@@ -1416,6 +1433,49 @@ function dimShare(fg, bg, least) {
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', closeUsage);
     head.append(el('span', 'sl-dialog-title', 'Account and usage'), close);
+    const content = el('div', 'sl-dialog-body');
+    box.append(head, content);
+    back.append(box);
+    back.addEventListener('mousedown', (ev) => { if (ev.target === back) closeUsage(); });
+    back.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeUsage(); } });
+    document.body.append(back);
+    usageBox = back;
+    usageBox._content = content;
+    fillUsage(view);
+    box.focus();
+  }
+  /* A bar of the dialog: its name and share over its track, graded by its `level`. */
+  function usageBar(label, percent, level, cls = 'sl-usage-bar') {
+    const bar = el('div', cls);
+    if (level === 'high' || level === 'full') bar.dataset.level = level;
+    const top = el('div', 'sl-usage-row');
+    top.append(el('span', 'sl-usage-label', String(label)), el('span', 'sl-usage-value', `${Math.floor(Number(percent) || 0)}%`));
+    const track = el('div', 'sl-usage-track');
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-label', String(label));
+    const fill = el('div', 'sl-usage-fill');
+    fill.style.width = `${Math.max(0, Math.min(100, Number(percent) || 0))}%`;
+    track.append(fill);
+    bar.append(top, track);
+    return bar;
+  }
+  /* The usage credits row under the bars, as the chat page draws it (claude-extras.js creditsRow): a bar with its share,
+     or its name and what it says in place of one, then its notes, those that say no more can be spent after a warning
+     sign (sl-usage-stop). */
+  function creditsRow(c) {
+    let row;
+    if (c.percent === null || c.percent === undefined) {
+      row = el('div', 'sl-usage-bar sl-usage-credits');
+      const top = el('div', 'sl-usage-row');
+      top.append(el('span', 'sl-usage-label', String(c.label)), el('span', 'sl-usage-value', String(c.value || '')));
+      row.append(top);
+    } else row = usageBar(c.label, c.percent, c.level, 'sl-usage-bar sl-usage-credits');
+    for (const n of Array.isArray(c.notes) ? c.notes : []) row.append(el('span', n.stop ? 'sl-usage-note sl-usage-stop' : 'sl-usage-note', String(n.text)));
+    return row;
+  }
+  /* The dialog's body for `view`. */
+  function fillUsage(view) {
+    if (!usageBox || !view || typeof view !== 'object') return;
     const rowsOf = (pairs, cls) => {
       const list = el('div', `sl-usage-rows ${cls}`);
       for (const [label, value] of Array.isArray(pairs) ? pairs : []) {
@@ -1425,65 +1485,55 @@ function dimShare(fg, bg, least) {
       }
       return list;
     };
-    const content = el('div', 'sl-dialog-body');
-    content.append(rowsOf(view.account, 'sl-usage-account'));
+    const content = usageBox._content;
+    const parts = [rowsOf(view.account, 'sl-usage-account')];
     const u = view.usage && typeof view.usage === 'object' ? view.usage : {};
     if (u.kind === 'limits') {
+      const bars = el('div', 'sl-usage-bars');
       for (const b of Array.isArray(u.bars) ? u.bars : []) {
-        const bar = el('div', 'sl-usage-bar');
-        if (b.level === 'high' || b.level === 'full') bar.dataset.level = b.level;
-        const top = el('div', 'sl-usage-row');
-        top.append(el('span', 'sl-usage-label', String(b.label)), el('span', 'sl-usage-value', `${Math.floor(Number(b.percent) || 0)}%`));
-        const track = el('div', 'sl-usage-track');
-        track.setAttribute('role', 'progressbar');
-        track.setAttribute('aria-label', String(b.label));
-        const fill = el('div', 'sl-usage-fill');
-        fill.style.width = `${Math.max(0, Math.min(100, Number(b.percent) || 0))}%`;
-        track.append(fill);
-        bar.append(top, track);
+        const bar = usageBar(b.label, b.percent, b.level);
         if (b.reset) {
           const reset = el('span', 'sl-usage-note sl-usage-reset');
           reset.append(document.createTextNode(`Resets ${b.reset}`));
           if (b.left) reset.append(el('span', 'sl-usage-left', ` in ${b.left}`));
           bar.append(reset);
         }
-        content.append(bar);
+        bars.append(bar);
       }
+      if (u.credits && typeof u.credits === 'object' && typeof u.credits.label === 'string') bars.append(creditsRow(u.credits));
+      parts.push(bars);
     } else if (u.kind === 'session') {
-      content.append(el('div', 'sl-usage-sub', 'Session'), rowsOf(u.rows, 'sl-usage-session'));
+      parts.push(el('div', 'sl-usage-sub', 'Session'), rowsOf(u.rows, 'sl-usage-session'));
       if (Array.isArray(u.models) && u.models.length) {
         const title = el('div', 'sl-usage-sub sl-usage-models-title', 'Usage by model');
         title.setAttribute('role', 'heading');
         title.setAttribute('aria-level', '6');
-        content.append(title);
+        parts.push(title);
         for (const m of u.models) {
           const r = el('div', 'sl-usage-model');
           const top = el('div', 'sl-usage-row');
           top.append(el('span', 'sl-usage-label', String(m.label)), el('span', 'sl-usage-value', String(m.cost || '')));
           r.append(top, el('span', 'sl-usage-note', String(m.tokens || '')));
-          content.append(r);
+          parts.push(r);
         }
       }
-    } else if (u.text) content.append(el('p', 'sl-usage-note', String(u.text)));
+    } else if (u.kind === 'loading' && u.text) parts.push(el('p', 'sl-usage-note sl-usage-loading', String(u.text)));
+    else if (u.text) parts.push(el('p', 'sl-usage-note', String(u.text)));
     /* Manage usage on claude.ai, with a claude.ai sign-in: VS Code opens a web link of the page in the browser. */
     if (view.manage && typeof view.manageUrl === 'string' && /^https:\/\//.test(view.manageUrl)) {
       const a = el('a', 'sl-link sl-usage-manage', 'Manage usage on claude.ai');
       a.href = view.manageUrl;
-      content.append(a);
+      parts.push(a);
     }
-    box.append(head, content);
-    back.append(box);
-    back.addEventListener('mousedown', (ev) => { if (ev.target === back) closeUsage(); });
-    back.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeUsage(); } });
-    document.body.append(back);
-    usageBox = back;
-    box.focus();
+    /* While the figures are awaited over the windows the meter holds, the words that say so come last. */
+    if (typeof view.loading === 'string' && view.loading) parts.push(el('p', 'sl-usage-note sl-usage-loading sl-usage-foot', view.loading));
+    content.replaceChildren(...parts);
   }
 
   window.addEventListener('message', (e) => {
     const msg = e.data;
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'usageDialog') openUsageDialog(msg.view);
+    if (msg.type === 'usageDialog') usageDialog(msg);
     else if (msg.type === 'model') apply(msg.model);
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
