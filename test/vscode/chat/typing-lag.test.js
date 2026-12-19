@@ -97,6 +97,35 @@ test('a page goes over its ceiling when a key that makes the box a line higher o
   assert.deepStrictEqual(L.overLimits({ ...base, grow: L.summarize(null) }, lim, 'Codex'), ['the grow case has no figures']);
 });
 
+test('the grow case with a request open is held to the same ceiling as without one, each page to its own', () => {
+  const caseOf = (ms, input = 0.02) => L.summarize({ keys: keys(120, () => ms, input) });
+  const lim = L.LIMITS;
+  const base = { short: caseOf(5), long: caseOf(5), push: caseOf(5), grow: caseOf(5) };
+  for (const agent of ['Codex', 'Claude Code', 'OpenCode']) {
+    const most = lim.growMedian[agent];
+    assert.deepStrictEqual(L.overLimits({ ...base, open: caseOf(most) }, lim, agent), [], `${agent} at its ceiling passes`);
+    const over = L.overLimits({ ...base, open: caseOf(most + 10) }, lim, agent);
+    assert.strictEqual(over.length, 1, `${agent}: only the case with a request open is over`);
+    assert.match(over[0], /^with a request open, the grow case's median/, `${agent} over its ceiling with a request open fails`);
+  }
+  assert.deepStrictEqual(L.overLimits({ ...base, open: L.summarize(null) }, lim, 'OpenCode'), ['with a request open, the grow case has no figures']);
+});
+
+test('the long conversation with a request open ends in a turn that waits on it, on each engine', () => {
+  const { history } = require('./lib/big-history-events');
+  const vm = require('../../../chat/src/ui/view-model');
+  for (const engine of ['codex', 'claude', 'opencode']) {
+    const plain = history(engine, { rows: 40 });
+    const events = L.withRequest(plain, engine);
+    assert.deepStrictEqual(events.slice(0, plain.length), plain, `${engine}: the conversation as it was, then the turn`);
+    assert.ok(events.slice(plain.length).every((e) => e.at > plain[plain.length - 1].at), `${engine}: the turn after the last event`);
+    const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
+    const last = view.items[view.items.length - 1];
+    assert.deepStrictEqual([last.kind, last.decision, last.request.kind], ['permission', null, 'command'], `${engine}: the last row is the request, not answered`);
+    assert.strictEqual(view.items.filter((x) => x.kind === 'permission').length, 1, `${engine}: the one request`);
+  }
+});
+
 test('the words typed are letters and spaces only, so that no menu of the box opens; the long draft is thousands of characters', () => {
   assert.strictEqual(L.TYPED.length, 120);
   assert.match(L.TYPED, /^[a-z ]+[a-z]$/);

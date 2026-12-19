@@ -40,6 +40,40 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled), '
     + '#dock > .cx-nudge-card';
+  /* When every comma-separated part of ASKS selects a child of an element by that element's id, the ids of those
+     parents (the log, the dock); null when a part selects anything else. */
+  const PARENTS = (() => {
+    const ids = [];
+    for (const part of ASKS.split(',')) {
+      const m = /^\s*#([\w-]+)\s*>\s*[^\s>+~]+\s*$/.exec(part);
+      if (!m) return null;
+      if (!ids.includes(m[1])) ids.push(m[1]);
+    }
+    return Object.freeze(ids);
+  })();
+  /* The requests of ASKS in document `doc`, in the order of PARENTS and then of their children. They are looked for
+     among the children of the PARENTS elements rather than by matching ASKS against every element of the page: in a
+     long conversation that takes milliseconds, and the rail is measured each time the bottom bar's or the log's size
+     changes, as the message box growing by a line does while a request is open. Where a parent's children or a child's
+     matches() cannot be read, the whole document is searched. */
+  function asksIn(doc) {
+    if (PARENTS && typeof doc.getElementById === 'function') {
+      const out = [];
+      let read = true;
+      for (const id of PARENTS) {
+        const p = doc.getElementById(id);
+        if (!p) continue;
+        if (!p.children || typeof p.children[Symbol.iterator] !== 'function') { read = false; break; }
+        for (const c of p.children) {
+          if (!c || typeof c.matches !== 'function') { read = false; break; }
+          if (c.matches(ASKS)) out.push(c);
+        }
+        if (!read) break;
+      }
+      if (read) return out;
+    }
+    return [...doc.querySelectorAll(ASKS)];
+  }
 
   /* Whether `e` is drawn where it is laid out: claude-perch.css hides the figure, keeping its box, while the page is too
      short for it (data-off), while less of it is in sight than it needs (data-cut) and in a high contrast theme. */
@@ -89,7 +123,7 @@
         if (watch) watch.unobserve(c);
         c.classList.remove('rail-by');
       }
-      const open = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+      const open = asksIn(document).filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
       for (const c of open) if (watch && !watched.has(c)) { watched.add(c); watch.observe(c); }
       const midTop = mid.getBoundingClientRect().top;
       /* Those of the log all scrolled out above its top are past the rail. */
@@ -167,5 +201,5 @@
     return { request, keep, measure };
   }
 
-  return { create, ASKS, topOf, onDots, coveredBy };
+  return { create, ASKS, PARENTS, asksIn, topOf, onDots, coveredBy };
 }));
