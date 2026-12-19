@@ -623,8 +623,8 @@ function connectHost(options = {}) {
       /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
          took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
          conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
-         the turn; it never sends it again. One a host answered notOpen goes again once the conversation is open there
-         (reopen()). */
+         the turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes
+         on in its program. One a host answered notOpen goes again once the conversation is open there (reopen()). */
       async send(text, extra, how) {
         /* The operation id the page gave the message, else a new one. `kept`: a closing tab or window kept the
            message and now sends it again. */
@@ -674,6 +674,7 @@ function connectHost(options = {}) {
               continue;
             }
             if (code === 'timeout') {
+              if (taken.has(op)) { log(`sending ${op} to ${p.id}: ${e.message} again; its conversation had taken it`); return done(undefined); }
               log(`sending ${op} to ${p.id}: ${e.message} again; it goes back to its page as not sent`);
               done(null);
               throw Object.assign(new Error(`This message did not reach the conversation: ${e.message}, twice. Its words are back in the message box; send it again once the conversation answers.`), { code: 'unsent' });
@@ -682,8 +683,8 @@ function connectHost(options = {}) {
             if (!lost && code === 'disconnected') { lost = true; continue; }
             const why = !reopened && code === 'notOpen' && !p.disposed ? await p.reopen(epoch).then(() => null, (err) => err) : e;
             if (!why) { reopened = true; continue; }
-            log(`sending to ${p.id}: ${(why && why.message) || why}`);
-            return done(null);
+            log(`sending to ${p.id}: ${(why && why.message) || why}${taken.has(op) ? '; its conversation had taken it' : ''}`);
+            return done(taken.has(op) ? undefined : null);
           }
         }
       },
