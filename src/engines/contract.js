@@ -780,6 +780,10 @@
  *                    held, with no event: the engine hands it to the next program under the same `messageId`. Its whole
  *                    history() (no `before`) ends with each message still held, as that held userMessage again (same
  *                    `messageId`, `at` and words), unless the transcript has it, then the `queue` as it stands.
+ *                    A message that cannot be written yet at all (a stale program has not gone, or another process has
+ *                    the conversation open: sendWait) is given held at once with `waiting: true`, and so is each one
+ *                    sent while one waits; takeBack() takes it back, and it is given held again without `waiting` as it
+ *                    is written.
  *   userMessageTaken   (Claude Code and OpenCode, with the conversation's `takenSignal`) the program has taken the
  *                    message `messageId` that began the turn in progress, given without `held` as it was written
  *                    (Claude Code: its command_lifecycle 'started', its replay, the model request that names it, or its
@@ -1050,8 +1054,9 @@
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
  *   queue            the messages sent while a turn runs that the agent keeps waiting. Claude Code's gives `messageIds`,
  *                    in the order sent, whenever that changes: the held messages (userMessage `held`) its program says
- *                    it keeps queued, which takeBack() and sendNow() can now act on; the page offers their buttons by
- *                    it, and the conversation's queued() gives them with their text. Codex's gives `items`, its own
+ *                    it keeps queued, which takeBack() and sendNow() can now act on, then those given held as `waiting`,
+ *                    which only takeBack() can; the page offers their buttons by it, and the conversation's queued()
+ *                    gives the program's with their text. Codex's gives `items`, its own
  *                    queue, and `paused` 'interrupted' after the user stopped a turn.
  *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
  *                    agent's own name for it (a Codex item type or notification method, for one), `title` one line for
@@ -1399,7 +1404,8 @@
  *   queued, takeBack, sendNow, queueActions   optional (Claude Code): queued() gives the messages its program keeps
  *                    queued while a turn runs, [{ messageId, text, attachments }] in the order sent (a `queue` event
  *                    says when that changes; through the conversation host it is a Promise). takeBack(messageId) takes
- *                    one back before the program starts on it, as Claude Code's Remove from queue and Edit do: its
+ *                    one back before the program starts on it, or one given held as `waiting` before it is written, as
+ *                    Claude Code's Remove from queue and Edit do: its
  *                    send() then resolves with null, and a userMessageWithdrawn names it. sendNow(messageId) has the
  *                    program stop what it does and start on it. Each is a Promise of whether the program did it.
  *                    queueActions() answers at once with { takeBack, sendNow }: what the running program lets the
