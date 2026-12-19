@@ -2,9 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* What a Claude Code page shows over its message box of what the program says beside the conversation
-   (media/claude-banners.js), as the Claude Code panel's new look draws it: the sign-in command's box, in the dock over
-   the message box, and the usage warning's banner and the fallback model's band, on top of the message box. */
+/* The notices a Claude Code page shows over its message box when the program reports something outside the conversation
+   (media/claude-banners.js), drawn as the Claude Code panel's new look draws them: the sign-in command's box, in the
+   dock over the message box, and the usage warning's banner and the fallback model's band, on top of the message
+   box. */
 
 /* The sign-in command: a box of its own with a spinner and its words, the command's output in a scrolling well, and
    its error in a red frame with Troubleshooting under it. */
@@ -86,7 +87,7 @@
 }
 
 /* The usage warning and the fallback model's band sit on top of the message box, tucked under its rounded top as the
-   panel tucks its banners, in the warning's tint and in the quiet tint of a notice. */
+   panel tucks its banners, the warning in its own tint, the band in the quieter tint of a notice. */
 .cl-limit-banner,
 .cl-refusal-band {
   padding: 6px 6px 6px 12px;
@@ -128,7 +129,7 @@
   opacity: 1;
 }
 /* The label of a credit offer before Get more usage, and the offer to ask the admin once the request went, in the
-   green of a thing done; a request on its way, or one that could not be sent, in the banner's ink, quieter. */
+   success green; a request on its way, or one that could not be sent, in the banner's ink, quieter. */
 .cl-offer-pill {
   color: var(--cc-success-mark, var(--vscode-charts-green, var(--vscode-testing-iconPassed)));
   font-weight: 600;
@@ -142,7 +143,7 @@
 .cl-ask-failed:focus {
   outline: none;
 }
-/* The line that a window was reset, in the quiet tint of a notice with a done sign. */
+/* The line saying a window was reset uses the notice tint too, with a done sign. */
 .cl-limit-banner.cl-limit-over {
   background: color-mix(in srgb, var(--vscode-textLink-foreground, #3794ff) 12%, var(--at-bg, var(--vscode-input-background)));
 }

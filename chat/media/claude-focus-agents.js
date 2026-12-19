@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Focus view's rows of the subagents that run, on a Claude Code page, as the Claude Code panel's new look draws them
- * under the row of a run of folded calls, folded or open (claude-focus-agents.css lays them out):
+ * under the row of a run of folded calls, whether that run is folded or open (claude-focus-agents.css lays them out):
  *
  *   which      each subagent of the agent map that still runs, in the foreground or the background, under the run that
  *              holds the Agent call that started it, in the order of the calls; one whose call is in no run goes under
@@ -26,7 +26,8 @@
  *   moreLabel(n), moreNumbers(list, now)   the last row's words and numbers
  *   tokenWords(n), took(ms)        a count of tokens and a span of time as the panel writes them: "1.2k", "21.5M";
  *                                  "9s", "2m 5s", "1h 12m"
- *   rows({ doc, step, waits, now }) the rows themselves: paint(groups) makes and words them; under(key), the rows of a
+ *   rows({ doc, step, waits, now }) the rows themselves: paint(groups) builds them and fills in their words;
+ *   under(key), the rows of a
  *                                  run, which media/focus-view.js puts under its line; tail(), the rows after the log;
  *                                  tick() writes their times again; clear() takes them out
  *
@@ -41,7 +42,7 @@
   /* Up to this many under a run get a row each; past it the first MOST_SHOWN do, and one row counts the rest. */
   const MOST_ALONE = 4;
   const MOST_SHOWN = 3;
-  /* What follows the time of a subagent one of whose requests waits. */
+  /* Shown after the time of a subagent that has a request waiting. */
   const NEEDS_INPUT = 'Needs input';
 
   const count = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; };
@@ -64,7 +65,7 @@
 
   /* How long subagent `s` has run at `now`, in milliseconds: from its start, none before it. */
   const ran = (s, now) => (count(s && s.startMs) ? Math.max(0, now - count(s.startMs)) : 0);
-  /* Its calls so far as its progress counts them. */
+  /* How many calls subagent `s` has made, by its progress count. */
   const usesOf = (s) => count(s && s.progress && s.progress.toolUses);
 
   function group(lines, subs, subOfCall) {
@@ -120,9 +121,9 @@
   }
 
   /*
-   * The rows on the page. `doc` makes them; `step(progress)` words what a subagent is at in short (label()); `waits(sub)`
-   * whether one of its requests waits; `now()` the time to count from. A subagent keeps its row as it moves from one
-   * run to another; a run keeps its "+N more agents" row while it has one.
+   * The rows on the page. `doc` makes them; `step(progress)` as for label(); `waits(sub)` whether one of its requests
+   * waits; `now()` the time to count from. A subagent keeps its row as it moves from one run to another; a run keeps
+   * its "+N more agents" row while it has one.
    */
   function rows({ doc, step = null, waits = () => false, now = () => Date.now() }) {
     const own = new Map();

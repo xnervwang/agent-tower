@@ -13,30 +13,27 @@
  *   a subagent's call     one line: Agent, or for a subagent of a kind not in DEFAULT_KINDS the kind followed by
  *                         "agent" ("Explore agent", kindName(), a dot then before the title), and the task's title,
  *                         which is the row's button, with an arrow after it; at the line's right what the subagent is
- *                         at (agentEnd(): while it works, the step the program's progress gives on a Claude Code
- *                         page, a verb then a file's name ("Reading a.js") or the whole step, else its last call,
- *                         Waiting while it waits on work of its own,
- *                         Needs input while one of its requests waits, how long it took once it finished (as its
- *                         program says, else by the page's clock), a pill for
- *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
+ *                         at (agentEnd(): while it works, the step the program's progress gives on a Claude Code page,
+ *                         a verb then a file's name ("Reading a.js") or the whole step, else its last call, Waiting
+ *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
+ *                         took once it finished (as its program says, else by the page's clock), a pill for one that
+ *                         failed or was stopped, nothing where the call's own row says how it ended: Declined,
  *                         Interrupted or Stopped), then the icon that opens its details on the agent map when the map
- *                         lists it, and a ring for its dot while it works. A subagent in the foreground has no icon
- *                         and the dot of a call, and nothing at the line's right but, once its call failed, the
- *                         word for how it ended (Failed), as the Claude Code panel writes it on any call that failed:
- *                         the panel says what a subagent does, and links its transcript, only for one in the
- *                         background. A subagent in the background has a line under its row that a screen reader
- *                         hears and the page does not draw, as the panel's: Working in the background and what it is
- *                         at, then Finished, Failed or Stopped (bgLine()). Its start and end times are
- *                         kept in a box under the line, a box the page does not draw (claude-running-rows.css), as the
- *                         panel's new look draws none.
- *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
- *                         not for a call the user declined, whose subagent never ran; that call's row has no icon
- *                         either. Nor does the box show where it would say nothing but how the subagent ended
- *                         (endOnly()), which the line's end says already, nor under the row of a subagent in the
- *                         foreground (marked agent-fore) unless the subagent filter shows that subagent alone: the
- *                         panel's open row of such a subagent, finished, failed or stopped, has its prompt and what
- *                         came back and no box after them, its steps being rows of their own in the conversation
- *                         (claude-agent-steps.js).
+ *                         lists it, and a ring for its dot while it works. A subagent in the foreground has no icon and
+ *                         the dot of a call, and nothing at the line's right but, once its call failed, the word
+ *                         Failed, as the Claude Code panel writes it on any call that failed: the panel says what a
+ *                         subagent does, and links its transcript, only for one in the background. A subagent in the
+ *                         background has a line under its row that a screen reader hears and the page does not draw, as
+ *                         the panel's: Working in the background and what it is at, then Finished, Failed or Stopped
+ *                         (bgLine()). Its start and end times are kept in a box under the line, a box the page does not
+ *                         draw (claude-running-rows.css), as the panel's new look draws none. The subagent's box
+ *                         (chat.js childBox) shows only once the row is opened (paintAgent()), and not for a call the
+ *                         user declined, whose subagent never ran; that call's row has no icon either. Nor does the box
+ *                         show where it would say nothing but how the subagent ended (endOnly()), which the line's end
+ *                         says already, nor under the row of a subagent in the foreground (marked agent-fore) unless
+ *                         the subagent filter shows that subagent alone: the panel's open row of such a subagent,
+ *                         finished, failed or stopped, has its prompt and what came back and no box after them, its
+ *                         steps being rows of their own in the conversation (claude-agent-steps.js).
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeRunningRows before chat.js.
  */
@@ -116,10 +113,10 @@
      whether it handed back and waits on work of its own, `said` the word the row itself shows for how the call ended
      (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
-     claude-subagent-progress.js rowEnd), is its current activity from the program's progress, and with its
-     words '' the row says nothing there, as the panel's does; without it, its latest call
-     (activity()), or Working. `fore`, a subagent in the foreground, leaves the row empty at its right, running or
-     ended, as the panel writes a subagent's words only on the row of one in the background. */
+     claude-subagent-progress.js rowEnd), is its current activity from the program's progress, and when its words are ''
+     the row shows nothing there, as the panel's does. Without `step`, the words are its latest call (activity()), or
+     Working. `fore`, a subagent in the foreground, leaves the row empty at its right, running or ended, as the panel
+     writes a subagent's words only on the row of one in the background. */
   function agentEnd(child, waits, parked, said = '', step = null, fore = false) {
     if (!child || typeof child !== 'object' || said || fore) return null;
     const status = child.status;
@@ -261,8 +258,8 @@
     const p = partsOf(entry);
     const child = item.child;
     entry.el.classList.toggle(RUNS, !fore && (child.status === 'running' || (item.state === 'running' && !child.status)));
-    /* A subagent in the foreground whose call ended in an error keeps the word for how it ended (agentEnd()), as the
-       panel writes it on the row of any call that failed. */
+    /* A subagent in the foreground whose call ended in an error keeps its outcome word (agentEnd()), as the panel
+       writes it on the row of any call that failed. */
     const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, fore && item.state !== 'error');
     const words = end ? end.words : '';
     const verb = end && end.verb ? end.verb : '';
@@ -287,8 +284,8 @@
     if (p.times.parentNode !== entry.el || p.times.previousSibling !== entry.head) entry.head.after(p.times);
     if (p.times.textContent !== times) p.times.textContent = times;
     p.times.hidden = !times;
-    /* Under them, for a subagent in the background, the line a screen reader hears of how it is (bgLine()), where the
-       row's own word does not say how its call ended. */
+    /* Under them, for a subagent in the background, the status line for a screen reader (bgLine()), where the row's own
+       word does not say how its call ended. */
     const line = fore || said || ended ? '' : bgLine(child, waits, step);
     if (p.line.parentNode !== entry.el || p.line.previousSibling !== p.times) p.times.after(p.line);
     if (p.line.textContent !== line) p.line.textContent = line;
@@ -305,7 +302,7 @@
     if (entry.summary.getAttribute('aria-expanded') !== open) entry.summary.setAttribute('aria-expanded', open);
     /* The subagent's box, which chat.js shows each time it fills the row before this, is hidden where it would say
        nothing but how the subagent ended (endOnly()), and under the row of a subagent in the foreground unless the
-       subagent filter shows one subagent alone (body.one-subagent), where the box holds what that subagent said. */
+       subagent filter shows just that one (body.one-subagent), when the box holds what it said. */
     if (entry.childC && entry.childC.box) {
       const body = entry.el.ownerDocument && entry.el.ownerDocument.body;
       const one = !!body && body.classList.contains('one-subagent');

@@ -188,8 +188,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .map-calls .map-tool-file {
   text-decoration: underline;
 }
 /* In a running subagent's details, the line that says what it is doing: the tool's name in the quiet ink, the call's
-   words in the strong ink at medium weight, a file's name as a link, and what follows that name (a Read's lines) in
-   the quiet ink (chat.js subActivity). */
+   words in the strong ink at medium weight, a file's name as a link, and what follows the file's name in the quiet ink
+   (chat.js subActivity). */
 /* A dot separates an MCP call's server from its tool's words in the list of calls and in that line, as in the panel's
    new look; a screen reader reads it as a colon. */
 body[data-agent="Claude Code"] :is(.map-calls, .map-sub-call) .map-tool-name.map-tool-mcp::after {

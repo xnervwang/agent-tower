@@ -4,33 +4,33 @@
 
 'use strict';
 /*
- * What a Claude Code page shows over its message box of what the program says beside the conversation, as the Claude
- * Code panel's new look shows it, from the host's side (chat/src/host/claude-extras.js) of the Claude Code engine's
- * events (src/engines/claude/program-notes.js):
+ * The notices a Claude Code page shows over its message box when the program reports something outside the
+ * conversation, drawn as the Claude Code panel's new look shows them, from the Claude Code engine's events
+ * (src/engines/claude/program-notes.js) as the host passes them on (chat/src/host/claude-extras.js):
  *
  *   - the sign-in command the program runs (awsAuthRefresh), claudeAuth { status }: a box over the message box with a
- *     spinner, "Authenticating…", the command's output as it comes and its error with Troubleshooting, from 300 ms after
- *     the program says it started on it until it says it stopped; one that stopped with an error leaves a box that says
- *     "Sign-in command failed: <error>" until the model streams again;
- *   - a usage window near or at its limit, claudeLimit { info, windows, signIn, plan, busy, closed }: a banner on top of the
- *     message box (createLimit(), limitView()), "You've used 82% of your 5-hour limit · resets at 3:00 PM · View usage"
- *     in a warning tint. A claude.ai plan its usage credits do not cover has Get more usage, after the label of a credit
- *     offer the program makes; a window reached where the organization's admin can give more has the program's offer to
- *     ask them (Request more, with its confirmation and how the request stands); a grace period the program grants at
- *     the limit says so ("Usage limit reached · wrapping up") with Learn more. × (Dismiss warning) keeps that warning
- *     away until the window, its state or its reset time changes, and a warning of the plan's windows closed here stays
- *     away in the account's other conversations too (`closed`, the host's record); it goes once the program says the
- *     window is allowed again, or the windows say it was reset well after that time. A window reached that resets while
- *     the conversation is quiet turns into "Your 5-hour limit has reset" in the quiet tint; the warning of the Fable
- *     limit that came while Fable was picked waits while another model is picked;
+ *     spinner, "Authenticating…", the command's output as it comes and its error with Troubleshooting, from 300 ms
+ *     after the program reports the command started until it reports it stopped; one that stopped with an error leaves
+ *     a box that says "Sign-in command failed: <error>" until the model streams again;
+ *   - a usage window near or at its limit, claudeLimit { info, windows, signIn, plan, busy, closed }: a banner on top
+ *     of the message box (createLimit(), limitView()), "You've used 82% of your 5-hour limit · resets at 3:00 PM · View
+ *     usage" in a warning tint. On a claude.ai plan that its usage credits do not cover, the banner has Get more usage,
+ *     after the label of a credit offer the program makes; a window reached where the organization's admin can give
+ *     more has the program's offer to ask them (Request more, with its confirmation and how the request stands); a
+ *     grace period the program grants at the limit says so ("Usage limit reached · wrapping up") with Learn more. ×
+ *     (Dismiss warning) keeps that warning away until the window, its state or its reset time changes, and a warning of
+ *     the plan's windows closed here stays away in the account's other conversations too (`closed`, the host's record);
+ *     it goes once the program says the window is allowed again, or the windows say it was reset well after that time.
+ *     A window reached that resets while the conversation is quiet turns into "Your 5-hour limit has reset" in the
+ *     quiet tint; the warning of the Fable limit that came while Fable was picked waits while another model is picked;
  *   - the model refused and the program answers on a fallback model, claudeRefusal { id, headline, why }: a band on top
  *     of the message box, "Switched to <model>" with Why?, which opens what the band's words say of it, and ×; the next
  *     message sent, a model picked and × take it away, and it waits, unseen, while the usage banner shows.
  *
  * Messages in: claudeAuth, claudeLimit, claudeRefusal. Out, through deps: openLink (Troubleshooting, Get more usage,
  * Learn more), openUsage (View usage, the Account and usage dialog), closeWarning (a warning to keep closed for the
- * account) and askAdmin (the offer to ask the admin taken). The page loads it as window.ClaudeBanners, after
- * claude-extras.js, whose resetText says when a window resets; chat.js creates it for a Claude Code page only.
+ * account) and askAdmin (the user accepted the offer to ask the admin). The page loads it as window.ClaudeBanners,
+ * after claude-extras.js, whose resetText says when a window resets; chat.js creates it for a Claude Code page only.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -69,7 +69,8 @@
   const WRAP_UP = 'https://clau.de/wrap-up';
   /* How long after the program says it started its sign-in command the box shows, so that a quick one shows nothing. */
   const AUTH_SHOW_MS = 300;
-  /* A window the windows say resets this much later than the warning says is one that was reset since. */
+  /* When the windows give a window a reset time this much later than the warning's, the window has been reset since the
+     warning. */
   const RESET_SINCE_S = 1800;
   /* The line that a window was reset comes this long after its reset time, once the conversation is quiet, as the page
      looks every RESET_LINE_EVERY_MS; not while a window of the plan is still nearly all used (FULL). */
@@ -78,13 +79,13 @@
   const FULL = 0.99;
   /* How long a request to the admin may say it is sending before the offer says it could not be sent. */
   const ASK_SEND_MS = 20000;
-  /* The key a closed warning of the plan's windows is kept by for the other conversations: its window, reset time and
-     whether it came before or from LATE of the window used. */
+  /* The key under which a closed warning about the plan's windows stays closed in the other conversations: its window,
+     its reset time, and whether it came before or after LATE of the window was used. */
   const WARNING_KEY = /^(?:five_hour|seven_day):(\d{1,12}):(?:early|late)$/;
   const LATE = 0.9;
 
-  /* What each window is called in the banner's words, as the panel calls it; the weekly Sonnet window of a Pro or
-     Enterprise plan is its weekly one once reached. */
+  /* Each window's name in the banner, as the panel names it; the weekly Sonnet window of a Pro or Enterprise plan is
+     its weekly one once reached. */
   const LIMIT_NAMES = Object.freeze({ five_hour: '5-hour limit', seven_day: 'weekly limit', seven_day_opus: 'weekly Opus limit', seven_day_sonnet: 'weekly Sonnet limit',
     seven_day_overage_included: 'Fable limit', overage: 'usage credit limit' });
   const namesFor = (rejected, plan) => (rejected && (plan === 'pro' || plan === 'enterprise') ? { ...LIMIT_NAMES, seven_day_sonnet: LIMIT_NAMES.seven_day } : LIMIT_NAMES);
@@ -104,15 +105,15 @@
 
   /* When a moment `at` (epoch seconds) is, as the panel says it: soon, at 3:00 PM, or with its day (`withDay`). */
   const whenOf = (at, withDay, now) => (Number(at) > 0 && Extras && typeof Extras.resetText === 'function' ? Extras.resetText(Number(at) * 1000, withDay, now) : '');
-  /* When a window resets, as the panel says it: soon, at 3:00 PM, or with its day for a window longer than five hours;
-     '' when the program gives no time. */
+  /* When a window resets, in whenOf's words, with the day for a window longer than five hours; '' when the program
+     gives no time. */
   const resetWhen = (info, now) => whenOf(info.resetsAt, info.rateLimitType !== 'five_hour', now);
 
   /*
    * The banner's words for the window the program warns of, `info` (program-notes.js rateLimitOf()), at `now` (epoch
-   * ms), the plan being `plan` ('pro', 'max'...): '' while the window is allowed, as Claude Code's panel words them.
-   * `creditsFollow` says usage credits take over once a window of the plan runs out (creditsFollowOf()), which a warning
-   * then says too.
+   * ms), on plan `plan` ('pro', 'max'...): '' while the window is allowed, as Claude Code's panel words them.
+   * `creditsFollow` says usage credits take over once a window of the plan runs out (creditsFollowOf()), which a
+   * warning then says too.
    */
   function limitWords(info, now, plan = '', { creditsFollow = false } = {}) {
     const i = info && typeof info === 'object' ? info : null;
@@ -181,15 +182,15 @@
   }
 
   /* Whether the program says usage credits take over once a window runs out: false when it says why they cannot or
-     grants a grace period, what its overage state says when it gives one, undefined when it says nothing of them. */
+     grants a grace period, otherwise what its overage status says, and undefined when it gives neither. */
   function creditsFollowOf(i) {
     if (i.overageDisabledReason !== undefined || i.errorCode !== undefined) return false;
     if (i.overageStatus !== undefined) return i.overageStatus === 'allowed';
     return i.rateLimitGraceActive ? false : undefined;
   }
-  /* The key a warning of the plan's 5-hour or weekly window is kept closed by in the account's other conversations
-     (WARNING_KEY), '' for one that is not kept so: one at or past its limit, where usage credits may be used, or of a
-     grace period. */
+  /* The key (WARNING_KEY) that keeps a closed warning about the plan's 5-hour or weekly window closed in the account's
+     other conversations; '' for a warning that is not kept closed there: one at or past its limit, where usage credits
+     may be used, or of a grace period. */
   function warningKeyOf(i) {
     const used = Number(i.utilization !== undefined ? i.utilization : i.surpassedThreshold !== undefined ? i.surpassedThreshold : 0) || 0;
     const key = `${i.rateLimitType}:${i.resetsAt}:${used >= LATE ? 'late' : 'early'}`;
@@ -214,10 +215,10 @@
     return i.rateLimitType !== undefined && i.rateLimitType !== 'overage' && i.resetsAt !== undefined ? { rateLimitType: i.rateLimitType, resetsAt: i.resetsAt } : null;
   }
   /*
-   * The grace period after event `i` (its windows `windows`), from `grace` (null, 'finishing', 'covered', 'stopped' or
+   * The grace period after event `i` (with windows `windows`), from `grace` (null, 'finishing', 'covered', 'stopped' or
    * 'dismissed') and `claim`, as the panel follows it: none once the program says no grace is active; 'covered' while
-   * usage credits cover it; 'finishing' while the turn it came in runs, 'stopped' after; one × closed stays closed while
-   * it lasts. A window reached ends a covered grace, and a stopped one of a plan window.
+   * usage credits cover it; 'finishing' while the turn it came in runs, 'stopped' after; one × closed stays closed
+   * while it lasts. A window reached ends a covered grace, and a stopped one of a plan window.
    */
   function graceAfter(grace, claim, i, windows, busy) {
     if (i.rateLimitGraceActive !== true) return { grace: null, claim: null };
@@ -230,7 +231,7 @@
     const next = graceClaimOf(i, windows);
     return { grace: grace === null || grace === 'covered' ? (busy ? 'finishing' : 'stopped') : grace, claim: next !== null ? next : claim };
   }
-  /* What the banner says of a grace period, as the panel says it; '' for a stopped one whose window has reset. */
+  /* The banner's text for a grace period, worded as the panel words it; '' for a stopped one whose window has reset. */
   function graceWords(grace, claim, now, plan) {
     if (grace === 'finishing') return WORDS.graceRunning;
     if (grace === 'covered') return WORDS.graceCovered;
@@ -288,10 +289,10 @@
     st.shown = !words ? null : { status: r.status, rateLimitType: r.rateLimitType, resetsAt: r.resetsAt, overageStatus: overage,
       usageCreditOffer: rejected ? r.usageCreditOffer : undefined, adminRequestOffer: rejected ? r.adminRequestOffer : undefined, dailyCapPaused: r.dailyCapPaused, warningKey };
   }
-  /* The warning state `st` holds: its words, but none once the windows say its window was reset since. */
+  /* The warning state `st` holds: its words, or '' once resetSince() says its window has been reset. */
   const heldOf = (st) => (st.frame && !(st.shown && resetSince(st.shown, st.windows)) ? st.frame : '');
-  /* The warning shown of it, with the model of family `family` picked: none for the Fable limit's warning that came while
-     Fable was picked, while another model is. */
+  /* The warning to show while a model of family `family` is picked: none for a Fable limit warning that came while
+     Fable was picked, as long as another model is picked. */
   function warningOf(st, family) {
     const held = heldOf(st);
     const s = st.shown;
@@ -300,11 +301,11 @@
   }
 
   /*
-   * What the banner of limit state `st` shows at `now` with the model of family `family` picked, as the panel's banner
-   * shows it, or null for none: { words, over, tooltip, moreUsage, offerPill, adminAsk, learnMore, grace }. `over` is the
-   * line that the window was reset (the quiet tint, a done sign); `moreUsage` where Get more usage goes ('' for none),
-   * after `offerPill`, the label of the program's credit offer; `adminAsk` the program's offer to ask the admin, where
-   * there is no Get more usage; `learnMore` where a grace period's Learn more goes.
+   * What the banner of limit state `st` shows at `now` (`family` as for warningOf()), as the panel's banner shows it,
+   * or null for none: { words, over, tooltip, moreUsage, offerPill, adminAsk, learnMore, grace }. `over` is the line
+   * that the window was reset (the quiet tint, a done sign); `moreUsage` where Get more usage goes ('' for none), after
+   * `offerPill`, the label of the program's credit offer; `adminAsk` the program's offer to ask the admin for more
+   * usage, where there is no Get more usage; `learnMore` where a grace period's Learn more goes.
    */
   function limitView(st, { now, family = '' }) {
     const grace = st.grace && st.grace !== 'dismissed' ? graceWords(st.grace, st.claim, now, st.plan) : '';
@@ -337,8 +338,8 @@
     };
   }
   /* × on the banner of limit state `st`: a grace period's stays closed while it lasts; a warning stays away until its
-     window, state or reset time changes. Returns the key to keep it closed by in the account's other conversations, ''
-     for none (a warning not kept so, or no account to keep it for). */
+     window, state or reset time changes. Returns the key that keeps it closed in the account's other conversations, or
+     '' when there is none (a warning that is not kept closed there, or no account). */
   function limitClose(st, { now }) {
     const grace = st.grace && st.grace !== 'dismissed' && !!graceWords(st.grace, st.claim, now, st.plan);
     const held = heldOf(st);
@@ -351,7 +352,7 @@
     }
     return key && Array.isArray(st.closed) ? key : '';
   }
-  /* A turn ended: a grace period that was finishing has stopped. True when that changed the state. */
+  /* A turn ended, so a grace period that was finishing has now stopped. Returns whether it was finishing. */
   function limitIdle(st) {
     if (st.grace !== 'finishing') return false;
     st.grace = 'stopped';
@@ -483,8 +484,8 @@
     const st = newLimit();
     let banner = null;
     /* The offer to ask the admin, as the user took it here: confirming, sending (until the program says how it stands,
-       or ASK_SEND_MS), or failed to send; all of it begun again once the program's offer changes. And what to focus
-       once the banner is drawn again after a press of its own. */
+       or ASK_SEND_MS), or failed to send; all of it begun again once the program's offer changes. And which control to
+       focus when the banner is redrawn after the user pressed one of its buttons. */
     let asked = { key: '', confirming: false, sending: false, failed: false, timer: 0 };
     let focusNext = '';
     /* The timers that draw the banner again: when a stopped grace period's window resets, and while the line that the
@@ -501,8 +502,8 @@
       if (typeof deps.askAdmin === 'function') deps.askAdmin();
       paintLimit();
     }
-    /* The admin offer `o` in the banner's words, as the panel's offer says it: how a request stands, the confirmation
-       with Send request and Cancel, or the offer's button (Try again once a request could not be sent). */
+    /* The banner's text and buttons for admin offer `o`, worded as the panel's offer: how a request stands, the
+       confirmation with Send request and Cancel, or the offer's button (Try again once a request could not be sent). */
     function askParts(o) {
       const key = askKey(o);
       if (key !== asked.key) { clearTimeout(asked.timer); asked = { key, confirming: false, sending: false, failed: false, timer: 0 }; }
@@ -567,7 +568,7 @@
       paintBand();
       follow(at);
     }
-    /* The timers that draw the banner again on their own. */
+    /* Restarts those timers. */
     function follow(at) {
       clearTimeout(graceTimer);
       graceTimer = 0;
@@ -577,8 +578,8 @@
       if (limitPassAt(st, { family: family() }) === undefined) { clearTimeout(passTimer); passTimer = 0; return; }
       if (!passTimer) passTimer = setTimeout(look, 0);
     }
-    /* Looks whether the line that the window was reset has come, and again every RESET_LINE_EVERY_MS until it has, as
-       the panel looks: the conversation quiet and the focus not on a banner. */
+    /* Checks whether it is time for the line saying the window was reset, and checks again every RESET_LINE_EVERY_MS
+       until it is, as the panel does: only while the conversation is quiet and the focus is not on a banner. */
     function look() {
       passTimer = 0;
       const active = typeof document !== 'undefined' ? document.activeElement : null;
@@ -641,16 +642,17 @@
         else if (m.type === 'claudeLimit') takeLimit(m);
         else if (m.type === 'claudeRefusal') takeRefusal(m);
       },
-      /* A message went: the band goes, as the panel takes it away when a message is sent. */
+      /* A message was sent: the band goes away, as the panel's does. */
       sent() { if (refusal) { refusal = null; paintBand(); } },
       /* A model was picked: the band goes too, and the Fable limit's warning follows the model picked. */
       modelPicked() { if (refusal) refusal = null; paintLimit(); },
-      /* The model picked may have changed (the page's list came again): the Fable limit's warning follows it. */
+      /* The model picked may have changed (the page's list came again): the Fable limit's warning is drawn again for
+         it. */
       modelChanged() { paintLimit(); },
       /* The conversation's status changed: a grace period that was finishing has stopped once no turn runs, and the line
          that a window was reset may now come. */
       statusChanged() { if (ask('busy', false) !== true && limitIdle(st)) paintLimit(); else follow(now()); },
-      /* A reset time said "at 3:00 PM" may have to say it again later (soon): the banner is drawn again. */
+      /* A reset time shown as "at 3:00 PM" may need to read "soon" later on: the banner is drawn again. */
       repaint() { paintLimit(); },
     };
   }

@@ -30,7 +30,7 @@
  *                          a family's own row; `address` is then the name the button would give it otherwise, which its
  *                          tooltip shows, else ''
  *   cardName(model, list, served, current)
- *                          the name the Agent map's card of the conversation gives row `model` of `list`, as in the
+ *                          the name for row `model` of `list` on the conversation's card in the Agent map, as on the
  *                          panel's card: the button's name for the row with no reply counted, except that a profile's
  *                          ARN is named as on the button; '' for no row
  *   menuName(model, list, served, current)
@@ -49,14 +49,14 @@
  *                          full; any other row keeps its name and line with '' for `address`, and so does a profile's
  *                          row that none of this changes
  *   menuWords(value, name, description, { shared, promo })
- *                          the row's name and line as the panel's menu splits a line "<head> · <details>": { name, head,
- *                          parts }. A head that is the name, perhaps with a version after it, replaces the name
+ *                          the row's name and line as the panel's menu splits a line "<head> · <details>": { name,
+ *                          head, parts }. A head that is the name, perhaps with a version after it, replaces the name
  *                          ("Sonnet 5.5"), leaving the details; Default's line, when another row has the same line
- *                          (`shared`), is its head alone; any other head becomes `head`, drawn in --cc-menu-ink
+ *                          (`shared`), is its head alone; any other head is returned as `head`, drawn in --cc-menu-ink
  *                          before the rest, its " select opus for opus …" said once ("select opus …"). A line with no
- *                          head, or one whose head has a price, is the line as it is. `parts` are strings, with the list
- *                          price `promo` the program gives the row, where there is one, as { struck } before the price
- *                          per million tokens
+ *                          head, or one whose head has a price, is the line as it is. `parts` are strings, with the
+ *                          list price `promo` the program gives the row, where there is one, as { struck } before the
+ *                          price per million tokens
  *   unlisted(list, id)     whether the conversation runs model `id` (a page list's id) that no row of `list` names, by
  *                          its value or the model it resolves to (the same model under another id too), once the list
  *                          is the program's (its Default resolves to a model): the panel's model menu then checks no
@@ -293,9 +293,9 @@
   const OTHER = 'Other model';
   /* A Bedrock application inference profile's or provisioned model's ARN, up to the profile's own id. */
   const PROFILE_ARN = /^arn:aws[a-z-]*:bedrock:[a-z0-9-]+:\d{12}:(?:application-inference-profile|provisioned-model)\/(?=[a-z0-9]{1,64}(?:\[1[mM]\])?$)/;
-  /* When its model and its name are both such an ARN, the name the panel gives row `row`: its family
-     ("Opus") for a family alias's row whose ARN no other row shares, while no reply came from a model of another family
-     (`reply`); else the profile's id. Undefined for any other row. */
+  /* The name the panel gives row `row` when both its model and its name are such an ARN. A family alias's row whose ARN
+     no other row shares is named by its family ("Opus"), unless a reply came from a model of another family (`reply`);
+     any other such row by the profile's id. Undefined for any other row. */
   function profileName(row, rows, reply) {
     const model = row.resolvedModel || row.value, own = model.replace(PROFILE_ARN, '');
     if (own === model || unmarked(row.displayName) !== unmarked(model)) return undefined;
@@ -308,8 +308,8 @@
     const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
     return reply && current && bare(served.on) === bare(current) ? reply : '';
   }
-  /* Whether row `row` (rowOf) belongs to a known family but has a name of its own ("Research profile"), which the
-     panel keeps whatever model replied. */
+  /* Whether a row (from rowOf) of a known family has a name of its own ("Research profile"), which the panel keeps
+     whatever model replied. */
   function ownName(row) {
     const family = familyIn(row.resolvedModel) || familyIn(row.value);
     return row.value !== 'default' && !!family && !namesFamily(row.displayName.replace(LONG_WORDS, ''), family);
@@ -375,8 +375,8 @@
     const now = String(id || '').replace(/^claude\//, '');
     const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
     const def = rows.find((r) => r.value === 'default');
-    /* Not until the list is the program's (its Default resolves), and not for an id with a family's name that names
-       none of its models. */
+    /* Not until the list is the program's (its Default resolves), and not for an id that contains a family's name but
+       is none of that family's models. */
     if (!now || !def || !def.resolvedModel || (familyIn(now) && !headOf(now))) return false;
     const names = (s) => !!s && (unmarked(s) === unmarked(now) || sameModel(s, now));
     return !rows.some((r) => names(r.value) || names(r.resolvedModel));

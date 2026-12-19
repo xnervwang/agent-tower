@@ -4,13 +4,13 @@
 
 /* Focus view's rows of the subagents that run on a Claude Code page (claude-focus-agents.js), under the row of a run of
    folded calls, as the Claude Code panel's new look draws its rows of them: set in 36px from the run's row, with a dot
-   16px right of where the run's row has its own, the subagent's words in the text's colour cut with an ellipsis, and its
-   numbers in the small type at the row's right, in figures of one width. They are no steps of the turn: the line
-   down the steps stops at a folded run's row, as the panel's does, and runs on beside them only to the run's calls once
-   it is opened (chat.js markLines()). The dot is the dot of a call at work, as the run's row has it (chat.css
-   .focus-line.state-running), and while one of the subagent's requests waits, the dot of a call that needs input. The
-   row cannot be clicked. After chat.css, whose rules for Focus view's rows they add to, and claude-look.css, whose inks
-   they use. */
+   16px right of where the run's row has its own, the subagent's words in the text's colour cut with an ellipsis, and
+   its numbers in the small type at the row's right, in tabular figures. They are no steps of the turn: the line down
+   the steps stops at a folded run's row, as the panel's does, and runs on beside them only to the run's calls once it
+   is opened (chat.js markLines()). The dot is a running call's dot, like the run's row's (chat.css
+   .focus-line.state-running), and while one of the subagent's requests waits, it is the dot of a call that needs input.
+   The row cannot be clicked. After chat.css, whose rules for Focus view's rows they add to, and claude-look.css, whose
+   inks they use. */
 body[data-agent="Claude Code"] #log .focus-sub {
   position: relative;
   display: flex;
@@ -82,8 +82,8 @@ body[data-agent="Claude Code"] #log .focus-bg.tl[data-steps="through"]::after {
   height: auto;
   background: var(--line);
 }
-/* A run whose calls are done while a subagent it started still runs, with its row under the run's row (has-subs), has
-   a ring for its dot, as the panel's new look rings a folded row that a subagent's row follows. */
+/* A run whose calls are done has a ring for its dot while a subagent it started still runs and has its row under it
+   (has-subs), as the panel's new look rings a folded row followed by a subagent's row. */
 body[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before {
   box-sizing: border-box;
   background: transparent;

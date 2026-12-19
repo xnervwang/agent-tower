@@ -38,8 +38,8 @@
   /* The keys that start a new line (enter-keys.js), looked up as a key comes, whichever of the two files the page loads
      first. */
   const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
-  /* Starts a new line in the box of several lines `area` on Alt+Enter (Option+Enter on a Mac) and has it do nothing
-     else with the key, as every such box of Claude Code's panel does (EnterKeys.altEnterIn); whether it did. */
+  /* On Alt+Enter (Option+Enter on a Mac), starts a new line in textarea `area` and stops the key there, as every such
+     box of Claude Code's panel does (EnterKeys.altEnterIn). Returns whether it did. */
   const altEnterIn = (e, area) => { const keys = enterKeys(); return !!keys && keys.altEnterIn(e, area, area.ownerDocument); };
 
   /* ---------- the prompt cache, as Claude Code's panel reads its record ---------- */
@@ -1230,15 +1230,15 @@
   /* The dialogs whose loading words the panel's new look writes after its turning ring (data-working,
      media/claude-look.css); its tags dialog writes Loading tags… alone. */
   const RINGED = new Set(['status', 'sandbox', 'plugins', 'hooks', 'permissions', 'memory']);
-  /* The words a dialog shows while what it loads is on its way: what it marks as working other than a button or a mark
-     (a switch's label, the place of a check mark), and Account and usage's Loading usage data…. */
+  /* The loading text a dialog shows: what it marks as working other than a button or a mark (a switch's label, the
+     place of a check mark), and Account and usage's Loading usage data…. */
   const LOADING_LINE = ':not(button, span)[data-working], .cl-usage-loading';
   /*
    * Each dialog the page puts over itself (a .cl-cover's [aria-modal] box) watched as the panel's new look watches its
    * dialogs: each time its size changes with no loading words in it (LOADING_LINE), the height it has is kept as its
-   * --cl-settled-height and it is marked settled (data-settled). While it loads again it is kept at least that high, and
-   * one not settled yet shows its loading words 0.2s late, so that one whose data comes sooner never shows them
-   * (media/claude-look.css). `doc` the document, `win` the window; null where the window cannot watch sizes.
+   * --cl-settled-height and it is marked settled (data-settled). While it loads again it is kept at least that high,
+   * and one not settled yet shows its loading words 0.2s late, so that one whose data comes sooner never shows them
+   * (media/claude-look.css). Null where `win` cannot watch sizes.
    */
   function settleDialogs(doc, win) {
     const RO = win && win.ResizeObserver, MO = win && win.MutationObserver;
@@ -1650,9 +1650,9 @@
     const day = new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
     return `${day} at ${time}`;
   }
-  /* How long until a usage window resets, as the panel's new look writes it after when: the two largest of days, hours
-     and minutes counted between the minutes of `now` and of `at`, those at 0 left out ("2h 10m", "3d", "1d 4h"); '' with
-     less than a minute left or no reset time. */
+  /* How long until a usage window resets, written after the reset time as in the panel's new look: the two largest of
+     days, hours and minutes counted between the minutes of `now` and of `at`, those at 0 left out ("2h 10m", "3d", "1d
+     4h"); '' with less than a minute left or no reset time. */
   function timeLeft(at, now) {
     const t = Number(at);
     if (!(t - now >= 60000 && t <= 8.64e15)) return '';
@@ -1661,8 +1661,8 @@
     const first = parts.findIndex(([v]) => v > 0);
     return parts.slice(first, first + 2).filter(([v]) => v > 0).map(([v, u]) => `${v}${u}`).join(' ');
   }
-  /* The levels a bar of the plan's limits is drawn at (src/engines/claude/account.js limitsOf): near the warning share,
-     and at the limit. */
+  /* The two levels at which a bar of the plan's limits is marked (src/engines/claude/account.js limitsOf): near the
+     warning share, and at the limit. */
   const USAGE_LEVELS = Object.freeze(['high', 'full']);
   const USAGE_NONE = 'Plan limits aren’t available for this sign-in method.';
   const USAGE_NOT_YET = 'Claude Code reports this session’s usage after its first turn.';
@@ -1731,10 +1731,10 @@
   /*
    * What the dialog shows while the program's get_usage answer is awaited, as the panel's new look draws it over its
    * session list: the account, then the 5-hour and weekly windows the usage meter holds (the engine's `details.known`,
-   * account.js knownLimitsOf) with Loading usage data… at the dialog's foot (`loading`), or that alone, with
-   * { kind: 'loading', text }, when it holds none. With `windows` false, as the chat page's dialog asks for it, no
-   * windows: the panel gives its chat dialog none, so that it shows the account and Loading usage data… alone, and
-   * before the account is known (`d` null) Loading usage data… alone.
+   * account.js knownLimitsOf) with Loading usage data… at the dialog's foot (`loading`), or that alone, with { kind:
+   * 'loading', text }, when it holds none. With `windows` false, which the chat page's dialog passes because the
+   * panel's chat dialog shows no windows, it is the account with Loading usage data… under it; before the account is
+   * known (`d` null), it is Loading usage data… alone.
    */
   function waitingUsageView(d, now, { windows = true } = {}) {
     if (!d || typeof d !== 'object') return { account: [], usage: { kind: 'loading', text: USAGE_LOADING }, manage: false };
@@ -1777,11 +1777,11 @@
     const { el, icon, api } = deps;
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
-    /* `n` marked as working: a dialog's words while what it waits for is on its way, which the page writes after a
-       turning ring (media/claude-look.css). */
+    /* Marks `n` as working: loading text in a dialog, which the page writes after a turning ring
+       (media/claude-look.css). */
     const working = (n) => { n.setAttribute('data-working', ''); return n; };
-    /* Button `b` saying `rest`, or `busy` after the ring while it works, in the room its words at rest take, so that it
-       keeps its width (data-at-rest, media/claude-look.css), as the panel's new look draws Permission rules' buttons. */
+    /* Button `b` reads `rest`, or `busy` after the ring while it works, and keeps the width of its `rest` label
+       (data-at-rest, media/claude-look.css), like the Permission rules buttons on the panel's new look. */
     const atRest = (b, rest, busy) => {
       if (!busy) { b.textContent = rest; return b; }
       const room = el('span', null);
@@ -2477,7 +2477,8 @@
         drawFeedback();
         return;
       }
-      /* Account and usage waits for Claude Code's answer in the place its figures take (drawUsage). */
+      /* While Account and usage waits for Claude Code's answer, the waiting view takes the place of its figures
+         (drawUsage). */
       if (kind === 'usage') { box.classList.add('cl-usage-box'); dialog.waiting = true; content.replaceChildren(...drawUsage(null, true)); }
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
@@ -2566,7 +2567,7 @@
     }
     /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
        over a bar graded as theirs are, or its name and what it says in place of one ("Unlimited", "$12.34 spent"); then
-       its notes, the words that say no more can be spent after a warning sign (cl-usage-stop). */
+       its notes, with a warning sign before the one saying no more can be spent (cl-usage-stop). */
     function creditsRow(c) {
       const row = el('div', 'cl-usage-bar cl-usage-credits');
       if (c.level) row.dataset.level = c.level;
@@ -3354,7 +3355,7 @@
         o.append(words);
         const mark = el('span', 'cl-option-mark');
         if (m.current) mark.append(icon('check'));
-        /* The mode being picked has the ring in the place of its check mark, as the panel's new look marks it. */
+        /* The mode being picked shows the ring in place of its check mark. */
         else if (saving === `mode:${m.value}`) working(mark);
         o.append(mark);
         group.append(o);
@@ -4018,7 +4019,7 @@
       }
       const acts = el('div', 'cl-memory-actions cl-hook-actions');
       const save = button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h));
-      /* Off while the change is saved, as the panel's. */
+      /* Disabled while the change is saved, as on the panel. */
       save.disabled = h.busy;
       if (h.busy && !h.confirm) working(save);
       acts.append(save);
@@ -5335,7 +5336,7 @@
         dialog.loadingMore = false;
         if (dialog.data && m.data && typeof m.data === 'object') dialog.data = { ...dialog.data, available: m.data.available || [], ...(m.data.error ? { availableError: m.data.error } : {}) };
       } else if (m.state === 'loading') {
-        /* What the host kept before Claude Code's answer, shown while that is awaited; not once it came. */
+        /* What the host kept from before Claude Code's answer is shown only while that answer is awaited. */
         if (!dialog.waiting) return;
         dialog.error = '';
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;

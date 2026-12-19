@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The sentence that says why a Claude Code call was turned down, which the Claude Code panel's new look writes in the
- * call's box in place of the program's words (refusalOf), with a bold label before it naming who turned it down:
+ * Why a Claude Code call was turned down, in one sentence that the Claude Code panel's new look writes in the call's
+ * box in place of the program's words (refusalOf), with a bold label before it naming who turned it down:
  *
  *   Auto mode: The check timed out.            auto mode could not check the call (the engine's `checkFailure`)
  *   Claude Code: This long wait was refused…   a shell call that would sleep too long (`longSleep`)
@@ -93,9 +93,9 @@
   }
 
   /*
-   * The sentence the box of call `item` shows in place of its result, given the command it ran (`command`, a string,
-   * or null for a call with no command): { label, words, foot?, folds, said, text }, `said` the program's words it
-   * folds or stands for, `text` the box's line ("Label: words"); null where the panel shows the result as it is.
+   * Works out the refusal for call `item`, given the command it ran (`command`, a string, or null for a call with no
+   * command): { label, words, foot?, folds, said, text }, `said` the program's words it folds or stands for, `text` the
+   * box's line ("Label: words"); null where the panel shows the result as it is.
    */
   function refusalOf(item, command = null) {
     if (!isFailed(item)) return null;

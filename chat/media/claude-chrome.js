@@ -303,7 +303,7 @@
             words.append(el('span', 'cl-option-label', b.name), el('span', 'cl-option-desc', `${b.osPlatform || 'unknown OS'}${dialog.selecting === b.deviceId ? ' · switching…' : ''}`));
             const mark = el('span', 'cl-option-mark');
             if (b.current) mark.append(icon('check'));
-            /* The browser being picked has the ring in the place of its check mark, as the panel's new look marks it. */
+            /* The browser being picked has the ring where its check mark goes, as on the panel. */
             else if (dialog.selecting === b.deviceId) mark.setAttribute('data-working', '');
             o.append(words, mark);
             group.append(o);

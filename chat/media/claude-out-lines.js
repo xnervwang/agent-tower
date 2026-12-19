@@ -317,13 +317,14 @@
   }
 
   /* The boxes watched for a change of size, each to its entry; one observer for each page's window. A box's foot is
-     worked out in the frame after the observer tells of its size, not while the observer delivers (footSoon): Show
+     worked out in the frame after the observer reports its size, not during the observer's callback (footSoon): Show
      more, Open in editor and a spared row change the height of the box's row, which chat.js watches as a row of the
-     log. Changed during the delivery, that row's new height would be left for the next frame, and the browser would
+     log. Changed during the callback, that row's new height would be left for the next frame, and the browser would
      report "ResizeObserver loop completed with undelivered notifications" as an error of the page. */
   const watched = new WeakMap();
   const observers = new WeakMap();
-  /* For each window, the entries whose foot its next frame works out; at once in a window without frames. */
+  /* For each window, the entries whose foot is worked out in its next frame; a window without animation frames works
+     them out at once. */
   const feetDue = new WeakMap();
   function footSoon(win, entry) {
     if (typeof win.requestAnimationFrame !== 'function') { foot(entry); return; }

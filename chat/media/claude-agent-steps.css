@@ -108,8 +108,8 @@ body[data-agent="Claude Code"] #log .agent-steps .step-words {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* In the head of a call on a file, the file's name is a link in the link colour, and the text after it and the folder
-   are in the quiet ink, as in the panel's row (claude-call-head.js). */
+/* In the head of a call on a file, the file's name is in the link colour, and the text after it and the folder are in
+   the quiet ink, as in the panel's row (claude-call-head.js). */
 body[data-agent="Claude Code"] #log .agent-steps .step-file {
   flex: 0 1 auto;
   color: var(--cm-link, var(--vscode-textLink-foreground));
@@ -137,9 +137,9 @@ body[data-agent="Claude Code"] #log .agent-steps .step-after {
   margin-left: -6px;
   white-space: pre;
 }
-/* How a call that did not end on its own ended (Failed, Stopped, Declined, Interrupted) is the outcome pill the panel
-   draws at the right of any call's row, as on a subagent's Agent row (claude-running-rows.css), a failure's in the
-   error ink. */
+/* The outcome of a call that did not finish on its own (Failed, Stopped, Declined, Interrupted) goes in the pill the
+   panel draws at the right of any call's row, as on a subagent's Agent row (claude-running-rows.css); a failure's pill
+   is in the error ink. */
 body[data-agent="Claude Code"] #log .agent-steps .step-end {
   flex: none;
   margin-left: auto;
@@ -184,10 +184,9 @@ body[data-agent="Claude Code"] #log .agent-steps .step-out {
   font-size: var(--small);
   line-height: 1.5;
 }
-/* A call's row drawn in full, as the panel's new look draws a subagent's calls (claude-agent-steps.js bodyOf). What the
-   head says at its right is in the quiet ink. The open box under the head has the code font on the code block's
-   background and holds a command after its sign with its output below, or a tool's fields (names in the quiet ink)
-   with its result below a thin line. */
+/* A call's row drawn in full (claude-agent-steps.js bodyOf). What the head says at its right is in the quiet ink. The
+   open box under the head has the code font on the code block's background and holds a command after its sign with its
+   output below, or a tool's fields (names in the quiet ink) with its result below a thin line. */
 body[data-agent="Claude Code"] #log .agent-steps > .step-whole > .step-head {
   cursor: default;
 }

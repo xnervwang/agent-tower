@@ -127,7 +127,8 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
   stroke-linejoin: round;
 }
 /* The same prompt at the right end of a Codex page's Open new Codex session in Terminal, drawn in the muted ink of the
-   marks at the start of Codex's own rows (codex-chrome.css .cx-slash-mark), the row's own once it is lit. */
+   marks at the start of Codex's own rows (codex-chrome.css .cx-slash-mark), and in the row's own ink once the row is
+   highlighted. */
 body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
   flex: none;
   width: 16px;

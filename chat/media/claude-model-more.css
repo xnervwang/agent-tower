@@ -2,12 +2,12 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* In a Claude Code page's model menu, the More models row and the rows of models the account cannot use, as the Claude
-   Code panel's new look draws them (chat.js moreRowEl, claudeModelRow). This sheet comes after claude-look.css and
-   claude-menu-inks.css and adds to their rules for these rows. */
+/* In a Claude Code page's model menu, the More models row and the locked rows of models the account cannot use, as the
+   Claude Code panel's new look draws them (chat.js moreRowEl, claudeModelRow). This sheet comes after claude-look.css
+   and claude-menu-inks.css and adds to their rules for these rows. */
 
-/* More models: its words in the menu's quiet ink until the row is lit, and 6px after the words the panel's small
-   chevron, turned to point down while the row is shut and up while it is open. */
+/* More models: its words in the menu's quiet ink until the row is highlighted, and 6px after them the panel's small
+   chevron, pointing down while the row is collapsed and up while it is expanded. */
 body[data-agent="Claude Code"] #modelMenu .menu-item.model-more {
   flex: none;
   align-items: center;
@@ -40,9 +40,9 @@ body[data-agent="Claude Code"] #modelMenu .menu-item.model-more[data-more-models
 }
 
 /* A model the account cannot use: the default cursor over it; its name, the head of its line and its lock (or the
-   check, while it is the model in use) in the menu's quiet ink at normal weight, with the name in the page's quiet
-   ink in a high contrast theme. Lit, it stays on the menu's fill, and its inks and its line turn a step lighter (a step
-   darker in a light theme), as the panel lights such a row. */
+   check, while it is the model in use) in the menu's quiet ink at normal weight, with the name in the page's quiet ink
+   in a high contrast theme. Highlighted, it stays on the menu's fill, and its text and line turn a step lighter (a step
+   darker in a light theme), as the panel highlights such a row. */
 body[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked {
   cursor: default;
 }

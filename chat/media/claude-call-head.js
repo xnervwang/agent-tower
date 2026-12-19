@@ -4,24 +4,24 @@
 
 'use strict';
 /*
- * On a Claude Code page, the head of a call's row as the Claude Code panel's new look writes it: the tool's name, then
- * what the call worked on. The agent map's details name a subagent's calls so, and so do the subagent's
- * steps under its Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a
- * command with no description and of a tool Claude Code does not have from here.
+ * On a Claude Code page, the head of a call's row, matching the Claude Code panel's new look: the tool's name, then
+ * what the call worked on. The agent map's details name a subagent's calls so, and so do the subagent's steps under its
+ * Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a command with no
+ * description and of a tool Claude Code does not have from here.
  *
  *   head(step, d)   { name, file, label, after, dir, words, mcp } for a step of a subagent's calls (view-model
  *                   childStep: `name`, `summary`, `path`, and `head`, the short fields of the call's input):
  *                     - a call on a file (Read, Write, Edit, NotebookEdit) names the file: `file` its path, `label` its
- *                       name (a notebook's with the cell after a colon), `after` what follows the name (a Read's
- *                       " (lines 10-14)"), and `dir` the folder it is in, relative to the conversation's folder, none
- *                       for a file right in it; such a call with no file is named alone ("Edit file", "Read");
+ *                       name (a notebook's with the cell after a colon), `after` what follows the name (a Read's "
+ *                       (lines 10-14)"), and `dir` the folder it is in, relative to the conversation's folder, none for
+ *                       a file right in it; such a call with no file shows only its name ("Edit file", "Read");
  *                     - any other call has `words`: a command's description, or else the panel's words for a plain
- *                       command (commandWords), or nothing; a search's pattern in quotes, with the folder searched
- *                       when it is not the conversation's; a web fetch's address, a web search's query, a skill's
- *                       name, an MCP call's tool in words (`mcp`: the panel puts a dot between it and the server's
- *                       name); a todo list's update and a subagent's report are named alone; a call of a tool Claude
- *                       Code does not have shows its subject (unknownCall), with its other fields drawn under the row;
- *                       any other tool's call has the step's own words;
+ *                       command (commandWords), or nothing; a search's pattern in quotes, with the folder searched when
+ *                       it is not the conversation's; a web fetch's address, a web search's query, a skill's name, an
+ *                       MCP call's tool in words (`mcp`: the panel puts a dot between it and the server's name); a todo
+ *                       list's update and a subagent's report show only the tool's name; a call of a tool Claude Code
+ *                       does not have shows its subject (unknownCall), with its other fields drawn under the row; any
+ *                       other tool's call has the step's own words;
  *                   or null for a step that is not a call. `d`: { name(tool, step) the name a call row shows for the
  *                   tool, relative(path) the path relative to the conversation's folder,
  *                   cwd(path) whether a path is the conversation's folder itself, parts(path) { name, dir },
@@ -43,11 +43,11 @@
  *                   (subjectOf: the first of SUBJECT_KEYS whose value is one short line) after the name, and its
  *                   other fields, which the row's box lists; null for a tool it has and for an MCP tool.
  *   activityOf(entries, { toolUses, dropped })
- *                   the call a running subagent's details name as what it is doing, from its steps:
- *                   { label: 'Now', step } for a call that has no result yet; else { label: 'Last', step } for its
- *                   last call, unless that call ran a command with no description or fewer calls are known (the
- *                   steps' calls and `dropped`, the steps dropped from the list's start) than the program's progress
- *                   has counted (`toolUses`); else null.
+ *                   the call that a running subagent's details show as its current activity, picked from its steps: {
+ *                   label: 'Now', step } for a call that has no result yet; else { label: 'Last', step } for its last
+ *                   call, unless that call ran a command with no description or fewer calls are known (the calls among
+ *                   the steps plus `dropped`, the number of steps dropped from the start of the list) than the
+ *                   program's progress has counted (`toolUses`); else null.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeCallHead before chat.js.
@@ -57,7 +57,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeCallHead = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* Commands longer than this get no words from the panel. */
+  /* The panel does not describe commands longer than this. */
   const COMMAND_MAX = 2000;
   /* A plain argument: a short relative or absolute path of word characters, dots, slashes and hyphens, not an option,
      not under a system folder and with no hidden part. */
@@ -92,7 +92,8 @@
     }
     return left.length === 1 && plain(left[0]) ? left[0] : undefined;
   }
-  /* [pattern, folder] of a grep or an rg, the folder undefined when none is given. */
+  /* The pattern and folder of a grep or rg command, as [pattern, folder]; folder is undefined when the command names
+     none. */
   function searchArgs(cmd, args) {
     const left = [];
     for (let i = 0; i < args.length; i++) {
@@ -152,7 +153,7 @@
     return undefined;
   }
   const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
-  /* Several parts' words in one line: "A and b" for two, "A, b, and N more" for more. */
+  /* The words of several parts joined into one line: "A and b" for two, "A, b, and N more" for more. */
   function joined(words) {
     const all = words.filter((w, i) => words.indexOf(w) === i);
     const [first, second] = all;
@@ -172,7 +173,8 @@
     }
     return joined(said);
   }
-  /* A plain PowerShell path: relative, with no hidden part; either slash may separate its parts. */
+  /* A PowerShell path that counts as plain: relative, no part starting with a dot, either kind of slash between
+     parts. */
   const PS_PATH = /^(?![\\/])(?!.*(?:^|[\\/])\.)(?!.*\.(?:[\\/]|$))[\w./\\-]+$/;
   function psPath(p) {
     if (p === undefined || !PS_PATH.test(p)) return undefined;

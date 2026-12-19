@@ -231,7 +231,7 @@
     box.addEventListener('keydown', (e) => {
       const b = boxes.get(box);
       if (!b || !b.open || e.target !== box) return;
-      /* Alt+Enter (Option+Enter on a Mac) starts a new line in a box that can be changed, as in the panel's. */
+      /* Alt+Enter (Option+Enter on a Mac) starts a new line in an editable box, as it does in the panel. */
       const keys = b.readOnly ? null : enterKeys();
       if (keys && keys.altEnterIn(e, box, box.ownerDocument)) return;
       if (e.key === 'Escape' && !b.readOnly) { e.preventDefault(); return; }
