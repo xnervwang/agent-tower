@@ -3257,21 +3257,21 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  /* Set once the conversation's first rows have been drawn (rowsDrawn); `bareIn` when it had none, a new
-     conversation's empty page. */
+  /* Set once the conversation's first rows have been drawn (rowsDrawn), or its empty page where it has none. */
   let rowsIn = false;
-  let bareIn = false;
-  /* Called once, as the page first shows the conversation: its first rows drawn, and no longer held back as a whole
-     ('rows'). The opening block of its HTML is removed then (dropSplash). An empty page, which has nothing else to show,
-     shows with its message box's row of buttons ('tools'), so that the box is never seen without them: a first message
-     sent at once does not bring them in a frame or two after itself. */
+  /* Called once, as the page first shows the conversation: its first rows drawn, no longer held back as a whole
+     ('rows'), and its message box's row of buttons in sight ('tools'), so that the box is never seen without them. The
+     opening block of its HTML is removed then (dropSplash). That the box waits for its row holds for every page, not
+     only one whose HTML holds it back as a whole: a page VS Code loads again from the HTML it was first given (a
+     reload of the webviews) has the HTML of the conversation as it was then, with no messages, and its rows come with
+     the host's first message all the same; an empty page's first message sent at once does not bring the row in a
+     frame or two after itself. After OPENING_MS the parts show whatever came, and the page with them. */
   const onWhole = [];
   function wholeNow() {
-    if (rowsIn && !opening.has('rows') && !(bareIn && (opening.has('tools') || showing.has('tools')))) for (const f of onWhole.splice(0)) f();
+    if (rowsIn && !opening.has('rows') && !opening.has('tools') && !showing.has('tools')) for (const f of onWhole.splice(0)) f();
   }
-  function rowsDrawn(bare = false) {
+  function rowsDrawn() {
     rowsIn = true;
-    bareIn = bare === true;
     opened('rows');
     opened('title');
     wholeNow();
@@ -19216,7 +19216,7 @@
         keepQueuedLast();
         /* A page held back until its rows were drawn (opened 'rows') shows now; the rest of this function, which puts
            the log at its place, runs before the page is next drawn. */
-        rowsDrawn(!(m.items || []).length);
+        rowsDrawn();
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();

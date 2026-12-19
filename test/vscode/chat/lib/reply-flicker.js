@@ -14,6 +14,9 @@
  *             (helper/media-reply.js)
  *   long      a log made taller than its view and scrolled to its end, then a reply streamed in
  *   tab       another conversation's tab shown over the page, then the page's tab again
+ *   tabs      (editor tabs) SWITCHES times another conversation's tab of the same group shown and then the page's
+ *             again, each switch read from the window's frames: how many show the editor area empty (FW.blanks), with
+ *             what the two pages were sent, their long tasks and when each was shown and next drew a frame (noted)
  *   here      (Claude Code, OpenCode) the page's tab closed and its conversation picked from the Recent sessions of an
  *             empty conversation's tab, which takes the tab over
  *   reload    (OpenCode, before `here`) the window reloaded and the conversation's tab shown again; (Claude Code,
@@ -27,8 +30,9 @@
  * CLS_MAX at most; and in the moments where the log is at its end as the reply comes in, it stays there, never scrolled
  * up and never left behind for longer than lib/flicker-watch.js BEHIND_MS. In `media` no image and no diagram's picture
  * the page had drawn is taken out and made anew (its layout shifts, as the diagram takes its code's place, are noted).
- * In the side bar's first moment of each conversation the page never shows its message box without the box's row of
- * buttons. In a window's reload the opening block shows in one tab only, the one that gets the conversation's page,
+ * In the side bar's first moment of each conversation, and from the first frame a page shows rows in where it is
+ * shown again (tab, here, reload, winreload, switch, back), the page never shows its message box without the box's row
+ * of buttons. In a window's reload the opening block shows in one tab only, the one that gets the conversation's page,
  * not first in the restored tab and then in another (lib/flicker-watch.js openings()). The parts inside rows built
  * again with the same words are counted and noted, not checked. The frames, each moment's record and its judgement,
  * and the frames
@@ -60,6 +64,11 @@ const CX_TURNS = path.join(__dirname, 'cx-composer-steady.js');
 const CX_CHANNEL = 'Reply flicker stand-in';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
+/* The Claude Code page's first message, whose first words find its Recent sessions row in moment `here`: words of its
+   own, since the steps before this one start conversations with "Reply with the single word READY" too, whose rows
+   those words would find first. */
+const CLAUDE_FIRST = 'Flicker watch: reply with the single word READY';
+const CLAUDE_ROW = /Flicker watch: reply with/;
 /* The most the layout shifts of a moment may add up to, as a page's score (web.dev counts a page's 0.1 as good). */
 const CLS_MAX = 0.05;
 /* The moments in which the log is at its end as the reply comes in. */
@@ -92,6 +101,8 @@ function session(t, page, label) {
       rec = await FW.screencast(t.page);
     },
     restart: () => (rec ? rec.restart() : null),
+    /* The screencast's frames kept so far (those before the last moment's end are let go of). */
+    frames: () => (rec ? rec.frames : []),
     /* Notes a scroll the step makes itself. */
     scrolled() { own.push(Date.now()); },
     /*
@@ -156,6 +167,10 @@ function verdict(check, label, name, m, { first = false } = {}) {
   if (FOLLOWING.has(name)) {
     check(!j.back.length && !j.behind.length, `${label}, ${name}: the log, at its end, stays at its end as the reply comes in, never scrolled up nor left behind`,
       { back: j.back.slice(0, 4), behind: j.behind.slice(0, 4) });
+  }
+  if (OPENING.has(name)) {
+    /* From the first frame the page shows rows in where it is built again. */
+    check(!(j.bareBox || []).length, `${label}, ${name}: as the page shows again, its message box shows with its row of buttons from the first frame`, { bare: (j.bareBox || []).slice(0, 4).map((x) => ({ at: Math.round(x.at - m.from), m: x.m })) });
   }
   if (first) {
     /* From the page's first frame, which may come before the moment: the page shows as the side bar opens it. */
@@ -257,7 +272,66 @@ async function tabMoments(t, S, label, d) {
   v('tab', await S.moment('tab', d.f, async () => { other = await otherTab(t, d.command, await d.id()); await d.again(); }, { after: 2000 }));
   if (other) await closeTab(t.call, other);
   await d.again();
+  await tabsMoment(t, S, label, d);
   return { other };
+}
+
+/* How many times moment `tabs` shows another conversation's tab and then the page's own. */
+const SWITCHES = 4;
+/* In a page: when its watch saw it shown and drawn around a switch at wall-clock time `at`, and what it was sent and
+   did then. */
+const AROUND = ({ from, to }) => {
+  const st = window.__fw;
+  if (!st) return null;
+  const inside = (x) => x.t >= from && x.t <= to;
+  return { conversation: (document.body && document.body.dataset.conversation) || '', vises: (st.vises || []).filter(inside), msgs: (st.msgs || []).filter(inside),
+    longs: (st.longs || []).filter((x) => x.t + x.d >= from && x.t <= to), frames: (st.frames || []).filter((t) => t >= from && t <= to) };
+};
+/* Moment `tabs` of a page in an editor tab (`d` as for tabMoments): noted, not judged; the frames are read for the
+   editor area's empty ones (FW.inks, FW.blanks). */
+async function tabsMoment(t, S, label, d) {
+  const id = await d.id();
+  const other = await otherTab(t, d.command, id);
+  await d.again();
+  if (!other) { console.log(`  note  ${label}, tabs: no other conversation's tab opened`); return; }
+  const otherFrame = async () => {
+    for (const fr of t.page.frames()) { if (await fr.evaluate((x) => !!document.body && document.body.dataset.conversation === x, other).catch(() => false)) return fr; }
+    return null;
+  };
+  await t.sleep(1000);
+  const from = Date.now();
+  const at = [];
+  for (let i = 0; i < SWITCHES; i++) {
+    for (const [to, name] of [[other, 'away'], [id, 'back']]) {
+      at.push({ name, t0: Date.now() });
+      await openConv(t.call, to);
+      await t.sleep(900);
+    }
+  }
+  const to = Date.now();
+  await d.again();
+  const seen = await FW.inks(t.page, S.frames(), from - 200, to + 200);
+  const mine = d.f();
+  const theirs = await otherFrame();
+  const out = [];
+  for (let i = 0; i < at.length; i++) {
+    const a = at[i];
+    const end = i + 1 < at.length ? at[i + 1].t0 : to;
+    const b = FW.blanks(seen.filter((x) => x.at < end), a.t0);
+    const near = { from: a.t0 - 100, to: Math.min(end, a.t0 + 600) };
+    const rel = (x) => (x ? { ...x, vises: x.vises.map((v) => ({ at: Math.round(v.t - a.t0), hidden: v.hidden })), msgs: x.msgs.map((m) => `${Math.round(m.t - a.t0)}:${m.type}`),
+      longs: x.longs.map((l) => `${Math.round(l.t - a.t0)}+${l.d}`), firstFrame: x.frames.length ? Math.round(x.frames.find((f) => f >= a.t0) - a.t0) : null, frames: x.frames.length } : null);
+    const pageNow = mine ? rel(await mine.evaluate(AROUND, near).catch(() => null)) : null;
+    const otherNow = theirs ? rel(await theirs.evaluate(AROUND, near).catch(() => null)) : null;
+    out.push({ n: i + 1, to: a.name, ...b, page: pageNow, other: otherNow });
+  }
+  fs.writeFileSync(path.join(S.dir, 'tabs.json'), JSON.stringify({ from, to, switches: out, inks: seen.map((x) => ({ at: x.at - from, ink: x.ink })) }, null, 1));
+  const backs = out.filter((x) => x.to === 'back');
+  console.log(`  note  ${label}, tabs: empty editor-area frames on each switch back to the page ${JSON.stringify(backs.map((x) => x.blank))}, away ${JSON.stringify(out.filter((x) => x.to === 'away').map((x) => x.blank))}; frames read ${seen.length}`);
+  for (const x of out) console.log(`  note  ${label}, tabs ${x.n} ${x.to}: ${JSON.stringify(x)}`);
+  t.check(seen.length > 0 && seen.some((x) => x.ink >= FW.BLANK_INK), `${label}, tabs: the window's frames are read over the switches`, { frames: seen.length });
+  await closeTab(t.call, other);
+  await d.again();
 }
 
 /*
@@ -328,7 +402,7 @@ async function runClaude(t) {
   };
   const endTurn = async () => { say('end'); if (!(await statusIs(until, () => c.f, 'idle', 30000))) throw new Error('the turn did not end'); };
   try {
-    await c.send('Reply with the single word READY');
+    await c.send(CLAUDE_FIRST);
     check(!!(await c.ended('READY', 30000)), `${label}: a first turn runs and ends`);
     await S.start();
     await tabMoments(t, S, label, {
@@ -349,7 +423,7 @@ async function runClaude(t) {
         expect: 'A Claude Code chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
     if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id });
-    other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', /Reply with the single word READY/);
+    other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', CLAUDE_ROW);
     v2(check, label, 'reload', await S.moment('reload', () => c.f, async () => {
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
       await sleep(1500);

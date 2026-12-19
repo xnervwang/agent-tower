@@ -156,28 +156,33 @@ test('the page removes the block when the whole conversation first shows', () =>
   assert.match(code, /late\.textContent = late\.dataset\.drawing/, 'its late line says the conversation is being drawn once the script runs');
   assert.match(code, /onWhole\.push\(function dropSplash\(\) \{ splashEl\.remove\(\); \}\)/, 'and is removed from the page');
   const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
-  assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(!\(m\.items \|\| \[\]\)\.length\);/, 'in the task in which the rows go into the log, saying whether there were none');
+  assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(\);/, 'in the task in which the rows go into the log');
 });
 
-test("an empty page keeps the block until its message box's row of buttons shows, so that the box is never seen without them", () => {
+test("a page keeps the block until its message box's row of buttons shows, so that the box is never seen without them", () => {
   const p = openingBlock('tools');
   let gone = 0;
   p.onWhole.push(() => gone++);
-  p.rowsDrawn(true);
-  assert.equal(gone, 0, 'a new conversation with no rows waits for the row of buttons');
+  p.rowsDrawn();
+  assert.equal(gone, 0, 'a page whose rows are drawn, a new conversation\'s empty page or one with messages, waits for the row of buttons');
   p.opened('tools');
   assert.equal(gone, 1, 'and shows with it');
 
   const q = openingBlock('tools');
   let qGone = 0;
   q.onWhole.push(() => qGone++);
-  q.rowsDrawn(true);
+  q.rowsDrawn();
   q.timers[0].f();
   assert.equal(qGone, 1, 'or once the parts are shown after a while, whatever came');
 
-  const r = openingBlock('tools');
+  /* A page VS Code loads again from the HTML it was first given, a new conversation's that held back only the row
+     of buttons, and that is then sent the conversation's messages. */
+  const r = openingBlock('tools recent');
   let rGone = 0;
   r.onWhole.push(() => rGone++);
-  r.rowsDrawn(false);
-  assert.equal(rGone, 1, 'a conversation with rows shows them at once, its row of buttons coming when the models do');
+  r.opened('recent');
+  r.rowsDrawn();
+  assert.equal(rGone, 0, 'a page whose HTML does not hold it back as a whole still waits for the row of buttons');
+  r.opened('tools');
+  assert.equal(rGone, 1, 'and shows the conversation with it');
 });
