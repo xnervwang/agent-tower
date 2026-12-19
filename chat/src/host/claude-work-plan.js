@@ -76,8 +76,8 @@ const COMMANDS = Object.freeze({ install: 'agentTower.chat.installClaudeWorkPlan
 const STOP_ASK = 'Stop Claude Code loading the work plan plugin? This edits Claude Code\'s own settings, and saves the skill descriptions it loads in every conversation. Your plans are left as they are.';
 const STOP_YES = 'Stop loading it';
 /* What the window says once it has disabled copies of the work plan plugin that no installed extension keeps (`dropped`,
-   their plugin refs), and the notice's button: VS Code shows a notification that has a button in full, but cuts one
-   with no button to a single line at its width, and this text is longer than a line. There is nothing to choose, so
+   their plugin refs), and the notice's button: VS Code shows a notification with a button in full but cuts one
+   without a button to a single line, and this text does not fit on one line. There is nothing to choose, so
    the button is OK. */
 const strayText = (dropped) => `Agent Tower disabled ${dropped.join(' and ')} in Claude Code, since no installed extension keeps `
   + `${dropped.length === 1 ? 'that work plan plugin' : 'those work plan plugins'} up to date. Claude Code conversations started from now on load Agent Tower's instead.`;

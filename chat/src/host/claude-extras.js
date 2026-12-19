@@ -216,9 +216,10 @@ const sets = [];
 let registered = null;
 let users = 0;
 const instances = new Set();
-/* The sign-ins through a cloud provider, whose usage limits are not a Claude plan's: no banner warns of them. */
+/* Sign-ins through a cloud provider. Their usage limits are not a Claude plan's, so no usage banner shows for them. */
 const CLOUD_SIGN_INS = new Set(['bedrock', 'vertex', 'foundry']);
-/* The notifications shown, by the program's message they come of: one conversation open in two pages shows each once. */
+/* The notifications already shown, keyed by the program message each came from, so that a conversation open in two
+   pages shows each one once. */
 const notified = new Set();
 const NOTIFIED_KEPT = 200;
 /* What Claude Code's panel shows in a notification for the program (conversation.js `notify` { level, text, id }):
@@ -595,9 +596,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
          each time it opens, so that the time the conversation has run is as of now. Until then the dialog is given what
          the engine keeps already (state 'loading'), whose account it shows at once, as Claude Code's dialog draws its
          Account section from the sign-in it holds while get_usage is awaited. While it stays open, the usage windows
-         the program says changed are given to it again (followUsage): the dialog's, numbered from 1, and not Learn
-         Claude Code's gate, which asks under a number of its own below that (media/learn.js GATE_SEQ) and wants only
-         whether the checklist shows. */
+         the program says changed are sent to it again (followUsage). That is the dialog, whose requests are numbered
+         from 1, and not Learn Claude Code's gate: the gate numbers its requests below 1 (media/learn.js GATE_SEQ) and
+         only needs to know whether the checklist shows. */
       if (seq > 0) usageSeq = seq;
       const e = eng();
       const kept = () => { try { return e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { return null; } };
@@ -1016,8 +1017,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function accountRows() {
     return accountActionsOffered({ method: signInMethod(), env: accountVars(), promptOff: loginPromptOff(vscode) });
   }
-  /* The dialog Account and usage last filled (its seq), which the windows a rate_limit_event gives fill again while it
-     is open: the page drops what comes for a dialog it has closed. */
+  /* The dialog Account and usage last filled (its seq). While it is open, the windows of each rate_limit_event fill it
+     again; the page drops what comes for a dialog it has closed. */
   let usageSeq = 0;
   function followUsage() {
     if (!usageSeq) return;
@@ -1034,8 +1035,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }, () => {});
     }, 0);
   }
-  /* The account the usage warnings closed are kept for (claude-limit-kept.js accountOf()): the email and organization
-     the program names for this conversation on this computer, '' while it names no email. */
+  /* The account that closed usage warnings are kept under (claude-limit-kept.js accountOf()): the email and
+     organization the program names for this conversation on this computer, '' while it names no email. */
   function limitAccount() {
     const info = accountNow();
     const a = info && info.details && info.details.account && typeof info.details.account === 'object' ? info.details.account : null;
@@ -1048,7 +1049,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (!account) return null;
     try { return limitKept.closedFor(limitFile, account, Date.now()); } catch (_) { return []; }
   }
-  /* The plan the engine says the account has for this conversation ('pro', 'max'...), '' while it says none. */
+  /* The plan the engine says the account has for this conversation ('pro', 'max'...), or '' when it has not said. */
   function planNow() {
     const info = accountNow();
     const d = info && info.details && typeof info.details === 'object' ? info.details : null;
@@ -1301,10 +1302,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const { type, ...status } = ev;
         say({ type: 'claudeAuth', status });
       }
-      /* The plan's usage window the program warns of, for the banner over the message box, but where the program signs
-         in through a cloud provider, whose limits are not a plan's (as Claude Code's panel shows it only then), with
-         the warnings closed for the account in any conversation (`closed`, absent with no account to keep them for);
-         an Account and usage dialog open on the conversation follows the windows. */
+      /* A usage window of the plan that the program warns of, for the banner over the message box. As in Claude Code's
+         panel, there is no banner when the program signs in through a cloud provider (CLOUD_SIGN_INS).
+         The banner gets the warnings closed for the account in any conversation (`closed`, absent when there is no
+         account to keep them for), and an Account and usage dialog open on the conversation follows the windows. */
       else if (ev.type === 'rateLimit') {
         const method = signInMethod();
         if (!CLOUD_SIGN_INS.has(method)) {
@@ -1366,8 +1367,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
           .then(() => { const { key, msg: m } = autoNow(); lastAuto = key; say({ ...m, answered: true }); });
         return true;
       }
-      /* The page closed a usage warning: kept closed for the account, which the next usage event of every conversation
-         says to its page (`closed`). */
+      /* The page closed a usage warning. It stays closed for the account, and the next usage event of every
+         conversation tells its page so (`closed`). */
       if (msg.type === 'claudeLimitClosed') {
         const account = limitAccount();
         const key = typeof msg.key === 'string' ? msg.key.slice(0, 80) : '';
@@ -1376,7 +1377,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         }
         return true;
       }
-      /* The usage banner's offer to ask the organization's admin for more usage was taken. */
+      /* The user took the usage banner's offer to ask the organization's admin for more usage. */
       if (msg.type === 'claudeLimitAsk') {
         if (has('requestAdminLimitIncrease')) Promise.resolve().then(() => conv.requestAdminLimitIncrease()).catch((e) => log(`asking the admin for more usage failed: ${messageOf(e)}`));
         return true;

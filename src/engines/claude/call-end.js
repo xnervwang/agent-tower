@@ -23,8 +23,8 @@
  *              where the program's words say it needs an approval that was not given
  *   Declined   where the user said no to it on the page (`saidNo`), or where its entry says it never ran and its kind
  *              is not one made from the account
- *   Stopped    otherwise, as the panel takes a subagent's call it did not refuse itself to have been stopped with the
- *              subagent
+ *   Stopped    otherwise: when the panel did not refuse a subagent's call itself, it counts the call as stopped
+ *              along with the subagent
  * A call with no kind is Not run, Blocked or Failed (subCallKind(), callEnd()).
  * A result that is not an error still ends Failed when the program's own words in it say the call failed (callEnd()'s
  * `failed`, which the engine sets for a WebSearch whose result ends "Web search error: <code>", web-search-hits.js), as
@@ -34,7 +34,7 @@
  *
  * The panel reads a call of the conversation itself (not a subagent's) differently (rowKind(), heldWord()):
  * the reason it did not run comes from the entry's non_execution_kind together with its permission_decision
- * (decision, source, reason_type), which tells a refusal by the settings from one by the user; where that reason leaves
+ * (decision, source, reason_type), which shows whether the settings or the user refused it; where that reason leaves
  * the word to the result, heldWord() gives it, and the user's own answers are the engine's `outcome` (mapper.js
  * resultOutcome()).
  */
@@ -55,7 +55,7 @@ const FILE_DENIED = new Set(['File is in a directory that is denied by your perm
 const PARALLEL_CANCELLED = /^(?:<tool_use_error>)?Cancelled: parallel tool call [^\n]{1,200} errored(?:<\/tool_use_error>)?$/;
 const SHELLS = new Set(['Bash', 'PowerShell']);
 /* Refusal kinds from auto mode or from a permission decision. A call refused with one of them, or by a permission rule,
-   is Blocked unless its result is its own MCP server's refusal (ownMcpRefusal()). */
+   is Blocked unless the result is a refusal written by the call's own MCP server (ownMcpRefusal()). */
 const AUTO_OR_DECIDED_KINDS = new Set(['blocked', 'automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
 /* tool_use_result for a call the user turned down. */
 const REJECTED_ACCOUNT = 'User rejected tool use';
@@ -63,8 +63,8 @@ const REJECTED_ACCOUNT = 'User rejected tool use';
    with no decision is Blocked for; the panel reads the result's first NEEDS_APPROVAL_CHARS characters. */
 const NEEDS_APPROVAL = /requires? approval|haven't granted it yet/;
 const NEEDS_APPROVAL_CHARS = 300;
-/* What the program writes after the refusal sentence when it stopped a call while it ran. One of two endings follows:
-   the changes it may have written, or the files it may have sent. */
+/* What the program writes after the refusal sentence when it stopped a call that was running. The text goes on to name
+   either the changes it may have written or the files it may have sent. */
 const RAN_CORRECTION = `${STOP_HEAD} and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and `;
 const CORRECTED = /Correction to the text|stopped while running/;
 /* The result of a call whose request was withdrawn before anyone answered it. */
@@ -79,8 +79,8 @@ function notDelivered(text) {
   } catch (_) { return false; }
 }
 
-/* The refusal sentences after which the panel counts a permission rule's refusal as Declined: the user said no (alone,
-   with the note after it, or with the words they gave), a subagent's call was refused, the user kept planning, or a call
+/* The result texts that make the panel count a permission rule's refusal as Declined: the user said no (alone, with
+   the note after it, or with the words they gave), a subagent's call was refused, the user kept planning, or a call
    was rejected on another surface. */
 const REFUSED_LEAD = `${DECLINED_HEAD} The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). `;
 const DECLINED_NOTE = '\n\nNote: The user\'s next message may contain a correction or preference. Pay close attention \u2014 if they explain what went wrong or how they\'d prefer you to work, consider saving that to memory for future sessions.';
@@ -94,9 +94,9 @@ function ruleDeclined(text) {
 }
 
 /*
- * Why a subagent's call did not run, as the panel works it out:
+ * Why a subagent's call did not run, by the panel's rules:
  *   ''              none: no non_execution_kind, and not turned down by the account
- *   'unanswered'    the request got no answer (`unanswered`, unansweredOf() of its message)
+ *   'unanswered'    nobody answered its permission request (`unanswered`, from unansweredOf() of its message)
  *   'interrupted'   interrupted, cancelled, or its permission rule's request was withdrawn (source user_abort)
  *   'blocked'       a hook refused it, or the decision refused it with a reason type of its own
  * For one the user turned down (see the head of this file) it is 'blocked', 'user-rejected' (Declined) or 'interrupted'
@@ -120,9 +120,9 @@ function subCallKind(entry, { text = '', account = undefined, saidNo = false, un
 /*
  * How call `tool` ended, given its result `text`, whether that is an error, its tool_result_meta `entry` (null for
  * none), `failed` (see the head of this file), and for subCallKind() the program's `account` of it where its message
- * answers it alone, `saidNo` and `unanswered`. Without a kind, a call whose result the panel has no word for (one that
- * says the call stopped, was refused or was cancelled along with another) is Failed, unless it is a long wait the
- * program refused (Not run) or the program's words say it blocked the call (Blocked).
+ * answers it alone, `saidNo` and `unanswered`. A call without a kind is Failed when the panel has no label for its
+ * result (one that says the call stopped, was refused or was cancelled along with another). The exceptions are a long
+ * wait the program refused (Not run) and a result whose words say the program blocked the call (Blocked).
  */
 function callEnd({ tool = '', text = '', isError = false, entry = null, failed = false, account = undefined, saidNo = false, unanswered = false } = {}) {
   const t = String(text || '');
@@ -162,10 +162,9 @@ function agentStopped(text) {
 
 /* ---------- the conversation's own calls ---------- */
 
-/* The kinds rowKind() gives a call the settings or auto mode turned down, which the panel says Blocked for: those of
-   AUTO_OR_DECIDED_KINDS and a permission rule's. */
+/* The kinds rowKind() gives a call that the settings or auto mode turned down, for which the panel shows Blocked. */
 const ROW_BLOCKED = new Set([...AUTO_OR_DECIDED_KINDS, 'permission-rule']);
-/* The reasons an automode-unavailable entry's remedy gives for auto mode not checking a call. */
+/* The values of an automode-unavailable entry's remedy.check_failure: why auto mode could not check the call. */
 const CHECK_FAILURES = new Set(['timed_out', 'rate_limited', 'overloaded', 'server_error', 'connection_failed', 'response_ended', 'other']);
 const REMOVAL_RISKS = new Set(['top_folder', 'working_folder', 'variable_target', 'command_output', 'unknown_target', 'unread_command']);
 
@@ -183,10 +182,10 @@ function unansweredOf(m) {
  *   'unanswered'    as the entry has it (callers set that kind when unansweredOf() is true of the message)
  *   'interrupted'   a call interrupted or cancelled, or one whose request was withdrawn (permission-rule, source
  *                   user_abort)
- *   'blocked'       one a hook refused, one a rule, a mode or the settings turned down by the decision, or one with no
- *                   kind whose decision says a rule refused it
+ *   'blocked'       a hook refused it, or its decision says a rule, a mode or the settings turned it down; also a
+ *                   call with no kind whose decision says a rule refused it
  *   ''              none
- * Any other kind is the one the program gives.
+ * Otherwise it returns the program's own kind.
  */
 function rowKind(entry) {
   const e = entry && typeof entry === 'object' ? entry : {};
@@ -209,16 +208,16 @@ function checkFailureOf(entry) {
   return e.non_execution_kind === 'automode-unavailable' && r.kind === 'check_failed' && CHECK_FAILURES.has(r.check_failure) ? r.check_failure : '';
 }
 
-/* The risk `entry`'s remedy names for a delete the safety check refused (a permission-rule entry's removal_refused);
-   '' for none. */
+/* For a delete that the safety check refused, the risk named in `entry`'s remedy (a permission-rule entry's
+   removal_refused); '' for none. */
 function removalRiskOf(entry) {
   const e = entry && typeof entry === 'object' ? entry : {};
   const r = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
   return e.non_execution_kind === 'permission-rule' && r.kind === 'removal_refused' && REMOVAL_RISKS.has(r.removal_risk) ? r.removal_risk : '';
 }
 
-/* For a call auto mode refused, the tool of the permission rule that would let it run, by `entry`'s remedy
-   (allow_rule); '' for none. */
+/* The tool named in `entry`'s remedy (allow_rule) for a call auto mode refused: a permission rule for that tool would
+   let the call run. '' for none. */
 function ruleToolOf(entry) {
   const e = entry && typeof entry === 'object' ? entry : {};
   const r = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
@@ -232,20 +231,20 @@ function ownMcpRefusal(tool, text) {
   return tool.startsWith('mcp__claude-in-chrome__') && text.startsWith('Couldn\'t determine which page this action targets. ');
 }
 
-/* Whether result `text` of call `tool` says, by its words alone, that the program blocked the call: a file the
-   settings deny, a long wait (not for an MCP call). */
+/* Whether the words of result `text` alone show that the program blocked call `tool`: a file the settings deny, or a
+   long wait. Never true for an MCP call. */
 const blockedInWords = (tool, text) => !tool.startsWith('mcp__') && (FILE_DENIED.has(text) || SLEEP_BLOCKED.test(text));
 
 /*
- * The word the panel writes at the end of the row of a call the conversation itself made (`tool`), when its result
- * `text` is an error the user's answer did not end (no engine `outcome`); `kind` is rowKind() of `entry`:
+ * The word at the end of the panel's row for a call `tool` that the conversation itself made, when its result `text`
+ * is an error that the user's answer did not end (no engine `outcome`). `kind` is rowKind() of `entry`.
  *   Not run    a shell call refused as a long wait (remedy long_sleep), or one auto mode or the decision refused that
  *              auto mode could not check (checkFailureOf())
- *   Blocked    one the settings or auto mode turned down (ROW_BLOCKED), or one the program's words say it blocked
- *              (blockedInWords())
+ *   Blocked    one the settings or auto mode turned down (ROW_BLOCKED), or one whose result says the program
+ *              blocked it (blockedInWords())
  *   Withheld   one whose result starts with a plugin's note that it held the result back (withheldHead())
  *   Stopped    one the program cancelled because a call made beside it failed
- *   ''         any other, whose row says it failed or not as the page reads its result
+ *   ''         any other; the page decides from the result whether the row says it failed
  */
 function heldWord({ tool = '', text = '', isError = false, entry = null, kind = rowKind(entry) } = {}) {
   if (!isError) return '';
@@ -260,8 +259,8 @@ function heldWord({ tool = '', text = '', isError = false, entry = null, kind = 
   return PARALLEL_CANCELLED.test(t) ? 'Stopped' : '';
 }
 
-/* Whether the panel may show a sentence naming what turned the call down: the settings or auto mode did, or the
-   program's words say it blocked it. */
+/* Whether the panel may show a sentence naming what turned the call down: the settings or auto mode, or the program
+   when the result's words say it blocked the call. */
 function turnedDown({ tool = '', text = '', kind = '' } = {}) {
   const name = String(tool || '');
   const t = String(text || '');
@@ -286,11 +285,11 @@ const NOT_ANSWERED = new Set(['user-rejected', 'unanswered', 'interrupted', 'can
  * STOP_AND_WAIT ran ('ran': the result is the program's correction that it was stopped while it ran), did not run
  * ('not run': its entry says it never ran, before_run, or holds the decision that refused it, which the program records
  * in its transcript), or may have run ('unknown'). The panel then says, for such a call (endOf()):
- *   'cancelled'  it was cancelled with another call of its reply: where the reply has a call the user said no to on
- *                the page (declined()) or one refused with STOP_AND_WAIT for a kind of its own, every other call of
- *                it; else when a call of the reply ran, when one did not run and this one may have, or when this one
- *                is not the first of them to come and it or the first is a change or a command (CANCELLED_WITH). Its
- *                row says Stopped.
+ *   'cancelled'  it was cancelled with another call of its reply. When the reply has a call the user said no to on
+ *                the page (declined()), or one refused with STOP_AND_WAIT for a kind of its own, every other call of
+ *                the reply is cancelled. Otherwise this call is cancelled when a call of the reply ran; when one did
+ *                not run and this one may have; or when this call is not the first such call of its reply, and
+ *                this call or that first one is a change or a command (CANCELLED_WITH). Its row says Stopped.
  *   'cut'        it may have run, and the user did not say no to it on the page. Its row says Interrupted.
  *   ''           neither: its row says what its kind makes of it.
  * A reply's calls are those of the messages that carry its id (the model's message id), in the order they came.
@@ -340,8 +339,8 @@ function createCallRuns({ most = 2000 } = {}) {
     },
     /* Whether result() has recorded if call `id` ran. */
     tracked: (id) => runs.has(String(id || '')),
-    /* For a subagent's call, what makes it Declined (callEnd()'s saidNo): the user said no to call `id` on the page
-       before its result came (declined()). */
+    /* Whether the user said no to call `id` on the page before its result came (declined()). For a subagent's call
+       this is callEnd()'s saidNo, which makes it Declined. */
     saidNo: (id) => saidNo.has(String(id || '')),
     /* Every call made in the same reply as call `id`, itself included. */
     siblings: (id) => groupOf(String(id || '')).map((c) => c.id),

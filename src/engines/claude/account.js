@@ -37,11 +37,12 @@
  * The cost is left out with a claude.ai account, as the program leaves it out for a subscription. With a claude.ai
  * account there is no Sign-in row either.
  *
- * The bars are the usage meter Claude Code's session list shows at its foot (meterBars()): the plan's 5-hour, weekly and
- * Fable windows, as the programs of the channel shown last said them, in a rate_limit_event's windows or a get_usage
- * answer's, held for the channel whichever of its conversations said them (heldWindows()) until a window signs the
- * program in or out. A bar is graded against the program's warning share; one near or at its limit shows even while
- * the section is folded, as the panel opens its meter then. There are none with a cloud provider's sign-in.
+ * The bars are the usage meter that Claude Code's session list shows at its foot (meterBars()): the plan's 5-hour,
+ * weekly and Fable windows. Their values are the last ones a program of the channel shown last reported, in a
+ * rate_limit_event or a get_usage answer. The channel keeps them whichever of its conversations reported them
+ * (heldWindows()), until a window signs the program in or out. A bar is graded against the program's warning share.
+ * A bar near or at its limit shows even while the section is folded, because the panel opens its meter in that case.
+ * With a cloud provider's sign-in there are no bars.
  *
  * The links: View details while a conversation is in front, for the Account and usage dialog of Claude Code's panel,
  * whose figures are in `details` (detailsOf); Sign in when no sign-in is found; Log out with a claude.ai account or the
@@ -487,11 +488,10 @@ const warningOf = (meter) => (meter && typeof meter === 'object' && typeof meter
 /* How the panel grades a window's share (0 to 100) against the warning share `warnAt`: 'full' at 100%, 'high' from
    `warnAt`, 'normal' below. */
 const levelOf = (share, warnAt) => (share >= warnAt ? (share === 100 ? 'full' : 'high') : 'normal');
-/* The kinds of a team's own limit in get_usage's `rate_limits.limits` that the dialog lists. */
 const TEAM_LIMITS = new Set(['team_daily', 'team_weekly']);
 
 /* A team's own limits in get_usage's `rate_limits.limits`, as the dialog lists them after the plan's windows:
-   [key, label, window], each named by its surface's display name, without control and format characters. */
+   [key, label, window], each labeled with its surface's display name, without control and format characters. */
 function teamLimits(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
@@ -509,7 +509,8 @@ function teamLimits(list) {
  * look: [{ label, window, percent, resetsAt, level }]. `window` is the window's key ('five_hour', 'seven_day',
  * 'seven_day_sonnet', 'model_scoped' for a model's own window, 'limits' for a team's), `resetsAt` in epoch ms (0 when
  * not given), and `level` the share graded against the program's warning share (levelOf). The weekly Sonnet window is
- * listed for the plans the dialog lists it for, and a model's own window is named "<model> limit".
+ * listed, as in the dialog, only for a Max or Team plan or a `subscription` of null. A model's own window is named
+ * "<model> limit".
  */
 function limitsOf(limits, subscription) {
   if (!limits || typeof limits !== 'object') return [];
@@ -529,11 +530,11 @@ function limitsOf(limits, subscription) {
   return out.slice(0, 8);
 }
 
-/* The words of the dialog's usage credits row, as Claude Code's panel writes them: its name, and the two ways it says
-   that no more can be spent. */
+/* Claude Code's panel's wording for the dialog's usage credits row: its label, and the two messages that say no more
+   can be spent. */
 const CREDIT_WORDS = Object.freeze({ label: 'Usage credits', spendLimit: 'You\u2019ve hit your monthly spend limit', outOfCredits: 'You\u2019re out of usage credits' });
-/* The currencies written with a sign of their own, else by their code and a space; and those whose amounts get_usage
-   gives in whole units rather than in hundredths. */
+/* The currencies that have their own symbol; any other is written as its code and a space. WHOLE_UNITS: the
+   currencies whose amounts get_usage gives in whole units rather than in hundredths. */
 const CURRENCY_SIGNS = Object.freeze({ USD: '$', EUR: '\u20ac', GBP: '\u00a3', JPY: '\u00a5', BRL: 'R$', CAD: 'CA$', AUD: 'A$', NZD: 'NZ$', SGD: 'S$' });
 const WHOLE_UNITS = new Set(['JPY', 'KRW', 'VND']);
 const finiteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -548,19 +549,19 @@ function money(amount, currency, fit) {
   if (fit && v % 1 === 0) return `${sign}${v.toLocaleString('en-US')}`;
   return `${sign}${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
-/* A count of credits given in hundredths: "12.5", and with its word: "12.5 credits", "1 credit". */
+/* A count of credits given in hundredths, as "12.5"; creditsWord() adds the noun: "12.5 credits", "1 credit". */
 const creditCount = (n) => (Math.round(n) / 100).toLocaleString('en-US');
 const creditsWord = (n) => { const t = creditCount(n); return `${t} ${t === '1' ? 'credit' : 'credits'}`; };
 
 /*
- * The usage credits row the Account and usage dialog of Claude Code's new look lists under the plan's windows, from
- * get_usage's `rate_limits.extra_usage`, for a Pro, Max, Team or Enterprise plan (`subscription`): { label, percent,
- * value, notes, level }, or null for none. With a monthly limit it is a bar, `percent` the share spent (the answer's
- * `utilization`, else spent over the limit) and a note "$12.34 / $50.00 spent" (in credits when the answer says it
- * counts in them); with none it is `value`, "Unlimited" on a Pro or Max plan, else what was spent. `notes` are
- * { text, stop }, `stop` for the words that say no more can be spent, which the dialog marks with a warning sign: the
- * monthly spend limit hit, or out of credits, on a Pro or Max plan. `level` grades `percent` as the plan's windows
- * are graded (levelOf).
+ * The usage credits row, which the Account and usage dialog in Claude Code's new look lists under the plan's windows.
+ * It is built from get_usage's `rate_limits.extra_usage` for a Pro, Max, Team or Enterprise plan (`subscription`) and
+ * is { label, percent, value, notes, level }, or null when there is no row. With a monthly limit the row is a bar:
+ * `percent` is the share spent (the answer's `utilization`, else spent over the limit), and a note reads
+ * "$12.34 / $50.00 spent", in credits when the answer counts in credits. Without a limit the row has a `value`:
+ * "Unlimited" on a Pro or Max plan, else what was spent. Each note is { text, stop }. `stop` marks the words that say
+ * no more can be spent, which the dialog shows with a warning sign; on a Pro or Max plan they say the monthly spend
+ * limit was hit, or that the credits ran out. `level` grades `percent` the same way as the plan's windows (levelOf).
  */
 function creditsOf(limits, subscription) {
   const t = limits && typeof limits === 'object' ? limits.extra_usage : null;
@@ -592,7 +593,7 @@ function creditsOf(limits, subscription) {
 }
 
 /*
- * The windows the dialog shows while its get_usage answer is awaited, as Claude Code's new look draws them over its
+ * The windows the dialog shows until its get_usage answer comes, as Claude Code's new look draws them over its
  * session list: the 5-hour and weekly windows the usage meter holds (`held`, heldWindows()), in limitsOf()'s shape, a
  * window already reset at 0% with no reset time; none unless the meter holds a 5-hour window.
  */
@@ -611,19 +612,19 @@ function knownLimitsOf(held, now = Date.now()) {
   return out;
 }
 
-/* The ways of signing in through a cloud provider, whose program has no plan's usage windows to tell: Claude Code's
-   panel shows no usage meter for them. */
+/* The cloud-provider sign-in methods. With them the program reports no plan usage windows, and Claude Code's panel
+   shows no usage meter. */
 const CLOUD = Object.freeze(['bedrock', 'vertex', 'foundry']);
-/* The windows the usage meter of Claude Code's session list shows, in its order, with their names. */
+/* The usage meter's windows with their names, in the order Claude Code's session list shows them. */
 const METER = Object.freeze(['five_hour', 'seven_day', 'seven_day_overage_included'].map((k) => Object.freeze([k, LIMIT_NAMES[k]])));
 
 /*
  * The bars of the usage meter at the foot of Claude Code's session list, from the windows `held` (program-notes.js
- * heldWindows()): [{ label, percent, resetsAt, level }], `percent` the share used to the whole percent below it, as the
- * meter shows it, and 0 for a window already reset, `resetsAt` in epoch ms (0 when not known or past), and `level` how
- * the meter grades the share, taken to two decimal places: 'full' at 100%, 'high' from the program's `meter.warning`
- * (100 when it gives none), 'normal' below. The list shows a bar at 'high' or 'full' even while Account & usage is folded,
- * as the panel opens its meter for one.
+ * heldWindows()): [{ label, percent, resetsAt, level }], `percent` the share used, rounded down to a whole percent as
+ * the meter shows it, and 0 for a window already reset, `resetsAt` in epoch ms (0 when not known or past), and `level`
+ * how the meter grades the share, taken to two decimal places: 'full' at 100%, 'high' from the program's
+ * `meter.warning` (100 when it gives none), 'normal' below. The list shows a bar at 'high' or 'full' even while
+ * Account & usage is folded, as the panel opens its meter for one.
  */
 function meterBars(held, now = Date.now()) {
   if (!held || typeof held !== 'object') return [];
@@ -645,8 +646,8 @@ function meterBars(held, now = Date.now()) {
  * plan }, `account` the email, organization and subscription type its answer to initialize gives, `figures` the cost,
  * times and lines of its newest get_usage answer ({ costUsd, apiMs, wallMs, added, removed }, null before one),
  * `models` modelUsage(), `subscription`, `limits` limitsOf() and `credits` creditsOf() (empty and null unless the
- * program reads a plan's limits), `known` the windows shown while the next answer is awaited (knownLimitsOf() of
- * `held`, the usage meter's windows), and `at` when that answer came (epoch ms, 0 before one), and `onboarding`
+ * program reads a plan's limits), `known` the windows shown until the next answer comes (knownLimitsOf() of
+ * `held`, the usage meter's windows), `at` when that answer came (epoch ms, 0 before one), and `onboarding`
  * whether the page shows Learn Claude Code (onboardingOf). The cost is left out with a claude.ai account.
  */
 function detailsOf({ sessionId, title = '', login, info = null, report = null, onboarding = false, held = null, now = Date.now() }) {
@@ -725,7 +726,8 @@ function createAccount(deps = {}) {
   /* The process's answer to initialize while it still says how the program signs in: not the one a sign-in or sign-out
      made out of date. */
   const current = (e) => (e && e.info && e.info !== e.stale ? e.info : null);
-  /* Puts the windows a program of conversation `conv` gave into its channel's; whether they changed. */
+  /* Stores the windows that a program of conversation `conv` reported as its channel's windows. Returns whether they
+     changed. */
   const hold = (conv, windows) => {
     const name = pick(channelsOf(), channelOf(conv)).name;
     const before = held.get(name) || null;
@@ -782,8 +784,9 @@ function createAccount(deps = {}) {
       ask(e);
     } else if (ev.type === 'title') fire();
     else if (ev.type === 'rateLimit' && ev.windows) {
-      /* The plan's usage windows the program says changed (program-notes.js windowsOf()): the limits shown follow them,
-         as Claude Code's panel follows each event's windows between its get_usage readings. */
+      /* The program reports that some of the plan's usage windows changed (program-notes.js windowsOf()). The limits
+         shown are updated from them, as Claude Code's panel updates from each event's windows between its get_usage
+         readings. */
       const base = e.report || { session: null, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined, at: now() };
       const limits = withWindows(base.rate_limits, ev.windows);
       const moved = hold(e.conv, ev.windows);
@@ -892,13 +895,14 @@ function createAccount(deps = {}) {
       const top = login.method === 'claudeAi' ? [] : [row(login)];
       const links = linksOf(login, shown);
       const forced = forcedOf(login.of);
-      /* The usage meter of the channel shown, whichever of its conversations is in front, or none is. */
+      /* The usage meter of the channel shown. It is the same whichever of the channel's conversations is in front, and
+         also when none is. */
       const bars = CLOUD.includes(login.method) ? [] : meterBars(held.get(login.of.channel), now());
       if (!shown) return { rows: top.concat([{ label: 'This window', value: 'No conversation running', tooltip: NO_CONVERSATION }]), bars, links, ...forced };
       const more = { ...(shown.launchAt ? { launchChangedAt: shown.launchAt } : {}), ...forced };
       const said = current(shown) && shown.infoChannel === login.of.channel ? current(shown) : null;
       const onboarding = onboardingOf(login, said, (name) => variable(name, { channel: login.of.channel, cwd: login.of.cwd }));
-      /* The meter's windows stand in for the dialog's while it waits for the program's answer, as the panel's do. */
+      /* Until the program answers, the dialog shows the meter's windows, as the panel's dialog does. */
       const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report, onboarding,
         held: CLOUD.includes(login.method) ? null : held.get(login.of.channel), now: now() });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });

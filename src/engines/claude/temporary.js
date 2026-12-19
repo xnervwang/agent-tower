@@ -52,8 +52,9 @@ function create(api) {
     if (!sessions.SESSION_ID.test(id)) return result(id, 'refused', 'Not deleted: it is not a Claude Code conversation.');
     const c = api.open.get(id);
     if (c && !c.letGo && c.status !== 'idle') return result(id, 'refused', 'Not deleted: it is running a turn. Stop it first.');
-    /* Deleting a conversation still open here would end the work its program runs for the tab or window that has it.
-       One that was let go of (a closed tab, the conversation host closing it to delete it) goes on to deleteSession(). */
+    /* Deleting a conversation that is still open here would end the work its program is running for the tab or window
+       showing it. One that was let go of goes on to deleteSession(): its tab was closed, or the conversation host
+       closed it so that it could be deleted. */
     if (c && !c.letGo && typeof c.hasWork === 'function' && c.hasWork()) {
       return result(id, 'refused', 'Not deleted: its program is still running work in this conversation. Stop it first.');
     }

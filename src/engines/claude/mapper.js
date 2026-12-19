@@ -248,16 +248,15 @@ function fetchedOf(text, meta, resultMeta) {
  * is told to go on planning. null for any other result. `meta` is the program's own account of the call
  * (tool_use_result), which for the first two is REJECTED; `entry` is the program's entry for the result in
  * tool_result_meta (resultMetaOf(), transcriptResultMeta()). Where it is known whether a refused call ran, ranOutcome()
- * gives Stopped or Interrupted for it in place of this.
+ * gives the outcome instead (Stopped or Interrupted).
  * A declined call whose entry does not say why it did not run (no kind: a transcript an older program wrote, or a
  * transcript record that holds several results) is also `unrecorded`: Claude Code's panel then reads the result as an
- * error it has no word for, and does not say Declined at the row's end. So is any other call but a question or a plan
- * whose result, with no kind, is one of the program's sentences for a call that was cut short (UNRECORDED_ENDS: its
- * stop line, a subagent's refusal, a task's stop): the panel writes nothing at its row's end and nothing in its box,
- * and a change's row says Stopped or Not applied (media/claude-end-words.js declinedWord). A call stopped
- * while it ran is only interrupted where it has a kind.
+ * error it has no word for, and does not say Declined at the row's end. Any other call except a question or a plan is
+ * `unrecorded` too when its result, with no kind, is in UNRECORDED_ENDS: the panel writes nothing at its row's end and
+ * nothing in its box, and a change's row says Stopped or Not applied (media/claude-end-words.js declinedWord). A call
+ * stopped while it ran is only interrupted where it has a kind.
  * By the reason a call other than ExitPlanMode did not run (call-end.js rowKind()), as the panel says Stopped,
- * Declined or Blocked whatever its result's words:
+ * Declined or Blocked whatever the text of its result:
  *   { outcome: 'interrupted' }   interrupted, cancelled or left unanswered; also a refusal of a permission rule's
  *                                request that the user withdrew (result Aborted)
  *   { outcome: 'declined' }      such a refusal the user answered no to (permission_decision source user_reject, no
@@ -292,7 +291,7 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
 }
 const ASK_TOOL = 'AskUserQuestion';
 /* The program's sentences for a call that was cut short, other than its refusals (DECLINED_HEAD): its line for a
-   call the user's stop ended, its lines for a subagent's call and for an action the user turned down, and
+   call the user stopped, its lines for a subagent's call and for an action the user turned down, and
    the call of a task that was stopped before it ran or while it ran. */
 const UNRECORDED_ENDS = new Set(['[Request interrupted by user for tool use]', SUBAGENT_REFUSED,
   'The user doesn\'t want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed.',
@@ -341,8 +340,8 @@ function resultMetaOf(list, id) {
 
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
- * makes it from the record's fields below; before_run is read as Claude Code's panel reads it from the transcript.
- * null when the record says none of these.
+ * makes it from the record's fields below, reading before_run from the transcript as Claude Code's panel does. null
+ * when the record has none of these fields.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
@@ -431,10 +430,10 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
 }
 
 /*
- * The words at the end of the row of a call the conversation itself made, beyond the user's answer, as Claude Code's
- * panel writes them, from the program's entry for its result (`entry`) and its account of the call (`account`,
- * tool_use_result, null where that may have been rewritten), for a page to write (media/claude-end-words.js,
- * claude-refusal-words.js):
+ * The words, other than the user's answer, that Claude Code's panel writes at the end of a row for a call the
+ * conversation itself made. They come from the program's entry for the call's result (`entry`) and its account of the
+ * call (`account`, tool_use_result, null where that may have been rewritten). A page writes them
+ * (media/claude-end-words.js, claude-refusal-words.js) from these fields:
  *   endWord       Not run, Blocked, Withheld or Stopped for an error the user's answer did not end (`decided` false:
  *                 call-end.js heldWord())
  *   turnedDown    the settings or auto mode turned the call down, so the row may show a sentence naming which
@@ -483,8 +482,8 @@ function rowEndOf({ tool = '', text = '', isError = false, entry = null, account
    as none. */
 const ACCOUNT_WORDS_MOST = 500;
 
-/* The program's entry for a result (`entry`) as the panel reads it for a message or transcript record `m` that says the
-   request of its calls got no answer (call-end.js unansweredOf()): with its kind replaced by 'unanswered' when it has
+/* The program's entry for a result (`entry`) as the panel reads it when message or transcript record `m` says no one
+   answered the request for its calls (call-end.js unansweredOf()): with its kind replaced by 'unanswered' when it has
    one. */
 function unansweredEntry(entry, m) {
   const e = entry && typeof entry === 'object' ? entry : null;
@@ -849,8 +848,8 @@ const FIRED_CODE_HEAD = '[SCHEDULED TASK - AUTOMATED FIRING OF A CONFIGURED PROM
 
 /* The words the Claude Code panel shows for the record `rec` of a scheduled prompt that fired: none when the program
    says it did not keep the prompt as it was scheduled (`wakeupText` other than 'as_scheduled': the prompt then holds
-   words Claude Code wrote for the model), and for a prompt that code worked out, the prompt without FIRED_CODE_HEAD
-   and its indent. */
+   words Claude Code wrote for the model). A prompt that code worked out is shown without FIRED_CODE_HEAD and without
+   the indent of its lines. */
 function firedWords(rec) {
   if (!rec || (rec.wakeupText !== undefined && rec.wakeupText !== 'as_scheduled')) return '';
   const text = userText(rec.message ? rec.message.content : undefined);
@@ -899,9 +898,9 @@ function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
   }
   return before || after;
 }
-/* Where a fired scheduled prompt's record is looked for: from FIRED_BEFORE bytes before the transcript's end when it
-   fired to at most FIRED_AFTER after that, at most FIRED_TRIES times (each after the transcript has grown, while the
-   turn the prompt began runs). A record written more than FIRED_STALE_MS before the prompt fired is not its. */
+/* Where a fired scheduled prompt's record is looked for. The search starts FIRED_BEFORE bytes before the point where
+   the transcript ended when the prompt fired and goes up to FIRED_AFTER bytes past that point. A record written more
+   than FIRED_STALE_MS before the prompt fired belongs to another prompt. */
 const FIRED_BEFORE = 128 << 10;
 const FIRED_AFTER = 1 << 20;
 const FIRED_TRIES = 6;
@@ -1325,8 +1324,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const id = streamReplies.get(msg.parent_tool_use_id || '') || (typeof msg.api_message_id === 'string' ? msg.api_message_id : '');
     return id ? { replyId: id } : {};
   };
-  /* What each message of the main thread the program sent stands for on the page, by its wire uuid: the reply (replyId)
-     an assistant message or a stream_event is part of, or the calls a user message answers (toolIds). A
+  /* For each main-thread message the program sent, by its wire uuid, what it stands for on the page: the reply
+     (replyId) an assistant message or a stream_event is part of, or the calls a user message answers (toolIds). A
      model_refusal_fallback names the ones it takes back by these uuids. */
   const wired = new Map();
   const noteWired = (msg, what) => {
@@ -1336,7 +1335,6 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     wired.set(msg.uuid, { ...(was || {}), ...what });
     if (wired.size > WIRED_KEPT) wired.delete(wired.keys().next().value);
   };
-  /* The replies and calls the uuids `ids` stand for: { replyIds, toolIds }. */
   const retractedOf = (ids) => {
     const replyIds = new Set(), toolIds = new Set();
     for (const id of ids) {
@@ -1347,7 +1345,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     return { replyIds: [...replyIds], toolIds: [...toolIds] };
   };
-  /* The program's sign-in command (program-notes.js authStatusOf()), as the page was last told of it. */
+  /* The program's sign-in command (program-notes.js authStatusOf()), in the state last sent to the page. */
   let auth = notes.NO_AUTH;
   const noteAuth = (msg, out) => {
     const next = notes.authStatusOf(auth, msg);
@@ -1357,10 +1355,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
-  /* `runs`: whether each refused call of the conversation's own ran, and the calls of each reply (call-end.js
-     createCallRuns()). `ranSent`: for each such call whose result was already sent, the outcome its own result gave
-     (`base`, resultOutcome()) and the outcome sent, so that a toolEnd gives the new outcome when another call of its
-     reply changes how it ended. */
+  /* `runs`: for each refused call the conversation itself made, whether it ran; and the calls of each reply
+     (call-end.js createCallRuns()). `ranSent`: for each such call whose result was already sent, the outcome its own
+     result gave (`base`, resultOutcome()) and the outcome that was sent; when another call of its reply changes how it
+     ended, a toolEnd sends the new one. */
   const runs = createCallRuns();
   const ranSent = new Map();
   /* The input of each WebSearch call by its id, for webSearchOf() to read with the call's result. */
@@ -1523,8 +1521,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The words of fired prompt `p` from its record, once the transcript holds it: the prompt's userMessage again, under
      the same id, replacing the one sent earlier when its words differ. Each prompt is looked for again only once the
-     transcript has grown, at most FIRED_TRIES times, and not after the turn it began has ended (`last`). Returns true
-     once the prompt needs no more looks. */
+     transcript has grown, at most FIRED_TRIES times, and not after the turn it began has ended (`last`). */
   const refill = (p, out, last = false) => {
     const file = ownTranscript();
     let size = -1;
@@ -1537,14 +1534,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (words !== p.ev.text) out.push({ ...p.ev, text: words });
     return true;
   };
-  /* The words of fired-prompt record `rec`, marking the record taken so that no later prompt is matched to it. */
+  /* Marks fired-prompt record `rec` taken, so that no later prompt is matched to it, and returns its words. */
   const tookFired = (rec) => {
     readFired.add(String(rec.uuid || ''));
     if (readFired.size > 200) readFired.delete(readFired.values().next().value);
     return firedWords(rec);
   };
   /* Looks again for the records of fired scheduled prompts whose words are still missing, after a message of the
-     program's (`ended`: the result that ends a turn, after which they are not looked for again). */
+     program's (`ended`: the result that ends a turn). */
   const refillAll = (out, ended = false) => {
     if (!unread.length) return;
     unread = unread.filter((p) => !refill(p, out, ended));
@@ -1773,9 +1770,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         ? webSearchOf({ text: ev.content, meta, input: searchInputs.get(id), entries: msg.tool_result_meta, own: !msg.parent_tool_use_id, isError: ev.isError })
         : null;
       if (web && web.failed) ev.failed = true;
-      /* For a subagent's call that did not end Done, the word its result details show (call-end.js), worked out with
-         the program's account of the call where the message answers it alone and with whether the user said no to it
-         on the page. */
+      /* For a subagent's call that did not end Done, the word its result details show (call-end.js). It is worked out
+         with the program's account of the call, when the message answers only that call, and with whether the user
+         said no to the call on the page. */
       if (msg.parent_tool_use_id) {
         const end = callEnd({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry, failed: ev.failed === true,
           account: results.length === 1 ? msg.tool_use_result : undefined, saidNo: runs.saidNo(id), unanswered: unansweredOf(msg) });
@@ -1827,9 +1824,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
           /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
           const report = status === 'done' ? callReport(meta, ev.content) || subagents.get(id).report || '' : '';
           if (report) done.summary = report;
-          /* The conversation gets no line of its end: the program tells the model of the end of a subagent the turn
-             waited for in the call's result alone, and Claude Code's panel draws the line of a task's end only for the
-             notice the program gives the model, as it does for a subagent in the background. */
+          /* No end line goes into the conversation. When the turn waited for a subagent, the program reports its end
+             to the model only in the call's result, and Claude Code's panel draws a task's end line only for a notice
+             the program gives the model, such as the one for a subagent in the background. */
           out.push(done);
           forget(id, status, done);
         }
@@ -1931,9 +1928,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   /* A task_notification of a task that ran in the background (or one not seen starting): the program tells the model
      of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). The notice is
-     marked noLine: Claude Code's panel draws no line of the end, nor a subagent's report, while the conversation runs,
-     as the program gives its output no message for the notice of any task it ran in the background (2.1.351: a
-     subagent, a command, a monitor); the row of the call that started the task says it ended. */
+     marked noLine. While the conversation runs, Claude Code's panel draws no end line and no subagent report for it,
+     because the program's output has no message for the notice of a task it ran in the background (2.1.351: a
+     subagent, a command, a monitor). The row of the call that started the task says it ended. */
   const noteEnd = (msg, at) => {
     const task = tasks.get(msg.task_id);
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';
@@ -1984,17 +1981,17 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push({ type: 'permissionMode', mode: m });
   };
 
-  /* The prompts scheduled that a prompt the program fires can be, as `cron` entries of `prompts`. */
+  /* Adds the scheduled prompts in `list` to `prompts` as `cron` entries: a prompt the program fires may be one. */
   const knowPrompts = (list) => {
     for (const j of Array.isArray(list) ? list : []) {
       if (j && typeof j.prompt === 'string' && j.prompt && !prompts.some((p) => p.kind === 'cron' && p.prompt === j.prompt)) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
     }
     if (prompts.length > 50) prompts.splice(0, prompts.length - 50);
   };
-  /* A program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
-     project's file, and those of its session it took up, once for each program (processEnded()): `listed`, the list its
-     answer to initialize gave (background.js listedJobs()), else read from the transcript (sessionJobsIn()) from `at`,
-     the record a program started at (--resume-session-at) goes on from. */
+  /* Once for each program (processEnded() resets it), the prompts that program takes up again as it starts: the
+     durable prompts of the project's file, and the prompts of its session. The session's come from `listed`
+     (programStarted()), or else from the transcript (sessionJobsIn()), read from `at`, the record the program resumed
+     from (--resume-session-at). */
   const seed = (cwd, sessionId, at = '', listed = null) => {
     if (seeded || !cwd || !sessionId || typeof durable !== 'function') return;
     seeded = true;
@@ -2058,7 +2055,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'model_refusal_fallback') {
       /* The model refused and the program runs the turn again on a fallback model, as Claude Code's panel shows it:
          what it took back leaves the page (`retracted`), the program's words stay as a warning line in the turn, and
-         a refusalFallback event has the band over the message box say which model answers now. */
+         the band over the message box names the model that answers now (a refusalFallback event). */
       const r = notes.refusalOf(msg);
       if (!r) return;
       const gone = retractedOf(r.retracted);
@@ -2098,7 +2095,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   return {
     state,
-    /* The program's sign-in command as the page was last told of it (program-notes.js authStatusOf()). */
+    /* The program's sign-in command in the state last sent to the page (program-notes.js authStatusOf()). */
     authStatus: () => auth,
     /* When the program said it started on something of its own while no turn runs (a message it took up, the notice of
        work that ended, a scheduled prompt), and has shown nothing of it yet: its turnStart comes with its first
@@ -2215,8 +2212,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()).
        `at` is the record it was started at (--resume-session-at), '' for none; `listed` the prompts of its session its
        answer to initialize lists (background.js listedJobs()), null when it lists none in a form known here, the
-       transcript being read then. A list is taken though the init message of a turn that began before the answer was
-       read has had the transcript read already. */
+       transcript being read then. A turn that began before the answer was read may have read the transcript already
+       for its init message; `listed` is taken all the same. */
     programStarted(sessionId, cwd, { at = '', listed = null } = {}) {
       const first = !seeded;
       seed(String(cwd || ''), String(sessionId || ''), String(at || ''), listed);
@@ -2246,9 +2243,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The background work that was still running when the program last exited, which ended with it (background.js
        stopped()): [{ id, type, description, command }]. */
     stoppedWork: () => work.stopped(),
-    /* The prompts of its session that its transcript has (background.js sessionJobsOf()), read while no program runs
-       the conversation: they wait for the next program, which takes them up as it starts. The `pending` event when the
-       list changes; nothing for a transcript not read. */
+    /* The prompts of the conversation's session found in its transcript (background.js sessionJobsOf()), read while
+       no program runs the conversation: they wait for the next program (programStarted()). The `pending` event when
+       the list changes; nothing for a transcript not read. */
     untilNext(list) {
       const out = [];
       if (!Array.isArray(list)) return out;

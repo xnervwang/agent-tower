@@ -4,25 +4,27 @@
 
 'use strict';
 /*
- * What Claude Code tells its client beside the conversation, read as Claude Code's own panel reads it, for the mapper
- * (mapper.js), the conversation (conversation.js) and Account & usage (account.js):
+ * Messages Claude Code sends its client outside the conversation itself, read the way Claude Code's own panel reads
+ * them. Used by mapper.js, conversation.js and account.js (Account & usage).
  *
- *   auth_status        the program runs the awsAuthRefresh command of its settings to sign in to AWS: the command's
- *                      output as it comes and its error (authStatusOf()); the panel shows them over the message box
- *                      while the command runs and, once it failed, the error until the model next streams. While it
- *                      runs, the time the program has to answer initialize does not count (createStartClock()).
- *   rate_limit_event   the plan's usage windows changed: the window the program warns of (rateLimitOf()), which the
- *                      panel words over the message box as one nears or reaches its limit, with the offers it makes
- *                      then (more usage credits, asking the admin, adminAskRequest()), and the windows themselves
- *                      (`unifiedWindows`, not in the Agent SDK's types), which the panel's usage view follows and the
- *                      editor holds for its session list's usage meter (heldWindows()), with those of get_usage
- *                      (windowsOfUsage()).
- *   system notification   a notice of the program's notification queue, of which the panel acts on three keys
- *                      (noticeOf()): a model pick the program undid, fast mode refused for want of usage credits, and a
- *                      change of the hybrid connection; it leaves the others alone.
- *   system model_refusal_fallback   the model refused, and the program ran the turn again on a fallback model: what it
- *                      took back (`retracted_message_uuids`) and the words the panel's band says it with
- *                      (refusalOf(), refusalWords()).
+ *   auth_status        The program is running the awsAuthRefresh command from its settings to sign in to AWS.
+ *                      authStatusOf() keeps the command's output as it arrives, and its error. The panel shows both
+ *                      over the message box while the command runs; after a failure it keeps showing the error until
+ *                      the model streams again. While the command runs, the time limit for the program's initialize
+ *                      response is paused (createStartClock()).
+ *   rate_limit_event   The plan's usage windows changed. rateLimitOf() reads the window the program warns about. The
+ *                      panel shows a warning over the message box when that window nears or reaches its limit, along
+ *                      with the offers it makes at that point (more usage credits, or asking the admin through
+ *                      adminAskRequest()). The event also carries the windows themselves (`unifiedWindows`, missing
+ *                      from the Agent SDK's types). The panel's usage view follows them, and the editor keeps them,
+ *                      together with the windows from get_usage (windowsOfUsage()), for the usage meter in its
+ *                      session list (heldWindows()).
+ *   system notification   An entry from the program's notification queue. The panel acts on three keys (noticeOf()):
+ *                      the program undid a model pick, fast mode was refused because no usage credits are available,
+ *                      or the hybrid connection changed. It ignores all other keys.
+ *   system model_refusal_fallback   The model refused and the program reran the turn on a fallback model. refusalOf()
+ *                      reads which messages it retracted (`retracted_message_uuids`), and refusalWords() builds the
+ *                      text of the panel's band.
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,11 +32,11 @@ const { writeAtomic } = require('../../files');
 const { modelWords, servedWords, FLAGGED_WORDS } = require('./program-dialogs');
 
 const NO_AUTH = Object.freeze({ state: '' });
-/* The most of an auth_status's output kept: its last lines, each cut. */
+/* How much auth_status output is kept: the last AUTH_LINES lines, each cut to LINE_MAX characters. */
 const AUTH_LINES = 200;
 const LINE_MAX = 4000;
-/* The first words of the line that says the sign-in command failed, as the panel's new look words it; none for an
-   apiKeyHelper's failure, whose error says it all. */
+/* The prefix of the line that reports a failed sign-in command, worded as in the panel's new design. A failed
+   apiKeyHelper gets no prefix, because its error message already says what failed. */
 const SIGN_IN_FAILED = 'Sign-in command failed: ';
 const TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
 
@@ -43,11 +45,13 @@ const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /*
- * The state of the sign-in command after message `msg`, from `prev` (NO_AUTH before any): { state: 'running', output,
- * error } while the program says it signs in, `output` its lines; { state: 'failed', error, source } once it said it
- * stopped with an error (`source` the program's error_source: 'apiKeyHelper' for that helper's); NO_AUTH once it stopped
- * without one, and after a failure once the model streams again (a stream_event), as Claude Code's panel takes the
- * failure away. Any other message leaves `prev` as it is.
+ * The sign-in command's state after message `msg`, given the state before it in `prev` (NO_AUTH before the first).
+ * While the program reports that it is signing in, the state is { state: 'running', output, error }, with the
+ * command's lines in `output`. When the program reports that the command stopped with an error, the state is
+ * { state: 'failed', error, source }, where `source` is the program's error_source ('apiKeyHelper' when that helper
+ * failed). The state goes back to NO_AUTH when the command stops without an error. After a failure it also goes back
+ * when the model streams again (a stream_event), which is when Claude Code's panel clears the failure. Any other
+ * message leaves `prev` unchanged.
  */
 function authStatusOf(prev, msg) {
   const was = obj(prev) ? prev : NO_AUTH;
@@ -63,14 +67,14 @@ function authStatusOf(prev, msg) {
   if (msg.type === 'stream_event' && was.state === 'failed') return NO_AUTH;
   return was;
 }
-/* Whether two states say the same (the page is told only of a change). */
+/* Whether two states are equal. The page is told only when the state changes. */
 const sameAuth = (a, b) => JSON.stringify(a || NO_AUTH) === JSON.stringify(b || NO_AUTH);
 
 /*
- * The clock of the program's answer to initialize, as Claude Code's extension keeps it: `limitMs` counted, which is
- * not counted while the program says it signs in (signingIn(true)), up to `graceMs` in all; past that it counts again
- * whatever the program says. onExpire() once the counted time has run out; stop() once the answer came or the program
- * went.
+ * Limits how long the program may take to answer initialize, the way Claude Code's extension does. The clock counts
+ * down `limitMs`, but it pauses while the program reports that it is signing in (signingIn(true)). The pauses add up
+ * to at most `graceMs`; after that the clock runs no matter what the program reports. onExpire() is called when the
+ * counted time runs out. Call stop() once the answer arrives or the program exits.
  */
 function createStartClock({ limitMs, graceMs, onExpire, timers = { setTimeout, clearTimeout }, now = Date.now }) {
   let left = limitMs, free = graceMs, counting = true, done = false, since = now(), timer = null;
@@ -105,10 +109,10 @@ const LIMIT_TYPES = Object.freeze(['five_hour', 'seven_day', 'seven_day_opus', '
 /* The windows the panel's usage view follows (unifiedWindows), in its order. */
 const WINDOWS = Object.freeze(['five_hour', 'seven_day', 'seven_day_overage_included']);
 
-/* The usage windows a rate_limit_event carries ({ five_hour, seven_day, seven_day_overage_included, meter }), each
-   { utilization, resetsAt? } as the program gives them (utilization a fraction, resetsAt epoch seconds), null for one
-   the program says is gone; null when it carries none. `meter.warning` is the share, in percent, from which the panel
-   calls a window near its limit. */
+/* Reads the usage windows of a rate_limit_event ({ five_hour, seven_day, seven_day_overage_included, meter }). Each
+   window is { utilization, resetsAt? } as the program sends it: utilization is a fraction and resetsAt is in epoch
+   seconds. A window the program reports as gone is null, and the result is null when the event has no windows.
+   `meter.warning` is the percentage at which the panel shows a window as close to its limit. */
 function windowsOf(w) {
   if (!obj(w)) return null;
   const out = {};
@@ -121,13 +125,13 @@ function windowsOf(w) {
   return Object.keys(out).length ? out : null;
 }
 
-/* The program's words with their bidirectional controls written out as escapes, as Claude Code's panel shows them, so
-   that none can reorder what the banner says around it. */
+/* The program's text with its bidirectional control characters written out as \uXXXX escapes, as Claude Code's
+   panel shows them. Left in, they could reorder the banner text around them. */
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 const plainWords = (v, max) => str(v, max).replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
 
-/* The usage credit offer of a window that reached its limit (usageCreditOffer): { kind, label }, `label` what the
-   banner shows before Get more usage; null for none. */
+/* Reads the usage credit offer (usageCreditOffer) of a window that reached its limit as { kind, label }. `label` is
+   the text the banner shows before Get more usage. Returns null when there is no offer. */
 function creditOfferOf(o) {
   if (!obj(o)) return null;
   const label = plainWords(o.label, 200).trim();
@@ -135,9 +139,9 @@ function creditOfferOf(o) {
   return label || kind ? { kind, label } : null;
 }
 
-/* The offer to ask the organization's admin for more usage of a window that reached its limit (adminRequestOffer):
-   { state, label, doneLabel, confirm, confirmPrompt, lastFileFailed, revision }, as the program gives them, `state`
-   'can_ask', 'sending', 'sent' or 'pending'; null for none. */
+/* Reads the offer to ask the organization's admin for more usage (adminRequestOffer) of a window that reached its
+   limit, as { state, label, doneLabel, confirm, confirmPrompt, lastFileFailed, revision }.
+   `state` is 'can_ask', 'sending', 'sent' or 'pending'. Returns null when there is no offer. */
 function adminOfferOf(o) {
   if (!obj(o)) return null;
   const out = { state: typeof o.state === 'string' ? o.state.slice(0, 40) : '' };
@@ -149,10 +153,10 @@ function adminOfferOf(o) {
 }
 
 /*
- * What a rate_limit_event says, { info, windows }, or null for any other message: `info` the fields of its
- * rate_limit_info the panel's banner reads (status, rateLimitType, resetsAt and utilization, the overage and grace
- * fields, and for a window that reached its limit the usage credit offer and the offer to ask the admin), and
- * `windows` windowsOf() its unifiedWindows.
+ * Reads a rate_limit_event as { info, windows }, or returns null for any other message. `info` holds the fields of
+ * rate_limit_info that the panel's banner uses: status, rateLimitType, resetsAt and utilization, the overage and grace
+ * fields, and, when a window has reached its limit, the usage credit offer and the offer to ask the admin. `windows`
+ * is the result of windowsOf() for its unifiedWindows.
  */
 function rateLimitOf(msg) {
   if (!msg || msg.type !== 'rate_limit_event' || !obj(msg.rate_limit_info)) return null;
@@ -173,25 +177,26 @@ function rateLimitOf(msg) {
   return { info, windows: windowsOf(r.unifiedWindows) };
 }
 
-/* What asks the organization's admin for more usage, as Claude Code's panel asks it: a notification of method
-   admin_limit_request from the editor's MCP server (ide-tools.js), which reaches the program as the Agent SDK sends a
-   server's own message, a control request mcp_message that it does not wait on. The program's next rate_limit_event
-   says how the request stands. */
+/* Asks the organization's admin for more usage, in the form Claude Code's panel uses: an admin_limit_request
+   notification from the editor's MCP server (ide-tools.js). The program receives it the way the
+   Agent SDK passes on a message an MCP server sends unprompted: as an mcp_message control request that gets no reply.
+   The program's next rate_limit_event reports where the request stands. */
 const ADMIN_ASK = Object.freeze({ server: require('./ide-tools').SERVER, method: 'admin_limit_request' });
 const adminAskRequest = (id) => ({ type: 'control_request', request_id: String(id),
   request: { subtype: 'mcp_message', server_name: ADMIN_ASK.server, message: { jsonrpc: '2.0', method: ADMIN_ASK.method, params: {} } } });
 
-/* What Claude Code's panel says in a warning notification, once for a session, when usage credits start paying for
-   Fable: the program says credits are in use while the session runs on a Fable model. */
+/* The warning Claude Code's panel shows once per session when the program reports that usage credits are in use
+   while the session runs on a Fable model. */
 const FABLE_CREDITS = 'Now using usage credits for Fable';
 const onFable = (model) => /fable/i.test(String(model || ''));
 
 /*
- * get_usage's `rate_limits` ({ five_hour: { utilization, resets_at }, ... }, utilization in percent, resets_at an ISO
- * time) with the windows `windows` (windowsOf()) put in, as Claude Code's panel merges each event's into those it
- * holds: a window the event says is gone leaves, one it leaves out stays, and one it gives without a reset time does
- * not replace one that has one. The event's warning share replaces the `meter` they have, as the panel's Account and
- * usage dialog grades the windows it holds by it. The same object when nothing changes.
+ * Merges `windows` (from windowsOf()) into get_usage's `rate_limits` ({ five_hour: { utilization, resets_at }, ... },
+ * with utilization in percent and resets_at an ISO time). Claude Code's panel merges each event into the windows it
+ * holds by the same rules. A window the event reports as gone is removed, and a window the event omits is kept. A
+ * window without a reset time does not replace one that has a reset time. The event's warning percentage replaces
+ * `meter`, because the panel's Account and usage dialog grades the windows by it. Returns the same object when
+ * nothing changes.
  */
 function withWindows(limits, windows) {
   if (!obj(windows)) return limits;
@@ -213,10 +218,10 @@ function withWindows(limits, windows) {
 }
 
 /*
- * The usage windows held for the whole editor, as Claude Code's extension holds them for its session list's usage
- * meter: `held` (null for none) with the windows `windows` (windowsOf() or windowsOfUsage()) put in. A window they say
- * is gone leaves, one they leave out stays, and one given without a reset time does not replace one that has one; their
- * `meter` replaces the one held. null once no window is left; the same object when nothing changes.
+ * The usage windows kept for the whole editor. Claude Code's extension keeps the same windows for the usage meter in
+ * its session list. Merges `windows` (from windowsOf() or windowsOfUsage()) into `held` (null when nothing is kept
+ * yet) by the same window rules as withWindows(), and the `meter` in `windows` replaces the stored meter. Returns null
+ * once no window is left, and the same object when nothing changes.
  */
 function heldWindows(held, windows) {
   if (!obj(windows)) return held;
@@ -238,8 +243,9 @@ function heldWindows(held, windows) {
   return Object.keys(out).some((k) => k !== 'meter') ? out : null;
 }
 
-/* One window of get_usage's `rate_limits` ({ utilization, resets_at }, utilization in percent, resets_at an ISO time or
-   null) as a rate_limit_event gives it ({ utilization, resetsAt? }); undefined for none, or for one already reset. */
+/* Converts one window of get_usage's `rate_limits` ({ utilization, resets_at }, utilization in percent, resets_at an
+   ISO time or null) to the form a rate_limit_event uses ({ utilization, resetsAt? }). Returns undefined when there is
+   no window or it has already reset. */
 function usageWindowOf(w, now) {
   if (!obj(w) || !finite(w.utilization)) return undefined;
   if (w.resets_at === null) return { utilization: w.utilization / 100 };
@@ -248,9 +254,9 @@ function usageWindowOf(w, now) {
   return { utilization: w.utilization / 100, resetsAt: Math.round(at / 1000) };
 }
 
-/* The usage windows of get_usage's `rate_limits` in the shape of windowsOf(), as Claude Code's extension passes each
-   get_usage answer's on to its usage meter: the 5-hour and weekly windows, and a model's own window (the Fable limit)
-   when the plan has exactly one; null when it gives none. */
+/* Converts get_usage's `rate_limits` to the shape windowsOf() returns, as Claude Code's extension does before passing
+   each get_usage answer to its usage meter. The result has the 5-hour and weekly windows, plus the model's own window
+   (the Fable limit) when the plan has exactly one. Returns null when there are no windows. */
 function windowsOfUsage(limits, now = Date.now()) {
   if (!obj(limits)) return null;
   const week = usageWindowOf(limits.seven_day, now);
@@ -265,33 +271,34 @@ function windowsOfUsage(limits, now = Date.now()) {
     ...(obj(limits.meter) && finite(limits.meter.warning) ? { meter: { warning: limits.meter.warning } } : {}) };
 }
 
-/* The keys of the program's notifications that Claude Code's panel acts on. */
+/* The notification keys that Claude Code's panel acts on. */
 const NOTICE_KEYS = Object.freeze({ pickUndone: 'model-pick-undone', fastOff: 'fast-mode-overage-rejected', hybrid: 'hybrid-connection-changed' });
 const KEYS = new Set(Object.values(NOTICE_KEYS));
 
-/* A system notification of one of NOTICE_KEYS: { key, text, id }; null for any other message, and for a key the panel
-   leaves alone. */
+/* Reads a system notification with one of NOTICE_KEYS as { key, text, id }. Returns null for any other message. */
 function noticeOf(msg) {
   if (!msg || msg.type !== 'system' || msg.subtype !== 'notification' || !KEYS.has(msg.key)) return null;
   return { key: msg.key, text: str(msg.text, 2000).trim(), id: str(msg.uuid, 200) };
 }
 
-/* What Claude Code's panel says when the program refused fast mode for want of usage credits: once fast mode is off,
-   the program's words then FAST_OFF_AFTER (FAST_OFF without words); when it could not be turned off, FAST_STILL_ON. */
+/* What Claude Code's panel says when the program refused fast mode because no usage credits are available. If fast
+   mode was turned off, it shows the program's text followed by FAST_OFF_AFTER, or FAST_OFF when there is no text. If
+   fast mode could not be turned off, it shows FAST_STILL_ON. */
 const FAST_OFF_AFTER = 'Type /fast on in the message box to turn it back on once usage credits are available again.';
 const FAST_OFF = 'Fast mode was turned off because usage credits are unavailable. Type /fast on in the message box to turn it back on once they are available again.';
 const FAST_STILL_ON = 'Usage credits are unavailable, and fast mode may still be on. Type /fast off in the message box to turn it off.';
-/* The words of a fast mode turned off for want of credits, from the program's `text`. */
+/* Builds the fast-mode-off message from the program's `text`. */
 function fastOffWords(text) {
   const t = String(text || '').trim().replace(/\.$/, '');
   return t ? `${t}. ${FAST_OFF_AFTER}` : FAST_OFF;
 }
-/* The words of a hybrid connection's change, a Markdown link's "](" spaced so that the notification reads its address
-   as plain words, as the panel shows them. */
+/* The text of a hybrid connection change as the panel shows it. A space goes inside each Markdown link's "](" so that
+   the notification shows the address as plain text. */
 const hybridWords = (text) => String(text || '').replace(/\]\(/g, '] (');
 
-/* Writes `fastMode: false` into the user settings of the Claude Code folder `config`, as Claude Code's panel saves it
-   when the program refused fast mode for want of credits; false when the file is not one to write. */
+/* Writes `fastMode: false` into the user settings in the Claude Code folder `config`. Claude Code's panel saves the
+   same setting when the program refuses fast mode because credits are unavailable. Returns false when the settings
+   file cannot be read or does not hold a JSON object. */
 function writeFastModeOff(config) {
   const file = path.join(config, 'settings.json');
   let d = {};
@@ -304,10 +311,11 @@ function writeFastModeOff(config) {
 }
 
 /*
- * A model_refusal_fallback message, as Claude Code's panel takes one: { id, originalModel, fallbackModel, content,
- * category, explanation, servedNotice, retracted, scope }, `retracted` its retracted_message_uuids (the messages to take
- * off the page), `scope` 'local' when only a subagent's or a side question's answer came from the fallback model and
- * the session's model stays; null for any other message, or one without its two models and words.
+ * Reads a model_refusal_fallback message the way Claude Code's panel does, as { id, originalModel, fallbackModel,
+ * content, category, explanation, servedNotice, retracted, scope }. `retracted` comes from retracted_message_uuids
+ * and lists the messages to remove from the page. `scope` is 'local' when only the answer of a subagent or a side
+ * question came from the fallback model, so the session keeps its model. Returns null for any other message, and for
+ * one that lacks either model or its content.
  */
 function refusalOf(msg) {
   if (!msg || msg.type !== 'system' || msg.subtype !== 'model_refusal_fallback') return null;
@@ -326,13 +334,13 @@ function refusalOf(msg) {
   };
 }
 
-/* The model names the panel's band says "the model" by when it knows no other. */
+/* What the panel's band calls a model whose name it does not know. */
 const PREVIOUS = 'The previous model';
 const bareId = (id) => String(id || '').toLowerCase().replace(/\[1m\]$/, '');
 const familyOf = (id) => { const m = /(?:^|[^a-z])claude-([a-z]+)-\d/.exec(bareId(id)); return m ? m[1] : /^(opus|sonnet|haiku|fable)$/.exec(bareId(id)) ? bareId(id) : ''; };
 const isFable = (id) => { const t = bareId(id); return t === 'fable' || t.includes('claude-fable-') || t.includes('fable-v'); };
 const isOpus55 = (id) => /(?:^|[^a-z])claude-opus-5[-.]5(?![\d])/.test(bareId(id));
-/* What the panel says of a model family's safeguards the first time they flag a session there. */
+/* The message the panel shows the first time a model family's safeguards flag a session. */
 const FIRST_TIME = Object.freeze({
   cyber: (m, on) => `You may be seeing this for the first time${on}: ${m} is more capable and has stronger safeguards as a result, which can sometimes flag non-cybersecurity work. We're improving these safeguards to reduce the amount of incorrectly flagged messages.`,
   bio: (m, on) => `You may be seeing this for the first time${on}: ${m} is more capable and has stronger safeguards as a result, which can sometimes flag biology-research-adjacent work. We're improving these safeguards to reduce the amount of incorrectly flagged messages.`,
@@ -340,7 +348,7 @@ const FIRST_TIME = Object.freeze({
 });
 const SONNET = Object.freeze({ categories: ['cyber'], recovery: ['frontier_llm'], on: ' on a Sonnet model' });
 const familyRule = (id) => (familyOf(id) === 'sonnet' ? SONNET : null);
-/* The first-time words for model `name` (`id`) in `category`, or null. */
+/* The first-time message for model `name` (`id`) and refusal `category`, or null. */
 function firstTime(name, id, category) {
   const rule = familyRule(id);
   if (name === PREVIOUS || !category || isFable(id) || !(isOpus55(id) || rule) || (rule && !rule.categories.includes(category)) || !FIRST_TIME[category]) return null;
@@ -348,9 +356,9 @@ function firstTime(name, id, category) {
 }
 
 /*
- * The words of the band over the message box for refusal `r` (refusalOf()), the models named by `models` (the
- * program's answer to initialize): { headline, why }, `headline` "Switched to <fallback>" and `why` what its Why? opens
- * to, as Claude Code's panel words them.
+ * Builds the text of the band over the message box for refusal `r` (from refusalOf()), worded as in Claude Code's
+ * panel. Model names come from `models`, the model list in the program's initialize response. Returns
+ * { headline, why }: `headline` is "Switched to <fallback>", and `why` is the text the band's Why? opens.
  */
 function refusalWords(r, models = []) {
   const name = modelWords(r.originalModel, models) || PREVIOUS;

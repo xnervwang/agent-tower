@@ -4,27 +4,29 @@
 
 'use strict';
 /*
- * What Claude Code's stream-json protocol has that the Claude engine has to know about, in lists that each new release
- * of Claude Code is checked against (test/claude-against-latest.js): the types of the messages the program writes to
- * its output, the subtypes of its `system` messages, and the subtypes of the control requests either side sends. The
- * names are read from the sdk.d.ts of Anthropic's Agent SDK (@anthropic-ai/claude-agent-sdk), whose claudeCodeVersion
- * names the Claude Code release it describes: StdoutMessage is everything the program writes, and
- * SDKControlRequestInner every request of the control protocol. Every entry is one of
+ * Lists of the parts of Claude Code's stream-json protocol that the Claude engine needs to know about. Each new
+ * release of Claude Code is checked against them (test/claude-against-latest.js). There are three lists: the types of
+ * the messages the program writes to its output, the subtypes of its `system` messages, and the subtypes of the
+ * control requests that either side sends. The names come from sdk.d.ts in Anthropic's Agent SDK
+ * (@anthropic-ai/claude-agent-sdk), whose claudeCodeVersion gives the Claude Code release it describes. In that file,
+ * StdoutMessage covers everything the program writes, and SDKControlRequestInner covers every request of the control
+ * protocol. Each entry has one of these forms:
  *   { in, handled }   the engine handles it, in src/engines/claude/<in>
  *   { ignored }       the engine leaves it alone, and why that is right
  *   { todo }          the engine should handle it and does not yet
  * An entry that is not handled may also name the file that quotes it for another reason. A control request also says
  * `from`: 'client' for one the engine (the program's client) sends, 'cli' for one the program sends the engine, 'both'
- * for one either side sends. Handling one from the client is sending it; handling one from the program is answering it.
+ * for one either side sends. The engine handles a request from the client by sending it, and a request from the
+ * program by answering it.
  * The lists were taken from the Agent SDK of Claude Code 2.1.353.
  *
- * Claude Code changes its protocol most weeks, and the engine does not see a change: a message of a new type is drawn
- * as nothing, a request under a new name is refused, a field the engine waits for is never read. So a name in no list
- * fails the check, and so does one the engine handles that a release no longer has. A name that is gone and was left
- * alone only prints a note.
+ * Claude Code changes its protocol most weeks, and nothing in the engine notices: a message of a new type is drawn as
+ * nothing, a request under a new name is refused, and a field the engine waits for never arrives. So the check fails
+ * for a name that is in no list, and for a handled name that a release no longer has. A name that is gone and was
+ * left alone only prints a note.
  *
- * NOT_IN_SDK names what the engine sends or reads that the Agent SDK does not declare: the messages and requests of
- * Claude Code's own VS Code panel that the program also answers. The check cannot see those change.
+ * NOT_IN_SDK lists the names the engine uses that the Agent SDK does not declare. The check cannot detect changes to
+ * those.
  */
 const fs = require('fs');
 
@@ -129,8 +131,9 @@ const CONTROL_REQUESTS = Object.freeze({
 });
 
 /*
- * What the engine sends or reads that the Agent SDK does not declare, by the file that does: messages and requests of
- * the Claude Code panel's, which the program answers too. Not checked against a release: its sdk.d.ts does not list them.
+ * Messages and requests that the engine sends or reads but the Agent SDK does not declare, each with the file that
+ * uses it. They come from the protocol of Claude Code's own panel, which the program also answers. A release's
+ * sdk.d.ts does not list them, so they are not checked against it.
  */
 const NOT_IN_SDK = Object.freeze({
   messages: Object.freeze({ command_lifecycle: 'conversation.js' }),
@@ -154,7 +157,7 @@ const SECTIONS = Object.freeze([
 /* The two types of sdk.d.ts the names are read from. */
 const ROOTS = Object.freeze({ messages: 'StdoutMessage', control: 'SDKControlRequestInner' });
 
-/* `src` with each comment turned into spaces, newlines kept, and string literals left as they are. */
+/* Returns `src` with every comment replaced by spaces, keeping newlines and leaving string literals unchanged. */
 function blankComments(src) {
   let out = '';
   for (let i = 0; i < src.length;) {
@@ -181,7 +184,8 @@ function stringEnd(text, i) {
 }
 
 const CLOSE = Object.freeze({ '{': '}', '(': ')', '[': ']', '<': '>' });
-/* The index of the first character from `i` on, outside brackets and strings, that `stop` takes; text.length if none. */
+/* Returns the index of the first character at or after `i`, outside brackets and strings, for which `stop` returns
+   true, or text.length if there is none. */
 function scan(text, i, stop) {
   const open = [];
   for (; i < text.length; i++) {
@@ -195,7 +199,7 @@ function scan(text, i, stop) {
   return text.length;
 }
 
-/* The parts of `text` between the `sep` characters outside brackets and strings, trimmed, empty ones left out. */
+/* Splits `text` at each `sep` that is outside brackets and strings, trims the parts and drops empty ones. */
 function splitTop(text, sep) {
   const parts = [];
   for (let from = 0; from <= text.length;) {
@@ -206,8 +210,9 @@ function splitTop(text, sep) {
   return parts.filter(Boolean);
 }
 
-/* Each type alias and interface of the declaration file `src`, by name: what is after its `=`, or for an interface
-   what it extends and its body joined with &. The first declaration of a name is kept. */
+/* Maps the name of each type alias and interface in the declaration file `src` to its definition. For an alias,
+   that is the text after `=`; for an interface, it is the types it extends and its body, joined with &. When a name is
+   declared more than once, the first declaration wins. */
 function declarations(src) {
   const text = blankComments(src);
   const decls = new Map();
@@ -236,7 +241,7 @@ function declarations(src) {
 /* The string literals of a union such as 'a' | "b", in order. */
 const literalsOf = (v) => splitTop(String(v), '|').map((p) => /^(['"])(.*)\1$/s.exec(p)).filter(Boolean).map((x) => x[2]);
 
-/* The members of the object type `obj` ({ … }) at its own level, by name, each with what is after its colon. */
+/* Maps the name of each top-level member of the object type `obj` ({ … }) to the text after its colon. */
 function membersOf(obj) {
   const out = {};
   for (const part of splitTop(obj.slice(1, -1), ';').flatMap((p) => splitTop(p, ','))) {
@@ -250,10 +255,11 @@ function membersOf(obj) {
 const KEEPS_FIRST = new Set(['Omit', 'Pick', 'Partial', 'Required', 'Readonly']);
 
 /*
- * The object types a type stands for, each as { name, type, subtype }: `name` the declaration it is written in, `type`
- * and `subtype` the string literals of those members ([] when it has none, or a type that is not literals; a member
- * may also name a declared union of literals). A union is each of its members, an intersection one object of all its
- * parts. `ctx.used` gets the name of each declaration read, and `ctx.unread` each reference that names none.
+ * Lists the object types a type is made of, each as { name, type, subtype }. `name` is the declaration the
+ * object is written in. `type` and `subtype` hold the string literals of those members, and are [] when the member is
+ * missing or its type is not made of literals. A member's type may also be the name of a declared union of literals.
+ * A union yields each of its members, and an intersection yields one object that combines its parts. `ctx.used`
+ * collects the name of every declaration read, and `ctx.unread` every reference that matches no declaration.
  */
 function objectsOf(decls, typeText, name, ctx, seen = new Set()) {
   const t = String(typeText).trim();
@@ -269,7 +275,8 @@ function objectsOf(decls, typeText, name, ctx, seen = new Set()) {
     }
     return acc;
   }
-  /* (A | B), a type in brackets of its own: the first ) outside strings and other brackets is the last character. */
+  /* A whole type wrapped in brackets, such as (A | B): the first ) outside strings and inner brackets is its last
+     character. */
   if (t.startsWith('(') && scan(t, 1, (c) => c === ')') === t.length - 1) return objectsOf(decls, t.slice(1, -1), name, ctx, seen);
   if (t.startsWith('{')) {
     const m = membersOf(t);
@@ -293,8 +300,8 @@ function objectsOf(decls, typeText, name, ctx, seen = new Set()) {
   return [];
 }
 
-/* The object types of the declarations ROOTS names, by ROOTS key ([] for one not declared), and the context of
-   objectsOf(). */
+/* Returns the object types of each declaration in ROOTS, keyed like ROOTS ([] when it is not declared), together with
+   the context objectsOf() filled in. */
 function rootsOf(decls) {
   const ctx = { used: new Set(), unread: [] };
   const objs = {};
@@ -308,8 +315,8 @@ function rootsOf(decls) {
 const once = (list) => [...new Set(list)];
 
 /*
- * What the declaration file `src` (an Agent SDK's sdk.d.ts) names, by SECTIONS key, and `problems`: what kept a list
- * from being read whole, each a sentence.
+ * Returns the names in the declaration file `src` (an Agent SDK's sdk.d.ts) for each list, keyed like SECTIONS. It
+ * also returns `problems`, one sentence for each thing that kept a list from being read in full.
  */
 function readSdk(src) {
   const decls = declarations(src);
@@ -335,9 +342,10 @@ function readSdk(src) {
 const readSdkFile = (file) => readSdk(fs.readFileSync(file, 'utf8'));
 
 /*
- * The sample of `src` the unit test reads: the declarations readSdk() reads, StdoutMessage, SDKControlRequestInner and
- * each one they reach through unions, intersections and literal members, in the order of the original, with each
- * object type cut down to its type and subtype. `title` is its first line, a comment.
+ * Builds the cut-down copy of `src` that the unit test reads. It keeps only the declarations readSdk() uses
+ * (StdoutMessage, SDKControlRequestInner, and every declaration they reach through unions, intersections and literal
+ * members) in their original order, and cuts each object type down to its type and subtype members. `title` becomes
+ * the first line, as a comment.
  */
 function sampleOf(src, title) {
   const decls = declarations(src);
