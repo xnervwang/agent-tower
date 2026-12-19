@@ -247,7 +247,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   }
   {
     const r = await planTurn('deny', { message: 'Read it back twice.' });
-    eq([r.sent, r.request.behavior, r.request.message, r.request.interrupt], [[], 'deny', `${C.DECLINED_BECAUSE}Read it back twice.`, false],
+    eq([r.sent, r.request.behavior, r.request.message, r.request.interrupt], [[], 'deny', `${C.DECLINED_BECAUSE} Read it back twice.`, false],
       'No, keep planning with words gives them to the model, which goes on planning');
   }
   {

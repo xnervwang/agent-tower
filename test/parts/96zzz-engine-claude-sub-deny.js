@@ -136,9 +136,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const CASES = [
     ['No', 'Bash', deny(), { behavior: 'deny', message: STOP, interrupt: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, ...R }, true],
     ['Esc', 'Bash', deny({ byEscape: true }), { behavior: 'deny', message: STOP, interrupt: true, byEscape: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, byEscape: true, ...R }, true],
-    ['No with words', 'Bash', deny({ message: 'not now' }), { behavior: 'deny', message: `${BECAUSE}not now`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE}not now`, interrupt: false, ...R }, false],
+    ['No with words', 'Bash', deny({ message: 'not now' }), { behavior: 'deny', message: `${BECAUSE} not now`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE} not now`, interrupt: false, ...R }, false],
     ['a plan kept', 'ExitPlanMode', deny(), { behavior: 'deny', message: KEEP, interrupt: true, ...R }, { behavior: 'deny', message: KEEP, interrupt: false, ...R }, true],
-    ['a plan kept with words', 'ExitPlanMode', deny({ message: 'shorter' }), { behavior: 'deny', message: `${BECAUSE}shorter`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE}shorter`, interrupt: false, ...R }, false],
+    ['a plan kept with words', 'ExitPlanMode', deny({ message: 'shorter' }), { behavior: 'deny', message: `${BECAUSE} shorter`, interrupt: false, ...R }, { behavior: 'deny', message: `${BECAUSE} shorter`, interrupt: false, ...R }, false],
     ['a plan kept with comments', 'ExitPlanMode', deny({ message: COMMENTS }), { behavior: 'deny', message: `${KEEP}\n\n${COMMENTS}`, interrupt: false, ...R }, { behavior: 'deny', message: `${KEEP}\n\n${COMMENTS}`, interrupt: false, ...R }, false],
     ['a question closed', 'AskUserQuestion', close('cancel'), { behavior: 'deny', message: STOP, interrupt: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, ...R }, true],
     ['a question declined', 'AskUserQuestion', close('decline'), { behavior: 'deny', message: STOP, interrupt: true, ...R }, { behavior: 'deny', message: REFUSED, interrupt: false, ...R }, true],

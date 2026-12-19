@@ -258,7 +258,7 @@ const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
 const { SUBAGENT_REFUSED } = require('./call-end');
-const { questionForm, NOT_ANSWERED } = require('./question-answer');
+const { questionForm } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
 const { programLayers, lookup, methodOfAccount } = require('./account');
@@ -324,7 +324,7 @@ const DENIED = 'The user doesn\'t want to proceed with this tool use. The tool u
 const USER_REJECT = Object.freeze({ decisionClassification: 'user_reject' });
 const BY_ESCAPE = Object.freeze({ byEscape: true });
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
-   words follow it. */
+   words follow it after a space of their own, as the panel joins them, so that two spaces stand after its colon. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
 /* What Claude Code's own plan card tells the model when the user keeps it planning without saying why. */
 const PLAN_KEEP = 'User chose to stay in plan mode and continue planning';
@@ -2115,11 +2115,9 @@ function createConversation(opts) {
     if (current.announce) current.announce();
     current.aborting = true;
     mapper.interrupted();
-    for (const [rid, ask] of [...pendingAsks]) {
-      pendingAsks.delete(rid);
-      ask.resolve(ask.isQuestion ? { behavior: 'deny', message: NOT_ANSWERED } : { behavior: 'deny', message: DENIED, interrupt: true });
-      emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny'));
-    }
+    /* A request still waiting is left to the program, as Claude Code's panel leaves it: the program withdraws the
+       requests the interrupt makes needless (control_cancel_request), and each withdrawn one settles as it is withdrawn
+       (askPermission); one it still wants, such as a background subagent's, keeps waiting for the user. */
     const c = current;
     if (proto) proto.request('interrupt', {}, { timeout: STOP_WAIT_MS }).catch(() => {});
     /* The program may end the turn before the request returns. */
@@ -2453,7 +2451,7 @@ function createConversation(opts) {
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
-    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false, ...USER_REJECT });
+    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE} ${instead}`, interrupt: false, ...USER_REJECT });
     declinedHere(ask);
     return settle(requestId, 'deny', { ...wordless(ask, DENIED), ...escaped(opts), ...USER_REJECT });
   };
@@ -2490,7 +2488,7 @@ function createConversation(opts) {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
       const denial = { ...(PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
-        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : wordless(ask, PLAN_KEEP)), ...escaped(opts), ...USER_REJECT };
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE} ${instead}`, interrupt: false } : wordless(ask, PLAN_KEEP)), ...escaped(opts), ...USER_REJECT };
       const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
       if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
       if (!instead) declinedHere(ask);
