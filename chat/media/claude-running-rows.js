@@ -19,9 +19,9 @@
  *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
  *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
  *                         Interrupted or Stopped), then the icon that opens its details on the agent map when the map
- *                         lists it, and a ring for its dot while it works. A subagent in the foreground has none of
- *                         them, running or ended, and the dot of a call: the Claude Code panel says what a subagent
- *                         does, and links its transcript, only for one in the background. Its start and end times are
+ *                         lists it, and a ring for its dot while it works. A subagent in the foreground whose call
+ *                         did not fail has none of them, running or ended, and the dot of a call: the Claude Code
+ *                         panel says what a subagent does, and links its transcript, only for one in the background. Its start and end times are
  *                         kept in a box under the line, a box the page does not draw (claude-running-rows.css), as the
  *                         panel's new look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and

@@ -139,7 +139,7 @@ test('the page wires the progress\'s words into the list row, the call\'s row an
   assert.match(PAGE, /function subStep\(e\) \{\n\s*if \(SPROG\) \{ const s = listedStep\(e\); return s \? s\.text : ''; \}/, 'the list row\'s step from the progress');
   assert.match(PAGE, /const node = SPROG && !subWaiting\(e\) \? subStepNode\(e\) : null;\n\s*if \(node\) parts\[0\] = node;/, 'drawn with its path apart');
   assert.match(PAGE, /node\.append\(el\('span', 'map-step-verb', s\.verb\)\);[\s\S]{0,120}where\.append\(el\('bdi', '', s\.path\)\);/, 'the path in a bdi');
-  assert.match(PAGE, /step: SPROG \? SPROG\.rowEnd\(sub \? sub\.progress : null, String\(\(sub && sub\.title\) \|\| \(child && child\.title\) \|\| ''\), TN\) : null,\n\s*fore: !!SPROG && !away,/,
+  assert.match(PAGE, /step: SPROG \? SPROG\.rowEnd\(sub \? sub\.progress : null, String\(\(sub && sub\.title\) \|\| \(child && child\.title\) \|\| ''\), TN\) : null,\n\s*fore: !!SPROG && !away && !!item && item\.state !== 'error',/,
     'the call\'s row, which says nothing for a subagent in the foreground');
   assert.match(PAGE, /li\.append\(el\('span', 'map-tool-dot'\), callHeadInto\(words, h, false\)\);/, 'the list of calls heads each without its folder, as the panel\'s header() does');
   assert.match(FILES, /\['media', 'claude-subagent-progress\.js'\],/, 'the page loads the module');

@@ -13016,11 +13016,12 @@
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
       /* What it is at while it works, from the program's progress as the agent map has it (SPROG.rowEnd), as the
-         panel's row says it: nothing before any came. A subagent in the foreground gets nothing at the row's right,
-         running or ended, and no icon, a ring for a dot only in the background: the panel says what a subagent does,
-         and opens its transcript, only on the line of one that runs in the background. */
+         panel's row says it: nothing before any came. A subagent in the foreground whose call has not failed gets
+         nothing at the row's right, running or ended, no icon and no ring for its dot: the panel says what a subagent
+         does, and opens its transcript, only on the line of one that runs in the background. A call that failed keeps
+         its words and its icon. */
       step: SPROG ? SPROG.rowEnd(sub ? sub.progress : null, String((sub && sub.title) || (child && child.title) || ''), TN) : null,
-      fore: !!SPROG && !away,
+      fore: !!SPROG && !away && !!item && item.state !== 'error',
     });
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
        of its calls headed as the panel heads that call's row (CALLHEAD.head) and drawn whole, with the fields of a tool
