@@ -15,11 +15,13 @@
  * neither `processes` nor `procs`, since the record names no Codex process. On Linux the stand-in takes no lock, so the
  * engine names no holder there, and the list knows the other window only from that window's own entry. Once the second
  * window closes its tab, the row is no longer marked, and where there is no /proc/locks the engine's row has no place.
- * The Codex channels setting goes back as it was.
+ * The Codex channels setting goes back as it was. The tab is the second window's, which closes at the end; this window is
+ * checked to keep no chat tab the step opened (lib/own-tabs.js).
  */
 const fs = require('fs');
 const path = require('path');
 const { CHAT } = require('./window');
+const { ownTabsClosed } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -100,4 +102,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run: ownTabsClosed(run) };

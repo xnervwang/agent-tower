@@ -41,6 +41,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { sideLeftAsFound } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -443,4 +444,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), readStart, readHome };
+/* Each tab it opens is checked closed however it ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readStart, readHome };

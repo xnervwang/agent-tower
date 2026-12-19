@@ -44,14 +44,15 @@ async function closeNew(call, had) {
 
 /*
  * Step `run` (t => ...), made to close the chat tabs it opens however it ends: done, returned from early after a check
- * failed, or thrown out of. `extra(call)` first closes what else the step opens beside them, such as a plan's tab. The
- * editor area is then one group again, and a check says that none of the tabs is left open.
+ * failed, or thrown out of; whatever else the step is called with beside `t` goes on to `run`. `extra(call)` first
+ * closes what else the step opens beside them, such as a plan's tab. The editor area is then one group again, and a
+ * check says that none of the tabs is left open.
  */
 function ownTabsClosed(run, extra) {
-  return async (t) => {
+  return async (t, ...rest) => {
     const had = await chatTabs(t.call);
     try {
-      return await run(t);
+      return await run(t, ...rest);
     } finally {
       if (extra) await extra(t.call).catch(() => {});
       const was = new Set(had);

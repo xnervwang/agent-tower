@@ -264,6 +264,12 @@ module.exports = async ({ eq, root }) => {
     eq([extra, w.tabs, checks.map((c) => c.cond)], [[true], [], [true]], 'ownTabsClosed: what else the step opens is closed first, by the function given for it');
   }
   {
+    const { w, t, checks, open } = tabWindow([]);
+    const got = await own.ownTabsClosed(async (x, part) => { open('with-part'); return part; })(t, 'cx-compare-work-items');
+    eq([got, w.tabs, checks.map((c) => c.cond)], ['cx-compare-work-items', [], [true]],
+      'ownTabsClosed: what else the step is called with beside t goes on to it, as cx-compare-work-items is told its part of the cases');
+  }
+  {
     const { w, t, open } = tabWindow(['left-before']);
     const had = await own.chatTabs(t.call);
     open('a');
@@ -284,19 +290,20 @@ module.exports = async ({ eq, root }) => {
   /* Where a file opens a Codex conversation in a tab: a new one, one opened again by its id, or a page through the
      helpers of lib/cx-timeline-rows.js and lib/cx-composer.js. */
   const OPENS_TAB = /agentTower\.chat\.newCodexConversation|agentTower\.chat\.openConversation|\bcodexPage\(t\b|\bopenCodex\(t\b/;
-  /* Whether the file gives function `fn` to run.js through ownTabsClosed, alone or inside another wrapper. */
+  /* Whether the file gives function `fn` to run.js through ownTabsClosed, alone or inside another wrapper. Its exports
+     are the last `module.exports = {` the file has: one before it may be the text of a module it writes for the
+     stand-in app-server (lib/cx-winsandbox.js). */
   const throughOwn = (text, fn) => {
-    const m = /\nmodule\.exports = \{([\s\S]*?)\};/.exec(text);
+    const m = [...text.matchAll(/\nmodule\.exports = \{([\s\S]*?)\};/g)].pop();
     return !!m && new RegExp(`(?:^|[\\s,{])${fn}: [^,]*\\bownTabsClosed\\(`).test(m[1]);
   };
   /* The files whose steps still close the tabs they open their own way, each in a finally of its own, after the last
      check only, or by their place among the tabs, rather than through ownTabsClosed. A file moved over to it leaves
      the list. */
-  const OWN_WAY = ['cx-apprmenu', 'cx-ask-live', 'cx-bgstop', 'cx-channel-options', 'cx-chrome', 'cx-compare', 'cx-composer', 'cx-composer-steady',
-    'cx-configopen', 'cx-cx101goal2', 'cx-cx101menu', 'cx-cx101misc', 'cx-cx101settings', 'cx-cx101shared', 'cx-cx101shared2', 'cx-cx101shared3',
-    'cx-cx101shared4', 'cx-cx101shared7', 'cx-cx101shared8', 'cx-cx101toolbar', 'cx-elsewhere-window', 'cx-firstsend', 'cx-goalpill', 'cx-hiddenmodel',
-    'cx-hookwait', 'cx-hostreopen', 'cx-judge', 'cx-jumps', 'cx-mapquiet', 'cx-messages', 'cx-modelstart', 'cx-planhover', 'cx-queue-reload-official',
-    'cx-railcard', 'cx-reopentime', 'cx-row-fold', 'cx-rowtime', 'cx-safety', 'cx-scope', 'cx-subrow', 'cx-trustask', 'cx-winsandbox-official', 'cx-winsandbox'];
+  const OWN_WAY = ['cx-apprmenu', 'cx-ask-live', 'cx-bgstop', 'cx-channel-options', 'cx-chrome', 'cx-configopen', 'cx-cx101menu', 'cx-cx101misc',
+    'cx-cx101settings', 'cx-cx101shared', 'cx-cx101shared2', 'cx-cx101shared3', 'cx-cx101shared4', 'cx-cx101shared7', 'cx-cx101shared8',
+    'cx-goalpill', 'cx-hiddenmodel', 'cx-judge', 'cx-jumps', 'cx-mapquiet', 'cx-queue-reload-official', 'cx-reopentime', 'cx-rowtime', 'cx-scope',
+    'cx-subrow', 'cx-winsandbox-official'];
   eq([cxSteps.length > 60, cxSteps.some((x) => x.step === 'cx-compare' && x.file === 'cx-compare')], [true, true],
     'the steps of run.js that run a Codex step file are read from it, those that call it by the name it is bound to as well');
   const cxFiles = fs.readdirSync(cxLib).filter((n) => /^cx-[\w-]+\.js$/.test(n)).map((n) => n.slice(0, -3));
