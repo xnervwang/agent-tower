@@ -424,7 +424,8 @@ async function run(t) {
     if (!letGo) {
       await offClose();
       const closedAt = Date.now();
-      letGo = await until(goneThere, 30000);
+      /* Off Linux Codex's app-server let go of it about 45 s after its window closed. */
+      letGo = await until(goneThere, LET_GO_MS);
       result.phases.officialLetGo.byWindow = !!letGo;
       result.phases.officialLetGo.afterWindow = letGo ? Math.round((Date.now() - closedAt) / 1000) : null;
     }
