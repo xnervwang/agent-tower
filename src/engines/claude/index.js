@@ -76,14 +76,17 @@
  * back, its files staying. A copy rewinds its own files, from its own checkpoints, which hold only what its messages
  * changed.
  *
- * A conversation with nothing chosen for it keeps the model and effort its program first says it applies
- * (choices.js keepShown). With setRemember({ model: false }) the model is not kept per conversation, as with
- * agentTower.chat.rememberModelPerConversation off: the one the program first applies is not kept, the one kept for the
- * conversation before is not passed when it starts again, so that it starts with Claude Code's own default, and a model
- * picked in a chat page is that default, written to the user's settings.json as Claude Code's panel writes it; with
- * { effort: false } the same for the effort, except that Max is not written, as Claude Code does not keep it. A
- * `/model` message the user sends is the conversation's model from then on, and the default of the conversations
- * started after it, as Claude Code's own /model makes it.
+ * A model picked in a chat page becomes Claude Code's own default, as a pick in the model menu of Claude Code's panel
+ * does: it is written to the user's settings.json in the Claude Code folder of the conversation's channel, as that panel
+ * writes it (setModel), so that the conversations started after it start with it; a supervisor's change is not. A
+ * conversation with nothing chosen for it keeps the model and effort its program first says it applies (choices.js
+ * keepShown). With setRemember({ model: false }) the model is not kept per conversation, as with
+ * agentTower.chat.rememberModelPerConversation off: the one the program first applies is not kept, and the one kept for
+ * the conversation before is not passed when it starts again, so that it starts with Claude Code's own default; with
+ * { effort: false } the effort is not kept either, and an effort picked in a chat page is that default, written to the
+ * user's settings.json, except Max, which Claude Code does not keep. A `/model` message the user sends is the
+ * conversation's model from then on, and the default of the conversations started after it, as Claude Code's own /model
+ * makes it.
  *
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
@@ -152,7 +155,7 @@ const { createTowerHost } = require('./tower-host');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
-const { createChoices, userSetting, plusFolderOf } = require('./choices');
+const { createChoices, userSetting, userSettingOf, plusFolderOf } = require('./choices');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { mergeEntries } = require('./data-merge');
 const retention = require('./retention');
@@ -585,11 +588,16 @@ function createEngine(ctx = {}) {
     /* The information box says whether the engine was checked with the program's version (program.js). */
     c.info = async () => withVersion(await info(), typeof c.programInfo === 'function' ? c.programInfo() : null);
     c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
-    c.setModel = async (m) => {
-      await setModel(m);
+    /* A model picked in a chat page is saved as Claude Code's panel saves one picked in its model menu: in the user
+       settings (pickSaved()) before the program is asked to switch, and taken back from them when the switch fails, as
+       the panel takes back a pick its program refuses. With rememberModelPerConversation on it is kept for this
+       conversation too. `how.forNew` false, a supervisor's change, is for this conversation alone and leaves the
+       settings as they are: the panel has no such change. */
+    c.setModel = async (m, how) => {
+      const undo = modelName(m) && !(how && how.forNew === false) ? pickSaved(c, keptModel(m)) : null;
+      try { await setModel(m); } catch (e) { if (undo) undo(); throw e; }
       if (!modelName(m)) return;
       if (remember.model) choices.set(c.id, { model: keptModel(m) });
-      else userDefault('model', keptModel(m) || undefined);
     };
     c.setOption = async (id, value) => {
       /* A level CLAUDE_CODE_EFFORT_LEVEL fixes is the program's: a pick is neither passed nor kept. */
@@ -650,6 +658,24 @@ function createEngine(ctx = {}) {
     c.on((ev) => { if (ev && ev.type === 'background' && ev.kind === 'session' && typeof ev.id === 'string') launches.add(ev.id, c.id); });
   };
 
+  /*
+   * Saves `model` ('' for Default, which takes the key out) as the user settings' `model` in the Claude Code folder
+   * conversation `c`'s program reads them from, its channel's, as Claude Code's panel saves a model picked in its menu
+   * in its own folder; a settings file that is not a JSON object fails the pick, as it does there. Returns what takes
+   * the pick back: the value from before it, while the file still holds the pick.
+   */
+  const pickSaved = (c, model) => {
+    const dir = sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) });
+    const value = model || undefined;
+    const was = userSettingOf(dir, 'model');
+    if (!was) throw new Error(`The model was not saved: ${path.join(dir, 'settings.json')} is not a JSON object.`);
+    userSetting(dir, 'model', value);
+    return () => {
+      const now = userSettingOf(dir, 'model');
+      if (!now || now.value !== value || was.value === value) return;
+      try { userSetting(dir, 'model', was.value); } catch (e) { log(`the model picked could not be taken back from ${dir}: ${e.message}`); }
+    };
+  };
   /* Writes `key` of the user settings in every Claude Code folder the channels use. */
   const userDefault = (key, value) => {
     for (const h of homes()) { try { userSetting(h.dir, key, value); } catch (e) { log(`${key} could not be written to ${h.dir}: ${e.message}`); } }

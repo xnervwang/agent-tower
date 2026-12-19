@@ -613,6 +613,27 @@ async function main() {
     return { ...two, ext: ext2 };
   };
   const { setting, exec, viaUi } = helpers(call);
+  /* The `model` of Claude Code's user settings in the window's Claude Code folder as the run found it: undefined for
+     none, null when the file cannot be read as a JSON object. A model picked in a Claude Code page is saved there, as
+     Claude Code's panel saves it (src/engines/claude/index.js setModel), and the next new conversation starts with it,
+     so each step starts with the model the run found: one step's pick is not the model the next step's conversations
+     start on. The file is written as the engine writes it (choices.js userSetting), a link staying a link. */
+  const claudeSettingsDir = await call('const path = require("path"), os = require("os"); return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");');
+  const claudeModelNow = () => {
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(claudeSettingsDir, 'settings.json'), 'utf8'));
+      return d && typeof d === 'object' && !Array.isArray(d) ? (typeof d.model === 'string' ? d.model : undefined) : null;
+    } catch (e) { return e && e.code === 'ENOENT' ? undefined : null; }
+  };
+  const claudeModelFound = claudeModelNow();
+  const claudeModelBack = () => {
+    const now = claudeModelFound === null ? null : claudeModelNow();
+    if (now === null || now === claudeModelFound) return;
+    try {
+      require(path.join(__dirname, '..', '..', '..', 'src', 'engines', 'claude', 'choices.js')).userSetting(claudeSettingsDir, 'model', claudeModelFound);
+      console.log(`  note  Claude Code's user settings named the model ${now || 'none'}; it is put back to ${claudeModelFound || 'none'} for this step`);
+    } catch (e) { console.log(`  note  Claude Code's user settings' model could not be put back: ${e.message}`); }
+  };
   /* A macOS runner gives VS Code a smaller window than the 1440 by 900 the steps are written for, 1024 by 677, where the
      chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
      to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
@@ -651,6 +672,7 @@ async function main() {
   let stepsStarted = 0;
   const step = (name) => {
     if (picked && !picked.has(name)) return false;
+    claudeModelBack();
     stepNow = name;
     stepsStarted += 1;
     console.log(`  step  ${name}`);

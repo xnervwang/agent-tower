@@ -5,14 +5,18 @@
 'use strict';
 /*
  * Where a model picked in a Claude Code conversation goes (src/engines/claude/index.js setModel, choices.js
- * userSetting): kept for the conversation by default, in the engine's folder for the machine (ctx.dataDir) and not the
- * window's storage folder, its settings left as they are; with picks not kept per conversation, saved as Claude Code's
- * own panel saves one, in the user settings' `model`, Default taking the key out and a pick the program refuses saving
- * nothing. The settings file is saved the way that panel saves it: a symlink stays a symlink and
- * its target is written, the file keeps its permission bits, a byte order mark is read past, and a file that is not a
- * JSON object is left alone. And the model the conversation's list checks (modelSelection): the one picked, else the one
- * the settings name, else Default: with neither, the list checks Default while the program picks the model it runs.
- * Against the stand-in program of 96b-engine-claude.js, in folders of the check's own.
+ * userSetting): saved as Claude Code's own panel saves one picked in its model menu, in the user settings' `model` of
+ * the Claude Code folder of the conversation's channel and of no other, Default taking the key out, so that a
+ * conversation started after it, whose program gets no --model, runs on it; a pick the program refuses is taken back
+ * from them, and with a settings file that is not a JSON object the pick fails before the program is asked. By default
+ * it is kept for the conversation too, in the engine's folder for the machine (ctx.dataDir) and not the window's
+ * storage folder. A change for the conversation alone (`forNew` false, a supervisor's) leaves the settings as they are.
+ * The settings file is saved the way that panel saves it: a symlink stays a symlink and its target is written, the file
+ * keeps its permission bits, a byte order mark is read past, and a file that is not a JSON object is left alone. And the
+ * model the conversation's list checks (modelSelection): the one picked, else the one the settings name, else Default:
+ * with neither, the list checks Default while the program picks the model it runs. Against the stand-in program of
+ * 96b-engine-claude.js, which here runs on the model of the user settings as Claude Code does, in folders of the
+ * check's own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -94,9 +98,12 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   const fake = path.join(fakeDir, 'fake-claude.js');
   /* The stand-in's get_settings names the model of the user settings as the program's `effective` does. */
   const SAID = 'ok({ effective: {}, sources: [], applied:';
+  /* It starts on the settings' model where no --model names one. */
+  const STARTS = 'process.env.FAKE_SETTINGS_MODEL ||';
   const source = fakeProgram.toString();
-  eq(source.includes(SAID), true, 'the stand-in answers get_settings where the check gives it the settings\' model');
-  fs.writeFileSync(fake, `'use strict';\n(${source.replace(SAID, 'ok({ effective: (() => { try { const d = JSON.parse(fs.readFileSync(require(\'path\').join(process.env.CLAUDE_CONFIG_DIR, \'settings.json\'), \'utf8\')); return typeof d.model === \'string\' ? { model: d.model } : {}; } catch (_) { return {}; } })(), sources: [], applied:')})();\n`);
+  eq([source.includes(SAID), source.includes(STARTS)], [true, true], 'the stand-in answers get_settings and picks the model it starts on where the check gives it the settings\' model');
+  const settingsModelOf = '(() => { try { const d = JSON.parse(fs.readFileSync(require(\'path\').join(process.env.CLAUDE_CONFIG_DIR, \'settings.json\'), \'utf8\')); return typeof d.model === \'string\' ? d.model : \'\'; } catch (_) { return \'\'; } })()';
+  fs.writeFileSync(fake, `'use strict';\n(${source.replace(SAID, `ok({ effective: ((m) => (m ? { model: m } : {}))(${settingsModelOf}), sources: [], applied:`).replace(STARTS, `${STARTS} ${settingsModelOf} ||`)})();\n`);
   const config = tmp('saved-config');
   fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
   const target = links ? path.join(tmp('saved-config-dotfiles'), 'claude-settings.json') : path.join(config, 'settings.json');
@@ -108,7 +115,9 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
      (chat/index.js). */
   const storageDir = tmp('saved-storage');
   const dataDir = path.join(tmp('saved-data'), 'engines', 'claude');
-  const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Fake' } };
+  const runs = path.join(tmp('saved-runs'), 'starts.jsonl');
+  const starts = () => (fs.existsSync(runs) ? fs.readFileSync(runs, 'utf8').trim().split('\n').map((x) => JSON.parse(x)).filter((r) => r.args) : []);
+  const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Fake', FAKE_CLAUDE_LOG: runs } };
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
   const engine = createEngine({ env, storageDir, dataDir, channels: () => [chan], log: () => {} });
@@ -122,17 +131,34 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
       'before its program starts, the model a conversation\'s list checks is the one the user settings name, a field the conversation host passes on');
     await withTimeout(c.send('hi'), 20000, 'the first message');
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the pick');
-    eq([c.getModel(), c.modelSelection(), kept(c.id), keptIn(storageDir, c.id), saved()], ['claude/claude-fake-2', 'claude/claude-fake-2', 'claude-fake-2', undefined, 'claude-fake-1'],
-      'by default a pick is kept for its conversation and its list then checks it; it is kept in the engine\'s folder for the machine, not the window\'s storage folder, and the user settings keep the model they name');
-    await engine.setRemember({ model: false });
-    await withTimeout(c.setModel('claude/default'), 20000, 'Default');
-    eq([saved(), linkKept()], ['(none)', true], 'with picks not kept per conversation, Default takes `model` out of the user settings, the link and its bits kept');
-    await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'another pick');
-    eq([c.getModel(), saved(), read(settingsFile).theme, linkKept()], ['claude/claude-fake-2', 'claude-fake-2', 'dark', true],
-      'a model picked is saved as the user settings\' `model`, by the value the program lists it with, the other keys kept');
+    eq([c.getModel(), c.modelSelection(), kept(c.id), keptIn(storageDir, c.id), saved(), read(settingsFile).theme, linkKept()],
+      ['claude/claude-fake-2', 'claude/claude-fake-2', 'claude-fake-2', undefined, 'claude-fake-2', 'dark', true],
+      'a pick is saved as the user settings\' `model`, by the value the program lists it with, as Claude Code\'s panel saves one picked in its model menu, the other keys, the link and its bits kept; by default it is kept for its conversation too, in the engine\'s folder for the machine and not the window\'s storage folder, and its list then checks it');
+    const n = starts().length;
+    const after = await engine.createSession(cwd, {});
+    eq(after.modelSelection(), 'claude/claude-fake-2', 'the list of a conversation started after the pick checks it before its program starts');
+    await withTimeout(after.send('hi'), 20000, 'the first message after the pick');
+    const started = (starts()[n] || { args: [] }).args;
+    eq([started.includes('--session-id'), started.includes('--model'), after.getModel(), after.modelSelection()], [true, false, 'claude/claude-fake-2', 'claude/claude-fake-2'],
+      'and its program, started with no --model, runs on it from the user settings, as a session Claude Code\'s panel starts after a pick does');
+    after.dispose();
+    await withTimeout(c.setModel('claude/default', { forNew: false }), 20000, 'a change for the conversation alone');
+    eq([c.getModel(), kept(c.id), saved()], ['claude/default', '', 'claude-fake-2'], 'a change for the conversation alone, as a supervisor\'s is, is kept for it and leaves the user settings as they are');
+    const words = fs.readFileSync(target, 'utf8');
+    fs.writeFileSync(target, '{ "theme": "dark", ');
+    const unread = await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'a pick with settings that are not JSON').then(() => '', (e) => e.message);
+    eq([unread.includes(`${settingsFile} is not a JSON object`), c.getModel(), fs.readFileSync(target, 'utf8')], [true, 'claude/default', '{ "theme": "dark", '],
+      'with a settings file that is not a JSON object, a pick fails before the program is asked, as in Claude Code\'s panel, and the file is left as it is');
+    fs.writeFileSync(target, words);
     let refused = '';
     try { await withTimeout(c.setModel('claude/restricted'), 20000, 'a refused pick'); } catch (e) { refused = e.message; }
-    eq([/restricted/.test(refused), saved()], [true, 'claude-fake-2'], 'a model the program refuses is not saved');
+    eq([/restricted/.test(refused), saved(), c.getModel()], [true, 'claude-fake-2', 'claude/default'], 'a model the program refuses is taken back from the user settings, as Claude Code\'s panel takes back a pick its program refuses');
+    await engine.setRemember({ model: false });
+    await withTimeout(c.setModel('claude/default'), 20000, 'Default');
+    eq([saved(), linkKept(), kept(c.id)], ['(none)', true, ''], 'with picks not kept per conversation, Default takes `model` out of the user settings, the link and its bits kept');
+    await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'another pick');
+    eq([c.getModel(), saved(), read(settingsFile).theme, linkKept(), kept(c.id)], ['claude/claude-fake-2', 'claude-fake-2', 'dark', true, ''],
+      'and a model picked is saved as the user settings\' `model` while nothing is kept for the conversation');
     await withTimeout(c.setModel('claude/default'), 20000, 'Default again');
     const next = await engine.createSession(cwd, {});
     await withTimeout(next.send('hi'), 20000, 'the next conversation\'s first message');
@@ -144,5 +170,25 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     await wait(0);
   } finally {
     await engine.dispose();
+  }
+
+  /* ---------- the Claude Code folder written: the one of the conversation's channel ---------- */
+  {
+    const other = tmp('saved-other-config');
+    fs.mkdirSync(path.join(other, 'sessions'), { recursive: true });
+    const base = tmp('saved-base-config');
+    fs.mkdirSync(path.join(base, 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(base, 'settings.json'), JSON.stringify({ model: 'claude-fake-1' }) + '\n');
+    const two = [{ name: 'Base', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Base' } },
+      { name: 'Other', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Other', CLAUDE_CONFIG_DIR: other } }];
+    const e2 = createEngine({ env: { ...env, CLAUDE_CONFIG_DIR: base }, storageDir: tmp('saved-two-storage'), dataDir: tmp('saved-two-data'), channels: () => two, log: () => {} });
+    try {
+      const c = await e2.createSession(cwd, { channel: 'Other' });
+      await withTimeout(c.send('hi'), 20000, 'the first message on the other channel');
+      await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'a pick on the other channel');
+      eq([c.channel(), read(path.join(other, 'settings.json')).model, read(path.join(base, 'settings.json')).model], ['Other', 'claude-fake-2', 'claude-fake-1'],
+        'a pick is saved in the Claude Code folder of the conversation\'s channel, which its program reads, and not in the other channels\' folders');
+      c.dispose();
+    } finally { await e2.dispose(); }
   }
 };

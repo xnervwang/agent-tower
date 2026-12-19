@@ -47,7 +47,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const s = createSetModel({ manager: { get: () => entry }, models: async () => [OPUS, SONNET], engineOf: () => 'claude', files, keep: async (id, c) => { kept.push(c); return true; },
     title: () => 'Budget', notify: () => {}, language: () => 'en', log: () => {}, changed: (id, m) => changed.push([id, m ? m.id : null]), remember: () => remember, section: 'agentTower.chat' });
   const r1 = await s.setModel(CL, { model: 'claude/sonnet-x', by: { key: LEAD.sessionId, title: 'Lead' } });
-  eq([r1.outcome, r1.reason, conv.set, written, changed], ['refused', 'agentTower.chat.rememberModelPerConversation is off in this window, so a model picked for one conversation would become the model of every conversation', [], [], []],
+  eq([r1.outcome, r1.reason, conv.set, written, changed], ['refused', 'agentTower.chat.rememberModelPerConversation is off in this window, so a model chosen for one conversation would not be kept for it', [], [], []],
     'with rememberModelPerConversation off, a supervisor does not change a Claude Code conversation\'s model, saying why');
   remember = { model: true, effort: false };
   const r2 = await s.setModel(CL, { effort: 'low', by: { key: LEAD.sessionId, title: 'Lead' } });
@@ -72,6 +72,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   hostRemember = { model: true, effort: true };
   const h2 = await api.setModel(`claude:${CL}`, { model: 'sonnet-x', effort: '', by: { key: LEAD.sessionId, title: 'Lead' } });
   eq([h2.outcome, choices.length], ['set', 1], 'and keeps the choice once the setting is on');
+  {
+    /* A conversation the host runs: the change is for it alone, which the Claude Code engine takes as a change that
+       leaves the user settings as they are (src/engines/claude/index.js setModel). */
+    const ID2 = '6b000000-0000-4000-8000-0000000000a3';
+    const calls = [];
+    const running = { modelName: OPUS.id, getModel() { return this.modelName; }, options: () => [], async setModel(m, how) { calls.push([m.id, how]); this.modelName = m.id; } };
+    const recs = new Map([[`claude:${ID2}`, { conv: running, engine: 'claude', id: ID2 }]]);
+    const { api: hostApi } = createModuleApi({ records: recs, backend: () => backend, stateOf: () => 'idle', log: () => {} });
+    const h3 = await hostApi.setModel(`claude:${ID2}`, { model: 'sonnet-x', effort: '', by: { key: LEAD.sessionId, title: 'Lead' } });
+    eq([h3.outcome, calls], ['set', [[SONNET.id, { forNew: false }]]], 'the host changes the model of a Claude Code conversation it runs for that conversation alone');
+  }
   {
     const { planOf } = require(path.join(root, 'src', 'agent-host', 'module-api.js'));
     const file = path.join(path.dirname(planOf('claude', CL)), `${CL}.model.json`);
