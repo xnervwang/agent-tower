@@ -126,6 +126,22 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The same prompt at the right end of a Codex page's Open new Codex session in Terminal, drawn in the muted ink of the
+   marks at the start of Codex's own rows (codex-chrome.css .cx-slash-mark), the row's own once it is lit. */
+body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel.active > .menu-prompt-icon {
+  stroke: currentColor;
+}
 /* The / and @ lists fade 16px at an end they can still scroll past, as the panel's menus fade (and as the model list
    does, claude-look.css): a layer of the list's own fill at either end, faded through a mask and shown by the list's
    scroll position; none in a high contrast theme, none while the list does not scroll. Under the / button's field

@@ -4187,6 +4187,10 @@ async function main() {
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Open in Terminal on an OpenCode and a Codex page: a new session of the program the settings name, in a terminal
+       (lib/agent-terminal-open.js). */
+    if (!real && step('opencode-terminal')) await require('./lib/agent-terminal-open').runOpenCode({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, out: OUT });
+    if (!real && step('cx-terminal')) await require('./lib/agent-terminal-open').runCodex({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, out: OUT });
     if (!real && step('t1-menu-mcp')) await require('./lib/t1-menu-mcp').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('cards-mode')) await require('./lib/t2-cards-mode').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('cards-file')) await require('./lib/t2-cards-file').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });

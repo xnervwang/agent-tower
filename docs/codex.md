@@ -587,6 +587,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 | **Codex Settings**, **Open Codex config.toml** | Open the Codex Settings tab, or Codex's `config.toml` in the editor: [Codex Settings](#codex-settings) |
 | **Cycle Codex Speed** | Switches Codex to its next speed, with a ChatGPT or Amazon Bedrock sign-in: [Speed](#speed) |
 | **Open Codex Command Menu** | Opens VS Code's **Show All Commands**, as Codex's command of that name does. Shown while a Codex program is found |
+| **Open a New Codex Session in Terminal** (also **Open new Codex session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `codex` session in a terminal named `Codex`. From a conversation it opens at the bottom of the window, in the conversation's folder and with its channel; from the Command Palette it opens beside the editor, with the channel you pick when there are several. It is a session of its own, not this conversation. A `codex` whose help lists `--no-daemon` gets it, so the session does not use or start Codex's shared background server. The terminal closes when `codex` exits with code 0 |
 | **Show MCP Servers** | When the chat tab in front is a Codex conversation, shows Codex's MCP servers and the state of each server. Lists servers from `config.toml` first, then servers from plugins. Both lists are sorted by name |
 
 ## Limits

@@ -204,6 +204,23 @@ The crossed circle that chat/media/claude-extras.css (--cl-sign-error) holds, th
 the box a server's error is said in, is the --sign-error drawing from webview/newLook.css in the Claude Code extension
 for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.
 
+OpenCode terminal icon
+
+chat/images/logos/opencode-button-dark.svg and chat/images/logos/opencode-button-light.svg are images/button-dark.svg
+and images/button-light.svg from OpenCode's extension for VS Code (sst-dev.opencode, version 1.0.1, built from
+sdks/vscode in OpenCode, https://github.com/anomalyco/opencode), copied unchanged. Agent Tower shows them on the tab of
+the terminal Open a New opencode Session in Terminal opens, the first in a light theme and the second in a dark one, as
+that extension shows them on the tab of the terminal it opens opencode in. They are licensed under the MIT license whose
+text is under OpenCode mark above.
+
+Codex logo
+
+chat/images/logos/codex.svg is resources/blossom-black.svg from OpenAI's Codex extension for Visual Studio Code
+(openai.chatgpt, version 26.1212.32238), and chat/images/logos/codex-white.svg is resources/blossom-white.svg from
+version 26.1215.41732 of it, both copied unchanged. Agent Tower shows the first beside Codex's conversations, and both
+on the tab of the terminal Open a New Codex Session in Terminal opens, in a light theme and in a dark one, as that
+extension draws them for its own commands. Copyright OpenAI.
+
 Claude logo
 
 chat/images/logos/claude.svg is resources/claude-logo.svg from the Claude Code extension for VS Code (anthropic.claude-code)

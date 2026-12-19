@@ -83,6 +83,8 @@ const { createPromptRecall } = require('./src/host/prompt-recall');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
+const { createOpenCodeTerminal, COMMAND: OPENCODE_TERMINAL } = require('./src/host/opencode-terminal');
+const { createCodexTerminal, COMMAND: CODEX_TERMINAL } = require('./src/host/codex-terminal');
 const { createModels, visibleModels, KEPT_KEY: OPENCODE_KEPT } = require('./src/host/models');
 const { START_KEY: TOKEN_MODE_START } = require('../src/token-choice');
 const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
@@ -191,6 +193,12 @@ const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* What an OpenCode or Codex page's Open in Terminal row says as the pointer rests on it: what it opens, and that it is
+   not this conversation. A Codex page calls its conversation a chat, as Codex's does. */
+const TERMINAL_HOVER = Object.freeze({
+  opencode: 'Start a new opencode session in a terminal. This conversation stays here',
+  codex: 'Start a new Codex session in a terminal. This chat stays here',
+});
 /* VS Code's commands that put the focus in the editor group of each column. */
 const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'].map((n) => `workbench.action.focus${n}EditorGroup`);
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -1280,6 +1288,9 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode' && !(ocStore && ocStore.runs('mcp'))) list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        /* A new session of the agent's own program in a terminal, not this conversation (terminalHere); a Claude Code
+           conversation's is its part's (src/host/claude-extras.js). Its description is the menu row's tooltip. */
+        if (engine === 'opencode' || codex) list.push({ name: 'terminal', description: TERMINAL_HOVER[engine], icon: 'terminal' });
         /* Claude Code's Clear session, in place of the program's /clear, which a chat page does not run. */
         /* /reset finds it too, as the program's /clear is also named. */
         if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: ['reset'] });
@@ -1324,6 +1335,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel, text);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
+        if (name === 'terminal' && (conv.engine || 'opencode') !== 'claude') return terminalHere(conv);
         /* Codex Settings, at the section the page names (a plugin a message names opens Plugins). */
         if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id, ...(text === 'plugins' ? { section: 'plugins' } : {}) });
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
@@ -2174,6 +2186,32 @@ function start(context, log, gate, channel, core) {
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
   const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null,
     extensionPath: context.extensionPath, log });
+  /* Open a New opencode Session in Terminal and Open a New Codex Session in Terminal: a new session of the agent's own
+     program in a terminal, the program and environment its conversations run with (src/host/opencode-terminal.js,
+     src/host/codex-terminal.js). */
+  const openCodeTerminal = createOpenCodeTerminal({ vscode, found: () => Promise.resolve().then(() => backend.detect()).catch(() => null),
+    env: () => settings.options().env, extensionPath: context.extensionPath, log });
+  const codexTerminal = createCodexTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'codex') || null,
+    extensionPath: context.extensionPath, log });
+  /* An OpenCode or Codex page's /terminal: its agent's program anew in a terminal, in the conversation's folder; for a
+     Codex one on the channel it is on now and in the panel, as Claude Code's /terminal opens claude. An OpenCode one
+     opens beside the editor, where OpenCode's extension opens opencode. */
+  const terminalHere = (conv) => {
+    const codex = conv.engine === 'codex';
+    let channel = '';
+    if (codex) {
+      try {
+        const o = (typeof conv.options === 'function' ? conv.options() || [] : []).find((x) => x && x.id === 'channel');
+        channel = o ? String(o.value || '') : '';
+      } catch (_) { channel = ''; }
+    }
+    return Promise.resolve(vscode.commands.executeCommand(codex ? CODEX_TERMINAL : OPENCODE_TERMINAL, { cwd: typeof conv.cwd === 'string' ? conv.cwd : '',
+      ...(channel ? { channel } : {}), ...(codex ? { location: 'bottom' } : {}) }))
+      .catch((e) => log(`opening ${codex ? 'Codex' : 'OpenCode'} in a terminal failed: ${(e && e.message) || e}`));
+  };
+  /* What a page or the Command Palette gives those commands: the folder, the channel and the place, when it names them. */
+  const terminalArg = (arg) => (arg && typeof arg === 'object' && !Array.isArray(arg)
+    ? { cwd: typeof arg.cwd === 'string' ? arg.cwd : '', channel: typeof arg.channel === 'string' ? arg.channel : '', location: arg.location === 'bottom' ? 'bottom' : '' } : {});
   /* The MCP servers dialog's Add server: `claude mcp add` (src/host/claude-mcp-add.js). */
   const claudeMcpAdd = require('./src/host/claude-mcp-add').createMcpAdd({ engines: () => backend.engines(), log });
 
@@ -3625,6 +3663,10 @@ function start(context, log, gate, channel, core) {
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
     vscode.commands.registerCommand(`${brand.prefix}.openClaudeInTerminal`, (arg) => claudeTerminal.open(arg && typeof arg === 'object' && !Array.isArray(arg)
       ? { cwd: typeof arg.cwd === 'string' ? arg.cwd : '', channel: typeof arg.channel === 'string' ? arg.channel : '', location: arg.location === 'bottom' ? 'bottom' : '' } : {})),
+    /* From the Command Palette with no argument; an OpenCode page's /terminal names its folder, a Codex page's its
+       folder, its channel and the panel. */
+    vscode.commands.registerCommand(OPENCODE_TERMINAL, (arg) => openCodeTerminal.open(terminalArg(arg))),
+    vscode.commands.registerCommand(CODEX_TERMINAL, (arg) => codexTerminal.open(terminalArg(arg))),
     /* Cmd+Esc from an editor (`from` 'editor') takes the lines selected there along as an @ reference, as Claude Code's
        panel does; from the welcome page, an empty editor group, a list, a text box or the terminal it only moves the
        focus (package.json keybindings), opening a conversation when no chat tab is open. */
