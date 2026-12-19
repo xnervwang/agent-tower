@@ -2343,6 +2343,8 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
+  /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
+  if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);
   if (attached.length) row.attachments = attached;
   const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);

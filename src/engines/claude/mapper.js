@@ -114,7 +114,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createWork, durableJobs } = require('./background');
+const { createWork, durableJobs, sessionJobsIn } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, addedFilesOf, pastesRestored } = require('./attachments');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -1956,13 +1956,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /* The program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
-     project's file, once. */
+     project's file, and those of its session it takes up again from the transcript (sessionJobsIn()), once. */
   const seed = (cwd, sessionId) => {
     if (seeded || !cwd || !sessionId || typeof durable !== 'function') return;
     seeded = true;
     let list = [];
     try { list = durable(cwd, sessionId) || []; work.scheduled(list); } catch (_) { /* none read */ }
-    for (const j of Array.isArray(list) ? list : []) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+    let resumed = [];
+    try { const file = String(transcript(sessionId) || ''); resumed = file ? sessionJobsIn(file) : []; work.resumed(resumed); } catch (_) { /* none read */ }
+    for (const j of [...(Array.isArray(list) ? list : []), ...resumed]) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
   };
 
   const onSystem = (msg, out, at) => {
@@ -2139,13 +2141,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* What stopping item `id` stops: background.js stoppable(), for stop.js. */
     stoppable: (id) => work.stoppable(id),
     /* The program of conversation `sessionId` in folder `cwd` has started and answered initialize. It took up the
-       durable prompts of the project's file then, and holds its scheduler lock, though it says so in its init message
+       durable prompts of the project's file then, and those of its session that the transcript has, and holds its
+       scheduler lock, though it says so in its init message
        only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()). */
     programStarted(sessionId, cwd) { seed(String(cwd || ''), String(sessionId || '')); },
-    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, unless
-       `keepSession` (a program stopped for another to take the conversation up at once, which takes them up again from
-       the transcript, background.js ended()). */
+    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, but for
+       its CronCreate ones with `keepSession` (a program stopped for another to take the conversation up at once, which
+       takes them up again from the transcript, background.js ended()). */
     processEnded({ keepSession = false } = {}) {
       const out = [];
       unhide(out);

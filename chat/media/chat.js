@@ -12273,7 +12273,8 @@
     const held = Array.isArray(h.held) ? h.held : [];
     for (const id of [...heldBusy.keys()]) if (!held.some((it) => it.messageId === id)) heldBusy.delete(id);
     const ids = h.heldActions && Array.isArray(h.heldActions.ids) ? h.heldActions.ids : [];
-    const changeable = held.filter((it) => ids.includes(it.messageId));
+    /* One that waits to be written at all (`waiting`) can be removed, but not sent now: no program has it. */
+    const changeable = held.filter((it) => ids.includes(it.messageId) && !it.waiting);
     const answering = h.status === 'waiting';
     return held.map((it) => {
       const row = queuedBox(it);
@@ -13256,14 +13257,16 @@
     const d = foldCard('session', C.sessionDot(s), cutTo(String(s.title || '') || s.id, CMD_SHOWN), () => C.sessionMeta(s, ago), s.key, body);
     return s.ended ? d : withStop(d, s);
   }
-  /* A prompt the conversation scheduled: orange while it will be delivered, grey with the reason when it will not. */
+  /* A prompt the conversation scheduled: orange while it will be delivered, grey with the reason when it will not. One
+     of its session only is not delivered while no Claude Code process runs the conversation; the next process takes it
+     up again. */
   function scheduledItem(x) {
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago), x.key,
       String(x.prompt || ''));
     const card = d.querySelector('.map-card');
     card.title = [x.armed ? '' : x.durable ? 'Will not be delivered: no Claude Code runs in this project to deliver it.'
-      : 'Will not be delivered: the Claude Code process that scheduled it no longer runs.', [x.cron, x.id].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+      : 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.', [x.cron, x.id].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     return d;
   }
   /* `card` with a button for each of `actions` under it, which ask the extension to do that to the entry `key`. */

@@ -34,8 +34,9 @@
  * prompt STALE_MS past its time with no such message is taken as fired too: the program runs prompts only while it is
  * idle, and one that waited for a turn to end fires as that turn ends. A recurring prompt's next time is worked out from
  * its cron expression, in the local time zone, shifted by the fixed offset the program gave it. Prompts other than
- * durable ones die with the process; durable ones are kept in the project's .claude/scheduled_tasks.json
- * (durableJobs()).
+ * durable ones are not delivered while no process runs the session, and a program that resumes it takes its CronCreate
+ * ones up again from the transcript (sessionJobsIn()); durable ones are kept in the project's
+ * .claude/scheduled_tasks.json (durableJobs()).
  *
  * `claude --bg` sessions. The Bash call that starts one prints `backgrounded · <job id>` and hints that name the id again
  * (launchesIn()). The session's record is ~/.claude/jobs/<job id>/state.json: { state: 'working' | 'blocked' | 'done' |
@@ -534,6 +535,54 @@ function durableJobs(cwd, sessionId) {
   return Object.defineProperty(list, 'session', { value: { id: str(sessionId), cwd: str(cwd) }, enumerable: false });
 }
 
+/*
+ * The prompts of its session only that the transcript `file` says the conversation scheduled with CronCreate and did
+ * not cancel with CronDelete, in its last `maxBytes`: what a program that resumes the session takes up again and
+ * delivers (Claude Code 2.1.351 lists a one-shot one due later and a recurring one in CronList, and fires them; a
+ * ScheduleWakeup it does not deliver). [{ id, cron, prompt, recurring, durable: false, until, createdAt, maxAgeMs }],
+ * `until` the time the result named, `createdAt` the result's record's time.
+ */
+function sessionJobsIn(file, { maxBytes = LAUNCH_BYTES } = {}) {
+  let text = '';
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const n = Math.min(size, maxBytes);
+    const buf = Buffer.alloc(n);
+    fs.readSync(fd, buf, 0, n, size - n);
+    text = buf.toString('utf8');
+  } catch (_) { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  const calls = new Map();
+  const jobs = new Map();
+  for (const line of text.split('\n')) {
+    const named = line.includes('"CronCreate"') || line.includes('"CronDelete"');
+    if (!named && !(calls.size && line.includes('"tool_result"') && [...calls.keys()].some((id) => line.includes(id)))) continue;
+    let r;
+    try { r = JSON.parse(line); } catch (_) { continue; }
+    const content = r && r.message && Array.isArray(r.message.content) ? r.message.content : [];
+    for (const b of content) {
+      if (!b) continue;
+      if (b.type === 'tool_use' && (b.name === 'CronCreate' || b.name === 'CronDelete') && b.id) calls.set(String(b.id), { name: b.name, input: b.input && typeof b.input === 'object' ? b.input : {} });
+      else if (b.type === 'tool_result' && calls.has(String(b.tool_use_id))) {
+        const call = calls.get(String(b.tool_use_id));
+        calls.delete(String(b.tool_use_id));
+        if (b.is_error) continue;
+        const res = r.toolUseResult && typeof r.toolUseResult === 'object' ? r.toolUseResult : {};
+        const said = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.map((c) => (c && typeof c.text === 'string' ? c.text : '')).join('\n') : '';
+        if (call.name === 'CronDelete') { const del = str(res.id) || str(call.input.id); if (del) jobs.delete(del); continue; }
+        const m = typeof res.id === 'string' ? null : SCHEDULED.exec(said);
+        const id = m ? m[2] : str(res.id);
+        const durable = m ? call.input.durable === true && !/Session-only/.test(said) : res.durable === true;
+        if (!id || durable) continue;
+        jobs.set(id, { id, cron: str(call.input.cron), prompt: str(call.input.prompt), recurring: m ? m[1] === 'recurring job' : res.recurring === true, durable: false,
+          until: num(res.nextFireAt), createdAt: time(r.timestamp), maxAgeMs: num(res.maxAgeMs) });
+      }
+    }
+  }
+  return [...jobs.values()];
+}
+
 /* Whether the scheduler lock of project `cwd` (.claude/scheduled_tasks.lock) is held by a process that still runs with
    the lock's start time: that session delivers the project's durable prompts whose own conversation has ended. A lock
    that gives another machine's pidDomain, as Claude Code's session records do, is held on that machine, where its pid
@@ -927,12 +976,27 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       }
     },
 
+    /* The program resumed the session: `list` is sessionJobsIn()'s, the prompts of its session it takes up again from
+       the transcript, each due when its result said; a one-shot one whose time has passed is not, nor one that expired. */
+    resumed(list) {
+      const at = now();
+      for (const j of Array.isArray(list) ? list : []) {
+        if (!j || !j.id || timers.has(j.id)) continue;
+        const expiresAt = j.recurring ? (j.createdAt || at) + (num(j.maxAgeMs) || 30 * 86400000) : 0;
+        if (expiresAt && expiresAt <= at) continue;
+        const until = num(j.until) || nextCron(str(j.cron), j.createdAt || at);
+        if (!j.recurring && !(until > at)) continue;
+        setTimer({ id: j.id, kind: j.recurring ? 'loop' : 'timer', cron: j.cron, prompt: j.prompt, until, durable: false, expiresAt });
+      }
+    },
+
     /* The process has exited: its tasks and its prompts other than durable ones are gone. What runs outside it, its
        detached commands and workers, goes on. The background commands, monitors and subagents that were still running
-       are kept for stopped(). With `keepSession` the prompts its session scheduled stay, not to be delivered until a
-       program runs again: a program that resumes the session takes them up again from its transcript (Claude Code
-       2.1.351 runs a session-only recurring prompt in the program `--resume` starts), and the conversation starts one at
-       once. */
+       are kept for stopped(). With `keepSession` the CronCreate prompts its session scheduled stay, not to be delivered
+       until a program runs again: a program that resumes the session takes them up again from its transcript (Claude
+       Code 2.1.351 runs a session-only recurring prompt in the program `--resume` starts, and lists a one-shot one due
+       later), and the conversation starts one at once. Its wake-up goes: the program that resumes the session does not
+       deliver it (sessionJobsIn()). */
     ended({ keepSession = false } = {}) {
       const out = [];
       running = false;
@@ -946,7 +1010,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         end(t, 'stopped', '', out, { force: true, exited: true });
       }
       lost = gone;
-      if (!keepSession) for (const [k, t] of timers) if (!t.durable) timers.delete(k);
+      for (const [k, t] of timers) if (!t.durable && (!keepSession || t.kind === 'wakeUp')) timers.delete(k);
       return out;
     },
 
@@ -1008,5 +1072,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
+module.exports = { createWork, createJobs, launchesIn, durableJobs, sessionJobsIn, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
   DEAD_AFTER_MS, ENDED_STATES, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL };
