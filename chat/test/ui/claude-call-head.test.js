@@ -113,7 +113,7 @@ test("a Claude Code subagent's step keeps the short fields of its call's input; 
     const s = vm.reduceAll([sub(), sub({ event: { type: 'toolCall', id: 'c1:e', name: 'Edit', input: { file_path: '/w/a.js', old_string: big, new_string: 'y', replace_all: false, nested: { a: 1 } } } })], begin(engine), 12);
     return s.items.find((it) => it.kind === 'tool' && it.toolId === 'call_sub').child.entries;
   };
-  assert.deepEqual(steps('claude')[0].head, { file_path: '/w/a.js', new_string: 'y', replace_all: false }, 'only words, numbers and flags short enough are kept');
+  assert.deepEqual(steps('claude')[0].head, { file_path: '/w/a.js', new_string: 'y', replace_all: false }, 'only short strings, numbers and booleans are kept');
   assert.equal(steps('opencode')[0].head, undefined);
 });
 

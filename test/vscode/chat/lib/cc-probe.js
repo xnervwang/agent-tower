@@ -266,8 +266,6 @@ function agentEnds() {
   return [...document.querySelectorAll('[data-agent-end]')].map((e) => ({ text: tidy(e.textContent), tip: e.title || '' }));
 }
 
-/* The step shown on subagent `name`'s row in the agent map's list: { text, tip, path }, `path` the part drawn in a
-   bdi; null where the row is not found. */
 function listStepOf(name) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -311,8 +309,6 @@ function bgButtons() {
 
 const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
 
-/* Opens the shown card's "Tool calls (N)" section if it is shut; returns { clicked, words }, or null when there is no
-   such section. */
 function openCalls() {
   const heads = [...document.querySelectorAll('button, summary')].filter((e) => e.getClientRects().length && /^Tool calls \(/.test(String(e.innerText || '').trim()));
   const h = heads[heads.length - 1];

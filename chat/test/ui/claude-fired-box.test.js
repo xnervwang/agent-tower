@@ -49,7 +49,7 @@ test('once a prompt\'s words arrive, its row loses the line and folds as a messa
     'the page folds it again: it was shown whole while it was a line');
 });
 
-test('its box is the panel\'s box of a prompt nobody typed: the page\'s colour inside a hairline all round, no bar', () => {
+test('its box is the panel\'s box for a scheduled prompt: the page\'s colour inside a hairline all round, no bar', () => {
   const rule = (sel) => {
     const at = CSS.indexOf(`${sel} {`);
     assert.ok(at >= 0, `no rule for ${sel}`);

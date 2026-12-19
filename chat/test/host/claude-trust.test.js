@@ -128,7 +128,7 @@ test('a folder in a repository is read and marked under the repository\'s root',
   assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined]);
   const other = path.join(repo, 'src');
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_3', content: FAILED(other) }, dir), true);
-  assert.equal(shown.length, 2, 'another folder of that repository is trusted now, and not asked about');
+  assert.equal(shown.length, 2, 'another folder in that repository now counts as trusted and is not asked about');
 });
 
 test('a linked work tree is marked under the main repository its .git file points to', async () => {
@@ -161,7 +161,7 @@ test('the trust of a conversation on another channel is read and written in that
   assert.equal(fs.readFileSync(conf, 'utf8'), before, 'and not in the window\'s');
   assert.equal(asked.every((n) => n === 'other'), true, 'the environment asked for is the conversation\'s');
   assert.equal(await t.heard('ses_e', { type: 'toolResult', id: 'toolu_2', content: FAILED(elsewhere) }, dir, conv), true);
-  assert.equal(shown.length, 1, 'trusted there, it is not asked about again');
+  assert.equal(shown.length, 1, 'once trusted there, the folder is not asked about again');
 });
 
 test('the environment of a conversation\'s program: the window\'s, with its channel\'s variables on top', () => {
