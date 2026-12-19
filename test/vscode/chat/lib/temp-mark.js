@@ -7,22 +7,24 @@
  * A temporary conversation's hourglass, in a window of its own with agentTower.chat.runInBackground on, for Claude Code
  * (the stand-in claude program), Codex (the stand-in app-server) and OpenCode (the fake backend):
  *
- *   again     one started from the New bar with its hourglass on and closed with no message, after conversations of
- *             the other two agents were started and closed: the hourglass is off and says so, and the next one started
- *             with it turned on again is registered, its tab titled with the hourglass and left out of the list, also
- *             once it has a message
+ *   again     for each agent in turn, a conversation started from the New bar with its hourglass on and closed with no
+ *             message, after conversations of the other two agents were started and closed: the hourglass is off and
+ *             says so, and the next one started with it turned on again is registered as temporary, its tab titled with
+ *             the hourglass and left out of the Conversations list, also once it has a message
  *   entries   with the hourglass on, a conversation started from each of the window's other New Conversation entries
  *             (New Session in the Conversations title bar, Ctrl+N on a chat page, New Conversation and the agent's own
  *             command in the Command Palette, and the chat sidebar's New Session) is temporary as one from the bar is:
- *             registered, its tab titled with the hourglass, and the hourglass off once it has started
+ *             registered as temporary, its tab (the chat sidebar's New Session opens none) titled with the hourglass,
+ *             and the hourglass off
+ *             once it has started
  *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.py, or
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
  *             'supervisor'); one conversation cannot take both, since one that renamed itself takes no other rename for
  *             a day
  *   restored  after VS Code quits and opens the folder again, each temporary conversation's tab that is back has the
- *             hourglass before its title, the one in front and the ones behind it whose pages are not made yet, also
+ *             hourglass before its title: the one in front, the ones behind it whose pages are not made yet, and
  *             one VS Code dropped that the record of the window's chat tabs opened again; each is still temporary and
- *             still left out of the list
+ *             still left out of the Conversations list
  */
 const sessionList = require('./session-list');
 
@@ -68,14 +70,14 @@ async function run(t) {
       await h.item(label).click();
       return !!await until(async () => ((await agentNow()) === label ? true : null), 5000);
     };
-    /* Turns the hourglass on (or off) as a click does, once it can be. */
+    /* Sets the hourglass on or off with a click, once the hourglass can be clicked. */
     const setGlass = async (on) => {
       await h.show();
       if (!await until(async () => { const g = await glass(); return g && !g.disabled ? g : null; }, 15000)) return false;
       if (((await glass()).pressed === 'true') !== on) await h.sl.locator('.sl-new-temp').click();
       return !!await until(async () => { const g = await glass(); return g && (g.pressed === 'true') === on ? true : null; }, 5000);
     };
-    /* The conversation a start opened: a tab not there before in front, or, for the sidebar, the one it shows now. */
+    /* The conversation a start opened: a new tab in front, or, for the sidebar, the conversation it now shows. */
     async function started(go, where) {
       const before = await tabIds();
       const was = where === 'sidebar' ? await sideNow() : await h.frontId().catch(() => '');
@@ -97,7 +99,8 @@ async function run(t) {
       await ext('return api.test.send(arg[0], arg[1]);', [id, text]).catch(() => null);
       return until(async () => { const s = await snap(id); return s && s.activity === 'stopped' && s.lastReplyAt > 0 ? s : null; }, ms, 200);
     };
-    /* A tab's label once it carries `want` (a function of the label), or the label it has after `ms`. */
+    /* Waits until a tab's label passes `want` (a test on the label) and returns it, or returns the label it has after
+       `ms`. */
     const labelWhen = async (id, want, ms = 15000) => (await until(async () => { const l = await labelOf(id); return want(l) ? l : null; }, ms, 200)) || await labelOf(id);
     const listed = async (id) => ((await h.show()) ? (await h.rows().catch(() => [])).some((r) => r.id === id) : null);
 
@@ -110,8 +113,9 @@ async function run(t) {
     ];
     AGENTS[2].label = (await ext('return api.test.source.label;').catch(() => '')) || 'OpenCode';
     AGENTS[2].src = (await ext('return api.test.source.id;').catch(() => '')) || 'opencode';
-    /* The temporary conversation of each agent kept for its own rename and the restart, and the one a supervisor
-       renames: a conversation that renamed itself takes no other rename for a day (chat/src/host/title-record.js). */
+    /* For each agent, the temporary conversation the step keeps for its own rename and for the restart, and the one a
+       supervisor renames: a conversation that renamed itself accepts no other rename for a day
+       (chat/src/host/title-record.js). */
     const kept = {};
     const outside = {};
 
@@ -135,7 +139,7 @@ async function run(t) {
       const g = await glass();
       console.log(`  note  temp-mark: ${A.label}: the hourglass after the first temporary tab closed: ${JSON.stringify(g)}`);
       check(!!g && g.pressed === 'false' && !g.on && /Temporary conversation: off/.test(g.label),
-        `${A.label}: once the first temporary tab has closed, the hourglass is drawn off and says it is off`, g);
+        `${A.label}: once the first temporary tab has closed, the hourglass is drawn off and its label reads "Temporary conversation: off"`, g);
       await h.away();
       const look = { features: ['temporary conversation'], part: '#workbench\\.parts\\.sidebar',
         expect: 'The Conversations list in the side bar. At its top the New bar shows the agent logo with a caret, then New in tab and New in sidebar; the hourglass button at the right end of that row is not pressed: an outlined hourglass on the bar\'s background, not filled with the button colour.' };
@@ -153,8 +157,8 @@ async function run(t) {
     }
 
     // entries
-    /* Each entry of the window that starts a conversation, run with the hourglass on: { name, where, go(A), front(A) }
-       where `front` brings up the page the entry is used from first. */
+    /* Each entry of the window that starts a conversation, run with the hourglass on: { name, where, go(A), before(A) }
+       where `before`, if given, first brings up the page the entry is used from (with front()). */
     const front = async (id) => { await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);'
       + ' if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, t.input.viewType, { viewColumn: t.group.viewColumn, preview: false }); return !!t;', id).catch(() => false); };
     const command = (name, arg) => call(`return !!(await vscode.commands.executeCommand(${JSON.stringify(name)}${arg === undefined ? '' : `, ${JSON.stringify(arg)}`}));`).catch((e) => String(e && e.message));
@@ -179,7 +183,7 @@ async function run(t) {
         const label = id && E.where === 'tab' ? await labelWhen(id, marked, 5000) : null;
         console.log(`  note  temp-mark: ${A.label}: ${E.name} with the hourglass on: ${JSON.stringify({ id, temporary: temp, label, glass: g })}`);
         check(!!id && temp === true && (E.where !== 'tab' || marked(label)) && !!g && g.pressed === 'false',
-          `${A.label}: with the hourglass on, ${E.name} starts a temporary conversation, titled with the hourglass, and turns the hourglass off`, { id, temporary: temp, label, glass: g });
+          `${A.label}: with the hourglass on, ${E.name} starts a temporary conversation with the hourglass in its title and turns the toggle off`, { id, temporary: temp, label, glass: g });
         if (id && E.where === 'tab') await h.close(id);
         if (id && E.where === 'sidebar') await call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return true;').catch(() => {});
         if (g && g.pressed === 'true') await setGlass(false);
@@ -200,7 +204,7 @@ async function run(t) {
         `${A.label}: a temporary conversation that renames itself keeps the hourglass before its new title`, { label: l1, snap: await snap(id) });
       const third = await fromBar(A.label);
       const answered = third.id ? await sendWait(third.id, A.quick) : null;
-      if (!third.id || !answered) { check(false, `${A.label}: another temporary conversation for a supervisor to rename answers`, third); continue; }
+      if (!third.id || !answered) { check(false, `${A.label}: a third temporary conversation, the one a supervisor will rename, answers`, third); continue; }
       outside[A.key] = third.id;
       const other = `${A.key} renamed outside`;
       const r = await core('return a.rename({ sourceId: arg[0], sessionId: arg[1], title: arg[2], by: "supervisor" });', [A.src, third.id, other]).catch((e) => ({ error: String(e && e.message) }));
@@ -216,7 +220,7 @@ async function run(t) {
     // restored
     const ids = AGENTS.flatMap((A) => [kept[A.key], outside[A.key]].filter(Boolean).map((id) => [A, id]));
     if (ids.length) {
-      /* The first one in front, the others behind it with no page once the window opens again. */
+      /* Once the window opens again, the first tab is in front and the others are behind it with no page. */
       await front(ids[0][1]);
       await sleep(1500);
       await w.close();
@@ -225,9 +229,9 @@ async function run(t) {
       h = sessionList.create({ page, call, until, sleep });
       await page.bringToFront().catch(() => {});
       /* VS Code may drop the tabs opened since it last saved the window's state; the record of the window's chat tabs
-         opens Claude Code's and Codex's again, behind, and leaves OpenCode's temporary ones closed (chat/index.js
-         tabRecord skip). Each tab that is back is checked, and enough of them are back to hold the one in front and
-         two behind it with no page. */
+         opens Claude Code's and Codex's again, behind the tab in front, and leaves OpenCode's temporary ones closed
+         (chat/index.js tabRecord skip). The step checks each tab that is back; there are enough of them for the one in
+         front and two behind it with no page. */
       await until(async () => ((await tabIds()).filter((x) => ids.some(([, id]) => id === x)).length >= ids.length ? true : null), 20000);
       const backs = [];
       for (const [A, id] of ids) {
@@ -242,7 +246,7 @@ async function run(t) {
       check(backs.length >= 3 && backs.every((b) => marked(b.label) && b.temporary) && backs.some((b) => b.id === frontNow) && behind.length >= 2,
         'after VS Code quits and opens again, every temporary conversation\'s tab that is back is titled with the hourglass and still temporary: the one in front and the ones behind it with no page',
         { backs, front: frontNow, of: ids.length });
-      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves them out');
+      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every temporary conversation kept for the restart, its tab back or not');
       await h.away();
       await shot('tm3-restored-tabs', { features: ['temporary conversation'], part: '#workbench\\.parts\\.editor',
         expect: 'The editor area\'s tab bar after VS Code opened the folder again: "claude self title" in front and, behind it, other chat tabs among "codex self title", "opencode self title", "claude renamed outside" and "codex renamed outside", every title starting with an hourglass and a space (each perhaps cut short with an ellipsis). No chat tab without the hourglass. The ones behind the tab in front have not been clicked since.' });

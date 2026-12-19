@@ -6,8 +6,8 @@
 /*
  * The cards and dialogs of a Codex conversation's page that follow Codex's own page, on the stand-in app-server
  * (test/fake-codex/cl-cards.js with lib/cx-timeline-rows.js's answers):
- *   a question      Codex's question, which Codex answers itself if nobody does, says so with no countdown when Codex
- *                   gives no time; Enter in the empty message box answers it with its first answer; asked while the
+ *   a question      one that Codex answers itself if nobody does says so, with no countdown when Codex gives no
+ *                   time; Enter in the empty message box answers it with its first answer; asked while the
  *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
  *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
  *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
@@ -17,7 +17,7 @@
  *                   the focus outside it leaves the mode as it was and gives the message box the focus back
  *   /status         a card over the message box, not a dialog over the page; Context the last call's whole count
  *   the menu        with the approval mode menu open, a command left running in a background terminal, every other
- *                   dialog laid out in the page either shows words or sits in content the page skips, which a screen
+ *                   dialog laid out in the page either shows words or is in content the page skips, which a screen
  *                   reader does not reach: the agent map's, in the closed background pill; the menu then sets the mode
  *                   back to Ask for approval, which Shift+Tab moved on, for the steps after this one
  *   a subagent's    command request asks "Do you want <subagent> to run this command?", with no tag after it
@@ -125,13 +125,13 @@ function readFileRow() {
   const part = (n) => (n ? { text: n.textContent.trim(), cut: n.scrollWidth > n.clientWidth + 1, width: Math.round(n.getBoundingClientRect().width) } : null);
   return { name: part(row.querySelector('.tool-summary')), dir: part(row.querySelector('.tool-dir')), width: Math.round(row.getBoundingClientRect().width) };
 }
-/* In the page: the box of Implement this plan? where the user says what to do instead. */
+/* In the page: the text box of the Implement this plan? card, where the user says what to do instead. */
 function readPlanBox() {
   const ask = document.getElementById('implementAsk');
   const w = document.querySelector('.cx-impl-words');
   if (!ask || ask.hidden || !w) return null;
   const cs = getComputedStyle(w);
-  /* The width of the box's words in the box's own font, and the width inside the box. */
+  /* How wide the box's words are in its own font, and how wide its inside is. */
   const ink = document.createElement('canvas').getContext('2d');
   ink.font = cs.font;
   const words = ink.measureText(w.placeholder).width;
@@ -206,7 +206,7 @@ async function otherDialogs(t, chat, post, at, now) {
     check(!!(await gone(UNDO)), 'Esc closes it with the focus outside it');
   }
 
-  /* Share feedback, opened by /feedback. Like Codex's, it is not modal. */
+  /* Share feedback, which the host opens for /feedback. Like Codex's, it is not modal. */
   const FB = '.cx-fb[role="dialog"][aria-modal="false"]';
   await hear(chat, { type: 'codexFeedbackOpen', kinds: [{ id: 'bug', label: 'Bug' }, { id: 'other', label: 'Other' }] });
   if (check(!!(await opened(FB)), 'Share feedback opens over the page')) {
@@ -355,7 +355,7 @@ async function run(t) {
       const seen = await chat.evaluate(readDialogs);
       console.log(`    dialogs laid out with the approval menu open: ${JSON.stringify(seen)}`);
       check(seen.dialogs.every((d) => d.seen === false || d.words > 0),
-        'with the approval mode menu open, every other dialog laid out in the page either shows words or sits in content the page skips, which a screen reader does not reach', seen);
+        'with the approval mode menu open, every other dialog laid out in the page either shows words or is in content the page skips, which a screen reader does not reach', seen);
       await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop.cx-modes .cx-pop-item')].find((x) => /^Ask for approval/.test((x.querySelector('.cx-pop-name') || x).textContent.trim())); if (b) b.click(); });
     }
     const reset = await until(() => chat.evaluate(readMode).then((r) => (/Ask for approval/.test(r.mode) ? r : null)), 5000) || await chat.evaluate(readMode);
@@ -407,7 +407,7 @@ async function run(t) {
       await post(cx.viewOf([...working, { type: 'turnEnd', turnId: 'pl1', reason: 'endTurn', at: at(5) }], now));
       const box = await until(() => c2.evaluate(readPlanBox), 10000);
       if (check(!!box, 'Implement this plan? asks about the plan over the message box', box)) {
-        check(box.placeholder === NO_WORDS, `its box to say what to do instead says "${NO_WORDS}", the words of Codex's plan card`, box);
+        check(box.placeholder === NO_WORDS, `the placeholder of its box is "${NO_WORDS}", as on Codex's plan card`, box);
         const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
         /* As narrow as the side bar Codex's plan card was seen in: there the words do not fit the box in any system's font. */
         const NARROW = 300;
@@ -420,7 +420,7 @@ async function run(t) {
           share = Math.min(0.85, Math.max(0.08, share + (NARROW - (got ? got.page : 0)) / area));
         }
         check(!!got && got.page <= 340 && got.words > got.room && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
-          'in a narrow page, where the words are wider than the box, the box stays inside the card and the words end in an ellipsis instead of being cut at its edge', got);
+          'in a narrow page the box stays inside the card, and words wider than it end in an ellipsis instead of being cut at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
           expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });

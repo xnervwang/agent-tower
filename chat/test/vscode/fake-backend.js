@@ -483,7 +483,7 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: !/^Sent:/.test(said) }, ...streamText(/^Sent:/.test(said) ? 'Sent.' : 'It was not sent.', 12)]),
     ];
   }],
-  /* The plugin's set_title tool, with asked true or without it: the call, as the window hears of it, then the window's
+  /* The plugin's set_title tool, with asked true or without it: the call as the window receives it, then the window's
      answer. */
   [/^Use the set_title tool(?: with asked (true))? to rename this conversation to (.+)\.$/, (m, t) => {
     const call = t.id('title');

@@ -249,8 +249,8 @@ async function stalePart(h) {
     await c.catchUp();
     const gone = await until(() => !c.running());
     eq([!!bg, !!gone, lines.some((l) => /the engine stops it: another process added to its transcript/.test(l))], [true, true, true],
-      'a program with a command running in the background is stopped when another process adds to the conversation\'s transcript: no turn runs in it and nothing waits for the user');
-    eq(!!await until(() => evs.some((e) => e.type === 'background' && e.id === bg.id && e.status === 'done')), true, 'and the command that ran in it ends with it');
+      'a program with a command running in the background is stopped when another process adds to the conversation\'s transcript, though no turn runs and nothing waits for the user');
+    eq(!!await until(() => evs.some((e) => e.type === 'background' && e.id === bg.id && e.status === 'done')), true, 'the background command ends with the program');
     const next = c.send('after the terminal');
     const end = await Promise.race([next, wait(10000).then(() => null)]);
     const after = ran().filter((r) => r.ran === 'after the terminal');
@@ -262,7 +262,7 @@ async function stalePart(h) {
 }
 
 /* A temporary conversation that was let go of (its tab closed) while its program still runs a background command is
-   deleted at once rather than refused: deleting it stops the program with what it runs. */
+   deleted at once instead of refused: deleting it stops the program and the command. */
 async function letGoDeletePart(h) {
   const { eq, wait } = h;
   const s = setup(h, 'letgo-delete');
@@ -279,7 +279,7 @@ async function letGoDeletePart(h) {
     const at = Date.now();
     const temp = await s.engine.deleteTemporary(c.id);
     eq([!!bg, ranBefore, temp && temp.outcome, temp && temp.reason, c.running(), Date.now() - at < 6000], [true, true, 'done', '', false, true],
-      'once let go of, it is deleted at once: its program, still running the background command, is stopped rather than the delete refused');
+      'once let go of, it is deleted at once and its program is stopped, background command and all');
   } finally {
     await s.engine.dispose();
   }

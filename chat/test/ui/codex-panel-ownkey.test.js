@@ -8,14 +8,14 @@
  * only while it holds the focus itself (media/chat.js keysAnswer). VS Code gives a tab's page the focus in two steps,
  * the frame around the page first and the page a moment later, and after a tab in front of it closes the second step
  * at times does not come: the key then goes to the frame around the page and nothing answers. The step's pressInPage
- * puts the focus in the page first, as the user's click does, on the blank top left of its log, since the request card
+ * puts the focus in the page first, as the user's click does, on the blank left edge of its log, since the request card
  * that waits takes the message box's place, and presses the key only once the page has it with no text field holding
- * it. These checks run it over stand-ins for the window and the page that start as VS Code leaves them then. And the
- * plan's tab the step opens beside the conversation can be there a moment before it is in front, so the step reads the
- * tabs until it is; before it clicks the plan's title, keyboardFound puts the keyboard in the page with VS Code having
- * found it there, which VS Code does only some time after the page has it, and a finding that comes after the plan's tab
- * opened would make the conversation's group active again. Both click the log where nothing is on it: the message
- * pinned over the log's top is not in the log and takes a click there.
+ * it. These checks run it over stand-ins for the window and the page in that state. And the plan's tab the step opens
+ * beside the conversation can exist a moment before it comes to the front, so the step reads the tabs until it does.
+ * Before it clicks the plan's title, keyboardFound puts the keyboard in the page and waits until VS Code has found it
+ * there: VS Code does that only some time after the page has the keyboard, and doing it after the plan's tab opened
+ * would make the conversation's group active again. Both click the log where nothing is on it: the message pinned over
+ * the log's top is not in the log and takes a click there.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ function standIns({ focused = false, active = 'BODY', clickable = true, box = tr
   const clicks = [];
   const node = (tagName) => ({ tagName, blur() { if (state.active === tagName) state.active = 'BODY'; } });
   const nodes = { BODY: node('BODY'), TEXTAREA: node('TEXTAREA'), DIV: node('DIV') };
-  /* The log, whose left edge has nothing on it below the top, where the pinned message is (not in the log). */
+  /* The log: the pinned message covers its top 40px, and its left edge is empty below that. */
   const log = { getBoundingClientRect: () => ({ x: 0, y: 0, width: 400, height: 300 }) };
   const pinned = { tagName: 'DIV' };
   const document = { hasFocus: () => state.focused, get activeElement() { return nodes[state.active]; },
@@ -103,10 +103,10 @@ test('the plan\'s tab is checked once it is in front, as it comes there a moment
 });
 
 /* The extension host and VS Code's editor groups as keyboardFound drives them: `front` is the active group's tab, 'chat'
-   (the conversation's), 'file' (the file beside it) or ''. Opening the file gives it the keyboard: the page holds none
-   and the file's group is the active one. A click on the page gives the page the keyboard, and VS Code finds it there
+   (the conversation's), 'file' (the file beside it) or ''. Opening the file moves the keyboard to it: the page has none
+   and the file's group is the active one. A click on the page gives it the keyboard, and VS Code finds it there
    only after `lag` more reads of the groups, making the conversation's group the active one then. `late` reads after
-   the first opening of the file, VS Code finds the keyboard the page held before, making the conversation's group
+   the file first opens, VS Code finds the keyboard where the page had it before, making the conversation's group
    active again while the page holds none. Records every opening, click and closing in `log`. */
 function groupsStandIns({ lag = 2, late = 0 } = {}) {
   const st = { front: 'chat', focused: false, found: -1, late: -1 };
@@ -144,7 +144,7 @@ function groupsStandIns({ lag = 2, late = 0 } = {}) {
   return { t: { call, until }, chat, log, st };
 }
 
-test('keyboardFound clicks the page once the file beside it has the keyboard, and is done once VS Code has found the page holding it', async () => {
+test('keyboardFound clicks the page after the file beside it takes the keyboard, and returns when VS Code finds the keyboard in the page', async () => {
   assert.equal(typeof STEP.keyboardFound, 'function', 'codex-own.js exports keyboardFound');
   const g = groupsStandIns({ lag: 3 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
@@ -156,7 +156,7 @@ test('keyboardFound clicks the page once the file beside it has the keyboard, an
   assert.equal(fs.readFileSync(file, 'utf8'), '');
 });
 
-test('keyboardFound gives the file the keyboard again when VS Code finds the page\'s earlier keyboard late, and clicks only after that', async () => {
+test('keyboardFound gives the file the keyboard again when VS Code reports the page\'s earlier keyboard late, and only then clicks', async () => {
   const g = groupsStandIns({ lag: 2, late: 1 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
   const r = await STEP.keyboardFound(g.t, g.chat, 'agenttowerchat-session:/x', file);
@@ -164,7 +164,7 @@ test('keyboardFound gives the file the keyboard again when VS Code finds the pag
   assert.deepEqual(g.log, ['open file', 'open file', 'click #log', 'close file, keyboard kept']);
 });
 
-test('keyboardFound says not found when VS Code never finds the page holding the keyboard, and still closes the file', async () => {
+test('keyboardFound returns found: false when VS Code never sees the keyboard in the page, and still closes the file', async () => {
   const g = groupsStandIns({ lag: 1000 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
   const r = await STEP.keyboardFound(g.t, g.chat, 'agenttowerchat-session:/x', file);
@@ -172,12 +172,12 @@ test('keyboardFound says not found when VS Code never finds the page holding the
   assert.deepEqual(g.log, ['open file', 'click #log', 'close file, keyboard kept']);
 });
 
-test('the step clicks the plan\'s title only after keyboardFound, and checks what it gave', () => {
+test('the step clicks the plan\'s title only after keyboardFound, and checks its result', () => {
   const src = fs.readFileSync(STEP_FILE, 'utf8');
   const run = src.slice(src.indexOf('async function run('));
   const found = run.indexOf('await keyboardFound(t, chat, uri, ');
   const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
   assert.ok(found > 0 && click > found, 'keyboardFound comes before the click on the plan\'s title');
-  assert.match(run.slice(found, click), /check\(keys\.found, "the conversation's page holds the keyboard, and VS Code has found that it does, before the plan's title is clicked", keys\);/);
+  assert.match(run.slice(found, click), /check\(keys\.found, "VS Code has found the keyboard in the conversation's page before the plan's title is clicked", keys\);/);
   assert.equal(run.slice(found, click).split('await ').length - 1, 1, 'nothing else is awaited between keyboardFound and the click');
 });

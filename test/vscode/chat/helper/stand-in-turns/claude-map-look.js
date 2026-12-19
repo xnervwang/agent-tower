@@ -11,8 +11,8 @@
  * The model first calls Agent with run_in_background. Its subagent runs Bash, then ToolSearch, which fails, then
  * SubagentHandback, and ends with a report of two paragraphs that its task's notice carries. The model then calls
  * Agent in the foreground, and the task starts in the foreground. That subagent reads README.md, has a long wait
- * refused (Not run), an Edit declined that the program's entry says never ran (Declined: the Claude Code panel says
- * Declined of a subagent's refused call only where it never ran or the user said no on the page, and Stopped of any
+ * refused (Not run), an Edit declined that the program's entry says never ran (Declined: the Claude Code panel shows
+ * Declined for a subagent's refused call only when it never ran or the user said no on the page, and Stopped for any
  * other), a Write blocked by auto mode (Blocked), a SendMessage not delivered
  * (Not delivered) and a WebFetch whose result a plugin withheld (Withheld); the program's tool_result_meta says why.
  * Last, the model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn

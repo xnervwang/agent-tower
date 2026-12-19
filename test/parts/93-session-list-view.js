@@ -226,7 +226,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['groupAct', 'deleteGroup', 'g1', undefined], ['rename', 'k1', 'New'], ['renameGroup', 'g1', 'Named'], ['moveTo', ['k1'], 'ungrouped'],
       ['create', 'codex', 'sidebar', '', { temporary: false }], ['chooseNew', 'codex', 'tab'], ['wantDetail', ['k2']], ['accountLink', 'codex', 1], ['noticeAction', 'codex', 0],
       ['tempAction', 'k3', 'keep'], ['armTemp', true, 3], ['armTemp', false, 0], ['noteNoDelete', [{ key: 'k1', why: 'it is running' }]]],
-    'each message of the page goes to the list, with only strings among the keys, and the hourglass on only for on: true and its click\'s number only when it is a whole number');
+    'each message of the page goes to the list; keys must be strings, the hourglass is on only for on: true, and a click\'s number is passed only when it is an integer');
     eq([view.sent, v.selection], [[{ type: 'startRenameGroup', groupId: 'g1' }, { type: 'startRenameGroup', groupId: 'g2' }], ['k1']],
       'a new group is put up for naming at once, and the selection is kept');
     /* A create the page numbered is answered once it is done, failed too, so that the page's New bar starts others

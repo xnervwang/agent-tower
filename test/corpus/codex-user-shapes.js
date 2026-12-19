@@ -8,7 +8,7 @@
  * under the shape user-side-<case>: what the user typed, what came in while a turn ran, hooks, notices, compactions,
  * the context Codex adds, how turns end, review mode, a change of model, a fork and an old rollback, in both of
  * Codex's dialects (test/corpus/codex-user-side.js). They start in the corpus's first folder, dated two days before
- * corpus's `now`, so that a window on that folder lists them beside the corpus's other conversations.
+ * the corpus's `now`, so that a window on that folder lists them with its other conversations.
  *
  * Their ids are the cases' with 'c0de' in place of their second group, so that the comparison tool, which writes the
  * same cases into a corpus's CODEX_HOME under their own ids, can tell them apart.
@@ -23,8 +23,8 @@ const { cases } = require('../vscode/chat/compare/user-side');
 const CASE_IDS = /019b2a00-0000-/g;
 const OWN = '019b2a00-c0de-';
 
-/* Writes the lines of rollout `id` under `home`, in the dated folder of its first line, with its last line's time as
-   its modified time, as Codex leaves one, and returns its path. */
+/* Writes the lines of rollout `id` under `home` where Codex would: in the dated folder of its first line, with its last
+   line's time as the file's modified time. Returns the file's path. */
 function writeRollout(home, id, lines) {
   const first = new Date(lines[0].timestamp);
   const day = path.join(home, 'sessions', String(first.getUTCFullYear()), String(first.getUTCMonth() + 1).padStart(2, '0'), String(first.getUTCDate()).padStart(2, '0'));

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Showing a conversation in the window it belongs in (src/window-open.js showElsewhere, leaveShow): the window named in
- * the request takes it when it can open the conversation, and no other window does unless it shows it; a request left
- * for a window that is still starting can be taken for laterMs; bringing a window to the front passes the user data
+ * the request takes it when it can open the conversation, and no other window does unless it shows it. A request left
+ * for a window that is still starting can be taken until laterMs. Bringing a window to the front passes the user data
  * folder the window was started with to the desktop command line, as Claude Code Plus 1.34.1 did.
  */
 const fs = require('fs');
@@ -27,25 +27,21 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   };
   const a = make('a', 101), b = make('b', 202, { can: ['x'] }), c = make('c', 303, { can: ['x'] });
 
-  /* The window of process 303 is named: the other one that could open it leaves the request. */
   let asking = a.o.showElsewhere({ sourceId: 'claude-code', sessionId: 'x', title: 'X', cwd: '/p', to: 303 });
   await wait(40);
-  eq([await b.o.take(), await c.o.take()], [0, 1], 'a show request is taken by the window it names, not by another that could open the conversation');
+  eq([await b.o.take(), await c.o.take()], [0, 1], 'the named window takes the request');
   eq([await asking, c.opened, c.fronted, b.opened], [{ taken: true, shown: true, reason: '' }, [['x', 'X', '/p']], 1, []],
     'that window opens the conversation, comes to the front and says so');
 
-  /* A window that shows the conversation takes the request, whichever window it names. */
   const d = make('d', 404, { shows: ['x'] });
   asking = a.o.showElsewhere({ sourceId: 'claude-code', sessionId: 'x', title: 'X', cwd: '/p', to: 303 });
   await wait(40);
   eq([await d.o.take(), (await asking).shown, d.revealed, d.fronted], [1, true, ['x'], 1],
-    'a window that shows it takes a show request naming another window, and brings it to the front');
+    'a window already showing the conversation takes a request addressed to another window and comes to the front');
 
-  /* Nobody that can: the request is withdrawn, so no window takes it afterwards. */
-  eq(await a.o.showElsewhere({ sourceId: 'claude-code', sessionId: 'nobody', to: 202 }), { taken: false }, 'one no window can open is not taken');
-  eq([await b.o.take(), fs.readdirSync(dir).filter((n) => n.endsWith('.json'))], [0, []], 'and its request is withdrawn');
+  eq(await a.o.showElsewhere({ sourceId: 'claude-code', sessionId: 'nobody', to: 202 }), { taken: false }, 'a request for a conversation no window can open is not taken');
+  eq([await b.o.take(), fs.readdirSync(dir).filter((n) => n.endsWith('.json'))], [0, []], 'its request is then withdrawn');
 
-  /* Left for a window that is still starting: taken after waitMs too, until laterMs. */
   const e = make('e', 505, { laterMs: 600 });
   eq(e.o.leaveShow({ sourceId: 'claude-code', sessionId: 'later', title: 'Later', cwd: '/q' }), true, 'a request is left for a window that is still starting');
   await wait(400);
@@ -53,14 +49,14 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   const tookLater = await f.o.take();
   for (let i = 0; i < 50 && !f.fronted; i++) await wait(10);
   eq([tookLater, f.opened, f.fronted], [1, [['later', 'Later', '/q']], 1],
-    'the new window takes it after the time an asking window waits, opens the conversation and comes to the front');
+    'a window started later takes it after waitMs, opens the conversation and comes to the front');
   e.o.leaveShow({ sourceId: 'claude-code', sessionId: 'late', title: 'Late', cwd: '/q' });
   await wait(700);
   const g = make('g', 707, { can: ['late'] });
   eq([await g.o.take(), g.opened], [0, []], 'once laterMs has passed, no window takes it');
   for (const w of [a, b, c, d, e, f, g]) w.o.dispose();
 
-  /* The user data folder: the folder above User, where globalStorage is, goes to the desktop command line. */
+  /* The folder above User, where globalStorage is, goes to the desktop command line as the user data folder. */
   const cp = require('child_process');
   const name = process.platform === 'win32' ? 'code.cmd' : 'code';
   const layout = (label, appRoot, cli) => {
@@ -74,7 +70,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   const storage = { scheme: 'file', fsPath: path.join(data, 'User', 'globalStorage', 'xnervwang.agent-tower') };
   eq([wo.userDataDirOf(storage), wo.userDataDirOf({ scheme: 'vscode-userdata', fsPath: storage.fsPath }), wo.userDataDirOf({ scheme: 'file', fsPath: path.join(data, 'elsewhere') }),
     wo.userDataDirOf({ scheme: 'vscode-remote', fsPath: storage.fsPath }), wo.userDataDirOf(null)], [data, data, '', '', ''],
-    'the user data folder is the one above User, given as a file: or a vscode-userdata: address; none for a storage folder with no User above it or a remote one');
+    'the user data folder is the one above User; a remote storage folder, or one with no User above it, has none');
   const runs = [];
   const run = (file, argv) => { runs.push([file, argv]); return { on() {} }; };
   const desk = layout('desktop', 'resources/app', `bin/${name}`);
@@ -84,7 +80,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   runs.length = 0;
   const remote = layout('remote', 'server', `server/bin/remote-cli/${name}`);
   wo.bringToFront({ env: { appRoot: remote.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, process.platform, storage, run);
-  eq(runs, [[remote.cli, [folder.uri.fsPath]]], 'the remote command line is not given it');
+  eq(runs, [[remote.cli, [folder.uri.fsPath]]], 'the remote command line gets no user data folder');
   runs.length = 0;
   const win = layout('windows', 'Microsoft VS Code/8a14f0cc1b/resources/app', 'Microsoft VS Code/bin/code.cmd');
   wo.bringToFront({ env: { appRoot: win.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, 'win32', storage, run);

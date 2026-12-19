@@ -250,10 +250,19 @@ async function run(t) {
     const wideBack = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && b.lines[0].cut && b.foot.join('|') === 'Show more|Open in editor' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
     check(!!wideBack && near(wideBack.lines[0].h, 2 * wideBack.lh) && wideBack.foot.join('|') === 'Show more|Open in editor', 'Show less: two rows again, Show more and Open in editor under them', wideBack);
     /* 110 characters a row: the first row holds 110, those after it 108, set in by two, so 300 take three rows. The
-       focus off the button, as the panel spares a row only then. */
+       focus off the button, as the panel spares a row only then. The page's sides are not the same at every width: a
+       page 400 pixels wide or less keeps no column for the jump buttons beside the log (claude-row-look.css), a wider
+       one does, so the width reckoned from this page's is set, the box read again, and the width put right by the
+       characters the row is still short of or over, up to twice. */
     await c.f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-    const widthFor = wideBack ? Math.round(110 * wideBack.ch + (await widthNow()) - wideBack.innerW) : 0;
-    const got = await sizeTo(widthFor);
+    let widthFor = wideBack ? Math.round(110 * wideBack.ch + (await widthNow()) - wideBack.innerW) : 0;
+    let got = await sizeTo(widthFor);
+    for (let i = 0; wideBack && got > 0 && i < 2; i++) {
+      const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide');
+      if (!b || !(b.ch > 0) || Math.abs(b.innerW / b.ch - 110) < 1) break;
+      widthFor = Math.round(got + 110 * b.ch - b.innerW);
+      got = await sizeTo(widthFor);
+    }
     const roomy = await until(async () => {
       const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide');
       return b && Math.abs(b.innerW / b.ch - 110) < 3 && b.lines[0] && !b.more && near(b.lines[0].h, 3 * b.lh) ? b : null;

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The number of background commands and sub-agents a conversation runs, from its session manager snapshot
- * (src/host/session-manager.js), which the session list's rows carry as `backgroundCount` (docs/protocol.md, Session)
- * for the notification of a temporary conversation that closes: deleting it stops them.
+ * (src/host/session-manager.js). The session list's rows carry it as `backgroundCount` (docs/protocol.md, Session), for
+ * the notice shown when a temporary conversation closes: deleting the conversation stops that work.
  */
 /* How many background commands and sub-agents snapshot `s` runs: the commands of its `background` (a detached one too),
    the sub-agents run in the background, and the commands that left OpenCode (`detached`). A claude --bg session or a

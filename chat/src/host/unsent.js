@@ -13,11 +13,11 @@
  * the conversation is doing by then.
  *
  *   <store>/<id>.json   { format: 1, at, items: [{ text, extra, op? }] }   extra as conversation.send takes it; `op`, the
- *                       operation id a message to the conversation host went under, by which the host sends it once
- *                       however often a window sends it again (src/agent-host/remote.js)
+ *                       operation id the message was sent to the conversation host under: the host sends a message
+ *                       only once per id, however often a window sends it again (src/agent-host/remote.js)
  *
- * A conversation in the conversation host keeps here, as its tab closes or the window reloads, the messages no host has
- * said it has yet (keep()), with their ids.
+ * When the tab of a conversation in the conversation host closes or the window reloads, the messages no host has said
+ * it has yet are kept here with their ids (keep()).
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +34,6 @@ const KEEP_MS = 10 * 60 * 1000;
  *   keepMs     optional, for tests
  *   log(line)  optional
  */
-/* An item as it is kept and given back. */
 const item = (m) => ({ text: m.text, extra: m.extra && typeof m.extra === 'object' ? m.extra : {}, ...(typeof m.op === 'string' && /^[0-9a-f]{8,64}$/.test(m.op) ? { op: m.op } : {}) });
 
 function createUnsent(deps) {
@@ -75,7 +74,8 @@ function createUnsent(deps) {
       }
       return items.map(item);
     },
-    /* Adds `items` to the messages kept for `id`, one of each operation id, the later in its place. */
+    /* Adds `items` to the messages kept for `id`; a kept message with the operation id of a new one is replaced by
+       it. */
     keep(id, items) {
       const target = file(id);
       const body = target ? read(target) : null;

@@ -111,8 +111,8 @@ function startSessionList(host, opts = {}) {
     asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
     stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault,
   }, opts.list || {});
-  /* A conversation in the agent and place the New bar would use, started here rather than by the page: for New Session
-     while the page has no model to start it from. Temporary while the bar's hourglass is on, as from the page. */
+  /* A conversation in the agent and place the New bar would use, started here rather than by the page (newSession
+     below). Temporary while the bar's hourglass is on, as from the page. */
   const startHere = async () => {
     await list.refresh();
     const m = list.model();
@@ -171,7 +171,7 @@ function startSessionList(host, opts = {}) {
     /* New Session in the title bar, as the Claude Code panel's Sessions view has it: what a click on the New bar's half
        in the button colour does. The page starts it, so that the hourglass and a disabled half count, once it has said
        it is ready and has been sent a model; until then, as in a view not drawn yet, this starts one in the agent and
-       place the bar would use, and so does a page that answers it has no model to start it from (`missed`). */
+       place the bar would use, as it does when the page answers that it has no model to start from (`missed`). */
     newSession: async () => {
       if (view.drawn() && view.tell({ type: 'newSession' })) return 'asked';
       if (!view.visible) await reveal();

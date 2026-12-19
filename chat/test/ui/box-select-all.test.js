@@ -35,7 +35,7 @@ test('Select All is Ctrl+A off a Mac and Cmd+A on one, with no other key held', 
   assert.equal(C.selectAllKey(null, false), false);
 });
 
-test('the message box selects its words itself and keeps the key from going on to VS Code', () => {
+test('the box\'s keydown handler selects the words with input.select() and stops the key from going on to VS Code', () => {
   const at = PAGE.indexOf("  input.addEventListener('keydown', (e) => {\n    const composing = e.isComposing || e.keyCode === 229;");
   assert.ok(at > 0, 'the box\'s own keys');
   const head = PAGE.slice(at, at + 900);

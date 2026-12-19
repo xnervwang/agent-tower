@@ -200,11 +200,13 @@ function createConversationLinks(deps) {
       return { rev, list };
     },
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    /* Resolves to 'here', 'agentTower' or 'nowhere'. */
-    async open(sourceId, sessionId) {
+    /* Resolves to 'here', 'agentTower' or 'nowhere'. `near`, when given, is { cwd } of the conversation the link is on:
+       the folder of one no list has yet, such as a review or a fork that page has just started in its own folder. */
+    async open(sourceId, sessionId, near) {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string' || !sessionId) return 'nowhere';
       const c = list.find((e) => ids.same(e.sourceId, sourceId) && e.sessionId === sessionId);
-      const target = { sourceId, sessionId, title: c ? c.title : '', cwd: c ? c.cwd : '' };
+      const nearCwd = near && typeof near.cwd === 'string' ? near.cwd : '';
+      const target = { sourceId, sessionId, title: c ? c.title : '', cwd: (c && c.cwd) || nearCwd };
       if (ids.same(sourceId, ownId.current()) && (await deps.openOwn(sessionId, !!core)) !== false) return 'here';
       /* The session list knows where it is open, so it opens a closed one without first asking the other windows, and
          says so when another window or program has it. A row it no longer has goes to Agent Tower. */

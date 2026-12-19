@@ -6,8 +6,8 @@
 /*
  * The count of the conversations that need the user (src/views.js needing, src/session-rules.js needsYou), shown in four
  * places: the status bar entry, the Conversations view's badge, the session list's Needs you count and the session
- * list's badge. A source with a session list here: a conversation waiting for a dialog, one stopped with a question in
- * its plan, one asking while a turn runs (its dot the turn's green), the one in front waiting, each counts once in all four, and they change
+ * list's badge. A source with a session list here has a conversation waiting for a dialog, one stopped with a question
+ * in its plan, one asking while a turn runs and the one in front waiting; each counts once in all four, and they change
  * together when a plan gains or loses a question or another window reports a wait for a conversation of this project.
  * The window writes what its list counts and hides into its attention file (src/attention.js). Conversations of another
  * project that another window's list counts, or that wait with no list claiming them, add to the status bar entry and
@@ -108,8 +108,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const m = views.sessionList.model();
   const dot = (id) => (m.sections.flatMap((s) => s.rows).find((r) => r.id === id) || {}).dot;
   eq(['dialog', 'stopped', 'busy', 'old', 'quiet', 'front'].map(dot), ['red', 'red', 'green', '', '', 'red'],
-    'of those four, a dialog, a question once stopped and the one in front waiting are red, and a question while a turn runs keeps the turn\'s green, '
-      + 'as its tab does; a question from before the user\'s last message and a quiet one have none');
+    'the dot is red for the dialog, the stopped question and the one in front, the turn\'s green for a question while a turn runs, as its tab '
+      + 'shows, and none for a question from before the user\'s last message or a quiet one');
   const hover = (id) => (m.sections.flatMap((s) => s.rows).find((r) => r.id === id) || {}).hover || '';
   eq(/Asked you a question and is still working/.test(hover('busy')), true, 'the green one\'s hover says it asked you a question and is still working');
   const tip = plainOf(entry().tooltip).split('\n');

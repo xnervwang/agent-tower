@@ -4,18 +4,19 @@
 
 'use strict';
 /*
- * The window steps of test/vscode/chat/run.js share one window, so what a step leaves beside the editor area is the room
- * the next one has. Here, on a stand-in of the window: sideLeftAsFound() (test/vscode/chat/lib/editor-room.js) leaves
- * the secondary side bar shown or closed as a step found it, however the step ends, and checks that it did; widthTo()
- * follows a page that is built again while it lays it out, starts from a share it is given, lays out with a step's own
- * layout and gives back the share that left the width; laidOut() reads the width a step's own layout leaves only once
- * it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that
- * opens a conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout
- * as soon as it differs from the width before, as soon as it is near the share the group was given, or after a sleep.
- * Then, on a stand-in of the window's chat tabs: ownTabsClosed() (test/vscode/chat/lib/own-tabs.js) closes the chat tabs
- * a step opened, by the ids they are named by, however the step ends, those a step before left staying, and puts the
- * editor area back to one group. And over Codex's step files: every step of test/vscode/chat/run.js that opens a Codex
- * conversation in a tab runs through it, but the steps of the files listed that still close their tabs their own way.
+ * The window steps of test/vscode/chat/run.js share one window, so what a step leaves beside the editor area is the
+ * room the next one has. Here, on a stand-in of the window: sideLeftAsFound() (test/vscode/chat/lib/editor-room.js)
+ * leaves the secondary side bar shown or closed as a step found it, however the step ends, and checks that it did;
+ * widthTo() follows a page that is built again while it lays it out, starts from a share it is given, lays out with a
+ * step's own layout and gives back the share that left the width; laidOut() reads the width a step's own layout leaves
+ * only once it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that opens a
+ * conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout as soon
+ * as it differs from the width before, as soon as it is near the share the group was given, or after a sleep. Then, on
+ * a stand-in of the window's chat tabs: however a step ends, ownTabsClosed() (test/vscode/chat/lib/own-tabs.js) closes
+ * the chat tabs it opened, found by the ids they were opened with, leaves the tabs of earlier steps open and puts the
+ * editor area back to one group. Last, Codex's step files: every step of test/vscode/chat/run.js that opens a Codex
+ * conversation in a tab runs through ownTabsClosed(), except the steps of the listed files, which still close their
+ * tabs their own way.
  */
 const fs = require('fs');
 const path = require('path');
@@ -209,8 +210,8 @@ module.exports = async ({ eq, root }) => {
   }
   // ownTabsClosed
   const own = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'own-tabs.js'));
-  /* The window's chat tabs, each named by the id it opened with, `shows` the conversation its page shows; and how many
-     editor groups the editor area has. The tabs of `stuck` do not close. */
+  /* The window's chat tabs, each named by the id it opened with and with `shows` set to the conversation its page
+     displays; and how many editor groups the editor area has. The tabs of `stuck` do not close. */
   const tabWindow = (ids, { stuck = [] } = {}) => {
     const w = { tabs: ids.map((id) => ({ id, shows: id })), groups: 1, closed: [], single: 0 };
     const call = async (body, arg) => {
@@ -239,18 +240,18 @@ module.exports = async ({ eq, root }) => {
       return 'done';
     })(t);
     eq([got, w.tabs.map((x) => x.id), w.closed, w.groups, checks.map((c) => c.cond)], ['early', ['left-before'], ['waited'], 1, [false, true]],
-      'ownTabsClosed: a step that returns early after a check failed has its tab closed by the id it opened with, though another conversation took its page over; the tab a step before left stays; the editor area is one group again');
+      'ownTabsClosed: a step that returns early after a failed check has its tab closed by the id it opened with, even though another conversation took over the page, and the editor area is one group again');
   }
   {
     const { w, t, checks, open } = tabWindow([]);
     const err = await own.ownTabsClosed(async () => { open('one'); open('two'); throw new Error('the step failed'); })(t).then(() => '', (e) => e.message);
-    eq([err, w.tabs, w.closed, checks.map((c) => c.cond)], ['the step failed', [], ['one', 'two'], [true]], 'ownTabsClosed: a step that throws has its tabs closed too, and the error goes on');
+    eq([err, w.tabs, w.closed, checks.map((c) => c.cond)], ['the step failed', [], ['one', 'two'], [true]], 'ownTabsClosed: a step that throws has its tabs closed too, and the error still reaches the caller');
   }
   {
     const { w, t, checks, open } = tabWindow(['left-before']);
     await own.ownTabsClosed(async (x) => { open('mine'); await own.closeChatTabs(x.call, ['mine']); })(t);
     eq([w.tabs.map((x) => x.id), w.single, checks.map((c) => [c.cond, c.data.opened])], [['left-before'], 0, [[true, []]]],
-      'ownTabsClosed: a step that closed its own tab leaves nothing more to close, and one group is left as it is');
+      'ownTabsClosed: after a step that closed its own tab, nothing is closed and a single group is left alone');
   }
   {
     const { w, t, checks, open } = tabWindow([], { stuck: ['kept'] });
@@ -267,7 +268,7 @@ module.exports = async ({ eq, root }) => {
     const { w, t, checks, open } = tabWindow([]);
     const got = await own.ownTabsClosed(async (x, part) => { open('with-part'); return part; })(t, 'cx-compare-work-items');
     eq([got, w.tabs, checks.map((c) => c.cond)], ['cx-compare-work-items', [], [true]],
-      'ownTabsClosed: what else the step is called with beside t goes on to it, as cx-compare-work-items is told its part of the cases');
+      'ownTabsClosed: the step gets the arguments it was called with after t, as cx-compare-work-items gets its share of the cases');
   }
   {
     const { w, t, open } = tabWindow(['left-before']);
@@ -305,12 +306,12 @@ module.exports = async ({ eq, root }) => {
     'cx-goalpill', 'cx-hiddenmodel', 'cx-judge', 'cx-jumps', 'cx-mapquiet', 'cx-queue-reload-official', 'cx-reopentime', 'cx-rowtime', 'cx-scope',
     'cx-subrow', 'cx-winsandbox-official'];
   eq([cxSteps.length > 60, cxSteps.some((x) => x.step === 'cx-compare' && x.file === 'cx-compare')], [true, true],
-    'the steps of run.js that run a Codex step file are read from it, those that call it by the name it is bound to as well');
+    'the steps of run.js that run a Codex step file are found, including those that call it under the name it is bound to');
   const cxFiles = fs.readdirSync(cxLib).filter((n) => /^cx-[\w-]+\.js$/.test(n)).map((n) => n.slice(0, -3));
   eq(cxFiles.filter((f) => !OWN_WAY.includes(f) && OPENS_TAB.test(cxText(f)) && !cxSteps.some((x) => x.file === f)), [],
-    'every Codex step file that opens a conversation in a tab, but those listed, is run by a step of run.js in a way read here');
+    'each Codex step file that opens a conversation in a tab, other than the listed ones, is run by a step of run.js found here');
   eq(cxSteps.filter((x) => !OWN_WAY.includes(x.file) && OPENS_TAB.test(cxText(x.file)) && !throughOwn(cxText(x.file), x.fn)).map((x) => x.step), [],
-    'every Codex step that opens a conversation in a tab, but those of the files listed, runs through ownTabsClosed (lib/own-tabs.js), which closes the tabs it opened, by their ids, in a finally however it ends');
+    'each Codex step that opens a conversation in a tab, other than those of the listed files, runs through ownTabsClosed (lib/own-tabs.js)');
   eq(OWN_WAY.filter((f) => !cxFiles.includes(f) || !OPENS_TAB.test(cxText(f)) || /\bownTabsClosed\(/.test(cxText(f))), [],
     'each file listed still opens a Codex conversation in a tab, and none of its steps runs through ownTabsClosed yet');
 };

@@ -10,10 +10,10 @@
  * official ones. In both, the tabs carry the agents' official logos packed with Agent Tower (chat/src/host/logo.js), the
  * very same icon files in the one window as in the other. In each, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
- * stopped. The row then shows a green dot, a red dot and no mark, in a light and a dark theme: every agent's tabs carry
+ * stopped. In a light and a dark theme, the row then shows a green dot, a red dot and no mark: every agent's tabs carry
  * the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
  * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
- * marked unread, which puts an envelope after its title and leaves its icon the stopped one.
+ * marked unread, which puts an envelope after its title and keeps the stopped icon.
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
  * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
@@ -49,7 +49,7 @@ const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).j
 const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
 /* The envelope after a title with an unread reply, by theme (chat/src/shared/envelope.js). */
 const ENVELOPES = { dark: COLOUR, light: TEXT };
-/* What Claude Code's tab icon carries in each state: the same marks as every agent's tabs. */
+/* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
   stopped: 'with no dot and no ring',
   working: 'with a filled green dot at its top right, the logo cut away round it',
@@ -115,7 +115,7 @@ async function run(t) {
      made here (else opened again from the first window's). `words` say what each tab's icon looks like, `also` what
      else the pictures show, and `pics` take the window's three pictures. `states`, for one window only, takes the
      pictures of Claude Code's tab in its other states: { stopped, background, waiting, unread }, each { dark, light }
-     but stopped's { dark }. Gives each of the three pictures' icons by agent. */
+     except stopped, which is { dark } only. Resolves to the icons in each of the three pictures, by agent. */
   const look = async (name, more, fresh, words, also, pics, states = null) => {
     const seen = [];
     const w = await own(name, more);
@@ -216,14 +216,14 @@ async function run(t) {
       const ended = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' ? s : null; }, 60000);
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));
       if (states && ended) {
-        /* Claude Code's tab, the first of the row, in front, so that the replies of its next turns are read as they come
-           and its title has no envelope until the reply is marked unread. */
+        /* Brings Claude Code's tab, the first of the row, to the front, so that the replies of its next turns are read
+           as they come and its title has no envelope until the reply is marked unread. */
         await call('await vscode.commands.executeCommand("workbench.action.openEditorAtIndex1"); return true;');
         const inFront = await until(async () => (((await tabs()) || []).find((x) => x.id === ids.claude && x.active) || null), 10000, 200);
         check(!!inFront, `${name}: Claude Code's tab, the first of the row, comes to the front`, await tabs());
         const labelOf = async () => (((await tabs()) || []).find((x) => x.id === ids.claude) || {}).label || '';
-        /* Claude Code's tab in `state`, in theme `which`: its icon the file Agent Tower draws for that state, and with
-           `unread` an envelope after its title; then `pic` takes the row. */
+        /* Checks Claude Code's tab in `state` and theme `which`: its icon must be the file Agent Tower draws for that
+           state, with an envelope after its title when `unread`; then `pic` takes the row. */
         const claudeIs = async (state, which, pic, { unread = false, why } = {}) => {
           await theme(which);
           const want = iconName('claude', state, which);
@@ -248,7 +248,7 @@ async function run(t) {
           const back = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' && Number(s.lastReplyAt) > Number(bg.lastReplyAt) ? s : null; }, 120000, 500);
           check(!!back, `${name}: once its background command has ended, Claude Code's conversation replies on its own and stops`, await snapshot(ids.claude));
         }
-        /* A question in its plan for the user, asked after the user's last message: a red dot. */
+        /* A plan question for the user, asked after the user's last message, gives a red dot. */
         const plans = await ext('return api.test.plan().dir;');
         const plan = path.join(plans, `${ids.claude}.json`);
         writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'waiting', waitingOn: 'user', question: 'Which port should the server listen on?', asked: new Date(Date.now() + 1000).toISOString() }] });

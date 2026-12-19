@@ -13,8 +13,8 @@
  *   - in the Agent map (opened with /tasks), running work marked in the green of the tab marks, the conversation's row
  *     ringed in it while only work it started runs, and a subagent that finished in the success green
  *     (--cc-success-mark);
- *   - a wait for you in the tab marks' fixed red, the same in every theme: the conversation's row in the map, and the
- *     background pill's dot. The pictures show the row's dot set to the waiting one by the test.
+ *   - the waiting state in the tab marks' fixed red, on the conversation's row in the map and on the background pill's
+ *     dot.
  * The test adds the line, the bar and the message to the page the way the page draws them (chat.js), so that their
  * styles can be read without the program running a compaction, a plan or a command; the theme and the tab are put back
  * as they were.
@@ -125,7 +125,7 @@ function read() {
       dot.remove();
     }
   }
-  /* The pill's dot while the conversation waits for you, read with the pill's data-dot set to it for the moment. */
+  /* The pill's dot while the conversation waits for you. */
   const pill = document.getElementById('background');
   const sum = pill && pill.querySelector(':scope > summary');
   if (sum) {
@@ -148,7 +148,8 @@ function read() {
   };
 }
 
-/* In the page: the conversation's row in the open map drawn with the waiting dot (`on`), for a picture, or as it was. */
+/* In the page: gives the conversation's row in the open map the waiting dot for a picture (`on`), or puts its own
+   dot back. */
 function showWaiting(on) {
   const dot = document.querySelector('#background .map-dialog .map-main .map-dot');
   if (!dot) return false;
@@ -192,7 +193,7 @@ async function run(t) {
       check(!!map && !!map.done && map.done.fill === map.done.success && map.done.opacity === '1',
         `${tag}: a subagent that finished is marked in the success green, ${map && map.done ? map.done.success : '?'}, not the stopped grey`, map || await now());
       check(!!map && !!map.wait && map.wait.row === RED && map.wait.pill === RED,
-        `${tag}: a wait for you is the tab marks' fixed red, ${RED}, on the conversation's row in the map and on the background pill's dot`, map || await now());
+        `${tag}: waiting for you is shown in the tab marks' fixed red, ${RED}, on the conversation's row in the map and on the background pill's dot`, map || await now());
       const shown = tag !== 'hc' && await c.f.evaluate(showWaiting, true).catch(() => false);
       const opts = { features: ['claude-map-states'], part: common.EDITOR,
         expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row, its dot a small filled bright red one (the test sets it to the waiting dot for this picture). Behind the dimmed page, the message "/compact keep the plan" with "/compact" in a semibold monospace font smaller than the words after it, and a line "Compacted · manual · from 61k tokens" between two rules. The map is not empty and no error is shown.` };

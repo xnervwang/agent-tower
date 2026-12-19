@@ -7,9 +7,9 @@
  * What a key typed into the message box writes (media/chat.js): the send button's state (paintSend), the list under the
  * box closed when no list is open (closeMenu) and a Claude Code page's "Esc to stop" (paintStopHint) run on every key,
  * and each writes an element's `hidden` only when it changes. The row's and the dock's mutation observers
- * (media/composer-fit.js, media/dock-yield.js) are told of every write of it, even of the value it has, and each
- * reads the row or the whole page again for it: on a long conversation's page that took milliseconds a key. The window
- * step typing-lag times the keys themselves.
+ * (media/composer-fit.js, media/dock-yield.js) see every write of `hidden`, even one that leaves its value as it was,
+ * and each reads the row or the whole page again for it: on a long conversation's page that took milliseconds a key.
+ * The window step typing-lag times the keys themselves.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +18,7 @@ const path = require('path');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
-/* The text of the page's function `name`, from its line to the line that closes it at the same indent. */
+/* The text of the page's function `name`, up to the closing brace at its indent. */
 function pageFn(name) {
   const at = PAGE.indexOf(`\n  function ${name}(`);
   assert.ok(at > 0, `the page has ${name}()`);
@@ -32,7 +32,7 @@ function counted(hidden) {
   return e;
 }
 
-test('typing into the box with nothing changing writes no button\'s hidden, on each agent\'s page, and a change writes it once', () => {
+test('on each agent\'s page, typing that changes nothing writes neither button\'s hidden, and a change writes each once', () => {
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const make = new Function('AGENT', 'running', 'input', 'attached', 'stopBtn', 'sendBtn', 'caps', 'composerSet', 'paintStopHintNow',
       `${pageFn('paintSend')}\nreturn paintSend;`);
@@ -46,17 +46,17 @@ test('typing into the box with nothing changing writes no button\'s hidden, on e
     paint();
     const was = [stopBtn.writes, sendBtn.writes];
     for (const w of ['f', 'fi', 'fix', 'fix t', 'fix th']) { input.value = w; paint(); }
-    assert.deepEqual([stopBtn.writes, sendBtn.writes], was, `${agent}: five keys with no turn running write neither button's hidden`);
+    assert.deepEqual([stopBtn.writes, sendBtn.writes], was, `${agent}: five keys with no turn running`);
     assert.deepEqual([stopBtn.hidden, sendBtn.hidden], [true, false], `${agent}: Send shows, Stop does not`);
     s.busy = true;
     input.value = '';
     paint();
     assert.deepEqual([stopBtn.hidden, sendBtn.hidden], [false, true], `${agent}: a turn running with the box empty, Stop shows in Send's place`);
-    assert.deepEqual([stopBtn.writes, sendBtn.writes], [was[0] + 1, was[1] + 1], `${agent}: each written once as it changes`);
+    assert.deepEqual([stopBtn.writes, sendBtn.writes], [was[0] + 1, was[1] + 1], `${agent}`);
   }
 });
 
-test('a key typed with no list open leaves the closed list\'s hidden unwritten', () => {
+test('a key typed with no list open does not write the closed list\'s hidden', () => {
   const make = new Function('menuEl', 'state', `let menu = state.menu, slashAsked = false, fileTimer = 0;\n${pageFn('closeMenu')}\nreturn () => { menu = state.menu; closeMenu(); state.menu = menu; };`);
   const menuEl = Object.assign(counted(true), { dataset: {}, replaceChildren() {} });
   const state = { menu: null };
@@ -79,11 +79,11 @@ test('a Claude Code page\'s "Esc to stop" is written only as it shows or hides',
   const doc = { hasFocus: () => true, activeElement: input };
   const paint = make('Claude Code', input, () => false, () => true, { dots, word: { textContent: 'Working…' } }, statusEl, () => true, () => ({}), doc, state);
   for (const v of ['', '']) { input.value = v; paint(); }
-  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], [0, 0], 'the box empty: both stay hidden and unwritten');
+  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], [0, 0], 'the box empty: neither is shown or written');
   input.value = 'a';
   paint();
-  assert.deepEqual([state.stopSaid.hidden, state.stopHint.hidden], [false, false], 'words in the box while the turn runs: it shows');
+  assert.deepEqual([state.stopSaid.hidden, state.stopHint.hidden], [false, false], 'words in the box while the turn runs: the hint shows');
   const was = [state.stopSaid.writes, state.stopHint.writes];
   for (const v of ['ab', 'abc', 'abcd']) { input.value = v; paint(); }
-  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], was, 'more keys while it shows write nothing more');
+  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], was, 'further keys while it shows write nothing');
 });

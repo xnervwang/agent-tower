@@ -71,7 +71,7 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   assert.deepStrictEqual([empty.kind, empty.blank, empty.title], ['user', true, 'New conversation'], 'no message yet, open here: a new conversation, which the list shows');
   const other = (await source.listSessions({ folders: [path.join(folder, 'elsewhere-not-here')] })).sessions;
   assert.deepStrictEqual(other.map((s) => [s.sessionId, s.project]), [[id, path.basename(folder)]],
-    'for another folder it is listed only as a conversation of another project open here, with the name of its project');
+    'for another folder it is listed only as another project\'s conversation open here, under that project\'s name');
 
   /* The reply lands while the window does not have the focus, where nobody sees it, so that only noteSeen below marks
      it seen. */

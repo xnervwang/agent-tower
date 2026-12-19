@@ -7,7 +7,7 @@
  * The stand-in app-server's answers for the window step cx-cards (test/vscode/chat/lib/cx-cards.js), loaded through
  * FAKE_CODEX_EXTRA with lib/cx-timeline-rows.js's:
  *
- *   turn/start "cl-ask"        a question asked as Codex asks one by default (request_user_input): not isBlocking, with
+ *   turn/start "cl-ask"        a question of the kind Codex asks by default (request_user_input): not isBlocking, with
  *                              no autoResolutionMs, "Which environment should I deploy to?" with Staging and
  *                              Production; the reply then says "You picked Staging."
  *   turn/start "cl-ask hold"   the same question, held until the file named by CL_CARDS_GATE exists, so that the

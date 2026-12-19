@@ -63,7 +63,8 @@ function withModelChoice(inner, deps) {
     /* Whether a message that begins a turn has a userMessageTaken once its program takes it (Claude Code's and
        OpenCode's), so that the same receipt waits for the program to take the message. */
     get takenSignal() { return inner.takenSignal === true; },
-    /* Whether send() takes { op, before } and keeps the message until the conversation host has it (src/agent-host/remote.js). */
+    /* Whether send() takes { op, before } and keeps the message until the conversation host has it
+       (src/agent-host/remote.js). */
     get keepsSends() { return inner.keepsSends === true; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },

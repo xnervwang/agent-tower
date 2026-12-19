@@ -1654,7 +1654,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     let waits = null;
     for (const end = Date.now() + 10000; !waits && Date.now() < end;) { waits = seen.find((ev) => ev.type === 'sendWait' && ev.reason === 'elsewhere'); if (!waits) await new Promise((r) => setTimeout(r, 50)); }
     eq([waits && waits.where, seen.some((ev) => ev.type === 'userMessage' && ev.held === true && ev.waiting === true && ev.text === 'hi'), starts().length - before], ["Claude Code's panel", true, 0],
-      'and a Conversation of it that the engine hands out does not start the program: the message waits, held, under a line that says where it is open');
+      'and a Conversation of it that the engine hands out does not start the program: the message is held under a line that says where the conversation is open');
     await e2.dispose();
   }
 

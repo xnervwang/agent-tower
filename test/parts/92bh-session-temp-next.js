@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The New bar's hourglass, which the session list keeps for its window (src/session-list.js armTemp): the page's clicks
- * turn it on and off, numbered, and the model carries it; a conversation the user starts from another New Conversation
- * entry takes it (takeTemporaryNext) only from an agent that starts temporary conversations, and only in a trusted
- * window, which turns it off; a temporary conversation the list starts turns it off as well; and New Session in the
+ * The New bar's hourglass (src/session-list.js armTemp), which the session list keeps for each window: the page's
+ * clicks turn it on and off, each with a number, and the model carries it. A conversation the user starts from another
+ * New Conversation entry takes it (takeTemporaryNext) only from an agent that starts temporary conversations, and only
+ * in a trusted window; taking it turns it off, and so does a temporary conversation the list starts. New Session in the
  * title bar, started by the host because the page has no model yet, is temporary while it is on (session-list-host.js
  * startHere). The chat pages ask through the core's newAgent.takeTemporary (src/host.js).
  */
@@ -47,7 +47,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([glass(), list.temporaryNext()], [{ on: false, seq: 0 }, false], 'the hourglass starts off');
   fired = 0;
   list.armTemp(true, 1);
-  eq([glass(), list.temporaryNext(), fired > 0], [{ on: true, seq: 1 }, true, true], "the page's click turns it on, its number kept, and the list tells its listeners");
+  eq([glass(), list.temporaryNext(), fired > 0], [{ on: true, seq: 1 }, true, true], "the page's click turns it on with its number, and the list tells its listeners");
   fired = 0;
   list.armTemp(true, 1);
   eq(fired, 0, 'the same state again changes nothing');
@@ -61,23 +61,23 @@ module.exports = async ({ eq, tmp, root }) => {
 
   list.armTemp(true, 4);
   list.armTemp(false, 2);
-  eq(glass(), { on: false, seq: 4 }, "a page made again, whose clicks count from the start, still turns it on or off, the number staying the latest");
+  eq(glass(), { on: false, seq: 4 }, "a reloaded page, whose clicks are numbered from 1 again, still turns it on or off, and the highest number is kept");
   list.armTemp(true, 5);
   eq(await list.create('codex', 'tab', '', { temporary: true }), 'done', 'the list starts a temporary conversation');
-  eq([glass().on, list.isTemporary('codex', 'codex-new1')], [false, true], 'which turns the hourglass off');
+  eq([glass().on, list.isTemporary('codex', 'codex-new1')], [false, true], 'starting it turns the hourglass off');
   list.armTemp(true, 6);
-  eq([await list.create('codex', 'tab', ''), glass().on], ['done', true], 'an ordinary one the list starts leaves it on');
+  eq([await list.create('codex', 'tab', ''), glass().on], ['done', true], 'an ordinary conversation the list starts leaves the hourglass on');
 
   /* The host side: New Session in the title bar started by the host, and the chat pages' question to the core. */
   const hostSrc = fs.readFileSync(path.join(root, 'src', 'session-list-host.js'), 'utf8');
   eq(/return m\.newSource \? list\.create\(m\.newSource, m\.newWhere, '', \{ temporary: list\.takeTemporaryNext\(m\.newSource\) \}\) : 'nowhere';/.test(hostSrc), true,
-    'New Session started by the host is temporary while the hourglass is on, and takes it');
+    'New Session started by the host is temporary while the hourglass is on, which turns the hourglass off');
   const coreSrc = fs.readFileSync(path.join(root, 'src', 'host.js'), 'utf8');
   eq(/takeTemporary: \(sourceId\) => \{[\s\S]{0,400}views\.sessionList\.takeTemporaryNext\(id\) === true/.test(coreSrc), true,
     "the core's newAgent.takeTemporary asks the session list");
   const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
   eq([/send\(\{ kind: 'tempNext', on: tempOn, seq: \+\+tempSeq \}\);/.test(page), /if \(!t \|\| !Number\.isInteger\(t\.seq\) \|\| t\.seq < tempSeq\) return;/.test(page),
     /takeTemp\(model\);\n\s+newTemp\.disabled = !cur\.temporary;/.test(page)], [true, true, true],
-  "the page tells the host of each click, numbered, and draws the model's hourglass only once the host has the latest click");
+  "the page sends each click with a number and draws the model's hourglass only once the host has the latest click");
   list.dispose();
 };

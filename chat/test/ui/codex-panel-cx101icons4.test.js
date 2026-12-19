@@ -197,17 +197,17 @@ test("chat.js leads a page command's slash row with its icon before codex-chrome
   assert.match(PAGE, /const lead = it\.page \? it\.icon \|\| 'symbol-event' : CH \? CH\.slashIcon\(it\) : '';\n\s*if \(grouped \|\| it\.page \|\| CH\) row\.append\(lead \? icon\(lead\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
 });
 
-test("on a Codex page every slash row is led by an icon or a blank as wide, as Codex's own command list", () => {
+test("on a Codex page every slash row starts with an icon or an empty space of the same width, like Codex's own command list", () => {
   assert.equal(CH.slashIcon({ name: 'compact' }), 'circle-large-outline', 'Compact: a ring');
   assert.equal(CH.slashIcon({ name: 'init' }), 'file', 'Init: a file');
   assert.equal(CH.slashIcon({ name: 'compact', page: true }), '', 'a page command keeps the host\'s icon');
   assert.equal(CH.slashIcon({ name: 'prompts:triage' }), '', 'another of Codex\'s commands: none');
   assert.equal(CH.slashIcon(null), '');
   const shared = /\n\.menu-icon-space \{([^}]*)\}/.exec(SHARED);
-  assert.ok(shared && /width: 16px;/.test(shared[1]), 'the blank is 16px wide');
+  assert.ok(shared && /width: 16px;/.test(shared[1]));
 });
 
-test("codex-composer.css: on a Codex page the slash menu spans the message box's width, as Codex's own does", () => {
+test("codex-composer.css: a Codex page's slash menu takes the message box's full width, like Codex's own", () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
   assert.equal(value(rule(css, 'body[data-agent="Codex"] #menu[data-kind="slash"]'), 'max-width'), '100%');
 });

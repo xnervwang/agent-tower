@@ -6,7 +6,7 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-menu-rows.js: the
    program lists COMMANDS, two of them with the shorter words a program gives for a command's line in the menu
    (menuDescription), and one skill of a plugin's; it says it refuses reports for the session (feedback_mode disabled),
-   and each turn says the organization refuses feedback too (productFeedbackDisabled); get_skills_dialog gives SKILLS,
+   and each turn says the organization refuses feedback too (productFeedbackDisabled). get_skills_dialog gives SKILLS,
    the one that command stands for. */
 const COMMANDS = Object.freeze([
   { name: 'compact', description: 'Free up context by summarizing the conversation so far' },

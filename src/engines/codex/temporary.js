@@ -16,8 +16,8 @@
  *   refused   while this window has it or one of its sub-agents open, or another process has one of them loaded
  *             (index.js holderOf, and Codex's own refusal when another process holds the writer lock), or a sub-agent
  *             still runs once it was told to stop
- *   stopped   first, as deleting it ends all it does: each sub-agent Codex lists as running, as Codex's panel stops one
- *             (subagent-stop.js stopChild), and the commands it and its sub-agents left running
+ *   stopped   first, since deleting it ends all it runs: each sub-agent Codex lists as running, the way Codex's panel
+ *             stops one (subagent-stop.js stopChild), and the commands it and its sub-agents left running
  *             (thread/backgroundTerminals/clean)
  *   deleted   its sub-agents' threads, in the reverse of the order Codex lists them, then its own; one Codex has no
  *             record of, deleted already or never kept, counts as deleted, as does an ephemeral one

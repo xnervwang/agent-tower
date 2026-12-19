@@ -214,10 +214,10 @@ function dimShare(fg, bg, least) {
     icon('hourglass', 'sl-icon sl-hollow'), icon('hourglassSolid', 'sl-icon sl-solid'));
   newTemp.dataset.tool = 'temp';
   newTemp.setAttribute('aria-pressed', 'false');
-  /* The hourglass is the window's, kept by the host (src/session-list.js armTemp), which another entry turns off when it
-     starts the temporary conversation: a click turns it on or off here at once and tells the host, each click numbered,
-     and a model's hourglass is drawn once the host has taken the latest click (takeTemp), so that a model sent before
-     that click does not turn it back. */
+  /* The hourglass belongs to the window and is kept by the host (src/session-list.js armTemp), which turns it off when
+     another entry starts the temporary conversation. A click turns it on or off here at once and tells the host the
+     click's number, and a model's hourglass is drawn only once the host has taken the latest click (takeTemp), so that
+     a model sent before that click does not turn it back. */
   let tempOn = false;
   let tempSeq = 0;
   const drawTemp = () => { newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
@@ -500,7 +500,7 @@ function dimShare(fg, bg, least) {
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
     }
-    /* A temporary conversation counting down to its deletion: Keep, Delete Now and Open, as its notification has. */
+    /* A temporary conversation counting down to its deletion: Keep, Delete Now and Open, its notification's buttons. */
     for (const c of model.temps || []) {
       const line = el('div', 'sl-note sl-notice sl-countdown');
       line.append(el('span', 'sl-note-text', c.text));

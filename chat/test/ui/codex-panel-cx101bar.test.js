@@ -101,8 +101,7 @@ test('the row stays on one line as long as Codex\'s own buttons can give up thei
   assert.deepEqual(rowAt(500), { line: false, off: ['mode'] }, '500: one line, the approval mode its icon, IDE context its words');
   for (const page of [541, 566]) assert.deepEqual(rowAt(page), { line: false, off: ['ide'] }, `${page}: one line, IDE context its icon, the approval mode its words`);
   assert.deepEqual(rowAt(786), { line: false, off: [] }, '786: one line, every word');
-  /* A goal's pill coming into the row: the row stays on one line where giving up words makes room for it, so that the
-     message box keeps its height. */
+  /* With a goal's pill too, so that the message box keeps its height. */
   for (const page of [541, 566]) assert.deepEqual(rowAt(page, { pill: true }), { line: false, off: ['ide', 'mode'] }, `${page} with a goal's pill: still one line`);
   assert.deepEqual(rowAt(786, { pill: true }), { line: false, off: [] }, '786 with a goal\'s pill: the pill in the row, every word');
   assert.deepEqual(rowAt(440, { pill: true }), { line: true, off: [] }, '440 with a goal\'s pill: no room even with every word given up, so the line under it');
@@ -110,7 +109,7 @@ test('the row stays on one line as long as Codex\'s own buttons can give up thei
   const asked = [];
   CH.rowLayout((line, off) => { asked.push(`${line ? 'line' : 'row'}:${off.join(' ')}`); return false; });
   assert.deepEqual(asked.slice(0, 6), ['row:', 'row:ide plan', 'row:ide mode', 'row:plan mode', 'row:ide plan mode', 'line:'],
-    'the row is tried as it is, then with words given up, and the line under it comes last');
+    'rowLayout tries the row as it is, then with words given up, and the line under it last');
 });
 
 test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, then the ring and the pill, with no gap in the line\'s middle', () => {

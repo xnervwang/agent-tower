@@ -565,10 +565,9 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
-/* On a Codex page the card of a waiting approval takes the message box's place, as on Codex's own page (chat.js
-   coverBox marks the bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their
-   contents and the caret kept, until the approval is answered or its card is folded. Work locally stays on its own
-   under the card. */
+/* The card of a waiting approval takes the message box's place, as on Codex's own page (chat.js coverBox marks the
+   bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their contents and the caret
+   kept, until the approval is answered or its card is folded. Work locally stays on its own under the card. */
 body[data-agent="Codex"] #bottom[data-cx-approval] #composer {
   display: none;
 }
@@ -884,9 +883,8 @@ body.cx-chrome #model .cx-model-tier svg {
   width: 14px;
   height: 14px;
 }
-/* The model pill shows a model Codex does not list by its id (codex-chrome.js pillName), cut short with an ellipsis
-   past 200px so that the effort after it stays in sight, the pill being 260px at most; the pill's hover shows it
-   whole. */
+/* The model pill shows a model Codex does not list by its id (codex-chrome.js pillName). The pill is 260px at most, so
+   the id is cut with an ellipsis past 200px to keep the effort after it in sight; hovering the pill shows the whole id. */
 body.cx-chrome #model .model-name[data-cx-own] {
   display: inline-block;
   max-width: 200px;
@@ -1525,9 +1523,9 @@ body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-mode
 #homeModel .cx-model-retry-ico {
   color: var(--vscode-descriptionForeground);
 }
-/* The home page's model button shows a model Codex does not have by its id (codex-home.js modelParts), cut short with
-   an ellipsis past 200px as a conversation's pill is; the hidden copy that keeps the button's room in the row
-   (chat-sidebar.js home-fit-size) is cut the same. The button's hover shows the id whole. */
+/* The home page's model button shows a model Codex does not have by its id (codex-home.js modelParts), cut at 200px
+   like the model pill's, and so is the hidden copy that reserves the button's width in the row (chat-sidebar.js
+   home-fit-size). Hovering the button shows the whole id. */
 #homeModelFit .home-model-name[data-cx-own] {
   display: inline-block;
   max-width: 200px;
@@ -1830,8 +1828,8 @@ body[data-agent="Codex"] #log {
 /* Opening a conversation that has messages, the page holds itself back until they are drawn and the message box's row
    with them (src/ui/chat-panel.js data-opening "rows", media/chat.js opened): Codex's mark in the page's middle
    meanwhile, as Codex's page opens one, and then the whole page at once. The page is kept from sight, not from layout
-   or the focus. The block the page shows over itself until it has drawn the conversation (#atSplash,
-   src/ui/opening-splash.js) stays in sight. */
+   or the focus. The opening splash (#atSplash, src/ui/opening-splash.js), which covers the page until the
+   conversation is drawn, stays in sight. */
 #cxOpening {
   display: none;
 }
