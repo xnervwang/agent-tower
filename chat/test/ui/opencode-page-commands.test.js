@@ -58,7 +58,7 @@ test("in the menu they take their places as on a Claude Code page, and an OpenCo
   for (const name of ['help', 'bookmarks', 'mention', 'effort']) {
     const theirs = [...OPENCODE, { name, description: "OpenCode's own" }];
     const rows = C.slashItems(theirs, OWN, name, how).filter((c) => c.name === name);
-    assert.deepEqual(rows.map((c) => [c.page === true, c.description]), [[false, "OpenCode's own"]], `/${name} of OpenCode's own keeps its place`);
+    assert.deepEqual(rows.map((c) => [c.page === true, c.description]), [[false, "OpenCode's own"]], `OpenCode's own /${name} keeps its place`);
     assert.equal(P.bareOver(`/${name}`, OWN), null, `the page leaves /${name} typed in full to OpenCode`);
   }
 });

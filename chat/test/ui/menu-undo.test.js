@@ -93,7 +93,7 @@ test('a chat tab in front when the window opens has them from the start', () => 
   mu.dispose();
 });
 
-test('Undo and Redo tell every page shown, and run VS Code\'s own command with the arguments they came with', async () => {
+test('Undo and Redo pass the command to every page shown, and run VS Code\'s own command with the arguments they came with', async () => {
   const f = fakeVscode();
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
   const a = fakePage(), b = fakePage();

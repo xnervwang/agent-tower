@@ -30,7 +30,7 @@
  *   waiting   opened over the list, the dialog shows at once the meter's 5-hour and weekly windows with Loading usage
  *             data… at its foot, as the panel's dialog draws its known windows while get_usage is awaited (account.js
  *             knownLimitsOf(), claude-extras.js waitingUsageView()), and the figures then fill the dialog in place:
- *             the view command asked with `waiting`, the list's accountWaiting(), the view's two messages and the
+ *             the view command called with `waiting`, the list's accountWaiting(), the view's two messages and the
  *             page's usageDialog()
  *   spacing   drawn over the list, the dialog's bars are 16px apart, as in the panel's dialog
  *   opening   on the chat page, while get_usage is awaited, the dialog shows the account the engine already knows and
@@ -343,7 +343,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         row({ notes: [{ text: 'You\u2019ve hit your monthly spend limit', stop: true }] }),
       ], 'credits: on a Pro or Max plan, the monthly spend limit hit, or no credits left, said after the bar or alone, as the note that no more can be spent');
       eq([of({ is_enabled: false, disabled_reason: 'out_of_credits' }, 'team'), of(cap, 'free'), of(cap, null), of(cap, undefined), A.creditsOf({}, 'pro'), A.creditsOf(null, 'pro')],
-        [null, null, null, null, null, null], 'credits: none on a Team plan with them turned off, on a plan the panel gives none, or without them in the answer');
+        [null, null, null, null, null, null], 'credits: no credits row on a Team plan with credits turned off, on a plan the panel shows none for, or when the answer has none');
 
       const report = (available) => ({ session: { total_cost_usd: 0, total_api_duration_ms: 0, total_duration_ms: 1000, total_lines_added: 0, total_lines_removed: 0, model_usage: {} },
         subscription_type: 'pro', rate_limits_available: available, rate_limits: { extra_usage: cap }, at: NOW });

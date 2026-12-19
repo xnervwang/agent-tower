@@ -114,7 +114,7 @@ test('the box closes only once the page has taken the sketch; if the page refuse
   assert.match(ui, /const refused = refusalOf\(attach\([\s\S]*?\} \}\)\);\n\s*if \(refused\) \{ say\(refused\); paint\(\); return; \}\n\s*finish\(\);/);
 });
 
-test('the drawer is dragged by itself, its edge above and below the canvas, not by what it holds', () => {
+test('the drawer is dragged only by its own edges above and below the canvas, not by what it holds', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-ui.js'), 'utf8');
   assert.match(ui, /box\.addEventListener\('pointerdown', \(e\) => \{\n\s*if \(e\.target !== box\) return;/);
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-editor.css'), 'utf8');
