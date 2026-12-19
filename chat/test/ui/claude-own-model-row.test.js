@@ -45,7 +45,7 @@ test('a choice held on a running program is remembered while the list has it, an
   assert.equal(third.add.row.id, X, 'and on every list after that one');
 });
 
-test('a choice found by the model a row runs is remembered under the choice', () => {
+test('a choice matched to a row by the model that row runs is remembered under the choice\'s id', () => {
   const by = [row('default', 'Default'), row('sonnet46', 'Sonnet 4.6', { resolvedModel: 'claude-sonnet-4-6' })];
   const k = own.keep(null, { offered: by, selection: X, heldBy: '7:1' }).kept;
   assert.deepEqual([k.row.id, k.row.name], [X, 'Sonnet 4.6']);
@@ -59,7 +59,7 @@ test('a locked choice is given back after the locked models', () => {
   assert.deepEqual([add.row.id, add.locked], [X, true]);
 });
 
-test('none is remembered for Default, nor while the choice is not held or before the list has it', () => {
+test('no row is remembered for Default, for a choice not held on a running program, or for a choice the list never had', () => {
   assert.equal(own.keep(null, { offered: FIRST, selection: 'claude/default', heldBy: '1:1' }).kept, null, 'Default');
   const was = own.keep(null, { offered: FIRST, selection: X, heldBy: '1:1' }).kept;
   assert.equal(own.keep(was, { offered: FIRST, selection: 'claude/default', heldBy: '1:1' }).kept, null, 'Default chosen after it forgets the row');
@@ -67,7 +67,7 @@ test('none is remembered for Default, nor while the choice is not held or before
   assert.equal(own.keep(null, { offered: SECOND, selection: X, heldBy: '1:1' }).kept, null, 'a list that never had it');
 });
 
-test('another run of the program, the program gone, another choice or another account: nothing given back', () => {
+test('nothing is given back after the program restarts or exits, or for another choice or another account', () => {
   const k = own.keep(null, { offered: FIRST, selection: X, heldBy: '41:1', account: '{"a":1}' }).kept;
   const now = (o) => own.keep(k, { offered: SECOND, selection: X, heldBy: '41:1', account: '{"a":1}', ...o });
   assert.equal(now({ heldBy: '52:2' }).add, null, 'another run');

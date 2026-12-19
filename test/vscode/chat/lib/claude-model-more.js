@@ -11,8 +11,8 @@
  * panel's menu does (chat/media/claude-model-more.js, chat.js renderModelMenu, claudeModelRow, activateModelRow):
  *
  *   the order       the models on offer, the alias's row after them, then the locked ones
- *   More models     the rows marked overflow folded into it, last, shut; a click opens it, the folded rows after it,
- *                   the row lit and named "More models, expanded"
+ *   More models     the last row, shut, with the rows marked overflow folded into it; a click opens it, the folded
+ *                   rows after it, the row lit and named "More models, expanded"
  *   locked          the two models the account cannot use marked disabled, with a lock where the check goes, their
  *                   names in the menu's quiet ink; a click or Enter on one picks nothing and the menu stays open
  *   a folded row    picked once More models is open, it is the model in use; when the menu opens again it is checked
@@ -26,9 +26,6 @@ const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the menu, whether it is open, the model button's model, and for each row of its list its name (a
-   model's) or words (More models'), whether it is the More models row and that row's state, whether it is checked,
-   lit, locked or marked disabled, whether it has a lock or a check, and the colour of its name and of its line. */
 function readMenu() {
   const menu = document.getElementById('modelMenu');
   const btn = document.getElementById('model');
@@ -96,7 +93,7 @@ async function run(t) {
       check(names(open).join(' / ') === 'Default (recommended) / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 / Opus Plan Mode / Fable 5.2 / More models / Opus 4.1 / Sonnet 4.6 / Haiku 4.5 / Opus 4',
         'the folded rows after it in the program\'s order, the locked one marked overflow with them', names(open));
       const r = open.rows.find((x) => x.more);
-      check(r.lit && r.label === 'More models, expanded', 'More models stays lit, named expanded', r);
+      check(r.lit && r.label === 'More models, expanded', 'More models stays lit, and its label says expanded', r);
       const opus4 = open.rows.find((x) => x.name === 'Opus 4');
       check(!!opus4 && opus4.locked && opus4.lock, 'a folded model the account cannot use is locked too', opus4);
       await shot('model-more-02-open', { features: ['claude-model-more'], part: EDITOR,
@@ -112,7 +109,7 @@ async function run(t) {
     const clicked = await menu();
     check(clicked.open && clicked.current === before, 'a click on a locked model leaves the menu open and the model as it was', { before, clicked: { open: clicked.open, current: clicked.current } });
     const litRow = clicked.rows.find((x) => x.lit);
-    check(!!litRow && litRow.name === 'Fable 5.2', 'the pointer lights it, as any row', litRow);
+    check(!!litRow && litRow.name === 'Fable 5.2', 'the row under the pointer is lit, as any row is', litRow);
     await page.keyboard.press('Enter');
     await sleep(800);
     const entered = await menu();
@@ -126,7 +123,7 @@ async function run(t) {
     const again = await opened();
     if (check(!!again, 'the menu opens again', await menu())) {
       check(names(again).join(' / ') === 'Default (recommended) / Opus 5.5 / Sonnet 5.5 / Sonnet 4.6 / Haiku 5.5 / Opus Plan Mode / Fable 5.2 / More models',
-        'the model in use stays in its place, out of the fold, the others folded again', names(again));
+        'the model in use keeps its place outside More models, and the other rows are folded again', names(again));
       const s = again.rows.find((x) => x.name === 'Sonnet 4.6');
       const m = again.rows.find((x) => x.more);
       check(!!s && s.checked && !!m && m.state === 'shut', 'it is checked, and More models is shut again', { s, m });

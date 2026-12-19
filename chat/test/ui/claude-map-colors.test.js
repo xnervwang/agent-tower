@@ -37,7 +37,7 @@ function constant(re, name, ctx) {
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const at = (sel) => of(MAP, sel);
 
-test("this conversation's dot is its tab's: on a Claude Code page the running mark while its turn runs, red while it waits on you, a ring while no turn runs but work it started does, and idle otherwise", () => {
+test("this conversation's dot is its tab's dot", () => {
   /* An OpenCode page (no ClaudeMapStates): the tab's dot, so red while a request waits on you and ringed while only work
      it started runs, as the tab and the conversation's row in the side bar draw it. */
   const meDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: null, entriesOf: () => [] });

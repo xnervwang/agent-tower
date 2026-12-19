@@ -7,8 +7,8 @@
  * How the cc-compare and cc-probe steps (lib/cc-compare.js, lib/cc-probe.js) know that Claude Code's panel will not ask
  * about the folder Agent Tower marked trusted. panelTrust() starts Claude Code's own program in the window's folder, as
  * the panel starts it, and reads the program's trust report. The steps write no trust record themselves, so a record
- * Agent Tower writes in a form the program does not read fails them. panelTrust() is run here outside a window, on a
- * stand-in vscode and a stand-in program that prints a trust report.
+ * Agent Tower writes in a form the program does not read fails them. panelTrust() is run here outside a window, with
+ * stand-ins for vscode and for Claude Code's program.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

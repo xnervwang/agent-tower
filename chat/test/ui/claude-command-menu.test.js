@@ -449,7 +449,7 @@ function extras(conv) {
   return { vscode, x, of: (type) => posted.filter((m) => m.type === type) };
 }
 
-test("/feedback and /bug stay listed while reports are turned off, even where the organization refuses feedback, and picking one says so in a notification, as in Claude Code's panel", async () => {
+test("/feedback and /bug stay listed while reports are turned off, even where the organization refuses feedback, and picking one says so in a notification", async () => {
   const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
   const off = extras({ feedback: () => ({ offered: false, turnedOff: true, offNotice: OFF, savesLocally: true }), submitFeedback: async () => ({}) });
   assert.deepEqual(off.x.pageCommands().find((c) => c.name === 'feedback'),

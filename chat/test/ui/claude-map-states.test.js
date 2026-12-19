@@ -75,7 +75,7 @@ test('the map marks running items in the green of the tab marks and rings the co
   assert.match(rule('.map-main .map-dot.dot-background'), /box-shadow:\s*inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e/);
 });
 
-test('the pill and the map mark a wait for you in the fixed red of the tab marks, as a Codex page does', () => {
+test('while the conversation waits for you, the pill and the map\'s dots are the fixed red of the tab marks, as on a Codex page', () => {
   assert.match(rule('body[data-agent="Claude Code"] #background[data-dot="waiting"] > summary::before'), /background:\s*#ef4444/);
   assert.ok(CSS.includes('body[data-agent="Claude Code"] .map-dot.dot-waiting'), 'the map\'s waiting dots share the rule');
   assert.match(rule('body[data-agent="Claude Code"] .map-dot.dot-waiting'), /background:\s*#ef4444/);
