@@ -14,14 +14,16 @@
  *                         "agent" ("Explore agent", kindName(), a dot then before the title), and the task's title,
  *                         which is the row's button, with an arrow after it; at the line's right what the subagent is
  *                         at (agentEnd(): while it works, the step the program's progress gives on a Claude Code
- *                         page, a verb then a file's name ("Reading a.js") or the whole step, and nothing there
- *                         while the call has no result yet (a subagent in the foreground), else its last call,
+ *                         page, a verb then a file's name ("Reading a.js") or the whole step, else its last call,
  *                         Waiting while it waits on work of its own,
  *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
  *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
  *                         Interrupted or Stopped), then the icon that opens its details on the agent map when the map
- *                         lists it. Its start and end times are kept in a box under the line, a box the page does not
- *                         draw (claude-running-rows.css), as the panel's new look draws none.
+ *                         lists it, and a ring for its dot while it works. A subagent in the foreground has none of
+ *                         them, running or ended, and the dot of a call: the Claude Code panel says what a subagent
+ *                         does, and links its transcript, only for one in the background. Its start and end times are
+ *                         kept in a box under the line, a box the page does not draw (claude-running-rows.css), as the
+ *                         panel's new look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
  *                         not for a call the user declined, whose subagent never ran; that call's row has no icon
  *                         either. Nor does the box show where it would say nothing but how the subagent ended
@@ -107,13 +109,12 @@
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
      claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
      words '' the row says nothing there (an end of words ''), as the panel's does; without it, its latest call
-     (activity()), or Working. `held`, the call having no result yet (a subagent in the foreground), leaves the row
-     saying nothing while the subagent runs, as the panel's row says nothing at its right until the call has a result. */
-  function agentEnd(child, waits, parked, said = '', step = null, held = false) {
-    if (!child || typeof child !== 'object' || said) return null;
+     (activity()), or Working. `fore`, a subagent in the foreground, has no words there, running or ended, as the
+     panel writes a subagent's words only on the line of one in the background. */
+  function agentEnd(child, waits, parked, said = '', step = null, fore = false) {
+    if (!child || typeof child !== 'object' || said || fore) return null;
     const status = child.status;
     if (status === 'running') {
-      if (held) return { words: '', pill: false, failed: false, tip: '' };
       if (waits) return { words: 'Needs input', pill: true, failed: false, tip: '' };
       if (parked) return { words: 'Waiting', pill: false, failed: false, tip: '' };
       if (step && typeof step === 'object') {
@@ -207,10 +208,11 @@
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
    * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended so even
    * where that word is none (a result that is only the program's line for a stop): the row then shows nothing of what
-   * the subagent was at; `step` what it is at while it works and `held` whether the call has no result yet
-   * (agentEnd()). The title takes over the row's button from its head, along with whether the row is open.
+   * the subagent was at; `step` what it is at while it works and `fore` whether it runs in the foreground (agentEnd()),
+   * which leaves the row without the icon and without a ring for its dot. The title takes over the row's button from
+   * its head, along with whether the row is open.
    */
-  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, held = false } = {}) {
+  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, fore = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;
     const on = !!item && !!item.child && SUBAGENT_CALL.test(String(item.name || ''));
     const had = parts.get(entry);
@@ -226,8 +228,8 @@
     }
     const p = partsOf(entry);
     const child = item.child;
-    entry.el.classList.toggle(RUNS, child.status === 'running' || (item.state === 'running' && !child.status));
-    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, held);
+    entry.el.classList.toggle(RUNS, !fore && (child.status === 'running' || (item.state === 'running' && !child.status)));
+    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, fore);
     const words = end ? end.words : '';
     const verb = end && end.verb ? end.verb : '';
     if (p.words.textContent !== words) p.words.textContent = words;
@@ -241,8 +243,9 @@
     p.end.classList.toggle('failed', !!end && end.failed);
     if (end && end.tip) p.end.title = end.tip; else p.end.removeAttribute('title');
     p.show = show;
-    /* A declined call's subagent never ran, so there is no transcript for the icon to open. */
-    p.link.hidden = !show || said === 'Declined';
+    /* A declined call's subagent never ran, so there is no transcript for the icon to open; one in the foreground has
+       no icon. */
+    p.link.hidden = fore || !show || said === 'Declined';
     const title = String(child.title || item.summary || '').trim();
     p.link.setAttribute('aria-label', title ? `Open transcript: ${cut(title, 200)}` : 'Open transcript');
     if (p.end.parentNode !== entry.head || p.end.previousSibling !== entry.state) entry.state.after(p.end);

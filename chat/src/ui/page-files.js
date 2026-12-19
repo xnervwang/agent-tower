@@ -412,6 +412,9 @@ const STYLES = Object.freeze([
   /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
      chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
   ['media', 'claude-running-rows.css'],
+  /* Focus view's rows of the subagents that run on a Claude Code page (claude-focus-agents.js), after chat.css, whose
+     rules for a row of the log and for Focus view's rows they add to, and claude-look.css, whose inks they use. */
+  ['media', 'claude-focus-agents.css'],
   /* The steps a subagent takes, drawn under the row of the call that started it on a Claude Code page, after
      claude-running-rows.css, whose row it adds to, and claude-look.css, whose inks it uses. */
   ['media', 'claude-agent-steps.css'],
@@ -695,6 +698,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-subagent-progress.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
+  /* Focus view's rows of the subagents that run, which chat.js reads as window.ClaudeFocusAgents. */
+  ['media', 'claude-focus-agents.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
      Code panel gives calls it draws in a plain tool row, which chat.js reads as window.ClaudeToolNames. */
   ['media', 'claude-agent-steps.js'],

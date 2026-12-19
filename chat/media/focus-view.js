@@ -355,9 +355,11 @@
    * the Run in background row away while the row has no answer of its own, as the Claude Code panel keeps its row away;
    * paintAll() once it changes. A Run in background button that goes while it holds the keyboard's focus hands it to
    * the run's row (handFocus), as does a Collapse row that goes once its run folds, and a row place() moves keeps the
-   * focus it or its button holds.
+   * focus it or its button holds. `under(key)`, where a page gives it, names rows of its own that go between a run's
+   * row and its Run in background row, folded or open (a Claude Code page's rows of the subagents that run,
+   * media/claude-focus-agents.js); place() puts them there and takes out those no run names any more.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -435,7 +437,9 @@
       const list = calls(r);
       const w = lineWords(list, { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn() });
       const open = isOpen(r.run);
-      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}`;
+      /* `has-subs` while the page puts rows of its own under the row (`under`). */
+      const subs = typeof under === 'function' && (under(r.run) || []).length > 0;
+      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}${subs ? ' has-subs' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
       const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
       if (r.key !== key) {
@@ -480,6 +484,8 @@
       r.bgAnswers.set(id, String(outcome || 'failed'));
       paintBg(r);
     }
+    /* The page's own rows each run had under its row when place() last put them (`under`). */
+    const placed = new Map();
     function place(lines) {
       for (const [key, r] of byKey) {
         if (lines.has(key)) continue;
@@ -487,6 +493,13 @@
         r.bg.remove();
         r.end.remove();
         byKey.delete(key);
+      }
+      const wanted = new Map();
+      if (typeof under === 'function') for (const key of lines.keys()) wanted.set(key, (under(key) || []).filter(Boolean));
+      const kept = new Set([...wanted.values()].flat());
+      for (const [key, els] of placed) {
+        for (const x of els) if (!kept.has(x)) x.remove();
+        if (!wanted.has(key)) placed.delete(key);
       }
       for (const [key, line] of lines) {
         const anchor = entry(line.before);
@@ -497,10 +510,17 @@
         r.before = line.before;
         r.last = line.last;
         paint(r);
+        const own = wanted.get(key) || [];
+        if (wanted.has(key)) placed.set(key, own);
         keepingFocus(r, () => {
           /* Moved only when out of place: a row taken out and put back loses the keyboard's focus. */
           if (r.bg.nextElementSibling !== anchor.el) anchor.el.before(r.bg);
-          if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
+          let at = r.bg;
+          for (let i = own.length - 1; i >= 0; i--) {
+            if (at.previousElementSibling !== own[i]) at.before(own[i]);
+            at = own[i];
+          }
+          if (at.previousElementSibling !== r.el) at.before(r.el);
           const last = isOpen(key) ? entry(line.last) : null;
           if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) {
             /* The Claude Code panel focuses the folded row once Collapse is pressed. */
@@ -530,6 +550,8 @@
       clear() {
         for (const r of byKey.values()) { r.el.remove(); r.bg.remove(); r.end.remove(); }
         byKey.clear();
+        for (const els of placed.values()) for (const x of els) x.remove();
+        placed.clear();
       },
     };
   }

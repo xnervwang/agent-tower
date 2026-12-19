@@ -3716,6 +3716,9 @@
      right of its call's row and its details' line where they name no call, as the Claude Code panel takes them from the
      program's progress messages. */
   const SPROG = AGENT === 'Claude Code' && TN && window.ClaudeSubagentProgress ? window.ClaudeSubagentProgress : null;
+  /* Focus view's rows of the subagents that run, under the row of the run that holds each one's call
+     (claude-focus-agents.js), as the Claude Code panel's new look draws them. */
+  const CFA = SPROG && window.ClaudeFocusAgents ? window.ClaudeFocusAgents : null;
   const callHeadOf = CALLHEAD ? {
     name: (tool, step) => TN.stepName(tool, null, step),
     relative: (p) => inFolder(p),
@@ -4382,8 +4385,25 @@
        Agent Plus drew it: made a step, its words would move right under the step's dot once the call came, after they
        had been read. */
     const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' || AGENT === 'Claude Code' ? new Set() : remarkRows(shown);
+    /* On a Claude Code page Focus view's rows under a run's row, those of the subagents that run (claude-focus-agents.js)
+       and Run in background's, are no steps: the line passes them by, drawn beside them (`through`) only where it goes
+       on to a step after them, the run's calls once it is opened, as the Claude Code panel's line runs past its rows of
+       the subagents and stops at the row of a folded run. */
+    const passes = AGENT === 'Claude Code' ? (n) => n.classList.contains('focus-sub') || n.classList.contains('focus-bg') : () => false;
+    let passed = [];
+    const pass = (on) => {
+      for (const n of passed) {
+        if (on) { if (n.dataset.steps !== 'through') n.dataset.steps = 'through'; } else if (n.dataset.steps !== undefined) delete n.dataset.steps;
+      }
+      passed = [];
+    };
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
+      if (passes(n)) {
+        passed.push(n);
+        if (n.dataset.line !== undefined) delete n.dataset.line;
+        continue;
+      }
       /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
          lines are drawn, since that call may come after the card; on a Codex page it is a box at the column's edge. */
       const hid = cardRows.get(n);
@@ -4407,7 +4427,9 @@
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
+      if (passed.length) pass(steps.length > 1 && steps[steps.length - 1] === n);
     }
+    pass(false);
     if (before) next(before, '');
     close();
     closeSteps();
@@ -11250,6 +11272,11 @@
   let focusRunOf = new Map();
   let focusLastRun = new Map();
   const FV = window.FocusView || null;
+  /* On a Claude Code page, the rows of the subagents that run, which go under the runs' rows (paintFocusAgents): a
+     subagent's words say what it is at in short, as the panel's row does, and its time counts on from the host's
+     clock. */
+  const focusAgents = CFA ? CFA.rows({ doc: document, step: (p) => SPROG.stepWords(p.step, p.tool, true, TN) || SPROG.recent(p, TN),
+    waits: (s) => childWaits(String(s.id || '')), now: () => hostNow() }) : null;
   const focusLineOf = FV ? FV.rows({
     doc: document, entry: (id) => nodes.get(id), isOpen: (key) => focusOpen.has(key),
     toggle: (key) => {
@@ -11266,6 +11293,7 @@
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),
     refused: () => bgRefused(),
+    under: focusAgents ? (key) => focusAgents.under(key) : null,
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
   /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
      row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
@@ -11387,7 +11415,25 @@
     const lines = out ? P.focusLines(ordered.map((e) => e.item), out) : new Map();
     if (!out) focusOpen.clear();
     focusRuns(lines);
+    paintFocusAgents(lines, !!out);
     focusLineOf.place(lines);
+  }
+  /* On a Claude Code page, Focus view's rows of the subagents of the agent map that run (claude-focus-agents.js), worked
+     out again before the runs' rows are put in place: each under the run that holds the call that started it, or after
+     the log's rows while no run has a call; none once Focus view is off. Drawn again as the map changes (takeMap). */
+  function paintFocusAgents(lines, on) {
+    if (!focusAgents) return;
+    if (!on) { focusAgents.clear(); return; }
+    const subs = (agentMap && Array.isArray(agentMap.subagents) ? agentMap.subagents : []).filter((x) => x && typeof x === 'object');
+    const byId = new Map(subs.map((s) => [String(s.id || ''), s]));
+    focusAgents.paint(CFA.group(lines, subs, (id) => {
+      const e = nodes.get(id);
+      const it = e && e.item;
+      return it && it.kind === 'tool' ? byId.get(String((it.child && it.child.childId) || it.toolId || '')) || null : null;
+    }));
+    const tail = focusAgents.tail();
+    const end = [...log.children].slice(-tail.length);
+    if (tail.length && tail.some((x, i) => end[i] !== x)) log.append(...tail);
   }
   /* Which run each hidden row is in, and each turn's last run. A run that took in an opened run before or after it,
      once a row between them came to be hidden, is open, and an opened run that is gone is forgotten. */
@@ -12960,6 +13006,8 @@
     /* That word as the row writes it (CEW.declinedWord): none for a call whose result, with nothing said of why, is the
        program's line for a stop, whose subagent ran; the row still shows nothing of what the subagent was at. */
     const ended = blocked ? null : P.outcomeOf(AGENT, item);
+    /* Whether the subagent runs in the background: once the engine says so, else where its call asked for it. */
+    const away = (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true;
     CLR.paintAgent(entry, item, {
       said: ended ? (CEW ? CEW.declinedWord(item, ended.label) : ended.label) || '' : '',
       ended: !!ended,
@@ -12968,15 +13016,16 @@
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
       /* What it is at while it works, from the program's progress as the agent map has it (SPROG.rowEnd), as the
-         panel's row says it: nothing before any came, and nothing while the call has no result yet, a subagent in the
-         foreground, whose row the panel words only once the call has one. */
+         panel's row says it: nothing before any came. A subagent in the foreground gets nothing at the row's right,
+         running or ended, and no icon, a ring for a dot only in the background: the panel says what a subagent does,
+         and opens its transcript, only on the line of one that runs in the background. */
       step: SPROG ? SPROG.rowEnd(sub ? sub.progress : null, String((sub && sub.title) || (child && child.title) || ''), TN) : null,
-      held: !!SPROG && !!item && item.state === 'running',
+      fore: !!SPROG && !away,
     });
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
        of its calls headed as the panel heads that call's row (CALLHEAD.head) and drawn whole, with the fields of a tool
        Claude Code does not have in its box (CALLHEAD.unknownCall), else named as it names it (TN.stepName). */
-    if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
+    if (CAS) CAS.paint(entry, item, { doc: document, background: away,
       render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool),
       head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null,
       unknown: CALLHEAD ? (step) => CALLHEAD.unknownCall(step.name, step.head || {}, callHeadOf) : null });
@@ -14531,14 +14580,16 @@
       if (asleep) { statusEl.textContent = asleep; return; }
       /* The calls still running whose rows are not in view, by name and since when. In Focus view, which hides them
          all, the line's right end says instead which call runs and since when, or when the last one ended, beside
-         the panel's spinner (media/focus-view.js clockWords). */
+         the panel's spinner (media/focus-view.js clockWords). A Claude Code page writes neither, as the Claude Code
+         panel's spinner row names no call and no time of day, in Focus view or not. */
+      const clocks = AGENT !== 'Claude Code';
       const box = log.getBoundingClientRect();
-      const out = view.focus ? [] : ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
+      const out = view.focus || !clocks ? [] : ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
         const r = e.el.getBoundingClientRect();
         return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
       })()).map((e) => ({ name: CT ? CT.clockName(e.item.name) : e.item.name, at: e.item.at }));
       const clockWords = P.toolClock(out, hostNow(), seconds, clock);
-      const right = view.focus && FV ? FV.clockWords(turnCalls(), head.turnStartedAt, hostNow(), seconds, clock, (it) => (CT ? CT.clockName(it.name) : it.name)) : null;
+      const right = clocks && view.focus && FV ? FV.clockWords(turnCalls(), head.turnStartedAt, hostNow(), seconds, clock, (it) => (CT ? CT.clockName(it.name) : it.name)) : null;
       /* The calls still running go in a part of their own, which agentTower.chat.turnFigures hides with the turn's
          figures. */
       const tail = clockWords ? ` · ${clockWords}` : '';
@@ -18335,6 +18386,8 @@
     /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
        of its own. */
     if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
+    /* Focus view's rows of the subagents that run follow the map too (paintFocusAgents). */
+    if (focusAgents && view.focus) scheduleSide();
     /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
     const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
     if (sids !== mapSids) { mapSids = sids; paintSenders(); }

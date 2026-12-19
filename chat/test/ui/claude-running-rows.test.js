@@ -215,6 +215,22 @@ test('a subagent\'s call is on one line with what it is doing and its icon, its 
   assert.equal(r.head.getAttribute('aria-expanded'), null);
 });
 
+test('a subagent in the foreground has nothing at its row\'s right, no icon and the dot of a call, running and once ended', () => {
+  const r = row();
+  CR.paintAgent(r, { name: 'Agent', state: 'running', summary: 'Look over the docs', child: child() }, { show: () => {}, step: { verb: 'Reading ', words: 'a.js', tip: 'Reading a.js' }, fore: true });
+  const end = r.head.querySelector('.agent-end');
+  const link = r.head.querySelector('.agent-report');
+  assert.ok(r.el.classList.contains(CR.ROW), 'still a subagent\'s row, its title the button');
+  assert.ok(!r.el.classList.contains(CR.RUNS), 'no ring for its dot while it runs');
+  assert.equal(end.hidden, true, 'no words at its right');
+  assert.equal(link.hidden, true, 'and no icon, though the map lists it');
+  CR.paintAgent(r, { name: 'Agent', state: 'done', summary: 'Look over the docs', child: child({ status: 'done', ended: 46000 }) }, { show: () => {}, fore: true });
+  assert.deepEqual([end.hidden, link.hidden], [true, true], 'nor once it ended: no time it took');
+  CR.paintAgent(r, { name: 'Agent', state: 'done', summary: 'Look over the docs', child: child() }, { show: () => {}, fore: false });
+  assert.ok(r.el.classList.contains(CR.RUNS), 'in the background, its ring while it runs');
+  assert.deepEqual([end.hidden, end.textContent, link.hidden], [false, 'Bash · Sleep for 300 seconds', false], 'its words and its icon');
+});
+
 test('a failed subagent\'s words are a failure\'s pill; a call without a subagent is no subagent row', () => {
   const r = row();
   CR.paintAgent(r, { name: 'Agent', state: 'done', child: child({ status: 'failed', ended: 5000 }) }, {});

@@ -1,0 +1,101 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Focus view's rows of the subagents that run on a Claude Code page (claude-focus-agents.js), under the row of a run of
+   folded calls, as the Claude Code panel's new look draws its rows of them: set in 36px from the run's row, with a dot
+   16px right of where the run's row has its own, the subagent's words in the text's colour cut with an ellipsis, and its
+   numbers in the small type at the row's right, in figures of one width. They are no steps of the turn: the line
+   down the steps stops at a folded run's row, as the panel's does, and runs on beside them only to the run's calls once
+   it is opened (chat.js markLines()). The dot is the dot of a call at work, as the run's row has it (chat.css
+   .focus-line.state-running), and while one of the subagent's requests waits, the dot of a call that needs input. The
+   row cannot be clicked. After chat.css, whose rules for Focus view's rows they add to, and claude-look.css, whose inks
+   they use. */
+body[data-agent="Claude Code"] #log .focus-sub {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+  padding: 2px 0 2px 36px;
+  line-height: 19.5px;
+  cursor: default;
+  user-select: none;
+}
+body[data-agent="Claude Code"]:not(.focus-view) #log .focus-sub {
+  display: none;
+}
+body[data-agent="Claude Code"] #log .focus-sub::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 8.25px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vscode-progressBar-background);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .focus-sub::before {
+  background: var(--cc-mark);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-mark) 35%, transparent);
+}
+body.vscode-light[data-agent="Claude Code"] #log .focus-sub::before {
+  background: var(--cc-clay);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
+}
+body[data-agent="Claude Code"] #log .focus-sub.waiting::before {
+  background: var(--cc-waiting-mark);
+  box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);
+}
+body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-words {
+  flex: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--cc-quiet);
+}
+body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers > i {
+  font-style: normal;
+}
+/* The line down a turn's steps runs on beside these rows and Run in background's where it goes on to a step after them
+   (chat.js markLines() marks them `through`), at the line's place in a step's row. */
+body[data-agent="Claude Code"] #log .focus-sub[data-steps="through"]::after,
+body[data-agent="Claude Code"] #log .focus-bg.tl[data-steps="through"]::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  height: auto;
+  background: var(--line);
+}
+/* A run whose calls are done while a subagent it started still runs, with its row under the run's row (has-subs), has
+   a ring for its dot, as the panel's new look rings a folded row that a subagent's row follows. */
+body[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px solid var(--vscode-progressBar-background);
+  box-shadow: none;
+  animation: none;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .focus-line.tl.state-done.has-subs::before {
+  border-color: var(--cc-mark);
+}
+body.vscode-light[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before {
+  border-color: var(--cc-clay);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before {
+  border-width: 2px;
+}
