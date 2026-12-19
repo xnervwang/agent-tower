@@ -299,7 +299,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const bars = X.usageView({ signIn: { method: 'claudeAi' }, account: {}, limits: listed }, NOW).usage.bars || [];
     eq(bars.map((b) => [b.label, /^at /.test(b.reset) ? 'time' : / at /.test(b.reset) ? 'day' : b.reset, b.left, b.level]), [
       ['5-hour limit', 'time', '2h', 'high'], ['Weekly limit', 'day', '3d', 'full'], ['Weekly Sonnet limit', '', '', ''], ['Opus limit', 'day', '2d 2h', ''], ['Claude Code', 'day', '1d 6h', ''],
-    ], 'dialog: the page says when each window resets, the day for all but the 5-hour one by its key, and how long until then, and keeps a bar\'s level near or at its limit');
+    ], 'dialog: the page says when each window resets, with the day for every window but the 5-hour one (told apart by its key), and how long until then, and keeps a bar\'s level near or at its limit');
 
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');

@@ -6,8 +6,9 @@
 /*
  * An OpenCode page's own /effort, /bookmarks, /mention and /help (media/chat.js pageCommands), as a Claude Code page
  * has them: none stands in for a command of OpenCode's own, so a command OpenCode lists by one of these names keeps its
- * place in the menu and typed in full; /effort opens the model menu at its effort levels, which set the conversation's
- * effort option, and /help the / button's menu, which lists the page's commands and OpenCode's, not Claude Code's list.
+ * place in the menu and still runs when typed in full; /effort opens the model menu at its effort levels, which set the
+ * conversation's effort option, and /help the / button's menu, which lists the page's commands and OpenCode's, not
+ * Claude Code's list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
