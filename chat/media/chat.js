@@ -17,7 +17,7 @@
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
- *               { ctrlEnter, ctrlJ, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
+ *               { ctrlEnter, ctrlJ, attachFile, attachSelection, typingDelay, typingDelayLogAbove }, keyTimes { id }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
@@ -36,7 +36,8 @@
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
- *               openPasted { text }, viewsKept { views }.
+ *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
+ *               count, median, p95, slow, slowest }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -18334,6 +18335,19 @@
   input.addEventListener('click', () => updateMenu());
   /* The / button's menu closes once the focus leaves its own field (media/claude-command-filter.js). */
   input.addEventListener('blur', () => { if (!(menu && menu.filter)) closeMenu(); });
+  /* Each key typed into the box is timed while agentTower.chat.typingDelay is on (media/key-times.js), from its keydown's
+     time stamp, when the browser took the key in, to the end of the frame after it, so the box's listeners above count
+     whichever runs first. A key slower than agentTower.chat.typingDelayLogAbove goes to the extension's log ('slowKey'),
+     with how many rows the log has; Show Typing Delay asks for the latest keys' figures ('keyTimes'). Off, a key does
+     nothing more here. */
+  const KT = window.KeyTimes ? window.KeyTimes.create({
+    raf: (fn) => requestAnimationFrame(fn), now: () => performance.now(), channel: () => new MessageChannel(),
+    post: (m) => api.postMessage(m), rows: () => log.childElementCount,
+  }) : null;
+  if (KT) {
+    input.addEventListener('keydown', (e) => { KT.key(e); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) KT.hidden(); });
+  }
   /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
      Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
   let escAt = 0;
@@ -19317,6 +19331,7 @@
     } else if (m.type === 'composer') {
       composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
         hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      if (KT) KT.set({ on: m.typingDelay === true, slowMs: m.typingDelayLogAbove });
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);
       if (learn()) learn().paint();
@@ -19428,6 +19443,9 @@
       }
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
+    } else if (m.type === 'keyTimes') {
+      /* Show Typing Delay: the figures of the latest keys typed into the box (media/key-times.js). */
+      api.postMessage({ type: 'keyTimes', id: m.id, ...(KT ? KT.figures() : { on: false, count: 0 }) });
     } else if (m.type === 'focus') {
       focusBox();
     } else if (m.type === 'clearBox') {

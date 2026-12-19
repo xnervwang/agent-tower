@@ -729,6 +729,9 @@ const SCRIPTS = Object.freeze([
      break. */
   ['media', 'sketch.js', 'sketch'],
   ['media', 'enter-keys.js'],
+  /* The timing of the keys typed into the message box (agentTower.chat.typingDelay), which chat.js makes as
+     window.KeyTimes; it uses no other page script. */
+  ['media', 'key-times.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],

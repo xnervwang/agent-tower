@@ -451,6 +451,7 @@ const NEEDS = {
   'box-edit-keys': [],
   'box-enter-keys': [],
   'box-other-keys': [],
+  'key-times': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
   'claude-usage-dialogs': [],

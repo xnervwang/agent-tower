@@ -1486,11 +1486,16 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.replyImages`)) for (const c of chats) if (!c.disposed) c.postCaps();
   }));
-  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, ctrlJ: cfg().get('ctrlJInsertsNewline') !== false, escapeStops: cfg().get('escapeStops') !== false,
+  /* With the timing of the keys typed into the box (src/host/typing-delay.js). */
+  const composerSettings = () => ({ ...require('./src/host/typing-delay').settingsOf(cfg()), ctrlEnter: cfg().get('useCtrlEnterToSend') === true, ctrlJ: cfg().get('ctrlJInsertsNewline') !== false, escapeStops: cfg().get('escapeStops') !== false,
     contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false, hideOnboarding: cfg().get('hideOnboarding') === true });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+  }));
+  /* The timing of the keys typed into the box goes to the pages with the box's settings. */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (['typingDelay', 'typingDelayLogAbove'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */
@@ -3512,6 +3517,23 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { showHostLog(); channel.show(true); return true; }),
+    /* Show Typing Delay: the figures of the keys typed lately into the message box of the chat page meant (pageMeant),
+       which the page keeps (media/key-times.js); with no chat page open, says so. Resolves to what it showed, { text,
+       figures }, for the window test. */
+    vscode.commands.registerCommand(`${brand.prefix}.showTypingDelay`, async (arg) => {
+      const typing = require('./src/host/typing-delay');
+      const c = pageMeant(arg);
+      if (!c || c.disposed) {
+        const text = 'No chat page is open. Open a conversation, type in its message box, and run Show Typing Delay again.';
+        tell(text);
+        return { text, figures: null };
+      }
+      const id = c.conversation && typeof c.conversation.id === 'string' ? c.conversation.id : '';
+      const figures = await c.keyTimes(3000);
+      const text = typing.words(figures, { title: id ? titleOf(id) : '' });
+      tell(text);
+      return { text, figures };
+    }),
     /* Move Conversations from Claude Code's Panel and Codex's Page: the start's offer, asked now (src/host/official-tabs.js). */
     vscode.commands.registerCommand(`${brand.prefix}.moveOfficialTabs`, () => offerOfficialTabs(true)),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
