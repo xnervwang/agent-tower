@@ -13202,14 +13202,16 @@
     s.classList.add('map-tasks');
     return s;
   }
-  /* The model of the last reply, or the one chosen, by the name the model button gives it (paintModelBtn): a Claude Code
-     page's Default by the model the program resolves it to, as the Claude Code panel's card names it, "Opus 5.5". */
+  /* The model the conversation is on: on a Claude Code page as the Claude Code panel's card names it, the row as the
+     model button names it with no reply counted (a Default by the model the program resolves it to, "Opus 5.5"); on
+     another page by the name the model button gives it (paintModelBtn). */
   function mapModelName() {
     const id = (head && head.model && head.model.id) || modelSel.dataset.current || '';
     if (!id) return '';
     const known = models.list.find((x) => x.id === id) || models.list.find((x) => x.id === C.listedCurrent(models.list, id));
-    const named = MN ? MN.pillName(known || MN.defaultFor(models.list, id)) : '';
-    return named || (known && listedName(known)) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
+    /* None for a model the list has no row of, as the panel's card (claude-model-name.js cardName). */
+    if (MN) return MN.cardName(known || MN.defaultFor(models.list, id), models.list, servedNow(), id);
+    return (known && listedName(known)) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
   }
   /* `cmd`, when given, goes before the label in a code font that keeps its case: "claude --bg SESSIONS". */
   function mapSection(cls, label, count, note, items, cmd) {
@@ -14581,6 +14583,9 @@
      which draws #tools::before) or where composer-fit.js has the row on lines. The pill's tooltip is written again when
      the pointer or the focus reaches it, because the box's width changes which line it is on. */
   let pillTipName = null;
+  /* What else the tooltip says (composer.js modelPillTip): the name of a model the pill names by a Bedrock profile's id,
+     and whether the pill shows an effort. */
+  let pillTipMore = {};
   let pillTipSettings = null;
   function pillOwnRow() {
     const composer = $('composer');
@@ -14590,7 +14595,7 @@
   }
   function pillTipNow() {
     if (!CL || pillTipName == null) return;
-    const tip = C.modelPillTip(pillTipName, pillOwnRow());
+    const tip = C.modelPillTip(pillTipName, pillOwnRow(), pillTipMore);
     if (modelSel.dataset.tipBase === tip) return;
     modelSel.dataset.tipBase = tip;
     CL.paintModel(pillTipSettings);
@@ -14615,16 +14620,20 @@
        model was picked since (activateModelRow). */
     if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
     const served = servedNow();
-    const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
-    /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js). */
+    /* A Claude Code page's words as the panel's button gives them (claude-model-name.js buttonName): "Model" while the
+       list has no rows. */
+    const pill = MN && current ? MN.buttonName(row, models.list, served, current) : null;
+    /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js), a row by its
+       own name and a model the list has no row of by its id, else "Model", as the panel's button names them then. */
     const unset = !loading && !current && !models.error && MN && SP
-      ? SP.unsetName(models.list, models.selection || 'claude/default', { pill: MN.pillName, listed: listedName, unlisted: P.modelLabel }) : null;
-    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+      ? SP.unsetName(models.list, models.selection || 'claude/default', { pill: MN.pillName, listed: (m) => m.name, unlisted: (id) => MN.fromId(id, SP.UNKNOWN) }) : null;
+    const name = loading ? 'Loading models…' : current ? pill ? pill.name || (SP ? SP.UNKNOWN : 'Model') : (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const unknown = !loading && ((unset && unset.unknown) || (!!pill && !pill.name));
     const effort = loading || (unset && unset.unknown) ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
-    if (unset && unset.unknown) modelSel.firstChild.dataset.modelUnknown = '';
+    if (unknown) modelSel.firstChild.dataset.modelUnknown = '';
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
@@ -14632,7 +14641,8 @@
        panel's pill does at its footer's last fit stage (pillTipNow). */
     if (CL) {
       pillTipName = loading ? null : name;
-      modelSel.dataset.tipBase = loading ? modelSel.title : C.modelPillTip(name, pillOwnRow());
+      pillTipMore = { address: pill ? pill.address : '', effort: !!effort };
+      modelSel.dataset.tipBase = loading ? modelSel.title : C.modelPillTip(name, pillOwnRow(), pillTipMore);
       /* What the cache's clock is in doubt after: the model, effort and thinking, and a model picked since the newest
          reply (servedOff). */
       const thinking = (lastOptions || []).find((o) => o && o.id === 'thinking');

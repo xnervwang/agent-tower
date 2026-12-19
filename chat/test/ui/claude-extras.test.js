@@ -685,7 +685,7 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.match(PAGE, /if \(CL && CL\.handles\(m\.type\)\) \{ CL\.onMessage\(m\); return; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) \{ CL\.createDialog\(entry\); break; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) CL\.fillDialog\(entry, item\);/);
-  assert.match(PAGE, /if \(CL\) \{\n\s+pillTipName = loading \? null : name;\n\s+modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\)\);[\s\S]{0,400}?pillTipSettings = loading \? null : \{ key: [\s\S]{0,300}?CL\.paintModel\(pillTipSettings\);/,
+  assert.match(PAGE, /if \(CL\) \{\n\s+pillTipName = loading \? null : name;\n\s+pillTipMore = \{ address: pill \? pill\.address : '', effort: !!effort \};\n\s+modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\), pillTipMore\);[\s\S]{0,400}?pillTipSettings = loading \? null : \{ key: [\s\S]{0,300}?CL\.paintModel\(pillTipSettings\);/,
     'the pill says what it does, as the Claude Code panel\'s does');
   assert.match(PAGE, /e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+/, 'a card waiting counts as a request waiting');
   assert.ok(pageAt('claude-extras.js') > 0 && pageAt('claude-extras.js') < pageAt('chat.js'), 'loaded before chat.js');
