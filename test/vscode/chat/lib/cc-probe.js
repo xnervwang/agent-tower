@@ -901,8 +901,12 @@ function writeBgReopen(prep) {
       { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: tasks[i], backgroundOutputPath: files[i] }));
   });
   records.push(said(3, 'msg_probe_reopen_calls', [{ type: 'tool_use', id: agentCall, name: 'Agent', input: REOPEN.agent }], 'tool_use'));
-  records.push(result(3.05, agentCall, [{ type: 'text', text: `Async agent launched successfully.\nagentId: ${REOPEN.agentId}\nThe agent is working in the background. You will be notified automatically when it completes.` }],
-    { isAsync: true, status: 'async_launched', agentId: REOPEN.agentId, description: REOPEN.agent.description, prompt: REOPEN.agent.prompt, outputFile: files[3], canReadOutputFile: true, canContinueAgent: true }));
+  /* The words the program answers the call with, by which Claude Code's panel knows the subagent it launched. */
+  const launched = ['Async agent launched successfully. (This tool result is internal metadata \u2014 never quote or paste any part of it, including the agentId below, into a user-facing reply.)',
+    `agentId: ${REOPEN.agentId} (internal ID - do not mention to user. Use SendMessage with to: '${REOPEN.agentId}', summary: '<5-10 word recap>' to continue this agent.)`,
+    'The agent is working in the background. You will be notified automatically when it completes.', `output_file: ${files[3]}`].join('\n');
+  records.push(result(3.05, agentCall, [{ type: 'text', text: launched }],
+    { isAsync: true, status: 'async_launched', agentId: REOPEN.agentId, description: REOPEN.agent.description, resolvedModel: model, prompt: REOPEN.agent.prompt, outputFile: files[3], canReadOutputFile: true, canContinueAgent: true }));
   records.push(answer(4, 'msg_probe_reopen_started', REOPEN.started));
   records.push(notice(5, runs[0], cmdNotice(0, 'completed', `Background command "${B.commands[0].description}" completed (exit code 0)`)));
   records.push(answer(6, 'msg_probe_reopen_a1', REOPEN.answers[0]));
@@ -2079,4 +2083,4 @@ async function run(t) {
     expect: 'The editor area after the last probe closed its tabs: no editor open, and the rest of the window as the step found it.' });
 }
 
-module.exports = { run, picked, PROBES, PROFILE };
+module.exports = { run, picked, PROBES, PROFILE, writeBgReopen, REOPEN, REOPEN_ID };

@@ -89,9 +89,10 @@ async function run(t) {
     const rebuild = v1.steps.find((s) => s.words === REBUILD) || {};
     check(!!ended && !!rebuild.end && rebuild.end.text === 'Stopped' && !rebuild.end.failed && rebuild.out === null,
       `the stopped subagent's command "${REBUILD}" says Stopped in the outcome pill, its box the command alone`, rebuild);
-    /* A dot with no fill: transparent, as getComputedStyle gives it. */
+    /* A ring: a solid edge (1.5px, drawn on whole screen pixels) with no fill, transparent as getComputedStyle gives it. */
     const empty = (c) => /^(transparent|rgba\(0, 0, 0, 0\))$/.test(String(c || ''));
-    check(!!ended && !!rebuild.dot && rebuild.dot.border === '1.5px solid' && empty(rebuild.dot.fill) && !!lint.dot && !empty(lint.dot.fill) && lint.dot.border !== '1.5px solid',
+    const ring = (d) => !!d && /^[12](\.5)?px solid$/.test(d.border) && empty(d.fill);
+    check(!!ended && ring(rebuild.dot) && !!lint.dot && !empty(lint.dot.fill) && !ring(lint.dot),
       `the stopped command's dot is a ring with nothing inside, as the Claude Code panel draws a call that was stopped, and the failed command "${LINT}" keeps its filled dot`, { rebuild: rebuild.dot, lint: lint.dot });
 
     // S2. The foreground rows opened: no box of the subagent.

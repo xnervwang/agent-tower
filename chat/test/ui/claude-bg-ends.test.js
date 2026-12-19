@@ -8,7 +8,10 @@
  * ended without failing, as the Claude Code panel's new look draws them from what Claude Code 2.1.351 sends and writes:
  *
  *   - a subagent's call the user stopped, declined or interrupted has the ring the panel draws for such a call for its
- *     dot, not the red dot of a failed one (media/claude-agent-steps.js step-halted, claude-agent-steps.css).
+ *     dot, not the red dot of a failed one (media/claude-agent-steps.js step-halted, claude-agent-steps.css);
+ *   - a command run in the background that failed says Failed at its row's right in a failed call's pill, and one whose
+ *     end the transcript read back does not tell has a grey dot (media/chat.js bgFailed, backgroundEnd bg-unknown,
+ *     claude-call-says.css), on a Claude Code page only.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,6 +21,8 @@ const AS = require('../../media/claude-agent-steps.js');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const STEPS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
+const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const SAYS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-call-says.css'), 'utf8');
 
 /* Just enough of a document for paintAll(): elements with classes, attributes, text and children. */
 function fakeDoc() {
@@ -91,4 +96,18 @@ test('the dot of such a step is a ring in the quiet ink with nothing inside, as 
   const rowLook = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8');
   assert.match(rowLook, /\.tool\.tl\.state-aborted::before \{\s*box-sizing: border-box;\s*border: 1\.5px solid var\(--cc-quiet, var\(--at-ink-quiet\)\);\s*background: transparent;/,
     'the same ring as the main conversation\'s rows of a call that ended so');
+});
+
+test('on a Claude Code page a command that failed in the background says Failed at its row\'s right, in a failed call\'s pill', () => {
+  assert.match(PAGE, /const bgFailed = AGENT === 'Claude Code' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'failed';\n\s*if \(bgFailed\) entry\.state\.classList\.add\('ef-word'\);/,
+    'a Claude Code page only, in the pill of a failed call (claude-edit-failure.css ef-word)');
+  const fill = PAGE.slice(PAGE.indexOf("else if (bgStopped) entry.state.textContent = 'Stopped';"));
+  assert.match(fill, /^else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';/, 'its word is Failed, after a stopped one\'s Stopped');
+});
+
+test('on a Claude Code page a command whose end the transcript does not tell has a filled dot in the quiet ink', () => {
+  assert.match(PAGE, /\|\| \(AGENT === 'Claude Code' && item\.backgroundOutcome === 'unknown'\)\) \? ` bg-\$\{item\.backgroundOutcome\}` : ''\);/, 'the row is marked bg-unknown on a Claude Code page alone');
+  const rule = /body\[data-agent="Claude Code"\] #log \.tool\.tl\.state-done\.bg-unknown:not\(\.bg-runs\)::before \{([^}]*)\}/.exec(SAYS_CSS);
+  assert.ok(rule, 'a rule for its dot');
+  assert.match(rule[1], /^\s*background: var\(--cc-quiet, var\(--at-ink-quiet\)\);\s*$/);
 });

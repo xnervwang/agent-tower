@@ -135,8 +135,9 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`), and leaves whose
- * turn it is as it was. One the engine marks `noLine` becomes neither, and only hides the line of the turn it began.
+ * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`) on a page of
+ * another agent's, and leaves whose turn it is as it was: Claude Code's panel draws a notice as its summary's line alone.
+ * One the engine marks `noLine` becomes neither, and only hides the line of the turn it began.
  * A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
  * a background task's end as that line, a subagent's report as the subagent's message, a scheduled prompt as a user
  * item with `wakeup` and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
@@ -364,18 +365,18 @@ const subagentSender = (title, toolId) => ({ kind: 'subagent', sourceId: '', ses
   ...(typeof toolId === 'string' && toolId ? { toolId } : {}) });
 /* The rows of a task's end: its end as a line the page draws as the program's (`system`, with `raw`, the notice as it
    came), after what the subagent answered when the notice has it, as a message of the subagent's (a user item with its
-   `sender`). */
-function taskRows(task, line, raw) {
+   `sender`), unless `lineOnly`, as on a Claude Code page, whose panel draws the line alone. */
+function taskRows(task, line, raw, lineOnly = false) {
   const parts = taskLineOf(task);
   const end = { kind: 'notice', level: 'info', text: line, unsolicited: true, system: true, ...(raw ? { raw } : {}), ...(parts ? { task: parts } : {}) };
-  if (!task || !task.result) return [end];
+  if (!task || !task.result || lineOnly) return [end];
   return [{ kind: 'user', text: task.result, sender: subagentSender(parts && parts.kind === 'Agent' ? parts.name : '', task.toolId) }, end];
 }
 /* Appends a task's end (taskRows) to the turn in progress or, before any, to what the next turn takes, `by` saying
    whose that turn is. */
 function addTaskRows(s, task, line, at, by, raw) {
   const turn = s.turn ? s.turn.id : null;
-  for (const row of taskRows(task, line, raw)) {
+  for (const row of taskRows(task, line, raw, s.engine === 'claude')) {
     const r = append({ ...s, lastAt: at }, { ...row, turn, at, origin: 'task-notification' });
     s = s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
   }
@@ -2498,15 +2499,15 @@ function originMessage(s, ev, at) {
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
-  /* A notice the engine marks noLine (Claude Code's of a subagent's end while the conversation runs) has no rows: it
-     only takes the place of the turn's own line, which then goes. */
+  /* A notice the engine marks noLine (Claude Code's of a background task's end while the conversation runs) has no
+     rows: it only takes the place of the turn's own line, which then goes. */
   if (ev.origin === 'task-notification' && ev.noLine === true) return own ? { ...replace(s, own.id, { hidden: true, own: false }), lastAt: at } : s;
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     at = endedWithSession(s, task, at);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
     const raw = clip(text.trim(), 4000);
-    const rows = taskRows(task, line, raw);
+    const rows = taskRows(task, line, raw, s.engine === 'claude');
     if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, system: true, raw, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
     return addTaskRows(s, task, line, at, keptBy, raw);
@@ -2836,6 +2837,9 @@ function reduce(s, ev, now) {
       if (counted) patch.change = counted;
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
       if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
+      /* A Claude Code command run in the background whose end the transcript read back does not tell (`endUnknown`),
+         which the Claude Code panel draws as ended in a way it does not know; a later event of its task says more. */
+      if (s.engine === 'claude' && ev.endUnknown === true) patch.backgroundOutcome = 'unknown';
       /* A failed call whose words are for the model, or whose input did not fit the tool (Claude Code's `forClaude`,
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;

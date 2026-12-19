@@ -92,6 +92,7 @@ const NEEDS = {
   't7-bg-focus': [],
   'claude-focus-agents': [],
   'claude-subagent-ends': [],
+  'claude-bg-ends': [],
   'focus-per-conversation': [],
   'claude-focus-kept': [],
   'transcript-width': [],

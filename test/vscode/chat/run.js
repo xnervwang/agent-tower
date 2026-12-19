@@ -84,6 +84,8 @@
  * A subagent's failed command ends its row with its exit code, a foreground subagent's row opens with no box of the
  * subagent, and a background subagent that finished has no line of its end and says how long its program says it ran
  * (lib/claude-subagent-ends.js).
+ * Commands run in the background end with no line of their ends while the conversation runs, each row saying how it
+ * ended, and a conversation opened again draws each notice as its end's line alone (lib/claude-bg-ends.js).
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
  * Focus view on a Claude Code page keeps the calls the model wrote in one record with its words, cards and all, and
@@ -4122,6 +4124,7 @@ async function main() {
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-focus-agents')) await require('./lib/claude-focus-agents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-subagent-ends')) await require('./lib/claude-subagent-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-bg-ends')) await require('./lib/claude-bg-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-focus-kept')) await require('./lib/claude-focus-kept').run({ page, call, check, shot, until, sleep, folder: p.folder, home: p.home });
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

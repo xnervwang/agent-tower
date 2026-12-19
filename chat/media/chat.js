@@ -3229,8 +3229,10 @@
   let bgRows = new Set();
   const backgroundRows = (list) => new Set((Array.isArray(list) ? list : []).filter((b) => b && typeof b === 'object' && b.kind === 'shell' && typeof b.itemId === 'string' && b.itemId).map((b) => b.itemId));
   /* The class of a call's row once its command ended in the background other than by completing (view-model
-     backgroundOutcome): the Claude Code panel's new look gives a failed one a red dot and a stopped one a grey ring. */
-  const backgroundEnd = (item) => (item && (item.backgroundOutcome === 'failed' || item.backgroundOutcome === 'stopped') ? ` bg-${item.backgroundOutcome}` : '');
+     backgroundOutcome): the Claude Code panel's new look gives a failed one a red dot and a stopped one a grey ring,
+     and on a Claude Code page one whose end the transcript read back does not tell a grey dot (claude-call-says.css). */
+  const backgroundEnd = (item) => (item && (item.backgroundOutcome === 'failed' || item.backgroundOutcome === 'stopped'
+    || (AGENT === 'Claude Code' && item.backgroundOutcome === 'unknown')) ? ` bg-${item.backgroundOutcome}` : '');
   /* The parts of the page a setting turns off, as the last 'parts' message named them. */
   const partsOff = () => String(document.body.dataset.off || '').split(' ').filter(Boolean);
   /* The entries of `nodes` in the log's order, for walking it from the end. */
@@ -9375,6 +9377,9 @@
         entry.el.classList.toggle('search-listed', listed);
         const bgStopped = AGENT !== 'Codex' && P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'stopped';
         entry.state.classList.toggle('bg-stop-word', bgStopped);
+        /* On a Claude Code page one that failed there says Failed in a failed call's pill, as the panel marks it. */
+        const bgFailed = AGENT === 'Claude Code' && P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'failed';
+        if (bgFailed) entry.state.classList.add('ef-word');
         if (declined) entry.state.textContent = declinedWord;
         /* One auto mode refused says Blocked there, its dot in the warning mark (claude-call-says.css). */
         else if (blocked) entry.state.textContent = 'Blocked';
@@ -9388,6 +9393,7 @@
         else if (own && own.says && own.says.end) entry.state.textContent = own.says.end;
         /* A command that ran on in the background until a TaskStop stopped it says Stopped, as on the panel. */
         else if (bgStopped) entry.state.textContent = 'Stopped';
+        else if (bgFailed) entry.state.textContent = 'Failed';
         else if (shellWord) entry.state.textContent = shellWord;
         else if (ranFailed) entry.state.textContent = ranFailed;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts

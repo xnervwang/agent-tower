@@ -86,7 +86,7 @@ While the turn waits for the subagent, you see its messages and calls under that
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
-When the turn finishes waiting for a subagent, the right end of its row is empty unless the call fails (`Failed`) or you stop it (`Stopped`). Opened, that row shows only the subagent's prompt and what it returned. One Claude Code reply can start several of these subagents; while the turn waits for them, you see their messages and calls in arrival order under the last of that reply's subagent rows. Among the calls of a subagent the turn waits for, you see a failed command's exit code (for example, `Exit code 1`) on the right of its row, with no repeat of that line in the output below; a command you stop shows `Stopped` there, and the box under its row shows only the command. A background subagent's row shows the run time Claude Code reports on the right when the subagent finishes; only when you reopen the conversation do you see a line saying the subagent finished and a message with its report.
+When the turn finishes waiting for a subagent, the right end of its row is empty unless the call fails (`Failed`) or you stop it (`Stopped`). Opened, that row shows only the subagent's prompt and what it returned. One Claude Code reply can start several of these subagents; while the turn waits for them, you see their messages and calls in arrival order under the last of that reply's subagent rows. Among the calls of a subagent the turn waits for, you see a failed command's exit code (for example, `Exit code 1`) on the right of its row, with no repeat of that line in the output below; a command you stop shows `Stopped` there, and the box under its row shows only the command. A background subagent's row shows the run time Claude Code reports on the right when the subagent finishes, and again when you reopen the conversation; only a reopened conversation shows a line saying the subagent finished.
 
 A `ReportFindings` call appears as a **Code review** row. It lists the most severe findings first, with a link to the file and line for each finding.
 
@@ -364,7 +364,7 @@ For supported commands and subagents, **Run in background** appears while the ca
 
 ### Work left running
 
-When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`.
+When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`. When the command ends, its row shows `Failed` if it failed or `Stopped` if it was stopped; a line saying how it ended appears only when you reopen the conversation.
 
 A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
@@ -627,7 +627,7 @@ In the Command Palette, each title starts with `Agent Tower: `.
 - Agent Tower cannot draw mind maps, architecture diagrams or diagrams with formulas in their labels. In the reply, you see the message `This diagram couldn’t be drawn. Showing its source.`
 - The category counts in the Context usage dialog come from Claude Code's estimate based on the last reply. They can differ from Claude Code's full count by a few hundred tokens.
 - When a Write changes a large number of lines, **Open diff** shows only the changed parts. The diff title includes `, changed parts`.
-- When a background command stops with the `claude` process, Claude Code does not report how the command ended, so its row keeps the green dot of a command that succeeded.
+- When a background command stops with the `claude` process, Claude Code does not report how the command ended, so its row keeps the green dot of a command that succeeded. When you reopen the conversation, the row has a grey dot instead, as in Claude Code's panel.
 - Text you pasted and sent with an earlier version of Agent Tower appears as a document card named `Pasted text`. You cannot open the full text.
 
 ### What is not recovered
