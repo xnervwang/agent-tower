@@ -429,7 +429,7 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
   });
 });
 
-test('Work locally and the sidebar header show or hide from the page\'s first frame, by what its HTML says about git and whether the conversation has started', () => {
+test('Work locally and the sidebar header are shown or hidden from the page\'s first frame, according to what its HTML says about git and about whether the conversation has started', () => {
   /* host.whereOf gives both, as the host sees them. */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cxwhere-'));
   fs.mkdirSync(path.join(dir, '.git'));
@@ -453,9 +453,9 @@ test('Work locally and the sidebar header show or hide from the page\'s first fr
   const said = (html) => { const m = /<body [^>]*data-cx-where="([^"]*)"/.exec(html); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null; };
   assert.deepEqual([said(htmlOf('codex', plain, false)), said(htmlOf('codex', dir, true)), said(htmlOf('opencode', plain, false)), said(htmlOf('claude', plain, false))],
     [{ git: false, started: false }, { git: true, started: true }, null, null]);
-  /* From that, before any message of the host's and before the page's first state: a new conversation outside git has
-     no Work locally row, nor, in the sidebar, Codex's header shown (it keeps its room); an opened conversation keeps the row, and so does the
-     host's later word. */
+  /* From the HTML alone, before any message from the host and before the page's first state: a new conversation
+     outside git has no Work locally row, and in the sidebar Codex's header is hidden but keeps its space; an opened
+     conversation keeps the row, and so does a later message from the host. */
   withPage({ head: null, body: { cxWhere: JSON.stringify({ git: false, started: false }) } }, (p) => {
     assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hasAttribute('data-fresh')], [true, true], 'a new conversation outside git');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });

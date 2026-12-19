@@ -4,22 +4,22 @@
 
 'use strict';
 /*
- * The stand-in app-server's settings of a conversation, loaded through FAKE_CODEX_EXTRA before test/fake-codex/conv.js,
- * in whose record of each thread (the JSON file FAKE_CONV_STATE) it keeps them, as Codex 0.179 keeps them with the
- * thread: another stand-in process that opens the thread, as after the conversation host closed it, reports what was set
- * last.
+ * The stand-in app-server's per-conversation settings, loaded through FAKE_CODEX_EXTRA before test/fake-codex/conv.js.
+ * It keeps them in conv.js's record of each thread (the JSON file FAKE_CONV_STATE), as Codex 0.179 keeps them with the
+ * thread, so another stand-in process that opens the thread, for example after the conversation host closed it,
+ * reports the last settings.
  *
- *   thread/settings/update   the settings given (model, effort, serviceTier, collaborationMode, approvalPolicy,
- *                            approvalsReviewer, sandboxPolicy, permissions) kept in the thread's record, answered {} and
- *                            told with thread/settings/updated; with FAKE_CODEX_SETTINGS=unsupported refused as an
- *                            app-server without the method refuses it
- *   turn/start               the same settings it carries kept in the record, as Codex keeps a turn's settings for the
- *                            turns after it; conv.js runs the turn
- *   thread/resume            conv.js's answer, which gives the record's model and effort, with the record's serviceTier,
- *                            collaborationMode and approval settings
+ *   thread/settings/update   keeps the settings given (model, effort, serviceTier, collaborationMode, approvalPolicy,
+ *                            approvalsReviewer, sandboxPolicy, permissions) in the thread's record, answers {} and
+ *                            sends thread/settings/updated; with FAKE_CODEX_SETTINGS=unsupported it fails the request
+ *                            the way an app-server without the method does
+ *   turn/start               keeps the same settings from the request in the record, as Codex keeps a turn's settings
+ *                            for the turns after it; conv.js runs the turn
+ *   thread/resume            conv.js's answer, which gives the record's model and effort, plus the record's
+ *                            serviceTier, collaborationMode and approval settings
  *   collaborationMode/list   Codex's two presets, Plan and Default
- *   config/batchWrite        answered as written, so that a speed picked is written to config.toml (FAKE_CODEX_LOG
- *                            has the edits)
+ *   config/batchWrite        answers as if the edits were written, so a chosen speed counts as written to config.toml
+ *                            (FAKE_CODEX_LOG has the edits)
  */
 const fs = require('fs');
 const conv = require('./conv.js');
@@ -36,8 +36,8 @@ const PROFILE_SANDBOX = {
 };
 const UNSUPPORTED = 'Invalid request: unknown variant `thread/settings/update`, expected one of `initialize`, `thread/start`, `thread/resume`';
 
-/* Keeps the settings `p` gives in the record of thread `id`, conv.js's model and effort among them: a collaboration
-   mode's, which take precedence, else the ones given beside it. */
+/* Stores the settings in request params `p` in thread `id`'s record, including conv.js's model and effort; a
+   collaboration mode's model and effort take precedence over the top-level ones. */
 function keep(id, p) {
   const s = read();
   if (!s[id]) return null;
@@ -55,7 +55,7 @@ function keep(id, p) {
   return t;
 }
 
-/* What thread/settings/updated and thread/resume report of the record `t`. */
+/* The fields that thread/settings/updated and thread/resume report for record `t`. */
 function reported(t) {
   const k = t.settings || {};
   const sandbox = k.sandboxPolicy || PROFILE_SANDBOX[k.permissions] || null;

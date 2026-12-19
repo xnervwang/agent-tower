@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Codex's list of the threads a turn was started in, kept in the JSON file FAKE_CODEX_WAKE_FILE names, for the window
- * step host-wake (test/vscode/chat/lib/host-wake.js), loaded through FAKE_CODEX_EXTRA. Codex writes a thread down once
- * its first turn starts and lists it from then on, also to an app-server started after the one that ran it stopped, as
- * when Stop Background Conversations stopped the conversation host; the fake on its own lists only its demo thread.
- * thread/list with ancestorThreadId or archived, and the fake's other answers, are left to the fake.
+ * For the window step host-wake (test/vscode/chat/lib/host-wake.js), loaded through FAKE_CODEX_EXTRA: Codex's list of
+ * the threads that have had a turn started, kept in the JSON file named by FAKE_CODEX_WAKE_FILE. Codex records a thread
+ * once its first turn starts and lists it from then on, including to a new app-server started after the old one
+ * stopped, as happens when Stop Background Conversations stops the conversation host; the fake by itself lists only
+ * its demo thread. This file answers only thread/list without ancestorThreadId or archived; the fake handles the rest.
  */
 const fs = require('fs');
 

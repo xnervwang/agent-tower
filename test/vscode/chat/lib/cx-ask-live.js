@@ -5,12 +5,12 @@
 'use strict';
 /*
  * cx-ask-live: a question that Codex's model asks with request_user_input, on the real codex program at the version
- * test/codex-protocol.json records: the program named by AGENT_TOWER_CHAT_CODEX_PROGRAM if it reports that version
- * (for a machine without access to npm), else one downloaded from npm (test/codex-against-latest.js fromNpm). That
- * program runs the conversation; the model behind it is a stand-in on 127.0.0.1 named in the config.toml of the
- * window's Codex home, with features.default_mode_request_user_input and
- * tools.experimental_request_user_input.enabled on, so that Codex offers the tool in its default mode. Codex 0.177
- * and later ask such a question without blocking (isBlocking false), and answer it themselves when nobody does.
+ * test/codex-protocol.json records: the program named by AGENT_TOWER_CHAT_CODEX_PROGRAM if it reports that version,
+ * else one downloaded from npm (test/codex-against-latest.js fromNpm); the variable is for a machine that cannot reach
+ * npm. That program runs the conversation; its model is a stand-in server on 127.0.0.1, set in the config.toml of
+ * the window's Codex home, with features.default_mode_request_user_input and
+ * tools.experimental_request_user_input.enabled on, so that Codex offers the tool in its default mode. Codex 0.177 and
+ * later ask such a question without blocking (isBlocking false), and answer it themselves when nobody does.
  *
  * Once in a tab and once in the side bar, a new conversation is sent ASK_MESSAGE, which the stand-in answers by
  * searching for the tool and then calling it with QUESTION and its two options; the page shows a card over the message
@@ -255,17 +255,17 @@ async function ask(t, model, chat, where, n) {
   const drawn = !!shown && !shown.broken;
   if (!check(drawn, `${where}: a card at the foot of the page shows the question, its two options and Submit answer`, last)) return;
   check(/Codex answers this itself/.test(shown.card.self), `${where}: the card says Codex answers the question itself if nobody does`, shown.card.self);
-  /* The card takes the message box's place while it waits, as on Codex's own page, and the box comes back with it
-     answered. */
+  /* As on Codex's own page, the card replaces the message box while the question waits, and the box comes back once
+     it is answered. */
   const boxShown = () => chat.evaluate(() => { const c = document.getElementById('composer'); return !!c && c.getClientRects().length > 0; });
   const out = await until(async () => ((await boxShown()) ? null : true), 5000, 200);
-  check(!!out, `${where}: while the question waits the message box and its row are out of the page, the card in their place`);
+  check(!!out, `${where}: while the question is waiting, the card replaces the message box and its row of buttons`);
   if (where === 'tab') {
     await shot('cx-ask-live-tab', { features: ['codex-question-live'], part: '#workbench\\.parts\\.editor',
-      expect: `At the foot of the page, in the message box's place, with only the Work locally strip under it and no message box, a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
+      expect: `A question card at the foot of the page where the message box would be, with only the Work locally strip under it: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
   } else {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
-      expect: `The side bar in the light theme, with the question card at its foot in the message box's place, only the Work locally strip under it and no message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
+      expect: `The side bar in the light theme, with the question card at its foot instead of the message box and only the Work locally strip under it: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
   const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});
