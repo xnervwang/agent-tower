@@ -260,6 +260,9 @@ async function run(t) {
     return s;
   };
   const free = () => { const s = lockNow('waiting for it to be let go'); return lockList ? Array.isArray(s.holders) && s.holders.length === 0 : !s.file; };
+  /* Whether the processes that held the conversation at `was` (a lockNow() reading) no longer do: off Linux, whether its
+     lock file has gone. Another process may have taken it since, as the tab here does once it is let go. */
+  const letGoBy = (was) => { const s = lockNow('waiting for it to be let go'); return lockList ? Array.isArray(s.holders) && !(was.holders || []).some((p) => s.holders.includes(p)) : !s.file; };
   const told = async () => ((await ext('return api.test.told();').catch(() => [])) || []);
   const rowOf = async () => ((await ext('return (await api.test.sessions()).find((x) => x.id === arg) || null;', id).catch(() => null)) || null);
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
@@ -377,7 +380,7 @@ async function run(t) {
     await sleep(1500);
     const said1 = (await told()).slice(toldBefore);
     result.phases.heldGoal = { set: set1, told: said1, goal: await goalOf(), lock: lockNow('Set Goal while Codex\'s page has it') };
-    check(set1 === false && said1.some((x) => /^Not set: /.test(x) && (lockList ? /Codex's panel in another editor window/.test(x) : /another Codex process|open in/.test(x)) && /Change its goal there/.test(x)) && !result.phases.heldGoal.goal,
+    check(set1 === false && said1.some((x) => /^Not (set|changed): /.test(x) && (lockList ? /Codex's panel in another editor window/.test(x) : /another Codex process|open in/.test(x)) && /Change its goal there/.test(x)) && !result.phases.heldGoal.goal,
       `cx-dual-open-official: Set Goal on the conversation Codex's page has is refused, in words that say ${lockList ? 'it is open in Codex\'s panel in another window' : 'another Codex process has it'} and to change it there`,
       result.phases.heldGoal);
 
@@ -411,14 +414,17 @@ async function run(t) {
     check(!!a3 && !!shown3, `cx-dual-open-official: a plan Codex's page's turn updates shows in the tab here within ${SHOWN_MS / 1000} s of that turn`, result.phases.officialPlan);
 
     // 5. Codex's page lets go: the tab here opens the conversation by itself.
+    const heldBy = lockNow('Codex\'s page has it, before it closes its tab');
+    const openHere = async () => { const x = await towerNow(); return !!x && !x.held && !x.inert; };
+    const goneThere = async () => (letGoBy(heldBy) || await openHere() ? true : null);
     await offTabs();
     const tabClosedAt = Date.now();
-    let letGo = await until(() => (free() ? true : null), LET_GO_MS);
-    result.phases.officialLetGo = { byTab: !!letGo, afterTab: letGo ? Math.round((Date.now() - tabClosedAt) / 1000) : null };
+    let letGo = await until(goneThere, LET_GO_MS);
+    result.phases.officialLetGo = { holders: heldBy.holders, byTab: !!letGo, afterTab: letGo ? Math.round((Date.now() - tabClosedAt) / 1000) : null };
     if (!letGo) {
       await offClose();
       const closedAt = Date.now();
-      letGo = await until(() => (free() ? true : null), 30000);
+      letGo = await until(goneThere, 30000);
       result.phases.officialLetGo.byWindow = !!letGo;
       result.phases.officialLetGo.afterWindow = letGo ? Math.round((Date.now() - closedAt) / 1000) : null;
     }
@@ -573,7 +579,8 @@ async function run(t) {
     const exec = await runProgram(program, ['exec', '--skip-git-repo-check', 'resume', id, M.R1], { env, cwd: t.folder });
     const r1 = asked(M.R1, 'readback')[0] || null;
     const all = [M.A1, M.A2, M.A3, M.T1, M.T2, M.T3, M.T4, M.T5, M.O2];
-    const inOrder = (list) => all.every((x, i) => list.indexOf(x) >= 0 && (i === 0 || list.indexOf(x) > list.indexOf(all[i - 1])));
+    /* Whether `list` has every message of both sides in order: a page's rows carry "You said:" and a time before the words. */
+    const inOrder = (list) => { const at = (x) => (list || []).findIndex((u) => u === x || u.endsWith(` ${x}`) || u.includes(` ${x} `)); return all.every((x, i) => at(x) >= 0 && (i === 0 || at(x) > at(all[i - 1]))); };
     result.phases.readBack = { rollout, exec, asked: !!r1, users: r1 ? r1.users : null };
     check(!!rollout.file && !rollout.bad.length && inOrder(rollout.users) && !rollout.users.includes(M.O1) && !rollout.users.includes(M.O1B),
       'cx-dual-open-official: every line of the conversation\'s rollout is JSON, and it records each message both sides sent, in order, and none they could not', { ...rollout, users: rollout.users });
