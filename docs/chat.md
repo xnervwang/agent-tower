@@ -52,7 +52,7 @@ Agent Tower skips [temporary conversations](temporary-conversations.md), the con
 
 ### Links to a conversation
 
-You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
+You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing. When you follow a conversation link, Agent Tower brings the window showing it to the front or looks for its project's window, as described in [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 Older replies can contain links in the form that the extensions Agent Tower replaces wrote; these also open from a chat page ([Old conversation links](migrate.md#old-conversation-links)).
 

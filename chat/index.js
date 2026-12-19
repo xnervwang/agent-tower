@@ -958,7 +958,9 @@ function start(context, log, gate, channel, core) {
     openOwn: async (id, handOff, onlyOpen) => {
       const p = manager.panelOf(id);
       if (p) { p.reveal(p.viewColumn); return true; }
-      if (handOff && locks.holder(id) && !locks.ownWindow(id)) return false;
+      /* With Agent Tower's core one this window has no page of goes there, which opens it in the window of its project
+         (src/views.js openAnywhere). */
+      if (handOff) return false;
       /* A supervisor's label or badge opens here only one this window has (conversation-links.js openSession). */
       if (onlyOpen === true && !(locks.holder(id) && locks.ownWindow(id))) return false;
       return openSession(id);

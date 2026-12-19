@@ -707,11 +707,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
   /* project key -> Set of row keys; `labels`: project key -> name; `pids`: row key -> the process ids of the windows
-     whose list has it. */
+     whose list has it; `windows`: process id -> { project, label } of that window's list. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
     out.pids = new Map();
+    out.windows = new Map();
     const dir = path.dirname(shownFile());
     const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
@@ -731,6 +732,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
       if (!out.has(d.project)) out.set(d.project, new Set());
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
+      out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
         /* Another window may list OpenCode's conversations under its other id. */
@@ -1083,6 +1085,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         return { outcome: 'here', reason: '' };
       }
       return heldOutside(r, out.label, quiet);
+    }
+    /* A row of another worktree of this window's repository whose own window lists it too opens in that window, as a
+       link to it does (src/views.js sendHome): that is the window it belongs in. When that window does not take it, it
+       opens here as before. */
+    if (!quiet && typeof host.sendHome === 'function') {
+      let sent = false;
+      try { sent = (await host.sendHome({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd })) === true; }
+      catch (err) { say(`session list: sending "${r.title || r.sessionId}" to its window: ${(err && err.message) || err}`); }
+      if (sent) return { outcome: 'sent', reason: '' };
     }
     const caps = capsOf(e.source);
     const closedWhere = (closedList().find((c) => c.k === key) || {}).where;
@@ -1840,6 +1851,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     listingWindows: (sourceId, sessionId) => {
       if (host.trusted && !host.trusted()) return [];
       return (shownElsewhere().pids.get(keyOf(sourceId, sessionId)) || []).slice();
+    },
+    /* The same windows with the project of each one's list: [{ pid, project, label }]. */
+    listingProjects: (sourceId, sessionId) => {
+      if (host.trusted && !host.trusted()) return [];
+      const others = shownElsewhere();
+      return (others.pids.get(keyOf(sourceId, sessionId)) || []).map((p) => Object.assign({ pid: p }, others.windows.get(p) || { project: '', label: '' }));
     },
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,

@@ -105,6 +105,8 @@ function start(context, log, opts = {}) {
   const everyone = { list: [], listeners: 0, changes: sources.emitter() };
   host.everyone = {
     wanted: () => everyone.listeners > 0,
+    /* As last gathered: kept only while something listens for its changes. */
+    list: () => everyone.list,
     set(list, changed) {
       everyone.list = Object.freeze(list.map((c) => Object.freeze(Object.assign({}, c))));
       if (changed) everyone.changes.fire();

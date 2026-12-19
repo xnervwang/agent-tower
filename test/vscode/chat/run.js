@@ -5769,6 +5769,11 @@ async function main() {
     /* A Codex conversation another window of this VS Code has open: its row here, and where there is no /proc/locks the
        Codex engine's place for it from that window's host record (lib/cx-elsewhere-window.js). */
     if (!real && step('cx-elsewhere-window')) await require('./lib/cx-elsewhere-window').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, openWindow: w.openWindow, folder: p.folder, root });
+    /* A conversation of another project, opened from this window, opens in the window of its project, or asks where with
+       no such window; with the conversation host off and on (lib/window-route.js). */
+    const routeArgs = { page, call, check, shot, until, sleep, openWindow: w.openWindow, reload: w.reload, browser: w.browser, folder: p.folder, root, exe, user: p.user };
+    if (!real && step('window-route')) await require('./lib/window-route').run({ ...routeArgs, host: false });
+    if (!real && step('window-route-host')) await require('./lib/window-route').run({ ...routeArgs, host: true });
     /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
        output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
     if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });

@@ -1093,8 +1093,11 @@ function createEngineSource(agent, deps) {
       if (!source.shows(sessionId)) return '';
       try { return deps.shownIn ? deps.shownIn(sessionId) : 'tab'; } catch (_) { return ''; }
     },
-    openHere(sessionId) {
-      if (!trusted() || !mine(sessionId)) return Promise.resolve(false);
+    /* With `asked` (the user picked Open Here in Agent Tower's notice that no window of its project is open), one the
+       backend has not listed or opened opens too: the backend finds which agent's it is as it opens it. */
+    openHere(sessionId, _row, how) {
+      const asked = !!how && how.asked === true && SESSION_ID.test(String(sessionId || ''));
+      if (!trusted() || (!mine(sessionId) && !asked)) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)),
