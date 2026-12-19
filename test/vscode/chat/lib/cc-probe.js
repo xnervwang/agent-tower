@@ -97,16 +97,16 @@
  *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
  *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
  *                 its transcript opened from its card too
- *   heads         the heads of the rows of the subagent state's conversation, its subagent's row      C1.28
- *                 opened, read in order (rowHeads())
+ *   heads         each row's head in the subagent state's conversation, read in order with its        C1.28
+ *                 subagent's row opened (rowHeads())
  *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
  *                 each of its four gates the heads of its steps under its Agent call's row, and the
- *                 line of its details on each page's agent map that says what it is at
+ *                 activity line of its details on each page's agent map (activityLine())
  *   bgbutton      a command and a subagent run in the foreground (the turn bgbutton of the probes'       C1.28
  *                 stand-in): the page as the turn starts, once both can move to the background with
  *                 Run in background pointed at, then in Focus view with the run folded and opened;
- *                 then the subagent's, the command's and the folded run's Run in background
- *                 clicked, each answered as a call not moved (the profile stand-in-profiles/
+ *                 then Run in background clicked on the subagent, on the command and on the folded
+ *                 run, each answered as a call not moved (the profile stand-in-profiles/
  *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
@@ -192,7 +192,8 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
   return { words: found[0].words, count: found.length, rect: [Math.round(found[0].r.x), Math.round(found[0].r.y), Math.round(found[0].r.width), Math.round(found[0].r.height)] };
 }
 
-/* The descriptions of the subagents the subagent state's conversation starts, in order, from its transcript. */
+/* The descriptions of the subagents started in the conversation of cc-compare's subagent state, in order, read from
+   its transcript. */
 function agentDescriptions(prep) {
   const id = prep && prep.sources ? prep.sources.subagent : '';
   const out = [];
@@ -247,7 +248,7 @@ function rowHeads() {
   return out;
 }
 
-/* The line of the subagent's details on the agent map that says what it is at, as each page writes it, or ''. */
+/* The activity line of the subagent's details on the agent map, what it is doing now, or ''. */
 function activityLine() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -269,8 +270,8 @@ function agentEnds() {
   return [...document.querySelectorAll('[data-agent-end]')].map((e) => ({ text: tidy(e.textContent), tip: e.title || '' }));
 }
 
-/* What the agent map's list row of subagent `name` says of its step, as each page writes it: { text, tip, path }, `path`
-   the part drawn in a bdi; null where the row is not found. */
+/* What the agent map's list row of subagent `name` says of its step: { text, tip, path }, `path` the part drawn in a
+   bdi; null where the row is not found. */
 function listStepOf(name) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -289,8 +290,8 @@ function listStepOf(name) {
 }
 
 /* Each Run in background control the page shows, in the page's order: the box of its words, where they sit in the
-   line that holds the control (that line's left and right edges) and what is drawn before that line, and how the
-   words are drawn (size, colour, opacity, weight, underline) and the control's frame (border, background, radius). */
+   line that holds the control and what is drawn before that line, and how the words and the control's frame are
+   drawn. */
 function bgButtons() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
@@ -626,13 +627,14 @@ const menuState = (P) => P.frame.evaluate(() => {
       icons: [...r.querySelectorAll('svg')].filter(vis).map((g) => g.getAttribute('viewBox') || '') })),
   };
 }).catch((e) => ({ error: e.message }));
-/* The second list on each page for probe ownrow, the file that has the stand-ins started from now on list it set first.
-   Claude Code's panel reads its config again as its host does after CLAUDE_CONFIG_DIR changes in
-   claudeCode.environmentVariables (its config probe, a stand-in started for it): it is set to the folder in use, so
-   nothing else changes, and put back once that page is done, before Agent Tower's, whose channels start with it too. The messages its host sends the page from then on are kept; when no second list comes in 30 s,
-   the page is given one in an update_state of its own, the state of the host's last and the config of the host's last
-   with the second list in it (or, with none seen, the second list alone). On Agent Tower's page another conversation is
-   opened, whose program lists the second list, which every page of the agent then lists; it is closed again. */
+/* Gives each page the second list for probe ownrow. It first creates the file (OWN_ROW.SECOND_MARK) that makes the
+   stand-ins started from then on list the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
+   claudeCode.environmentVariables to the folder already in use, so that nothing else changes but the panel's host reads
+   its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before
+   Agent Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is
+   given one in an update_state of its own: the last host message seen (run() keeps them), with the second list in the
+   last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another conversation,
+   whose program lists the second list, which every page of the agent then lists, and closes it again. */
 const OWN_ROW = require('../helper/stand-in-profiles/cc-probe-own-row');
 let ownRowEnvWas;
 async function secondList(P) {
