@@ -32,7 +32,7 @@
  *              does where Codex's home page says Custom: cut short at 200px with an ellipsis inside the message box, the
  *              effort after it, the row keeping the room the button takes, and the hover naming it whole; the page
  *              New Codex Conversation opens then has the same words, and the home page's send button and its message
- *              box's edge with the focus in it have that page's colours, a Codex page's green, not the theme's
+ *              box's edge with the focus in it have that page's colours, a Codex page's green
  *
  * Pictures: the cut-short name with its hover, the page holding its first message back, and the home page's button
  * with its hover. The channel and engine settings go back as they were, the tabs close, and the secondary side bar is
@@ -114,10 +114,11 @@ function readHome() {
     width: b ? Math.round(r(b).width) : 0, copyWidth: copy ? Math.round(r(copy).width) : 0,
     tip: [...document.querySelectorAll('.home-tip')].map(text).join(' | ') };
 }
-/* In `f`, a home page or a conversation's page: whether its body says Codex, its send button's fill and the colour of
-   its arrow as when there are words to send (`send` the button's id; a conversation's page marks it empty meanwhile),
-   and with the focus put in its box (`input`) the edge of the box (`box` its id), '' when the focus does not reach it;
-   and the theme's own button and focus colours, as the page's root draws them outside its body. `until` is the run's. */
+/* In `f`, a home page or a conversation's page whose message box is `input` (a selector) and whose send button and form
+   have the ids `send` and `box`: whether its body says Codex; its send button's fill and arrow colour as when there are
+   words to send (a conversation's page marks the button empty meanwhile); the form's edge with the focus put in the
+   box, '' when the focus does not reach it; and the theme's own button and focus colours, as the page's root draws them
+   outside its body. `until` is the run's polling helper. */
 const readLook = async (until, f, input, send, box) => {
   await f.focus(input).catch(() => {});
   const look = () => f.evaluate(([sendId, boxId]) => {
@@ -430,9 +431,9 @@ async function run(t) {
               'cx-modelstart: home: the page New Codex Conversation opens then names the model with the words the home page\'s button has', { home: r && r.label, page: p && p.r });
             const pageLook = p ? await readLook(until, p.f, '#input', 'send', 'composer') : null;
             check(!!homeLook && !!pageLook && homeLook.agent === 'Codex' && homeLook.fill === pageLook.fill && homeLook.ink === pageLook.ink && homeLook.fill !== homeLook.themeFill,
-              'cx-modelstart: home: Codex\'s home page\'s send button has the fill and the arrow\'s colour of a Codex conversation\'s send button, the green, not the theme\'s button colour', { home: homeLook, page: pageLook });
+              'cx-modelstart: home: Codex\'s home page\'s send button has the fill and the arrow\'s colour of a Codex conversation\'s send button', { home: homeLook, page: pageLook });
             check(!!homeLook && !!pageLook && homeLook.edge !== '' && homeLook.edge === pageLook.edge && homeLook.edge !== homeLook.themeFocus,
-              'cx-modelstart: home: with the focus in it, Codex\'s home page\'s message box has the edge of a Codex conversation\'s message box, the green, not the theme\'s focus colour', { home: homeLook, page: pageLook });
+              'cx-modelstart: home: with the focus in it, Codex\'s home page\'s message box has the edge of a Codex conversation\'s message box', { home: homeLook, page: pageLook });
           } finally {
             if (widthWas) await widthTo(widthWas);
           }

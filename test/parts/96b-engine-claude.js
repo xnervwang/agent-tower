@@ -1177,7 +1177,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const result = evs.find((e) => e.type === 'toolResult');
       const settled = evs.find((e) => e.type === 'permissionSettled');
       eq([settled && settled.decision, result && result.isError, result && result.content, replyOf(evs), end && end.reason],
-        ['deny', true, `${DECLINED_BECAUSE}Use yarn test instead.`, 'it was denied', 'endTurn'],
+        ['deny', true, `${DECLINED_BECAUSE} Use yarn test instead.`, 'it was denied', 'endTurn'],
         'a denial with what to do instead gives the model those words in place of the call\'s result, and the turn goes on to its reply');
       eq(request && request.allowSession, { label: 'Bash(npm test) for this session', rules: ['Bash(npm test)'], directories: [], destination: 'session', where: 'this session', file: '' },
         'the request names what allowing it in the project grants: the program\'s rule, and where it is kept');

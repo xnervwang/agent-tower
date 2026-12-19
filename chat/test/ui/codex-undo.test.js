@@ -143,10 +143,10 @@ class Node {
   addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return this.attrs[k]; }
-  /* The focus comes to it, as the page's document hears it. */
+  /* focus() also fires the document's focusin listeners, as a browser does. */
   focus() { const d = global.document; d.activeElement = this; for (const fn of [...((d.listeners && d.listeners.focusin) || [])]) fn({ type: 'focusin', target: this }); }
   contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
-  /* The controls in it, the only selector the dialog's keys ask for (codex-chrome.js focusables). */
+  /* The controls in it: the dialog's key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
   querySelectorAll() { const out = []; const walk = (n) => { for (const c of n.children || []) { if (['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)) out.push(c); walk(c); } }; walk(this); return out; }
   click() { for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, target: this }); }
   get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === global.document.body; }
@@ -265,7 +265,7 @@ test('a refusal opens Codex\'s dialog with its title, its line, each group\'s fi
 test('the refusal\'s dialog keeps the focus among its controls while it is open, as Codex\'s dialog does, and Esc closes it wherever the focus is', () => {
   const { u, entry } = pageWith();
   const doc = global.document;
-  /* A key pressed where the focus is, as the page's document hears it. */
+  /* A key pressed where the focus is, sent to the document's keydown listeners. */
   const press = (key, shiftKey = false) => {
     const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
     for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
@@ -287,10 +287,10 @@ test('the refusal\'s dialog keeps the focus among its controls while it is open,
   assert.deepEqual([went(false), went(false), went(false), went(false)], [['×', true], ['a.txt', true], ['Close', true], ['×', true]], 'Tab goes round ×, the file and Close');
   assert.deepEqual([went(true), went(true), went(true), went(true)], [['Close', true], ['a.txt', true], ['×', true], ['Close', true]], 'and Shift+Tab back round them');
   entry.undoBtn.focus();
-  assert.equal(doc.activeElement, close, 'a focus that comes to rest outside it is brought back to the control that had it');
+  assert.equal(doc.activeElement, close, 'focus moved outside it goes back to the control that had it');
   doc.activeElement = doc.body;
   press('Escape');
-  assert.equal(doc.body.children.some((c) => c.className === 'cx-cover'), false, 'Esc closes it with the focus on none of its controls');
+  assert.equal(doc.body.children.some((c) => c.className === 'cx-cover'), false, 'Esc closes it with the focus outside it');
   assert.deepEqual([(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length], [0, 0], 'and it lets go of the page\'s keys and focus');
 });
 

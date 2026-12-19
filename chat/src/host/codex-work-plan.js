@@ -95,10 +95,9 @@ const WATCH_MS = 5000;
 const PASS_WAIT_MS = 15 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
 const TRUST_ROUNDS = 3;
-/* The question of the trust dialog. */
 const QUESTION = 'Trust the work plan hooks in Codex?';
-/* The question of the pages' ask (trustAsk()), on a Codex page and so without the dialog's "in Codex": short enough for
-   one line of a card in a page 300 pixels wide, as its words are for five. */
+/* The question of the pages' ask (trustAsk()), on a Codex page and so without the dialog's "in Codex": in a page 300
+   pixels wide it takes one line of the card, and the card's words take five. */
 const ASK_TITLE = 'Trust work plan hooks?';
 /* What the Trust command says when no hook waits for trust: all of them are trusted only where Codex lists some. With
    its plugins feature off it lists none, and with the plugin not loaded none of the plugin's. */
@@ -620,8 +619,6 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   }
 
   const askSig = (list) => `${codexHome}\u0001${list.map((h) => `${h.key}\u0000${h.currentHash}`).sort().join('\n')}`;
-  /* Why the hooks of `list` wait, as the trust dialog and the pages' ask say it after how many they are: nothing for
-     hooks never trusted, else which of them have changed since they were. */
   function sinceWords(list) {
     const n = list.length, mod = list.filter((h) => h.trustStatus === 'modified').length;
     return !mod ? '' : n === 1 ? ': it has changed since you last trusted it'
@@ -635,7 +632,6 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${sinceWords(list)}.`;
   }
   let shownAsk = 'null';
-  /* The pages' ask says what the dialog does in fewer words, for a narrow page. */
   function trustAsk() {
     if (!askList) return null;
     const n = askList.length;

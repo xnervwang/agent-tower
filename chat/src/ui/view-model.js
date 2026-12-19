@@ -1505,11 +1505,12 @@ function dropAchieved(s) {
 }
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
-   says its command still runs, which marked the row stopped, and so does a live turn whose command the engine learns
-   runs on only once the turn is over (a Codex command not of its unified exec, which Codex lists then); it runs again
-   until its result comes, with what it printed so far, since a stopped row's result is only that. One that ends with
-   no result coming, as when the agent's program exits, is drawn as ended. The row keeps how its command ended
-   (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs again. */
+   says its command still runs, and that end marked the row stopped. The same happens in a live turn when the engine
+   learns only after the turn is over that its command runs on (a Codex command not of its unified exec, which Codex
+   lists then). The row runs again until its result comes, with what it printed so far, since a stopped row's result
+   is only that. One that ends with no result coming, as when the agent's program exits, is drawn as ended. The row
+   keeps how its command ended (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs
+   again. */
 function leftRunning(s, id, status, at, outcome) {
   const itemId = toolItemOf(s, id);
   const item = itemId ? s.items[indexOf(itemId)] : null;
@@ -2400,8 +2401,8 @@ function onOther(s, ev, at) {
   if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   /* A note the page's host writes itself rather than the program (the line /copy leaves, host/transcript.js). */
   if (ev.panelNote === true) patch.panelNote = true;
-  /* A row the engine took back (Codex's suggestion of Approve for me once answered or withdrawn), kept on the item so
-     that a page drawn again from it draws no card for it. */
+  /* A row the engine took back (Codex's suggestion of Approve for me once answered or withdrawn) is marked on the
+     item, so that a page rebuilt from the item shows no card for it. */
   if (ev.withdrawn === true) patch.withdrawn = true;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
@@ -2474,6 +2475,13 @@ function peerSender(text, from, fromSession) {
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
+  /* A Claude Code scheduled prompt shown already under this id takes these words in its place, in its turn and at its
+     time: the engine gives the prompt again once it has read its words back from the transcript (src/engines/claude/
+     mapper.js onStarted()). */
+  if (ev.origin === 'scheduled' && s.engine === 'claude' && typeof ev.messageId === 'string' && ev.messageId) {
+    const shown = s.items.find((it) => it.kind === 'user' && it.wakeup === true && it.messageId === ev.messageId && !it.hidden);
+    if (shown) return replace(s, shown.id, { text, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY });
+  }
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const turn = s.turn ? s.turn.id : null;
   const last = s.items[s.items.length - 1];

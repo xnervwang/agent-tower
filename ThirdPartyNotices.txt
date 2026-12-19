@@ -122,6 +122,13 @@ The icons that chat/media/claude-panel-icons.css holds (--cc-sign-arrow-down, --
 ArrowDown, ArrowUp, CaretDown, CaretUp, X and Warning drawings of the icon table in webview/index.js of the Claude Code extension for VS
 Code (anthropic.claude-code) version 2.1.347, their paths unchanged. Copyright Anthropic PBC.
 
+Claude Code model menu icons
+
+The small chevron of a Claude Code page's More models row (--cc-sign-chevron-right-small in chat/media/claude-panel-icons.css) is
+the --chevron-right-small drawing from webview/newLook.css, and the lock of a model the account cannot use
+(chat/media/claude-model-more.js LOCK) is the Lock drawing of the icon table in webview/index.js, of the Claude Code extension for
+VS Code (anthropic.claude-code) version 2.1.352, their paths unchanged. Copyright Anthropic PBC.
+
 Claude Code composer icons
 
 The drawings of these icons on Claude Code and OpenCode pages are entries of the icon table in webview/index.js of the

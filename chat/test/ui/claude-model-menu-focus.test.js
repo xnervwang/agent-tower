@@ -247,7 +247,7 @@ test('on a Claude Code page the model button keeps the keys as a combobox named 
 });
 
 test('the keys go on from the models to the Effort row and the switches, which are rows of the list and no stops of Tab', () => {
-  assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-row, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-row, \.model-variant';/);
+  assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-row, \.model-more, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-row, \.model-more, \.model-variant';/);
   const mark = partOf('  function markModel() {', '    const a = rows[modelIndex];');
   assert.match(mark, /\n\s*nameLit\(rows\);/);
   assert.match(PAGE, /const nameLit = \(rows = modelRows\(\)\) => \{ if \(MF\) MF\.mark\(\{ rows, index: modelIndex, holder: keyHolder\(\), list: modelList, open: !modelMenu\.hidden \}\); \};/);

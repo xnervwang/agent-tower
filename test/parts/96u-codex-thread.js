@@ -128,13 +128,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('the suggestion of Approve for me', async () => {
-    /* The stand-in reports Codex's default mode, the one mode in which Codex's panel counts approvals. */
+    /* The stand-in reports Codex's default mode: Codex's panel counts approvals in no other mode. */
     const engine = engineWith({ env: { FAKE_CODEX_MODE: 'auto' } });
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       await conv._picksRead();
       const evs = watch(conv);
-      /* The suggestions, not their rows again marked withdrawn once answered. */
+      /* The suggestions themselves, leaving out the rows that come again marked withdrawn once a suggestion is
+         answered. */
       const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge' && e.withdrawn !== true);
       const child = '01a2cccc-0000-7000-8000-0000000000c1';
       const ask = async (k, from) => {
@@ -156,7 +157,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       for (let k = 7; k <= 8; k++) await ask(k, false);
       eq([nudges().length, conv.holdsAutomaticTurns()], [1, false], 'and two more approvals suggest nothing');
       await ask(9, false);
-      eq([nudges().length, conv.holdsAutomaticTurns()], [2, true], 'the third after it suggests Approve for me again, as Codex\'s panel does, and the turns nobody asked for wait again');
+      eq([nudges().length, conv.holdsAutomaticTurns()], [2, true], 'the third after it suggests Approve for me again, as Codex\'s panel does');
       conv.dispose();
     } finally { await engine.dispose(); }
   });

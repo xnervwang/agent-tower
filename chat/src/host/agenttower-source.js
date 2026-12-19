@@ -44,7 +44,7 @@ const path = require('path');
 const vscode = require('vscode');
 const brand = require('../brand');
 const { isMessage } = require('../shared/message-line');
-const { withoutEnvelope } = require('../shared/title-marks');
+const { withoutMarks } = require('../shared/title-marks');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
 const { outcomeOf } = require('../../../src/delivery-receipt');
@@ -121,8 +121,9 @@ const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${
    until it is clicked. */
 const uriOfName = (sessionId, name) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${name || NO_TITLE}` });
 const rawNameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
-/* The title a resource carries, without the envelope it may end in. */
-const nameOfUri = (uri) => withoutEnvelope(rawNameOfUri(uri));
+/* The title a resource carries, without the envelope it may end in or the hourglass it may begin with (chat/index.js
+   restoredName). */
+const nameOfUri = (uri) => withoutMarks(rawNameOfUri(uri));
 
 const isChatTab = (tab) => !!tab && tab.input instanceof vscode.TabInputCustom && String(tab.input.viewType).endsWith(VIEW_TYPE);
 

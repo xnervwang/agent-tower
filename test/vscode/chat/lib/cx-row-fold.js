@@ -29,15 +29,16 @@
  * (lib/cx-timeline-rows.js), is pressed the same way; Codex's page draws that row as it draws a command (its exec row,
  * with a shield and the reviewer's words in the card), so it is held to what Codex's page did for the command.
  *
- * Each press starts from the same place on both pages: the row put in the middle of the log, so that a click reaches
- * it, and the pointer on the page's own margin, so that nothing a hover opens (a change card's preview of its diff on
- * Agent Tower's page) stands over the row; the secondary side bar is closed first, as a step before may leave a page in
- * it, so that the pages are as wide on every run.
+ * Each press starts from the same place on both pages: the row put a third of the way down the log, so that a click
+ * reaches it, and the pointer on the page's own margin, so that no hover popup (a change card's preview of its diff on
+ * Agent Tower's page) stands over the row; the secondary side bar is closed first, because an earlier step may leave a
+ * page in it and the pages must be as wide on every run.
  *
  * The readings go to <out>/cx-row-fold/<mode>-<side>.json and are logged as notes. The checks: both pages draw the
- * conversation; on each page every press of the pointer lands on the row it is for, with nothing over the page before
- * it; for each mode, kind and action, Agent Tower's page opens and folds the row as Codex's page did, and keeps its
- * head where it was when Codex's page keeps it there (within 2 pixels). Last, in the default mode, each page sends a
+ * conversation; on each page every click lands on the row it targets, with nothing over the page before
+ * it; for each mode, kind and action other than the two read only ones, Agent Tower's page opens and folds the row as
+ * Codex's page did, opens no editor tab where Codex's opens none, and keeps the row's head in place where Codex's page
+ * does (within 2 pixels) while the log is not at its end. Last, in the default mode, each page sends a
  * message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that command is
  * pressed the same way once the reply shows. A run takes the step only when its steps name it, as it installs Codex's
  * own extension from the marketplace. Agent Tower's tabs close by the ids they are named by however the step ends
@@ -107,7 +108,7 @@ function install() {
     const hit = all.filter((e) => !all.some((f) => f !== e && e.contains(f)))[nth];
     if (!hit) return null;
     hit.setAttribute('data-rf-words', k);
-    /* The words put a third of the way down the log first: only what is drawn in the log's view is reached by a
+    /* First scroll the words a third of the way down the log: only what is drawn in the log's view is reached by a
        click, and a row scrolled out of it (the first of a long log on a short page) would have the button over its
        head missed. */
     const lb0 = log.getBoundingClientRect(), hb0 = hit.getBoundingClientRect();
@@ -163,7 +164,6 @@ function install() {
     const row = head.parentElement;
     const wb = w.getBoundingClientRect(), hb = head.getBoundingClientRect(), rb = row.getBoundingClientRect();
     const lb = logOf().getBoundingClientRect();
-    /* Each point with what is drawn there and whether that is part of the row. */
     const at = (p) => { if (!p) return null; const e = document.elementFromPoint(p.x, p.y); return { ...p, what: desc(e), inRow: !!e && row.contains(e) }; };
     const words = { x: wb.left + Math.min(wb.width / 2, 40), y: wb.top + wb.height / 2 };
     const under = [...row.querySelectorAll('*')].filter((e) => shown(e) && !head.contains(e) && e !== head
@@ -171,8 +171,8 @@ function install() {
       && ((!e.children.length && said(e)) || e.tagName === 'IMG' || e.tagName === 'PRE'));
     const first = under[0] ? under[0].getBoundingClientRect() : null;
     const card = first ? { x: first.left + Math.min(first.width / 2, 20), y: first.top + Math.min(first.height / 2, 8) } : null;
-    /* Two thirds down what the row opened, or the first of a few other heights there that is in the log's view and
-       not under something drawn over the log (a banner over the message box). */
+    /* A point two thirds down what the row opened; failing that, the first of a few other heights there that is in the
+       log's view and not under something drawn over the log (a banner over the message box). */
     const lower = (() => {
       if (!(rb.bottom - hb.bottom > 24)) return null;
       const x = rb.left + Math.min(rb.width / 3, 120);
@@ -268,13 +268,13 @@ async function probe(t, frame, key, re, nth = 0) {
   const out = { found: true, first: found, actions: {} };
   const before = await front(t);
   const press = async (what, act) => {
-    /* The pointer taken off the row the last press was on, onto the page's margin, before the log moves under it. */
+    /* Move the pointer off the row the last press was on, onto the page's margin, before the log moves under it. */
     await pointerAway(t.page, frame, t.until);
     await inPage(frame, (k) => window.__rowFold.center(k), key);
     const r0 = await rest(t, frame, key);
     const p = await inPage(frame, (k) => window.__rowFold.points(k), key);
     const got = await act(p);
-    /* A press of the pointer gives the point it pressed; a key, its name. */
+    /* `act` returns the point a click pressed, or the name of a key. */
     const did = got && typeof got === 'object' ? got.what : got;
     const landed = got && typeof got === 'object' ? !!got.inRow : null;
     const r1 = await rest(t, frame, key);
@@ -287,7 +287,8 @@ async function probe(t, frame, key, re, nth = 0) {
     }
     return { what, at: did, landed, r0, r1, opened, dialog: closed };
   };
-  /* A click at the point `part` of the press's points: the point, or false when there is none. */
+  /* Clicks at point `part` of the press's points; resolves to that point, or false when there is none or the click
+     fails. */
   const pointer = (p, part) => (p && p[part] ? clickAt(t, frame, key, p[part], p.frame).then((ok) => ok && p[part]) : Promise.resolve(false));
   /* head: folded, a click on its words, and another. */
   await make(t, frame, key, false);
@@ -349,8 +350,8 @@ function hold(t, label, o, w) {
   const { check } = t;
   /* A row that on Codex's page has no head to focus or nothing to open. */
   const none = (x) => !!x && x.length === 1 && /^(no head to focus|does not open)$/.test(x[0].what);
-  /* A reading is of the row only when the press reached it: each press of the pointer on the row itself, and nothing
-     (a dialog, or a box a hover left open) over the page before any press. */
+  /* A reading counts only when the press reached the row: every click on the row itself, and nothing (a dialog, or a
+     box a hover left open) over the page before any press. */
   for (const [side, g] of [['Codex\'s page', o], ['Agent Tower\'s page', w]]) {
     const off = ACTIONS.filter((a) => !READ_ONLY.has(a)).flatMap((a) => (g.actions[a] || []).map((x, i) => ({ action: a, press: i + 1, x })))
       .filter(({ x }) => x.r0 && (x.r0.dialogs > 0 || x.landed === false)).map(({ action, press, x }) => ({ action, press, at: x.at, dialogs: x.r0.dialogs }));
@@ -460,7 +461,7 @@ async function liveRun(t, frame, side) {
     await frame.click(box, { timeout: 10000 }).catch(() => {});
     await t.page.keyboard.type(LIVE_ASK, { delay: 5 });
     await t.page.keyboard.press('Enter');
-    /* Where Codex asks before it runs the command (on Windows, until its sandbox is set up), it is allowed once, on
+    /* Where Codex asks before it runs the command (on Windows, until its sandbox is set up), the step allows it once on
        either page, so that the turn goes on to its reply. */
     let allowed = 0;
     const done = await t.until(() => frame.evaluate((x) => {
@@ -499,8 +500,8 @@ async function run(t) {
   if (!check(!!c, `${STEP}: the conversation of compare/row-fold.js was written for both pages`, prepared.cases.map((x) => x.key))) return;
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   console.log(`  note  ${STEP}: Codex's own extension ${installed}`);
-  /* The secondary side bar closed, as a step before may have left a page in it (cx-railcard does): the editor area,
-     and so each page, as wide on every run. */
+  /* Close the secondary side bar, where an earlier step may have left a page (cx-railcard does), so that the editor
+     area, and so each page, is as wide on every run. */
   await t.call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => false);
   const dir = path.join(out, STEP);
   fs.mkdirSync(dir, { recursive: true });

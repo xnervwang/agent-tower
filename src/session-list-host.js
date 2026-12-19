@@ -112,11 +112,11 @@ function startSessionList(host, opts = {}) {
     stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault,
   }, opts.list || {});
   /* A conversation in the agent and place the New bar would use, started here rather than by the page: for New Session
-     while the page has no model to start it from. */
+     while the page has no model to start it from. Temporary while the bar's hourglass is on, as from the page. */
   const startHere = async () => {
     await list.refresh();
     const m = list.model();
-    return m.newSource ? list.create(m.newSource, m.newWhere, '') : 'nowhere';
+    return m.newSource ? list.create(m.newSource, m.newWhere, '', { temporary: list.takeTemporaryNext(m.newSource) }) : 'nowhere';
   };
   const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say,
     missed: () => { startHere().catch((e) => say(`session list: New Session: ${(e && e.message) || e}`)); } });

@@ -160,6 +160,8 @@ function pickAfterWords(agent, { box, item, tab = false, caps = {}, exportRow = 
     const acceptReview = () => {}, startMention = () => {}, openReviewMenu = () => {};
     const setGoalMode = (on) => { env.goal = on; };
     const effortShown = () => '', takeEffort = () => {};
+    /* The page's putBox, which puts the words in through the browser's editing, as setting them. */
+    const putBox = (next, caret) => { input.value = next; input.setSelectionRange(typeof caret === 'number' ? caret : next.length, typeof caret === 'number' ? caret : next.length); return false; };
     ${fnSrc('sendPicked')}
     let pickByTab = false;
     ${fnSrc('accept')}

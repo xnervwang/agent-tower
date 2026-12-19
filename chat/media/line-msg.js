@@ -7,16 +7,17 @@
  * On every agent's page, a message that did not come from the user folds to one line, as the Claude Code panel's new
  * look draws a message another conversation or a subagent sent: small grey words in the middle of the log, like its
  * notices' lines, "Message from <name>: <its first words>" and a chevron; a click shows the whole message under the
- * line. A scheduled wake-up's prompt folds this way ("Scheduled wake-up", with what fired it in the line's hover), and
- * so do a message from another conversation, one a subagent of this conversation sent, and the report a subagent handed
- * back. Your messages, those a supervisor passed on for you among them, and the messages Agent Tower passes on (from a
- * group chat's members or a background session) keep their box. The page loads it as window.LineMsg before chat.js;
- * the tests require it.
+ * line. A scheduled wake-up's prompt folds this way ("Scheduled wake-up", with what fired it in the line's hover), but
+ * on a Claude Code page, and so do a message from another conversation, one a subagent of this conversation sent, and
+ * the report a subagent handed back. Your messages, those a supervisor passed on for you among them, and the messages
+ * Agent Tower passes on (from a group chat's members or a background session) keep their box. The page loads it as
+ * window.LineMsg before chat.js; the tests require it.
  *
  * lineOf(item, zh, mark) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that
- * keeps its box; `zh` for a page whose badges are in Chinese. With `mark` (a Claude Code page), a scheduled prompt the
- * program fired without giving its words has a line with `mark` true and what fired it as its label ("Scheduled task
- * started"), as the Claude Code panel heads the box of such a prompt with those words alone: there is nothing to open.
+ * keeps its box; `zh` for a page whose badges are in Chinese. With `mark` (a Claude Code page) a scheduled prompt keeps
+ * its box, headed by what fired it, as the Claude Code panel draws it (chat.js paintFired); one the program fired
+ * without giving its words has a line with `mark` true and what fired it as its label ("Scheduled task started"), as
+ * the Claude Code panel heads the box of such a prompt with those words alone: there is nothing to open.
  * paint(entry, item, { doc, zh, time, mark }) puts that line in front
  * of the row of user item `item` (`entry.el`, which holds the message's box after it), or takes it off: the row is
  * marked `line-msg` while it has one, `line-open` while the message shows under it; the line is a button that Enter and
@@ -41,6 +42,7 @@
       const preview = oneLine(item.text);
       const tip = [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ');
       if (mark && !preview) return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : oneLine(item.fired) || WAKE.en, preview: '', tip, mark: true };
+      if (mark) return null;
       return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : WAKE.en, preview, tip };
     }
     const s = item.sender && typeof item.sender === 'object' ? item.sender : null;

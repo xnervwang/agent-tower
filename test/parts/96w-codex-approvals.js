@@ -6,9 +6,11 @@
 /*
  * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
  * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
- * for the tool, a server's own form still a question, a server asking to open a page as an Action required card, the suggestion of Approve for me after the third approval by
- * hand in Codex's default mode and none in its Read only or granular mode, again after three more once it is answered or withdrawn and never after Keep manual approvals,
- * a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has to answer answered when its time is up.
+ * for the tool, a server's own form still a question, a server asking to open a page as an Action required card, the
+ * suggestion of Approve for me after the third approval by hand in Codex's default mode and none in its Read only or
+ * granular mode, a new suggestion after three more approvals once one is answered or withdrawn and none after Keep
+ * manual approvals, a review's row in the words of Codex's panel, a denied action approved for a retry, and the answer
+ * to a request nobody has to answer once its time is up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -27,8 +29,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
   const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
-  /* An engine whose stand-in reports the settings of Codex's mode `mode` for its conversations (FAKE_CODEX_MODE: auto,
-     Codex's default, or granular; Read only's for ''), for `fn`. */
+  /* Runs `fn` with an engine whose stand-in reports the settings of Codex's mode `mode` for its conversations
+     (FAKE_CODEX_MODE: auto, Codex's default, or granular; '' for Read only). */
   const inMode = async (mode, fn) => {
     const eng = createEngine({ channels: () => [{ ...channel, env: { ...channel.env, ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } }], env: process.env });
     try { await fn(eng); } finally { await eng.dispose(); }
@@ -137,11 +139,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
       }
       await more;
-      eq(nudges().length, 0, 'none more while it stands, as Codex\'s panel counts no approval while its card is up');
+      eq(nudges().length, 0, 'none more while it stands, as Codex\'s panel counts no approvals then');
       conv.dispose();
     }));
 
-    await section('the suggestion of Approve for me again once answered or withdrawn, and never after Keep manual approvals', () => inMode('auto', async (eng) => {
+    await section('the suggestion of Approve for me comes again once one is answered or withdrawn', () => inMode('auto', async (eng) => {
       const conv = await eng.createSession('/w');
       await conv._picksRead();
       const evs = watch(conv);
@@ -165,22 +167,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         return nudges().length - had;
       };
       eq(await three('at first'), 1, 'three approvals by hand in Codex\'s default mode suggest Approve for me');
-      eq(withdrawn(), [], 'a suggestion nobody answered is not taken back');
+      eq(withdrawn(), [], 'a suggestion nobody has answered is not taken back yet');
       conv.dismissNudge();
-      eq(withdrawn(), [nudges()[0].id], 'once answered, its row comes again with its id, marked withdrawn, so that the page takes its card away and a page drawn again draws none');
+      eq(withdrawn(), [nudges()[0].id], 'once answered, its row comes again with its id, marked withdrawn, so that the page takes its card away and a page loaded again shows none');
       conv.dismissNudge();
       eq(withdrawn().length, 1, 'with no suggestion standing, nothing is taken back');
-      eq(await three('once answered'), 1, 'once the suggestion is answered, the count starts again, and three more approvals suggest Approve for me again, as Codex\'s panel does');
-      eq(new Set(nudges().map((e) => e.id)).size, 2, 'each suggestion has a row of its own, which the page draws as a card of its own');
+      eq(await three('once answered'), 1, 'once the suggestion is answered the count restarts, and three more approvals suggest Approve for me, as Codex\'s panel does');
+      eq(new Set(nudges().map((e) => e.id)).size, 2, 'each suggestion has its own row, which the page draws as a separate card');
       /* Codex's app-server exits while the suggestion stands: the next message goes on in a new one. */
       const pid = conv._server.pid;
       process.kill(pid);
       await until(() => conv._server.exited);
-      eq(await three('in a new app-server'), 1, 'a suggestion that stands is withdrawn when the conversation goes on in a new app-server, as Codex\'s panel withdraws it when its connection changes, and the count starts again');
+      eq(await three('in a new app-server'), 1, 'in a new app-server the count starts again: three approvals by hand suggest Approve for me');
       eq(conv._server.pid !== pid, true, 'those approvals were given in the new app-server');
-      eq(withdrawn(), nudges().slice(0, 2).map((e) => e.id), 'and its row comes again marked withdrawn, so that the page takes away the card it drew, as Codex\'s panel takes its card away then');
+      eq(withdrawn(), nudges().slice(0, 2).map((e) => e.id), 'the suggestion that stood is withdrawn when the conversation goes on in a new app-server, as Codex\'s panel withdraws it when its connection changes');
       conv.dismissNudge(true);
-      eq(withdrawn(), nudges().map((e) => e.id), 'Keep manual approvals takes the suggestion that stands back too');
+      eq(withdrawn(), nudges().map((e) => e.id), 'Keep manual approvals also withdraws the suggestion that stands');
       eq([await three('after Keep manual approvals'), await three('after Keep manual approvals, again')], [0, 0],
         'after Keep manual approvals no approval counts, and none suggests Approve for me again');
       conv.dispose();
@@ -190,7 +192,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const WORKSPACE = { type: 'workspaceWrite', writableRoots: ['/w'], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false };
       const GRANULAR = { granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } };
       const nudges = (evs) => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge').length;
-      /* `n` requests of the conversation's own to run a command, each allowed once by hand when it shows. */
+      /* `n` requests to run a command in this conversation, each allowed once by hand as it shows. */
       const allow = async (conv, evs, tag, n) => {
         for (let k = 1; k <= n; k++) {
           const requestId = `${tag}-${k}`;
@@ -210,7 +212,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
           const evs = watch(conv);
           eq((conv.options().find((o) => o.id === 'mode') || {}).value, 'ask', `a conversation in Codex's ${name} mode is in Ask for approval`);
           await allow(conv, evs, mode || 'ro', 3);
-          eq(nudges(evs), 0, `three approvals by hand in Codex's ${name} mode suggest nothing, as Codex's panel counts them only in its default mode`);
+          eq(nudges(evs), 0, `three approvals by hand in Codex's ${name} mode suggest nothing, as its panel counts them only in the default mode`);
           conv.dispose();
         });
       }
@@ -227,7 +229,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         settings(conv, 'on-request');
         eq(nudges(evs), 0, 'nor those given in its granular mode');
         await allow(conv, evs, 'back', 1);
-        eq(nudges(evs), 1, 'and the change of mode clears no count: the third approval given in the default mode suggests Approve for me, as Codex\'s panel counts it');
+        eq(nudges(evs), 1, 'and changing the mode does not reset the count: the third approval given in the default mode suggests Approve for me, as Codex\'s panel counts it');
         conv.dispose();
       });
     });
@@ -246,7 +248,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       }
       await end;
       eq(evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge').length, 0,
-        'three approvals by hand while the Windows sandbox is not set up suggest nothing, as Codex\'s panel suggests Approve for me only in its default mode');
+        'three approvals by hand while the Windows sandbox is not set up suggest nothing');
       conv.dispose();
     }));
 

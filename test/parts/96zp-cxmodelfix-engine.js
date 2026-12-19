@@ -11,7 +11,8 @@
  *
  *   a model the list does not have   kept with a custom provider or an API key, at config.toml's effort, else the
  *                                    default model's default effort, which its turns use; with a ChatGPT sign-in on
- *                                    the openai provider, the list's default and its effort in its place
+ *                                    the openai provider, the list's default in its place, at config.toml's effort
+ *                                    where that model takes it, else at its own default effort
  *   the first message                its thread starts once Codex has answered configRequirements/read and
  *                                    permissionProfile/list, the page holding it back meanwhile
  *                                    (holdsFirstMessage); a conversation opened again sends at once
@@ -83,8 +84,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     engines.push(engine);
     return { engine, sent: (m) => readJsonLines(log).filter((r) => r.method === m).map((r) => r.params || {}), release: () => fs.writeFileSync(holdFile, '') };
   };
-  /* The conversation started by a page's first message, as chat/index.js startFromStandby requests it: in its folder,
-     with its model, and the effort its options give (none for a model the list does not have). */
+  /* The conversation started by a page's first message, as chat/index.js startFromStandby requests it: with its model
+     and the effort its options give (none for a model the list does not have). */
   const startFrom = (e, page) => {
     const effort = ((page.options() || []).find((o) => o && o.id === 'effort') || {}).value;
     return e.createSession('/w', { model: page.getModel(), ...(effort ? { effort } : {}), replaces: page.id });

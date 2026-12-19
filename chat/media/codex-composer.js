@@ -34,8 +34,8 @@
   if (node) module.exports = api;
   else root.CodexComposer = api;
 }(typeof self !== 'undefined' ? self : this, (chromeOf) => {
-  /* The keys and the focus of a dialog over the page while it is open (codex-chrome.js holdDialog, which the page loads
-     after this file, so it is looked up as a dialog opens). Returns the function that lets them go. */
+  /* codex-chrome.js holdDialog, which the page loads after this file, so it is looked up as a dialog opens. Returns
+     the function to run as it closes. */
   const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
   /* A skill being typed: `$` at the start or after a space, then no space up to the caret. */
   function dollarToken(text, caret) {
@@ -309,9 +309,8 @@
    * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
    * Codex's logs go too, a line, the fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside
    * it does not close it and the page under it stays usable; while the focus is in it Tab and Shift+Tab go round its
-   * controls and Esc closes it, and with the focus out of it those keys are the page's (holdDialog, modal false); its
-   * title moves it, its corner sizes it (the stylesheet), a kind once picked stays picked until another is, and
-   * Cmd+Enter in the details submits. send({ classification,
+   * controls and Esc closes it (holdDialog, modal false). Its title moves it and its corner sizes it (the stylesheet).
+   * A kind once picked stays picked until another is, and Cmd+Enter in the details submits. send({ classification,
    * reason, includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed()
    * once the dialog is gone, by ×, Escape, or done() with an answer that went; copy(text) and open(url), when given,
    * copy the report's ID and open a link of the box it turns into. Returns { cover, focus(), close(), done(r) };
@@ -1234,8 +1233,8 @@
 
     /* As Codex's composer has it: its title and what the switches apply to; Use memories, which cannot change once the
        conversation has started (`started`); Generate memories, which Codex sets for this conversation
-       (codexMemoryMode), each waiting while it is set; and Done. Escape and a click beside it close it too; while it is
-       open the focus stays in it and Esc closes it wherever the focus is (holdDialog), as Codex's dialog. */
+       (codexMemoryMode), each switch waiting while its change is set; and the Done button. A click beside it closes it
+       too. */
     let memBox = null;
     function closeMemories() {
       if (!memBox) return;
@@ -1374,10 +1373,10 @@
        Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it, unless the user is typing in
        another field then (nudgeTakesFocus). Approve for me puts the conversation in that mode; Keep manual approvals
        tells the host, which keeps it for every conversation, and the suggestion is not shown again; either one puts the
-       message box back. Its row in the log takes no room. The card is the latest suggestion's, and none shows once that
-       one is chosen, once the engine takes it back (its row marked `withdrawn`: answered here or in another page, or
-       withdrawn as the conversation goes on in another app-server), which a page drawn again from the log reads too,
-       or while the conversation is in Approve for me mode. */
+       message box back. Its row in the log takes no room. The card is the latest suggestion's. None shows once that one
+       is chosen, while the conversation is in Approve for me mode, or once the engine takes it back: its row is then
+       marked `withdrawn` (answered here or in another page, or withdrawn as the conversation goes on in another
+       app-server), and a page rebuilt from the log reads that mark too. */
     let nudgeOff = false;
     let mode = '';
     const nudges = new Set();
@@ -1474,7 +1473,6 @@
       for (const e of nudges) if (!e.buffering && !letGo(e)) latest = e;
       const show = latest && !latest.cxChoice && !(latest.item && latest.item.withdrawn === true) && !nudgeOff && mode !== 'auto-review' ? latest : null;
       const was = nudgeShown;
-      /* A card taken away while it has the focus gives it to the message box it gave its place back to. */
       const held = !!was && was !== show && typeof document !== 'undefined' && typeof was.card.contains === 'function' && was.card.contains(document.activeElement);
       if (was && was !== show) was.card.remove();
       if (show && show !== was) deps.dock.insertBefore(show.card, deps.form);

@@ -5,10 +5,11 @@
 'use strict';
 /*
  * Select All in the message box, on every agent's page (media/composer.js selectAllKey, media/chat.js): the platform's
- * chord, Cmd+A on a Mac and Ctrl+A elsewhere, selects the box's words as the browser does and is kept from VS Code,
- * whose webview sends keys on to the window and gets Select All back as a select all of its own a few milliseconds
- * later, which took in an @ typed at once into the box just emptied. The window step box-select-all reads the same on
- * a Claude Code, a Codex and an OpenCode page.
+ * chord, Cmd+A on a Mac and Ctrl+A elsewhere, selects the box's words in the page and is kept from VS Code, whose
+ * webview sends keys on to the window and gets Select All back as a select all of its own a few milliseconds later,
+ * which took in an @ typed at once into the box just emptied; on a Mac the browser leaves Cmd+A to the window, so the
+ * page selects the words itself. The window steps box-select-all and box-edit-keys read the same on a Claude Code, a
+ * Codex and an OpenCode page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,11 +35,11 @@ test('Select All is Ctrl+A off a Mac and Cmd+A on one, with no other key held', 
   assert.equal(C.selectAllKey(null, false), false);
 });
 
-test('the message box lets the browser select its words and keeps the key from going on to VS Code', () => {
+test('the message box selects its words itself and keeps the key from going on to VS Code', () => {
   const at = PAGE.indexOf("  input.addEventListener('keydown', (e) => {\n    const composing = e.isComposing || e.keyCode === 229;");
   assert.ok(at > 0, 'the box\'s own keys');
-  const head = PAGE.slice(at, at + 600);
-  assert.match(head, /if \(C\.selectAllKey\(e, MAC_KEYS\)\) \{ e\.stopPropagation\(\); return; \}/);
-  assert.doesNotMatch(head.slice(0, head.indexOf('C.selectAllKey')), /preventDefault/, 'nothing before it keeps the browser from selecting');
+  const head = PAGE.slice(at, at + 900);
+  assert.match(head, /if \(C\.selectAllKey\(e, MAC_KEYS\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); input\.select\(\); return; \}/);
+  assert.doesNotMatch(head.slice(0, head.indexOf('C.selectAllKey')), /preventDefault|stopPropagation/, 'no key handled before it');
   assert.match(PAGE, /const MAC_KEYS = \/Mac\/\.test\(navigator\.platform \|\| ''\);\n {2}input\.addEventListener\('keydown', \(e\) => \{/);
 });

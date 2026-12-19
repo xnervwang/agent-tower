@@ -19,6 +19,7 @@
  *   run/<host>/conversations/<hash>/ the events, history and open requests of each open conversation (journal.js)
  *   run/<host>/ssh-agent.sock        a link to the SSH agent socket of the window that connected last
  *   run/<host>/build.json            the newest build a window claimed, which windows start (handoff.js)
+ *   run/<host>/carried.json          the messages a host that handed over left for the next one to go on with (carried.js)
  *   run/<host>/stopped.json          the user stopped the host: no window starts one until the user needs it (stopped.js)
  *   host/<version>-<hash>/           the copy of the scripts a host of that version runs (install.js)
  *   runner/<runner protocol>/        the runner script, which changes only with its protocol

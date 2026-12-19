@@ -51,7 +51,7 @@ function fakeEl(tag = 'div') {
     removeAttribute(k) { delete this.attrs[k]; },
     addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
     click() { if (!this.disabled) for (const fn of this.listeners.click || []) fn({ target: this, preventDefault() {}, stopPropagation() {} }); },
-    /* The focus comes to it, as the page's document hears it. */
+    /* focus() also fires the document's focusin listeners, as a browser does. */
     focus() {
       this.focused++;
       const d = global.document;
@@ -60,7 +60,7 @@ function fakeEl(tag = 'div') {
       for (const fn of [...((d.listeners && d.listeners.focusin) || [])]) fn({ type: 'focusin', target: this });
     },
     contains(x) { for (let p = x; p; p = p.parent) if (p === this) return true; return false; },
-    /* The controls in it, the only selector the dialogs' keys ask for (codex-chrome.js focusables). */
+    /* The controls in it: the dialogs' key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
     querySelectorAll() { return this.all((c) => ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)); },
     find(pred) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) return c; const f = c.find(pred); if (f) return f; } return null; },
     all(pred, out = []) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) out.push(c); c.all(pred, out); } return out; },
@@ -368,7 +368,7 @@ test('the Chat memories box keeps the focus among its switches and Done while it
   doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
   doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
   global.document = doc;
-  /* A key pressed where the focus is, as the page's document hears it. */
+  /* A key pressed where the focus is, sent to the document's keydown listeners. */
   const press = (key, shiftKey = false) => {
     const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
     for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
@@ -388,10 +388,10 @@ test('the Chat memories box keeps the focus among its switches and Done while it
       'Tab goes round its two switches and Done, from Done back to the first');
     assert.deepEqual([went(true), went(true), went(true), went(true)], [['Done', true], ['Generate memories', true], ['Use memories', true], ['Done', true]], 'and Shift+Tab back round them');
     input.focus();
-    assert.equal(doc.activeElement, done, 'a focus that comes to rest outside it is brought back to the control that had it');
+    assert.equal(doc.activeElement, done, 'focus moved outside it goes back to the control that had it');
     doc.activeElement = BODY;
     press('Escape');
-    assert.equal(BODY.find((c) => c.classList.contains('cx-mem')), null, 'Esc closes it with the focus on none of its controls');
+    assert.equal(BODY.find((c) => c.classList.contains('cx-mem')), null, 'Esc closes it with the focus outside it');
     assert.equal(doc.activeElement, input, 'and the message box has the focus');
     assert.deepEqual([(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length], [had.keydown, had.focusin], 'it lets go of the page\'s keys and focus');
   } finally { global.document = was; }

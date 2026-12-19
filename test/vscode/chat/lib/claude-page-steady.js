@@ -24,8 +24,8 @@
  * stays where it was, as the Claude Code panel puts the row of Copy and Bookmark in its spinner row's place and moves
  * nothing over it. Each page has at least one turn that ends with its log scrolled to its end. A page whose driver
  * fills its log first (the Codex page) plays turns before each page is read until its log reaches FILL_ROOM pixels past
- * its view and stands at its end, and as the message is sent the log is checked to be able to scroll and to be at its
- * end: a log with room left under its last row moves that row down as anything over it grows, which is the page laid
+ * its view and is scrolled to its end, and the step checks that the log can scroll and is at its end as the message is
+ * sent: a log with room left under its last row moves that row down as anything over it grows, which is the page laid
  * out, not the row jumping. Then, still read on every frame, two elements are put past the page's right and bottom
  * edges, as a part that reaches past the frame for a while makes room to scroll, and scrolled into view with
  * scrollIntoView() and focus(); they are taken away again. The page holds still through that too: nothing past its
@@ -76,8 +76,7 @@ const TURN_PHASES = Object.freeze(['sending', 'running', 'streaming', 'status', 
 const WORDS = 60;
 const OC_WORDS = 4;
 /* A filled log reaches this many pixels past its view before the message, more than the growth of a row over its last
-   one (a command's card taking its output in) and the turn's rows' rounding; the words of each turn that fills it, and
-   the most such turns before one page. */
+   one (a command's card getting its output) and the rounding of the turn's rows. */
 const FILL_ROOM = 120;
 const FILL_WORDS = 120;
 const FILL_TURNS = 4;
@@ -189,8 +188,8 @@ function phaseIs(name) {
   if (window.__jw && window.__jw.on) window.__jw.markAt(name);
   return st.samples.length;
 }
-/* Stops reading and returns every reading, the readings kept together with what reached past the frame, the
-   tolerance, and the page's performance.timeOrigin, which the readings' times count from. */
+/* Stops reading and returns what it read, with the page's performance.timeOrigin, which the readings' times count
+   from. */
 function stopSteady() {
   const st = window.__pageSteady;
   if (!st) return null;
@@ -295,10 +294,10 @@ function judge(check, label, got, keep) {
     { scrolled: sc, past: sm.past, kept: sm.kept.slice(0, 4) });
   return sm;
 }
-/* The readings of `got` (stopSteady()) taken while jump `j` of watch `jw` lasted, from `pad` ms before it to `pad` ms
-   after, one line each where the log's end differs from the line before: the time on the watch's clock, the phase,
-   whether the working line shows, how far the log is scrolled, how high it is and how high its view, and its last rows
-   by id and top. */
+/* The readings of `got` (stopSteady()) taken around jump `j` of watch `jw`, from `pad` ms before it to `pad` ms after,
+   one line each where the log's end differs from the line before, at most 40: the time on the watch's clock, the phase,
+   whether the working line shows, the log's scroll offset, its height and its view's height, and its last rows by id
+   and top. */
 function endsDuring(got, jw, j, pad = 50) {
   if (!got || !jw || !jw.t0 || !Number.isFinite(got.origin)) return [];
   const from = j.at - pad, to = j.at + (j.ms || 0) + pad;
@@ -316,7 +315,7 @@ function endsDuring(got, jw, j, pad = 50) {
 /* Checks what the jump watch `jw` read of a turn on page `label` against the rule above for the log's last row (within
    JW.BACK_MS), and prints each move that breaks it. A move counts once it is more than a screen pixel (JW.pixel): in a
    zoomed-out window the log's scroll offset is a whole number of screen pixels, so the last row of a log that follows
-   its end stands up to one screen pixel off its place as the rows over it grow. For the first two it also prints the
+   its end can sit up to one screen pixel from where it was as the rows above it grow. For the first two it also prints the
    frames around it (JW.trace)
    and the log's end on them from the readings `got`, and where `out` names the run's folder, keeps both records whole
    in page-steady/ there. */
@@ -339,11 +338,11 @@ function lastRowStill(check, label, jw, got = null, out = '') {
     { read: !!jw, count: js.length, jumps: js.slice(0, 8).map(JW.say) });
 }
 
-/* Whether reading `s` has the log able to scroll and scrolled to its end, where a log that got shorter at its end moves
+/* Whether in reading `s` the log can scroll and is scrolled to its end, where a log that got shorter at its end moves
    its rows and its last row is held against the bar under it. */
 const atEnd = (s) => !!s && s.lsh > s.lch + 1 && s.lsh - s.lsc - s.lch <= 2;
-/* The log as the message was sent, from readings `got`: the first reading of the sending phase, with whether the log
-   could scroll and was at its end then (`atEnd`). */
+/* The first reading of the sending phase in `got`, with whether the log could scroll and was at its end then
+   (`atEnd`). */
 function sentAtEnd(got) {
   const s = got && got.samples ? got.samples.find((x) => x.phase === 'sending') : null;
   if (!s) return { read: false, atEnd: false };
@@ -437,7 +436,7 @@ async function eachPage(t, d, name) {
       await d.again();
       const label = `${name}, ${theme}, ${want ? `${want}px` : `the editor area's width (${w}px)`}`;
       if (!check(!!w && (!want || Math.abs(w - want) <= 3), `${label}: the page has the width asked for`, w)) continue;
-      if (d.fill) check(await d.fill(), `${label}: turns played first fill the log ${FILL_ROOM}px past its view, and it stands at its end`);
+      if (d.fill) check(await d.fill(), `${label}: turns played first fill the log ${FILL_ROOM}px past its view and leave it scrolled to its end`);
       await pointerAway(page, d.f(), until);
       check(!!(await d.f().evaluate(settled, 20).catch(() => false)), `${label}: the page has settled before the message`);
       k++;
@@ -472,7 +471,7 @@ async function eachPage(t, d, name) {
       judge(check, label, got, (s) => !PAST.includes(s.phase));
       if (d.fill) {
         const sent = sentAtEnd(got);
-        check(sent.atEnd, `${label}: as the message is sent the log can scroll and is at its end, so that its last row is held against the bar under it`, sent);
+        check(sent.atEnd, `${label}: as the message is sent the log can scroll and is at its end`, sent);
       }
       lastRowStill(check, label, jw, got, t.out);
       const end = turnEnd(got, (s) => !PAST.includes(s.phase));
@@ -576,15 +575,12 @@ async function runCodex(t) {
     say('end');
     await find();
     check(await statusIs(until, () => f, 'idle', 30000), 'cx-page-steady: a first turn runs and ends');
-    /* How far the log reaches past its view and how far it is from its end. */
     const room = () => f.evaluate(() => { const l = document.getElementById('log'); return { past: l.scrollHeight - l.clientHeight, end: l.scrollHeight - l.scrollTop - l.clientHeight }; }).catch(() => null);
     const filled = (r) => !!r && r.past >= FILL_ROOM && r.end <= 2;
     let fills = 0;
     const d = {
       f: () => f,
       again: find,
-      /* Plays turns of FILL_WORDS words until the log reaches FILL_ROOM pixels past its view and stands at its end, at
-         most FILL_TURNS of them; whether it does. */
       async fill() {
         for (let i = 0; i < FILL_TURNS && !filled(await room()); i++) {
           const id = `fill${++fills}`;
@@ -618,7 +614,7 @@ async function runCodex(t) {
         return statusIs(until, () => f, 'idle');
       },
       working: (label) => shot('cx-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
-        expect: `A Codex chat tab (${label}) while a turn runs, under the rows of the turns before it: your message "Hold steady, turn 1", the reply's rows of words ending with "done-m1.", a row for the command "npm test" that is still running, and under it the working line, its green dots and "Working…", its words clear of the faded strip over the message box.` }),
+        expect: `A Codex chat tab (${label}) while a turn runs, under the rows of the turns before it: your message "Hold steady, turn 1", the reply's rows of words ending with "done-m1.", a row for the command "npm test" that is still running, and under it the working line, its green dots and "Working…". Its words stay clear of the faded strip over the message box.` }),
       shot: (label) => shot('cx-page-steady-01', { features: ['page-steady'], part: EDITOR,
         expect: `A Codex chat tab (${label}) after a turn, under the rows of the turns before it: your message "Hold steady, turn 1", the reply's lines of text such as "word0 word1" ending with "done-m1.", a finished command row for "npm test", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };

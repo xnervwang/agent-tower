@@ -258,7 +258,7 @@ const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
 const { SUBAGENT_REFUSED } = require('./call-end');
-const { questionForm, NOT_ANSWERED } = require('./question-answer');
+const { questionForm } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
 const { programLayers, lookup, methodOfAccount } = require('./account');
@@ -332,7 +332,7 @@ const DENIED = 'The user doesn\'t want to proceed with this tool use. The tool u
 const USER_REJECT = Object.freeze({ decisionClassification: 'user_reject' });
 const BY_ESCAPE = Object.freeze({ byEscape: true });
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
-   words follow it. */
+   words follow it after a space of their own, as the panel joins them, so that two spaces stand after its colon. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
 /* What Claude Code's own plan card tells the model when the user keeps it planning without saying why. */
 const PLAN_KEEP = 'User chose to stay in plan mode and continue planning';
@@ -690,7 +690,8 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *                    history() follows such a process (left-turn.js)
  *   leftPollMs       for checks: how often a process an earlier window left is looked at, else left-turn.js POLL_MS
  *   onChange()       hears a change of status
- *   onModels(models) gets the models from the program's answer to initialize; true when that changes the list the
+ *   onModels(models, locked, account)   gets the models from the program's answer to initialize, those it lists as
+ *                    ones the account cannot use and the account it answers for; true when that changes the list the
  *                    engine gives (listModels()), which the conversation then says with a modelsChanged event
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
  *   onModelCommand(name, typed)   optional: hears the model a `/model` message the user sent left the conversation on,
@@ -802,6 +803,10 @@ function createConversation(opts) {
   /* The control channel of the program that refused to switch to Bypass permissions, while that program runs. */
   let bypassRefusedBy = null;
   let proc = null, proto = null, starting = null, info = null, commands = [];
+  /* How many programs the conversation has started or taken on, the one running now the last: its pickHeldBy(). */
+  let runs = 0;
+  /* Whether a program has begun a turn of the conversation since it was opened (its init message). */
+  let turnBegun = false;
   /* Whether the process running now is let go for another window that takes the conversation over (handOver()). */
   let handedOver = false;
   /* How long the transcript was when the running program started: what it holds up to there, the program read as it
@@ -1606,6 +1611,7 @@ function createConversation(opts) {
         if (refused) ranOnNow(refused.effective_model);
         if (msg.type === 'system' && msg.subtype === 'init') {
           filed = true;
+          turnBegun = true;
           /* The session is the program's from now on: a conversation that followed the first channel keeps the one its
              program started on. */
           if (!channel && ranChannel) keep(ranChannel);
@@ -1750,6 +1756,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    runs++;
     toldProcess();
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
@@ -1783,11 +1790,11 @@ function createConversation(opts) {
           proto.request('set_permission_mode', { mode: want }).catch(() => { if (mode === want) { mode = current; emit({ type: 'options', options: conv.options() }); } });
         }
         if (current) initMode = current;
-        /* A list that differs from the one the pages have (listModels(), until then the aliases alone) is theirs to list
-           again: modelsChanged. */
+        /* A list that differs from the one the pages have (listModels(), until then the aliases alone), or whose models
+           the account cannot use (unavailable_models) differ, is theirs to list again: modelsChanged. */
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') {
           let fresh = false;
-          try { fresh = opts.onModels(info.models) === true; } catch (_) { /* the start does not depend on it */ }
+          try { fresh = opts.onModels(info.models, Array.isArray(info.unavailable_models) ? info.unavailable_models : [], info.account) === true; } catch (_) { /* the start does not depend on it */ }
           if (fresh) emit({ type: 'modelsChanged' });
         }
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
@@ -2278,11 +2285,9 @@ function createConversation(opts) {
     if (current.announce) current.announce();
     current.aborting = true;
     mapper.interrupted();
-    for (const [rid, ask] of [...pendingAsks]) {
-      pendingAsks.delete(rid);
-      ask.resolve(ask.isQuestion ? { behavior: 'deny', message: NOT_ANSWERED } : { behavior: 'deny', message: DENIED, interrupt: true });
-      emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny'));
-    }
+    /* A request still waiting is left to the program, as Claude Code's panel leaves it: the program withdraws the
+       requests the interrupt makes needless (control_cancel_request), and each withdrawn one settles as it is withdrawn
+       (askPermission); one it still wants, such as a background subagent's, keeps waiting for the user. */
     const c = current;
     if (proto) proto.request('interrupt', {}, { timeout: STOP_WAIT_MS }).catch(() => {});
     /* The program may end the turn before the request returns. */
@@ -2327,15 +2332,27 @@ function createConversation(opts) {
      or started with, else the one its settings name, else the program's Default; as `claude/<model>`. Unlike
      getModel(), Default stays Default when the model it resolves to has a row of its own in the list. Before a program
      has said, the settings are read once (a folder Claude Code does not trust has its own unread). */
-  conv.modelSelection = () => {
-    if (model) return `${PROVIDER}/${model}`;
+  const namedBySettings = () => {
     if (settingsNamed === null) {
       let projectOk = true;
       try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
       settingsNamed = settingsModel(projectOk ? cwd : '', sessions.homeOf(here()));
     }
-    return `${PROVIDER}/${settingsNamed || 'default'}`;
+    return settingsNamed;
   };
+  conv.modelSelection = () => {
+    if (model) return `${PROVIDER}/${model}`;
+    return `${PROVIDER}/${namedBySettings() || 'default'}`;
+  };
+  /* The model the settings name, else Default, as `claude/<model>`: the row Claude Code's panel keeps out of its model
+     menu's More models fold, with the one it checks, whatever was chosen here. */
+  conv.savedModel = () => `${PROVIDER}/${namedBySettings() || 'default'}`;
+  /* The program the conversation's choice of model (modelSelection()) is held on, as a key of that run of it: while a
+     program runs and the choice is the conversation's own, a model chosen here, kept for it or started with, or the
+     settings' once a program has begun a turn on it, as Claude Code's panel holds a pick that is no longer provisional;
+     '' while no program runs or the choice is still the settings' alone. Another run gives another key, so a page's
+     model list keeps the row of the choice no longer than the program it was made on runs (chat-panel.js postModels). */
+  conv.pickHeldBy = () => (proc && (model || turnBegun) ? `${proc.pid || 0}:${runs}` : '');
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];
@@ -2625,7 +2642,7 @@ function createConversation(opts) {
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
-    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false, ...USER_REJECT });
+    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE} ${instead}`, interrupt: false, ...USER_REJECT });
     declinedHere(ask);
     return settle(requestId, 'deny', { ...wordless(ask, DENIED), ...escaped(opts), ...USER_REJECT });
   };
@@ -2662,7 +2679,7 @@ function createConversation(opts) {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
       const denial = { ...(PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
-        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : wordless(ask, PLAN_KEEP)), ...escaped(opts), ...USER_REJECT };
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE} ${instead}`, interrupt: false } : wordless(ask, PLAN_KEEP)), ...escaped(opts), ...USER_REJECT };
       const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
       if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
       if (!instead) declinedHere(ask);
@@ -3350,6 +3367,7 @@ function createConversation(opts) {
     const link = adoptLink(child);
     const cut = Math.max(0, Number(kept && kept.cut) || 0);
     proc = link;
+    runs++;
     toldProcess();
     filed = true;
     muted = true;

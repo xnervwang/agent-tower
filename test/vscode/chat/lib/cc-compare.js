@@ -583,8 +583,8 @@ async function openSubagent(t, frame, prep, hist) {
   return desc;
 }
 
-/* The places of state `state` pictured besides where it opens, each [name, words scrolled to, { start }]: each entry of
-   the made-up conversation of every entry (its first, `start`, at the log's start), each tool of the conversation of
+/* The places of state `state` pictured besides where it opens, each [name, words scrolled to, options]: each entry of
+   the made-up conversation of every entry (its first with `start`, at the log's start), each tool of the conversation of
    every tool, the middle of the long one. */
 function marksOf(prep, state) {
   if (state === 'entries') return data.ENTRY_MARKS.map(([name, words]) => [name, words, { start: name === 'start' }]);

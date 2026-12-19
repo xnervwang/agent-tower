@@ -104,13 +104,13 @@ test('crossing a width and coming back gives one shape per width', () => {
   assert.deepStrictEqual(JW.shapes({ ...got, sizes: undefined }), [], 'a watch without the page\'s sizes reads none');
 });
 
-test('pixel(): a move of one screen pixel is no move where page pixels are smaller than screen pixels', () => {
+test('pixel(): in a zoomed-out window a move of one screen pixel does not count', () => {
   assert.strictEqual(JW.pixel({ px: 1 }), JW.EPS);
   assert.strictEqual(JW.pixel({ px: 0.5 }), JW.EPS, 'a screen pixel smaller than a page pixel leaves EPS as it is');
-  assert.strictEqual(JW.pixel({}), JW.EPS, 'a watch that did not say its pixel ratio');
+  assert.strictEqual(JW.pixel({}), JW.EPS, 'a watch with no pixel ratio');
   assert.strictEqual(JW.pixel(null), JW.EPS);
-  /* A window zoomed out to 0.694 screen pixels per page pixel: the box's bottom edge rounds to the screen pixel above
-     and comes back, and the row moves by two screen pixels and comes back. */
+  /* A window zoomed out to 0.694 screen pixels per page pixel: the box's bottom edge rounds up one screen pixel and
+     back, and the row moves two screen pixels and back. */
   const zoomed = { ...watch(100, [[1, 'box.bottom', 846.56], [20, 'box.bottom', 845.12], [30, 'box.bottom', 846.56],
     [1, 'row.top', 810.7], [40, 'row.top', 807.82], [50, 'row.top', 810.7]], [[20, ['log']], [30, ['log']], [40, ['log']], [50, ['log']]]), px: 1.44 };
   assert.strictEqual(JW.pixel(zoomed), 1.44);
@@ -120,7 +120,7 @@ test('pixel(): a move of one screen pixel is no move where page pixels are small
   assert.deepStrictEqual(JW.moved(zoomed, ['start'], ['row.top'], JW.pixel(zoomed)), [{ key: 'row.top', min: 807.82, max: 810.7 }]);
 });
 
-test('trace(): the frames around a jump, with what moved on each and the row the last gap was read from', () => {
+test('trace(): a line for each frame around a jump', () => {
   const got = { ...watch(40, [[1, 'log.lastGap', 7.5], [1, 'foot.top', 700], [10, 'log.lastGap', 0.8], [10, 'box.top', 650], [12, 'log.lastGap', 8.8], [12, 'foot.top', 699]],
     [[10, ['log', 'row']]], [[1, 'running'], [8, 'status']]), lasts: [{ f: 1, name: 'status' }, { f: 10, name: 'queued' }, { f: 12, name: 'status' }] };
   const [j] = JW.jumps(got, { only: ['log.lastGap'] });

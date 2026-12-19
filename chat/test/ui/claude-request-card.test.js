@@ -191,7 +191,7 @@ test('Enter with the message box empty answers the request with its highlighted 
   const body = {};
   const key = (o = {}) => ({ key: 'Enter', ...o });
   assert.equal(RC.entersAnswer(key(), { active: box, box, body }), true);
-  assert.equal(RC.entersAnswer(key(), { active: body, box, body }), true, 'or with the focus nowhere in particular');
+  assert.equal(RC.entersAnswer(key(), { active: body, box, body }), true, 'or with nothing on the page focused');
   assert.equal(RC.entersAnswer(key(), { active: { value: 'x' }, box, body }), false, 'not from another text box');
   assert.equal(RC.entersAnswer(key(), { active: { value: '  hi ' }, box: { value: '  hi ' }, body }), false);
   const typed = { value: 'go on' };

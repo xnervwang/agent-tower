@@ -14,8 +14,7 @@
  *   the plan card    its box to say what to do instead is cut with an ellipsis where its row is too narrow
  *   a file's row     the file's name stays whole before its folder, which gives up its room first
  *   Full access      Shift+Tab in the message box asks in the page's own dialog, as the approval menu does
- *   Review hooks     the dialog takes the focus inside it, on its first hook, and keeps it there as Codex's does: Tab
- *                    and Shift+Tab go round its controls, and Esc closes it wherever the focus is
+ *   Review hooks     the dialog keeps the focus inside it while it is open, as Codex's does
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -159,9 +158,9 @@ function fakeEl(tag, doc) {
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
     addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
     contains(x) { for (let p = x; p; p = p.parent) if (p === this) return true; return false; },
-    /* As in a page, the document hears the focus come. */
+    /* focus() also fires the document's focusin listeners, as a browser does. */
     focus() { doc.activeElement = this; for (const fn of [...((doc.listeners && doc.listeners.focusin) || [])]) fn({ type: 'focusin', target: this }); },
-    /* The controls in it, the only selector the dialog's keys ask for (codex-chrome.js focusables). */
+    /* The controls in it: the dialog's key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
     querySelectorAll() {
       const out = [];
       const walk = (n) => { for (const c of n.children) if (c && typeof c === 'object') { if (['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)) out.push(c); walk(c); } };
@@ -181,7 +180,7 @@ test('the Review hooks dialog takes the focus inside it, on its first hook, and 
   doc.body = fakeEl('body', doc);
   doc.createElement = (t) => fakeEl(t, doc);
   global.document = doc;
-  /* A key pressed where the focus is, as the page's document hears it. */
+  /* A key pressed where the focus is, sent to the document's keydown listeners. */
   const press = (key, shiftKey = false) => {
     const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
     for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
@@ -211,10 +210,10 @@ test('the Review hooks dialog takes the focus inside it, on its first hook, and 
       [['Details', true], ['settings', true], ['Not now', true], ['Allow all', true], ['tick', true]], 'Tab goes round its controls, from Allow all (Allow selected waits for a pick) back to the hook\'s box');
     assert.deepEqual([went(true), went(true)], [['Allow all', true], ['Not now', true]], 'and Shift+Tab back round them');
     input.focus();
-    assert.equal(names.get(doc.activeElement), 'Not now', 'a focus that comes to rest outside it is brought back to the control that had it');
+    assert.equal(names.get(doc.activeElement), 'Not now', 'focus moved outside it goes back to the control that had it');
     doc.activeElement = doc.body;
     press('Escape');
-    assert.equal(part.dialog(), null, 'Esc closes it with the focus on none of its controls');
+    assert.equal(part.dialog(), null, 'Esc closes it with the focus outside it');
     assert.equal(doc.activeElement, input, 'and the message box has the focus');
     assert.equal(press('Tab').defaultPrevented, false, 'once it is closed Tab is the page\'s again');
     assert.deepEqual([(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length], [0, 0], 'it lets go of the page\'s keys and focus');

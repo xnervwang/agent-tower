@@ -208,13 +208,32 @@ function dimShare(fg, bg, least) {
   newTab.dataset.where = 'tab';
   const newSide = button('sl-new-half', 'Start a conversation in the sidebar', icon('plus'), el('span', '', 'New in sidebar'), icon('side', 'sl-icon sl-place'));
   newSide.dataset.where = 'sidebar';
-  /* While it is pressed, the next conversation started from either half of the bar is temporary; then it turns off. */
+  /* While it is pressed, the next conversation started in this window is temporary, from either half of the bar or from
+     any other New Conversation entry of the window; then it turns off. */
   const newTemp = button('sl-new-temp', 'Temporary conversation: off. Click to make the next conversation you start temporary',
     icon('hourglass', 'sl-icon sl-hollow'), icon('hourglassSolid', 'sl-icon sl-solid'));
   newTemp.dataset.tool = 'temp';
   newTemp.setAttribute('aria-pressed', 'false');
+  /* The hourglass is the window's, kept by the host (src/session-list.js armTemp), which another entry turns off when it
+     starts the temporary conversation: a click turns it on or off here at once and tells the host, each click numbered,
+     and a model's hourglass is drawn once the host has taken the latest click (takeTemp), so that a model sent before
+     that click does not turn it back. */
   let tempOn = false;
-  const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
+  let tempSeq = 0;
+  const drawTemp = () => { newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
+  const setTempOn = (on) => {
+    const next = !!on && !newTemp.disabled;
+    if (next === tempOn) return;
+    tempOn = next;
+    send({ kind: 'tempNext', on: tempOn, seq: ++tempSeq });
+    drawTemp();
+  };
+  const takeTemp = (m) => {
+    const t = m && m.tempNext;
+    if (!t || !Number.isInteger(t.seq) || t.seq < tempSeq) return;
+    tempSeq = t.seq;
+    if (tempOn !== (t.on === true)) { tempOn = t.on === true; drawTemp(); }
+  };
   /* A conversation from a half of the New bar, in the agent the bar shows: a click on the half, or New Session in the
      view's title bar. A click starts at most one conversation, as on the Claude Code panel: until the host answers that
      the one asked for has started (the 'created' message with its number), the bar starts no other, and the second
@@ -455,6 +474,7 @@ function dimShare(fg, bg, least) {
     if (cur) {
       setLogo(newLogo, cur.id);
       nameButton(newAgent, `New conversations start in ${cur.label}. Click to choose another agent`);
+      takeTemp(model);
       newTemp.disabled = !cur.temporary;
       if (newTemp.disabled) setTempOn(false);
       const at = tempOn ? (cur.temporaryAt || []) : cur.create;

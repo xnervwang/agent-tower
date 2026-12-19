@@ -70,15 +70,15 @@
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
  * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
  * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does
- * (nudgeCounts); the requests of its sub-agents are not counted, nor those allowed in Codex's Read only or granular
- * mode, which Ask for approval also stands for, such as those of a conversation that runs in Read only while the
- * Windows sandbox is not set up. None is counted while the suggestion stands. Once dismissNudge() says it was answered,
+ * (nudgeCounts). The requests of its sub-agents do not count, and neither do those allowed in Codex's Read only or
+ * granular mode, which also show as Ask for approval (a conversation runs in Read only, for one, while the Windows
+ * sandbox is not set up). None is counted while the suggestion stands. Once dismissNudge() says it was answered,
  * or it is withdrawn as the conversation goes on in another app-server (serverChanged), its row comes again marked
- * `withdrawn`, for the page to take its card away, the count starts again, and the third approval after it brings
- * another row; dismissNudge(true), Keep manual approvals, ends the counting. While that
- * suggestion stands, holdsAutomaticTurns() says so, as Codex's panel defers its automatic turns, until the mode
+ * `withdrawn`, for the page to take its card away; then the count starts again, and the third approval after it brings
+ * another row; dismissNudge(true) (Keep manual approvals) ends the counting. While that suggestion stands,
+ * holdsAutomaticTurns() says so, as Codex's panel defers its automatic turns, until the mode
  * changes, the user sends a message, or the suggestion is answered or withdrawn. A notice (sendNotice) and a wake-up
- * (wakeup.js) go at their time all the same: neither is the user's message, and neither needs the suggestion answered.
+ * (wakeup.js) still go at their time, since neither is the user's message nor needs the suggestion answered.
  *
  * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
  * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
@@ -224,7 +224,7 @@ function modeOf(policy) {
   const m = codexModeOf(policy);
   return m ? TOWER_MODE[m] : 'custom';
 }
-/* Codex's own name for the mode of settings `policy` read as modeOf() reads them (permission-picks.js agentModeOf):
+/* Codex's own name for the mode of settings `policy`, worked out as in modeOf() (permission-picks.js agentModeOf):
    'read-only', 'auto', 'granular', 'guardian-approvals', 'full-access' or 'custom'; null for no policy. */
 function codexModeOf(policy) {
   if (!policy || typeof policy !== 'object' || !policy.approvalPolicy) return null;
@@ -463,18 +463,15 @@ function createConversation(opts) {
     && String((thread && thread.modelProvider) || '') === 'openai' });
   /* Whether the suggestion of Approve for me stands. */
   let nudgeOpen = false;
-  /* The row of the suggestion that stands, until it is answered or withdrawn. */
+  /* The standing suggestion's row, or null. */
   let nudgeRow = null;
-  /* The suggestion taken away, answered or withdrawn: its row comes again, with its id, marked `withdrawn`, so that the
-     page takes its card away and a page drawn again from the log draws none for it. */
   const withdrawNudge = () => {
     const row = nudgeRow;
     nudgeRow = null;
     if (row) emit({ type: 'other', ...row, withdrawn: true, at: now() });
   };
-  /* The conversation goes on in another app-server (relaunchNow, live, a change of channel): a suggestion of Approve
-     for me that stands is withdrawn and its count starts again, as Codex's panel withdraws its suggestion when its
-     connection to Codex changes. */
+  /* The conversation goes on in another app-server (relaunchNow, live, a change of channel), as Codex's panel
+     withdraws its suggestion when its connection to Codex changes. */
   const serverChanged = () => { if (nudge.dismiss()) { nudgeOpen = false; withdrawNudge(); } };
   /* Whether the last turn can be resumed with an empty turn (resumableOf), until another starts. */
   let resumable = false;
@@ -554,9 +551,10 @@ function createConversation(opts) {
     const m = modeAsks.latest || keptOver(menu) || mode || '';
     return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
   }
-  /* The mode Codex's composer has the conversation in, by Codex's own names (codexModeOf): Read only while the Windows
-     sandbox has it run so, Approve for me where the requirements make its model run with automatic review, the mode
-     picked last on this machine where that stands in (keptOver), and the conversation's own settings otherwise. */
+  /* The conversation's mode as Codex's composer shows it, by Codex's own mode names (codexModeOf): Read only while the
+     Windows sandbox has it run so, Approve for me where the requirements make its model run with automatic review,
+     the mode picked last on this machine where that stands in (keptOver), and the conversation's own settings
+     otherwise. */
   function codexModeNow(menu = menuNow()) {
     if (sandboxReadOnly(menu)) return 'read-only';
     if (menu && menu.required) return 'guardian-approvals';
@@ -1122,12 +1120,11 @@ function createConversation(opts) {
     return { additionalContext: { ...out, ...(time || {}) } };
   }
 
-  /* A message's documents that go as files (send's extra.documents), [] for none: its text files and its files of any
-     other type (documents.js KINDS). A 'pdf' among them is not sent: attachments() takes none. */
+  /* Picks out the documents of `extra` that go as files. A 'pdf' among them is not sent: attachments() takes none. */
   const keptDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && documents.KINDS.includes(d.kind)) : []);
   /* How many messages are having their documents written now. */
   let writing = 0;
-  /* Writes `list` (keptDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
+  /* Writes each document of `list` to a file for Codex to read; resolves [{ path, name }]. */
   async function writeDocuments(list) {
     if (!list.length) return [];
     let home = '';
@@ -1608,9 +1605,9 @@ function createConversation(opts) {
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
-    /* The documents go as files of the conversation's own (documents.js), named in the message's list of files
+    /* The documents go as files in the conversation's own folder (documents.js), named in the message's list of files
        after the files it names; the message is not sent when one cannot be written. A message with none goes on at
-       once, as before; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
+       once; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
     let docs = [];
     const kept = keptDocumentsOf(extra);
     if (kept.length) {
@@ -2161,7 +2158,8 @@ function createConversation(opts) {
     if (p.commandCall && (choice ? choice.decision : decision) === 'deny') userDeclined.add(p.commandCall);
     emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
     /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
-       conversation itself, not those of MCP tools nor of its sub-agents, and only in its default mode (nudgeCounts). */
+       conversation itself, in its default mode only (nudgeCounts); those of MCP tools and of its sub-agents do not
+       count. */
     const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, nudgeCounts());
     if (suggest) {
       nudgeOpen = true;
@@ -2711,8 +2709,8 @@ function createConversation(opts) {
     setMemoryMode,
     /* Whether the turns this extension starts on its own wait, while the suggestion of Approve for me stands. */
     holdsAutomaticTurns: () => nudgeOpen,
-    /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on, and its row is marked
-       withdrawn. */
+    /* The suggestion of Approve for me has been answered, or is not to be shown: automatic turns go on, and its row is
+       marked withdrawn. */
     dismissNudge: (keep) => { const stood = nudge.dismiss(keep === true); nudgeOpen = false; if (stood) withdrawNudge(); },
     /* For the engine (index.js): starts the review it made this conversation for. */
     _startReview: startReview,

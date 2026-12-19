@@ -102,7 +102,7 @@ test('the page loads it before chat.js, after the request card diff, and the pil
 
 test('the chat panel hands the page each model\'s resolved model, and the engine the program\'s', async () => {
   assert.match(read('src', 'ui', 'chat-panel.js'),
-    /\.\.\.\(typeof m\.resolvedModel === 'string' && m\.resolvedModel\.trim\(\) \? \{ resolvedModel: m\.resolvedModel\.trim\(\)\.slice\(0, 300\) \} : \{\}\),\n\s*\.\.\.\(typeof m\.promoListPrice === 'string'[^\n]*\};\n\}/);
+    /\.\.\.\(typeof m\.resolvedModel === 'string' && m\.resolvedModel\.trim\(\) \? \{ resolvedModel: m\.resolvedModel\.trim\(\)\.slice\(0, 300\) \} : \{\}\),\n\s*\.\.\.\(typeof m\.promoListPrice === 'string'[^\n]*\n\s*\.\.\.\(m\.overflow === true[^\n]*\};\n\}/);
   const { createEngine } = require('../../../src/engines/claude');
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-model-name-'));
   try {

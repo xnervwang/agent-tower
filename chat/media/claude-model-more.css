@@ -1,0 +1,69 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page's More models row and its rows of the models the account cannot use, as the Claude Code panel's
+   new look draws them (chat.js moreRowEl, claudeModelRow), after claude-look.css and claude-menu-inks.css, whose rules
+   for the rows it adds to. */
+
+/* More models: its words in the menu's quiet ink until it is lit, 2px under the row over it, 6px before a small chevron
+   that points down while the row is shut and up while it is open, the panel's small chevron turned. */
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-more {
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-weight: 400;
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-more:not(.active) {
+  color: var(--cc-menu-quiet);
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-more::after {
+  --small: round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px);
+  content: "";
+  flex: none;
+  width: var(--small);
+  height: var(--small);
+  margin-inline: -2px -1px;
+  background: currentColor;
+  mask: var(--cc-sign-chevron-right-small) center / contain no-repeat;
+  rotate: 90deg;
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-more[data-more-models="open"]::after {
+  rotate: -90deg;
+}
+@media (forced-colors: active) {
+  body[data-agent="Claude Code"] #modelMenu .menu-item.model-more::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* A model the account cannot use: the pointer an arrow over it; its name, the head of its line and its lock (or the
+   check, while it is the model in use) in the menu's quiet ink and the usual weight, its name in the page's quiet ink
+   in a high contrast theme. Lit, it is on the menu's fill with those inks and its line a step lighter, a step darker
+   in a light theme, as the panel lights such a row. */
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked {
+  cursor: default;
+}
+body[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked :is(.menu-name, .menu-desc > [data-head], .model-lock, .model-check) {
+  color: var(--locked-ink, var(--cc-menu-quiet));
+  font-weight: 400;
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked .menu-name {
+  color: var(--cc-quiet);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #modelMenu .menu-item.model-row.model-locked.active {
+  --locked-ink: oklab(from var(--cc-quiet) calc(l + .11) a b);
+}
+body.vscode-light[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked.active {
+  --locked-ink: oklab(from var(--cc-quiet) calc(l - .08) a b);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #modelMenu .menu-item.model-row.model-locked.active .menu-desc {
+  color: var(--locked-ink);
+}
+body[data-agent="Claude Code"] #modelMenu .model-lock {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}

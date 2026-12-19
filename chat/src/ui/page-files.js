@@ -257,6 +257,9 @@ const STYLES = Object.freeze([
   /* The model menu's and the mode menu's inks, lines and frame on a Claude Code or OpenCode page, after chat.css,
      claude-look.css and claude-menu-hover.css, whose rules for them it replaces. */
   ['media', 'claude-menu-inks.css'],
+  /* A Claude Code page's More models row and its locked models, after claude-look.css and claude-menu-inks.css, whose
+     rules for the rows it adds to, and claude-panel-icons.css, whose chevron it draws. */
+  ['media', 'claude-model-more.css'],
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
@@ -558,6 +561,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
+  /* How a Claude Code page's model menu orders, folds and locks its rows, which chat.js reads as window.ClaudeModelMore. */
+  ['media', 'claude-model-more.js'],
   /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
   ['media', 'claude-start-pills.js'],
   /* Which mode a Claude Code page keeps as Shift+Tab goes round faster than the program answers (window.ClaudeModePicks),

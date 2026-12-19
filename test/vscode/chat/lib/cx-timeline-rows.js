@@ -29,8 +29,8 @@
  *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder; Undo's
  *                    icon while a press is under way Codex's spinner; View changes taking a different fill under the
  *                    pointer (Light 2026 and Light Modern too), ringed only by the keyboard's focus; on Linux, the
- *                    box a one-file card opens under the window's own pointer gone once that pointer leaves the page
- *                    for the editor's tab bar
+ *                    box that a one-file card opens under the window's own pointer goes away once that pointer leaves
+ *                    the page for the editor's tab bar
  *   cx-tl-commands  a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
@@ -48,7 +48,7 @@
  *                    sight, folded once it is done, with no seconds after the message beside "Thought for"; a web search
  *                    Codex started before it had its query named by the query, not its input as JSON; an MCP call's
  *                    result with no empty band under it, its raw output a dialog that keeps the focus, closes on Esc
- *                    with the focus on none of its controls and gives the focus back to its button; two messages in a
+ *                    with the focus outside it and gives the focus back to its button; two messages in a
  *                    row two replies; a link to a file whose
  *                    icon stays on the line of the file's name at every width; the turn's change card in a side bar's
  *                    width with its title and both buttons inside it, and a file of it opening the diff of the turn's
@@ -1365,8 +1365,8 @@ function readViewLit() {
 /*
  * The one-file card's box once the pointer leaves the page itself, out onto the editor's tab bar. Playwright's pointer
  * cannot show it: the page's frame is not told when that pointer leaves it (lib/pointer-away.js), and a box it opened
- * stays up, which is noted. The window's own pointer (lib/real-pointer.js, Linux only) leaves the page as a person's
- * mouse does, and the box is to go then.
+ * stays up; the step only notes this. The window's own pointer (lib/real-pointer.js, Linux only) leaves the page as a person's
+ * mouse does, and the box should go away then.
  */
 async function leavesPage(t, chat) {
   const { page, call, check, until } = t;
@@ -1380,7 +1380,7 @@ async function leavesPage(t, chat) {
   const frame = await chat.frameElement().catch(() => null);
   const fb = frame && await frame.boundingBox().catch(() => null);
   const size = await chat.evaluate(() => [innerWidth, innerHeight]).catch(() => null);
-  if (!check(!!fb && !!size, "the page's place in the window is known, to move the pointer off it", { fb, size })) return;
+  if (!check(!!fb && !!size, "the step knows where the page sits in the window", { fb, size })) return;
   /* A point of the page in the workbench's CSS pixels. */
   const inWindow = ([x, y]) => [fb.x + x * fb.width / size[0], fb.y + y * fb.height / size[1]];
   /* Off the page: the empty part of the tab bar over it, right of its last tab and left of its actions. */
@@ -1396,7 +1396,7 @@ async function leavesPage(t, chat) {
     const right = ar && ar.width > 0 ? ar.left : r.right;
     return right - left > 24 ? [Math.round((left + right) / 2), Math.round(r.top + r.height / 2)] : null;
   }, [fb.x + fb.width / 2, fb.y + fb.height / 2]);
-  if (!check(!!off, "the tab bar over the page has room right of its tab, to move the pointer to", off)) return;
+  if (!check(!!off, "the tab bar over the page has empty room right of its tab for the pointer", off)) return;
   const hit = await chat.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, HIT);
 
   /* Playwright's pointer: noted, not checked. */
@@ -1747,16 +1747,16 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: `At the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the request "${PERMISSIONS.title}", written once, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
+    expect: `At the foot of the page, right above Work locally, the message box hidden while it waits, the request "${PERMISSIONS.title}", with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
   /* Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js), as Codex's
      panel puts it: nowhere while the request waits, its approval taking the message box's place; in the box after. */
   await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;');
   await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
   const waitsBack = await awayAndBack(t, chat);
   check(waitsBack.left && waitsBack.back && waitsBack.at === 'body', 'from an answer of the request, while it waits: nothing on the page has the focus once the page has it back, as on Codex\'s panel', waitsBack);
-  /* The request takes the message box's place as on Codex's own page, the box out of the page while it waits: it takes
-     no focus, and the focus comes back to nothing then too. A click on the log's empty room leaves the focus on the
-     log, as on Codex's panel. */
+  /* As on Codex's own page, the request takes the message box's place and the box leaves the page while it waits; the
+     request takes no focus, and when the page gets the focus back nothing on it has the focus. A click on the log's
+     empty room leaves the focus on the log, as on Codex's panel. */
   const boxOut = await chat.evaluate(() => document.getElementById('input').getClientRects().length === 0);
   await chat.evaluate(() => document.getElementById('input').focus());
   const boxWaits = await awayAndBack(t, chat);
@@ -1810,7 +1810,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-mcp', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'A row for the ledger\'s get_totals call whose dot on the line down the left is blue with a ring around it, and at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a grey box with round corners holding two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
+    expect: 'A row for the ledger\'s get_totals call whose timeline dot at the left is blue and ringed, and at the foot of the page, right above Work locally, the message box hidden while it waits, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a rounded grey box of two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
 
   /* An MCP server's link (988). */
   const link = approvals.urlRequestOf(LINK).request;
@@ -1826,7 +1826,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-link', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'At the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
+    expect: 'At the foot of the page, right above Work locally, the message box hidden while it waits, a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
   await post(chat, viewOf([...linkEvents, { type: 'permissionSettled', requestId: 'rq-link', decision: 'deny', choice: 'decline', at: at(3) }], now));
   const gone3 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));
@@ -2043,8 +2043,8 @@ async function live(t) {
   }
   const mcp = await until(() => chat.evaluate(readMcpRoom), 5000, 200);
   check(!!mcp && mcp.room <= 6 && mcp.rawInside, 'an MCP call\'s result has no empty band under its last block (the raw output\'s button takes no line of its own)', mcp);
-  /* Its raw output, a dialog as Codex's: the focus kept on its controls, Esc closing it with the focus on none of them,
-     and the focus back on the button that opened it (lib/cx-cx101menu.js boxKeys). */
+  /* Its raw output, a dialog as Codex's: the focus kept on its controls, Esc with the focus outside it closing it, and
+     the focus back on the button that opened it (lib/cx-cx101menu.js boxKeys). */
   const FA = require('./cx-cx101menu');
   const RAW = '.cx-raw[role="dialog"]';
   if (await clickOn(chat, '#log .cx-mcp-out .cx-mcp-raw', 5000)) {
@@ -2057,7 +2057,7 @@ async function live(t) {
       await page.keyboard.press('Escape');
       const shut = await until(() => chat.evaluate((s) => { const d = document.querySelector(s); return !d || d.hidden ? true : null; }, RAW), 3000);
       const onButton = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-mcp-raw'); });
-      check(!!shut && onButton, 'Esc, with the focus on none of its controls, closes it, and the focus goes back to the button that opened it, as on Codex\'s page', { shut, onButton });
+      check(!!shut && onButton, 'Esc closes it with the focus outside it and gives the focus back to the button that opened it, as on Codex\'s page', { shut, onButton });
     }
   } else check(false, 'the MCP call\'s result has its raw output\'s button to press');
   const link = await chat.evaluate(readLinkLines);

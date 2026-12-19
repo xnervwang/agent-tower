@@ -8892,7 +8892,7 @@ details.reasoning.aside > summary .label {
   overflow-wrap: anywhere;
 }
 /* A Claude Code scheduled prompt (chat.js paintFired): its time on a line of its own above the prompt, a clock in front
-   and what fired it after, under the badge. */
+   and what fired it after, with no badge (chat.js paintWakeup). */
 .msg.user.fired .meta {
   float: none;
   display: flex;
@@ -8911,17 +8911,21 @@ details.reasoning.aside > summary .label {
   font-size: var(--small);
   color: var(--vscode-descriptionForeground);
 }
-/* Its badge on a line of its own at the top of the box: the badge goes first, and an
-   empty item the width of the box ends that line. */
-.msg.user.fired .meta .wake-badge {
-  order: -2;
-  margin-left: 0;
+/* Its box on a Claude Code page (chat.js paintWakeup), as the Claude Code panel's new look draws a prompt nobody typed:
+   the page's own colour inside a hairline of the text colour at 19% all round, with no bar, the words 12px in; in a
+   high contrast theme the theme's border colour all round. Under #log, so that claude-own-message.css, which comes
+   later and draws your message's box, does not undo it. */
+body[data-agent="Claude Code"] #log .msg.user.fired {
+  --own-bg: var(--page-bg);
 }
-.msg.user.fired .meta:has(> .wake-badge)::before {
-  content: '';
-  order: -1;
-  flex-basis: 100%;
-  height: 0;
+body:not(.vscode-high-contrast)[data-agent="Claude Code"] #log .msg.user.fired .user-box {
+  border: 1px solid color-mix(in srgb, var(--at-fg) 19%, transparent);
+  padding-left: 11px;
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-box {
+  border-width: 1px;
+  border-left-color: var(--vscode-contrastBorder, var(--own));
+  padding-left: 11px;
 }
 /* The badge on a message a scheduled wake-up sent. */
 .wake-badge {
@@ -9893,10 +9897,8 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
-/* A thinking row with no time to show, one opened from history that came without its time or one with the times
-   turned off, keeps no room for it: its model starts at the row's left edge, where its words start once the row wraps,
-   so that its two lines start at one edge. The time's 6px and the space before the model are there only after a time
-   that shows. */
+/* A thinking row leaves no space for a time it does not show, as when it was opened from history without its time or
+   the times are turned off: its model then starts at the row's left edge, in line with its words when the row wraps. */
 details.reasoning:not(.aside) > summary > .time:empty {
   display: none;
 }

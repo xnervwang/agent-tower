@@ -94,11 +94,11 @@ async function run(t) {
       check(same(rest.color, want.ultra), `${name}: "· Ultracode" is the theme's purple held to a lightness of ${/max/.test(formula) ? 'at least .78' : 'at most .45'}, fully opaque, as the panel's`,
         { got: rest.color, want: want.ultra, purple: want.purple });
       if (name === 'dark') await shot('claude-ultracode-pill-01-dark', { features: ['claude-ultracode-pill'], part: EDITOR,
-        expect: 'A Claude Code chat tab in Dark Modern. Under the message box the model button reads "Other model Medium · Ultracode" on one line (the program runs a model its list has no row of): the model\'s name in light grey, "Medium" in a dimmer grey, then "· Ultracode" in a light lavender purple that reads clearly on the dark ground, brighter than a deep violet. The button is unfilled and has no ring; no menu is open. "· Ultracode" is not cut off, not dark purple and not the same grey as "Medium".' });
+        expect: 'A Claude Code chat tab in Dark Modern. Under the message box the model button reads "Default Medium · Ultracode" on one line: the model\'s name in light grey, "Medium" in a dimmer grey, then "· Ultracode" in a light lavender purple that reads clearly on the dark ground, brighter than a deep violet. The button is unfilled and has no ring; no menu is open. "· Ultracode" is not cut off, not dark purple and not the same grey as "Medium".' });
       else if (name === 'light') await shot('claude-ultracode-pill-02-light', { features: ['claude-ultracode-pill'], part: EDITOR,
-        expect: 'The same tab in Light Modern. The model button reads "Other model Medium · Ultracode" on one line: the name in dark grey, "Medium" in a mid grey, "· Ultracode" in a deep violet purple that reads clearly on the white ground. It is not a pale lavender and not grey. No menu is open.' });
+        expect: 'The same tab in Light Modern. The model button reads "Default Medium · Ultracode" on one line: the name in dark grey, "Medium" in a mid grey, "· Ultracode" in a deep violet purple that reads clearly on the white ground. It is not a pale lavender and not grey. No menu is open.' });
       else if (name === 'hcl') await shot('claude-ultracode-pill-03-high-contrast-light', { features: ['claude-ultracode-pill'], part: EDITOR,
-        expect: 'The same tab in Default High Contrast Light (white ground, black words, black edges). The model button reads "Other model Medium · Ultracode" with "· Ultracode" in a deep violet purple, as dark as in Light Modern and not a pale lavender. No menu is open.' });
+        expect: 'The same tab in Default High Contrast Light (white ground, black words, black edges). The model button reads "Default Medium · Ultracode" with "· Ultracode" in a deep violet purple, as dark as in Light Modern and not a pale lavender. No menu is open.' });
 
       await f.hover('#model');
       const over = await reach((x) => x.hover);

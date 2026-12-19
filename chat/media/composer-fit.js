@@ -633,10 +633,10 @@
       set(F.lower(look));
     }
   }
-  /* On a Codex page the box is out of the page while an approval takes its place (codex-chrome.css): of no width, its
-     row is not fitted meanwhile, which would leave it fitted for no room at all and drawn so for a frame as the box
-     comes back. It keeps its steps, right again as it comes back at the same width; a change it missed meanwhile
-     (`missed`) is fitted as it comes back, before that frame is drawn. */
+  /* On a Codex page the box is out of the page, of no width, while an approval takes its place (codex-chrome.css). Its
+     row is not fitted meanwhile: that would fit it to no room at all, and it would be drawn that way for a frame when
+     the box returns. The steps already taken stay right if the box returns at the same width; a change it missed
+     meanwhile (`missed`) is fitted on its return, before that frame is drawn. */
   const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
   let missed = false;
   /* Fits the row starting with the pill off the model's line, then, on a Codex page in the narrow box, raises the pill

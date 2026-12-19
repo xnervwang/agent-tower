@@ -199,7 +199,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const plain = a.createNudge({ withoutCredits: () => true });
       plain.note('allowOnce', true);
       plain.note('allowOnce', true);
-      eq(plain.note('allowOnce', false), null, 'an approval that does not count, given outside Codex\'s default mode, brings nothing');
+      eq(plain.note('allowOnce', false), null, 'an approval given outside Codex\'s default mode does not count');
       eq(plain.note('allowOnce', true).text, 'Codex can automatically approve eligible actions while it works. Approve for me is in the approval mode menu.',
         'for a ChatGPT sign-in on the openai provider it does not say it may use more credits');
       const priced = a.createNudge();
@@ -208,9 +208,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(/This may use more credits\./.test(priced.note('allowOnce', true).text), true, 'otherwise it does');
       const again = () => [1, 2, 3].map(() => !!priced.note('allowOnce', true));
       eq(again(), [false, false, false], 'no approval counts while the suggestion stands');
-      eq([priced.dismiss(), again()], [true, [false, false, true]], 'once it is answered the count starts again from 0, and the third approval after it suggests Approve for me again');
+      eq([priced.dismiss(), again()], [true, [false, false, true]], 'once it is answered the count restarts at 0');
       eq([priced.dismiss(true), again(), again(), priced.dismiss()], [true, [false, false, false], [false, false, false], false],
-        'after Keep manual approvals no approval counts, and none suggests it again');
+        'after Keep manual approvals no approval counts');
       const signed = createEngine({ channels: () => [channel({ FAKE_FIX_CHATGPT: '1', FAKE_CODEX_MODE: 'auto' })], env: process.env });
       try {
         const c = await signed.createSession('/w');

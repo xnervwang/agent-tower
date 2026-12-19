@@ -357,8 +357,8 @@ function readSignIn() {
     const cs = getComputedStyle(m);
     return { name: text(b), note: text(note), main: m.classList.contains('main'), bg: cs.backgroundColor, button: b && b.tagName };
   });
-  /* The page's primary colour as the sign-in page has it, read inside its box: on Codex's pages the sign-in page points
-     the theme's button colour at the page's green (codex-signin.css). */
+  /* The primary colour of the sign-in page, read inside its box: on Codex's pages codex-signin.css sets the theme's
+     button colour to the page's green. */
   const probe = document.createElement('div');
   probe.style.background = 'var(--vscode-button-background)';
   box.append(probe);
@@ -456,7 +456,7 @@ async function runSignIn(t) {
     check(!!first && first.ways[0].main && first.ways[0].bg === first.primary && first.ways.slice(1).every((w) => !w.main && w.bg !== first.primary),
       'Sign in with ChatGPT is a card in the primary colour, the other two plain cards under it', first && { ways: first.ways, primary: first.primary });
     await shot('cxs1-codex-signin', { features: ['cx-chrome-signin'], part,
-      expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", then a card filled with the green of a Codex page, "Sign in with ChatGPT" with "Use your ChatGPT plan and its rate limits" under it, and under that one framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
+      expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", then a card in the Codex page\'s green, "Sign in with ChatGPT" with "Use your ChatGPT plan and its rate limits" under it, and below it a framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
     /* While it shows, the view's title bar has no Session History and no New Session, as Codex's own view has none
        before a sign-in. */
     const titleButton = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`).count().catch(() => -1);
@@ -487,8 +487,8 @@ async function runSignIn(t) {
     const boxShown = inTab ? await inTab.evaluate(() => { const i = document.getElementById('input'); return !!i && i.getClientRects().length > 0 && getComputedStyle(i).visibility !== 'hidden'; }).catch(() => null) : null;
     check(!!tabSign && tabSign.question === 'How do you want to sign in?' && tabSign.ways.map((w) => w.name).join(', ') === 'Sign in with ChatGPT, Use API Key, Use device code' && boxShown === false,
       'with Codex signed out, a new Codex conversation in an editor tab shows Codex\'s sign-in page with its three ways in, and no message box to type in', { tabSign, boxShown, asked: asked(log).slice(-12) });
-    /* One page in two places: its card in the primary colour is the same colour in the sidebar and in a tab, not the
-       theme's button colour in one and the page's own in the other. */
+    /* One page in two places: the card in the primary colour has the same fill in the sidebar and in a tab, and
+       neither shows the theme's button colour while the other shows the page's own. */
     check(!!first && !!tabSign && tabSign.ways[0].main && tabSign.ways[0].bg === tabSign.primary && first.ways[0].bg === tabSign.ways[0].bg,
       'Sign in with ChatGPT is filled with the same colour in the sidebar as in an editor tab', { sidebar: first && first.ways[0].bg, tab: tabSign && tabSign.ways[0].bg, tabPrimary: tabSign && tabSign.primary });
     if (inTab) {
@@ -514,9 +514,9 @@ async function runSignIn(t) {
     'a key Codex does not take leaves the step open with the reason in the page, Continue and Back ready, and no notification for it', { refused, notices: await notices(page) });
     const go = refused && refused.key && refused.key.next.find((b) => b.text === 'Continue');
     check(!!go && go.main && !!first && go.bg === first.ways[0].bg,
-      'the API key step\'s Continue, ready, is filled with the colour of the first step\'s Sign in with ChatGPT card', { continue: go, card: first && first.ways[0].bg });
+      'with a key typed in, the API key step\'s Continue is filled with the colour of the first step\'s Sign in with ChatGPT card', { continue: go, card: first && first.ways[0].bg });
     await shot('cxs2-codex-signin-key', { features: ['cx-chrome-signin'], part,
-      expect: 'The sign-in page\'s API key step under the "Codex" wordmark: "Enter your OpenAI API key" over a box holding "sk-window-step", the line "Cloud chats disabled with API key" with a "Get API Key" link, a line with a red error mark beginning "Sign-in failed:", then a green Continue, in the green of the Sign in with ChatGPT card of the first step, and a Back, each as wide as its word. No error notification at the bottom right of the window.' });
+      expect: 'The sign-in page\'s API key step under the "Codex" wordmark: "Enter your OpenAI API key" over a box holding "sk-window-step", the line "Cloud chats disabled with API key" with a "Get API Key" link, a line with a red error mark beginning "Sign-in failed:", then a Continue in the same green as the first step\'s Sign in with ChatGPT card, and a Back button, each button as wide as its label. No error notification at the bottom right of the window.' });
     await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-button')].find((x) => x.textContent.trim() === 'Back'); if (b) b.click(); });
     const back = await until(() => home.evaluate(readSignIn).then((s) => (s && !s.key && s.ways.length === 3 ? s : null)), 5000);
     check(!!back, 'Back goes to the three ways in again', back);

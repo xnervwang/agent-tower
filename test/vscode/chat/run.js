@@ -325,9 +325,9 @@ function writeSettings(user, extra) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
-    /* No npm run by VS Code's own TypeScript support: once a step opens a .js or .ts file, its type acquisition runs npm
-       to fetch typings from the npm registry, a connection the network guard of test/vscode/lib/codex-net-guard.js
-       sees on Windows, where the whole window has the guard's proxy. */
+    /* Keep VS Code's own TypeScript support from running npm: once a step opens a .js or .ts file, its type acquisition
+       fetches typings from the npm registry, and on Windows, where the whole window goes through the proxy of
+       test/vscode/lib/codex-net-guard.js, the guard sees that connection. */
     'typescript.disableAutomaticTypeAcquisition': true,
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
@@ -3942,6 +3942,9 @@ async function main() {
        only: no turn is cut off, and the host hands over to the new build (lib/host-handover.js). */
     if (!real && step('host-handover')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-handover-mix')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT }, { mix: true });
+    /* A message queued behind a Codex turn that ends just as the host may hand over to a newer build: answered once, on
+       the host of either build (lib/host-handover-queued.js). */
+    if (!real && step('host-handover-queued')) await require('./lib/host-handover-queued').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
@@ -4365,6 +4368,45 @@ async function main() {
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }
+    if (!real && step('temp-mark')) {
+      /* A window of its own for lib/temp-mark.js, as for temp-close: its conversations in the conversation host, a home,
+         a chat home and a Codex home of its own, Claude Code on the stand-in claude program (writing its transcript, so
+         that a rename is kept) and Codex on the stand-in app-server (which lists the threads sent a message and plays a
+         rename from the shell), OpenCode on the fake backend with no demo turns. The window quits and opens again in
+         the step, on the same profile. */
+      const q = { exts: path.join(root, 'exts-tempmark'), user: path.join(root, 'user-tempmark'), folder: p.folder, control: path.join(root, 'ctl-tempmark') };
+      const homeT = path.join(root, 'home-tempmark');
+      const homes = cleanEnv(homeT, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-tempmark'), CODEX_HOME: path.join(root, 'codex-home-tempmark'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'tempmark-stand-in.jsonl');
+      const codexLog = path.join(root, 'tempmark-codex.jsonl');
+      const extras = [path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js'), path.join(ROOT, 'test', 'fake-codex', 'tempmark.js')].join(path.delimiter);
+      let installed = false, last = null;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the temp-mark window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
+            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-tempmark-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/temp-mark').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-tempmark'), { recursive: true }); } catch (e) { console.log(`  note  the temp-mark window's logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
+    }
     /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
        marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -4674,6 +4716,12 @@ async function main() {
     /* The effort slider while the program has not said the level it applies, and a model whose entry leaves
        supportsEffort out, on the stand-in claude program (lib/claude-effort-auto.js). */
     if (!real && step('claude-effort-auto')) await require('./lib/claude-effort-auto').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model menu of a list with an alias, rows marked overflow and models the account cannot use: the order, More
+       models and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
+    if (!real && step('claude-model-more')) await require('./lib/claude-model-more').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model menu once the program's list no longer has the model the conversation chose: its row kept, checked,
+       until another model is chosen, on the stand-in claude program (lib/claude-model-own-row.js). */
+    if (!real && step('claude-model-own-row')) await require('./lib/claude-model-own-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
        VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
     if (!real && step('claude-place-menu-keys')) await require('./lib/claude-place-menu-keys').run({ page, call, check, shot, until, folder: p.folder, root });
@@ -5436,6 +5484,10 @@ async function main() {
        key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
        (lib/box-select-all.js). */
     if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The message box's editing keys as each system's users press them: Select All, the caret's and the deleting keys
+       with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
+       a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page (lib/box-edit-keys.js). */
+    if (!real && step('box-edit-keys')) await require('./lib/box-edit-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
@@ -5925,6 +5977,11 @@ async function main() {
        and once it is drawn again from its transcript, and the line of a scheduled prompt fired without its words, on
        the stand-in claude program (lib/claude-own-outline.js). */
     if (!real && step('claude-own-outline')) await require('./lib/claude-own-outline').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A Claude Code page's scheduled prompts: boxes headed by what fired them, their words read back from the transcript
+       while the conversation runs, a long one folded under Show more, one with no words a line, no Fork or rewind under
+       the pointer, /rewind's list without them, and the same drawn again from the transcript, on the stand-in claude
+       program (lib/claude-fired-box.js). */
+    if (!real && step('claude-fired-box')) await require('./lib/claude-fired-box').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
        conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
     /* The colours of other conversations' senders' marks, in turn from a fixed palette, kept after reloads, in a dark and
