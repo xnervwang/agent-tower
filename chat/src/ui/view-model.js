@@ -1500,6 +1500,7 @@ function endTurn(s, ev, at) {
     effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
     ...(turn.fast === true ? { fast: true } : {}),
     reason: ev.reason || 'endTurn',
+    ...(turn.mode ? { mode: turn.mode } : {}),
     /* A failure Codex's page offers to resume (the error's `resumable`, which Codex's engine sets), for its Resume. */
     ...(ev.reason === 'error' && ev.error && ev.error.resumable === true ? { resumable: true } : {}),
   };
@@ -2613,6 +2614,8 @@ function reduce(s, ev, now) {
       {
         const loose = s.loose;
         s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
+        /* The mode the turn runs in (OpenCode's build or plan), which its figures keep for Implement this plan?. */
+        if (typeof ev.mode === 'string' && ev.mode && s.turn) s = { ...s, turn: { ...s.turn, mode: oneLine(ev.mode, 64) } };
         if (QUIET_ORIGINS.includes(ev.origin) && s.turnBy !== 'user') s = { ...s, turnBy: 'message' };
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */

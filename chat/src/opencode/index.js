@@ -22,7 +22,9 @@
  * answers it and no usage_update follows. Such a turn is reported as a turnStart with `unsolicited: true` and ends
  * once nothing more has come for a while (see OWN_QUIET_MS).
  *
- * The mode and effort that OpenCode lists for a session are read with options() and set with setOption().
+ * The mode and effort that OpenCode lists for a session are read with options() and set with setOption(). Each
+ * turnStart names the mode the turn runs in (`mode`, OpenCode's agent: build, plan), and implementPlan() takes a
+ * conversation out of plan mode and asks OpenCode to carry out the plan it proposed.
  *
  * The rest is used when OpenCode announces it, whatever its version. Slash commands come in available_commands_update
  * (commands()), and images and embedded files are sent as promptCapabilities allow (attachments()); a PDF or a text file
@@ -90,6 +92,8 @@ const CHILD_UPDATES = 'opencode/child-session-updates';
 const CHILD_UPDATE = 'opencode/session/child_update';
 /* The config options shown next to the model, in this order. */
 const SHOWN_OPTIONS = Object.freeze(['mode', 'effort']);
+/* What implementPlan() sends once the conversation is out of plan mode, in Codex's words for its own. */
+const IMPLEMENT_PLAN = 'Please implement the plan.';
 /*
  * How long a turn OpenCode started itself may stay silent before it counts as over: shorter after reply text, which
  * ends a turn, than after anything else. A running tool, an unanswered permission request or question, or a scheduled
@@ -1153,10 +1157,19 @@ function createOpenCode(opts = {}) {
       const v = h.pendingOptions.has('effort') ? h.pendingOptions.get('effort') : (o && typeof o.currentValue === 'string' ? o.currentValue : '');
       return v && v !== 'default' ? v : '';
     }
+    /* The mode (OpenCode's agent: build, plan) a turn runs in, counted as effortNow counts the effort; '' while OpenCode
+       offers none. */
+    function modeNow() {
+      const o = h.config.find((x) => x.id === 'mode');
+      const v = h.pendingOptions.has('mode') ? h.pendingOptions.get('mode') : (o && typeof o.currentValue === 'string' ? o.currentValue : '');
+      return v || '';
+    }
     /* A value stays pending until OpenCode has answered, so a config_option_update of an earlier change arriving
        meanwhile (seen on 2.4.1) does not show the old value again. One loop at a time sends them, in the order chosen,
        and takes in values chosen while it runs. */
     let applying = null;
+    /* implementPlan()'s promise while it switches the mode and sends. */
+    let implementing = null;
     function applyOptions(p) {
       if (applying) return applying;
       applying = (async () => {
@@ -1183,9 +1196,9 @@ function createOpenCode(opts = {}) {
       h.turnFrom = proc ? proc.conn.turnFrom : 0;
       h.turnAsks = new Map();
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
-      h.own = { turnId, at: now(), model: h.model || undefined, effort: effortNow() || undefined, timer: null, afterText: false, tools: new Set(), retrying: false };
+      h.own = { turnId, at: now(), model: h.model || undefined, effort: effortNow() || undefined, mode: modeNow() || undefined, timer: null, afterText: false, tools: new Set(), retrying: false };
       setStatus('working');
-      emit(m.beginOwn(turnId, h.own.at, h.own.model, h.own.effort));
+      emit(m.beginOwn(turnId, h.own.at, h.own.model, h.own.effort, h.own.mode));
       checkBackground();
       save();
     }
@@ -1410,11 +1423,11 @@ function createOpenCode(opts = {}) {
       h.running = item;
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
       const sentAt = now();
-      Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined });
+      Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined, mode: modeNow() || undefined });
       /* A wake-up's message and a notice of Agent Tower's are not the user's either (tower-turns.js). */
       if (!notTyped(item.text) && !isTowerTurn(item.text)) h.lastUserAt = sentAt;
       setStatus('working');
-      const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments);
+      const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments, item.mode);
       /* A message held behind the turn before this one is taken up: it takes its held row's place. Either way the
          message has an id of the engine's own, which withdraws it if no OpenCode takes it (finish). */
       item.shownId = item.heldId || `sent:${id}:${turnId}`;
@@ -1686,6 +1699,25 @@ function createOpenCode(opts = {}) {
         const p = proc;
         if (p && !p.conn.closed && h.loadedGen === p.gen && !h.running && !h.own) await applyOptions(p);
       },
+      /* Implement this plan?, asked on the page once a turn in plan mode has ended as it should: leaves plan mode for
+         build (the first other mode OpenCode lists where it lists no build) and then asks OpenCode to carry out the plan
+         it proposed, as Codex's page does. The message goes only once OpenCode has taken the mode: setOption waits for
+         its answer while nothing runs, and a turn sends what is still to be set before its prompt (runOne). A second
+         ask while one goes gets the first's promise, so the message goes once. Resolves as send(). */
+      implementPlan() {
+        if (implementing) return implementing;
+        const o = h.config.find((x) => x.id === 'mode');
+        const values = o ? o.options.filter((x) => x && typeof x.value === 'string' && x.value) : [];
+        const build = values.find((x) => x.value === 'build') || values.find((x) => x.value !== 'plan');
+        if (!build) return Promise.reject(new server.OpenCodeError('unsupported', 'OpenCode offers no mode to carry out a plan in for this conversation.'));
+        if (h.running || h.own || queue.length) return Promise.reject(new server.OpenCodeError('busy', 'Wait for the turn to end before implementing the plan.'));
+        implementing = (async () => {
+          if (modeNow() !== build.value) await h.setOption('mode', build.value);
+          if (modeNow() !== build.value) throw new server.OpenCodeError('badRequest', `OpenCode did not switch this conversation to ${build.name || build.value}.`);
+          return h.send(IMPLEMENT_PLAN);
+        })().finally(() => { implementing = null; });
+        return implementing;
+      },
       respondPermission(requestId, decision) {
         const a = asks.get(requestId);
         if (!a) return false;
@@ -1806,7 +1838,7 @@ function createOpenCode(opts = {}) {
         out.files = sessionChanges.filesOf(v);
         return out;
       },
-      remoteCalls: ['stopSubagent', 'sessionChanges'],
+      remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan'],
       remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges'],
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
@@ -1894,8 +1926,8 @@ function createOpenCode(opts = {}) {
         const out = { id, cwd: h.cwd, model: h.model, effortChoice: h.effortChoice, chosen: [...h.chosen], pendingOptions: [...h.pendingOptions], choiceKept: h.choiceKept,
           base: h.base, turnFrom: h.turnFrom, turn: null, asks: [...h.turnAsks.values()] };
         const r = h.running;
-        if (r && r.promptId) out.turn = { kind: 'user', turnId: r.turnId, promptId: r.promptId, text: r.text, sentAt: r.sentAt, attachments: r.attachments || [], model: r.model, effort: r.effort, aborted: r.aborted === true };
-        else if (h.own) out.turn = { kind: 'own', turnId: h.own.turnId, at: h.own.at, model: h.own.model, effort: h.own.effort };
+        if (r && r.promptId) out.turn = { kind: 'user', turnId: r.turnId, promptId: r.promptId, text: r.text, sentAt: r.sentAt, attachments: r.attachments || [], model: r.model, effort: r.effort, mode: r.mode, aborted: r.aborted === true };
+        else if (h.own) out.turn = { kind: 'own', turnId: h.own.turnId, at: h.own.at, model: h.own.model, effort: h.own.effort, mode: h.own.mode };
         return out;
       },
       /* Takes the conversation on from the checkpoint `s` of an earlier host, in the program `p` now reads. */
@@ -1925,17 +1957,17 @@ function createOpenCode(opts = {}) {
           const givenUp = new Promise((_, reject) => { giveUp = reject; });
           givenUp.catch(() => {});
           const item = { text: String(t.text || ''), extra: {}, prompt: [], attachments: Array.isArray(t.attachments) ? t.attachments : [], done: () => {}, aborted: t.aborted === true,
-            sent: true, givenUp, giveUp, promptId: t.promptId, turnId: t.turnId, sentAt: Number(t.sentAt) || now(), model: t.model, effort: t.effort };
+            sent: true, givenUp, giveUp, promptId: t.promptId, turnId: t.turnId, sentAt: Number(t.sentAt) || now(), model: t.model, effort: t.effort, mode: t.mode };
           h.running = item;
           setStatus('working');
-          emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments));
+          emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments, item.mode));
           Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp]).then((result) => finish(item, p, result, undefined), (e) => finish(item, p, undefined, e))
             .then(() => drain());
           if (item.aborted) watchStop(item);
         } else {
-          h.own = { turnId: t.turnId, at: Number(t.at) || now(), model: t.model, effort: t.effort, timer: null, afterText: false, tools: new Set(), retrying: false };
+          h.own = { turnId: t.turnId, at: Number(t.at) || now(), model: t.model, effort: t.effort, mode: t.mode, timer: null, afterText: false, tools: new Set(), retrying: false };
           setStatus('working');
-          emit(m.beginOwn(h.own.turnId, h.own.at, h.own.model, h.own.effort));
+          emit(m.beginOwn(h.own.turnId, h.own.at, h.own.model, h.own.effort, h.own.mode));
           ownArm();
         }
       },

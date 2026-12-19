@@ -206,7 +206,7 @@
  *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, mode?: string, unsolicited?: true, origin?: Origin } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, agentId?: string, wakeup?: string,
  *     attachments?: Attachment[], messageId?: string, held?: true, ownId?: true } |
  *   { type: 'userMessageTaken', messageId: string } |

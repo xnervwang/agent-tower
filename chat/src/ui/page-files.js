@@ -737,6 +737,9 @@ const SCRIPTS = Object.freeze([
      other page script, so it stands before kit.js, which chat.js and the files from it to chat.js follow without a
      break. */
   ['media', 'sketch.js', 'sketch'],
+  /* What an OpenCode page asks Implement this plan? about, which chat.js reads as window.OpenCodePlan; it uses no other
+     page script, so it stands before kit.js too. */
+  ['media', 'opencode-plan.js'],
   ['media', 'enter-keys.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],

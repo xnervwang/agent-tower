@@ -3152,6 +3152,8 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
+  const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
      over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
@@ -3618,11 +3620,11 @@
     return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
   }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
-  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
-  /* An OpenCode page's Export session, opened as a Claude Code page's, its text the conversation as OpenCode's own
-     export writes it, made from the page's rows when it opens (session-export.js). */
-  const SX = AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
-    words: () => DECISION_WORDS }) : null;
+  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head })
+    /* An OpenCode page's, opened as a Claude Code page's, its text the conversation as OpenCode's own export writes it,
+       made from the page's rows when it opens (session-export.js); the code that takes either knows it as EX. */
+    : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
+      words: () => DECISION_WORDS }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -16574,11 +16576,15 @@
     for (let i = ordered.length - 1; i >= 0; i--) {
       const it = ordered[i].item;
       if (!it) continue;
-      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state });
+      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state,
+        ...(OP ? { turn: it.turn, reason: it.reason, mode: it.mode, replyId: it.replyId, text: it.kind === 'text' ? it.text : '', hidden: it.hidden === true } : {}) });
       if (it.kind === 'user') break;
     }
     if (head && head.status !== 'idle') implementSawWork = true;
-    const id = caps.implementPlan ? T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered }) : '';
+    /* On an OpenCode page, the key of the plan mode turn to ask about, which is no row's id: no row is marked, and the
+       plan opens nowhere beside. */
+    const id = !caps.implementPlan ? '' : OP ? OP.implementTarget(tail, { idle: !!head && head.status === 'idle', mode: OP.modeOf(lastOptions), answered: planAnswered })
+      : T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered });
     const row = id && !document.body.classList.contains('cx-child-ro') ? nodes.get(id) : null;
     const rowEl = row && row.planRow ? row.el : null;
     if (askedPlanRow && askedPlanRow !== rowEl) delete askedPlanRow.dataset.asked;
@@ -17421,6 +17427,29 @@
       list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
         run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
     }
+    /* An OpenCode page's /effort, /bookmarks, /mention and /help, as a Claude Code page has them above, none of them
+       standing in for a command of OpenCode's own: one OpenCode lists by the same name (its own or one of the user's
+       commands) hides the page's (composer.js slashItems). /effort opens the model menu at its efforts, which set the
+       OpenCode conversation's effort option; /help the menu a slash in the box opens, which lists every command this
+       page has and OpenCode's, as a Claude Code page's /help does where it has no Slash commands dialog. */
+    if (AGENT === 'OpenCode') {
+      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {
+        own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard',
+          run: () => openAfterPick(() => {
+            if (modelMenu.hidden) openModels();
+            const step = effortBox.hidden ? null : effortBox.querySelector('[role="slider"]') || effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button');
+            if (step) step.focus();
+          }) });
+      }
+      own({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark',
+        run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
+      if (caps.files) {
+        own({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
+          run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      }
+      own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
+        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+    }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
        whether or not agentTower.chat.focusViewButton shows that button. Codex's own / list has none of it. */
@@ -17909,18 +17938,9 @@
       it.run();
       return;
     }
-    /* An OpenCode page's Export session opens its dialog at once too, as a Claude Code page's below
-       (session-export.js); the box is left as it was before the slash. */
-    if (menu.kind === 'slash' && SX && SX.opensAtOnce(it)) {
-      putBox(unslashed(), menu.token.start);
-      closeMenu();
-      saveDraft();
-      paintSend();
-      it.run();
-      return;
-    }
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
-       (claude-export.js); the box is left as it was before the slash. */
+       (claude-export.js), and so does an OpenCode page's (session-export.js); the box is left as it was before the
+       slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
       putBox(unslashed(), menu.token.start);
       closeMenu();
@@ -19308,7 +19328,6 @@
     if (OCC && OCC.handles(m.type)) { OCC.onMessage(m); return; }
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
-    if (SX && SX.handles(m.type)) { SX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
     if (RM && m.type === 'recentModels') { takeRecent(m.entries); return; }
     if (m.type === 'reset') {

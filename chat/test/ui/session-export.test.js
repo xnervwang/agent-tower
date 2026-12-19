@@ -231,10 +231,13 @@ test("the command menu's Export session opens the dialog at once on an OpenCode 
   const claude = C.slashItems([], commands, 'export', { agentName: 'Claude Code' })[0];
   assert.equal(claude.note, 'Copy or save as text', "a Claude Code page's words stay");
   const PAGE_JS = read('media', 'chat.js');
-  assert.match(PAGE_JS, /const SX = AGENT === 'OpenCode' && window\.SessionExport \? window\.SessionExport\.create\(/, 'only an OpenCode page has it');
-  assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && SX && SX\.opensAtOnce\(it\)\) \{\n(?:.*\n){4}\s*it\.run\(\);\n\s*return;\n\s*\}\n/, 'it runs at once');
-  assert.ok(PAGE_JS.indexOf("SX && SX.opensAtOnce(it)") < PAGE_JS.indexOf("if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)"), 'before a command that takes words is put in the box');
-  assert.match(PAGE_JS, /if \(SX && SX\.handles\(m\.type\)\) \{ SX\.onMessage\(m\); return; \}/);
+  assert.match(PAGE_JS, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\([^\n]*\n(?:\s*\/\*[^]*?\*\/\n)?\s*: AGENT === 'OpenCode' && window\.SessionExport \? window\.SessionExport\.create\(/,
+    "an OpenCode page's is the page's EX, as a Claude Code page's is, so that the code that takes either needs no other name");
+  assert.ok(PAGE_JS.indexOf("AGENT === 'OpenCode' && window.SessionExport") > PAGE_JS.indexOf('const AGENT = '), 'made once the page knows its agent');
+  assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && EX && EX\.opensAtOnce\(it\)\) \{\n(?:.*\n){4}\s*it\.run\(\);\n\s*return;\n\s*\}\n/, 'it runs at once');
+  assert.ok(PAGE_JS.indexOf("EX && EX.opensAtOnce(it)") < PAGE_JS.indexOf("if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)"), 'before a command that takes words is put in the box');
+  assert.match(PAGE_JS, /if \(EX && EX\.handles\(m\.type\)\) \{ EX\.onMessage\(m\); return; \}/);
+  assert.doesNotMatch(PAGE_JS, /\bSX\b/, 'no name of its own, which the parts of the page the tests run alone would not have');
   const HOST = read('index.js');
   assert.match(HOST, /const ocExport = \(conv\.engine \|\| 'opencode'\) === 'opencode' \? require\('\.\/src\/host\/session-export'\)\.createSessionExport\(/);
   assert.match(HOST, /if \(name === 'export' && ocExport\) return ocExport\.open\(text\);\n\s*if \(name === 'export'\) return exportConversation\(/, 'a Codex conversation saves Markdown as before');
@@ -302,6 +305,15 @@ test('Save to file asks where, starting in the conversation\'s folder with its t
     assert.deepEqual(none.of('sessionExportDone').pop(), { type: 'sessionExportDone', seq: 8, op: 'save', ok: false, cancelled: true });
     assert.deepEqual(none.rec.written, []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Save to file always offers a file name: a conversation with no title yet offers conversation.md, one with no folder the home folder', async () => {
+  const t = host({ folder: '', title: '' });
+  t.x.onMessage({ type: 'sessionExportSave', seq: 9, text: 'x', typed: false });
+  await until(() => t.of('sessionExportDone').length);
+  assert.equal(t.rec.saveAsked[0].defaultUri.fsPath, path.join(os.homedir(), 'conversation.md'));
+  assert.equal(H.fileNameOf('  '), 'conversation.md');
+  assert.equal(H.fileNameOf('a/b: c'), 'a b c.md');
 });
 
 test('/export <file> writes <file>.md in the conversation\'s folder at once, and asks before it replaces one', async () => {

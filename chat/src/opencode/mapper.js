@@ -437,28 +437,30 @@ function createMapper({ now = Date.now } = {}) {
     return timed;
   }
 
-  function turnStart(turnId, t, modelId, effort) {
+  /* `mode`: the mode (OpenCode's agent: build, plan) the turn runs in, where it is known. */
+  function turnStart(turnId, t, modelId, effort, mode) {
     thought = null;
     turn = { id: turnId, startedAt: t, agentOutput: false };
     const start = { type: 'turnStart', turnId, at: t };
     if (modelId) start.modelId = modelId;
     if (effort) start.effort = effort;
+    if (mode) start.mode = mode;
     return start;
   }
 
   /* `attachments`: what went with the text, [{ kind: 'image' | 'file' | 'selection', name, path? }]. */
-  function begin(turnId, text, at, modelId, effort, attachments) {
+  function begin(turnId, text, at, modelId, effort, attachments, mode) {
     const t = at || now();
     const msg = { type: 'userMessage', text: String(text || ''), at: t };
     if (isTowerNotice(msg.text)) msg.synthetic = true;
     if (Array.isArray(attachments) && attachments.length) msg.attachments = attachments;
-    return [turnStart(turnId, t, modelId, effort), msg];
+    return [turnStart(turnId, t, modelId, effort, mode), msg];
   }
 
   /* A turn OpenCode began without a prompt, as when a subagent or a background shell it waited for finishes. It has no
      user message. */
-  function beginOwn(turnId, at, modelId, effort) {
-    const start = turnStart(turnId, at || now(), modelId, effort);
+  function beginOwn(turnId, at, modelId, effort, mode) {
+    const start = turnStart(turnId, at || now(), modelId, effort, mode);
     start.unsolicited = true;
     return [start];
   }

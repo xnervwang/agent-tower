@@ -858,7 +858,7 @@ function createOpenCode(opts = {}) {
     const plain = process.env.AGENT_TOWER_CHAT_FAKE_PLAIN === '1';
     /* A message sent during a turn is held as OpenCode's engine holds one. */
     const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: 60, messageId, holds: true,
-      turnStart: () => (picked.effort !== 'default' ? { effort: picked.effort } : {}) });
+      turnStart: () => ({ ...(picked.effort !== 'default' ? { effort: picked.effort } : {}), mode: picked.mode }) });
     let model = saved.model || MODELS[0].id;
     let asking = 0;
     /* The user message whose turn is playing; rewinding to before it puts back the files that turn writes. */
@@ -989,6 +989,15 @@ function createOpenCode(opts = {}) {
         options: () => Object.entries(OPTION_VALUES).map(([id, o]) => ({ id, name: o.name, value: picked[id], values: o.values })),
         /* OpenCode answers a change with the options as they are now. */
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
+        /* Implement this plan?, as the OpenCode engine answers it (src/opencode/index.js implementPlan): out of plan mode
+           for build, then the message, refused while a turn runs. Each one sent is counted, for the window test. */
+        implementPlan: () => {
+          if (c.status !== 'idle') return Promise.reject(new Error('Wait for the turn to end before implementing the plan.'));
+          if (picked.mode !== 'build') c.setOption('mode', 'build');
+          const db = read();
+          if (db.sessions[saved.id]) { db.sessions[saved.id].implemented = (db.sessions[saved.id].implemented || 0) + 1; write(db); }
+          return c.send('Please implement the plan.');
+        },
         /* The conversation's changes, as OpenCode 2 gives them (changesOf). */
         showsChanges: () => true,
         sessionChanges: async () => {
