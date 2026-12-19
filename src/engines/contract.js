@@ -555,7 +555,7 @@
  *   answer wins, and a later one gets false.
  *
  *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
- *   engine that can (OpenCode does) keeps a checkpoint with its program's runner (the spawned child's
+ *   engine that can (OpenCode and Codex do) keeps a checkpoint with its program's runner (the spawned child's
  *   checkpoint(state)) and offers:
  *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
  *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
@@ -575,7 +575,12 @@
  *   messages it has not started on gets its input closed and finishes them, while the others stop; adopt() lets it run
  *   to its end, reading none of its output, and gives back no conversation for it: that one opens again from its
  *   transcript, a message sent to it waits until the program has exited, and the turns the program added show once it
- *   has. Either way the send() of each message a program kept has resolves with null as it is let go of.
+ *   has. Either way the send() of each message a program kept has resolves with null as it is let go of. Codex's engine
+ *   leaves each app-server one of whose conversations has something going (a turn, a request waiting, messages in
+ *   Codex's queue, work in the background, an active goal) as it runs, its input open, and stops the others; its adopt()
+ *   gives back each conversation of an app-server it takes on, the one whose turn was running with `replaysTurn`, as
+ *   OpenCode's does. A message it never wrote to an app-server is left to whoever sends it again (unsent()), its send()
+ *   unanswered.
  *
  *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
  *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its

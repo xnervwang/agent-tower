@@ -215,11 +215,11 @@ const LEFT_UNSPOKEN = 'it had no message and no window shows it any more';
    ends with messages held behind it (heldIds()) keeps it as long, for the turn its program begins with them: let go
    first, those messages would not be sent. */
 const LET_GO_SETTLE_MS = 5000;
-/* How long a conversation whose engine cannot leave its programs to the next host (no suspend(), as Codex's) holds a
-   hand-over, once no turn of it runs while messages wait in it for a turn of their own (heldIds(): Codex's queue), for
-   that turn to start: its program starts that turn by itself a moment after the previous turn ends, and a hand-over in
-   between would stop it with the program. Once that time is up the hand-over goes ahead, and the messages the turn
-   would have taken go into carried.json (carried.js). */
+/* How long a conversation whose engine cannot leave its programs to the next host (one without suspend()) holds a
+   hand-over, once no turn of it runs while messages wait in it for a turn of their own (heldIds(): its program's
+   queue), for that turn to start: its program starts that turn by itself a moment after the previous turn ends, and a
+   hand-over in between would stop it with the program. Once that time is up the hand-over goes ahead, and the messages
+   the turn would have taken go into carried.json (carried.js). */
 const TURN_DUE_MS = 10000;
 const QUEUE_READ_MS = 5000;
 

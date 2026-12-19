@@ -132,6 +132,10 @@ function stampOf(f) {
    this long: a conversation host no window is attached to then has no program left running for Codex, and can end. */
 const SERVER_IDLE_MS = 2 * 60 * 1000;
 const LISTINGS_KEPT = 20;
+/* How many segments of an app-server's output its runner keeps (src/agent-host/runner.js), twice what a runner keeps by
+   default: the output is that of every conversation of the channel, and a host that takes the app-server on reads it
+   again from where the turn that runs began (adopt()). */
+const KEEP_SEGMENTS = 8;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
 function bundledCodex(extensionPath, { platform = process.platform, arch = process.arch } = {}) {
@@ -705,6 +709,7 @@ function createEngine(ctx = {}) {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
         log,
         spawn: ctx.spawn,
+        ...(ctx.spawn ? { keepSegments: KEEP_SEGMENTS } : {}),
         ...(Number.isFinite(ctx.initTimeoutMs) ? { initTimeoutMs: ctx.initTimeoutMs } : {}),
         onNotification: (method, p) => route(method, p, key, handle),
         onRequest: (method, p, id) => routeRequest(method, p, id, handle),
@@ -1612,7 +1617,8 @@ function createEngine(ctx = {}) {
       if (!same) retiring.set(handle, entry);
       each('adoptedHost', { hostPid: Number(kept.hostPid) || 0, pid: child.pid, threads: a.convs.map((c) => c.id) });
       adopted.push(a);
-      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s), reading its output again from byte ${from} (to ${replayTo})`);
+      const unread = Number(child.outputSize) > replayTo ? `; it wrote ${Number(child.outputSize) - replayTo} byte(s) while no host read it` : '';
+      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s), reading its output again from byte ${from} (to ${replayTo})${unread}`);
     }
     if (adopted.length) watchIdle();
     return {

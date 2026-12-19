@@ -27,7 +27,8 @@ const KILL_AFTER_MS = 3000;
 /*
  * launch: { program, args, env }, with env as the child's whole environment. opts: clientInfo { name, title, version },
  * onNotification(method, params), onRequest(method, params, id), onExit({ code, signal, error, message, stderr }),
- * log(line), spawn (for tests), initTimeoutMs.
+ * log(line), spawn (the conversation host's runners, or a stand-in for tests), initTimeoutMs, keepSegments (how many
+ * segments of the output a runner keeps: src/agent-host/runner.js).
  */
 async function startAppServer(launch, opts = {}) {
   const log = (line) => { try { if (opts.log) opts.log(line); } catch (_) { /* not logged */ } };
@@ -35,7 +36,8 @@ async function startAppServer(launch, opts = {}) {
   let stderr = '';
   let child;
   try {
-    child = spawn(launch.program, launch.args, { stdio: ['pipe', 'pipe', 'pipe'], env: launch.env, windowsHide: true });
+    child = spawn(launch.program, launch.args, { stdio: ['pipe', 'pipe', 'pipe'], env: launch.env, windowsHide: true,
+      ...(Number.isInteger(opts.keepSegments) && opts.keepSegments > 0 ? { keepSegments: opts.keepSegments } : {}) });
   } catch (e) {
     throw Object.assign(new Error(`codex app-server could not start: ${e.message}`), { cause: e });
   }

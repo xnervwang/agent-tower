@@ -128,9 +128,12 @@ class RunnerChild extends EventEmitter {
     this.runnerId = '';
     this.queue = [];
     this.conn = null;
-    /* The byte of the program's output that stdout starts at, and the one it has reached. */
+    /* The byte of the program's output that stdout starts at, and the one it has reached; and how many bytes of output
+       the runner had when it was connected to, or the program has written since: for a program an earlier host left,
+       what it wrote while no host read it is outputSize less what that host had read. */
     this.outputStart = 0;
     this.position = 0;
+    this.outputSize = 0;
     /* What the engine checkpointed of the program, for a child an earlier host left; null otherwise. */
     this.kept = null;
     this.detached = false;
@@ -180,6 +183,7 @@ class RunnerChild extends EventEmitter {
 function wire(child, conn, { log, onGone, name }) {
   child.conn = conn;
   child.pid = conn.ready.pid || undefined;
+  child.outputSize = Math.max(0, Number(conn.ready.size) || 0);
   let expected = -1;
   /* Set once the runner said the program exited: a program the system could not start exits with neither a code nor a
      signal, and the runner's connection closing after that is not a second end. */
@@ -190,6 +194,7 @@ function wire(child, conn, { log, onGone, name }) {
       if (expected >= 0 && m.at !== expected) child.emit('gap', { from: expected, at: m.at });
       expected = m.at + buf.length;
       child.position = expected;
+      if (expected > child.outputSize) child.outputSize = expected;
       child.stdout.write(buf);
     } else if (m.t === 'gap') {
       child.emit('gap', { from: expected, at: m.from });
@@ -318,7 +323,10 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       privateDir(rd.dir);
       fs.writeFileSync(rd.key, `${key}\n`, { mode: 0o600 });
     } catch (e) { fail(e); return child; }
-    const spec = Buffer.from(JSON.stringify({ id, command: String(command), args: (args || []).map(String), cwd: opts.cwd || '' })).toString('base64');
+    /* opts.keepSegments: how many segments of the output the runner keeps (runner.js), for a program whose output many
+       conversations share. */
+    const keepSegments = Number.isInteger(opts.keepSegments) && opts.keepSegments > 0 ? { keepSegments: opts.keepSegments } : {};
+    const spec = Buffer.from(JSON.stringify({ id, command: String(command), args: (args || []).map(String), cwd: opts.cwd || '', ...keepSegments })).toString('base64');
     const env = { ...(opts.env || process.env), ...nodeEnv };
     if (nodeEnv.ELECTRON_RUN_AS_NODE) env.AGENT_TOWER_RUNNER_ELECTRON = '1';
     live.set(id, child);
