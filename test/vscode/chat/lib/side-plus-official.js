@@ -15,8 +15,9 @@
  *                 Shift+Tab, each of those three once the other model of the stand-in's two
  *                 (helper/stand-in-profiles/side-plus-models.js) was picked with Switch model, and the + once more with
  *                 no model picked; each time noting the model and the mode its buttons show, the model the new
- *                 session's program was started with (--model) and the ones it was asked to switch to (set_model), and
- *                 Claude Code's settings (claudeCode.*) before and after
+ *                 session's program was started with (--model), the ones it was asked to move to (set_model and the
+ *                 flag settings), the model of the user settings it read, and Claude Code's settings (claudeCode.*)
+ *                 before and after
  *   Codex         openai.chatgpt at the version the comparisons pin (lib/cx-compare.js official()), its codex given a model
  *                 provider that needs no sign-in (lib/cx-scope-official.js CONFIG); the New chat button on its page, and
  *                 Ctrl+N (Cmd+N on macOS), its New Chat key, with the keyboard in its box
@@ -177,8 +178,9 @@ async function run(t) {
       return 'claude-vscode.sideBar.newSession';
     };
     const tabs = () => v.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")).length;').catch(() => -1);
-    /* The program started last, as the stand-in's log has it: its pid, the model its --model named ('' without one) and
-       the models set_model asked it for, in order. */
+    /* The program started last, as the stand-in's log has it: its pid, the model its --model named ('' without one),
+       the models set_model and the flag settings (apply_flag_settings, null to hand it back) asked it for, in order, and
+       the model of the user settings as it read them last. */
     const program = () => {
       let lines = [];
       try { lines = fs.readFileSync(standInLog, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean); } catch (_) { return null; }
@@ -189,7 +191,9 @@ async function run(t) {
       const i = a.indexOf('--model');
       const joined = a.find((x) => String(x).startsWith('--model='));
       return { pid: last.pid, model: i >= 0 ? String(a[i + 1] || '') : joined ? joined.slice(8) : '',
-        setModel: lines.filter((l) => l.pid === last.pid && l.control === 'set_model').map((l) => l.model) };
+        setModel: lines.filter((l) => l.pid === last.pid && l.control === 'set_model').map((l) => l.model),
+        flagModel: lines.filter((l) => l.pid === last.pid && l.control === 'apply_flag_settings' && l.settings && 'model' in l.settings).map((l) => l.settings.model),
+        userModel: ([...lines].reverse().find((l) => l.pid === last.pid && typeof l.userModel === 'string') || {}).userModel };
     };
     const extra = async () => ({ sessionsStarted: sessions(), tabs: await tabs(), program: program() });
     /* Claude Code's settings of the window (claudeCode.*), as they are now. */
