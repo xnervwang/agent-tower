@@ -84,7 +84,7 @@ You can open a conversation from any of the three agents in the **Agent Tower Ch
 - Click **New in sidebar** to start a conversation in the **Agent Tower Chat** view with the agent shown on the **New** bar. You can also use the **New Conversation in the Sidebar** command or the **+** button in the **Agent Tower Chat** title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
 - To switch conversations, click the history button in the view's title bar or run **Session History**, then pick a conversation. While the list is open, click **Hide Session History** to close it.
 
-A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view offers to take it over, as a chat tab does.
+A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view says so and a notification offers **Take over here**, as for a chat tab. If you choose it, the other window closes the conversation's tab, or empties its own **Agent Tower Chat** view, and the conversation opens in this view.
 
 Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar.
 
@@ -435,7 +435,7 @@ Select **View diff** to open a request's diff or bring it to the front. In a Cla
 
 For a file edit in OpenCode or Codex, the diff's title bar has **Allow Once**, **Allow in This Project** and **Deny**. You can give the same three answers from the request card.
 
-When a tab shows a conversation's history, its requests don't open diffs. Select **View diff** on an answered request to see its change without the response buttons.
+Requests in a conversation's history don't open diffs. That is the history a chat tab or the **Agent Tower Chat** view draws when it opens the conversation, and the history below the banner while the conversation is open elsewhere. Select **View diff** on an answered request to see its change without the response buttons.
 
 ## Images in replies
 
