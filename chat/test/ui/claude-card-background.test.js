@@ -4,14 +4,13 @@
 
 'use strict';
 /*
- * Tests for Run in background on a call's card, where the Claude Code panel's new look draws it: a text button at the
- * right end of a command's head, and a framed button at the right of a line under the head for any other call (a
- * subagent's). The button asks with `from: 'card'`, the host answers each call with the engine's outcome
- * (src/ui/chat-panel.js), and when a call did not move the card gives the reason in the words Focus view shows above
- * its own button (media/focus-view.js NOT_MOVED). The button stays only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
- * no answer of its own shows no button (media/chat.js paintCardBg, media/focus-view.js rows). A button that goes while
- * it holds the keyboard's focus hands it to its card's head or its Focus view row, as the panel moves it on once its
- * button goes (media/focus-view.js handFocus). The ids are made up.
+ * Tests for Run in background on a call's card: a text button at the right end of a command's head, and for any other
+ * call (a subagent's) a framed button at the right of a line of its own under the head. The button sends
+ * `from: 'card'`, and the host replies for each call with the engine's outcome (src/ui/chat-panel.js). When a call did
+ * not move, the card shows the reason (media/focus-view.js NOT_MOVED), and keeps the button only after 'failed'. Once a
+ * call gets 'disabled' back, cards and Focus view rows without an outcome of their own show no button (media/chat.js
+ * paintCardBg, media/focus-view.js rows). If the button disappears while it has keyboard focus, focus moves to the
+ * card's head or to the Focus view row (media/focus-view.js handFocus). The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -137,14 +136,14 @@ test('a row whose call never can move gets no line for the words, as on a Codex 
   assert.deepEqual([a.bgNote, a.bgLine, a.bgBtn.hidden], [undefined, undefined, true]);
 });
 
-test("a command gives the reason under its command; any other call has its own line under the head, the reason above the framed button", () => {
+test("a command shows the reason below the command text; other calls get a line under the head with the reason above the framed button", () => {
   const s = stand();
   const a = s.card('row-a', 'toolu_card_c1', { withBody: true });
   assert.deepEqual([a.bgNote.previousElementSibling, a.bgBtn.parent, a.bgLine], [a.bodyBox, a.head, undefined], "a command's reason comes after its command, and its button stays on the head");
   for (const name of ['Agent', 'Task', 'Monitor']) {
     const b = s.card(`row-${name}`, `toolu_card_${name}`, { name, withBody: true });
     assert.deepEqual([b.head.nextElementSibling, b.bgLine.className, b.bgLine.children, b.bgLine.hidden], [b.bgLine, 'tool-bg-line', [b.bgNote, b.bgBtn], false],
-      `${name}: its own line right under the head, the reason above the button`);
+      `${name}: the line sits right under the head`);
     assert.equal(b.bgNote.className, 'tool-bg-note focus-bg-note', `${name}: in that line's colours`);
   }
   const p = s.card('row-p', 'toolu_card_p1', { name: 'PowerShell' });
@@ -152,16 +151,16 @@ test("a command gives the reason under its command; any other call has its own l
   const g = s.nodes.get('row-Agent');
   s.click(g);
   s.hear(answer('toolu_card_Agent', 'notFound'));
-  assert.deepEqual([look(g), g.bgLine.hidden], [[FV.NOT_MOVED.notFound, true, false], false], 'the line stays for the reason once the button goes');
+  assert.deepEqual([look(g), g.bgLine.hidden], [[FV.NOT_MOVED.notFound, true, false], false], 'when the button is removed, the line stays to hold the reason');
   s.update(g, { state: 'done' });
-  assert.deepEqual([look(g), g.bgLine.hidden], [['', true, false], true], 'and goes with it');
+  assert.deepEqual([look(g), g.bgLine.hidden], [['', true, false], true], 'once the call is done, the reason and its line go');
   const m = s.nodes.get('row-Task');
   s.click(m);
   s.hear(answer('toolu_card_Task', 'moved'));
   assert.equal(m.bgLine.hidden, true, 'a call that moved has no line');
 });
 
-test("the button's styles: underlined text in a command's head, framed on its own line for any other call, as under Focus view's row", () => {
+test("the button's styles: underlined text in a command's head, framed on its own line for any other call, like the button under Focus view's row", () => {
   const rule = (selector) => {
     const at = CSS.indexOf(`\n${selector} {`);
     assert.ok(at >= 0, selector);

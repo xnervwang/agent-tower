@@ -378,8 +378,8 @@
       const wordless = !String(el.textContent || '').trim();
       if (wordless || (el.matches(KEYED) && (!/\p{L}/u.test(text) || (keyWords(words) === words && !whole(el, el, doc, win))))) schedule(el, true);
     });
-    /* In a list such as the model menu, when Up or Down highlights an option with a tip for the keys
-       (data-tip-on-keys), show that tip, as the panel shows a model's address then. */
+    /* Shows the tip of the option Up or Down highlights (the `keys` case above), as the panel shows a model's
+       address. */
     doc.addEventListener('keyup', (e) => {
       if (!e || e.isComposing || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       const holder = doc.activeElement;

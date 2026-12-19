@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A scheduled prompt on a Claude Code page has no Fork or rewind, as the Claude Code panel draws none on a fired
- * prompt's box and its /rewind list leaves such prompts out. Its menu offers nothing, so the button under the
- * pointer stays hidden (media/chat.js msgMenuRows, showRewind).
+ * The Claude Code panel draws no Fork or rewind on a fired prompt's box and leaves such prompts out of its /rewind
+ * list, so a Claude Code page gives a scheduled prompt no Fork or rewind button either. Its menu offers nothing, so the
+ * button under the pointer stays hidden (media/chat.js msgMenuRows, showRewind).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -58,13 +58,13 @@ test('on a Claude Code page a scheduled prompt has no Fork or rewind button and 
   assert.deepEqual([bare.menu, bare.acts], [false, []]);
 });
 
-test('while a turn runs, a scheduled prompt on a Claude Code page still has no Fork or rewind, and a typed message keeps it', () => {
+test('during a turn a scheduled prompt still gets no Fork or rewind, but a typed message does', () => {
   const [mine, fired] = page('Claude Code', [MINE, FIRED], { status: 'running' });
   assert.equal(mine.menu, true);
   assert.deepEqual([fired.menu, fired.acts], [false, []]);
 });
 
-test('another conversation\'s message and a supervisor\'s on a Claude Code page keep the Fork or rewind button', () => {
+test('on a Claude Code page, messages from another conversation or from a supervisor keep the Fork or rewind button', () => {
   const [, peer, sup] = page('Claude Code', [MINE, PEER, SUP]);
   assert.equal(peer.menu, true, 'a message from another conversation');
   assert.equal(sup.menu, true, 'a message a supervisor passed on');

@@ -95,9 +95,9 @@ test('the page loads it before chat.js, after the request card diff, and the pil
   const paint = page.slice(page.indexOf('function paintModelBtn(loading) {'), page.indexOf('modelSel.replaceChildren(', page.indexOf('function paintModelBtn(loading) {')));
   assert.match(paint, /const row = MN \? known \|\| MN\.defaultFor\(models\.list, current\) : null;/);
   assert.match(paint, /const pill = MN && current \? MN\.buttonName\(row, models\.list, served, current\) : null;/,
-    'the words come from buttonName (claude-model-button-name.test.js), which prefers the model a reply came from (claude-served-name.test.js)');
+    'the words come from buttonName, which prefers the model a reply came from (tested in claude-model-button-name.test.js and claude-served-name.test.js)');
   assert.match(paint, /: current \? pill \? pill\.name \|\| \(SP \? SP\.UNKNOWN : 'Model'\) : \(known && listedName\(known\)\) \|\| /,
-    "on a Claude Code page the panel's words; on another page the list's own name, else one made from the id");
+    "the panel's words on a Claude Code page; elsewhere the list's name for the model, or a name made from its id");
 });
 
 test('the chat panel hands the page each model\'s resolved model, and the engine the program\'s', async () => {

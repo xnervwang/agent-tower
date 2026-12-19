@@ -4,10 +4,10 @@
 
 /* The sentence claude-refusal-words.js writes in a refused call's OUT box on a Claude Code page, as the Claude Code
    panel's new look writes why a call was turned down: in the page's font at 12/13 of the chat's size, in the reading
-   ink, its label in weight 600 in the strong ink. When the sentence folds the program's words, the quiet arrow after
-   the sentence turns down once the words show below it, and the sentence is underlined on hover. The line under it is in the quiet ink: a hook's
-   event and script, or, for a call auto mode refused, the permission rule that would let it run. The program's words
-   follow once shown. The box's OUT label is for a screen reader only. */
+   ink, its label in weight 600 in the strong ink. When the sentence hides the program's words behind it, the quiet
+   arrow after the sentence turns down once the words are shown below it. The line under it is in the quiet ink: a
+   hook's event and script, or, for a call auto mode refused, the permission rule that would let it run. The box's OUT
+   label is for a screen reader only. */
 body[data-agent="Claude Code"] .tool .tool-out.rw-refusal .out-wrap > pre,
 body[data-agent="Claude Code"] .tool .tool-out .out-wrap > pre.rw-said {
   font-family: var(--at-page-font);

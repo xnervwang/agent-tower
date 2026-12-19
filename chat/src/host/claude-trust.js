@@ -13,16 +13,16 @@
  * `claude --bg` and `claude -p` in a folder nobody trusted stop with "Workspace not trusted. Run `claude` in <folder>
  * once and accept the trust prompt, then retry."
  *
- * The Claude Code panel asks before its first session in a folder, since it starts none in a folder nobody trusted,
- * and so do these pages (src/host/claude-folder-trust.js). A conversation a page did not start, as one another
- * conversation's message started, can still run in a folder nobody trusted, so these pages also ask when a command of
- * a conversation stopped for want of that trust, with the panel's words, and once it is trusted they tell the
+ * The Claude Code panel asks before its first session in a folder, since it starts none in a folder nobody trusted, and
+ * so do these pages (src/host/claude-folder-trust.js). A conversation a page did not start, as one another
+ * conversation's message started, can still run in a folder nobody trusted, so these pages also ask when a command of a
+ * conversation stopped for want of that trust, with the panel's words, and once it is trusted they tell the
  * conversation, so that the agent can start the command again. A conversation that says and marks its folder's trust
  * itself (folderTrust() and trustFolder(), src/engines/claude/trust.js) is asked and told; for another folder, or a
  * conversation without those calls, this file calls those trust.js functions itself, on every system, with the
- * environment the conversation's program runs in, whose config file holds the trust: a channel that sets
- * CLAUDE_CONFIG_DIR has its program read the trust there. The home folder is never asked about: Claude Code keeps no
- * answer for it. On Windows a folder matches the conversation's regardless of letter case.
+ * environment of the conversation's program, because the trust is kept in that environment's config file: a channel
+ * that sets CLAUDE_CONFIG_DIR has its program read the trust there. The home folder is never asked about: Claude Code
+ * keeps no answer for it. On Windows a folder matches the conversation's regardless of letter case.
  *
  *   conversationEnv(conv, channels, base)   the environment conversation `conv`'s program runs in
  *   untrustedFolderOf(text)          the folder a command's output says is not trusted, '' when it does not name one,
@@ -85,7 +85,7 @@ function createClaudeTrust({ vscode, env = () => process.env, home = os.homedir(
   const windows = platform === 'win32';
   const P = windows ? path.win32 : path;
   const engine = () => engineTrust || require('../../../src/engines/claude/trust');
-  /* Whether two paths name one folder; on Windows regardless of letter case and of which slash separates them. */
+  /* Whether two paths name one folder. On Windows, letter case and the kind of slash do not matter. */
   const same = (a, b) => (windows ? path.win32.resolve(a).toLowerCase() === path.win32.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b));
   /* The environment the engine reads Claude Code's config in for conversation `conv`, with this home folder. */
   const engineEnv = (conv) => {

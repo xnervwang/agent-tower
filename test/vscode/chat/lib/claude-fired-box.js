@@ -8,14 +8,14 @@
  * (lib/t3-replies-common.js, the turn of helper/stand-in-turns/claude-fired-words.js), with
  * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. While the
  * conversation runs, three schedules fire that were set before the program started. Two of them have records in the
- * transcript, one written just after the program reported the firing and one just before. Each of these is drawn as the
- * Claude Code panel draws a prompt nobody typed: a box with the page's background and a 1px border all round, no
- * coloured bar and no badge, headed by a clock, the time and what fired it ("Scheduled task started", "Loop woke up"),
- * with the prompt under the head. This holds in Dark Modern, Light Modern and Dark High Contrast. The long prompt is
- * folded under Show more. The third prompt has no record and is the one-line "Scheduled task started". On hover neither
- * box nor that line shows Fork or rewind, while the typed message does: the Claude Code panel draws none on a fired
- * prompt. /rewind lists only the typed message. After a reload the two boxes are drawn the same way from the
- * transcript, still without Fork or rewind. The settings and the theme are restored.
+ * transcript, one written just after the program reported the firing and one just before. In Dark Modern, Light Modern
+ * and Dark High Contrast both look the way the Claude Code panel draws a prompt nobody typed: a box with the page's
+ * background and a 1px border all round, no coloured bar and no badge, headed by a clock, the time and what fired it
+ * ("Scheduled task started", "Loop woke up"), with the prompt under the head. The long prompt is folded under Show
+ * more. The third prompt has no record and is the one-line "Scheduled task started". On hover neither box nor that line
+ * shows Fork or rewind, while the typed message does: the Claude Code panel draws none on a fired prompt. /rewind lists
+ * only the typed message. After a reload the two boxes are drawn the same way from the transcript, still without Fork
+ * or rewind. The settings and the theme are restored.
  */
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
@@ -125,7 +125,7 @@ async function steps(t, reloaded) {
       'the prompt recorded just after it fired is a box headed by a clock, its time and "Scheduled task started", with no badge, and the head\'s tooltip says what fired it and who sent it', live || (await read()));
     check(!!long && long.folded && long.more && !long.less, 'the long prompt is folded under Show more', long);
     check(!!short && short.head === 'Loop woke up' && !short.folded && !short.more && !short.badge,
-      'the ScheduleWakeup prompt, recorded just before it fired, is a box headed "Loop woke up" showing the whole prompt', short || (live && live.boxes));
+      'the ScheduleWakeup prompt is a box headed "Loop woke up" showing the whole prompt', short || (live && live.boxes));
     check(!!live && live.marks.length === 1 && live.marks[0].label === 'Scheduled task started' && live.boxes.length === 2,
       'the prompt with no record is the line "Scheduled task started", not a box', live && { marks: live.marks, boxes: live.boxes.length });
     for (const [tag, name] of THEMES) {
@@ -154,7 +154,7 @@ async function steps(t, reloaded) {
     const idle = await when((x) => x.typedMenu === true, 15000);
     check(!!idle && idle.boxes.length >= 2 && idle.boxes.every((b) => !b.menu) && idle.marks.every((m) => !m.menu),
       'no scheduled prompt, box or line, has a Fork or rewind button, and the typed message has one', idle || (await read()));
-    /* Null when the row is not there; the checks above have already reported that. */
+    /* Null when the row is missing, which the checks above report. */
     const hoverOn = async (sel, has) => {
       const row = c.f.locator(sel).filter({ hasText: has }).first();
       if (!(await row.count())) return null;
@@ -162,9 +162,9 @@ async function steps(t, reloaded) {
       return until(async () => { const x = await c.f.evaluate(menuUnder, { sel, has }).catch(() => null); return x && x.hover ? x : null; }, 5000, 100);
     };
     const typedHover = await hoverOn('#log .msg.user:not(.fired):not(.line-msg)', 'Note it.');
-    check(!!typedHover && typedHover.on, 'hovering the typed message shows its Fork or rewind', typedHover);
+    check(!!typedHover && typedHover.on, 'hovering the typed message shows the Fork or rewind button', typedHover);
     const markHover = await hoverOn('#log .msg.user.line-msg.line-mark', 'Scheduled task started');
-    check(!!markHover && !markHover.on, 'hovering the one-line prompt that has no words shows no Fork or rewind', markHover);
+    check(!!markHover && !markHover.on, 'hovering the one-line "Scheduled task started" shows no Fork or rewind button', markHover);
     const longHover = await hoverOn('#log .msg.user.fired:not(.line-msg)', flat(LINES.long).slice(0, 30));
     check(!!longHover && !longHover.on, 'hovering the long prompt\'s box shows no Fork or rewind', longHover);
     const shortHover = await hoverOn('#log .msg.user.fired:not(.line-msg)', LINES.short);
@@ -179,7 +179,7 @@ async function steps(t, reloaded) {
     check(!!rw && rw.rows.length === 1 && /Note it\./.test(rw.rows[0]), '/rewind lists only the typed message: no scheduled prompt and no empty row', rw && rw.rows);
     await t.page.keyboard.press('Escape');
     await when((x) => x.rows === null, 5000);
-    // FB4. After a reload, drawn from the transcript.
+    // FB4. Reload, so the page draws the conversation from its transcript.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {
@@ -194,7 +194,7 @@ async function steps(t, reloaded) {
     check(!!bl && !!bs && bl.head === 'Scheduled task started' && bl.folded && bs.head === 'Loop woke up' && !bl.badge && !bs.badge,
       'after the reload the two prompts are boxes with the same heads, the long one still folded', back || (await read()));
     const again = await when((x) => x.boxes.length >= 2 && x.typedMenu === true, 15000);
-    check(!!again && again.boxes.every((b) => !b.menu), 'drawn again, still no Fork or rewind on a scheduled prompt\'s box', again || (await read()));
+    check(!!again && again.boxes.every((b) => !b.menu), 'after the reload, the scheduled prompts\' boxes still have no Fork or rewind button', again || (await read()));
     await sleep(200);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);

@@ -7,13 +7,13 @@
  * Tests for how a Claude Code page counts and lays out the calls of a turn's subagents, as the Claude Code panel's new
  * look does:
  *
- *   - Focus view's folded row of a run counts the calls of the subagents the run's calls started with the run's own,
- *     their failures too, and names the call that runs last of them all; what the run did is the run's own calls' alone
- *     (media/chat.js focusSubCalls, focusLines `until`; media/focus-view.js lineWords `opts.sub`, rows `subCalls`).
- *     A Codex or an OpenCode page counts as before.
- *   - the steps of the subagents of one model reply are drawn together under the reply's last Agent call's row, in
- *     the order they came, and none under the others (src/ui/view-model.js childStep `n`; media/claude-agent-steps.js
- *     merged, paintAll; media/chat.js paintAgentSteps).
+ *   - Focus view's folded row for a run adds the calls of the subagents the run started to the run's own calls,
+ *     failures included, and names whichever of all these calls runs last (media/chat.js focusSubCalls, focusLines
+ *     `until`; media/focus-view.js lineWords `opts.sub`, rows `subCalls`). A Codex or an OpenCode page counts only the
+ *     run's own calls.
+ *   - when one model reply starts several subagents, all their steps are drawn under that reply's last Agent call,
+ *     in the order they came (src/ui/view-model.js childStep `n`; media/claude-agent-steps.js merged, paintAll;
+ *     media/chat.js paintAgentSteps).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +27,7 @@ const vm = require('../../src/ui/view-model');
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
 /* A run of a command and two Agent calls, the first subagent with a Read that ended and a Bash that runs, the second
-   with a Bash that failed, a ToolSearch call and a Read read back from a transcript. */
+   with a Bash that failed, a ToolSearch call and a Read taken from a transcript. */
 const step = (id, name, state, at, more = {}) => ({ kind: 'tool', id, name, summary: '', state, result: '', at, n: at, ...more });
 const RUN = [
   { id: 'u1', kind: 'user', turn: 't1', text: 'Look the project over.', at: 1 },
@@ -38,19 +38,19 @@ const RUN = [
     child: { childId: 'a2', status: 'running', entries: [step('s3', 'Bash', 'error', 5), step('s4', 'ToolSearch', 'done', 5), step('s5', 'Read', 'done', 5, { replayed: true })], dropped: 0 } },
 ];
 
-test('a run\'s subagent calls: the steps that are calls and came live, but ToolSearch and those after the run\'s end', () => {
+test('a run\'s subagent calls are the live call steps, without ToolSearch and without those after the run ends', () => {
   const sub = P.focusSubCalls(RUN.slice(1), undefined);
   assert.deepEqual(sub.map((c) => [c.id, c.name, c.state, c.outcome]), [['s1', 'Read', 'done', ''], ['s2', 'Bash', 'running', ''], ['s3', 'Bash', 'error', '']]);
   assert.deepEqual(P.focusSubCalls(RUN.slice(1), 5).map((c) => c.id), ['s1', 's3'], 'none that came after the row that ends the run');
   const ended = [{ ...RUN[2], child: { ...RUN[2].child, status: 'stopped' } }];
   assert.deepEqual(P.focusSubCalls(ended).filter((c) => c.id === 's2').map((c) => [c.state, c.outcome]), [['error', 'interrupted']],
-    'a step that still runs once its subagent has ended is a call stopped');
+    'a step still running after its subagent ended counts as a stopped call');
   const said = [{ ...RUN[2], child: { ...RUN[2].child, entries: [step('s6', 'Bash', 'error', 7, { end: 'Declined' }), step('s7', 'Bash', 'error', 8, { end: 'Interrupted' })] } }];
   assert.deepEqual(P.focusSubCalls(said).map((c) => c.outcome), ['declined', 'interrupted']);
   assert.deepEqual(P.focusSubCalls([{ id: 'b', kind: 'tool', name: 'Bash', state: 'done' }]), [], 'none for a call that started no subagent');
 });
 
-test('the run\'s line ends where the next row of its turn comes', () => {
+test('the run\'s line stops at the next row of its turn', () => {
   const items = [...RUN, { id: 'x1', kind: 'text', turn: 't1', text: 'Done.', at: 9 }];
   const lines = P.focusLines(items, P.focusHidden(items));
   assert.deepEqual([...lines.values()].map((l) => [l.before, l.calls, l.until]), [['b1', 3, 9]]);
@@ -58,7 +58,7 @@ test('the run\'s line ends where the next row of its turn comes', () => {
   assert.equal([...open.values()][0].until, undefined, 'none while the turn has no row after the run');
 });
 
-test('the folded row counts the subagents\' calls with the run\'s own, their failures too, and names the one running last', () => {
+test('the folded row\'s counts include subagent calls and their failures, and it names the latest running call', () => {
   const own = RUN.slice(1);
   const sub = P.focusSubCalls(own);
   const w = FV.lineWords(own, { sub });
@@ -68,13 +68,13 @@ test('the folded row counts the subagents\' calls with the run\'s own, their fai
   assert.equal(FV.lineWords(own, {}).rest, '3 tool calls', 'without them, the run\'s own calls only, as on a Codex or an OpenCode page');
   const done = own.map((it) => ({ ...it, state: 'done' }));
   const after = FV.lineWords(done, { sub: P.focusSubCalls(done.map((it) => (it.child ? { ...it, child: { ...it.child, status: 'done' } } : it))) });
-  assert.deepEqual(after.words, ['Ran a command', 'ran 2 agents'], 'what the run did is its own calls\' alone');
+  assert.deepEqual(after.words, ['Ran a command', 'ran 2 agents'], 'the summary of what the run did counts only its own calls');
   assert.deepEqual(after.states, [[1, 'failed'], [1, 'stopped']],
     'the subagent\'s command that failed, and the one left running once its subagent ended, are on the row');
   assert.equal(after.text, 'Ran a command, ran 2 agents · 1 failed · 1 stopped');
 });
 
-test('rows() gives a run\'s line the calls subCalls(key) names as they are now', () => {
+test('rows() takes a run\'s subagent calls from subCalls(key) each time it draws the line', () => {
   const made = [];
   const node = (tag) => {
     const n = { tagName: tag, className: '', textContent: '', hidden: false, kids: [], attrs: {}, classList: { toggle() {}, contains: () => false },
@@ -93,16 +93,16 @@ test('rows() gives a run\'s line the calls subCalls(key) names as they are now',
   assert.equal(rest(), '3 tool calls');
   sub = P.focusSubCalls(own);
   rows.paint('b1');
-  assert.equal(rest(), '6 tool calls · 1 failed', 'drawn again with the subagents\' calls as they are now');
+  assert.equal(rest(), '6 tool calls · 1 failed', 'drawn again, the line uses the subagents\' current calls');
 });
 
-test('a Claude Code page gives the line its runs\' subagent calls, a Codex or an OpenCode page none', () => {
+test('only a Claude Code page gives the line its runs\' subagent calls', () => {
   assert.match(PAGE, /subCalls: AGENT === 'Claude Code' \? \(key\) => \{\n\s*const line = focusLinesNow\.get\(key\);\n\s*return line \? P\.focusSubCalls\(line\.rows\.map/);
   assert.match(PAGE, /const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*focusLinesNow = lines;/);
 });
 
-/* The subagent events of a turn with two Agent calls of one reply, whose steps come in turn. */
-test('the view model marks each step with where it came among the steps of all the conversation\'s subagents', () => {
+/* Subagent events of one turn: two Agent calls in the same reply, their steps alternating. */
+test('the view model numbers each step in arrival order across all of the conversation\'s subagents', () => {
   const sub = (childId, event) => ({ type: 'subagent', childId, title: childId, status: 'running', toolId: childId, event, at: 5 });
   const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'toolCall', id: 'k1', name: 'Agent', input: { description: 'One' }, replyId: 'm1', at: 2 },
@@ -114,10 +114,10 @@ test('the view model marks each step with where it came among the steps of all t
     sub('k2', { type: 'text', delta: ' Still two.' })]);
   const childOf = (id) => s.items.find((it) => it.kind === 'tool' && it.toolId === id).child;
   assert.deepEqual(childOf('k1').entries.map((e) => [e.kind, e.n, e.at]), [['tool', 0, 5], ['text', 2, 5]]);
-  assert.deepEqual(childOf('k2').entries.map((e) => [e.text, e.n]), [['Two speaks. Still two.', 1]], 'words that go on a step keep its place');
+  assert.deepEqual(childOf('k2').entries.map((e) => [e.text, e.n]), [['Two speaks. Still two.', 1]], 'text attached to a step keeps the step\'s number');
 });
 
-test('merged() lays the steps of a reply\'s subagents out in the order they came, without those of one in the background', () => {
+test('merged() lays out a reply\'s subagent steps in arrival order and skips a background subagent\'s steps', () => {
   const one = { child: { entries: [{ kind: 'tool', id: 'r1', name: 'Read', state: 'done', n: 0 }, { kind: 'text', text: 'One speaks.', n: 3 }], dropped: 0 } };
   const two = { child: { entries: [{ kind: 'text', text: 'Two speaks.', n: 1 }, { kind: 'tool', id: 'b1', name: 'Bash', state: 'error', n: 2 }], dropped: 1 } };
   const away = { child: { entries: [{ kind: 'text', text: 'Away.', n: 0 }], dropped: 0 }, background: true };
@@ -125,11 +125,11 @@ test('merged() lays the steps of a reply\'s subagents out in the order they came
   assert.deepEqual(m.entries.map((e) => e.text || e.id), ['r1', 'Two speaks.', 'b1', 'One speaks.']);
   assert.equal(m.dropped, 1);
   assert.deepEqual(AS.merged([{ child: { entries: [{ kind: 'text', text: 'B' }, { kind: 'text', text: 'C' }] } }, { child: { entries: [{ kind: 'text', text: 'A', n: 0 }] } }]).entries.map((e) => e.text),
-    ['A', 'B', 'C'], 'a step without its place after those with one, in the members\' order');
+    ['A', 'B', 'C'], 'steps with no recorded place go after the placed ones, in the members\' order');
   assert.equal(AS.merged([away]), null);
 });
 
-test('paintAll() draws the reply\'s subagents\' steps under one row and hides the box of a row that has none to draw', () => {
+test('paintAll() draws the reply\'s subagents\' steps under one row, and a row with none to draw hides its box', () => {
   const doc = { defaultView: null };
   doc.createElement = (tag) => {
     const n = { tagName: tag, ownerDocument: doc, kids: [], hidden: false, open: false, dataset: {}, textContent: '', classes: new Set(), isConnected: false, offsetParent: null,
@@ -154,11 +154,11 @@ test('paintAll() draws the reply\'s subagents\' steps under one row and hides th
   assert.ok(last.el.classes.has(AS.ROW));
 });
 
-test('a Claude Code page draws each reply\'s subagents\' steps under its last Agent call\'s row, and each one\'s own while the filter shows one subagent', () => {
+test('a Claude Code page draws each reply\'s subagents\' steps under its last Agent call\'s row', () => {
   assert.match(PAGE, /if \(CAS\) paintAgentSteps\(entry, item\);/);
   assert.match(PAGE, /rows = \[\.\.\.set\]\.sort\(\(a, b\) => \(a\.el\.compareDocumentPosition\(b\.el\) & Node\.DOCUMENT_POSITION_FOLLOWING \? -1 : 1\)\);/);
   assert.match(PAGE, /for \(const e of rows\) if \(e !== last\) CAS\.paintAll\(e, \[\], d\);\n\s*CAS\.paintAll\(last, rows\.map/);
   assert.match(PAGE, /const reply = item && typeof item\.replyId === 'string' && subView !== 'all' && subView !== 'main' \? '' :/,
     'while one subagent\'s rows show, each call draws its own subagent\'s steps');
-  assert.match(PAGE, /if \(CAS && CLR && NEW_LOOK && wasOne !== \(v !== 'all' && v !== 'main'\)\) \{/, 'and they are drawn again as the filter goes to one subagent or back');
+  assert.match(PAGE, /if \(CAS && CLR && NEW_LOOK && wasOne !== \(v !== 'all' && v !== 'main'\)\) \{/, 'and redrawn when the filter switches to one subagent or back');
 });

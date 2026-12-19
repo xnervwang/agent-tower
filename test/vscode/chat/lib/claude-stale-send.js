@@ -6,11 +6,11 @@
 /*
  * Messages sent to a Claude Code conversation whose program no longer knows its whole transcript, for
  * test/vscode/chat/run.js (step claude-stale-send) on the stand-in claude program (helper/claude-stand-in.js) in the
- * conversation host. The stand-in writes the transcript as Claude Code's programs write one they take up one after
- * another (CLAUDE_STAND_IN_CHAIN): each goes on from its last record, and gives its own records uuids no other gives.
+ * conversation host. The stand-in writes the transcript the way Claude Code's programs do when each takes it up after
+ * the last (CLAUDE_STAND_IN_CHAIN): each goes on from its last record, and its own records get uuids no other uses.
  * The program's turn schedules a session-only recurring prompt (helper/stand-in-turns/claude-stale-loop.js), so its
- * pending list is never empty. Then another process adds a turn to the transcript: this step starts a helper process,
- * writes a session record saying it has the conversation open, appends the turn's records and ends the helper. The
+ * pending list is never empty. This step then adds a turn from another process: it starts a helper process, writes a
+ * session record saying the helper has the conversation open, appends the turn's records and ends the helper. The
  * engine then has to let the old program go and answer the next message with a new one
  * (src/engines/claude/conversation.js catchUp(), relaunchNow()):
  *
@@ -19,10 +19,10 @@
  *   CS3  another process's turn appears on the page;
  *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled and a command running
  *        in the background, and a line says that command was stopped along with the old program;
- *   CS5  the program has started a turn of its own (for a message another conversation sent it) when another process
- *        adds a turn; a message sent then waits for that turn: its row says Queued, a line above it says what it waits
- *        for, a second message that waits too has Remove from queue and no Send now, Remove takes it off and it is
- *        never sent, and Switch now stops the old program and has a new one answer the first;
+ *   CS5  while the program runs a turn for a message another conversation sent it, another process adds a turn; a
+ *        message sent then waits for that turn: its row says Queued and a line above it says what it waits for. A
+ *        second queued message has Remove from queue but no Send now; Remove takes it off and it is never sent. Switch
+ *        now stops the old program and has a new one answer the first;
  *   CS6  another process (Claude Code's panel, by its session record) adds a turn and keeps the conversation open; a
  *        message waits, with a line saying why and what to do. The row and the line survive closing and reopening the
  *        tab and reloading the window, and once that process lets the conversation go, its turn shows and the
@@ -154,8 +154,8 @@ async function run(t) {
     check(!!await until(async () => { const s = await state(); return s && s.log.includes(stopped) ? s : null; }, 10000, 300),
       'claude-stale-send: a line says a new process took over the conversation and names the background command that ran in the old one', { want: stopped, page: await state() });
 
-    // CS5. The new program starts a turn of its own for another conversation's message before another process adds a
-    //      turn.
+    // CS5. Another conversation sends the new program a message and it starts a turn for it; then another process adds
+    //      a turn.
     const opening = path.join(marks, 'open'), turn = path.join(marks, 'turn'), release = path.join(marks, 'release');
     await say(`[turn:claude-stale-loop] open=${opening} turn=${turn} release=${release}`);
     check(!!await until(async () => { const s = await state(); return s && s.status === 'idle' && (s.log.match(new RegExp(LOOP.closing, 'g')) || []).length >= 2 ? s : null; }, 30000, 300),
@@ -173,7 +173,7 @@ async function run(t) {
       expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word staletwo" in a dashed box with Queued; over it a line saying Claude Code takes it in a new process once the turn it runs ends, with a Switch now button.' });
     await say('Say the single word staleremoved');
     check(!!await until(async () => { const s = await state(); return s && s.queued.some((q) => q.includes('staleremoved')) ? s : null; }, 15000, 300),
-      'claude-stale-send: a second message waits too, Queued', await state());
+      'claude-stale-send: a second message is Queued too', await state());
     const removed = await f.evaluate(() => {
       const r = [...document.querySelectorAll('#queued .queued-msg')].find((x) => x.textContent.includes('staleremoved'));
       const b = r && r.querySelector('.queued-act[data-action="remove"]');
@@ -181,7 +181,7 @@ async function run(t) {
       if (b) b.click();
       return { remove: !!b, send: !!send };
     }).catch(() => null);
-    check(!!removed && removed.remove && !removed.send, 'claude-stale-send: a message that waits has Remove from queue on its row, and no Send now', removed);
+    check(!!removed && removed.remove && !removed.send, 'claude-stale-send: a queued message has Remove from queue on its row but no Send now', removed);
     check(!!await until(async () => { const s = await state(); return s && !s.queued.some((q) => q.includes('staleremoved')) && s.queued.some((q) => q.includes('staletwo')) ? s : null; }, 15000, 300),
       'claude-stale-send: Remove from queue takes it off the page, and the first stays Queued', await state());
     await f.click('.send-wait .send-wait-switch').catch(() => {});

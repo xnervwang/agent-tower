@@ -149,8 +149,8 @@ body[data-agent="Claude Code"] .tool.state-running .tool-name[data-delay]::after
   color: var(--at-ink-quiet);
   font-weight: 400;
 }
-/* A command run in the background whose end the conversation read back from its transcript does not tell (bg-unknown,
-   chat.js backgroundEnd) has a filled dot in the quiet ink, as the panel draws a background task it does not know the
+/* A background command whose end the transcript does not record, in a conversation read back from it (bg-unknown,
+   chat.js backgroundEnd), has a filled dot in the quiet ink, as the panel draws a background task it does not know the
    end of. */
 body[data-agent="Claude Code"] #log .tool.tl.state-done.bg-unknown:not(.bg-runs)::before {
   background: var(--cc-quiet, var(--at-ink-quiet));

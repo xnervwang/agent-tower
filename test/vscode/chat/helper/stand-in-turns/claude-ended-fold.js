@@ -5,11 +5,10 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-ended-fold]`, for the window test of
    how an edit's or a write's call ended and the arrow after it on a Claude Code page (lib/claude-ended-fold.js). The
-   model, without asking, edits DECLINED.file, a call whose result is the error the program gives a call the user
-   declined, with the user's reject decision in its entry; writes CUT.file, whose result is only the program's line for
-   a stop, giving no reason; edits DONE.file, which goes through; runs a command the user declined; and starts an edit
-   of LEFT.file whose result has not come when the turn ends. The step writes DECLINED.file, DONE.file and LEFT.file
-   first. */
+   model, without asking, edits DECLINED.file and gets the error the program returns for a call the user declined,
+   with the user's reject decision in its entry; writes CUT.file and gets only the program's stop line, with no
+   reason; edits DONE.file, which succeeds; runs a command the user declined; and starts an edit of LEFT.file that
+   has no result yet when the turn ends. The step writes DECLINED.file, DONE.file and LEFT.file first. */
 const fs = require('fs');
 const path = require('path');
 
@@ -23,9 +22,9 @@ const END = 'The rates and the notes were not changed; the limit was raised.';
 const DECLINE = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const INTERRUPTED = '[Request interrupted by user for tool use]';
 
-/* The error result of call `id` with `content`, as the program sends it for a call the user declined, with the user's
-   reject decision, from which the page knows the call never ran. With `rejected` false, it is the result of a call the
-   user interrupted, which says only that. */
+/* Sends `content` as the error result of call `id`. By default it is a declined call's result, carrying the user's
+   reject decision so the page knows the call never ran; with `rejected` false it is an interrupted call's result,
+   which carries nothing more. */
 function refused(ctx, id, content, rejected = true) {
   ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] }, parent_tool_use_id: null, ...ctx.base(),
     ...(rejected ? { tool_use_result: 'User rejected tool use',

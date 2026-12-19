@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * On a Claude Code page, the words of a running subagent's progress (the agent map's `progress` for it,
- * src/engines/claude/subagent-data.js: { step, tool, summary, toolUses }, what the program's task_progress messages
- * said), as the Claude Code panel's new look writes them in three places:
+ * On a Claude Code page, how the Claude Code panel's new look words a running subagent's progress in three places. The
+ * progress is the agent map's `progress` for the subagent (src/engines/claude/subagent-data.js: { step, tool, summary,
+ * toolUses }), taken from the program's task_progress messages:
  *
  *   stepWords(step, tool, short, TN)
  *                   a step as the panel keeps it among a subagent's recent tools (handleTaskProgress, stepWords): a
- *                   step that is just a tool's name becomes the panel's name for it when Claude Code has the tool,
- *                   and stays as it came otherwise; a shell's "Running …" becomes "Bash · …" ("PowerShell · …"),
- *                   or, `short`, what follows "Running "; any other step as it came. `TN` is claude-tool-names.js.
+ *                   step that is only a tool's name is replaced by the panel's name for that tool if Claude Code has
+ *                   it, and kept as it came otherwise; a shell's "Running …" becomes "Bash · …" ("PowerShell · …"), or,
+ *                   `short`, what follows "Running "; any other step as it came. `TN` is claude-tool-names.js.
  *   recent(progress, TN)
  *                   the latest of its recent tools (stepWords of `step`), '' before any: what its details say it is at
  *                   when it has no call in flight and no last call to name (the panel's activityText).
@@ -24,12 +24,11 @@
  *                   the row draws in a bdi; else `verb` is the whole text and `path` ''. Null for none.
  *   rowEnd(progress, description, TN)
  *                   the text at the right of its call's row while it works (the panel's activity of the background
- *                   agent line): its summary or recent(), left out when it equals the subagent's own `description`;
- *                   its first line, trimmed, cut at ROW_MOST characters. { verb, words, tip }: a step of a verb and one
- *                   more word
- *                   has `verb` set to the verb with its space and `words` to the word without its folders
- *                   ("Reading " "a.js"); else `verb` '' and `words` the whole; `tip` the whole. `words` is '' when
- *                   there is nothing to show, as in the panel.
+ *                   agent line): its summary or recent(), left out when it equals the subagent's own `description`; its
+ *                   first line, trimmed, cut at ROW_MOST characters. { verb, words, tip }: a step of a verb and one
+ *                   more word has the verb and its space as `verb` and the word, without its folders, as `words`
+ *                   ("Reading " "a.js"); otherwise `verb` is '' and `words` the whole text; `tip` the whole. `words` is
+ *                   '' when there is nothing to show, as in the panel.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeSubagentProgress before chat.js.

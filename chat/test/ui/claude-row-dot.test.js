@@ -75,11 +75,11 @@ test('the ring is on the rows whose words are a pill, by the same conditions', (
   assert.equal(cond(RING[1]), `${PG} .tool.tl.state-aborted`, 'a call the turn left without a result, whatever its words');
 });
 
-/* The rows of a turn as its page holds them, each call's result as the program gives it, read by the Claude engine
-   (mapper.resultOutcome): a declined command, a plan kept, a plan approved, a command stopped while it ran (both
-   carrying the program's non_execution_kind for a user refusal), one whose only result is the program's stop line,
-   with no reason given, one that failed, one that went through, one refused that may have run (the engine's `cut`,
-   mapper.ranOutcome), and one the turn left running. */
+/* A turn's rows on the page; the Claude engine reads each call's result from the program (mapper.resultOutcome). The
+   rows are a declined command, a kept plan, an approved plan, a command stopped while it ran (it and the declined
+   command carry the program's non_execution_kind for a user refusal), a call whose only result is the program's stop
+   line with no reason, a failed call, a completed call, a refused call that may have run (the engine's `cut`,
+   mapper.ranOutcome), and a call the turn left running. */
 function rows() {
   const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
   const REFUSED = { non_execution_kind: 'user-rejected' };
@@ -105,9 +105,9 @@ function rows() {
   return vm.reduceAll(events, vm.initialState(), at).items.filter((it) => it.kind === 'tool');
 }
 
-test('a declined, kept, stopped or interrupted call and one the turn left get the ring; a failed, a done and an approved one do not, nor one whose only result is the stop line', () => {
-  /* The classes the row draws its dot by (chat.js): its state, and declined on its words once it has an outcome; those
-     words draw the ring when they are not empty (claude-end-words.js declinedWord). */
+test('declined, kept, stopped and interrupted calls and a call the turn left running get the ring; failed, completed and approved calls do not, and neither does a call whose only result is the stop line', () => {
+  /* The row's dot comes from its classes (chat.js): its state, plus `declined` on its end words once it has an
+     outcome. Those words draw the ring when they are not empty (claude-end-words.js declinedWord). */
   const words = (it) => { const out = P.outcomeOf('Claude Code', it); return out ? CEW.declinedWord(it, out.label) : null; };
   const ring = (it) => (it.state !== 'done' && !!words(it)) || it.state === 'aborted';
   assert.deepEqual(rows().map((it) => [it.toolId, it.state, words(it), ring(it)]), [

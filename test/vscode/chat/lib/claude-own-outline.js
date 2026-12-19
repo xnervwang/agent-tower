@@ -91,7 +91,7 @@ async function steps(t, reloaded) {
     await openList();
     const listed = await when((x) => x.shown && x.rows.length >= 1, 10000);
     check(!!listed && mine(listed).length === 1 && /Note it\./.test(mine(listed)[0].text) && !listed.rows.some((x) => /\(no text\)/.test(x.text)) && listed.users >= 2,
-      'while the conversation runs, the list holds the typed message and no row for the scheduled prompt', listed);
+      'while the conversation runs, the list has a row for the typed message and none for the scheduled prompt', listed);
     await shot('claude-own-outline-01-running', { features: ['claude-own-outline'], part: common.EDITOR,
       expect: 'A Claude Code page with its list of your messages open over the top right of the log: one row, the message typed ("[turn:claude-not-typed] Note it."). In the log, under the reply "Noted.", a small grey line in the middle of the column with a clock, a time and "Scheduled task started", with no chevron after it, then the reply "Checked the deploy.". Not: a row "(no text)", or an empty message box with only a time.' });
     // OO3.
@@ -108,7 +108,7 @@ async function steps(t, reloaded) {
     await openList();
     const again = await when((x) => x.shown && x.rows.length >= 1, 10000);
     check(!!again && mine(again).length === 1 && /Note it\./.test(mine(again)[0].text) && !again.rows.some((x) => x.from) && again.users >= 6,
-      'after the reload the list still holds only the typed message', again);
+      'after the reload the list still has only the typed message', again);
     await shot('claude-own-outline-02-reopened', { features: ['claude-own-outline'], part: common.EDITOR,
       expect: 'The same conversation after the window reloads: the log shows a supervisor\'s message ("Run the upload tests again." with its Sent by line), "The build is green on main." from Build helper, a grey line "Message from Peer chat: …", "The docs build is green." from Docs pass and a box with a thin grey edge headed by a clock, a time and "Scheduled task started" holding "Post the count of passing tests."; the list of your messages over the top right still has the one row "[turn:claude-not-typed] Note it.". Not: a row for any of the others, a row with a compass or a sender\'s name.' });
     await c.f.click('#navBtn').catch(() => {});

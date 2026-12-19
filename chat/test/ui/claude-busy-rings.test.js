@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * What a Claude Code page's dialogs mark as working while a change they asked for is on its way, for the turning ring
- * Claude Code 2.1.352's new look draws before whatever its dialogs mark so (data-working, media/claude-look.css): the
- * button that says what it does then (Saving…, Adding…, Removing…, Deleting…, Installing…, a server's Reconnecting…),
- * the label of a switch being changed, in place of the words Saving… after it, and the place of an option's check mark
- * while that option is being picked, in place of a turning icon. Permission rules' two buttons keep the width of their
- * words at rest (data-at-rest), the row marked busy (data-busy). The Slash commands dialog's Loading skills… is the
- * dialog's foot (data-foot). Then how the page keeps a dialog's height while it loads again (settleDialogs).
+ * What a Claude Code page's dialogs mark as working while a change they asked for is in progress. Claude Code 2.1.352's
+ * new look draws a turning ring before each such mark (data-working, media/claude-look.css). The marks are the button
+ * that names its action while it runs (Saving…, Adding…, Removing…, Deleting…, Installing…, a server's Reconnecting…),
+ * the label of a switch being changed, instead of Saving… after it, and an option's check mark while that option is
+ * being picked, instead of a turning icon. Permission rules' two buttons keep the width of their words at rest
+ * (data-at-rest), the row marked busy (data-busy). The Slash commands dialog shows Loading skills… as its foot
+ * (data-foot).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -147,7 +147,7 @@ const PLUGINS = { installed: [{ id: 'wp@cc', name: 'wp', marketplace: 'cc', vers
 
 /* ---------- buttons ---------- */
 
-test('Permission rules\' Add rule and Remove rule say Adding… and Removing… after the ring, as wide as their words at rest, the row of buttons busy', async () => {
+test('Permission rules\' Add rule and Remove rule show Adding… and Removing… after the ring, keep their resting width, and mark the row busy', async () => {
   const p = openWith('permissions', RULES);
   p.box().querySelectorAll('.cl-rule-add').find((b) => b.getAttribute('aria-label') === 'Add rule to Allow').fire('click');
   const input = by(p.box(), 'cl-rule-input');
@@ -161,7 +161,7 @@ test('Permission rules\' Add rule and Remove rule say Adding… and Removing… 
   assert.equal(add.textContent, 'Adding…');
   const rest = add.children[0];
   assert.ok(!!rest && rest.getAttribute('data-at-rest') === 'Add rule' && rest.children.length === 1 && isWorking(rest.children[0]) && rest.children[0].textContent === 'Adding…',
-    'Adding… after the ring, in the room the words at rest take');
+    'Adding… after the ring, as wide as Add rule was');
   assert.equal(buttons().getAttribute('data-busy'), '', 'the row of buttons is busy');
   p.answer({ ok: true, data: { ...RULES, rules: [...RULES.rules, { ...RULES.rules[0], rule: 'Bash(git *)', description: null }] } });
   await settle();
@@ -171,11 +171,11 @@ test('Permission rules\' Add rule and Remove rule say Adding… and Removing… 
   assert.equal(buttons().getAttribute('data-busy'), null);
   buttons().querySelectorAll('button')[0].fire('click');
   const rm = buttons().querySelectorAll('button')[0];
-  assert.ok(rm.children[0] && rm.children[0].getAttribute('data-at-rest') === 'Remove rule' && isWorking(rm.children[0].children[0]) && rm.textContent === 'Removing…', 'Removing… in the room of Remove rule');
+  assert.ok(rm.children[0] && rm.children[0].getAttribute('data-at-rest') === 'Remove rule' && isWorking(rm.children[0].children[0]) && rm.textContent === 'Removing…', 'Removing…, as wide as Remove rule');
   assert.equal(buttons().getAttribute('data-busy'), '');
 });
 
-test('Sandbox\'s mode being picked has the ring in the place of its check mark, the fallback\'s label being changed and Exclude being saved have it too', async () => {
+test('in Sandbox, the mode being picked has the ring in place of its check mark, and so do the fallback\'s label while it changes and Exclude while it saves', async () => {
   const p = openWith('sandbox', SANDBOX);
   const option = (v) => p.box().querySelectorAll('.cl-option').find((o) => o.dataset.option === v);
   option('regular').fire('click');
@@ -196,10 +196,10 @@ test('Sandbox\'s mode being picked has the ring in the place of its check mark, 
   input.fire('input');
   by(p.box(), 'cl-add-row').fire('submit', { preventDefault() {} });
   const exclude = by(p.box(), 'cl-add-row').querySelectorAll('button')[0];
-  assert.ok(isWorking(exclude) && exclude.textContent === 'Exclude' && exclude.disabled, 'Exclude, as it says at rest, after the ring while it is saved');
+  assert.ok(isWorking(exclude) && exclude.textContent === 'Exclude' && exclude.disabled, 'Exclude keeps its label and gets the ring while it saves');
 });
 
-test('Memory\'s switch being changed rings its label in place of Saving… after it; a memory\'s Save and Delete memory say Saving… and Deleting… after the ring', async () => {
+test('in Memory, a switch being changed gets the ring on its label instead of Saving… after it; a memory\'s Save and Delete memory show Saving… and Deleting… after the ring', async () => {
   const p = openWith('memory', MEMORY);
   const toggle = () => p.box().querySelectorAll('.cl-memory-row').find((r) => r.classList.contains('toggle'));
   by(toggle(), 'cl-switch').fire('click');
@@ -217,13 +217,13 @@ test('Memory\'s switch being changed rings its label in place of Saving… after
   area.value = 'one\ntwo\n';
   area.fire('input');
   by(p.box(), 'cl-memory-save').fire('click');
-  assert.ok(isWorking(by(p.box(), 'cl-memory-save')) && by(p.box(), 'cl-memory-save').textContent === 'Saving…', 'Save says Saving… after the ring');
+  assert.ok(isWorking(by(p.box(), 'cl-memory-save')) && by(p.box(), 'cl-memory-save').textContent === 'Saving…', 'Save shows Saving…');
   p.answer({ ok: true, data: { content: 'one\ntwo\n', version: 'v2' } });
   await settle();
   by(p.box(), 'cl-memory-actions').querySelectorAll('button').find((b) => b.textContent === 'Delete').fire('click');
   by(p.box(), 'cl-confirm-row').querySelectorAll('button')[0].fire('click');
   const yes = by(p.box(), 'cl-confirm-row').querySelectorAll('button')[0];
-  assert.ok(isWorking(yes) && yes.textContent === 'Deleting…', 'Delete memory says Deleting… after the ring');
+  assert.ok(isWorking(yes) && yes.textContent === 'Deleting…', 'Delete memory shows Deleting…');
   assert.deepEqual(ringed(p.box()), ['Deleting…'], 'and nothing else is marked');
 });
 
@@ -242,10 +242,10 @@ test('Hooks\' Save hook says Saving… after the ring and cannot be pressed agai
   by(p.box(), 'cl-memory-actions').querySelectorAll('button').find((b) => b.textContent === 'Remove').fire('click');
   by(p.box(), 'cl-confirm-row').querySelectorAll('button')[0].fire('click');
   const yes = by(p.box(), 'cl-confirm-row').querySelectorAll('button')[0];
-  assert.ok(isWorking(yes) && yes.textContent === 'Removing…', 'Remove hook says Removing… after the ring');
+  assert.ok(isWorking(yes) && yes.textContent === 'Removing…', 'and Remove hook shows Removing…');
 });
 
-test('a plugin being installed: Installing… after the ring, its count of installs left out until then', async () => {
+test('a plugin shows Installing… after the ring while it installs, and its install count is hidden until it is done', async () => {
   const p = openWith('plugins', PLUGINS);
   const row = () => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === 'sp@dir');
   assert.equal(by(row(), 'cl-plugin-installs').textContent, '1.2k installs');
@@ -253,10 +253,10 @@ test('a plugin being installed: Installing… after the ring, its count of insta
   row().querySelectorAll('.cl-option')[0].fire('click');
   const b = by(row(), 'cl-action');
   assert.ok(isWorking(b) && b.textContent === 'Installing…', 'Installing… after the ring');
-  assert.equal(by(row(), 'cl-plugin-installs'), null, 'the count of installs is left out while it installs, as the panel hides it');
+  assert.equal(by(row(), 'cl-plugin-installs'), null, 'the install count is hidden while it installs, as in the panel');
 });
 
-test('the other busy buttons and marks of these dialogs, and the agent map\'s Stopping…, are marked where the panel marks them', () => {
+test('the other busy buttons and marks of these dialogs, and the agent map\'s Stopping…, get the ring in the same places as in the panel', () => {
   const extras = read('claude-extras.js');
   const chrome = read('claude-chrome.js');
   const slash = read('claude-slash-dialog.js');
@@ -271,12 +271,12 @@ test('the other busy buttons and marks of these dialogs, and the agent map\'s St
   assert.match(chrome, /else if \(dialog\.selecting === b\.deviceId\) mark\.setAttribute\('data-working', ''\);/, 'the browser being picked, the ring in the place of its check mark');
   assert.doesNotMatch(chrome, /mark\.append\(icon\('loading'\)\)/, 'no turning icon there');
   assert.match(slash, /if \(busy\) working\(b\);/, 'a skill\'s state while it is saved');
-  assert.match(chat, /if \(b\.dataset\.busy\) \{ b\.textContent = b\.dataset\.busy; b\.setAttribute\('data-working', ''\); \}/, 'a Stop agent drawn while it stops');
-  assert.match(chat, /if \(stop\.dataset\.busy\) stop\.setAttribute\('data-working', ''\);\n\s*if \(stop\.dataset\.busy\) stop\.textContent = stop\.dataset\.busy;/, 'a Stop pressed');
+  assert.match(chat, /if \(b\.dataset\.busy\) \{ b\.textContent = b\.dataset\.busy; b\.setAttribute\('data-working', ''\); \}/, 'a Stop agent button redrawn while its agent stops');
+  assert.match(chat, /if \(stop\.dataset\.busy\) stop\.setAttribute\('data-working', ''\);\n\s*if \(stop\.dataset\.busy\) stop\.textContent = stop\.dataset\.busy;/, 'a Stop button that was pressed');
   assert.match(chat, /if \(stopping\.has\(e\.key\)\) \{ stop\.textContent = 'Stopping…'; stop\.setAttribute\('data-working', ''\); \}/, 'a background task\'s Stop while it stops');
 });
 
-test('the Slash commands dialog\'s Loading skills… is its foot, the same line kept while the list over it is drawn again, and a skill\'s state being saved has the ring', () => {
+test('the Slash commands dialog shows Loading skills… as its foot and keeps that line while the list above it redraws; a skill\'s state being saved has the ring', () => {
   const SD = require('../../media/claude-slash-dialog.js');
   const doc = makeDocument();
   global.document = doc;
@@ -294,23 +294,23 @@ test('the Slash commands dialog\'s Loading skills… is its foot, the same line 
     const filter = box().querySelector('.cl-search');
     filter.value = 'c';
     filter.fire('input');
-    assert.equal(foot(), first, 'drawn again as words are typed, the dialog keeps the same line, which does not come in again');
+    assert.equal(foot(), first, 'redrawn as words are typed, the dialog keeps the same foot line and does not add it again');
     assert.equal(box().querySelector('.cl-dialog-content').childNodes.slice(-1)[0], first, 'still at the foot');
     filter.value = '';
     filter.fire('input');
     const ask = posted.find((m) => m.type === 'claudeDialog' && m.kind === 'skills');
     for (const fn of heard) fn({ data: { type: 'claudeDialog', kind: 'skills', seq: ask.seq, state: 'ready', data: { skills: [{ name: 'review', displayName: 'review', description: 'Review', source: 'project', tokens: 80, state: 'on', advertised: true }] } } });
-    assert.equal(foot(), null, 'gone once the skills have come');
+    assert.equal(foot(), null, 'gone once the skills arrive');
     const state = () => box().querySelectorAll('.cl-skill-state').find((n) => n.tagName === 'BUTTON');
     state().fire('click');
     box().querySelectorAll('.cl-menu-item')[3].fire('click');
-    assert.ok(isWorking(state()) && state().textContent === 'Saving…' && state().disabled, 'a skill\'s state says Saving… after the ring while it is saved');
+    assert.ok(isWorking(state()) && state().textContent === 'Saving…' && state().disabled, 'a skill\'s state shows Saving…');
   } finally { delete global.window; }
 });
 
 /* ---------- the height a dialog keeps ---------- */
 
-test('a dialog of the page keeps the height it had with nothing loading in it, once it has had one', () => {
+test('once a dialog has been drawn with nothing loading, it keeps that height when it loads again', () => {
   const R = [];
   const M = [];
   class RO { constructor(fn) { this.fn = fn; this.seen = []; R.push(this); } observe(n) { this.seen.push(n); } unobserve(n) { this.seen = this.seen.filter((x) => x !== n); } disconnect() { this.seen = []; } }
@@ -327,7 +327,7 @@ test('a dialog of the page keeps the height it had with nothing loading in it, o
   const win = { ResizeObserver: RO, MutationObserver: MO, getComputedStyle: (n) => ({ height: n.loading ? '40px' : '312.5px' }) };
   const s = X.settleDialogs({ body }, win);
   assert.ok(s && R.length === 1 && M.length === 1);
-  assert.deepEqual(M[0].on, [body, { childList: true }], 'it watches what the page puts over itself');
+  assert.deepEqual(M[0].on, [body, { childList: true }], 'it watches the page body for dialogs added over it');
   assert.deepEqual(R[0].seen, [first], 'a dialog already open is watched');
   const later = box(true);
   M[0].fn([{ addedNodes: [cover(later), { nodeType: 3 }], removedNodes: [] }]);
@@ -337,13 +337,13 @@ test('a dialog of the page keeps the height it had with nothing loading in it, o
   assert.deepEqual([later.props, later.attrs['data-settled']], [{}, undefined], 'one that is loading is not');
   later.loading = false;
   R[0].fn([{ target: later }]);
-  assert.deepEqual([later.props, later.attrs['data-settled']], [{ '--cl-settled-height': '312.5px' }, ''], 'until what it loads has come');
+  assert.deepEqual([later.props, later.attrs['data-settled']], [{ '--cl-settled-height': '312.5px' }, ''], 'until its data arrives');
   later.loading = true;
   R[0].fn([{ target: later }]);
   assert.deepEqual(later.props, { '--cl-settled-height': '312.5px' }, 'loading again, it keeps the height it had');
   M[0].fn([{ addedNodes: [], removedNodes: [body.children[0]] }]);
   assert.deepEqual(R[0].seen, [later], 'a dialog closed is no longer watched');
-  assert.equal(X.LOADING_LINE, ':not(button, span)[data-working], .cl-usage-loading', 'the words a dialog shows while it loads, not a button or a mark that works');
+  assert.equal(X.LOADING_LINE, ':not(button, span)[data-working], .cl-usage-loading', 'loading text only, not a working button or mark');
   assert.equal(X.settleDialogs({ body }, {}), null, 'nothing where the page cannot watch sizes');
 });
 

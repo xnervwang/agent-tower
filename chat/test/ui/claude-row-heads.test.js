@@ -10,12 +10,12 @@
  *     or the tool's name alone, never the command (chat.js rowPlainHead);
  *   - a call of a tool Claude Code does not have: its name and its subject, the first of the panel's fields that is one
  *     short line, or its name alone, and the rest of its input listed in its box;
- *   - a subagent's steps under its Agent call's row: the same head the agent map's details give each call
+ *   - the steps a subagent shows under its Agent call's row: each gets the head the agent map's details give that call
  *     (claude-agent-steps.js with `head`);
- *   - the line of a running subagent's details: "Now" and the head of its call that has no result yet; else "Last" and
- *     the head of its last call, unless that call ran a command with no description; else the latest step the
- *     program's progress gives, or nothing; and while a request of its own waits, a line saying it waits for the user's
- *     permission (chat.js subActivity).
+ *   - the line of a running subagent's details: "Now" and the head of the call still waiting for its result. Failing
+ *     that, "Last" and the head of its last call, if that call is not a command without a description. Failing that,
+ *     the latest step in the program's progress report, or nothing. While one of the subagent's own requests waits,
+ *     the line says it is waiting for the user's permission (chat.js subActivity).
  *
  * And the words the user gives with a refusal, which the page reads back from the call's result in either of the
  * program's forms: one space after the colon, as Agent Tower sent them before, or two, as the panel sends them.
@@ -147,9 +147,9 @@ test('a tool Claude Code does not have is named with its subject, or alone, and 
   assert.deepEqual(plainHead(call('LS', { path: `${CWD}/src` })), { words: '', fields: { path: `${CWD}/src` }, unknown: true }, 'LS: the name alone, its path listed below');
   assert.deepEqual(plainHead(call('FetchRows', { description: 'Fetch the rows', table: 'items', limit: 3 })),
     { words: 'Fetch the rows', fields: { table: 'items', limit: 3 }, unknown: true }, 'the description is the subject');
-  assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool Claude Code has keeps its own row');
+  assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool that Claude Code has keeps its own row');
   assert.deepEqual(plainHead(call('Notify', { subject: 'Build done', summary: 'All green' })), { words: 'Build done', fields: { summary: 'All green' }, unknown: true },
-    'a tool called by the panel\'s name for one of its own (Notify, for PushNotification) is still one it does not have (its row is "[Notify]", TN.rowName)');
+    'a call named Notify, the panel\'s label for PushNotification, is still a tool Claude Code does not have (its row is "[Notify]", TN.rowName)');
   assert.deepEqual(plainHead(call('Ping', { message: 'hello' })), { words: 'hello', fields: null, unknown: true }, 'nothing left for its box');
   assert.equal(plainHead(call('Ping', { reason: 'a\nb', name: 'second' })).words, 'second', 'a field of more than one line is passed over');
   assert.equal(plainHead(call('Ping', { subject: 'x'.repeat(81) })).words, '', 'and so is one longer than the panel shows');
@@ -194,10 +194,10 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
   assert.ok(file.classes.has('file-link') && file.classes.has('step-file'), 'a file\'s name is a link the log opens');
   assert.equal(file.dataset.path, `${CWD}/src/lib/deep/c.js`, 'to the whole path');
   assert.deepEqual(heads[0].children.map((c) => c.className), ['step-name', 'step-words step-file file-link', 'step-after', 'step-dir']);
-  assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel has no words for is headed by its name alone');
+  assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel has no description for is headed by its name alone');
   assert.deepEqual(heads[4].children.map((c) => c.className), ['step-name step-mcp', 'step-words'], 'an MCP call\'s server and words have the panel\'s dot between them');
   assert.match(STEPS_CSS, /\.agent-steps \.step-name\.step-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'drawn after the server\'s name, read as a colon');
-  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/, 'the page gives the steps the same heads as the details');
+  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/, 'the page heads the steps with the function the details use');
   assert.match(STEPS_CSS, /\.agent-steps \.step-file \{[^}]*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\)/, 'the file\'s name in the colour of links');
   assert.match(STEPS_CSS, /\.agent-steps :is\(\.step-after, \.step-dir\) \{[^}]*color: var\(--cc-quiet, var\(--muted\)\)/, 'what follows it and its folder in the quiet ink');
   const plainDoc = fakeDoc();
@@ -227,7 +227,7 @@ test('a running subagent\'s details show Now and its running call, or else Last 
   assert.deepEqual(at(sub, child([read, tool('Bash', { command: 'npm test', description: 'Run the tests' }, 'running')])).text, 'NowBash Run the tests', 'Now: the call with no result yet');
   assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have no result yet');
   const last = at(sub, child([{ kind: 'text', text: 'Reading.' }, read]));
-  assert.equal(last.text, 'LastRead a.js', 'Last: its last call once none runs, a file named without its folder, which the panel\'s rows draw apart from the head');
+  assert.equal(last.text, 'LastRead a.js', 'Last: its last call once none runs, the file by its name only, since the panel\'s rows draw the folder apart from the head');
   assert.equal(at(sub, child([tool('Read', { file_path: `${CWD}/src/lib/c.js`, offset: 10, limit: 5 })])).text, 'LastRead c.js (lines 10-14)', 'and with the lines read');
   assert.ok(last.cls.includes('map-sub-call'));
   const link = last.line.querySelector('.map-tool-file');
@@ -241,7 +241,7 @@ test('a running subagent\'s details show Now and its running call, or else Last 
   assert.match(MAP_CSS, /:is\(\.map-calls, \.map-sub-call\) \.map-tool-name\.map-tool-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'in the line and in the list of calls');
   assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')), null, 'before any call, nothing: the panel says its latest step from the program\'s progress, and there is none yet');
   assert.equal(at({ ...sub, progress: { step: 'Reading src/a.js', tool: 'Read', toolUses: 1 } }, child([{ kind: 'text', text: 'Looking.' }])).text, 'Reading src/a.js',
-    'with a step from the progress, that step alone, with no label');
+    'when the progress report gives a step, that step on its own, without a label');
   assert.equal(at(sub, child([], '')), null, 'and nothing before the subagent says anything');
   assert.equal(at(sub, null), null);
 

@@ -3,11 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-look-sizes.js: the
-   program lists MODELS, each with its line, more than the model popup shows at once. Its Default resolves to the model
-   the stand-in runs and reports (OWN), so that the menu checks Default as it does for the real program. Each takes the
-   five efforts, Medium applied; get_settings says Ultracode is available, off; and get_status gives STATUS, two
-   sections of facts for the Status dialog. */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-look-sizes.js. The
+   program lists MODELS, each with a description line, more of them than the model popup shows at once. Its Default
+   resolves to the model the stand-in runs and reports (OWN), so the menu checks Default as it does for the real
+   program. Every model takes the five efforts, with Medium applied; get_settings reports Ultracode as available and
+   off; and get_status returns STATUS, two sections for the Status dialog. */
 const OWN = 'claude-stand-in-1';
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODELS = Object.freeze([['default', 'Default', 'Use the default model (currently Stand-in 1)'],

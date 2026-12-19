@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Tests for src/host/claude-trust.js: a Claude Code command that stopped because Claude Code had not trusted the
- * folder offers the trust. Trusting it marks the folder in the config file the conversation's program reads, under
- * the root of the folder's repository, and a trusted folder above that root does not count. The host reads and
+ * Tests for src/host/claude-trust.js: when a Claude Code command stops because Claude Code has not trusted its folder,
+ * the page offers to trust that folder. Trusting it writes the folder into the Claude Code config that the
+ * conversation's claude process reads, keyed by the root of the folder's repository; a trusted folder above that root
+ * does not count. The host reads and
  * writes the trust as the engine does (src/engines/claude/trust.js); `platform` is linux here on any system, where a
  * folder has one key (on Windows the engine writes more, see claude-trust-windows.test.js).
  */
@@ -128,7 +129,7 @@ test('a folder in a repository is read and marked under the repository\'s root',
   assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined]);
   const other = path.join(repo, 'src');
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_3', content: FAILED(other) }, dir), true);
-  assert.equal(shown.length, 2, 'another folder in that repository now counts as trusted and is not asked about');
+  assert.equal(shown.length, 2, 'another folder in that repository now counts as trusted, with no notice of its own');
 });
 
 test('a linked work tree is marked under the main repository its .git file points to', async () => {
@@ -145,7 +146,7 @@ test('a linked work tree is marked under the main repository its .git file point
   assert.deepEqual([read().projects[real(main)], read().projects[real(tree)]], [{ hasTrustDialogAccepted: true }, undefined]);
 });
 
-test('the trust of a conversation on another channel is read and written in that channel\'s Claude Code config', async () => {
+test('a conversation on another channel reads and writes its trust in that channel\'s Claude Code config', async () => {
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 'at-trust-channel-'));
   const asked = [];
   const env = (conv) => { asked.push(conv ? conv.name : null); return conv && conv.name === 'other' ? { CLAUDE_CONFIG_DIR: other } : {}; };
@@ -161,7 +162,7 @@ test('the trust of a conversation on another channel is read and written in that
   assert.equal(fs.readFileSync(conf, 'utf8'), before, 'and not in the window\'s');
   assert.equal(asked.every((n) => n === 'other'), true, 'the environment asked for is the conversation\'s');
   assert.equal(await t.heard('ses_e', { type: 'toolResult', id: 'toolu_2', content: FAILED(elsewhere) }, dir, conv), true);
-  assert.equal(shown.length, 1, 'once trusted there, the folder is not asked about again');
+  assert.equal(shown.length, 1, 'trusted in that config, the folder gets no second notice');
 });
 
 test('the environment of a conversation\'s program: the window\'s, with its channel\'s variables on top', () => {

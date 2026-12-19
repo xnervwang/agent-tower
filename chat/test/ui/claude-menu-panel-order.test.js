@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Tests for a Claude Code page's command menu with words typed, as Claude Code's panel lists it in its new look
- * (media/composer.js claudeWords, media/slash-match.js claudeMenuRegrouped). Rows are matched within the sections
- * and under the names and ids the panel registers them with, then shown in the new look's sections, ordered by where
- * each section's first match falls. /login and /logout appear beside Switch account and Sign out, and /plugin under
+ * (media/composer.js claudeWords, media/slash-match.js claudeMenuRegrouped). The panel registers each row in a section
+ * with a name and an id. Rows are matched by those, then grouped into the new look's sections, ordered by where each
+ * section's first match falls. /login and /logout appear beside Switch account and Sign out, and /plugin under
  * Slash commands. Where the organization refuses feedback, /feedback and /bug stay and Report a problem goes. Switch
  * model shows the model's name at its right (media/claude-model-name.js menuName). An OpenCode page's menu is not
  * changed by any of it.
@@ -58,7 +58,7 @@ function menu(q, own = OWN, agent = [], how = HOW) {
   return out.map(([s, l]) => `${s}: ${l.join(', ')}`);
 }
 
-test('with words typed, the sections and their rows come in the order Claude Code\'s panel lists them', () => {
+test('for a typed search, the sections and their rows come in the order Claude Code\'s panel lists them', () => {
   assert.deepEqual(menu('re'), ['Session: Rewind, Resume session, Bookmarks', 'Context: Mention file from this project', 'Slash Commands: /rename, /context, /copy, /bug, /feedback',
     'Customize: Output styles, MCP servers, Sandbox, Memory'], 'Context before Slash commands: the panel searches Session\'s rows in its Context section');
   assert.deepEqual(menu('th'), ['Model: Thinking, Switch model', 'Context: Mention file from this project', 'Session: Export session',
@@ -97,7 +97,7 @@ test('where the organization refuses feedback, /feedback and /bug are listed and
   assert.equal(menu('', OWN).some((s) => s.startsWith('Support:') && s.includes('Report a problem')), true, 'otherwise Report a problem is listed');
 });
 
-test('the page gets its commands again when a turn reports that the organization refuses feedback, and Report a problem leaves the menu', () => {
+test('a turn that reports the organization refusing feedback sends the commands to the page again, without Report a problem', () => {
   let feedback = { offered: true, savesLocally: false };
   const conv = createFakeConversation();
   Object.assign(conv, { engine: 'claude', id: 'conv-1', cwd: '/w', readSessionChanges: async () => ({ files: [] }), options: () => [{ id: 'mode', value: 'default' }],
@@ -121,7 +121,7 @@ test("an OpenCode page's menu keeps its own order and has no /login, /logout or 
   assert.deepEqual(menu('log', own, [], { agentName: 'OpenCode', afterSlash: true }), ['Slash Commands: /login']);
 });
 
-test('Switch model names the model as the panel\'s menu does: the checked row\'s name, Default included, or the model of a reply from another family', () => {
+test('Switch model shows the name the panel\'s menu shows: the checked row\'s name, even Default, or the model that answered from another family', () => {
   const list = [{ id: 'claude/default', name: 'Default', resolvedModel: 'claude-stand-in-1' }, { id: 'claude/stand-in-2', name: 'Stand-in 2' }];
   assert.equal(MN.menuName(list[0], list, { model: 'claude-stand-in-1', on: 'claude/claude-stand-in-1', n: 1 }, 'claude/claude-stand-in-1'), 'Default');
   assert.equal(MN.menuName(list[1], list, null, 'claude/stand-in-2'), 'Stand-in 2');

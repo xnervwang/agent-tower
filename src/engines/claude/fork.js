@@ -76,8 +76,9 @@ async function readRecords(file) {
   return out;
 }
 
-/* Of the records `d` of transcript records `all`, those of the branch the program goes on with, which the conversation's
-   history replays (history.js activeBranch, by the record the last last-prompt record names). */
+/* Returns the records in `d` that belong to the branch the program continues, which is also the branch the
+   conversation's history replays (history.js activeBranch). `all` is every record of the transcript; the branch ends
+   at the record that the last last-prompt record names. */
 function branchKept(all, d) {
   let leaf = '';
   for (const r of all) if (r.type === 'last-prompt' && typeof r.leafUuid === 'string') leaf = r.leafUuid;
@@ -435,10 +436,11 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   const messages = new Map();
   for (const r of all) if (MESSAGE_TYPES.has(r.type) && typeof r.uuid === 'string' && r.uuid) messages.set(r.uuid, r);
   const d = [...messages.values()];
-  /* The newest record, as Claude Code's panel finds it, but of records written in the same millisecond the later in the
-     file: the panel takes the first of them, and a reply written in the millisecond of its message would be left out.
-     For a copy of the whole conversation, the newest of the branch its history shows: the panel copies up to the last
-     message it shows, and a branch another process wrote at the same time may have newer records. */
+  /* The newest record, as Claude Code's panel finds it, except that among records written in the same
+     millisecond the one later in the file wins. The panel takes the first of them, which would leave out a reply
+     written in the same millisecond as its message. A copy of the whole conversation looks only at the branch its
+     history shows: the panel copies up to the last message it shows, and a branch another process wrote at the same
+     time may have newer records. */
   const among = before || at ? d : branchKept(all, d);
   let latest = null;
   for (const r of among.length ? among : d) { const t = timeOf(r); if (!Number.isNaN(t) && (!latest || t >= timeOf(latest))) latest = r; }

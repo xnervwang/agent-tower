@@ -3,12 +3,12 @@
 // All rights reserved.
 
 'use strict';
-/* Checks that the stand-in claude program (helper/claude-stand-in.js) sends a task_progress message before each call a
-   subagent makes, as the program (2.1.352) does when the call begins. The message has the program's words for the call
-   ("Reading", "Writing" or "Editing" and the file relative to its folder, "Running" and a command's description or else
-   the command, "Searching for" and a pattern, "Finding" and a glob, else the task's own description), its tool and the
-   count of calls so far. Also checks that the Claude Code engine passes these messages to the subagent's events as its
-   `progress`. */
+/* Checks that the stand-in claude program (helper/claude-stand-in.js) sends a task_progress message as each call of a
+   subagent begins, as the program (2.1.352) does. The message carries the program's description of the call
+   ("Reading", "Writing" or "Editing" with the file relative to its folder; "Running" with a command's description, or
+   the command itself; "Searching for" with a pattern; "Finding" with a glob; otherwise the task's own description), the
+   tool, and the number of calls so far. Also checks that the Claude Code engine passes these messages on to the
+   subagent's events as its `progress`. */
 const test = require('node:test');
 const assert = require('node:assert');
 const cp = require('child_process');
