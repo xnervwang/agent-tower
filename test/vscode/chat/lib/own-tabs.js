@@ -10,8 +10,8 @@
  * (chat/src/host/chat-editor.js handOver): the tabs a step opened are those whose id was not among the window's chat
  * tabs as it began, whichever conversation each shows by the end. A tab left open is the page a later step may find
  * first, and the conversation in it keeps the id of its stand-in's thread; a later step's stand-in, counting from the
- * same first id (test/fake-codex-app-server.js uuid()), gives that id to a conversation of its own too. A tab closed by
- * its place among the tabs may be one a step before left, the step's own staying open.
+ * same first id (test/fake-codex-app-server.js uuid()), gives that id to a conversation of its own too. Closing a tab
+ * by its place among the tabs may close one an earlier step left and leave the step's own open.
  */
 
 /* The window's chat tabs: those of a conversation's resource (agenttower-source.js SCHEME), not another editor's of
@@ -44,9 +44,9 @@ async function closeNew(call, had) {
 
 /*
  * Step `run` (t => ...), made to close the chat tabs it opens however it ends: finished, returned early after a failed
- * check, or thrown out of; whatever else the step is called with beside `t` goes on to `run`. `extra(call)` first
- * closes what else the step opens beside them, such as a plan's tab. The editor area is then one group again, and a
- * check says that none of the tabs is left open.
+ * check, or thrown out of; any other arguments the step is called with besides `t` are passed on to `run`.
+ * `extra(call)` first closes what else the step opens beside them, such as a plan's tab. The editor area is then one
+ * group again, and a check says that none of the tabs is left open.
  */
 function ownTabsClosed(run, extra) {
   return async (t, ...rest) => {

@@ -431,8 +431,8 @@ function stopPush(t) {
 }
 
 /* Types case `name` into the box of page `f` (marked by markBox()) once, and resolves to summarize()'s figures; with
-   `prof`, a profiler that runs on the page while it types, the figures also hold the profile (`profile`). `id`: the
-   page's conversation, for the host's posts of the push case. */
+   `prof`, a profiler that runs on the page while it types, the figures also hold the profile (`profile`). `id` is the
+   page's conversation, which the host posts to in the push case. */
 async function typeCase(t, f, name, { id = '', prof = null } = {}) {
   const { page, sleep } = t;
   const ready = await clearBox(t, f);

@@ -199,7 +199,7 @@ async function run(t) {
     await pointerAway(page, f, until);
     await f.click(ANSWER).catch(() => {});
     const back = await until(async () => { const r = await read(f); return r.asks && !r.asks.length && r.composer && r.ring ? r : null; }, 30000);
-    check(!!back, 'Codex: the approval answered, the message box and the ring are back', back || await read(f));
+    check(!!back, 'Codex: once the approval is answered, the message box and the ring are back', back || await read(f));
   };
 
   /* The Codex page: the approval that takes the message box's place (covered), then one of Codex's own questions over
