@@ -1138,8 +1138,8 @@ body.cx-tl #log .tool.plan-row[data-asked]::before {
 }
 
 /* Implement this plan?, as the Claude Code panel's new look asks about a plan: the question in bold with a close
-   button at the right, then the answers as numbered rows without frames, the first filled, the second a box to say
-   what to do instead. The question's own words and buttons are left for the page's script, out of sight. */
+   button at the right, then the answers as numbered rows without frames, the first an answer to pick, the second a
+   box to say what to do instead. The question's own words and buttons are left for the page's script, out of sight. */
 body.cx-tl #implementAsk > .implement-q,
 body.cx-tl #implementAsk > .implement-yes,
 body.cx-tl #implementAsk > .implement-no {
@@ -1151,6 +1151,13 @@ body.cx-tl #implementAsk:not([hidden]) {
   border-color: var(--at-float-border, var(--rule));
   border-radius: 8px;
   background: var(--at-raised, var(--vscode-editorWidget-background));
+}
+/* The card takes the focus as it comes in, from Tab and from a press on it (codex-timeline.js), with no ring, as the
+   card of a question on Codex's page; so do a request's card and a question's (chat.js). */
+.cx-impl:focus,
+body.cx-tl .permission:focus,
+body.cx-tl .question:focus {
+  outline: none;
 }
 .cx-impl-head {
   display: flex;
@@ -1181,6 +1188,9 @@ body.cx-tl #implementAsk:not([hidden]) {
   gap: 2px;
   margin-top: 12px;
 }
+/* Yes, implement this plan is an answer to pick, as on Codex's card: a row with no frame, its number in a small box;
+   while it is the answer picked (codex-timeline.js marks it .picked) the row is lit as the list's row under the pointer
+   and the box is filled in the page's green with its number on it. */
 .cx-impl-yes {
   display: flex;
   align-items: center;
@@ -1189,20 +1199,80 @@ body.cx-tl #implementAsk:not([hidden]) {
   box-sizing: border-box;
   padding: 4px 10px;
   text-align: left;
-  border: 1px solid var(--at-main-button-fill, var(--vscode-button-background));
+  border: 0;
   border-radius: 6px;
-  color: var(--at-main-button-text, var(--vscode-button-foreground));
-  background: var(--at-main-button-fill, var(--vscode-button-background));
+  color: var(--vscode-foreground);
+  background: transparent;
+  font: inherit;
+}
+.cx-impl-yes:hover,
+.cx-impl-yes.picked {
+  background: var(--vscode-list-hoverBackground);
 }
 .cx-impl-yes::before {
   content: attr(data-key);
-  min-width: 1em;
-  opacity: 0.7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.cx-impl-yes.picked::before {
+  border-color: var(--cx-accent-fill, var(--vscode-button-background));
+  color: var(--cx-on-accent, var(--vscode-button-foreground));
+  background: var(--cx-accent-fill, var(--vscode-button-background));
+}
+/* Up and Down at the end of the answer picked, as on Codex's card: its 12px arrows 2px apart in the grey of the card's
+   descriptions, hidden on a row not picked (the pointer on it lights the row only); an arrow with no answer past it
+   that way is at half its strength (.cx-impl-end). */
+.cx-impl-arrows {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--muted);
+  visibility: hidden;
+}
+.cx-impl-yes.picked .cx-impl-arrows {
+  visibility: visible;
+}
+.cx-impl-arrow {
+  display: inline-flex;
+}
+.cx-impl-arrow svg {
+  width: 12px;
+  height: 12px;
+}
+.cx-impl-down {
+  transform: rotate(180deg);
+}
+.cx-impl-arrow.cx-impl-end {
+  opacity: 0.5;
 }
 /* The text box for telling Codex what to do instead fills the rest of its row, its text cut with an ellipsis where the
    row is too narrow. */
 .cx-impl-no {
   min-width: 0;
+}
+/* The box's number in the same small box as Yes's, as Codex's card numbers its answers alike. */
+.cx-impl-no > .perm-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.85em;
+  opacity: 1;
 }
 .cx-impl-no > .cx-impl-words {
   flex: 1 1 auto;

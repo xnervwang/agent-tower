@@ -1454,6 +1454,17 @@
     if (!inTextField(active)) return true;
     return !!box && active === box && !listOpen && sinceTyped >= TYPING_MS;
   }
+  /* The parts of a request card that say what it asks: its title, its question and the words under them, the command's
+     or the file's line. */
+  const CARD_WORDS = '.perm-title, .perm-what, .perm-desc, .perm-path, .perm-detail, .q-card-title, legend, .q-desc, .q-ask';
+  /* Whether 1 to 9 answer the request card `card` on a Codex page, as Codex's own page takes them on its card alone:
+     with the focus `active` on the card or in it, out of its text fields, where the key is typed, and out of the words
+     that say what it asks (CARD_WORDS), whose links take it as Codex's card leaves a key on its question's words. */
+  function numberInCard(active, card) {
+    if (!active || !card || typeof card.contains !== 'function' || !card.contains(active) || inTextField(active)) return false;
+    const words = typeof active.closest === 'function' ? active.closest(CARD_WORDS) : null;
+    return !words || !card.contains(words);
+  }
   /* Whether Enter answers a waiting request with its first answer, as the Claude Code panel takes the one it has lit and
      Codex's its Allow once: with the focus `active` in the message box `box` while the box is empty and none of its
      lists is open, or on the request's card `card` anywhere but on one of its controls, which take Enter themselves. */
@@ -1474,6 +1485,33 @@
       if (typeof at.hasAttribute === 'function' && at.hasAttribute('tabindex')) return false;
     }
     return true;
+  }
+  /* Whether key `e`, pressed with the focus on `at` out of a waiting question's card, is the card's, as Codex's page
+     registers its card's arrows, Enter and Esc as keys of the whole page: Up, Down, Left, Right, Enter or Esc alone,
+     not held down nor typed while composing, with the focus in no text field (the message box is one), Down not on a
+     button that opens a menu, and Enter on no control that takes it itself (a button, a link, a row's fold). */
+  const PAGE_TYPED = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+  const PAGE_OWN_ENTER = 'button, a[href], summary, [role="button"], [role="link"]';
+  function pageCardKey(e, at) {
+    if (!e || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    if (!/^(Arrow(Up|Down|Left|Right)|Enter|Escape)$/.test(String(e.key))) return false;
+    if (!at || typeof at.closest !== 'function') return true;
+    if (inTextField(at) || at.closest(PAGE_TYPED)) return false;
+    if (e.key === 'ArrowDown' && at.closest('[aria-haspopup="menu"]')) return false;
+    return e.key !== 'Enter' || !at.closest(PAGE_OWN_ENTER);
+  }
+  /* Whether a dialog, a menu or a list is open on the page `root` other than one in the card `card` or holding it, as
+     Codex's card takes no key while one is: one shown, not under a part hidden or made inert. */
+  const PAGE_LAYERS = '[role="dialog"], [role="menu"], [role="listbox"], dialog[open]';
+  function layerShown(root, card) {
+    if (!root || typeof root.querySelectorAll !== 'function') return false;
+    for (const l of root.querySelectorAll(PAGE_LAYERS)) {
+      if (card && typeof card.contains === 'function' && (card.contains(l) || (typeof l.contains === 'function' && l.contains(card)))) continue;
+      if (l.hidden || (typeof l.closest === 'function' && l.closest('[hidden], [inert]'))) continue;
+      if (typeof l.getClientRects === 'function' && !l.getClientRects().length) continue;
+      return true;
+    }
+    return false;
   }
   /* Which way the , or . key steps between your messages: -1 for ',', 1 for '.', and 0 for
      any other key, for one held with a modifier or typed while composing, while the focus `active` is in a text
@@ -2957,7 +2995,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -3395,7 +3433,15 @@
      (media/claude-command-filter.js); such a menu has `filter`. Set where the button is wired. */
   let CF = null;
   /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
-  const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t), menuOpen: () => !!menu, lines: () => markLines() }) : null;
+  const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t),
+    /* Whether key `e` out of Implement this plan?'s card `card` is its card's, as Codex's page has the arrows and Enter of
+       its card as keys of the whole page: from no text field nor control, with no request waiting over the message box
+       and nothing open over the page (cxCovered). */
+    pageKey: (e, card) => P.pageCardKey(e, e.target) && !openPermission() && !dockedAsk() && !cxCovered(card),
+    /* Whether key `e` from out of a request's card is one Codex's page has for the whole page (P.pageCardKey), and
+       whether something is open over the page that card `card` leaves its keys to (cxCovered). */
+    pageCardKey: (e) => P.pageCardKey(e, e.target), covered: (card) => cxCovered(card),
+    menuOpen: () => !!menu, lines: () => markLines() }) : null;
   /* Keeps the rail off an open request on a Claude Code or OpenCode page, as a Codex page's timeline does
      (rail-over.js). */
   const RO = !CT && window.RailOver ? window.RailOver.create() : null;
@@ -3421,6 +3467,8 @@
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
+    /* Whether something is open over the page that the model's questions' card `card` leaves its keys to (cxCovered). */
+    covered: (card) => cxCovered(card),
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
@@ -5348,7 +5396,8 @@
       const t = e.target;
       const was = answeredBefore;
       answeredBefore = boxes.map((_, i) => isAnswered(i));
-      if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
+      /* An answer picked with Up or Down on a Codex page's card stays picked on its question (cxCardKey). */
+      if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1 || entry.cxArrowPick) return;
       /* On a Claude Code page a pick while the card waits to go on from another is the answer, but the wait and its mark
          stay with the first pick, as the panel's do. */
       if (entry.ccTabs && timer) return;
@@ -5376,7 +5425,8 @@
       }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      /* A Codex page's card takes its arrows itself (cxCardKey). */
+      if (AGENT === 'Codex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
       /* A Claude Code page's card turns its questions whatever key is held with Left or Right, and none while it is
          folded to its head, as the panel's does; a Codex page's only with no key held. */
       if (entry.ccTabs ? entry.askFolded : e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -5601,6 +5651,10 @@
       const field = t.closest && t.closest('.q-field');
       return !!field && [...field.querySelectorAll('input')].some((i) => (i.type === 'radio' || i.type === 'checkbox') && i.checked && !(i.otherBox && !i.otherBox.value.trim()));
     };
+    /* None while something is open over the page, as Codex's card takes no key then (cxCovered). */
+    if (AGENT === 'Codex') entry.el.addEventListener('keydown', (e) => { if (!cxCovered(entry.el)) cxCardKey(entry, e); });
+    /* The order the answers of several are ticked in, where Up and Down start from (cxCurrent). */
+    if (AGENT === 'Codex' && entry.form) entry.form.addEventListener('change', (e) => cxNoteTick(entry, e.target));
     if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
       const t = e.target;
       const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
@@ -5657,25 +5711,40 @@
       return;
     }
     if (entry.el.parentElement !== dock) return;
+    const had = !!CH && !!document.activeElement && (document.activeElement === document.body || entry.el.contains(document.activeElement));
     entry.el.classList.remove('docked', 'q-folded');
     if (entry.askSlot && entry.askSlot.parentElement) entry.askSlot.replaceWith(entry.el);
     else entry.el.remove();
+    /* On a Codex page the message box comes back in the frame its card goes in (coverBox), with the keyboard when the
+       card had it, as on Codex's own page. */
+    if (CH) { coverBox(); if (had) refocusBox(); }
   }
   /* The open Claude Code question above the message box, when there is one. */
   function dockedAsk() {
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
     return null;
   }
-  /* The answers that can be picked on a Codex card of one question, without the row for the user's own words (Other):
-     [] for any other card, and for a card of several questions, which goes from one to the next as each is answered. */
+  /* The question's card over the message box while it is there, answered here or not. */
+  function dockedCard() {
+    for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && !e.el.hidden) return e;
+    return null;
+  }
+  /* The question a Codex card shows: its only one, or the one shown of a card of several that goes from one to the next
+     as each is answered (q-paged); null for any other card. */
+  function cxShownField(ask) {
+    if (AGENT !== 'Codex' || !ask || !ask.form) return null;
+    if (ask.el.classList.contains('q-one')) return ask.form.querySelector('.q-field');
+    return ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
+  }
+  /* The answers that can be picked on the question a Codex card shows (cxShownField), without the row for the user's own
+     words (Other): [] for any other card. */
   function cxFirstAnswers(ask) {
-    if (AGENT !== 'Codex' || !ask || !ask.form || !ask.el.classList.contains('q-one')) return [];
-    const field = ask.form.querySelector('.q-field');
+    const field = cxShownField(ask);
     return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
   }
-  /* Enter on a Codex question with nothing picked: Codex's own card starts with the first answer of each single-choice
-     question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first; false when there
-     is none to pick. */
+  /* Enter on a Codex question whose question shown has nothing picked: Codex's own card starts with the first answer of
+     each single-choice question picked, so Enter answers with it, and on a card of several goes on to the next. Picks
+     the answer `at` has the focus on, else the first; false when there is none to pick. */
   function cxPickFirst(ask, at) {
     const answers = cxFirstAnswers(ask);
     if (!answers.length || answers.some((i) => i.checked)) return false;
@@ -5683,6 +5752,112 @@
     pick.click();
     return pick.checked;
   }
+  /*
+   * The arrow keys on a Codex question's card `entry`, as Codex's card takes them (keydown `e` anywhere on the card):
+   * Up and Down pick the answer before or after the one with the focus, else the one picked (of several, the one
+   * ticked last, cxCurrent), the focus going along when an answer had it. A question of one answer with nothing
+   * picked starts on its first, as Codex's card does (cxPickFirst); with none (one's own answer chosen, or none ticked of several), Down
+   * goes to the box for an answer of one's own, Up picks the last. Down from the last answer goes to that box too; at
+   * either end nothing more happens, with no going round, but the answer the card starts on is then shown picked. An
+   * answer of one question is picked without going on to the next (cxArrowPick); one of several is ticked or unticked. Left and Right show the question before or after on a card of several, the focus on the card,
+   * nothing past the first or the last. Up in the box for one's own answer picks the last answer and puts the focus
+   * on the card; the box keeps every other key, and so do the question's words (P.CARD_WORDS). None with a key held.
+   */
+  function cxCardKey(entry, e) {
+    if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (entry.askFolded || entry.sent || (entry.item && entry.item.decision)) return;
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    const words = t.closest(P.CARD_WORDS);
+    if (words && entry.el.contains(words)) return;
+    const field = () => cxShownField(entry);
+    const choicesOf = (f) => [...f.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
+    const pick = (i) => { entry.cxArrowPick = true; try { i.click(); } finally { entry.cxArrowPick = false; } };
+    if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text')) {
+      const f = e.key === 'ArrowUp' ? field() : null;
+      const answers = f ? choicesOf(f).filter((i) => !i.dataset.other && !i.disabled) : [];
+      if (!f || t !== f.querySelector('input.q-other') || !answers.length) return;
+      e.preventDefault();
+      pick(answers[answers.length - 1]);
+      entry.el.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const count = entry.form.querySelectorAll('.q-field').length;
+      if (!entry.el.classList.contains('q-paged') || count < 2 || typeof entry.showQuestion !== 'function') return;
+      e.preventDefault();
+      const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
+      if (n < 0 || n >= count) return;
+      entry.showQuestion(n);
+      entry.el.focus({ preventScroll: true });
+      return;
+    }
+    const f = field();
+    if (!f) return;
+    e.preventDefault();
+    const choices = choicesOf(f);
+    const answers = choices.filter((i) => !i.dataset.other && !i.disabled);
+    if (!answers.length) return;
+    const own = f.querySelector('input.q-other');
+    const ownChosen = choices.some((i) => i.dataset.other && i.checked) || (!!own && !!String(own.value || '').trim());
+    const down = e.key === 'ArrowDown';
+    const single = answers[0].type === 'radio';
+    const on = answers.indexOf(t);
+    const picked = cxCurrent(entry, answers);
+    const at = on >= 0 ? on : picked >= 0 ? picked : single && !ownChosen ? 0 : -1;
+    const last = answers.length - 1;
+    if (down && own && (at === -1 || at === last)) { own.focus(); return; }
+    const to = at === -1 && !down ? last : at + (down ? 1 : -1);
+    if (to < 0 || to > last) {
+      if (single && at >= 0 && !answers[at].checked) pick(answers[at]);
+      return;
+    }
+    pick(answers[to]);
+    if (on >= 0) answers[to].focus();
+    else cxIntoView(entry.el, answers[to]);
+  }
+  /* Brings the answer `t` an arrow picked on card `card` into sight when the card scrolls in the room it has, as
+     Codex's card does on a page too short for it; the focus, where it went along, does that by itself. */
+  function cxIntoView(card, t) {
+    const row = (t && typeof t.closest === 'function' && t.closest('.q-option, .cx-ask-opt')) || t;
+    if (!row || typeof row.scrollIntoView !== 'function') return;
+    const scrolls = (x) => x.scrollHeight > x.clientHeight + 1 && (typeof getComputedStyle !== 'function' || /^(auto|scroll)$/.test(getComputedStyle(x).overflowY));
+    for (let x = row.parentElement; x; x = x.parentElement) {
+      if (scrolls(x)) { row.scrollIntoView({ block: 'nearest' }); return; }
+      if (x === card) return;
+    }
+  }
+
+  /* Notes answer `t` of a Codex question's card `entry` ticked or unticked, by a click, a key or an arrow alike, as
+     Codex's card keeps the answers of several in the order they were ticked. */
+  function cxNoteTick(entry, t) {
+    if (!entry || !t || t.type !== 'checkbox') return;
+    entry.cxTicks = (entry.cxTicks || []).filter((i) => i !== t);
+    if (t.checked) entry.cxTicks.push(t);
+  }
+  /* Where among `answers` the Up and Down of a Codex question's card `entry` start from: the one picked, or of several
+     the one ticked last of those still ticked, as Codex's card takes the one last picked (in the order the page saw
+     them ticked, cxNoteTick; the last on the card for those it never saw); -1 with none. */
+  function cxCurrent(entry, answers) {
+    const ticked = answers.filter((i) => i.checked);
+    if (!ticked.length) return -1;
+    const order = ((entry && entry.cxTicks) || []).filter((i) => ticked.includes(i));
+    return answers.indexOf(order.length ? order[order.length - 1] : ticked[ticked.length - 1]);
+  }
+  /* An arrow `e` pressed out of the card of Codex question `entry`, the one waiting over the message box: Codex's page
+     registers its card's arrows as keys of the whole page, so from the log, the page or any control not in a text
+     field they do what they do on the card (cxCardKey), the focus staying where it is but where the card puts it (the
+     box for one's own answer, the card for another question). Not while the card is folded, nor while `covered()`
+     says a list, a menu or a box is open over the page. True once the key is the card's. */
+  function cxPageArrow(entry, e, covered) {
+    if (!entry || !entry.el || entry.askFolded || !e || !/^Arrow(Up|Down|Left|Right)$/.test(String(e.key))) return false;
+    const t = e.target;
+    if (t && entry.el.contains(t)) return false;
+    if (!P.pageCardKey(e, t) || (typeof covered === 'function' && covered())) return false;
+    cxCardKey(entry, e);
+    return e.defaultPrevented === true;
+  }
+
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it. With `opts.always`, the card's
      second answer (ClaudeAskAlways), it sends the form's answers as they stand and keeps what the request suggests. */
   function answerAsk(entry, accepting, opts) {
@@ -14505,17 +14680,24 @@
   function keepFocusOnPress(entry) {
     const card = entry.el;
     let from = null;
+    /* The tabindex the card had before a press took it away, put back once the press is over. */
+    let kept = null;
     card.addEventListener('mousedown', (e) => {
       from = null;
       if (e.button !== 0 || !entry.item || entry.item.decision || entry.sent || !P.pressKeepsFocus(e.target, card)) return;
+      /* On a Codex page the focus stays in the card, whose number keys answer it only there (P.numberInCard): it goes
+         back where it was when that is in the card, as on the other pages, and otherwise the press puts it on the card
+         itself, as on the card of a question on Codex's page. */
+      if (AGENT === 'Codex' && !card.contains(document.activeElement)) return;
       from = document.activeElement;
+      kept = card.tabIndex;
       card.removeAttribute('tabindex');
-      setTimeout(() => { card.tabIndex = -1; }, 0);
+      setTimeout(() => { if (kept !== null) { card.tabIndex = kept; kept = null; } }, 0);
     });
     card.addEventListener('click', (e) => {
       const was = from;
       from = null;
-      card.tabIndex = -1;
+      if (kept !== null) { card.tabIndex = kept; kept = null; }
       if (!was || was === document.activeElement || was === document.body || !P.pressKeepsFocus(e.target, card)) return;
       const picked = document.getSelection();
       if (picked && picked.type === 'Range') return;
@@ -14609,11 +14791,6 @@
   let refocusTimer = 0;
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
-  /* When the message box last took the focus back here, for a Codex page's questions (focusComingQuestion); -Infinity
-     again once the focus leaves the box. Only the timer below knows that the page moved the focus, not the user: the
-     box's focus event is the same for a click, Tab and input.focus(). */
-  let refocusedAt = -Infinity;
-  if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
   function noteAsks(here) {
     if (CS) CS.sync();
     const was = asksWaiting;
@@ -14634,17 +14811,18 @@
   function refocusBox() {
     if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
     input.focus();
-    refocusedAt = performance.now();
   }
 
-  /* On a Codex page an approval waiting with its card open takes the message box's place, as on Codex's own page
-     (codex-chrome.js approvalCovers): the bar is marked while it does, and codex-chrome.css takes the box out of the
-     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. The context
-     ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the pointer
-     that opened it is no longer on the ring. */
+  /* On a Codex page a request waiting with its card shown takes the message box's place, as on Codex's own page: an
+     approval with its card open (codex-chrome.js approvalCovers), a question's card over the box until it goes from
+     there (questionCovers, dockAsk), and Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
+     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The
+     context ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the
+     pointer that opened it is no longer on the ring. */
   function coverBox() {
-    const on = window.CodexChrome.approvalCovers(openPermission());
-    if (on !== bottom.hasAttribute(window.CodexChrome.APPROVAL_COVERS)) bottom.toggleAttribute(window.CodexChrome.APPROVAL_COVERS, on);
+    const CHR = window.CodexChrome;
+    const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedCard()) || !implementBox.hidden;
+    if (on !== bottom.hasAttribute(CHR.APPROVAL_COVERS)) bottom.toggleAttribute(CHR.APPROVAL_COVERS, on);
     if (on && !ctxBox.hidden) closeCtxBox();
   }
 
@@ -14670,22 +14848,24 @@
     if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus as an approval does (cxPickFirst, codex-chrome.js askTakesFocus),
-     but from the message box only while the box is empty and the page itself put the focus there after the previous
-     request. */
+  /* A Codex question over the box takes the box's place (coverBox) and the focus, as an approval does
+     (codex-chrome.js approvalTakesFocus): from the message box too, whatever is typed there, which stays in the box for
+     after the question: on its card itself, as Codex's page puts it on the card of its question, whose keys then
+     answer it (P.numberInCard, cxPickFirst), or in the box of the question shown when that question has no answers to
+     pick, as Codex's puts it in its box then. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
     if (!ask || askFocused.has(ask) || ask.askFolded) return;
-    const answers = cxFirstAnswers(ask);
-    if (!answers.length) return;
-    const first = answers.find((i) => i.checked) || answers[0];
-    if (!canFocus(first)) {
+    const field = cxShownField(ask);
+    if (!field) return;
+    const to = (cxFirstAnswers(ask).length ? null : field.querySelector('input[type="text"], textarea')) || ask.el;
+    if (!canFocus(to)) {
       if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingQuestion(tries + 1));
       return;
     }
     askFocused.add(ask);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
+    if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) to.focus({ preventScroll: true });
   }
 
   /* Whether the page's Find in session bar is open. */
@@ -14699,6 +14879,19 @@
      the panel's find shows them; DF is undeclared where a check runs this line on its own. */
   if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: boxBack, untilFound: typeof DF !== 'undefined' && !!DF });
 
+  /* Whether something is open over a Codex page that its card `card` leaves its keys to, as Codex's card takes none
+     while a dialog, a menu or a list is open: the list under the message box, a box or menu of the page's own, the
+     agent map, the outline, or any dialog, menu or list shown (P.layerShown). */
+  function cxCovered(card) {
+    return !!menu || !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
+  }
+  /* Enter `e` pressed with the focus on `at` out of the card of Codex question `ask`, the one waiting over the message
+     box: Codex's page registers its card's Enter as a key of the whole page, so from the log, the page or any part
+     that is no control and no text field it does what it does on the card (P.pageCardKey). Not while the card is
+     folded or something is open over the page (cxCovered). */
+  function cxPageEnter(ask, e, at) {
+    return !!ask && !ask.askFolded && !(at && ask.el.contains(at)) && P.pageCardKey(e, at) && !cxCovered(ask.el);
+  }
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
      go to your message before or after the one at the top, as the rail's arrows do. */
@@ -14724,7 +14917,9 @@
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
-      else if (act === 'abort') { e.preventDefault(); stopTurn(); }
+      /* On a Codex page the turn Esc stops gives the message box the keyboard, as Codex's composer does and as the
+         stop button does here; words selected in the log stay selected. */
+      else if (act === 'abort') { e.preventDefault(); stopTurn(); if (AGENT === 'Codex' && canFocus(input) && !selectedInLog()) input.focus(); }
       else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny', { byEscape: true }); }
       else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
@@ -14741,6 +14936,12 @@
     }
     const step = P.stepKey(e, document.activeElement, partsOff());
     if (step) { e.preventDefault(); stepTo(step); return; }
+    /* On a Codex page the arrows from out of the question waiting over the message box are its card's, as Codex's page
+       has them as keys of the whole page while its card waits (cxPageArrow); a waiting request's card goes first. */
+    if (AGENT === 'Codex' && /^Arrow/.test(e.key)) {
+      const asked = openPermission() ? null : dockedAsk();
+      if (asked && cxPageArrow(asked, e, () => cxCovered(asked.el))) return;
+    }
     /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. On
        a Claude Code or an OpenCode page the key is the page's wherever the focus is, as the panel takes it, with no row
        yet too; on a Codex page only with a row to open and the focus out of a text field. Off a Mac it then goes no
@@ -14761,20 +14962,27 @@
       if (on && (at === log ? !menu && !on.el.classList.contains('folded') : P.enterAnswers(at, input, on.el, !!menu)) && answerFirst(on)) { e.preventDefault(); return; }
     }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
-       the focus is on the card, on the log or nowhere in particular (not in a text box). */
+       the focus is on the card, on the log or nowhere in particular (not in a text box); on a Codex page from anywhere
+       but a text field or a control, as Codex's page has it as a key of the whole page (cxPageEnter). */
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && (NEW_LOOK || AGENT === 'Codex')) {
       const at = document.activeElement;
       const ask = openPermission() ? null : dockedAsk();
       const typing = !!at && at.matches('input[type="text"], textarea, [contenteditable]');
       /* On the new look's card Enter does what its main button does, and nothing while that button cannot be pressed. */
       const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));
+      /* On a Codex page Enter on one of the card's buttons (Skip, Cancel, Submit, a question's header) is that button's
+         own, as Codex's card leaves Enter to the button that has the focus. */
+      if (AGENT === 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && ask.el.contains(at)) return;
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
-      const reach = !!ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at));
+      const reach = !!ask && !typing && !ownButton && (AGENT === 'Codex' ? (ask.el.contains(at) ? !cxCovered(ask.el) : cxPageEnter(ask, e, at)) : at === document.body || at === log || ask.el.contains(at));
       /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
-      if (reach && (can || cxPickFirst(ask, at))) { e.preventDefault(); answerAsk(ask, true); return; }
+      if (reach && (cxPickFirst(ask, at) || can)) { e.preventDefault(); answerAsk(ask, true); return; }
     }
+    /* On a Codex page a number answers the request only with the focus in its card (P.numberInCard), and a question
+       none while something is open over the page (cxCovered). */
+    if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
        is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
@@ -16120,8 +16328,22 @@
       if (row.item && row.item.text) api.postMessage({ type: 'cxShowPlan', text: row.item.text, beside: true });
     }
     if (implementBox.dataset.plan === id && implementBox.hidden === !id) return;
+    const coming = !!id && (implementBox.hidden || implementBox.dataset.plan !== id);
+    const going = !id && !implementBox.hidden;
+    const inCard = going && implementBox.contains(document.activeElement);
     implementBox.dataset.plan = id;
     implementBox.hidden = !id;
+    /* On a Codex page the question takes the message box's place while it shows (coverBox), and the box is back, with
+       what it held, once it goes, the keyboard back in it when the card had it, as Codex's page has it. */
+    if (CH) coverBox();
+    if (CH && going && (inCard || document.activeElement === document.body) && canFocus(input) && document.hasFocus()) input.focus();
+    /* On a Codex page the question takes the focus on its card as it comes in, as Codex's page puts the focus on the
+       card of its question, whose 1 and 2 answer it there (codex-timeline.js focusImplement); from the message box too,
+       which it takes the place of, but not from another field being typed in (codex-chrome.js approvalTakesFocus). */
+    if (coming && CT && typeof CT.focusImplement === 'function' && document.hasFocus()
+      && window.CodexChrome.approvalTakesFocus(document.activeElement, input)) CT.focusImplement();
+    /* Each plan's question starts with its answer picked as Codex's card starts it (codex-timeline.js implementComing). */
+    if (coming && CT && typeof CT.implementComing === 'function') CT.implementComing();
   }
   function answerPlan(yes) {
     const id = implementBox.dataset.plan || '';
@@ -17690,6 +17912,9 @@
       showNote('Compact is disabled while a chat is in progress');
       return;
     }
+    /* What goes from here on, a message or a command, ends the arming of the stop by a first Esc, as Codex's composer
+       clears it once a submit goes through (codex-chrome.js); a box left empty or a send refused above leaves it. */
+    if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
@@ -17899,7 +18124,7 @@
       /* On a Codex page, Enter in the empty box answers the question over it the same way: with what is picked, or with
          its first answer (cxPickFirst). */
       const asked = AGENT === 'Codex' && !waiting && !String(input.value || '').trim() && !(menu && menu.items.length) ? dockedAsk() : null;
-      if (asked && !asked.askFolded && (asked.form.querySelector('input:checked') || cxPickFirst(asked, null))) { e.preventDefault(); answerAsk(asked, true); return; }
+      if (asked && !asked.askFolded && (cxPickFirst(asked, null) || asked.form.querySelector('input:checked'))) { e.preventDefault(); answerAsk(asked, true); return; }
     }
     if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();

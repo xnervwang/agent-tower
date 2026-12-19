@@ -253,14 +253,19 @@ async function ask(t, model, chat, where, n) {
   const last = shown || await read().catch(() => null);
   check(!!last && !last.broken, `${where}: the page draws Codex's question without a "Couldn't show this part"`, last && { broken: last.broken, log: last.log });
   const drawn = !!shown && !shown.broken;
-  if (!check(drawn, `${where}: a card over the message box shows the question, its two options and Submit answer`, last)) return;
+  if (!check(drawn, `${where}: a card at the foot of the page shows the question, its two options and Submit answer`, last)) return;
   check(/Codex answers this itself/.test(shown.card.self), `${where}: the card says Codex answers the question itself if nobody does`, shown.card.self);
+  /* The card takes the message box's place while it waits, as on Codex's own page, and the box comes back with it
+     answered. */
+  const boxShown = () => chat.evaluate(() => { const c = document.getElementById('composer'); return !!c && c.getClientRects().length > 0; });
+  const out = await until(async () => ((await boxShown()) ? null : true), 5000, 200);
+  check(!!out, `${where}: while the question waits the message box and its row are out of the page, the card in their place`);
   if (where === 'tab') {
     await shot('cx-ask-live-tab', { features: ['codex-question-live'], part: '#workbench\\.parts\\.editor',
-      expect: `Right above the message box a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
+      expect: `At the foot of the page, in the message box's place, with only the Work locally strip under it and no message box, a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
   } else {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
-      expect: `The side bar in the light theme, with the question card right above the message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
+      expect: `The side bar in the light theme, with the question card at its foot in the message box's place, only the Work locally strip under it and no message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
   const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});
@@ -279,6 +284,7 @@ async function ask(t, model, chat, where, n) {
   }, 60000, 300);
   const end = after || await read().catch(() => null);
   check(!!after && !after.broken, `${where}: the turn ends with the reply to the answer, and the card is gone`, end);
+  check(!!(await until(async () => ((await boxShown()) ? true : null), 5000, 200)), `${where}: and the message box is back`);
 }
 
 /* The step opens its second conversation in the secondary side bar; sideLeftAsFound puts the side bar back as the step

@@ -346,21 +346,61 @@ async function plan(t) {
     'the plan\'s tab, "Import refunds", opens beside the conversation as it asks, the conversation staying in front, with no untitled document', beside);
   const focus = await chat.evaluate(() => ({ has: document.hasFocus(), el: document.activeElement ? document.activeElement.id : '' }));
   check(focus.has, 'and the focus stays in the conversation', focus);
-  /* The message box's bottom row stays in the box at half the editor's width, the send button with it. */
+  /* Yes is the answer picked, as Codex's card starts on its one answer: its row lit, not a filled button, and its
+     number's box filled in the page's green (codex-timeline.css .cx-impl-yes.picked). */
+  const yesMark = await chat.evaluate(styleOf, ['.cx-impl-yes', '::before', ['background-color']]);
+  const yesRow = await chat.evaluate(styleOf, ['.cx-impl-yes', null, ['background-color']]);
+  const green = await chat.evaluate(paintOf, 'var(--cx-accent-fill)');
+  const lit = await chat.evaluate(paintOf, 'var(--vscode-list-hoverBackground)');
+  const pickedYes = await chat.evaluate(() => { const y = document.querySelector('.cx-impl-yes'); return !!y && y.classList.contains('picked') && y.getAttribute('aria-pressed') === 'true'; });
+  check(pickedYes && !!yesMark && yesMark['background-color'] === green && !!yesRow && yesRow['background-color'] === lit,
+    'Yes, implement this plan is the answer picked: its row lit as a list\'s row, its number\'s box filled in the page\'s green', { pickedYes, yesMark, yesRow, green, lit });
+  /* At the end of the row picked, Up and Down, as Codex's card marks its answer picked: its 12px arrow drawing after
+     the row's words, twice, both faint as Yes is the card's first answer and its last (codex-timeline.css
+     .cx-impl-arrows). */
+  const arrows = await chat.evaluate(() => {
+    const y = document.querySelector('.cx-impl-yes');
+    const a = y && y.querySelector('.cx-impl-arrows');
+    if (!a) return null;
+    const label = y.querySelector('.cx-impl-label');
+    const each = [...a.querySelectorAll('.cx-impl-arrow')].map((x) => {
+      const svg = x.querySelector('svg');
+      const path = svg ? svg.querySelector('path') : null;
+      const r = svg ? svg.getBoundingClientRect() : null;
+      return { opacity: getComputedStyle(x).opacity, size: r ? `${Math.round(r.width)}x${Math.round(r.height)}` : '', d: path ? path.getAttribute('d').slice(0, 24) : '', w: Math.round(x.getBoundingClientRect().width) };
+    });
+    return { shown: getComputedStyle(a).visibility === 'visible', afterWords: !!label && a.getBoundingClientRect().left >= label.getBoundingClientRect().right,
+      fromEnd: Math.round(y.getBoundingClientRect().right - a.getBoundingClientRect().right), each };
+  });
+  check(!!arrows && arrows.shown && arrows.afterWords && arrows.fromEnd <= 12 && arrows.each.length === 2 && arrows.each.every((x) => x.opacity === '0.5' && x.size === '12x12' && x.d === 'M5.64375 1.809375c0.2156' && x.w > 0),
+    'at the end of the row picked, after its words, Up and Down: Codex\'s own 12px arrow, twice and faint, as Codex\'s card marks its answer picked', arrows);
+  /* While Implement this plan? waits it takes the message box's place, as on Codex's own page: the box and its row
+     are out of the page (codex-chrome.css #bottom[data-cx-approval]). */
+  const boxOut = await until(() => chat.evaluate(() => { const c = document.getElementById('composer'); const bar = document.getElementById('bottom');
+    return !!c && c.getClientRects().length === 0 && !!bar && bar.hasAttribute('data-cx-approval') ? true : null; }), 5000);
+  check(!!boxOut, 'while Implement this plan? waits, the message box and its row are out of the page, the card in their place');
+  /* The message box's bottom row stays in the box at half the editor's width, the send button with it, as it comes
+     back once the question is answered: read with the bar's mark taken off for the reading and put back before the
+     next frame is drawn. */
   const fit = await chat.evaluate(() => {
     const box = document.getElementById('composer');
     if (!box) return null;
+    const bar = document.getElementById('bottom');
+    const marked = !!bar && bar.hasAttribute('data-cx-approval');
+    if (marked) bar.removeAttribute('data-cx-approval');
     const b = box.getBoundingClientRect();
     const out = [...box.querySelectorAll('button, .pill, select, span')].filter((n) => n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().right > b.right + 1)
       .map((n) => `${(n.id || n.className || n.tagName).toString().slice(0, 40)} ${Math.round(n.getBoundingClientRect().right)}`);
     const se = document.scrollingElement || document.documentElement;
-    return { page: innerWidth, box: Math.round(b.right), past: out.slice(0, 6), pageScroll: se.scrollWidth > se.clientWidth };
+    const read = { page: innerWidth, box: Math.round(b.right), width: Math.round(b.width), past: out.slice(0, 6), pageScroll: se.scrollWidth > se.clientWidth };
+    if (marked) bar.setAttribute('data-cx-approval', '');
+    return read;
   });
-  check(!!fit && fit.past.length === 0 && !fit.pageScroll, "at half the editor's width the row under the message box stays in the box, the send button with it, and the page does not scroll sideways", fit);
+  check(!!fit && fit.width > 0 && fit.past.length === 0 && !fit.pageScroll, "at half the editor's width the row under the message box stays in the box, the send button with it, and the page does not scroll sideways", fit);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with "1 Yes, implement this plan" highlighted and "2 No, and tell Codex what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; at the foot of the page a card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; then "2" in a small outlined square and "No, and tell Codex what to do differently". The card is in the message box\'s place: under it only the Work locally strip, a bar of its own, and no message box or row of buttons. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
   await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);
@@ -385,6 +425,9 @@ async function plan(t) {
     return !p.asked && !p.question && !planTabs(w).length ? { p, w } : null;
   }, 10000);
   check(!!answered, 'Yes, implement this plan puts the question away, the row\'s dot back to its own, and closes the plan\'s tab', answered || { tabs: await call(TABS) });
+  const boxBack = await until(() => chat.evaluate(() => { const c = document.getElementById('composer'); const bar = document.getElementById('bottom');
+    return !!c && c.getClientRects().length > 0 && !!bar && !bar.hasAttribute('data-cx-approval') ? true : null; }), 5000);
+  check(!!boxBack, 'and the message box and its row are back on the page');
   await closePlanTabs(call);
   await closeTab(call, uri);
   await narrowFoot(t);

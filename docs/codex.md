@@ -190,7 +190,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | --- | --- |
 | A row named after what Codex did, such as `Code review`, `Auto-review approved` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
 | `Codex asks` | The questions in a reply. The row starts open; answer a question in your next message |
-| A question card with Codex's options, and `Codex answers this itself if you do not.` | Choose an option or write your own answer. To use the first option, press Enter in the empty message box or on the card. A question that arrives while no text box has focus puts the focus on its first option. As on Codex's own page, if you do not answer within 90 seconds, the card says `Codex went on without your answer`. The card counts down the seconds left (`Codex answers this itself in <n>s if you do not.`) only when Codex sends the time limit. When you reopen the conversation, the card shows the answer you gave |
+| A question card with Codex's options, and `Codex answers this itself if you do not.` | Choose an option or write your own answer. As on Codex's own page, the card takes the place of the message box and the row of buttons under it while it waits, and the message box comes back with your text, attachments and cursor once you answer. The card takes the focus when it arrives, even while you are typing in the message box, so you can press Enter to use the first option. If you're typing in another field, such as the Find bar, the focus stays there. As on Codex's own page, if you do not answer within 90 seconds, the card says `Codex went on without your answer`. The card counts down the seconds left (`Codex answers this itself in <n>s if you do not.`) only when Codex sends the time limit. When you reopen the conversation, the card shows the answer you gave |
 | `Codex’s plan` and the plan's title | The plan Codex proposes in [plan mode](#plan-mode) |
 | `Thinking…` with the summary under it | The model's summary of its reasoning, shown as it comes in. The row stays open while the model thinks and folds to `Thought for <n>s` once it is done; click it to open it again. If you open or fold it yourself while the model thinks, it stays as you left it. In a conversation narrower than about 600 pixels, the row shows its time without the model, as the line under a reply does |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
@@ -323,7 +323,7 @@ Choose **Turn plan mode on** or **Turn plan mode off** in the `/` menu.
 
 You can find the proposed plan in the turn, in a row labelled `Codex’s plan` with the plan's title. Click the title to read the plan in its own tab.
 
-At `Implement this plan?` under the message box, press 1 to have Codex implement the plan, or type what you want instead. Pressing 1 also closes the plan's tab.
+While `Implement this plan?` waits, it takes the place of the message box, as on Codex's own page, and the message box comes back with your text once you answer or dismiss it. Press 1 to have Codex implement the plan, or type what you want instead. Pressing 1 also closes the plan's tab.
 
 ### Goals
 

@@ -582,15 +582,23 @@
     if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
-  /* The bar's mark that an approval takes the message box's place (chat.js coverBox), as Codex's own page takes its box
-     away while an approval waits and puts it back as the approval is answered: codex-chrome.css hides the box and its
-     row of buttons while the mark is set, with their contents and the caret kept. */
+  /* The bar's mark that a request's card takes the message box's place (chat.js coverBox), as Codex's own page takes its
+     box away while a request waits (an approval, a question, Implement this plan?) and puts it back as the request is
+     answered: codex-chrome.css hides the box and its row of buttons while the mark is set, with their contents and the
+     caret kept. The model's questions (codex-ask.js) are no request of that kind: Codex's page keeps its box under
+     them. */
   const APPROVAL_COVERS = 'data-cx-approval';
   /* Whether approval `entry`, the one the page's keys answer (chat.js openPermission: the oldest still waiting, not
      answered here, its card shown), takes the message box's place: while its card is open; folded to its title, it
      leaves the box. Questions and the suggestion of Approve for me do not count as approvals here. */
   function approvalCovers(entry) {
     return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
+  }
+  /* Whether question `ask`, the one waiting over the box (chat.js dockedAsk: not answered, not answered here), takes the
+     message box's place, as Codex's page takes its box away under the card of its question: while its card shows;
+     folded, it leaves the box. */
+  function questionCovers(ask) {
+    return !!ask && !!ask.el && !ask.askFolded && !ask.el.hidden;
   }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
      message box: the log runs down behind the bar (chat.css #log), so its track keeps clear of the bar's height. */
@@ -795,17 +803,27 @@
   const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
-     turn; a held key does not stop it. After the page answers an approval and until the host says it is over
-     (`settling`), Esc does nothing, as on Codex's own page, whose keyboard is still on the answered card then. 'arm',
-     'stop' (which the page carries out as chat.js's escapeAction does), 'hold' for a repeat while armed and while settling, or
-     '' when the key is not this one's to take. */
+     turn. A press Codex's composer leaves alone is taken and does nothing: one held down (`repeat`), one with a
+     modifier held, Shift too (`mods`), and one within ESC_QUIET_MS of an Esc that something open over the page or a
+     waiting card took, or of a press so left alone (`soon`), and, while a request's card takes the message box's place
+     (`covered`), one its card does not take, as Codex's page has no box then for Esc to stop the turn from. After the
+     page answers an approval and until the host says it is over (`settling`), Esc does nothing, as on Codex's own page,
+     whose keyboard is still on the answered card then. 'arm', 'stop' (which the page carries out as chat.js's
+     escapeAction does), 'hold' for a press taken that does nothing, or '' when the key is not this one's to take. */
   const STOP_ARM_MS = 2000;
-  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false, settling = false } = {}) {
-    if (key !== 'Escape' || composing || mods || open) return '';
+  const ESC_QUIET_MS = 500;
+  /* The cards of a request waiting and Find in session, whose Esc is their own, as Codex's composer leaves Esc alone
+     from within its request cards (their request-navigation boundary) and its find field: the model's questions'
+     card (codex-ask.js), a question's card, a request's card (codex-timeline.js) and Implement this plan?. */
+  const ESC_OWN = '.cx-ask-card, .cc-ask.docked, .cx-asking, #implementAsk, #claudeFind';
+  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false, settling = false, soon = false,
+    covered = false } = {}) {
+    if (key !== 'Escape' || composing || open) return '';
     if (settling) return 'hold';
+    if (covered) return running && stops !== false ? 'hold' : '';
     if (!running || stops === false) return '';
-    if (!armed) return 'arm';
-    return repeat ? 'hold' : 'stop';
+    if (mods || repeat || soon) return 'hold';
+    return armed ? 'stop' : 'arm';
   }
   /* Ctrl+Shift+M opens the model popup on both pages: Codex's key is Ctrl itself, also on a Mac, where Cmd+Shift+M
      stays VS Code's. */
@@ -1885,6 +1903,41 @@
       window.addEventListener('message', (e) => { const m = e && e.data; if (m && m.type === 'codexAgents') hostAgents = heardAgents(m); });
     }
 
+    /* ---- Esc on a running turn: whether the stop is armed, and Esc's quiet moment (escapeStep's `soon`) ---- */
+    let stopArmed = 0;
+    /* An Esc that something open over the page or a card's own Esc took, or one held down or left alone in the quiet
+       moment, starts ESC_QUIET_MS in which a further Esc neither arms nor stops the turn, as Codex's composer keeps
+       them; noted first of all, before the popups' own listeners stop the Esc that closes them. */
+    const escQuiet = { until: -Infinity, ev: null, soon: false };
+    if (typeof window === 'object' && window && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', (e) => {
+        if (!e || e.key !== 'Escape') return;
+        const t = typeof e.timeStamp === 'number' ? e.timeStamp : 0;
+        escQuiet.ev = e;
+        escQuiet.soon = t < escQuiet.until;
+        if (escQuiet.soon || e.repeat || escOverlay() || inEscOwn(e.target)) escQuiet.until = t + ESC_QUIET_MS;
+      }, true);
+    }
+    /* What is open over the page for Esc to close first: a popup, a dialog that holds the keys, the message box's lists
+       and boxes, the agent map, the outline, or the focus in a dialog, a menu or a list. */
+    function escOverlay() {
+      if (pop || dialogHeld()) return true;
+      for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline']) { const n = $(id); if (n && !n.hidden) return true; }
+      const bg = $('background');
+      if (bg && bg.open) return true;
+      const a = document.activeElement;
+      return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
+    }
+    /* Whether `t` is in a card whose Esc is its own (ESC_OWN). */
+    const inEscOwn = (t) => !!t && typeof t.closest === 'function' && !!t.closest(ESC_OWN);
+    const escBusy = () => typeof deps.busy === 'function' && deps.busy() === true;
+    function disarm() {
+      clearTimeout(stopArmed);
+      stopArmed = 0;
+      const b = $('stop');
+      if (b) b.classList.remove('cx-stop-armed');
+    }
+
     /* ---- popups: one open at a time, with at most one submenu ---- */
     let pop = null;
     function closePop(refocus) {
@@ -2627,6 +2680,8 @@
       paintWhere();
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
+      /* The arming is the running turn's, as on Codex's page: it ends once no turn runs. */
+      if (stopArmed && !escBusy()) disarm();
     }
     /* The share of the context window in use, written after the context ring as the official panel's meter does, from
        contextPct in the head chat.js was just given (deps.head()). */
@@ -3513,34 +3568,50 @@
        press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. Whether a turn
        runs is chat.js's (deps.busy), not whether the stop button shows: while words or files are in the box it does
        not, as on Codex's own page, whose Esc still stops the turn then, the first press arming it with nothing shown.
-       A request waiting for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping
-       the turn. Once this page has answered an approval (deps.answered), the host may not have said yet that it is
-       over: an Esc pressed then, right after the one that declined it, does nothing (escapeStep's `settling`), and
-       once the host has said so it arms the stop as on any running turn; it does not go on to chat.js, which finds no
-       request open and would stop the turn. */
+       A permission request waiting for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from
+       stopping the turn; so do Implement this plan? while it shows and an Esc from within a card whose Esc is its own
+       (ESC_OWN), which the card takes. A question waiting takes the box's place: Esc from its card or the log is the
+       card's, which takes it before this (codex-timeline.js), and an Esc it does not take does nothing (escapeStep's
+       `covered`). The turn Esc stops gives the message box the keyboard, as Codex's composer does (chat.js). Once this
+       page has answered an approval (deps.answered), the host may not have said yet that it is over: an Esc pressed
+       then, right after the one that declined it, does nothing (escapeStep's `settling`), and once the host has said so
+       it arms the stop as on any running turn; it does not go on to chat.js, which finds no request open and would stop
+       the turn. */
     const stopBtn = $('stop');
-    let stopArmed = 0;
     let escStops = true;
     window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'composer') escStops = m.escapeStops !== false; });
-    const disarm = () => { clearTimeout(stopArmed); stopArmed = 0; if (stopBtn) stopBtn.classList.remove('cx-stop-armed'); };
     const answered = (it) => it.kind === 'permission' && typeof deps.answered === 'function' && deps.answered(it) === true;
     const settling = () => (typeof deps.items === 'function' ? deps.items() || [] : []).some((it) => it && !it.decision && answered(it));
     const escapeTaken = () => {
-      if (pop || dialogHeld()) return true;
-      for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline', 'implementAsk']) { const n = $(id); if (n && !n.hidden) return true; }
-      const bg = $('background');
-      if (bg && bg.open) return true;
+      if (escOverlay()) return true;
+      const impl = $('implementAsk');
+      if (impl && !impl.hidden) return true;
       const items = typeof deps.items === 'function' ? deps.items() || [] : [];
-      if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision && !answered(it))) return true;
-      const a = document.activeElement;
-      return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
+      return items.some((it) => it && it.kind === 'permission' && !it.decision && !answered(it));
     };
+    /* Esc with no turn running, nothing open over the page, no card of a request waiting and the message box shown but
+       without the keyboard gives the box the keyboard, as Codex's composer does (its focus-composer): once the page
+       has had the key, and only if nothing on it took the key meanwhile. A held key does it too; one with a modifier
+       does not. */
+    let escToBox = null;
+    const boxWantsEsc = () => {
+      const box = $('input');
+      if (!box || box === document.activeElement || box.disabled || !box.isConnected) return false;
+      if (typeof box.getClientRects === 'function' && !box.getClientRects().length) return false;
+      return typeof document.hasFocus !== 'function' || document.hasFocus();
+    };
+    const questionWaits = () => (typeof deps.items === 'function' ? deps.items() || [] : []).some((it) => it && it.kind === 'question' && !it.decision);
     if (stopBtn) {
       document.addEventListener('keydown', (e) => {
         if (e.defaultPrevented) return;
-        const step = escapeStep({ key: e.key, repeat: e.repeat, composing: e.isComposing, mods: e.ctrlKey || e.metaKey || e.altKey,
-          running: typeof deps.busy === 'function' && deps.busy() === true, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed,
-          settling: e.key === 'Escape' && settling() });
+        const esc = e.key === 'Escape';
+        const mods = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
+        const open = esc && (escapeTaken() || inEscOwn(e.target));
+        const bar = $('bottom');
+        const step = escapeStep({ key: e.key, repeat: e.repeat, composing: e.isComposing, mods,
+          running: escBusy(), stops: escStops, open, armed: !!stopArmed && escBusy(),
+          settling: esc && settling(), soon: esc && escQuiet.ev === e && escQuiet.soon, covered: esc && !!bar && bar.hasAttribute(APPROVAL_COVERS) });
+        if (esc && !step && !open && !mods && !e.isComposing && !escBusy() && !questionWaits() && boxWantsEsc()) escToBox = e;
         if (step === 'stop') { disarm(); return; }
         if (!step) return;
         e.preventDefault();
@@ -3550,9 +3621,17 @@
         stopArmed = setTimeout(disarm, STOP_ARM_MS);
       }, true);
       stopBtn.addEventListener('click', disarm);
+      /* Last of all, as the key leaves the page (escToBox). */
+      window.addEventListener('keydown', (e) => {
+        if (e !== escToBox) return;
+        escToBox = null;
+        if (!e.defaultPrevented && boxWantsEsc()) $('input').focus();
+      });
     }
 
     return {
+      /* A message sent ends the arming, as Codex's composer clears it when it sends (chat.js submit). */
+      disarmStop: disarm,
       paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
@@ -3575,9 +3654,9 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,

@@ -219,7 +219,7 @@ const HANDLER = PAGE.slice(at, PAGE.indexOf('\n    /* The agent map covers the p
 const BODY = HANDLER.slice(HANDLER.indexOf(HEAD) + HEAD.length);
 const NAMES = ['openPermission', 'dockedAsk', 'C', 'infoBox', 'bgEl', 'subMenu', 'ctxBox', 'menu', 'outlineOpen', 'outlineEl', 'head', 'composerSet',
   'CESC', 'NEW_LOOK', 'document', 'P', 'foldedAsks', 'escapeFromDeny', 'mapDetail', 'showDetail', 'closeInfo', 'closeSubMenu', 'closeCtxBox',
-  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'CS'];
+  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'CS', 'AGENT', 'input', 'canFocus', 'selectedInLog'];
 
 function escOn(o = {}) {
   const calls = [];
@@ -239,6 +239,7 @@ function escOn(o = {}) {
     escapeFromDeny: () => false, mapDetail: '', showDetail: rec('showDetail'), closeInfo: rec('closeInfo'), closeSubMenu: rec('closeSubMenu'), closeCtxBox: rec('closeCtxBox'),
     closeMenu: rec('closeMenu'), closeOutline: rec('closeOutline'), stopTurn: rec('stopTurn'), answer: rec('answer'),
     answerAsk: (en, accepting) => calls.push(`answerAsk ${en.item.requestId} ${accepting}`), CS: o.states === undefined ? {} : o.states,
+    AGENT: 'Claude Code', input, canFocus: () => true, selectedInLog: () => false,
   };
   const onKey = new Function(...NAMES, `return (e) => {${BODY}};`)(...NAMES.map((n) => env[n]));
   const ev = { key: 'Escape', ctrlKey: false, metaKey: false, altKey: false, repeat: !!o.repeat, isComposing: false, defaultPrevented: false, prevented: false,
