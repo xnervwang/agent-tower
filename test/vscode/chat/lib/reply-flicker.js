@@ -228,10 +228,12 @@ async function here(t, S, label, c, command, title) {
   }, title.source).catch(() => null);
   const row = emptyPage ? await until(() => emptyPage.evaluate((re) => ([...document.querySelectorAll('.recent-row')].some((b) => new RegExp(re).test(b.textContent)) ? true : null), title.source).catch(() => null), 8000) : null;
   if (row) {
-    const m = await S.moment('here', async () => (await c.again(15000)) || emptyPage, async () => {
+    /* The conversation's own page is gone with its tab until the click hands the tab over, so the moment starts on the
+       empty page at once: a Claude Code page's empty page shows its Recent sessions for a while only. */
+    const m = await S.moment('here', async () => (await c.again(300)) || emptyPage, async () => {
       if (!(await pick(emptyPage))) throw new Error('the Recent sessions row went before it was clicked');
       await sleep(1500);
-      await c.again();
+      await c.again(15000);
     }, { after: 2500 });
     verdict(check, label, 'here', m);
   } else {
