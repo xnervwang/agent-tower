@@ -6,7 +6,7 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-ends]`, for the window test of
    how a Claude Code page ends the row of a call the user did not refuse, and what the call's box says
    (lib/claude-row-ends.js). Each call's result follows the call in the form Claude Code 2.1.352 gives it, with its
-   tool_result_meta entry and tool_use_result, and is kept in the transcript as the program writes it:
+   tool_result_meta entry and tool_use_result:
      stop     a Bash call whose permission request was cut off when the turn was stopped
      killed   a Bash command that was killed, its result "Exit code 137" alone
      slow     a Bash command that timeout(1) stopped, "Exit code 124" alone
