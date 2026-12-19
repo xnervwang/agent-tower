@@ -6,7 +6,7 @@
 /*
  * Step host-wake of test/vscode/chat/run.js: a supervisor's resume of a conversation that is not running and in no tab
  * starts it in the conversation host with no tab, for Claude Code (the stand-in claude program), Codex (the stand-in
- * app-server) and OpenCode (the fake backend), in a window of its own with agentTower.chat.runInBackground on. The step
+ * app-server, which keeps the threads it ran in a file, test/fake-codex/host-wake.js) and OpenCode (the fake backend), in a window of its own with agentTower.chat.runInBackground on. The step
  * calls Agent Tower's resumeConversation() with `open` 'none', as src/supervisors/window.js does for
  * steward-relay.py --resume without --tab or --show.
  *
@@ -32,7 +32,7 @@ async function run(t) {
   const held = async (id) => ((await hosted()) || []).filter((c) => c.id === id);
   const lines = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean); } catch (_) { return []; } };
   /* How many times a program was started for conversation `id`: the stand-in claude's start lines that name it, or the
-     app-server's thread/resume and thread/start for it. */
+     app-server's thread/resume for it. */
   const starts = (A, id) => (A.key === 'claude' ? lines(t.standInLog).filter((l) => Array.isArray(l.args) && l.args.includes(id)).length
     : A.key === 'codex' ? lines(t.codexLog).filter((l) => (l.method === 'thread/resume') && l.params && (l.params.threadId === id || l.params.id === id)).length : 0);
   let w = null;
@@ -109,8 +109,8 @@ async function run(t) {
       const at = Date.now();
       const r = await core('return a.resumeConversation({ sourceId: arg.src, sessionId: arg.id, text: arg.text, open: "none", by: "Lead" });', { src: A.src, id: A.id, text: A.again }, 180000)
         .catch((e) => ({ outcome: 'threw', reason: String(e) }));
-      const answered = await until(async () => { const x = (await held(A.id))[0]; return x && x.state !== 'working' && Number(x.lastReplyAt) > at ? x : null; }, 40000, 300);
-      await sleep(1500);
+      /* Its turn ran in the host: the record went to stopped again (the page opened below shows the reply). */
+      const answered = await until(async () => { const x = (await held(A.id))[0]; return x && x.state === 'stopped' && Date.now() - at > 3000 ? x : null; }, 40000, 300);
       const rec = (await held(A.id))[0] || null;
       const tabs = await tabIds();
       const started = starts(A, A.id) - before;

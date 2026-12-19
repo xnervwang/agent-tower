@@ -4370,7 +4370,8 @@ async function main() {
           if (r.status !== 0) throw new Error(`installing ${vsix} for the host-wake window failed: ${r.out}`);
           writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
-            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog } }] });
+            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')],
+              env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: path.join(ROOT, 'test', 'fake-codex', 'host-wake.js'), FAKE_CODEX_WAKE_FILE: path.join(root, 'hostwake-codex-threads.json') } }] });
           installed = true;
         }
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-hostwake-${Date.now()}.log`) });
