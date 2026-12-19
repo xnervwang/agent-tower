@@ -10,9 +10,9 @@
  *
  *   stepWords(step, tool, short, TN)
  *                   a step as the panel keeps it among a subagent's recent tools (handleTaskProgress, stepWords): a
- *                   step that is only its tool's name is the panel's name of the tool where Claude Code has it, the
- *                   name as it came otherwise; a shell's "Running …" becomes "Bash · …" ("PowerShell · …"), or, `short`,
- *                   what follows "Running "; any other step as it came. `TN` is claude-tool-names.js.
+ *                   step that is just a tool's name becomes the panel's name for it when Claude Code has the tool,
+ *                   and stays as it came otherwise; a shell's "Running …" becomes "Bash · …" ("PowerShell · …"),
+ *                   or, `short`, what follows "Running "; any other step as it came. `TN` is claude-tool-names.js.
  *   recent(progress, TN)
  *                   the latest of its recent tools (stepWords of `step`), '' before any: what its details say it is at
  *                   when it has no call in flight and no last call to name (the panel's activityText).
@@ -26,9 +26,9 @@
  *                   what the right of its call's row says while it works (the panel's activity of the background
  *                   agent line): its summary, else recent(), unless that is the subagent's own `description`; its first
  *                   line, trimmed, cut at ROW_MOST characters. { verb, words, tip }: a step of a verb and one more word
- *                   has `verb` that verb and its space and `words` the word without its folders ("Reading " "a.js");
- *                   else `verb` '' and `words` the whole; `tip` the whole. `words` is '' when there is nothing to
- *                   show, as in the panel.
+ *                   has `verb` set to the verb with its space and `words` to the word without its folders
+ *                   ("Reading " "a.js"); else `verb` '' and `words` the whole; `tip` the whole. `words` is '' when
+ *                   there is nothing to show, as in the panel.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeSubagentProgress before chat.js.
@@ -44,7 +44,6 @@
   const ROW_MOST = 120;
   /* A step of a verb and a path, which the list row draws apart (the panel's RowFacts). */
   const VERB_PATH = /^(\S+ )(?!\S*:\/\/|[\\/]{2}|https?:)(\S*[\\/]\S+)$/;
-  /* A step of a verb and one more word, which the call row draws apart. */
   const VERB_WORD = /^(\S+ )(\S+)$/;
 
   const text = (v) => (typeof v === 'string' ? v : '');

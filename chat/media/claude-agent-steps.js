@@ -26,7 +26,7 @@
  *                              after that), `item` the call's view item with its `child`; `d`: { doc, background,
  *                              render(target, text) the page's markdown, head(step) the head of a call's row as the
  *                              panel heads it ({ name, file, label, after, dir, words }, claude-call-head.js head()), or
- *                              without it name(tool, step) the name a call row shows for tool `tool`,
+ *                              without it name(tool, step) the label a call row gives the tool,
  *                              before the step's own words, each such row folded with its result under it;
  *                              unknown(step) the subject and fields of a call of a tool Claude Code does not have
  *                              (claude-call-head.js unknownCall), or null }. A step that has not changed since the last
@@ -69,7 +69,7 @@
   const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '', e.head || null, e.path || '']);
 
   const SHELLS = Object.freeze({ Bash: '$', PowerShell: '>' });
-  /* A search that found nothing, as the program says it (the panel's own test of it). */
+  /* A search that found nothing, as the program reports it; the panel tests for the same text. */
   const NO_MATCHES = /^No (matches|files) found(\n\nFound 0 total occurrences across 0 files\.( with pagination = offset: \d{1,16})?)?$/;
   /* The program's note in a Read's result for a file with nothing in it. */
   const EMPTY_FILE = /^<system-reminder>Warning: the file exists but (the contents are empty|is shorter than the provided offset \(\d+\)\. The file has 0 lines)\.<\/system-reminder>$/;
@@ -77,7 +77,7 @@
   const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
   const lineCount = (s) => s.split('\n').filter((l) => l.trim() !== '').length;
 
-  /* What a Read's row says at its right, as the panel's ReadLineCount: Empty file where the program notes the file is
+  /* The text at the right of a Read's row, as the panel's ReadLineCount: Empty file where the program notes the file is
      empty, the range read ("lines 10-14") where the read returned as many lines as its `limit` asked for, else ''. */
   function readWords(result, input) {
     if (EMPTY_FILE.test(result)) return 'Empty file';
@@ -93,10 +93,10 @@
 
   /*
    * The body of call step `e`'s row, { end, box }, as the Claude Code panel's new look draws the same call among a
-   * subagent's messages: open, like a row of the main conversation. `end` is what the row says at its right ('' for
+   * subagent's messages: open, like a row of the main conversation. `end` is the text at the row's right ('' for
    * nothing); `box`, null for none, what the box under the row holds: `command` ({ sign, text }) a shell's command
-   * after its sign, `fields` ([name, value] pairs) the input of a tool Claude Code does not have but its subject
-   * (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
+   * after its sign, `fields` ([name, value] pairs) the input other than the subject, for a tool Claude Code does not
+   * have (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
    *   Bash, PowerShell   the box: the command, and the output once there is one;
    *   Grep, Glob         no box; at the right No matches found / No files found, or how many files or lines came;
    *   Read               no box; at the right what readWords() says;

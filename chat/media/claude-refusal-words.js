@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Why the settings, a hook, Don't ask mode, auto mode or the program turned a Claude Code call down, in the sentence
- * the Claude Code panel's new look writes in the call's box in place of the program's words (refusalOf), its label in
- * bold before it:
+ * The sentence that says why a Claude Code call was turned down, which the Claude Code panel's new look writes in the
+ * call's box in place of the program's words (refusalOf), with a bold label before it naming who turned it down:
  *
  *   Auto mode: The check timed out.            auto mode could not check the call (the engine's `checkFailure`)
  *   Claude Code: This long wait was refused…   a shell call that would sleep too long (`longSleep`)
@@ -19,11 +18,10 @@
  *   Don’t ask mode: This needed approval.      Don't ask mode refused it
  *
  * The first three, and the others marked `folds`, hide the program's words under the sentence, which shows and hides
- * them, unless they are too long to read at once (FOLD_CHARS, FOLD_LINES); words that long, and those of the others,
- * show after the refuser's label instead. Only for a failed call with no answer from the user (no `outcome`); the
- * refusers' sentences only where the engine says the settings or auto mode turned it down (`turnedDown`). A call auto
- * mode refused keeps its own box (claude-extras.js blockOf), with the line autoFoot() gives under it where the program
- * says a permission rule would let it run.
+ * them, unless they are too long to read at once (FOLD_CHARS, FOLD_LINES). Only for a failed call with no answer from
+ * the user (no `outcome`); the refusers' sentences only where the engine marks the call `turnedDown` (by the settings
+ * or auto mode). A call auto mode refused keeps its own box (claude-extras.js blockOf), with the line autoFoot() gives
+ * under it where the program says a permission rule would let it run.
  *
  * It has no DOM but paint() and clear(), so the tests can require it; the page loads it as window.ClaudeRefusalWords
  * before chat.js, which draws the sentence in the call's OUT box (paint).
@@ -53,7 +51,7 @@
     ['File is covered by a Read deny rule in your permission settings and cannot be edited.', 'A Read rule matches this path.'],
     ['File is covered by a Read deny rule in your permission settings and cannot be written.', 'A Read rule matches this path.'],
   ]);
-  /* How a hook's refusal begins: its event and the tool, and where the program names it, the hook's script in brackets. */
+  /* How a hook's refusal begins: its event, the tool, then the hook's script in brackets if the program names it. */
   const HOOK_LEAD = /^(PreToolUse):[\w-]{1,200} hook error: (?=\S)/;
   const HOOK_SCRIPT = /^(PreToolUse:\S+ hook error: )\[(?:[^[\]]|\[[^[\]]*\])*\]: \s*(?=\S)(?![\s\S]*\]: )/;
   /* The longest script name the line under the sentence holds; a longer one goes into the box after a line break. */
@@ -73,8 +71,8 @@
   const isFailed = (item) => !!item && typeof item === 'object' && item.kind === 'tool' && item.state === 'error' && !item.outcome;
   const said = (item) => String((item && item.result) || '').replace(/\r\n?/g, '\n').trim();
 
-  /* The sentence of the refuser of call `item`, `command` the command it ran (null for none): { label, words, foot?,
-     folds } or null. */
+  /* The sentence for whoever refused call `item` (a hook, a rule, Don't ask mode), `command` the command it ran (null
+     for none): { label, words, foot?, folds } or null. */
   function refuserSentence(item, text, command) {
     const tool = String(item.name || '');
     switch (item.refusedBy) {
@@ -124,7 +122,7 @@
     return { ...found, words, folds, said: text, text: `${found.label}: ${words}` };
   }
 
-  /* The line under the box of call `item` that auto mode refused, where the program says a permission rule for a tool
+  /* For call `item` that auto mode refused, the line under its box when the program says a permission rule for a tool
      (the engine's `ruleTool`) would let it run; '' for none. */
   function autoFoot(item) {
     const it = item && typeof item === 'object' ? item : {};
@@ -199,7 +197,7 @@
     if (entry.rwFoot.textContent !== under) entry.rwFoot.textContent = under;
   }
 
-  /* Takes the refusal's parts off row `entry`'s box. */
+  /* Undoes paint() on the box of row `entry`. */
   function clear(entry) {
     if (!entry || !entry.outBox) return;
     entry.outBox.classList.remove('rw-refusal');

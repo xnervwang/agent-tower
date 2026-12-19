@@ -10,7 +10,6 @@
  * resolvedModel), so the button reads "Opus 5.5" and not "Default", whether no model was picked or Default was picked
  * from the menu. A model whose name is its family alone ("Sonnet", "Opus (1M context)") is named the same way. Any
  * other model, and one whose resolved model is not a Claude model of a known family, keeps the name the page gives it.
- * buttonName() gives the button's full words, with those cases handled as in the panel.
  *
  *   pillName(model)        model is a row of the page's list ({ id: 'claude/<value>', name, resolvedModel }): the
  *                          button's name for it, or '' to leave the row's own name
@@ -24,7 +23,7 @@
  *   buttonName(model, list, served, current)
  *                          the button's words for row `model` of `list` (null for a model the list has no row of) while
  *                          the conversation is on model `current`, `served` as servedName takes it: { name, address }.
- *                          `name` is the name servedName() or pillName() gives, else the row's own name ("Default" for
+ *                          `name` comes from servedName() or pillName(), else is the row's own name ("Default" for
  *                          a Default that resolves to a model of no known family), else, for a model the list has no row
  *                          of, its name by its id or "Other model"; '' while the list has no rows. A row whose model and
  *                          name are a Bedrock profile's ARN is named by the profile's id, or by its family ("Opus") for
@@ -42,7 +41,7 @@
  *                          row, the name of the model the conversation is on by its id, '' for an id that names no
  *                          Claude model
  *   menuRow(model)         the name, line and tooltip ({ name, description, address }) the model menu gives row
- *                          `model`, before menuWords() splits them, as the panel's menu gives them: a row whose model
+ *                          `model`, as in the panel, before menuWords() splits them: a row whose model
  *                          is a Bedrock profile's ARN gets the name the button would give it with no other row and no
  *                          reply counted (its family, "Opus", for a family's own row whose name is the ARN, else the
  *                          profile's id), its line has the profile's id for the ARN, or the id after it in brackets
@@ -53,13 +52,13 @@
  *                          the row's name and line as the panel's menu splits a line "<head> · <details>": { name, head,
  *                          parts }. A head that is the name, with at most a version after it, goes into the name
  *                          ("Sonnet 5.5"), leaving the details; Default's line, when another row has the same line
- *                          (`shared`), is its head alone; any other head is `head`, which the menu draws in its ink
+ *                          (`shared`), is its head alone; any other head becomes `head`, drawn in --cc-menu-ink
  *                          before the rest, its " select opus for opus …" said once ("select opus …"). A line with no
  *                          head, or one whose head has a price, is the line as it is. `parts` are strings, with the list
  *                          price `promo` the program gives the row, where there is one, as { struck } before the price
  *                          per million tokens
  *   unlisted(list, id)     whether the conversation runs model `id` (a page list's id) that no row of `list` names, by
- *                          its value or the model it resolves to, the same model by another id included, once the list
+ *                          its value or the model it resolves to (the same model under another id too), once the list
  *                          is the program's (its Default resolves to a model): the panel's model menu then checks no
  *                          row. Not for an id with a family's name in it that names no model of that family
  *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
@@ -291,12 +290,12 @@
     return named !== undefined ? named : fromId(value, '');
   }
 
-  /* What the panel's button calls a model the program runs that the list has no row of, when its id names no Claude
-     model of a known family. */
+  /* The button's name for a model the program runs but the list does not have, when its id names no Claude model of
+     a known family. */
   const OTHER = 'Other model';
   /* A Bedrock application inference profile's or provisioned model's ARN, up to the profile's own id. */
   const PROFILE_ARN = /^arn:aws[a-z-]*:bedrock:[a-z0-9-]+:\d{12}:(?:application-inference-profile|provisioned-model)\/(?=[a-z0-9]{1,64}(?:\[1[mM]\])?$)/;
-  /* For row `row` of `rows`, when its model and its name are both such an ARN, the name the panel gives it: its family
+  /* When its model and its name are both such an ARN, the name the panel gives row `row`: its family
      ("Opus") for a family alias's row whose ARN no other row shares, while no reply came from a model of another family
      (`reply`); else the profile's id. Undefined for any other row. */
   function profileName(row, rows, reply) {
@@ -349,7 +348,6 @@
     const plain = { name: row.displayName, description, address: '' };
     const to = row.resolvedModel || row.value;
     if (profileId(to) === to) return plain;
-    /* Named as the button names the row with no other row and no reply counted. */
     const name = profileName(row, [], '');
     const arn = unmarked(to);
     const line = description.split(arn).join(profileId(arn));
@@ -358,7 +356,7 @@
     return { name: name === undefined ? row.displayName : name, description: said, address: to };
   }
 
-  /* A price per million tokens in a row's line, the one a list price goes before. */
+  /* A price per million tokens in a row's line; a struck-out list price goes before it. */
   const PRICE = /\$[\d.]+\/\$[\d.]+ per Mtok/;
   /* Line `text` as parts, with the list price `promo` struck out before its price: strings and { struck }. */
   function priced(text, promo) {

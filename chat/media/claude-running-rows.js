@@ -108,7 +108,7 @@
      claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
      words '' the row says nothing there, as the panel's does; without it, its latest call
      (activity()), or Working. `held`, the call having no result yet (a subagent in the foreground), leaves the row
-     saying nothing while the subagent runs, as the panel's row says nothing at its right until the call has a result. */
+     empty at its right while the subagent runs, as in the panel. */
   function agentEnd(child, waits, parked, said = '', step = null, held = false) {
     if (!child || typeof child !== 'object' || said) return null;
     const status = child.status;
@@ -205,10 +205,10 @@
    * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
    * whether one of the subagent's requests waits for an answer, `parked` whether it waits on work of its own, `times`
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
-   * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended so even
-   * where that word is none (a result that is only the program's line for a stop): the row then shows nothing of what
-   * the subagent was at; `step` what it is at while it works and `held` whether the call has no result yet
-   * (agentEnd()). The title takes over the row's button from its head, along with whether the row is open.
+   * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended even though
+   * there is no such word (its result is only the program's stop line): the row then shows nothing of what the
+   * subagent was at; `step` what it is at while it works and `held` whether the call has no result yet (agentEnd()).
+   * The title becomes the row's button in place of its head and keeps whether the row is open.
    */
   function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, held = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;

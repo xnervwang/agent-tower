@@ -127,8 +127,8 @@
   const KIND_OF_ACTION = /^\[([A-Z][\w &/-]{0,59})\](?:\.$|\.?\s+|$)/;
   const NO_REASON = /^(?:Blocked by (?:fast )?classifier|The server-side auto mode classifier judged this action dangerous \(it gave no explanation\))?\.$/;
   /* The classifier's reason as the panel writes it after "Auto mode:": first the kind of action on a line of its own,
-     each word after the first in lower case; then the reason, or No reason provided when it gives none; then, on a line
-     of its own, what follows the program's sentence on a permission rule for `tool`, the sentence itself left out. */
+     each word after the first in lower case; then the reason; then, on a line of its own, what follows the program's
+     sentence on a permission rule for `tool`. */
   function reasonWords(reason, tool = '') {
     const r = String(reason || '');
     const rule = tool ? allowRule(tool) : '';
@@ -2511,8 +2511,7 @@
     /* ---------- Rewind to before… ---------- */
 
     /* /rewind's list, as in the Claude Code panel's new look: your messages (typedMessages()), newest first, each on up
-       to two lines with how long ago it was sent; picking one does what its Rewind to here does and goes back to
-       before it. */
+       to two lines with how long ago it was sent; picking one goes back to before it. */
     function drawRewind() {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
       if (!list.length) { dialog.content.replaceChildren(el('p', 'cl-dialog-message', 'No messages to rewind to yet')); return; }

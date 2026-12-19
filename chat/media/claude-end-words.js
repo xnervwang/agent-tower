@@ -13,12 +13,12 @@
  *   result as an error it has no word for (declinedWord). An Edit's, a Write's and a NotebookEdit's row says Not
  *   applied, or Stopped where the result is the stop line or the program's correction that the change was stopped while
  *   it ran (STOP_LEADS), in the pill of a declined call, before the arrow that folds its change; an MCP call's says
- *   Failed, as one that failed; a question's and a plan's rows keep their own words; any other call's row says nothing,
+ *   Failed; a question's and a plan's rows keep their own words; any other call's row says nothing,
  *   its dot that of a call that failed. A call whose decline the program recorded keeps Declined, as in the panel.
  * - A failed call with no answer from the user (no `outcome`) says the word the engine gives it (heldWord, the
  *   engine's `endWord`: mapper.js rowEndOf): Blocked, drawn as a call auto mode refused; Not run, Withheld, or Stopped
  *   for one cancelled with a call made beside it, in the pill of a declined call.
- * - A command (Bash, PowerShell, TaskOutput: SHELL_ROWS) that failed says its exit code, "Exit code 2", only where its
+ * - A failed command (Bash, PowerShell, TaskOutput: SHELL_ROWS) says its exit code, "Exit code 2", only where its
  *   result's first line names it, as the panel reads it (leadCode); one that ended in an error of its own otherwise
  *   says Failed (shellFailed), the line that names the code, if any, left in its output. Neither where its result is
  *   only what the program wrote for the model (muted). A Bash command whose output is that line alone says how it ended
@@ -40,7 +40,6 @@
   const CHANGE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
   /* The calls whose rows say how they ended in rows of their own: a question and a plan. */
   const OWN_ROWS = new Set(['AskUserQuestion', 'ExitPlanMode']);
-  /* The calls whose failed row says its exit code, or Failed, as a command's row does. */
   const SHELL_ROWS = new Set(['Bash', 'PowerShell', 'TaskOutput']);
   const NOT_APPLIED = 'Not applied';
   const FAILED = 'Failed';
@@ -54,11 +53,9 @@
   const HELD_DECLINED = new Set(['Not run', 'Withheld', STOPPED]);
   /* The start of the result of a command killed by the user's stop. */
   const STOPPED_LEAD = 'Exit code 137\n[Request interrupted by user for tool use]\n';
-  /* The words for a Bash command whose whole output is its exit code line, by that code; 124 only under timeout. */
   const CODE_WORDS = new Map([[124, 'Timed out \u00b7 exit 124'], [137, 'Killed \u00b7 exit 137'], [139, 'Crashed \u00b7 exit 139'],
     [143, 'Terminated \u00b7 exit 143'], [144, 'Terminated \u00b7 exit 144']]);
-  /* A command run under timeout (or gtimeout): the timeout program at the start of the command or of one of its parts
-     (also after a quote or a bracket), possibly by its path, after at most five `VAR=value` settings or sudo. */
+  /* A command run under timeout (or gtimeout). */
   const UNDER_TIMEOUT = new RegExp(String.raw`(?:^|[;&|(\n"'])\s{0,9}(?:(?:\w{1,40}=\S{0,80}|sudo)\s+){0,5}(?:\S{0,80}/)?g?timeout\s`);
   /* The program's words for a silent command's exit code, matched by `exitMeaning` or, without one, by `exitWords`. */
   const QUIET_WORDS = Object.freeze([['no_match', 'No matches found'], ['condition_false', 'Condition is false'], ['files_differ', 'Files differ']]);
@@ -67,13 +64,13 @@
   const LEAD_CD = /^cd [^;&|<>(`\n]+(?:&&|;)/;
   const BOTH_OUTPUTS = /&>|>&/g;
   const SEVERAL = /\|\||[;&\n]/;
-  /* The last grep of a pipeline, and a flag that turns its matches round (-v, -L, --invert-match,
-     --files-without-match), with which No matches found would not be what it means. */
+  /* The last grep of a pipeline, and the flags that invert its matches (-v, -L, --invert-match,
+     --files-without-match), which make No matches found mean the opposite. */
   const TO_GREP = /\|\s*(?=(?:[ef]?grep|rg)\s)/;
   const TURNED = /[\s"']-[A-Za-z\d]*[vL]|--inv|--files-without/;
 
-  /* How the program's sentence begins for a change the user's stop ended while it ran or before it ran, which a change's
-     row says Stopped for. */
+  /* How the program's sentence begins when the user's stop ended a change before or while it ran; the change's row
+     then says Stopped. */
   const STOP_LEADS = Object.freeze(['[Request interrupted by user for tool use]',
     'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written.']);
 
@@ -89,7 +86,7 @@
   }
 
   /* The word the engine gives the row of call `item`, which failed with no answer from the user (no `outcome`), and
-     whether it is drawn as a declined call's: { word, declined }; null for none. */
+     whether it is drawn like a declined call: { word, declined }; null for none. */
   function heldWord(item) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.state !== 'error' || it.outcome || OWN_ROWS.has(String(it.name || '')) || !HELD_WORDS.has(it.endWord)) return null;
@@ -125,7 +122,7 @@
   /*
    * What the row of failed command `item` writes in place of its exit code `code` (leadCode), given its command line:
    * { word: Stopped, failed: false } for one the user's stop killed; for a Bash command whose output, without the parts
-   * written for the model alone, is the line of that code alone, run as it was asked (no `inputChanged`) and with a
+   * written for the model, is only the line of that code, run as it was asked (no `inputChanged`) and with a
    * result no plugin rewrote (no `rewritten`), { word, failed: true } by CODE_WORDS; null for any other.
    */
   function exitWord(item, code, command) {
@@ -152,8 +149,6 @@
     return found[0] === 'no_match' && TURNED.test(cmd.split(TO_GREP).pop()) ? '' : found[1];
   }
 
-  /* Failed, or Tests failed when its tests failed, for a Bash command `item` that finished without an error but that
-     the program's account says failed (`runFailure`); '' for any other. */
   function doneWord(item) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.name !== 'Bash' || it.state !== 'done' || typeof it.runFailure !== 'string' || !it.runFailure) return '';

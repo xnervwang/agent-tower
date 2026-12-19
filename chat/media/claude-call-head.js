@@ -9,7 +9,7 @@
  * steps under its Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a
  * command with no description and of a tool Claude Code does not have from here.
  *
- *   head(step, d)   { name, file, label, after, dir, words, mcp } for step `step` of a subagent's calls (view-model
+ *   head(step, d)   { name, file, label, after, dir, words, mcp } for a step of a subagent's calls (view-model
  *                   childStep: `name`, `summary`, `path`, and `head`, the short fields of the call's input):
  *                     - a call on a file (Read, Write, Edit, NotebookEdit) names the file: `file` its path, `label` its
  *                       name (a notebook's with the cell after a colon), `after` what follows the name (a Read's
@@ -28,7 +28,7 @@
  *                   mcpHead(name, input), notebookHead(input), readWords(item), known(tool) whether Claude Code
  *                   has the tool, under its name or an older one }.
  *   commandWords(command, shell)
- *                   the panel's words for a command run without a description, as it names the command's row: what
+ *                   the panel's words for a command run without a description: what
  *                   each plain part of it does ("List src", "Read a.txt", "Search for foo in src", "Run tests",
  *                   "Check for changes", "Read the diff", "Read the commit history"), two joined by "and", more by
  *                   commas and a count; '' for a command of parts that say nothing (cd into a plain folder, echo,
@@ -72,7 +72,6 @@
   const SED_PRINT = /^\d+(?:,(?:\d+|\$))?p$/;
   const TEST_RUN = /^(?:(?:npm|pnpm|yarn|bun) (?:run )?test|vitest run|jest|pytest|python3? -m pytest|go test|cargo test)(?: |$)/;
   const TEST_ARGS = new Set(['--', '-q', '-v', '-x']);
-  /* What a part may be piped into and still get its words. */
   const PIPED = /^(?:(?:head|tail)(?: -n \d+| -\d+)?|wc -l|sort(?: -[nr]+)?|uniq(?: -c)?)$/;
   /* A part that says nothing of its own. */
   const QUIET = /^(?:echo(?: [\w./:=-]+)*|pwd)$/;
@@ -83,7 +82,7 @@
     const left = args.filter((a) => !skip.test(a));
     return left.length === 1 && plain(left[0]) ? left[0] : undefined;
   }
-  /* The file a cat, head or tail reads: its one argument but a line count. */
+  /* The file a cat, head or tail reads: its only argument other than a line count. */
   function readArg(cmd, args) {
     const left = [];
     for (let i = 0; i < args.length; i++) {
@@ -111,7 +110,8 @@
     const [pattern, folder, extra] = left;
     return pattern === undefined || extra !== undefined ? undefined : [pattern, folder];
   }
-  /* The words for one part of a command, '' for a part that says nothing, undefined for one with none. */
+  /* The words for one part of a command: '' for a part that adds nothing (cd, echo, pwd), undefined for a part the
+     panel does not describe. */
   function partWords(part) {
     const t = part.replace(/ 2>(?:\/dev\/null|&1)$/, '');
     if (QUIET.test(t)) return '';
@@ -173,7 +173,7 @@
     }
     return joined(said);
   }
-  /* A PowerShell path that is plain: relative, with no hidden part, with either slash. */
+  /* A plain PowerShell path: relative, with no hidden part; either slash may separate its parts. */
   const PS_PATH = /^(?![\\/])(?!.*(?:^|[\\/])\.)(?!.*\.(?:[\\/]|$))[\w./\\-]+$/;
   function psPath(p) {
     if (p === undefined || !PS_PATH.test(p)) return undefined;
@@ -242,12 +242,6 @@
     return { words: subject ? subject.words : '', fields: rest.length ? Object.fromEntries(rest) : null };
   }
 
-  /*
-   * The call a running subagent's details name as what it is doing, as in the panel's details: `entries` its steps
-   * (view-model childStep). { label: 'Now', step } for its last call that has no result yet; else
-   * { label: 'Last', step } for its last call, unless that call ran a command with no description; else null, and the
-   * details say in words what it is doing, or nothing.
-   */
   function activityOf(entries, { toolUses = 0, dropped = 0 } = {}) {
     const calls = (Array.isArray(entries) ? entries : []).filter((e) => e && typeof e === 'object' && e.kind === 'tool');
     const running = calls.filter((c) => c.state === 'running').pop();
