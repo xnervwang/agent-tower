@@ -633,6 +633,7 @@ const NEEDS = {
   'turn-end-pill': [],
   'narrow-row-frames': [],
   'typing-lag': [],
+  'idle-cpu': [],
   'cx-compare': [],
   'cx-compare-work-items': [],
   'cx-jumps-compare': [],

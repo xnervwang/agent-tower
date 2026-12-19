@@ -32,7 +32,8 @@
  * long conversation, LOG_ROWS rows of lib/big-history-events.js, sent through the host's channel the way the host sends
  * one ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and
  * that the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn,
- * its 95th percentile, and how far a long draft and the host's posts may slow the median compared with a short draft's.
+ * its 95th percentile, the input listeners' median, how far a long draft and the host's posts may slow the median
+ * compared with a short draft's, and the grow case's median.
  * Then the box grows by a line and back (the grow case, growCase()): GROW times Shift+Enter, which puts a new line in
  * the box and so makes the bottom bar a line higher, and Backspace, which takes it out, GROW_GAP ms apart, each key
  * timed as above; its figures are those of the keys after which the bar's height changed. The case is typed a second
@@ -96,20 +97,29 @@ const OFFICIAL_STATES = ['history', 'long'];
  * listeners alone. They are set far above what the pages measured on a Linux test machine (8 cores, software
  * rendering) with a log of 600 rows: a median of 4 to 6 ms key down to drawn and under 20 ms at the 95th percentile,
  * the input listeners 0.1 ms or less. A slow or busy machine stays under them, while a page whose listeners do
- * page-wide work on every key (3.5 to 4.5 ms a key on that machine) goes over.
+ * page-wide work on every key (3.5 to 4.5 ms a key on that machine) goes over. Key down to drawn follows the machine's
+ * frames rather than the page: one Linux run measured a median of 20 ms on every page, and one Windows run 24 to 26
+ * ms with a 95th percentile of 66 ms, the pages' own work unchanged, so its ceilings stay this far above.
  */
 const LIMITS = Object.freeze({
   shortMedian: 40,
   shortP95: 100,
   /* The median time the page's own listeners spend on a key's input event: what a key costs the page's scripts,
-     whatever the machine's frames take. */
-  inputMedian: 2,
+     whatever the machine's frames take. Measured at 0 to 0.2 ms on Linux, Windows and macOS test machines in every
+     case, it is the ceiling that catches a page that does more on each key. */
+  inputMedian: 1,
   /* A long draft's median may be this many times a short draft's, or this much more, whichever is larger. */
   longTimes: 3,
   longPlus: 25,
   /* The same for the push case. */
   pushTimes: 3,
   pushPlus: 30,
+  /* The median key down to drawn of the grow case's keys after which the bottom bar's height changed, by page: each
+     such key lays the whole log out again, which costs more the more a page's rows hold. Measured with the log of 600
+     rows: Codex 129, Claude Code 175 to 176 and OpenCode 238 to 239 ms on Linux test machines (c7a.2xlarge, two runs
+     on two machines), 91 to 99, 108 to 134 and 132 to 164 ms on a macOS virtual machine (6 cores), 150, 204 and 281
+     ms on a Windows test machine (8 cores); each ceiling is about one and a half times the slowest. */
+  growMedian: Object.freeze({ Codex: 230, 'Claude Code': 310, OpenCode: 420 }),
 });
 
 /* ---------- in the page ---------- */
@@ -407,8 +417,9 @@ function traceLayouts(events) {
 }
 
 /* Which of LIMITS a page's three cases break, as a list of sentences, empty when none; `r` is { short, long, push },
-   each summarize()'s figures. */
-function overLimits(r, limits = LIMITS) {
+   each summarize()'s figures, and with them the grow case's (growCase()) when it was typed, held to the ceiling of
+   page `agent`. */
+function overLimits(r, limits = LIMITS, agent = '') {
   const out = [];
   const s = r.short && r.short.drawn;
   if (!s || s.median === null) return ['the short draft has no figures'];
@@ -423,6 +434,12 @@ function overLimits(r, limits = LIMITS) {
     if (!c || c.median === null) { out.push(`the ${name} case has no figures`); continue; }
     const most = Math.max(s.median * times, s.median + plus);
     if (c.median > most) out.push(`the ${name} case's median is ${c.median} ms, over ${Math.round(most * 10) / 10} (${times} times the short draft's ${s.median} ms, or ${plus} ms more)`);
+  }
+  if (r.grow) {
+    const g = r.grow.drawn;
+    const most = (limits.growMedian || {})[agent] || Math.max(...Object.values(limits.growMedian || { any: Infinity }));
+    if (!g || g.median === null) out.push('the grow case has no figures');
+    else if (g.median > most) out.push(`the grow case's median, over the keys that changed the bottom bar's height, is ${g.median} ms, over ${most}`);
   }
   return out;
 }
@@ -631,8 +648,9 @@ const closeChat = (call) => call(`const tab = vscode.window.tabGroups.activeTabG
   if (tab && tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "agentTower.chat.chat") await vscode.window.tabGroups.close(tab);
   return true;`).catch(() => false);
 
-/* A new page of `agent`'s, in a tab: { f, id, close() }, or null after a failed check that says why. */
-async function open(t, agent) {
+/* A new page of `agent`'s, in a tab: { f, id, close() }, or null after a failed check that says why. `codexEnv` is
+   added to the Codex stand-in's environment (FAKE_CODEX_LOG names a file it writes each request to). */
+async function open(t, agent, { codexEnv = {} } = {}) {
   const { page, call, check, until, sleep, frameWith } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const idOf = (f) => f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
@@ -656,7 +674,7 @@ async function open(t, agent) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typing-lag-'));
   const ctl = path.join(dir, 'turn.txt');
   fs.writeFileSync(ctl, '');
-  await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: STEADY, FAKE_CODEX_STEADY: ctl } }]);
+  await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: STEADY, FAKE_CODEX_STEADY: ctl, ...codexEnv } }]);
   await sleep(500);
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
   const close = async () => {
@@ -729,8 +747,8 @@ async function runOwn(t) {
       const landed = CASES.filter((c) => r[c] && r[c].keys >= TYPED.length && r[c].landed);
       check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box, which ends up holding the words`,
         CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
-      const over = overLimits(r);
-      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower)`, over);
+      const over = overLimits(r, LIMITS, agent);
+      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower; a key that makes the box a line higher or lower ${LIMITS.growMedian[agent]} ms, median)`, over);
       await o.f.evaluate((w) => { const b = document.getElementById('input'); if (b) { b.value = w; b.dispatchEvent(new Event('input')); } }, TYPED).catch(() => {});
       await sleep(400);
       if (agent === 'Codex') await shot('typing-lag-01-codex', { features: ['typing-lag'], part: EDITOR,
@@ -802,4 +820,4 @@ async function runOfficial(t) {
 /* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */
 const run = (t) => (t && t.official ? runOfficial(t) : runOwn(t));
 
-module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, LIMITS, TYPED, LONG, CASES, GROW };
+module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, openPage: open, LIMITS, TYPED, LONG, CASES, GROW };
