@@ -682,16 +682,28 @@
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {
-    /* The box's observer hears of a new width once the frame has been laid out with it, before the frame is drawn. If
-       the row has not been fitted to that width yet (fittedAt), it is fitted here: a page in a side bar that is dragged
-       now and then gets a new width with no fitting on that frame, as when its resize event comes a frame late, and
-       the frame would otherwise be drawn with the old width's steps. A change the row missed while the box was out of
-       the page is fitted here too. */
-    new ResizeObserver(() => {
+    /* The box's observer hears of a new width once the frame has been laid out with it, before the frame is drawn. A
+       page in a side bar that is dragged now and then gets a new width with no fitting on that frame, as when its
+       resize event comes a frame late, and the frame would otherwise be drawn with the old width's steps. The browser
+       tells a frame's observers in rounds: after a round it tells again only of sizes that changed deeper in the page
+       than the shallowest element of that round, and leaves the others to the next frame, reporting "ResizeObserver
+       loop completed with undelivered notifications". So the observer also watches the page's root, which is as wide
+       as the page and never resized by the row. If the page itself took a width the row has not been fitted to yet
+       (fittedAt), the root is among what the observer hears of in the frame's first round, and the row is fitted
+       here, before that frame is drawn: the box's new height, and the bottom bar's and the log's under it (chat.js
+       keeps the log at its end by them), lie deeper than the root and still reach their observers in this frame. If
+       only the box took a new width, the row is fitted on the next animation frame: fitted here, it would resize the
+       bottom bar and the log after their observers had been told of them for this frame. A change the row missed while
+       the box was out of the page is fitted here at once. */
+    const root = document.documentElement;
+    const widths = new ResizeObserver((seen) => {
       if (outOfPage() || (composer.clientWidth === width && !missed)) return;
       width = composer.clientWidth;
-      if (missed || width !== fittedAt) now();
-    }).observe(composer);
+      if (missed) now();
+      else if (width !== fittedAt) { if (seen.some((e) => e.target === root)) now(); else later(); }
+    });
+    widths.observe(composer);
+    widths.observe(root);
     sizes = new ResizeObserver(later);
   }
   /* When the page is resized (its tab or the side bar changed width), the row is fitted to the new width in the same

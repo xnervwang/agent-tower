@@ -449,6 +449,6 @@ test('while an approval has the message box out of the page, its row keeps its l
   /* composer-fit.js, the narrow box's row. */
   assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
   assert.match(FIT, /function fitRow\(\) \{\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
-  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed \|\| width !== fittedAt\) now\(\);/,
-    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, or for a width it was not laid out at');
+  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\);\n\s*else if \(width !== fittedAt\) \{ if \(seen\.some\(\(e\) => e\.target === root\)\) now\(\); else later\(\); \}/,
+    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, and for a width it was not laid out at only with the page\'s root (composer-fit-frame.test.js)');
 });
