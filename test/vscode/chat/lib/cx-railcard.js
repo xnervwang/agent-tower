@@ -31,6 +31,7 @@
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
 const { sideLeftAsFound, sideBarAway } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
@@ -401,7 +402,7 @@ async function run(t) {
           await measure(chat, 'tab', got, width);
         }
         await single();
-        await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+        await cx.closeTab(call, opened.uri);
       }
     } finally {
       await putSide();
@@ -494,4 +495,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), readRailCard, readAnswersClear, readRail, viewOf, casesOf };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readRailCard, readAnswersClear, readRail, viewOf, casesOf };

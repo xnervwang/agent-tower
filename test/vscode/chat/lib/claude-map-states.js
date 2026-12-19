@@ -9,10 +9,12 @@
  * contrast theme:
  *   - a compaction's line under the pointer in the primary ink (--cc-primary), in the quiet ink otherwise;
  *   - the plan bar under the pointer outlined in the theme's focus colour, in every theme;
- *   - a slash command's name in a message you sent semibold, in the editor's font at 9/10 of the words' size; - in the
- *   Agent map (opened with /tasks), running work marked in the green of the tab marks, and the conversation's row
- *   ringed
- *     in it while only work it started runs, and a subagent that finished in the success green (--cc-success-mark).
+ *   - a slash command's name in a message you sent semibold, in the editor's font at 9/10 of the words' size;
+ *   - in the Agent map (opened with /tasks), running work marked in the green of the tab marks, the conversation's row
+ *     ringed in it while only work it started runs, and a subagent that finished in the success green
+ *     (--cc-success-mark);
+ *   - a wait for you in the tab marks' fixed red, the same in every theme: the conversation's row in the map, and the
+ *     background pill's dot. The pictures show the row's dot set to the waiting one by the test.
  * The test adds the line, the bar and the message to the page the way the page draws them (chat.js), so that their
  * styles can be read without the program running a compaction, a plan or a command; the theme and the tab are put back
  * as they were.
@@ -22,6 +24,7 @@ const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']];
 const GREEN = 'rgb(34, 197, 94)';
+const RED = 'rgb(239, 68, 68)';
 
 /* In the page: puts the probes in place once, as the page draws a compaction's line, the plan bar and a message that ran
    a slash command. */
@@ -91,6 +94,7 @@ function read() {
   let mark = '';
   let ring = null;
   let done = null;
+  let wait = null;
   if (dlg) {
     const probe = document.createElement('span');
     probe.style.color = 'var(--map-working-mark)';
@@ -116,8 +120,19 @@ function read() {
       /* The ring is an inset shadow, which is not cut to whole pixels before the scale as a border is (claude-map-states.css). */
       const inset = /^(.*?)\s+0px 0px 0px (-?[\d.]+)px inset$/.exec(s.boxShadow || '');
       ring = { color: inset ? inset[1] : s.borderTopColor, width: inset ? parseFloat(inset[2]) : parseFloat(s.borderTopWidth), scale: s.scale, size: dot.offsetWidth };
+      dot.className = 'map-dot dot-waiting';
+      wait = { row: getComputedStyle(dot).backgroundColor };
       dot.remove();
     }
+  }
+  /* The pill's dot while the conversation waits for you, read with the pill's data-dot set to it for the moment. */
+  const pill = document.getElementById('background');
+  const sum = pill && pill.querySelector(':scope > summary');
+  if (sum) {
+    const was = pill.getAttribute('data-dot');
+    pill.setAttribute('data-dot', 'waiting');
+    wait = { ...(wait || {}), pill: getComputedStyle(sum, '::before').backgroundColor };
+    if (was === null) pill.removeAttribute('data-dot'); else pill.setAttribute('data-dot', was);
   }
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
   return {
@@ -129,8 +144,16 @@ function read() {
     wordsSize: words ? parseFloat(words.fontSize) : 0,
     editorFamily: ink('var(--vscode-editor-font-family, monospace)', 'fontFamily'),
     chatSize: parseFloat(ink('var(--vscode-chat-font-size, 13px)', 'fontSize')),
-    open: !!dlg, mark, ring, done,
+    open: !!dlg, mark, ring, done, wait,
   };
+}
+
+/* In the page: the conversation's row in the open map drawn with the waiting dot (`on`), for a picture, or as it was. */
+function showWaiting(on) {
+  const dot = document.querySelector('#background .map-dialog .map-main .map-dot');
+  if (!dot) return false;
+  if (on) { dot.dataset.was = dot.className; dot.className = 'map-dot dot-waiting'; } else if (dot.dataset.was) { dot.className = dot.dataset.was; delete dot.dataset.was; }
+  return true;
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -168,10 +191,14 @@ async function run(t) {
         `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 3px in that green, as the Claude Code panel's`, map || await now());
       check(!!map && !!map.done && map.done.fill === map.done.success && map.done.opacity === '1',
         `${tag}: a subagent that finished is marked in the success green, ${map && map.done ? map.done.success : '?'}, not the stopped grey`, map || await now());
+      check(!!map && !!map.wait && map.wait.row === RED && map.wait.pill === RED,
+        `${tag}: a wait for you is the tab marks' fixed red, ${RED}, on the conversation's row in the map and on the background pill's dot`, map || await now());
+      const shown = tag !== 'hc' && await c.f.evaluate(showWaiting, true).catch(() => false);
       const opts = { features: ['claude-map-states'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row. Behind the dimmed page, the message "/compact keep the plan" with "/compact" in a semibold monospace font smaller than the words after it, and a line "Compacted · manual · from 61k tokens" between two rules. The map is not empty and no error is shown.` };
+        expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row, its dot a small filled bright red one (the test sets it to the waiting dot for this picture). Behind the dimmed page, the message "/compact keep the plan" with "/compact" in a semibold monospace font smaller than the words after it, and a line "Compacted · manual · from 61k tokens" between two rules. The map is not empty and no error is shown.` };
       if (tag === 'dark') await shot('claude-map-states-01-dark', opts);
       else if (tag === 'light') await shot('claude-map-states-01-light', opts);
+      if (shown) await c.f.evaluate(showWaiting, false).catch(() => {});
       await c.f.click('#background .map-close').catch(() => {});
       await when((r) => !r.open, 10000);
     }
@@ -181,4 +208,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, read, place };
+module.exports = { run, read, place, showWaiting };

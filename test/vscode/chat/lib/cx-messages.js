@@ -44,6 +44,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -97,8 +98,9 @@ const codexFrame = (t, ms = 30000) => t.until(async () => {
 }, ms);
 
 /* Runs `body` on a new Codex page in the window's folder made a repository, the channel set to the stand-in program
-   for it; afterwards the tab is closed and the setting and the folder are put back. `preview`, when given, is the
-   preview the stand-in gives its conversations (FAKE_CODEX_PREVIEW), and so the title of the one the page starts. */
+   for it; the tab is closed by the id it is named by (lib/own-tabs.js) and the setting and the folder are as they were
+   after it. `preview`, when given, is the
+   preview of the stand-in's conversations (FAKE_CODEX_PREVIEW), which titles the one the page starts. */
 async function onCodexPage(t, what, body, preview = '') {
   const { call, check, sleep } = t;
   const { setting } = require('./window').helpers(call);
@@ -106,6 +108,8 @@ async function onCodexPage(t, what, body, preview = '') {
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   const undo = t.folder ? makeRepo(t.folder) : () => {};
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   /* The stand-in program lists a conversation of its own waiting for an approval; with no notice of it, nothing covers
      the message box in the pictures. */
   await setting(QUIET, false).catch(() => {});
@@ -120,7 +124,7 @@ async function onCodexPage(t, what, body, preview = '') {
     if (!check(!!chat, `a Codex page opens for ${what} through the Codex channel`, { methods: methodsOf(log) })) return;
     await body({ chat, log, goals, again: () => codexFrame(t) });
   } finally {
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting(CHANNELS, undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
     undo();
@@ -886,8 +890,8 @@ async function reviewStep(t) {
       return null;
     }, 15000);
     check(settings === 'Plugins', 'a click on it opens Codex Settings at its Plugins section', settings);
-    if (settings) await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    if (settings) await t.call('const s = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Codex Settings"); await vscode.window.tabGroups.close(s); return s.length;').catch(() => {});
   });
 }
 
-module.exports = { chatStep, editStep, reviewStep, viewOf, goalRowClear, goalLabelWhole, MD_COPY };
+module.exports = { chatStep: ownTabsClosed(chatStep), editStep: ownTabsClosed(editStep), reviewStep: ownTabsClosed(reviewStep), viewOf, goalRowClear, goalLabelWhole, MD_COPY };

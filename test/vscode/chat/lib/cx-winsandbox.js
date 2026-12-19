@@ -8,19 +8,21 @@
  * only: elsewhere Codex has no such sandbox and the step notes that it is skipped. The Codex channel is pointed at the
  * stand-in app-server (test/fake-codex-app-server.js) with a handler of this step's that answers
  * windowsSandbox/readiness with notConfigured, no sign-in needed and config.toml's Ask for approval. A new Codex
- * conversation's page then shows, over its message box, "Finish Windows setup to continue" with Windows's logo, "Finish
- * setup before creating files, editing code, or taking actions" and Continue, and its approval mode button says Ask for
- * approval. As Codex's own page does then, the conversation runs read only: its message is sent, and turn/start carries
- * Codex's Read only settings (the :read-only profile, approvals on request, the user as reviewer). On a channel whose
- * requirements leave Read only out (no read-only sandbox, approvals on request only), the conversation keeps a mode of
- * its own in place of Read only and a message sent brings up the dialog "Unable to send message" with "Set up Agent
- * sandbox to continue", the message staying in the box and nothing going to Codex. Continue is not pressed: on a real
- * Codex it changes the system's settings. Then another such conversation's channel is swapped, its page open, for one
- * whose program does not exist, as when the setting goes back to its default on a computer without Codex: the banner
- * goes and the extension host still answers within 10 s. The channel goes back to its default afterwards.
+ * conversation's page then shows, over its message box, "Finish Windows setup to continue" with Windows's logo,
+ * "Finish setup before creating files, editing code, or taking actions" and Continue, and its approval mode button
+ * says Ask for approval. As Codex's own page does then, the conversation runs read only: a message sent from it goes,
+ * its turn/start carrying Codex's Read only settings (the :read-only profile, approvals on request, the user asked).
+ * On a channel whose requirements leave Read only out (no read-only sandbox, approvals on request only), the
+ * conversation keeps Ask for approval and a message sent brings up the dialog "Unable to send message" with "Set up
+ * Agent sandbox to continue", the message staying in the box and nothing going to Codex. Continue is not pressed: on a real Codex it changes the
+ * system's settings. Then another such conversation's channel is swapped, its page open, for one whose program does
+ * not exist, as when the setting goes back to its default on a computer without Codex: the banner goes and the
+ * extension host still answers within 10 s. Each conversation's tab closes by the id it is named by (lib/own-tabs.js), and the channel goes back to its
+ * default afterwards.
  */
 const fs = require('fs');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -89,6 +91,9 @@ async function run(t) {
     .filter((r) => r.method === method).map((r) => r.params || {}) : []);
   const asked = (method, file = log) => requests(method, file).length;
   const settingsOf = (params) => (params ? { permissions: params.permissions, approvalPolicy: params.approvalPolicy, approvalsReviewer: params.approvalsReviewer } : null);
+  /* The window's chat tabs as the step began: each conversation it opens is closed by its id, whatever a step before
+     left open. */
+  const had = await chatTabs(call);
   /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
   await setting('agentTower.chat.codex.channels', [{ name: 'Sandbox stand-in', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: handler, FAKE_CODEX_LOG: log } }]);
   try {
@@ -116,7 +121,7 @@ async function run(t) {
     check(started.length >= 1 && started.every((x) => JSON.stringify(settingsOf(x)) === JSON.stringify(READ_ONLY)),
       'its turn runs in Codex\'s Read only mode: each turn/start carries the :read-only profile, approvals on request and the user as reviewer', started.map(settingsOf));
   } finally {
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', null).catch(() => {});
   }
 
@@ -147,7 +152,7 @@ async function run(t) {
     await chat.press('.sb-ok', 'Escape').catch(() => {});
     await chat.fill('#input', '').catch(() => {});
   } finally {
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', null).catch(() => {});
   }
 
@@ -171,9 +176,9 @@ async function run(t) {
     const gone = await until(async () => { const r = await chat.evaluate(readPage); return !r.banner || !r.banner.shown ? r : null; }, 10000);
     check(!!gone, 'and the page shows no Windows setup banner, since nothing is known of that channel\'s sandbox', gone || await chat.evaluate(readPage));
   } finally {
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', null).catch(() => {});
   }
 }
 
-module.exports = { run, readPage, HANDLER, handlerOf };
+module.exports = { run: ownTabsClosed(run), readPage, HANDLER, handlerOf };

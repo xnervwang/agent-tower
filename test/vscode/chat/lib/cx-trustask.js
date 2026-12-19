@@ -13,14 +13,15 @@
  * once a new Codex conversation opens, nor once the first one, its tab closed, is opened again by its id. A message sent
  * to the conversation as the window sends one (api.test.send) goes in and is answered at once, while over the message
  * box the page asks "Trust work plan hooks?" with how many hooks wait, Show the hooks, Not now and Trust
- * them, taking no focus. Trust them puts the card away and trusts the hooks, and Review hooks goes. The channel and the
- * token mode go back to their defaults afterwards. On a machine with no Python 3 the Install command first asks to
- * download one, and without it the plugin goes into Codex with no hooks, so nothing waits for trust: the step says so
- * and stops there (installAsk).
+ * them, taking no focus. Trust them puts the card away and trusts the hooks, and Review hooks goes. Its tabs close by the
+ * ids they are named by (lib/own-tabs.js), and the channel and the token mode go back to their defaults afterwards. On a
+ * machine with no Python 3 the Install command first asks to download one, and without it the plugin goes into Codex
+ * with no hooks, so nothing waits for trust: the step says so and stops there (installAsk).
  */
 const fs = require('fs');
 const path = require('path');
 const { widthTo } = require('./editor-room');
+const { ownTabsClosed, chatTabs, closeChatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -140,6 +141,8 @@ async function run(t) {
   fs.mkdirSync(home, { recursive: true });
   const config = path.join(home, 'config.toml');
   const clear = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  /* The window's chat tabs as the step began: those it opens are closed by their ids, whatever a step before left open. */
+  const tabsAtStart = await chatTabs(call);
   /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
   await setting('agentTower.chat.codex.channels', [{ name: 'Trust ask stand-in', program: process.execPath, args: [FAKE],
     env: { FAKE_CODEX_EXTRA: PLUGINS, CODEX_HOME: home, FAKE_CODEX_LOG: path.join(work, 'app-server.jsonl') } }]);
@@ -148,6 +151,8 @@ async function run(t) {
     await sleep(1500);
     const start = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
     if (!check(!!start, 'a new Codex conversation opens on the stand-in app-server')) return;
+    /* The id its tab is named by, which it keeps once the first message starts a conversation in its place. */
+    const startId = await start.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
     /* A new Codex conversation has no thread until its page sends the first message, which starts one in its place;
        the messages the window sends need a conversation that already has a thread. */
     await start.fill('#input', FIRST);
@@ -193,15 +198,14 @@ async function run(t) {
     if (atNew && (await dialogOf(page))) await press(page, 'Cancel');
     /* The conversations that have a chat tab, as the window finds them among its tabs. */
     const tabbed = () => ext('return api.test.tabConversations();').then((x) => x || [], () => []);
-    /* Closes the chat tab of conversation `x`: brings it to the front by its id, then closes the active editor. */
-    const closeChat = async (x) => {
-      await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x).catch(() => {});
-      await frameWith(page, 'body[data-agent="Codex"] #input', 10000, x);
-      await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    /* Closes the chat tab of conversation `x`, by the ids in `names` it may be named by: its own, or that of the new
+       conversation whose first message started it in its place. */
+    const closeChat = async (x, names = [x]) => {
+      await closeChatTabs(call, names);
       return until(async () => (!(await tabbed()).includes(x) && !(await pagesNow()).includes(x)) || null, 10000);
     };
     check(!!(await closeChat(made)), 'the new conversation\'s tab is closed', { tabs: await tabbed(), pages: await pagesNow() });
-    check(!!(await closeChat(id)), 'the first conversation\'s tab is closed', { tabs: await tabbed(), pages: await pagesNow() });
+    check(!!(await closeChat(id, [startId, id])), 'the first conversation\'s tab is closed', { tabs: await tabbed(), pages: await pagesNow() });
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
     chat = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000, id);
     if (!check(!!chat, 'the first conversation, after its tab is closed, opens again by its id', { pages: await pagesNow() })) return;
@@ -256,9 +260,9 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (await dialogOf(page)) await press(page, 'Cancel');
     await setting('agentTower.tokenMode', null).catch(() => {});
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await closeNew(call, tabsAtStart);
     await setting('agentTower.chat.codex.channels', null).catch(() => {});
   }
 }
 
-module.exports = { run, readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION, CARD_TITLE };
+module.exports = { run: ownTabsClosed(run), readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION, CARD_TITLE };

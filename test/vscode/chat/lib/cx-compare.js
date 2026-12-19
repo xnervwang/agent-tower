@@ -39,6 +39,9 @@
  *
  * Other steps can use the same parts: openOfficial(t, id), openTower(t, id), scrollToText(t, frame, text),
  * picture(t, file), close(t).
+ *
+ * Each step closes the tabs it opened however it ends: Agent Tower's by the ids they are named by (lib/own-tabs.js),
+ * Codex's own by their scheme (closeOfficial).
  */
 const fs = require('fs');
 const http = require('http');
@@ -46,6 +49,7 @@ const path = require('path');
 const shotPlace = require('./shot-place');
 const pixels = require('../../lib/pixels');
 const { until } = require('./window');
+const { ownTabsClosed } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
@@ -946,6 +950,9 @@ async function recentMarks(t) {
   await close(t);
 }
 
+/* Closes the tabs of Codex's own page (openOfficial), which are not chat tabs of Agent Tower's. */
+const closeOfficial = (call) => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "openai-codex"); if (t.length) await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
+
 /* `part` the step (PARTS) whose cases it pictures. */
 async function run(t, part = STEP) {
   const { check, shot, out, prepared } = t;
@@ -979,4 +986,4 @@ async function run(t, part = STEP) {
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
+module.exports = { run: ownTabsClosed(run, closeOfficial), prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
