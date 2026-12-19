@@ -15,7 +15,7 @@
  *   Undo and Redo       words typed and undone, then redone, with Ctrl+Y too off a Mac and Cmd+Y on a Codex page on one
  *   cut, copy, paste    a selection cut and pasted at the start, then copied and pasted at the end
  *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
- *                       caret after it, and Undo again the empty box
+ *                       caret after it, and Undo again taking back words typed
  *   a long paste, undone  on the Claude Code page, a paste longer than a message takes goes in as a Pasted text card
  *                       in place of the selection; Undo takes the card off, the box's words left, and Undo again brings
  *                       the selection back (the OpenCode page's paste is the same code, and the fake model's limit of
@@ -228,7 +228,8 @@ async function run(t) {
       check(pick.held, `${name}: Enter puts the file in the box`, pick.r);
       await expect('Undo takes the pick back, the caret after the words typed before it', KEYS.undo, holds('@READ', 5));
       await press('Escape');
-      await expect('and Undo again the words typed', KEYS.undo, (r) => r.value === '');
+      /* How much of the words typed one Undo takes back is the browser's: the list opening can end one run of typing. */
+      await expect('and Undo again takes back words typed before it', KEYS.undo, (r) => r.value.length < 5 && '@READ'.startsWith(r.value));
     }
     await press('Escape');
 
