@@ -15,6 +15,10 @@
  *   running    closed while a turn runs: the notification within a second, and the turn stops rather than running on
  *   perm, question  closed while it waits for a permission or an answer: the notification within a second, and the
  *              wait ends
+ *   wake       (Claude Code) closed while its program has a wake-up set: the turn the program begins on its own once
+ *              closed is stopped as it starts
+ *   moved      (Claude Code) its tab moved into a new window (Move into New Window) while a turn runs: not closed, the
+ *              turn runs on and no countdown starts; closed there, it is
  *   sidebar    (Codex) one in the sidebar, closed by starting another conversation there: the notification
  *   line       (Claude Code) the countdown's line at the top of the Conversations list, there again after a reload; its
  *              Delete Now deletes it at once
@@ -58,7 +62,7 @@ const INSTALL = `const e = vscode.extensions.getExtension(${JSON.stringify(CORE_
   }
   return { shared: F.sharedHome() };`;
 
-/* t: { check, shot, until, sleep, open } */
+/* t: { check, shot, until, sleep, open, standInLog } */
 async function run(t) {
   const { check, shot, until, sleep } = t;
   let w = null;
@@ -233,6 +237,55 @@ async function run(t) {
         check(!!ended, `${A.label}: and the wait ends with its turn`, await listed(A.src, n.id));
         await clickToast(TEMP_TOAST, 'Delete Now');
         await until(async () => ((await isTemp(A.src, n.id)) === false ? true : null), 15000, 300);
+      }
+    }
+
+    // wake (Claude Code): a turn its program begins on its own once closed is stopped as it starts
+    {
+      const C = AGENTS[0];
+      const wakes = () => { try { return fs.readFileSync(t.standInLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.tempcloseWake); } catch (_) { return []; } };
+      const n = await newConv(C.label);
+      if (n.id) {
+        const before = wakes().length;
+        const s = await sendWait(n.id, '[turn:tempclose-wake] 5000', (x) => x.activity === 'stopped' && x.lastReplyAt > 0);
+        check(!!s, 'Claude Code: a turn that sets a wake-up answers', await snap(n.id));
+        await closeAndTell(n.id);
+        const started = await until(() => (wakes().slice(before).some((x) => x.tempcloseWake === 'started') ? true : null), 20000, 200);
+        const ended = started && await until(() => wakes().slice(before).find((x) => x.tempcloseWake !== 'started') || null, 6000, 200);
+        check(!!started && !!ended && ended.tempcloseWake === 'stopped', 'Claude Code: once closed, the turn its program begins on its own is stopped as it starts, not run its 15 seconds', wakes().slice(before));
+        check(await isTemp(C.src, n.id) === true, 'and it is still temporary, counting down');
+        await clickToast(TEMP_TOAST, 'Delete Now');
+        if (!await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 300)) {
+          await h.show();
+          await h.sl.locator('.sl-countdown .sl-note-btn', { hasText: 'Delete Now' }).first().click().catch(() => {});
+          await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 300);
+        }
+      }
+    }
+
+    // moved (Claude Code): a tab moved into a new window is not closed
+    {
+      const C = AGENTS[0];
+      const n = await newConv(C.label);
+      if (n.id) {
+        const s = await sendWait(n.id, C.slow, (x) => x.activity === 'working', 15000);
+        check(!!s, 'Claude Code: a slow turn runs before its tab moves', await snap(n.id));
+        await clearToasts();
+        const from = Date.now();
+        const moved = await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);'
+          + ' if (!t) return "no tab"; if (!t.isActive) return "not in front"; await vscode.commands.executeCommand("workbench.action.moveEditorToNewWindow"); return "moved";', n.id).catch((e) => String(e && e.message));
+        await sleep(4000);
+        const told = (await notices(from)).filter((x) => x.text.includes(TEMP_TOAST));
+        const rec = tempRecord(n.id);
+        const now0 = await snap(n.id);
+        const tabs = await call('return vscode.window.tabGroups.all.length;').catch(() => 0);
+        check(moved === 'moved' && tabs > 1 && (await tabIds()).includes(n.id) && !told.length && !(rec && rec.closedAt > 0) && !!now0 && now0.activity === 'working',
+          'Claude Code: its tab moved into a new window, it is not closed: no notification, no countdown, and its turn runs on', { moved, told, rec, snap: now0, groups: tabs, tab: (await tabIds()).includes(n.id) });
+        const c = await closeAndTell(n.id);
+        const stopped = await until(async () => { const r = await listed(C.src, n.id, c.from); return r && r[1] !== 'working' ? r : null; }, 6000, 300);
+        check(c.toldMs >= 0 && c.toldMs <= NOTICE_MS && !!stopped, 'Claude Code: closed in that window, it is closed: the notification within a second, and its turn stops', { ...c, stopped });
+        await clickToast(TEMP_TOAST, 'Delete Now');
+        await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 15000, 300);
       }
     }
 

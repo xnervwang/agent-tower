@@ -30,7 +30,7 @@ The dialog asks `Make "<title>" temporary?` and says `It leaves the Conversation
 
 ## After you close it
 
-If you opened it in the sidebar with Codex or OpenCode, showing another conversation there counts as closing it. Hiding the sidebar does not. When no tab or sidebar in that window shows the conversation any more, Agent Tower stops any turn the conversation is running, including one that is waiting for your permission or your answer.
+If you opened it in the sidebar with Codex or OpenCode, showing another conversation there counts as closing it. Hiding the sidebar does not, and neither does moving its tab with **Move into New Window**. When no tab or sidebar in that window shows the conversation any more, Agent Tower stops any turn the conversation is running, including one that is waiting for your permission or your answer.
 
 If you close the conversation before you send it a message, Agent Tower deletes it at once without a notification.
 
@@ -42,7 +42,7 @@ The last VS Code window that showed the conversation shows `Temporary conversati
 - **Delete Now**: Delete the conversation without waiting.
 - **Open**: Reopening the conversation from the notification or anywhere else in VS Code or a terminal cancels the countdown. It's still temporary. Closing it again starts a new countdown.
 
-While the countdown runs, the conversation refuses messages from a [supervisor](supervisor.md), a scheduled wake-up or another conversation. Agent Tower tells the sender that the conversation is closed and waiting to be deleted. After **Keep**, it accepts messages again.
+While the countdown runs, the conversation refuses messages from a [supervisor](supervisor.md), a scheduled wake-up or another conversation. Agent Tower tells the sender that the conversation is closed and waiting to be deleted. A turn the conversation starts on its own, such as for a wake-up Claude Code scheduled, is stopped as it starts. After **Keep**, it accepts messages again.
 
 Agent Tower deletes the conversation once those `<n>` minutes have passed. For a temporary conversation from another extension, that extension deletes it when the wait ends.
 

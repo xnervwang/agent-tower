@@ -155,6 +155,7 @@ const { createWindowActions } = require('./window-actions');
 const uninstalled = require('./uninstalled');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const { familyToLetGo } = require('./unshown');
+const { closedTemporary } = require('./closed-temps');
 const { historyFrom } = require('../../chat/src/host/history-from');
 const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
@@ -260,6 +261,8 @@ function pendingItems(ev) {
  *   capabilities           what the hello answer names (test seam; by default ['yield'])
  *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS)
  *   uninstallCheckMs       how often a host with no window looks whether the extension was uninstalled (30 s)
+ *   shared                 optional: the shared folder whose session list records say which conversations are
+ *                          temporary and closed (closed-temps.js); sharedHome() when not given
  *   onExit()               called once, after the host has closed
  */
 function createHost(deps) {
@@ -692,6 +695,13 @@ function createHost(deps) {
        is what the state row gave it (noteState) and what a quiet turn from here keeps. At that turn's end it may still
        have been the reply before: OpenCode's moves to the end of the turn only once the turnEnd is out. */
     if (ev.type === 'turnStart' && !(rec.quietAt > 0)) rec.shownAt = Number(rec.conv.lastReplyAt) || rec.shownAt;
+    /* A temporary conversation whose tab closed is done with, and nothing wakes it until the user keeps it: a turn it
+       begins with no window showing it (a prompt its program scheduled, the end of a background task) is stopped as it
+       starts. That stops the turn alone; its program and the work it left running go on until it is deleted. */
+    if (ev.type === 'turnStart' && !rec.clients.size && closedTemporary(rec.engine, rec.id, deps.shared)) {
+      log(`stopping the turn ${String(ev.turnId || '')} that ${rec.key} began with no window showing it: it is a temporary conversation whose tab closed, waiting to be deleted`);
+      setImmediate(() => { if (records.get(rec.key) === rec) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } } });
+    }
     if (ev.type === 'turnEnd' && ev.reason !== 'aborted') {
       if (rec.quiet.quiet()) rec.quietAt = Math.max(Number(ev.at) || 0, now());
       else { rec.quietAt = 0; rec.shownAt = Math.max(Number(rec.conv.lastReplyAt) || 0, Number(ev.at) || now()); }

@@ -4314,7 +4314,7 @@ async function main() {
         return last;
       };
       try {
-        await require('./lib/temp-close').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
+        await require('./lib/temp-close').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow, standInLog });
       } finally {
         try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-tempclose'), { recursive: true }); } catch (e) { console.log(`  note  the temp-close window's logs were not copied: ${e.message}`); }
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
