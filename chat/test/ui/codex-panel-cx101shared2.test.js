@@ -71,7 +71,7 @@ test('your message on a Codex page has the shared fill and the strong ink, its t
   assert.match(own, /\nbody\[data-agent\] \.msg\.user \.fold-more \{\n\s*position: absolute;\n\s*right: -3px;\n\s*bottom: -4px;\n\s*margin: 0;\n\}/);
   assert.doesNotMatch(own, /data-agent="Codex"\][^{]*\.fold-(more|less)/, 'no rule there excludes a Codex page');
   /* In a narrow log a Codex page's time stays at the start of the first line, as on the other pages. */
-  const narrow = CSS.slice(CSS.indexOf('@container (max-width: 600px) {'), CSS.indexOf('@container middle (max-width: 665px)'));
+  const narrow = CSS.slice(CSS.indexOf('@container (max-width: 600px) {'), CSS.indexOf('@media (max-width: 665px)'));
   assert.ok(narrow.includes('.tl > .meta {'));
   assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);
 });

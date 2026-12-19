@@ -278,7 +278,8 @@ test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and wo
     color: 'var(--cc-quiet)', 'pointer-events': 'none',
   }, 'only with the focus in it and words in it, read by a screen reader as "Enter to send"');
   assert.deepEqual(one(ROW, '@container middle (width > 35em)'), { '--cc-send': '"Enter to send"', '--cc-send-room': '6.5em' }, 'on a page wider than 35em');
-  assert.match(BASE, /#middle \{[^}]*container: middle \/ inline-size;/, 'the page\'s middle, as wide as the page, is the container measured');
+  assert.match(BASE, /\n#middle:has\(> #log > \.permission:not\(\.settled\)\) \{\n\s*container: middle \/ inline-size;\n\}/, 'the page\'s middle, as wide as the page, is the container measured while a request is open');
+  assert.doesNotMatch(BASE.slice(BASE.indexOf('\n#middle {'), BASE.indexOf('}', BASE.indexOf('\n#middle {'))), /container/, 'and only then: around the log, a size container has each change of the room under its last row lay every row out again');
   assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after'), { color: 'var(--cc-primary)', opacity: '.7' },
     "in a high contrast theme the theme's text colour at .7, its selector as heavy as the one it overrides");
   assert.deepEqual(one('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');
