@@ -519,8 +519,10 @@ function createSessionManager(deps) {
       /* The prompts the conversation scheduled, which the agent map lists (Claude Code's CronCreate prompts: each with
          its id and its prompt); a pending event lists all it waits for, each time that changes. */
       case 'pending': {
-        /* How many things of any kind it waits for, which src/host/unwatched.js counts as watching for it. */
-        e.waits = Array.isArray(ev.items) ? ev.items.length : 0;
+        /* How many things of any kind it waits for, which src/host/unwatched.js counts as watching for it: not a prompt a
+           Claude Code conversation's session scheduled that waits for its next program (durable false, armed false),
+           which nothing delivers until a program runs the conversation again. */
+        e.waits = Array.isArray(ev.items) ? ev.items.filter((x) => !(x && x.durable === false && x.armed === false)).length : 0;
         const list = scheduledOf(ev.items);
         if (JSON.stringify(list) === JSON.stringify(e.scheduled)) return;
         e.scheduled = list;
