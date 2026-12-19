@@ -3220,6 +3220,9 @@ function start(context, log, gate, channel, core) {
       return Promise.resolve(vscode.commands.executeCommand('_workbench.openWith', ap.uriOfName(t.sessionId, restoredName(t.sessionId, t.title)), ap.VIEW_TYPE,
         [t.viewColumn > 0 ? t.viewColumn - 1 : -1, { inactive: true, preserveFocus: true, pinned: true, index: next >= 0 ? next : tabs.length }]));
     },
+    /* A tab VS Code brought back that was closed before the window went (one of a temporary conversation deleted then
+       comes back empty) is closed again, every chat tab of that conversation. */
+    close: async (ids) => { for (const id of ids) for (const t of chatTabs(id)) await Promise.resolve(vscode.window.tabGroups.close(t, true)); },
     onDidChangeTabs: (fn) => vscode.window.tabGroups.onDidChangeTabs(fn),
     log,
   });

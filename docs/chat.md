@@ -88,7 +88,9 @@ When you reopen a window, VS Code restores its chat tabs only if Agent Tower was
 
 Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open. About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read keeps the envelope on its tab and stays unread in the **Conversations** sidebar.
 
-Agent Tower skips the conversation shown in the **Agent Tower Chat** view and conversations open in another window. It reopens the tab of a [temporary conversation](temporary-conversations.md#if-vs-code-is-closed) like any other, and that conversation's countdown starts only when you close the tab. It reopens no tabs in Restricted Mode. To stop reopening dropped tabs, turn off `agentTower.chat.reopenDroppedTabs`.
+If VS Code brings back a chat tab that you closed after its last tab save, as it can when VS Code is forced to quit or the computer shuts down, Agent Tower closes that tab again. This covers the tab of a temporary conversation you closed before sending it a message: that conversation was deleted when you closed the tab, and the tab would otherwise come back empty.
+
+Agent Tower skips the conversation shown in the **Agent Tower Chat** view and conversations open in another window. It reopens the tab of a [temporary conversation](temporary-conversations.md#if-vs-code-is-closed) like any other, and that conversation's countdown starts only when you close the tab. It reopens no tabs in Restricted Mode. To stop reopening dropped tabs and closing these tabs again, turn off `agentTower.chat.reopenDroppedTabs`.
 
 ### Links to a conversation
 
@@ -530,7 +532,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words that start the line shown while a turn runs (`Working` by default), one per turn. `append` adds yours to the built-in ones, `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's settings |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. The note button in the toolbar switches it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the message box's toolbar |
-| `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes |
+| `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, and closes again the ones it brought back that you had closed, as [Open a conversation](#open-a-conversation) describes |
 | `agentTower.chat.enableNewConversationShortcut` | `false` | Makes Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view start a conversation with the agent shown there, except in a Codex conversation. Off, the key is VS Code's New File there too |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Makes Ctrl+Shift+T (Cmd+Shift+T on macOS) reopen the conversation you closed last, if nothing else was closed after it. Off, the key is VS Code's Reopen Closed Editor |
 | `agentTower.chat.commentCodeLens` | `codex` | Which agent's **Implement with ...** link appears above TODO comments (`claude`, `codex` or `opencode`), or `off` for none: [Start a conversation](#start-a-conversation). It replaces `agentTower.chat.codex.commentCodeLens`, whose value Agent Tower copies once, in your user settings and the workspace's: on becomes `codex`, off becomes `off` |

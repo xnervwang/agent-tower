@@ -97,3 +97,23 @@ test('the record keeps the agent of each chat tab, also of a tab whose conversat
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).tabs.map((t) => t.engine), ['claude'], 'the agent this window knows wins');
   r.dispose();
 });
+
+test('a chat tab VS Code brought back that the record saw close is closed again, and the dropped one opens', async () => {
+  /* VS Code restored the window's tabs of its last save, a minute old: GHOST, a temporary conversation's tab closed since
+     with no message, and not CX1, opened since. The record lists CX1 and saw GHOST close. */
+  const GHOST = '019b2c4e-0000-7000-8000-00000000c0d3';
+  fs.mkdirSync(STORE, { recursive: true });
+  fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs: [{ sessionId: CX1, title: 'Port the parser', viewColumn: 1, engine: 'codex', active: true }], closed: [GHOST] }));
+  notes.length = 0;
+  const opened = [];
+  control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
+  control.state.handlers['_workbench.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
+  control.state.closedTabs.length = 0;
+  control.setTabs([control.chatTab(GHOST)], 0);
+  extension.activate(context);
+  const note = await until(() => notes.find(([t]) => t.startsWith('{')));
+  const closedIds = control.state.closedTabs.map((t) => t && t.input && t.input.uri && t.input.uri.path.split('/')[1]);
+  assert.ok(closedIds.includes(GHOST), `GHOST's tab is closed again: ${JSON.stringify(closedIds)}`);
+  assert.deepStrictEqual([opened, note && JSON.parse(note[0]).n], [[CX1], 1], 'and CX1, which VS Code dropped, opens again');
+  close();
+});
