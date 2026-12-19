@@ -343,7 +343,7 @@ Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the 
 
 The model sets a wake-up with the work plan's `set_wakeup` tool by giving it a prompt and an interval in minutes. Each time the wake-up is due, Agent Tower sends the prompt as a message marked `Scheduled wake-up` once the conversation is idle and open in a VS Code window, in a tab or in the sidebar.
 
-![A message sent by a wake-up, marked Scheduled wake-up, with Codex's reply and a 1 timer pill under the message box.](../images/shots/codex-wakeup.png)
+![A message sent by a wake-up, shown as a one-line Scheduled wake-up row, with Codex's reply and a 1 timer pill in the message box.](../images/shots/codex-wakeup.png)
 
 ![The Agent map of a Codex conversation, listing its wake-up with the next time it runs and its goal with Pause and Clear.](../images/shots/codex-agent-map.png)
 
