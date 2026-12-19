@@ -5,11 +5,12 @@
 'use strict';
 /*
  * The ask to trust the work plan hooks on the Codex pages (src/host/codex-trust-ask.js, src/host/codex-work-plan.js
- * trustAsk): nothing asks when the window installs the plugin by itself or a Codex conversation opens; the first message
- * the window sends a Codex conversation, which starts a turn, puts the ask up over the message box of every Codex page
- * of the window and goes on without waiting for its answer; Trust them, Show the hooks and Not now answer it from any
- * page, and once trusted the next message waits for Codex to read config.toml again (src/host/codex-turn-gate.js). No
- * dialog or notification asks at any of these moments. Then the page's side: the card over the box and its buttons.
+ * trustAsk): nothing puts the ask up when the window installs the plugin by itself or a Codex conversation opens; the
+ * first message the window sends a Codex conversation, which starts a turn, puts the ask up over the message box of
+ * every Codex page of the window and goes on without waiting for its answer; Trust them, Show the hooks and Not now
+ * answer it from any page, and once trusted the next message waits for Codex to read config.toml again
+ * (src/host/codex-turn-gate.js). No dialog or notification asks at any of these moments. Then the page's side: the card
+ * over the box and its buttons.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +30,7 @@ const later = () => { let resolve; const p = new Promise((a) => { resolve = a; }
 const tick = () => new Promise((r) => setImmediate(r));
 /* Lets the event loop turn until `cond()` holds, at most `turns` times: the stand-ins answer at once, so this waits for
    no clock. */
-async function until(cond, turns = 200) { for (let i = 0; i < turns && !cond(); i++) await tick(); assert.ok(cond(), 'what was waited for came'); }
+async function until(cond, turns = 200) { for (let i = 0; i < turns && !cond(); i++) await tick(); assert.ok(cond(), 'the condition held in time'); }
 
 /*
  * The window as chat/index.js wires it: the work plan, Codex's reading of config.toml after a trust (`reload`, which
@@ -76,10 +77,10 @@ async function started(t, review = [HOOK(0), HOOK(1)]) {
   t.f.st.review = review;
   await t.plan.start();
   await t.plan.whenIdle();
-  assert.ok(t.f.names().includes('installPlugin'), 'the window installed the plugin by itself');
+  assert.ok(t.f.names().includes('installPlugin'), 'the window installed the plugin');
 }
 
-test('the window installs the plugin and Codex pages open: nothing asks, in a dialog, a notification or a page', async () => {
+test('when the window installs the plugin and Codex pages open, no dialog, notification or page asks for trust', async () => {
   const t = make();
   const c = t.conv('first');
   const p = t.page(c);
@@ -89,11 +90,11 @@ test('the window installs the plugin and Codex pages open: nothing asks, in a di
   q.say({ type: 'codexReady' });
   await tick();
   assert.deepEqual([t.dialogs(), p.asks().filter(Boolean), q.asks().filter(Boolean), (t.plan.planNotice() || {}).command], [[], [], [], COMMANDS.trust],
-    'only the row above a Codex plan says the hooks wait');
+    'only the row above a Codex plan says the hooks are waiting for trust');
   t.end();
 });
 
-test('the first message puts the ask up on every Codex page and goes at once, unanswered; Trust them on another page trusts the hooks, and the next message waits for Codex to read config.toml again', async () => {
+test('the first message shows the ask on every Codex page without waiting for it; Trust them on another page trusts the hooks and holds the next message until Codex rereads config.toml', async () => {
   const t = make();
   const c = t.conv('first');
   const p = t.page(c);
@@ -107,13 +108,13 @@ test('the first message puts the ask up on every Codex page and goes at once, un
   o.say({ type: 'codexTrustAnswer', pick: 'nothing of the kind' });
   o.say({ type: 'codexTrustAnswer' });
   await tick();
-  assert.deepEqual([p.ask(), t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length], [ask, 0], 'what is not an answer does nothing');
+  assert.deepEqual([p.ask(), t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length], [ask, 0], 'an unknown pick, or none, trusts nothing and leaves the ask up');
   o.say({ type: 'codexTrustAnswer', pick: 'trust' });
   await until(() => p.ask() === null && o.ask() === null);
   assert.deepEqual([t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length, t.plan.planNotice(), t.dialogs()], [1, null, []], 'trusted, and the ask goes from every page');
   const next = c.send('next');
   await tick();
-  assert.deepEqual(c.sent, ['Implement the plan'], 'the next message waits for Codex to read config.toml again');
+  assert.deepEqual(c.sent, ['Implement the plan'], 'the next message is not sent yet');
   t.reloaded();
   assert.equal(await next, 'sent');
   t.freshReload();
@@ -125,7 +126,7 @@ test('the first message puts the ask up on every Codex page and goes at once, un
   t.end();
 });
 
-test('a message the window sends by itself puts the ask up too and is not held; Show the hooks leaves it up and Not now puts it away on every page', async () => {
+test('a message the window sends by itself also shows the ask and is not held; the ask stays after Show the hooks and goes from every page after Not now', async () => {
   const t = make();
   const c = t.conv('first');
   const p = t.page(c);
@@ -136,7 +137,7 @@ test('a message the window sends by itself puts the ask up too and is not held; 
   await until(() => t.shown.length === 1);
   assert.ok(p.ask(), 'Show the hooks opens them, and the ask stays');
   const q = t.page(t.conv('opened now'));
-  assert.ok(q.ask(), 'a page that opens while the ask is up is told it at once');
+  assert.ok(q.ask(), 'a page that opens while the ask is showing gets it at once');
   q.posted.length = 0;
   q.say({ type: 'codexReady' });
   assert.ok(q.ask(), 'and again once it has loaded');
@@ -152,13 +153,13 @@ test('a message the window sends by itself puts the ask up too and is not held; 
   t.end();
 });
 
-test('the ask a page is told: its words cut to a length, and nothing for what is not an ask', () => {
+test('the ask sent to a page has its text cut to a set length, and nothing is sent for what is not an ask', () => {
   assert.equal(trustAsk.shape(null), null);
   assert.equal(trustAsk.shape({ title: '' }), null);
   assert.deepEqual(trustAsk.shape({ title: QUESTION, detail: 'x'.repeat(700), busy: 'yes' }), { title: QUESTION, detail: 'x'.repeat(600), busy: false });
   const posted = [];
   const stop = trustAsk.page({ trustAsk: () => { throw new Error('gone'); } }, { post: (m) => posted.push(m) });
-  assert.deepEqual(posted, [], 'a work plan that cannot say asks nothing');
+  assert.deepEqual(posted, [], 'a work plan whose trustAsk throws posts nothing');
   stop();
 });
 
@@ -198,7 +199,7 @@ function fakeEl(tag = 'div') {
   return e;
 }
 
-test('the page draws the ask over its message box as Codex\'s banners are drawn, answers it with its buttons, takes no focus, and puts it away when told', () => {
+test('the page shows the ask as a banner over its message box, like Codex\'s banners, and removes it when told', () => {
   const BODY = fakeEl('body');
   global.document = { body: BODY, createElement: (tag) => fakeEl(tag), addEventListener() {}, removeEventListener() {} };
   global.self = global;
@@ -222,7 +223,7 @@ test('the page draws the ask over its message box as Codex\'s banners are drawn,
   assert.ok(card(), 'a card is drawn');
   assert.deepEqual([dock.children.indexOf(card()) === dock.children.indexOf(form) - 1, part1('cx-trust-ask').getAttribute('role'),
     !!part1('codicon-shield'), part1('cx-trust-ask-title').textContent, part1('cx-trust-ask-desc').textContent],
-  [true, 'status', true, QUESTION, `${detail} Show the hooks`], 'right over the message box: the shield, the question, its words and Show the hooks');
+  [true, 'status', true, QUESTION, `${detail} Show the hooks`], 'right over the message box, with the shield, the question, the detail and the Show the hooks link');
   const buttons = [part1('cx-trust-ask-show'), part1('cx-trust-ask-later'), part1('cx-trust-ask-trust')];
   assert.deepEqual(buttons.map((b) => [b.tagName, b.textContent, b.type, b.disabled]),
     [['BUTTON', 'Show the hooks', 'button', false], ['BUTTON', 'Not now', 'button', false], ['BUTTON', 'Trust them', 'button', false]]);
@@ -237,14 +238,14 @@ test('the page draws the ask over its message box as Codex\'s banners are drawn,
   assert.deepEqual([part1('cx-trust-ask').classList.contains('busy'), part1('cx-trust-ask-trust').disabled, part1('cx-trust-ask-later').disabled], [true, true, true]);
   const before = sent.length;
   part1('cx-trust-ask-trust').click();
-  assert.equal(sent.length, before, 'while a trust is written the buttons wait');
+  assert.equal(sent.length, before, 'the buttons do nothing while the trust is being written');
 
   part.onMessage({ type: 'codexTrustAsk', ask: null });
   assert.equal(card(), null, 'put away when told');
-  assert.deepEqual(sent.filter((m) => m.type === 'codexHooksRead'), [{ type: 'codexHooksRead' }], 'and the hooks are read again for Review hooks');
+  assert.deepEqual(sent.filter((m) => m.type === 'codexHooksRead'), [{ type: 'codexHooksRead' }], 'the hooks are read again for Review hooks');
   part.onMessage({ type: 'codexTrustAsk', ask: 'not an ask' });
   part.onMessage({ type: 'codexTrustAsk', ask: { detail } });
-  assert.deepEqual([card(), sent.filter((m) => m.type === 'codexHooksRead').length], [null, 1], 'what is not an ask draws nothing');
+  assert.deepEqual([card(), sent.filter((m) => m.type === 'codexHooksRead').length], [null, 1], 'a message that is not an ask draws no card');
 
   /* The goal's row and Work locally, joined to the top of the box as one panel (goal-bar.js, codex-chrome.js). */
   const goal = el('div', 'goal-bar');

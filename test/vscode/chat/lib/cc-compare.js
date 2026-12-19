@@ -40,9 +40,9 @@
  * The made-up conversations of every entry and of every tool are pictured too scrolled to each entry and each tool,
  * the long one scrolled to its middle (marksOf()). Each page is scrolled by its log's own scroll position
  * (lib/cc-scroll.js): before each theme's picture of where a state opens, both pages are put back where it opens (the
- * end of the log; a subagent's row once it is clicked open), the first entry of every entry is pictured at the log's
- * start, and every other place with its words in the middle of the log, no box around them scrolled inside; where each
- * page was when its picture was taken, read just before and just after, goes into index.json, and a picture taken
+ * end of the log; a subagent's row once it is clicked open), the first entry of that conversation is pictured at the
+ * log's start, and every other place with its words in the middle of the log, no box around them scrolled inside; where
+ * each page was when its picture was taken, read just before and just after, goes into index.json, and a picture taken
  * elsewhere fails the step's check.
  *
  * A new conversation's page lists the latest conversations of the folder: before the window starts, the made-up ones of
@@ -251,7 +251,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     data.copyAs(home, folder, id, data.officialSideId(id));
     shapes[id] = data.shapeOf(path.join(data.projectDir(home, folder), `${id}.jsonl`));
   }
-  /* The latest conversations of the folder, written last: a new conversation's page lists them. */
+  /* Written last, so that they are the folder's latest. */
   const recent = data.writeRecent(home, folder, Date.now());
   const settings = {
     'claudeCode.claudeProcessWrapper': wrapper, 'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,

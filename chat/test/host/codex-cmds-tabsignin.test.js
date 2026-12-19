@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * Codex's sign-in page on a new Codex conversation's page in a tab (src/host/codex-cmds.js page(), media/codex-signin.js
- * on the page), as Codex's own page in a tab shows its sign-in page: while the conversation waits for its first message
- * and Codex wants a sign-in, the page hears homeCodex { signIn: true } once loaded, its homeSignIn asks reach Codex's
- * sign-in as the home page's do and their answers come back to it, a sign-in Codex says ended reaches it, and once Codex
+ * A new Codex conversation opened in a tab shows Codex's sign-in page (src/host/codex-cmds.js page(),
+ * media/codex-signin.js on the page), as Codex's own tab does: while the conversation waits for its first message and
+ * Codex wants a sign-in, the page hears homeCodex { signIn: true } once loaded, its homeSignIn asks reach Codex's
+ * sign-in as the home page's do, and the page gets their answers and hears when Codex says a sign-in ended; once Codex
  * is signed in the page is told to show the conversation. A page in the side bar, a conversation with messages, and a
  * page not showing the sign-in page are left alone. The view's title bar has no Session History and no New Session
- * while the view shows Codex's sign-in page. The engine is made up in the shapes src/engines/codex/sign-in.js gives.
+ * while the view shows Codex's sign-in page. The engine is a stand-in that answers in the shapes
+ * src/engines/codex/sign-in.js gives.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -81,7 +82,7 @@ test('a new Codex conversation\'s page in a tab shows Codex\'s sign-in page whil
   const p = c.page(null, { panel: { inSidebar: false, active: true }, post: (m) => posted.push(m), waiting: () => true });
   p.onMessage({ type: 'codexCmdsReady' });
   await until(() => posted.some((m) => m.type === 'homeCodex'));
-  assert.deepEqual(posted.filter((m) => m.type === 'homeCodex'), [{ type: 'homeCodex', on: true, signIn: true }], 'the sign-in page over the page');
+  assert.deepEqual(posted.filter((m) => m.type === 'homeCodex'), [{ type: 'homeCodex', on: true, signIn: true }], 'the page is told to show Codex\'s sign-in page');
   assert.equal(p.onMessage({ type: 'homeSignIn', how: 'chatgpt' }), true, 'the page\'s ask is taken here');
   await until(() => posted.some((m) => m.type === 'homeSignInState'));
   assert.deepEqual(engine.asked, ['chatgpt'], 'Codex\'s own sign-in with ChatGPT');
@@ -90,8 +91,8 @@ test('a new Codex conversation\'s page in a tab shows Codex\'s sign-in page whil
   engine.signIn.needed = false;
   engine.signed.fire({ loginId: 'l1', success: true });
   await settle();
-  assert.deepEqual(posted.filter((m) => m.type === 'homeSignInState').pop(), { type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: [] }, 'the sign-in Codex says ended reaches the page');
-  assert.ok(home.some((m) => m && m.type === 'homeSignInState' && m.state === 'done'), 'and the home page, as before');
+  assert.deepEqual(posted.filter((m) => m.type === 'homeSignInState').pop(), { type: 'homeSignInState', state: 'done', kind: 'chatgpt', accepted: [] }, 'the page hears that the sign-in ended');
+  assert.ok(home.some((m) => m && m.type === 'homeSignInState' && m.state === 'done'), 'and the home page too');
   p.onMessage({ type: 'homeSignIn', how: 'accepted', kind: 'chatgpt' });
   p.onMessage({ type: 'homeSignIn', how: 'refresh' });
   await until(() => posted.filter((m) => m.type === 'homeCodex').length === 2);
@@ -99,12 +100,12 @@ test('a new Codex conversation\'s page in a tab shows Codex\'s sign-in page whil
   const before = engine.asked.length;
   p.onMessage({ type: 'homeSignIn', how: 'chatgpt' });
   await settle();
-  assert.equal(engine.asked.length, before, 'no sign-in from a page that no longer shows the sign-in page');
+  assert.equal(engine.asked.length, before, 'a page that no longer shows the sign-in page starts no sign-in');
   p.dispose();
   c.dispose();
 });
 
-test('the sign-in page comes neither on the side bar\'s page, which has the home page\'s, nor on a conversation with messages, nor while Codex is signed in', async () => {
+test('no sign-in page on the side bar\'s page (it has the home page\'s), on a conversation with messages, or while Codex is signed in', async () => {
   for (const [what, panel, waiting, needed] of [['the side bar', { inSidebar: true, active: true }, true, true], ['a conversation with messages', { inSidebar: false, active: true }, false, true],
     ['Codex signed in', { inSidebar: false, active: true }, true, false]]) {
     const engine = fakeEngine();
@@ -132,7 +133,7 @@ test('the chat page loads Codex\'s sign-in page, and chat.js gives it the sign-i
   assert.match(page, /if \(CSI && \(m\.type === 'homeCodex' \|\| m\.type === 'homeSignInState' \|\| m\.type === 'homeSignInKey'\)\) \{ CSI\.onMessage\(m\); return; \}/);
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\), waiting: \(\) => typeof conv\.standsBy === 'function' && conv\.standsBy\(\) === true \}\);/,
-    'a conversation waits for its first message while it stands by with no thread');
+    'a conversation with no thread yet (standsBy) counts as waiting for its first message');
 });
 
 test('the view\'s title bar has no Session History and no New Session while it shows Codex\'s sign-in page', () => {
@@ -144,6 +145,6 @@ test('the view\'s title bar has no Session History and no New Session while it s
   const side = fs.readFileSync(path.join(ROOT, 'src', 'host', 'chat-sidebar.js'), 'utf8');
   assert.match(side, /const SIGN_IN = 'agentTower\.chat\.sidebarSignIn';/);
   assert.match(side, /const on = !!view && !holder && !!homeInfo && homeInfo\.signIn === true;/, 'only while the view shows the home page and it is the sign-in page');
-  assert.match(side, /homeInfo = info && Array\.isArray\(info\.modes\) \? info : null;\n\s*markSignIn\(\);/, 'set as the home page is told what it shows');
+  assert.match(side, /homeInfo = info && Array\.isArray\(info\.modes\) \? info : null;\n\s*markSignIn\(\);/, 'set each time the home page is told what to show');
   assert.match(side, /const flag = \(\) => \{\n\s*lookChanged\.fire\(\);\n\s*markSignIn\(\);/, 'and again as the view takes a conversation or lets it go');
 });

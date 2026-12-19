@@ -83,7 +83,7 @@ body[data-agent] .msg.user .bubble .user-code-lang {
   white-space: pre;
 }
 /* The language at the block's top right, in the page's font (the chat font on a Claude Code or OpenCode page) at the
-   size of a time, in the quiet ink three quarters of the way to the strong one (three fifths in a light theme). */
+   size of a message's timestamp. */
 body[data-agent] .msg.user .bubble .user-code-lang {
   margin-left: 8px;
   color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));

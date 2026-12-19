@@ -8,10 +8,10 @@
  * under the shape user-side-<case>: what the user typed, what came in while a turn ran, hooks, notices, compactions,
  * the context Codex adds, how turns end, review mode, a change of model, a fork and an old rollback, in both of
  * Codex's dialects (test/corpus/codex-user-side.js). They start in the corpus's first folder, dated two days before
- * the corpus's now, so that a window on that folder lists them beside the corpus's other conversations.
+ * corpus's `now`, so that a window on that folder lists them beside the corpus's other conversations.
  *
  * Their ids are the cases' with 'c0de' in place of their second group, so that the comparison tool, which writes the
- * same cases into a corpus's CODEX_HOME under their own ids, finds them apart.
+ * same cases into a corpus's CODEX_HOME under their own ids, can tell them apart.
  *
  *   writeUserShapes({ home, folder, now })   writes them under CODEX_HOME `home`; [row], each a row of the corpus's
  *                                            conversations.jsonl as generate.js writes one, `file` an absolute path
@@ -23,8 +23,8 @@ const { cases } = require('../vscode/chat/compare/user-side');
 const CASE_IDS = /019b2a00-0000-/g;
 const OWN = '019b2a00-c0de-';
 
-/* Writes the lines of rollout `id` under `home`, in the folder of the day of its first line and last written at its last
-   line, as Codex leaves one; its path. */
+/* Writes the lines of rollout `id` under `home`, in the dated folder of its first line, with its last line's time as
+   its modified time, as Codex leaves one, and returns its path. */
 function writeRollout(home, id, lines) {
   const first = new Date(lines[0].timestamp);
   const day = path.join(home, 'sessions', String(first.getUTCFullYear()), String(first.getUTCMonth() + 1).padStart(2, '0'), String(first.getUTCDate()).padStart(2, '0'));
@@ -36,7 +36,7 @@ function writeRollout(home, id, lines) {
   return file;
 }
 
-/* The words of the first message a rollout's lines hold, its first line, as the list's title. */
+/* The first line of a rollout's first message, up to 200 characters, for the list's title. */
 function firstWords(lines) {
   for (const l of lines) {
     const p = l.payload || {};

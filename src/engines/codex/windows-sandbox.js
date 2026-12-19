@@ -29,16 +29,15 @@
  * (Codex's Read only mode: a read-only sandbox, approvals on request, no network), whatever mode it is in, and its
  * messages go: each open conversation of the channel is told so (its _sandboxReadOnly, src/engines/codex/conversation.js),
  * and runs so unless the requirements leave Read only out or make its model run with automatic review. Once the
- * sandbox is ready, or nothing is known of it, it is told that this is over.
+ * sandbox is ready, or its state is unknown, each conversation is told that it no longer has to run read only.
  *
  * What is kept back, as Codex's page keeps its submit back: while a setup runs, every message; while the sandbox is not
  * ready or its readiness could not be read, every message of a conversation that does not run read only. Whether it
  * runs read only is known once the conversation's permission choices have been read (its requirements may leave Read
- * only out): until then nothing is said to be kept back, and what starts a turn waits for them. The
- * conversation's own send(), sendNotice(), editMessage(), resumeTurn(), resumeInterrupted() and retrySafetyBuffered()
- * wait for the readings and then refuse: send() resolves with a turnEnd of error { kind: 'unavailable', message,
- * windowsSandbox: true } (src/host/send-blocked.js says it in the page's dialog), the notice and the resumes with null,
- * the others reject with the message.
+ * only out): until then nothing is said to be kept back, and what starts a turn waits for them. Each call of the
+ * conversation that starts a turn waits for the readings and then refuses: send() resolves with a turnEnd of error
+ * { kind: 'unavailable', message, windowsSandbox: true } (src/host/send-blocked.js says it in the page's dialog), the
+ * notice and the resumes with null, the others reject with the message.
  *
  * The engine gets (`o` is { sessionId?, channel? }: an open conversation, whose channel and mode are the ones meant, or a
  * channel, the default one when not named):
@@ -213,15 +212,13 @@ function create(api) {
 
   const requirementOf = (st) => (st.readiness === 'notConfigured' ? 'setup' : st.readiness === 'updateRequired' ? 'update' : null);
 
-  /* The channel conversation `c` runs on. */
   const channelOf = (c) => (c && c._channel) || api.pick().name;
-  /* Whether channel `name`'s sandbox is to be set up or updated, as known now: its conversations then run read only. */
+  /* Whether channel `name`'s conversations run read only for now, its sandbox still needing setup or an update. */
   const wantsReadOnly = (name) => {
     if (!applies()) return false;
     const st = stateOf(name);
     return !st.unsupported && requirementOf(st) !== null;
   };
-  /* Tells conversation `c`, and each open one, whether its channel's sandbox is to be set up or updated now. */
   const tellConversation = (c) => {
     if (!c || typeof c._sandboxReadOnly !== 'function') return;
     try { c._sandboxReadOnly(wantsReadOnly(channelOf(c))); } catch (e) { log(`conversation ${c.id}: ${e.message}`); }

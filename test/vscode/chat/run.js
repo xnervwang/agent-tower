@@ -6248,9 +6248,9 @@ async function main() {
     try {
       if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
     } finally { if (cxList) await cxList.close().catch(() => {}); }
-    /* The log of a conversation an older Codex wrote on Agent Tower's Codex page, read with OpenAI's codex program: its
-       replies apart, the commands and file changes between them, your message's first line and its fenced code
-       (lib/corpus-cx-log.js). */
+    /* The log of a conversation written by an older Codex, on Agent Tower's Codex page, read with OpenAI's codex
+       program: its replies apart, the commands and file changes between them, your message's first line and its fenced
+       code (lib/corpus-cx-log.js). */
     if (!real && step('corpus-cx-log')) await require('./lib/corpus-cx-log').run(corpusT);
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));

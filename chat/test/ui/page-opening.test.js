@@ -164,7 +164,7 @@ test('each held part shows once its message is drawn, and all of them after a wh
   assert.equal('opening' in w.body.dataset, false);
 });
 
-test('a Codex page that opens on messages holds the whole page back, Codex\'s mark in its middle, until they are drawn with the row of buttons', () => {
+test('a Codex page that opens on messages holds the whole page back, Codex\'s mark in its middle, until the messages and the row of buttons are drawn', () => {
   const html = htmlOf('codex', { opensOnMessages: true });
   assert.deepEqual(opening(html), ['tools', 'rows']);
   assert.match(html, /<body [^>]*>\s*<div id="cxOpening" aria-hidden="true"><svg/, 'the mark is the first thing in the page');

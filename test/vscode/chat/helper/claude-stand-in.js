@@ -166,7 +166,6 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
-  /* The model the program applies now: the profile's model(), else MODEL. */
   const modelNow = () => {
     try { return (profile && typeof profile.model === 'function' && profile.model()) || MODEL; } catch (_) { return MODEL; }
   };

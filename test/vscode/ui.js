@@ -6980,7 +6980,7 @@ exports.handle = (method, p, fake) => {
       };
       const shown = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
       const rows = [...log.querySelectorAll('*')].filter((n) => shown(n) && (n.textContent || '').replace(/\s+/g, ' ').trim().startsWith(w));
-      /* The innermost such element: the row's head, not the reply round it. */
+      /* Innermost, so that it is the row's head rather than the reply around it. */
       const el = rows.filter((n) => !rows.some((m) => m !== n && n.contains(m))).pop();
       if (!el) return { found: false };
       log.scrollTop += el.getBoundingClientRect().bottom - (view().bottom - 8);
@@ -7034,7 +7034,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
       }
       await cxRest();
-      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the white Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. The row Coloured in the earlier list (white Codex logo) has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
     });
 
     await step('cx-sidebar-new-chat', async () => {
@@ -7045,8 +7045,9 @@ exports.handle = (method, p, fake) => {
       const f = await cxPage('side');
       const readFresh = () => f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
         text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300) })).catch(() => null);
-      /* Codex's new chat page: its words, or the project's recent sessions where it has some, which come once the session
-         list has read the project's conversations (a home with thousands of them takes some seconds). */
+      /* Codex's new chat page, known by its words or, in a project with conversations, by its recent sessions; those
+         come once the session list has read the project's conversations (a home with thousands of them takes some
+         seconds). */
       const newPage = (x) => !!x && x.agent === 'Codex' && !x.messages && (x.text.includes(NEW_PAGE) || x.text.includes('Recent sessions'));
       const fresh = f && (await until(async () => { const x = await readFresh(); return newPage(x) ? x : null; }, 20000, 300) || await readFresh());
       check(newPage(fresh),
@@ -7161,7 +7162,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (white Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check has the white Codex logo and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -7291,7 +7292,7 @@ exports.handle = (method, p, fake) => {
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
         const foot = f ? await cxRowAtFoot(f, 'Edited a.txt') : null;
-        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle the log\'s and not the bottom bar\'s', foot);
+        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
         await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice line.` },
@@ -7402,11 +7403,11 @@ exports.handle = (method, p, fake) => {
       if (!check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'set up: and its row in the session list has the envelope', await cxRow(id))) return;
       const before = told.label;
       /* So that the session list still lists the conversation after the reload: the stand-in app-server lists the
-         threads written to its file, this one with its latest reply now. Codex's list changes with files of its own,
-         which the engine compares before it gives a window the listing it made last instead of reading Codex again
+         threads written to its file, this one with its latest reply now. Codex's list changes with files of its own;
+         the engine compares them before it reuses its last listing for a window instead of reading Codex again
          (src/engines/codex/index.js QUIET_LIST_MS): where Codex's home has its name index, session_index.jsonl, as a
          corpus home does, the conversation's name goes in it as Codex writes it for a named thread. Left as it was, the
-         listing made before the reload, when the stand-in did not list this conversation, would be given again. */
+         listing from before the reload, which lacked this conversation, would be reused. */
       writeThreads([COLOURED_THREAD, { thread: cxThread(id, name, Date.now()), turn: cxTurn(id, REPLIED, Date.now()) }]);
       const nameIndex = path.join(CODEX_HOME, 'session_index.jsonl');
       if (fs.existsSync(nameIndex)) fs.appendFileSync(nameIndex, `${JSON.stringify({ id, thread_name: name, updated_at: new Date().toISOString() })}\n`);

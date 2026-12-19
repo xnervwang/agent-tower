@@ -25,7 +25,7 @@
  *              and back to 346 pixels wide
  *   theme      the theme goes to a light one and back
  *   planbar    with the log at its end, Agent Tower's plan bar comes over the box, changes its counts and goes
- *   queue      a message is sent while a turn runs, then the turn ends; the held message's turn starts QUEUE_LAG_MS
+ *   queue      a message sent while a turn runs is held until that turn ends, and its own turn starts QUEUE_LAG_MS
  *              after the message is given back, as on a slow machine: the page is never at rest between the two turns,
  *              and the log's last row against the bar under it does not move between them
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn, the
@@ -64,10 +64,10 @@ const LOG = ['log.lastGap'];
 /* How late the turn of a message held for the end of a turn says it started (test/fake-codex/jumps.js slowstart): long
    enough that the page draws frames between the message given back and the turn's start on every machine. */
 const QUEUE_LAG_MS = 150;
-/* How late the list of background terminals asked for as a stopped turn ends is answered (test/fake-codex/jumps.js
-   slowlist): long enough to span several frames, and short enough that what it would bring and take away again does
-   so within JW.BACK_MS on Linux. On a Windows runner that takes some 850 ms however late the list is, past JW.BACK_MS:
-   there the pill's words, read at each change, are what tell it. */
+/* The delay before the stand-in answers the list of background terminals the page asks for as a stopped turn ends
+   (test/fake-codex/jumps.js slowlist): long enough to span several frames, and short enough that what it would bring
+   and take away again does so within JW.BACK_MS on Linux. On a Windows runner that takes some 850 ms however late the
+   list is, past JW.BACK_MS: there the check of the pill's words, read at each change, catches it. */
 const STOP_LIST_LAG_MS = 150;
 
 /* ---- in the page ---- */
@@ -181,8 +181,8 @@ async function run(t) {
     chat = await frame();
     if (!check(!!chat, 'cx-jumps: a Codex page opens through the stand-in channel')) return;
     /* How many turns the stand-in has started, each once it has counted the lines already in the file, which are an
-       earlier turn's (test/fake-codex/jumps.js): the lines for a turn are written after that, however soon the page
-       shows the turn running, which it does as soon as the message is given back, before Codex starts the turn. */
+       earlier turn's (test/fake-codex/jumps.js): the lines for a turn are written only after that. The page is no
+       guide: it shows the turn running as soon as the message is given back, before Codex starts the turn. */
     const begun = () => { try { return fs.readFileSync(`${ctl}.started`, 'utf8').split('\n').filter(Boolean).length; } catch (_) { return 0; } };
     const sendWait = async (words) => {
       const before = begun();
@@ -649,7 +649,7 @@ async function run(t) {
           return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
         };
         const was = await page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
-        /* The watch the page has had from its first frames goes on (or, where it has none, one starts now). */
+        /* Keep the watch the page has had since its first frames, or start one if it has none. */
         await JW.begin(side, 'tower', 'side idle');
         await side.evaluate(JW.mark, 'side idle').catch(() => {});
         await framesMore(30, side);
@@ -660,7 +660,7 @@ async function run(t) {
           await framesMore(40, side);
         }
         const got = await side.evaluate(JW.stop).catch(() => null);
-        /* The frames VS Code still kept the page's frame hidden in are not seen. */
+        /* Frames from while VS Code still hid the page's frame are skipped. */
         const seen = side.parentFrame() ? await side.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
         const from = got ? JW.seenFrom(got, seen) : 1;
         judge('side bar widths', got, { unasked: false, back: false, skip: ['opening', 'typing', 'start'] });
@@ -691,8 +691,8 @@ async function run(t) {
       }
       await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
       chat = (await frame()) || chat;
-      /* The side bar's short watch of the frames that load does not hold back a later case's own (JW.install keeps the
-         window's until it has under 30 seconds left). */
+      /* Reset the side bar's short watch of loading frames so that it does not delay a later case's own (JW.install
+         keeps the window's until it has under 30 seconds left). */
       page.__jwUntil = 0;
     }
 
@@ -781,15 +781,16 @@ async function run(t) {
         await watchOn();
         await chat.evaluate(JW.mark, 'typing');
         const ok = [['start', await sendWait(`${WORD}, stop ${k}`)]];
-        /* Codex's list of the commands it runs on after a turn answers late, as on a slow machine (STOP_LIST_LAG_MS):
-           were the turn's command, which is not of Codex's unified exec, taken for one until it answers, the pill
-           would count it as a terminal for that long. */
+        /* Codex's list of the commands it keeps running after a turn answers late, as on a slow machine
+           (STOP_LIST_LAG_MS). The turn's command is not one of Codex's unified exec; if the page took it for one until
+           the list came, the pill would count it as a terminal for that long. */
         say(`slowlist ${STOP_LIST_LAG_MS}`);
         say(`cmd c${k}`);
         ok.push(['running', await phase('running', { shows: `npm test -- c${k}` })]);
         await chat.evaluate(JW.mark, 'esc once');
-        /* The background pill's words at each change, not only on the frames read (pillSaid): its summary's, the agent
-           map it opens being under it too, and while the turn runs commands the whole of them (chat.js .cx-pill-all). */
+        /* Record in pillSaid the background pill's words at each change, not only on the frames read: the words of its
+           summary (the agent map it opens is under it too) and, while the turn runs commands, the whole list (chat.js
+           .cx-pill-all). */
         await chat.evaluate(() => {
           const tools = document.getElementById('tools');
           const words = () => {
@@ -814,14 +815,13 @@ async function run(t) {
         check(ok.every(([, x]) => x), `${label}: Esc twice stops the turn`, ok);
         judge(label, got, { unasked: false });
         /* The command the turn ran is not one of Codex's unified exec, so it counts as no terminal on the pill while it
-           runs, nor once the stop has ended the turn (src/engines/codex/conversation.js): no word of the pill's from the
-           first Esc on counts more terminals than before it, however soon after the turn's end the host's list of the
-           commands Codex runs on answers. */
+           runs, nor once the stop has ended the turn (src/engines/codex/conversation.js), however soon after the turn's
+           end the host's list of the commands Codex runs on answers. */
         const pillSaid = await chat.evaluate(() => { const x = window.__cxPillSaid; window.__cxPillSaid = null; if (!x) return null; x.mo.disconnect(); return x.said; }).catch(() => null);
         const terms = (w) => { const m = /(\d+) terminals?\b/.exec(String(w || '')); return m ? Number(m[1]) : 0; };
         if (check(!!pillSaid, `${label}: the background pill's words are read at each change`)) {
           console.log(`  note  ${label}: the background pill said ${JSON.stringify(pillSaid.slice(0, 10))}`);
-          check(pillSaid.every((w) => terms(w) <= terms(pillSaid[0])), `${label}: from the first Esc on, the background pill counts no more terminals than before it`, { said: pillSaid.slice(0, 10) });
+          check(pillSaid.every((w) => terms(w) <= terms(pillSaid[0])), `${label}: after the first Esc, the background pill never counts more terminals than before it`, { said: pillSaid.slice(0, 10) });
         }
       }
     }

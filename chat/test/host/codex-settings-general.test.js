@@ -83,17 +83,17 @@ test('each of General\'s rows writes its setting, a value it does not take is le
   assert.deepEqual(Object.keys(GENERAL), ['reviewDelivery', 'followUp', 'contextMeter']);
 });
 
-test('Codex pages have their own Show context usage setting, which follows the shared one where that is set and is off otherwise, as on Codex\'s own page, until the Codex one is set', async () => {
+test('Codex pages have their own Show context usage setting: until it is set, they follow the shared one where that is set and are off otherwise, as on Codex\'s own page', async () => {
   const fresh = make();
   await fresh.s.onMessage({ type: 'ready' });
   assert.equal(fresh.section('general').data.contextMeter, false, 'neither set: off, as Codex\'s own Show context usage is in a new setup');
-  assert.equal(codexContextMeter({ inspect: () => ({}), get: (k, d) => d }), false, 'and so for the page\'s meter');
+  assert.equal(codexContextMeter({ inspect: () => ({}), get: (k, d) => d }), false, 'and the page\'s meter is off too');
   const on = make({ 'agentTower.chat.contextMeter': true });
   await on.s.onMessage({ type: 'ready' });
-  assert.equal(on.section('general').data.contextMeter, true, 'the shared setting set on: it reads that');
+  assert.equal(on.section('general').data.contextMeter, true, 'the shared setting on: the Codex page is on too');
   const shared = make({ 'agentTower.chat.contextMeter': false });
   await shared.s.onMessage({ type: 'ready' });
-  assert.equal(shared.section('general').data.contextMeter, false, 'the shared setting set off: it reads that');
+  assert.equal(shared.section('general').data.contextMeter, false, 'the shared setting off: the Codex page is off too');
   const own = make({ 'agentTower.chat.contextMeter': false, 'agentTower.chat.codex.contextMeter': true });
   await own.s.onMessage({ type: 'ready' });
   assert.equal(own.section('general').data.contextMeter, true, 'set, the Codex setting wins');

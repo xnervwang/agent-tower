@@ -43,7 +43,7 @@
  *                (src/host/codex-hooks.js)
  *   first message  a new conversation's page holds its first message back while Codex has not given the requirements
  *                and permission profiles of its folder (the conversation's holdsFirstMessage()), as Codex's composer
- *                holds a new chat's: the page hears whether it does each time that may have changed
+ *                holds a new chat's: the host tells the page again each time holdsFirstMessage() may have changed
  *
  * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
  * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied', 'codexStopAll', 'codexUpgradeDecided',
@@ -51,7 +51,7 @@
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
- * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }; the prompt to reconnect an MCP server whose sign-in
+ * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. The prompt to reconnect an MCP server whose sign-in
  * expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup src/host/codex-winsandbox.js's.
  */
 const fs = require('fs');
@@ -516,7 +516,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (!disposed) say({ type: 'codexResumeEnd' });
   }
 
-  /* Whether the page holds the conversation's first message back (holdsFirstMessage()), as last said; null before. */
+  /* Whether the page was last told it holds the conversation's first message back (holdsFirstMessage()); null until
+     it is first told. */
   let holdSaid = null;
   function sayHold() {
     let on = false;

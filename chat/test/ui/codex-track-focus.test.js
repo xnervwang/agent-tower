@@ -6,8 +6,8 @@
 /*
  * Parts of a Codex conversation's page that its own page has (media/codex-chrome.js, wired in media/chat.js):
  *   the scrollbar   the log's scrollbar ends over the bottom bar, as Codex's ends over its message box, though the log
- *                   runs down behind the bar: its track keeps clear of the bar's height, set in a sheet of the page's
- *                   own each time the bar is laid out
+ *                   runs down behind the bar: its track keeps clear of the bar's height, set again when the bar is laid
+ *                   out at another height
  *   an approval     one that comes in takes the focus on its first answer, Allow once, so that Enter allows it, from
  *                   anything that takes no typed text and from the message box whatever it holds, once for each
  *                   request, not from another field; while it waits with its card open it takes the message box's
@@ -32,29 +32,30 @@ const FIT = fs.readFileSync(path.join(ROOT, 'media', 'composer-fit.js'), 'utf8')
 
 /* ---- the scrollbar ---- */
 
-test("the log's scrollbar track on a Codex page ends the bottom bar's height over the page's foot", () => {
+test("on a Codex page the log's scrollbar track stops above the bottom bar", () => {
   assert.equal(CH.trackFootRule(142), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 142px; }');
   assert.equal(CH.trackFootRule(141.6), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
   assert.equal(CH.trackFootRule(-3), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 0px; }');
   assert.equal(CH.trackFootRule(undefined), 'body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: 0px; }');
-  /* The log runs down behind the bar on every page (chat.css), and its scrollbar is the styled one the track's margin
-     applies to. */
+  /* chat.css, shared by every page, lets the log run behind the bar and styles its scrollbar, which the track's margin
+     needs. */
   assert.match(SHARED_CSS, /#log \{\n\s*flex: 1 1 auto;[\s\S]*?padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
   assert.match(SHARED_CSS, /#log \{\n\s*scrollbar-color: auto;/, 'the page\'s scrollbar-color left off, which would turn the styled bar off');
   assert.match(SHARED_CSS, /#log::-webkit-scrollbar \{\n\s*width: 10px;/);
 });
 
-test('chat.js gives a Codex page the bar\'s height each time it lays the bar out, and the page keeps it in a sheet of its own', () => {
+test('chat.js passes the bar\'s height to a Codex page each time it lays the bar out, and the page writes it into one adopted style sheet', () => {
   assert.match(PAGE, /if \(log\.style\.paddingBottom !== h\) \{ log\.style\.paddingBottom = h; log\.style\.scrollPaddingBottom = h; \}\n\s*\/\*[^*]*\*\/\n\s*if \(CH\) CH\.trackFoot\(bottom\.offsetHeight\);/,
     'in floatH, beside the log\'s padding under its last row');
   assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
-  /* trackFoot in a page of a document stand-in: one sheet adopted, its rule set again only when the height changes. */
+  /* trackFoot run on a stand-in document: one sheet is adopted, and its rule is set again only when the height
+     changes. */
   const sheets = [];
   class Sheet { constructor() { this.text = ''; this.sets = 0; sheets.push(this); } replaceSync(t) { this.text = t; this.sets++; } }
   const saved = { CSSStyleSheet: global.CSSStyleSheet, document: global.document };
   const i = OWN.indexOf('    let trackSheet = null;');
   const j = OWN.indexOf('    /* ---- the header ---- */', i);
-  assert.ok(i > 0 && j > i, 'trackFoot is where it was');
+  assert.ok(i > 0 && j > i, 'trackFoot between its two markers in codex-chrome.js');
   try {
     global.CSSStyleSheet = Sheet;
     global.document = { adoptedStyleSheets: [] };
@@ -64,7 +65,7 @@ test('chat.js gives a Codex page the bar\'s height each time it lays the bar out
     assert.equal(document.adoptedStyleSheets.length, 1);
     assert.equal(sheets[0].text, CH.trackFootRule(130));
     trackFoot(130);
-    assert.equal(sheets[0].sets, 1, 'nothing set again for the same height');
+    assert.equal(sheets[0].sets, 1, 'the same height writes nothing');
     trackFoot(176);
     assert.equal(document.adoptedStyleSheets.length, 1, 'still one sheet');
     assert.equal(sheets[0].text, CH.trackFootRule(176));
@@ -73,7 +74,7 @@ test('chat.js gives a Codex page the bar\'s height each time it lays the bar out
 
 /* ---- an approval that comes in ---- */
 
-/* An element stand-in that matches TYPED_FIELD as the browser would: what it or an ancestor is. */
+/* An element stand-in that matches TYPED_FIELD as the browser would, by its own kind or an ancestor's. */
 function node(kind, parent = null) {
   return { kind, parent, closest(sel) {
     assert.equal(sel, CH.TYPED_FIELD);
@@ -88,7 +89,7 @@ test('a question takes the focus from what takes no typed text, not from the mes
   const box = Object.assign(node('textarea'), { value: '' });
   assert.equal(CH.askTakesFocus(box, box), false, 'the message box: not while the user is typing in it');
   assert.equal(CH.askTakesFocus(box, box, false), false, 'the message box the user put the focus in, or typed in since');
-  assert.equal(CH.askTakesFocus(box, box, true), true, 'the empty message box the page put the focus back in, nothing typed since');
+  assert.equal(CH.askTakesFocus(box, box, true), true, 'the empty box, when the page put the focus back and nothing was typed since');
   box.value = 'a draft';
   assert.equal(CH.askTakesFocus(box, box, true), false, 'not with words in it, though the page put the focus there');
   assert.equal(CH.askTakesFocus(node('input'), box, true), false, 'another field, whatever the box');
@@ -122,7 +123,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   const i = PAGE.indexOf('  function focusComingAsk(tries) {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /const entry = openPermission\(\);\n\s*if \(!entry\) \{ focusComingQuestion\(tries\); return; \}\n\s*if \(askFocused\.has\(entry\)\) return;/, 'the oldest approval waiting, once; with none, a question');
+  assert.match(body, /const entry = openPermission\(\);\n\s*if \(!entry\) \{ focusComingQuestion\(tries\); return; \}\n\s*if \(askFocused\.has\(entry\)\) return;/, 'the oldest waiting approval gets the focus once; with no approval, the coming question does');
   assert.match(body, /b\.classList\.contains\('primary'\) && canFocus\(b\)/, 'its first answer, Allow once');
   assert.match(body, /requestAnimationFrame\(\(\) => focusComingAsk\(tries \+ 1\)\)/, 'looked for again until its card shows');
   assert.match(body, /askFocused\.add\(entry\);\n\s*if \(!document\.hasFocus\(\) \|\| \[\.\.\.document\.querySelectorAll\('\[aria-modal="true"\]'\)\]\.some\(canFocusIn\)\) return;/,
@@ -148,9 +149,9 @@ function askPage(focus) {
   const b = PAGE.indexOf("  /* Enter's answer to a request", a);
   const i = PAGE.indexOf('  let asksWaiting = 0;');
   const j = PAGE.indexOf("  /* Whether the page's Find in session bar is open. */", i);
-  assert.ok(a > 0 && b > a && i > 0 && j > i, 'the functions are where they were');
+  assert.ok(a > 0 && b > a && i > 0 && j > i, 'the functions between their markers in chat.js');
   const doc = { activeElement: null, hasFocus: () => true, querySelectorAll: () => [] };
-  /* focus() leaves the element that had the focus with a blur, as the browser does. */
+  /* focus() fires blur on the element that had the focus, as the browser does. */
   const el = (kind, extra = {}) => ({ kind, on: {}, closest(sel) { return kind === 'textarea' && sel === CH.TYPED_FIELD ? this : null; },
     addEventListener(type, f) { (this.on[type] = this.on[type] || []).push(f); },
     focus() { const was = doc.activeElement; if (was === this) return; doc.activeElement = this; for (const f of (was && was.on && was.on.blur) || []) f(); }, ...extra });
@@ -217,14 +218,14 @@ test('a Codex approval that comes in while the user types in the message box tak
   assert.equal(p.doc.activeElement, p.box);
 });
 
-test('a Codex approval that comes in with the focus on the log, or on nothing, takes it on its Allow once', () => {
+test('a Codex approval that comes in while the focus is on the log, or on nothing, moves it to its Allow once', () => {
   for (const at of ['log', 'nothing']) {
     const p = askPage(at);
     const e = p.card('c1');
     p.noteAsks();
     assert.equal(p.doc.activeElement, e.decide[0], `from ${at}`);
   }
-  /* Its card not drawn yet: Allow once takes the focus once it can. */
+  /* Allow once takes the focus as soon as its card is drawn. */
   const q = askPage('log');
   const late = q.card('c2');
   for (const b of late.decide) b.unshown = true;
@@ -247,7 +248,7 @@ test('in a run of Codex approvals, each takes the focus on its Allow once from t
   const p = askPage('log');
   const one = p.card('c1');
   p.noteAsks();
-  assert.equal(p.doc.activeElement, one.decide[0], 'the first takes the focus on its Allow once');
+  assert.equal(p.doc.activeElement, one.decide[0], 'the first moves the focus to its Allow once');
   allow(p, one);
   p.clock.at += 100;
   p.timeUp();

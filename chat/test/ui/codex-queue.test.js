@@ -66,8 +66,8 @@ test('the page draws Codex\'s queue at the end of the log as your message\'s box
   assert.match(paint, /time\.textContent = it\.at \? stamp\(it\.at\) : '';/, 'with its time');
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/, 'and Queued at its top right');
   assert.match(paint, /act\('edit', 'edit', W\.edit, \(\) => api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id \}\)\)/,
-    'Edit message asks for the message out of the queue, as Codex\'s own page takes it out into the message box');
-  assert.ok(!/chip-edit|queueEditing/.test(paint), 'nor is it edited where it waits, to be sent anyway when the turn ends');
+    'Edit message asks to take the message out of the queue, as Codex\'s own page moves it into the message box');
+  assert.ok(!/chip-edit|queueEditing/.test(paint), 'and it is not edited in the queue, where it would still be sent when the turn ends');
   assert.match(PAGE, /agentQueueNow = caps\.queue && h\.agentQueue \? h\.agentQueue : null;/);
   assert.match(PAGE, /if \(caps\.queue && head && head\.status !== 'idle' && agentQueueNow && agentQueueNow\.items\.length && !agentQueueNow\.paused\) api\.postMessage\(\{ type: 'queueAction', action: 'steer' \}\);/);
   assert.match(CSS, /\.chip-act \{[^}]*border-radius: 6px;/);
@@ -111,7 +111,7 @@ test('the panel takes the queue\'s buttons to the conversation, and Turn off que
     assert.deepEqual(conv.calls, [['steerQueued', 'q1'], ['steerQueued', 'q2'], ['unqueue', 'q1'], ['resumeQueue']]);
     assert.deepEqual(updated, [['agentTower.chat', 'codex.followUpQueueMode', 'steer'], ['agentTower.chat', 'codex.followUpQueueMode', 'queue']], 'Turn on queueing sets it back');
     assert.equal(panel.posted.filter((m) => m.type === 'composer').pop().followUp, 'queue', 'the page is told which one the setting is');
-    assert.ok(!panel.posted.some((m) => m.type === 'draft' || m.type === 'compose'), 'a deleted message is gone, the message box left as it is, as on Codex\'s own page');
+    assert.ok(!panel.posted.some((m) => m.type === 'draft' || m.type === 'compose'), 'deleting a message leaves the message box as it is, as on Codex\'s own page');
     panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q2', text: 'words the page no longer sends' });
     await until(() => panel.posted.some((m) => m.type === 'attachPicked'));
     assert.deepEqual(conv.calls.slice(4), [['unqueue', 'q2']], 'Edit message takes the message out of the queue, so that it is not sent when the turn ends');

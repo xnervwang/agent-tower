@@ -463,8 +463,8 @@ async function runSignIn(t) {
     const bare = await until(async () => ((await titleButton('Session History')) === 0 && (await titleButton('New Session')) === 0 ? true : null), 10000);
     check(!!bare, 'while the sidebar shows Codex\'s sign-in page its title bar has no Session History and no New Session',
       { history: await titleButton('Session History'), newSession: await titleButton('New Session') });
-    /* A new Codex conversation in an editor tab shows the same sign-in page over its page, as Codex's own page in a tab
-       does, with no message box to type in. */
+    /* A new Codex conversation in an editor tab shows the same sign-in page in place of the conversation, as Codex's own
+       page in a tab does. */
     const signInTab = () => until(async () => {
       const area = await page.locator('#workbench\\.parts\\.editor').first().boundingBox().catch(() => null);
       if (!area) return null;
@@ -495,7 +495,7 @@ async function runSignIn(t) {
       await shot('cxs1b-codex-signin-tab', { features: ['cx-chrome-signin'], part: '#workbench\\.parts\\.editor',
         expect: 'An editor tab of a new Codex conversation whose whole page is Codex\'s sign-in page: the "Codex" wordmark, the bold question "How do you want to sign in?", the "Sign in with ChatGPT" card in the same green as in the sidebar and under it "Use API Key" and "Use device code". No message box, no conversation and no "Recent sessions" list.' });
     }
-    /* The tab that command opened goes again, whatever it showed. */
+    /* Closes the tab that command opened, whatever it showed. */
     const opened = await until(async () => (((await ext('return api.test.chatPages();').catch(() => null)) || []).some((x) => !pagesBefore.has(x)) ? true : null), 5000);
     if (opened) await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
     await until(async () => (!((await ext('return api.test.chatPages();').catch(() => null)) || []).some((x) => !pagesBefore.has(x)) ? true : null), 10000);

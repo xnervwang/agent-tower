@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * cx-ask-live: a question that Codex's model asks with request_user_input, on the real codex program: the version
- * test/codex-protocol.json records, taken from npm (test/codex-against-latest.js fromNpm), or, on a machine that cannot
- * reach npm, the program AGENT_TOWER_CHAT_CODEX_PROGRAM names once it reports that version. That program runs the
- * conversation; the model behind it is a stand-in on 127.0.0.1 named in the config.toml of the window's Codex home,
- * with features.default_mode_request_user_input and tools.experimental_request_user_input.enabled on, so that Codex
- * offers the tool in its default mode. Codex 0.177 and later ask such a question without blocking (isBlocking false),
- * and answer it themselves when nobody does.
+ * cx-ask-live: a question that Codex's model asks with request_user_input, on the real codex program at the version
+ * test/codex-protocol.json records: the program AGENT_TOWER_CHAT_CODEX_PROGRAM names once it reports that version (set
+ * on a machine that cannot reach npm), else one taken from npm (test/codex-against-latest.js fromNpm). That program
+ * runs the conversation; the model behind it is a stand-in on 127.0.0.1 named in the config.toml of the window's Codex
+ * home, with features.default_mode_request_user_input and tools.experimental_request_user_input.enabled on, so that
+ * Codex offers the tool in its default mode. Codex 0.177 and later ask such a question without blocking (isBlocking
+ * false), and answer it themselves when nobody does.
  *
  * Once in a tab and once in the side bar, a new conversation is sent ASK_MESSAGE, which the stand-in answers by
  * searching for the tool and then calling it with QUESTION and its two options; the page shows a card over the message
@@ -173,14 +173,14 @@ async function run(t) {
   if (program) {
     let said = '';
     try { said = cp.execFileSync(program, ['--version'], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { said = String(e && e.message || e); }
-    if (!check(said.split(/\s+/).includes(VERSION), `codex ${VERSION} is the program AGENT_TOWER_CHAT_CODEX_PROGRAM names, for the question step`, { program, said })) return;
+    if (!check(said.split(/\s+/).includes(VERSION), `the program in AGENT_TOWER_CHAT_CODEX_PROGRAM is codex ${VERSION}`, { program, said })) return;
   } else {
     try { ({ program } = await fromNpm(work, VERSION)); } catch (e) {
-      check(false, `codex ${VERSION} is taken from npm for the question step`,
-        `${String(e && e.message || e)}; on a machine with no way to npm, AGENT_TOWER_CHAT_CODEX_PROGRAM names a codex ${VERSION} program`);
+      check(false, `codex ${VERSION} is taken from npm`,
+        `${String(e && e.message || e)}; on a machine that cannot reach npm, set AGENT_TOWER_CHAT_CODEX_PROGRAM to a codex ${VERSION} program`);
       return;
     }
-    check(true, `codex ${VERSION} is taken from npm for the question step`);
+    check(true, `codex ${VERSION} is taken from npm`);
   }
   const where = await call('const p = require("path"), os = require("os"); return { codexHome: process.env.CODEX_HOME || p.join(os.homedir(), ".codex"), folder: (vscode.workspace.workspaceFolders || [])[0] ? vscode.workspace.workspaceFolders[0].uri.fsPath : "" };');
   const home = where && where.codexHome;
@@ -281,6 +281,6 @@ async function ask(t, model, chat, where, n) {
   check(!!after && !after.broken, `${where}: the turn ends with the reply to the answer, and the card is gone`, end);
 }
 
-/* The step opens its second conversation in the secondary side bar: the side bar is left as the step found it, so that
-   the steps after it have the editor area's room (lib/editor-room.js). */
+/* The step opens its second conversation in the secondary side bar; the steps after it need the editor area's room
+   back. */
 module.exports = { run: sideLeftAsFound(run), startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };

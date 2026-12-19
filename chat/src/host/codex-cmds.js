@@ -61,10 +61,10 @@
  * page(composer, { panel, post, waiting }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
  * 'codexEnter' { behavior, followUp } and 'codexPlace' { where: 'tab' | 'sidebar' }, where the page is, whose background it takes.
- * A page in a tab whose conversation waits for its first message (`waiting()`) while Codex has no credentials and its
- * provider takes an OpenAI sign-in shows the home page's sign-in page over it (media/codex-signin.js), as Codex's own
- * page in a tab shows its sign-in page: it hears homeCodex { on, signIn } and the sign-in's states, and asks with
- * homeSignIn as the home page does, until Codex is signed in.
+ * While Codex has no credentials and its provider takes an OpenAI sign-in, a page in a tab whose conversation waits for
+ * its first message (`waiting()`) shows the home page's sign-in page (media/codex-signin.js), as Codex's
+ * own tab does: it hears homeCodex { on, signIn } and the sign-in's states, and asks with homeSignIn as the home page
+ * does, until Codex is signed in.
  * followUp is 'queue' or 'steer', agentTower.chat.codex.followUpQueueMode as Codex's page reads it ('interrupt' is 'steer'),
  * by which the page names its send button while a turn runs; the page hears 'codexEnter' again when that setting changes.
  */
@@ -535,8 +535,8 @@ function createCodexCmds(deps) {
       if (signSub && typeof signSub.dispose === 'function') subs.push(signSub);
     } catch (_) { signSub = null; }
   }
-  /* The pages in tabs that show the sign-in page (page() below), each { post }: a sign-in's state goes to them as well
-     as to the home page. */
+  /* The pages in tabs that show the sign-in page (page() below), each kept as { post }. A sign-in's state goes to
+     each of them as well as to the home page. */
   const signInPages = new Set();
   const signInSays = (msg) => {
     homeSays(msg);
@@ -556,8 +556,9 @@ function createCodexCmds(deps) {
     if (needed) { signInPages.add(p); followSignIn(); } else signInPages.delete(p);
     try { p.post({ type: 'homeCodex', on: true, signIn: needed }); } catch (_) { /* the page is gone */ }
   }
-  /* A homeSignIn of the sign-in page in a tab: as the home page's (homeSignIn), its answer to that page; the sign-in
-     done and its step seen, the conversation's page; the device code's toast as the page's note. */
+  /* Handles a homeSignIn from the sign-in page in a tab and answers that page. Once
+     the sign-in is done and its step seen, the tab shows the conversation's page; the device code's toast
+     becomes the page's note. */
   async function tabSignIn(p, m) {
     if (m && m.how === 'refresh') { await signInAgain(p); return; }
     const said = await homeSignIn(m);
