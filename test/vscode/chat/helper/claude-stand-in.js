@@ -24,7 +24,9 @@
  * CLAUDE_STAND_IN_TRANSCRIPT=1 has it write the conversation's transcript where Claude Code writes it (projects/ under
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
- * (rename_session) a custom-title record, as Claude Code's rename writes one.
+ * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
+ * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record,
+ * as a program that resumes the session goes on from it.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -56,6 +58,9 @@
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
  * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
  * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
+ * CLAUDE_STAND_IN_CHAIN=1 also has each record it keeps in the transcript under no uuid of its own get a random one, as
+ * the program's records do (keptUuid()), rather than one numbered from the start of the process, which the next process
+ * would give its own records again.
  *
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
@@ -67,6 +72,7 @@
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -147,6 +153,12 @@ function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 }
+/* The uuid of the record numbered `n` that a process keeps in the transcript (`n` counted from its start), for one that
+   has none of its own: with CLAUDE_STAND_IN_CHAIN=1 a random one, as the program gives each record, so that the processes
+   that go on with one transcript never give two of its records the same uuid; else one made from `n`. */
+function keptUuid(n, env = process.env) {
+  return env.CLAUDE_STAND_IN_CHAIN === '1' ? crypto.randomUUID() : `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+}
 /* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
 const TURN = Object.freeze({
   opening: 'I will list the source folder, read the README and ask a subagent to look around.',
@@ -218,10 +230,16 @@ function main() {
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
+  if (transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1') {
+    try {
+      const last = fs.readFileSync(transcript, 'utf8').split('\n').filter((l) => l.startsWith('{"parentUuid"')).pop();
+      if (last) parentUuid = JSON.parse(last).uuid || null;
+    } catch (_) { /* a new transcript */ }
+  }
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
-    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : keptUuid(++seq);
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
