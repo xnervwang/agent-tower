@@ -15,7 +15,7 @@
  *        (`withStart`, chat/test/ui/fake-conversation.js) says "Thinking…" while the model thinks and "Thought for Ns"
  *        once a call comes after it; that call's time line and that of the question the step dismisses are spans
  *        with no "Ns" after them.
- * The Claude Code channel setting changed for the stand-in is put back, and the tabs are closed.
+ * Afterwards the step puts back the Claude Code channel setting it changed for the stand-in and closes the tabs.
  */
 const fs = require('fs');
 const path = require('path');

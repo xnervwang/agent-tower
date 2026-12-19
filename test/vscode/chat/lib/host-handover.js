@@ -4,30 +4,31 @@
 
 'use strict';
 /*
- * An older release's conversation host with work going when the package under test is installed over it, for
+ * Installs the package under test over an older release whose conversation host has work going, for
  * test/vscode/chat/run.js (steps host-handover and host-handover-mix) on the fake backend, the stand-in claude program
  * and the stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released
- * package (host-mix.js oldPackage()): in its host a Claude Code conversation runs a command that does not end yet,
- * another waits for a permission, a third is idle, an OpenCode conversation waits for a permission, and an OpenCode and
- * a Codex one are idle.
+ * package (host-mix.js oldPackage()). Its host runs three Claude Code conversations (one running a command that has
+ * not ended, one waiting for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle
+ * OpenCode and an idle Codex conversation.
  *
- * host-handover: the package under test is installed over it with --force, in the same folders, and the window is only
- * reloaded, as an update from the marketplace does. The OpenCode permission is answered first, while the Claude Code
- * command runs and its permission waits: a host may hand over then, leaving those two programs running for the next
- * host, which takes them on. Then the command ends and the Claude Code permission is answered, on whichever host has
- * them: each turn ends with its reply, the command's page has its whole turn, the host runs the new build, and no host
- * stops a program it took on for what that program wrote to its transcript itself.
+ * host-handover: the package under test is installed over it with --force, in the same extensions and user data
+ * folders, and the window is only reloaded, as an update from the marketplace does. The OpenCode permission is answered
+ * first, while one Claude Code conversation's command runs and another's permission waits: a host may hand over then,
+ * leaving those two conversations' programs running for the next host, which takes them on. Then the command ends and
+ * the Claude Code permission is answered, on whichever host has them: each turn ends with its reply, the command's page
+ * shows the whole turn, and the host runs the new build. No host stops a program it took on because of something that
+ * program wrote to its own transcript.
  *
  * host-handover-mix: the same work, the package under test installed, then the released package put back and the
- * package under test installed once more, each with the window reloaded only, before any of it ends; then all of it
- * ends at once.
+ * package under test installed once more, each with the window reloaded only, while the command still runs and both
+ * permissions still wait; then the held command is released and both permissions are answered at once.
  *
  * The stand-in claude writes each conversation's transcript, as Claude Code does, from which a host that did not run a
  * conversation's program shows its history.
  *
- * AGENT_TOWER_HANDOVER_ROUNDS runs it that many times over (1 by default), each round with a window and folders of its
- * own. Each round prints a timeline of what the step did and what the host logged, and copies the host's log and the
- * window's logs into the run's folder.
+ * AGENT_TOWER_HANDOVER_ROUNDS runs the step that many times over (1 by default), each round with a window and folders
+ * of its own. Each round prints a timeline of what the step did and what the host logged, and copies the host's log
+ * and the window's logs into the run's folder.
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,12 +45,13 @@ const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 /* How long the host may take to hand over once nothing holds it. */
 const HANDOVER_MS = 120000;
-/* How long the step watches the swapped window while the work goes on, for a host that hands over then. */
+/* How long the step watches the swapped window while the work goes on, in case a host hands over during it. */
 const WATCH_MS = 20000;
 
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
    holds the hand-over each time that changes, each request to hand over, and what each Claude Code conversation has
-   going as the host hands over. The code is otherwise the release's own. With python3 only (it rewrites the zip). */
+   going as the host hands over. The code is otherwise the release's own. Used only with AGENT_TOWER_HANDOVER_TRACE=1,
+   and needs python3, which writes the traced copy of the release's .vsix. */
 const TRACE_PY = String.raw`
 import sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
@@ -89,7 +91,8 @@ function tracedPackage(pkg, dir) {
   return out;
 }
 
-/* The build of the host copy a host process runs from (src/agent-host/install.js names the copy after it). */
+/* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
+   its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
 /* The lines of the host's log from byte `from` on, each { at, pid, text }. */
@@ -121,7 +124,8 @@ async function round(t, n, mix) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step or round on this home, nor a claim of its build. */
+  /* No host of an earlier step or round on this home, nor a build.json in d.run, the record of the build an earlier
+     window asked the host to run. */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
@@ -131,9 +135,9 @@ async function round(t, n, mix) {
   const mark = (what) => { marks.push({ at: Date.now(), what }); };
 
   let older = '';
-  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `${label}: the released package ${OLD_VERSION} is at hand`, e.message); return null; }
-  /* An older package brought under another name (a .vsix is left out of a copy of the tree): VS Code installs a file
-     only by that ending. */
+  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `${label}: the released package ${OLD_VERSION} is available`, e.message); return null; }
+  /* The older package arrives under another name, since a copy of the tree leaves out .vsix files; VS Code installs a
+     file only if its name ends in .vsix. */
   if (!/\.vsix$/i.test(older)) {
     const copy = path.join(t.root, 'old-package', `${path.basename(older).replace(/\.[^.]*$/, '').replace(/\.vsix$/i, '')}.vsix`);
     fs.mkdirSync(path.dirname(copy), { recursive: true });
@@ -168,15 +172,15 @@ async function round(t, n, mix) {
     }
     return null;
   };
-  /* Whether the page of `id`, brought to the front (a tab behind another has no page to read), is idle with `text` in
-     it `times` times or more. */
+  /* Brings the tab of `id` to the front, since a tab behind another has no page to read, and waits until its page is
+     idle with `text` in it at least `times` times. */
   const answered = async (id, text, times = 1, ms = 60000) => { await front(id, 15000); return until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
     const k = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
     return k >= times ? k : null;
   }, ms); };
-  /* Where the work stands on its pages: the command's page working, each permission's card there. A page can take a
-     while to come back after a reload, the first one most. */
+  /* Reads where the work stands on its pages: whether the command's page is working and each permission's card shows.
+     A page can take a while to come back after a reload, the first one most. */
   const work = async (busy, ask, ocWait) => {
     const fb = await front(busy.id, 30000);
     const running = !!fb && !!(await until(() => fb.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null).catch(() => null), 10000));
@@ -197,7 +201,7 @@ async function round(t, n, mix) {
     const busy = await common.open(tOf, name, TRANSCRIPT);
     if (busy) { opened.push(busy); await busy.send(`[turn:host-mix] hold ${hold}`); }
     check(!!busy && !!(await until(() => busy.f.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent) || null), 30000)),
-      `${label}: in the released host a Claude Code conversation runs a command that does not end yet`);
+      `${label}: in the released host a Claude Code conversation runs a command that has not ended`);
     const ask = await common.open(tOf, name, TRANSCRIPT);
     if (ask) { opened.push(ask); await ask.send('[turn:host-mix] ask'); }
     check(!!ask && !!(await until(() => ask.f.$(ALLOW), 30000)), `${label}: another waits for a permission`);
@@ -223,7 +227,7 @@ async function round(t, n, mix) {
     check(first.length === 1 && !!oldBuild, `${label}: one host runs, from the released package's copy`, first);
     mark('work going in the released host');
 
-    // H2. The package under test over it, the window reloaded only.
+    // H2. Install the package under test over it and only reload the window.
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the released one, in the same folders`, r1.out);
@@ -253,15 +257,16 @@ async function round(t, n, mix) {
       mark(`after the second swap: command running ${s4.running}, Claude Code permission waiting ${s4.asking}, OpenCode permission waiting ${s4.ocAsking}`);
       check(s4.running && s4.asking && s4.ocAsking, `${label}: after the second swap the command still runs and both permissions still wait`, s4);
     } else {
-      /* A while with the work going, for a host that would hand over now. */
+      /* Waits WATCH_MS with the work going, in case a host hands over now. */
       await sleep(WATCH_MS);
       const s3 = await work(busy, ask, ocWait);
       mark(`${WATCH_MS / 1000} s on: command running ${s3.running}, Claude Code permission waiting ${s3.asking}, OpenCode permission waiting ${s3.ocAsking}`);
       check(s3.running && s3.asking && s3.ocAsking, `${label}: ${WATCH_MS / 1000} s on the command still runs and both permissions still wait`, s3);
     }
 
-    // H3. host-handover: the OpenCode permission answered first, which an older host may wait for, while the Claude Code
-    // command runs and its permission waits; the host may hand over then, leaving those programs to the next one.
+    // H3. host-handover: the OpenCode permission answered first, which an older host may wait for, while one Claude
+    // Code conversation's command runs and another's permission waits; the host may hand over then, leaving those
+    // programs to the next one.
     let allow2 = null;
     let movedEarly = null;
     const newBuildOf = () => (readClaim(d) || {}).build || '';
@@ -278,7 +283,7 @@ async function round(t, n, mix) {
       check(s4.running && s4.asking, `${label}: with the OpenCode permission answered, the Claude Code command still runs and its permission still waits, on their pages`, s4);
     }
 
-    // H4. The work over: each turn ends with its reply, and the host runs the new build.
+    // H4. Once the work is over, each turn has ended with its reply and the host runs the new build.
     mark('releasing the command and answering the permissions');
     fs.writeFileSync(hold, 'go');
     const fa2 = await front(ask.id);
@@ -293,7 +298,7 @@ async function round(t, n, mix) {
     const askEnded = !!allow && !!(await answered(ask.id, ASK.allowed, 1, 30000));
     mark(`the command's turn ended with its reply ${heldEnded}; the Claude Code permission answered ${!!allow}, its turn ended with its reply ${askEnded}; the OpenCode permission answered ${!!allow2}`);
     check(heldEnded, `${label}: the command ends and its turn ends with its reply`);
-    check(askEnded, `${label}: the permission answered, its turn ends with its reply`);
+    check(askEnded, `${label}: once the permission is answered, its turn ends with its reply`);
     check(!!allow2, `${label}: the OpenCode permission is still there to answer`);
     const newBuild = newBuildOf();
     const moved = await until(runsNew, HANDOVER_MS);
@@ -319,9 +324,9 @@ async function round(t, n, mix) {
     const stale = lines.filter((l) => /another process added to its transcript/.test(l.text)).length;
     out = { early, handedOver: !!h, ...(h || {}), released, tookOn, stale };
     check(!early || tookOn >= 2, `${label}: the next host takes on the programs left running`, { tookOn, h });
-    check(stale === 0, `${label}: no host stops a program it took on for what that program wrote itself`, { stale });
+    check(stale === 0, `${label}: no host stops a program it took on because of something that program wrote to its own transcript`, { stale });
     check(!early || h.leftLive + h.leftClosed >= 2,
-      `${label}: a host that hands over while the work goes on leaves the programs of the command and of the permission running for the next host`, h);
+      `${label}: a host that hands over while the work goes on leaves the command's and the permission's programs running for the next host`, h);
   } finally {
     const lines = hostLines(hostLog, logFrom);
     for (const l of lines.filter((x) => /handing the host over|program\(s\) running for the next|the engine stops it|left to the next conversation host|took on .* program|listening on|channel starts changed|starts again with them|another process added|^trace|Claude Code: trace/.test(x.text))) {
@@ -329,7 +334,7 @@ async function round(t, n, mix) {
     }
     const t0 = marks.length ? Math.min(...marks.map((m) => m.at)) : 0;
     for (const m of marks.sort((a, b) => a.at - b.at)) console.log(`  note  ${label} ${new Date(m.at).toISOString().slice(11, 23)} (+${((m.at - t0) / 1000).toFixed(1)} s) ${m.what}`);
-    if (out) console.log(`  note  ${label} result: ${out.handedOver ? `handed over ${out.early ? `${((out.released - out.at) / 1000).toFixed(1)} s before the work was released` : 'after the work was released'}, programs left running ${out.kept} (${out.leftLive} as they run, ${out.leftClosed} finishing), stopped ${out.stopped}, stopped finishing ${out.finishing}, taken on by the next host ${out.tookOn}` : 'no hand-over in the log'}`);
+    if (out) console.log(`  note  ${label} result: ${out.handedOver ? `handed over ${out.early ? `${((out.released - out.at) / 1000).toFixed(1)} s before the work was released` : 'after the work was released'}, programs left running ${out.kept} (${out.leftLive} as they run, ${out.leftClosed} finishing), stopped ${out.stopped}, stopped but not killed ${out.finishing}, taken on by the next host ${out.tookOn}` : 'no hand-over in the log'}`);
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
     try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     for (const c of opened) await c.close().catch(() => {});
@@ -350,7 +355,7 @@ async function run(t, { mix = false } = {}) {
   if (rounds > 1) {
     const got = results.filter(Boolean);
     console.log(`  note  ${mix ? 'host-handover-mix' : 'host-handover'}: ${got.length} of ${rounds} round(s) ran to the end; the host handed over before the work was released in ${got.filter((r) => r.early).length}, `
-      + `and stopped a program with work going in ${got.filter((r) => r.early && r.leftLive + r.leftClosed < 2).length}`);
+      + `and left fewer than two programs running for the next host in ${got.filter((r) => r.early && r.leftLive + r.leftClosed < 2).length}`);
   }
 }
 

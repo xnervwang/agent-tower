@@ -52,8 +52,8 @@ const num = (v) => {
 /* Whether a subagent's task runs in the background. */
 const placeOf = (ev, kept) => (typeof ev.backgrounded === 'boolean' ? ev.backgrounded : kept && typeof kept.backgrounded === 'boolean' ? kept.backgrounded : undefined);
 const placed = (b) => (typeof b === 'boolean' ? { backgrounded: b } : {});
-/* A running subagent's `progress` as an event carries it (src/engines/claude/subagent-data.js): { step, tool, summary,
-   toolUses } with the ones it has, or null for none. */
+/* The `progress` of a running subagent's event (src/engines/claude/subagent-data.js): { step, tool, summary,
+   toolUses } with the fields it has, or null for none. */
 function progressOf(p) {
   if (!p || typeof p !== 'object') return null;
   const out = {};
@@ -456,7 +456,7 @@ function createSessionManager(deps) {
           /* Whether it handed back its report and waits on a command of its own (Claude Code's `parked`). */
           const parked = ev.parked === true;
           const backgrounded = placeOf(ev, was || prior);
-          /* What its progress messages said (Claude Code's `progress`), kept from an earlier event without one. */
+          /* An event without `progress` keeps the one an earlier event gave. */
           const progress = progressOf(ev.progress) || (was ? was.progress || null : null);
           if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
             && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked && was.backgrounded === backgrounded
@@ -733,11 +733,13 @@ function createSessionManager(deps) {
     /* A turn in progress queues the text. `extra` is { images, files } as conversation.send takes it. Returns a Promise
        of whether the conversation took it, as src/delivery-receipt.js tells it ({ taken, how } or { taken: false,
        reason }), for one who hands on a message to say so. */
-    send(id, text, extra) {
+    send(id, text, extra, how) {
       const e = entries.get(id);
       if (!e) throw new Error('the conversation is not open in this window');
       const conv = e.conversation;
-      const got = receive(conv, () => (extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
+      /* `how` ({ op }) for a conversation that keeps its sends (conversation host): a message sent again under its id. */
+      const kept = how && conv.keepsSends === true;
+      const got = receive(conv, () => (kept ? conv.send(text, extra || {}, how) : extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
         { engine: String(conv.engine || ''), text, log: (l) => log(`send to ${id}: ${l}`) });
       e.receipts.add(got);
       got.done.then((r) => {

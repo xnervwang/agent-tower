@@ -7,21 +7,26 @@
  * A Claude Code page's scheduled prompts, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, the turn of helper/stand-in-turns/claude-fired-words.js), with
  * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. While the
- * conversation runs, three schedules set before the program started fire. The two whose records the transcript holds,
- * one written just after the program said it fired and one just before, are boxes as the Claude Code panel draws a
- * prompt nobody typed: a head with a clock, the time and what fired it ("Scheduled task started", "Loop woke up"), no
- * badge, the prompt's words under it, the page's own colour inside a hairline all round with no bar, in Dark Modern,
- * Light Modern and Dark High Contrast; the long one folded under Show more, which opens it whole and Show less folds
- * again. The third, with no record, is the line "Scheduled task started". /rewind lists the message typed alone. Drawn
- * again from the transcript, the two boxes are as they were. The settings and the theme go back as they were.
+ * conversation runs, three schedules fire that were set before the program started. Two of them have records in the
+ * transcript, one written just after the program reported the firing and one just before. Each of these is drawn as the
+ * Claude Code panel draws a prompt nobody typed: a box with the page's background and a 1px border all round, no
+ * coloured bar and no badge, headed by a clock, the time and what fired it ("Scheduled task started", "Loop woke up"),
+ * with the prompt under the head. This holds in Dark Modern, Light Modern and Dark High Contrast. The long prompt is
+ * folded under Show more. The third prompt has no record and is the one-line "Scheduled task started". On hover neither
+ * box nor that line shows Fork or rewind, while the typed message does: the Claude Code panel draws none on a fired
+ * prompt. /rewind lists only the typed message. After a reload the two boxes are drawn the same way from the
+ * transcript, still without Fork or rewind. The settings and the theme are restored.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { LINES } = require('../helper/stand-in-turns/claude-fired-words');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['high-contrast', 'Default High Contrast']];
 
 /* In the page: each scheduled prompt's box ({ head, tip, clock, time, badge, words, folded, more, less, fill, page,
-   typed, edges, bar }), the lines of those with no words ({ label }), the theme and the rows of an open Rewind. */
+   typed, edges, bar, menu }), the lines of those with no words ({ label, menu }), whether the typed message has its
+   Fork or rewind (`typedMenu`), the theme and the rows of an open Rewind. `menu` is whether a row's Fork or rewind
+   could show: not hidden by the page. */
 function readFired() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
   const cv = document.createElement('canvas');
@@ -35,6 +40,8 @@ function readFired() {
   probe.remove();
   const typedBox = [...document.querySelectorAll('#log .msg.user:not(.fired):not(.line-msg) .user-box')].find(shown);
   const typed = typedBox ? rgba(getComputedStyle(typedBox).backgroundColor) : '';
+  const menuOf = (r) => { const b = r.querySelector('button.msg-actions'); return !!b && !b.hidden; };
+  const typedRow = typedBox ? typedBox.closest('.msg.user') : null;
   const boxes = [...document.querySelectorAll('#log .msg.user.fired:not(.line-msg)')].filter(shown).map((r) => {
     const box = r.querySelector('.user-box');
     const cs = getComputedStyle(box);
@@ -45,13 +52,23 @@ function readFired() {
       words: (r.querySelector('.bubble') || {}).innerText || '', folded: !!clip && clip.classList.contains('folded'),
       more: shown(r.querySelector('.fold-more')), less: shown(r.querySelector('.fold-less')), fill: rgba(cs.backgroundColor), page, typed,
       edges: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map((w) => parseFloat(w)),
-      bar: cs.borderLeftColor !== cs.borderTopColor };
+      bar: cs.borderLeftColor !== cs.borderTopColor, menu: menuOf(r) };
   });
-  const marks = [...document.querySelectorAll('#log .msg.user.line-msg.line-mark')].filter(shown).map((r) => ({ label: (r.querySelector('.line-label') || {}).textContent || '' }));
+  const marks = [...document.querySelectorAll('#log .msg.user.line-msg.line-mark')].filter(shown).map((r) => ({ label: (r.querySelector('.line-label') || {}).textContent || '', menu: menuOf(r) }));
   const rewind = document.querySelector('.cl-cover > .cl-dialog-box.cl-rewind-box');
   const rows = rewind && shown(rewind) ? [...rewind.querySelectorAll('.cl-rewind-row .cl-rewind-text')].map((x) => x.textContent.trim()) : null;
   const theme = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
-  return { boxes, marks, rows, theme, text: document.getElementById('log').innerText };
+  return { boxes, marks, rows, theme, typedMenu: typedRow ? menuOf(typedRow) : null, text: document.getElementById('log').innerText };
+}
+
+/* In the page: for the row matching `sel` whose text includes `has`, whether the pointer is on it (`hover`) and
+   whether its Fork or rewind button is showing (`on`). */
+function menuUnder({ sel, has }) {
+  const r = [...document.querySelectorAll(sel)].find((x) => (x.textContent || '').replace(/\s+/g, ' ').includes(has));
+  if (!r) return null;
+  const b = r.querySelector('button.msg-actions');
+  const on = !!b && !b.hidden && b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible' && getComputedStyle(b).display !== 'none';
+  return { hover: r.matches(':hover'), on };
 }
 
 /* In the page: presses Show more (`more`) or Show less on the box whose words begin with `start`. */
@@ -90,31 +107,33 @@ async function steps(t, reloaded) {
   const { call, check, shot, until, sleep } = t;
   const c = await common.open(t, 'fired-box', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
   if (!c) return null;
+  /* A 1px border is one screen pixel in a zoomed-out window (screen-px.js). */
+  const px = await SP.screenPx(c.f);
   const read = () => c.f.evaluate(readFired).catch(() => null);
   const when = (ok, ms = 20000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 200);
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const longOf = (r) => r.boxes.find((b) => flat(b.words).startsWith(flat(LINES.long).slice(0, 40)));
   const shortOf = (r) => r.boxes.find((b) => flat(b.words) === LINES.short);
   try {
-    // FB1. While the conversation runs, three prompts fire: two whose records the transcript holds, one with none.
+    // FB1.
     await c.send('[turn:claude-fired-words] Note it.');
     if (!check(!!(await c.ended(LINES.done, 30000)), `the stand-in answers "${LINES.done}"`, await c.state().catch(() => null))) return c;
     const live = await when((x) => x.text.includes(LINES.third) && x.boxes.length >= 2 && x.marks.length >= 1, 30000);
     const long = live ? longOf(live) : null;
     const short = live ? shortOf(live) : null;
     check(!!long && long.head === 'Scheduled task started' && long.clock && /\d/.test(long.time) && !long.badge && /^Scheduled task started · Sent by the wake-up/.test(long.tip),
-      'the prompt whose record came just after it fired is a box headed by a clock, its time and "Scheduled task started", with no badge, what fired it and who sent it in the head\'s hover', live || (await read()));
-    check(!!long && long.folded && long.more && !long.less, 'its long words fold under Show more', long);
+      'the prompt recorded just after it fired is a box headed by a clock, its time and "Scheduled task started", with no badge, and the head\'s tooltip says what fired it and who sent it', live || (await read()));
+    check(!!long && long.folded && long.more && !long.less, 'the long prompt is folded under Show more', long);
     check(!!short && short.head === 'Loop woke up' && !short.folded && !short.more && !short.badge,
-      'the prompt whose record came just before it fired, of a ScheduleWakeup, is a box headed "Loop woke up" with its words whole', short || (live && live.boxes));
+      'the ScheduleWakeup prompt, recorded just before it fired, is a box headed "Loop woke up" showing the whole prompt', short || (live && live.boxes));
     check(!!live && live.marks.length === 1 && live.marks[0].label === 'Scheduled task started' && live.boxes.length === 2,
       'the prompt with no record is the line "Scheduled task started", not a box', live && { marks: live.marks, boxes: live.boxes.length });
     for (const [tag, name] of THEMES) {
       await theme(name);
       const r = await when((x) => x.theme === tag && x.boxes.length >= 2, 30000);
       const b = r ? shortOf(r) : null;
-      check(!!b && b.fill === b.page && (tag === 'high-contrast' || b.fill !== b.typed) && b.edges.every((w) => Math.abs(w - 1) < 0.01) && !b.bar,
-        `${tag}: a scheduled prompt's box is the page's own colour (not a typed message's fill, but in a high contrast theme, where every message has the page's) inside an edge of 1px all round, with no bar down its left side`, b);
+      check(!!b && b.fill === b.page && (tag === 'high-contrast' || b.fill !== b.typed) && b.edges.every((w) => SP.isEdge(w, 1, px)) && !b.bar,
+        `${tag}: a scheduled prompt's box has the page's background, a 1px border all round and no bar down its left side`, b);
       if (tag === 'dark') {
         await shot('claude-fired-box-01-running-dark', { features: ['claude-fired-box'], part: common.EDITOR,
           expect: 'A Claude Code page in a dark theme while the conversation runs: under the typed message "[turn:claude-fired-words] Note it." and its reply "Noted.", a box with a thin grey edge all round and no blue bar, the page\'s own colour inside, headed by a small clock, a time and "Scheduled task started" in small grey words, then three lines of the prompt "Check the nightly build of the upload client…" fading out with "Show more" at the right; the reply "The nightly build had two failures."; a second such box headed "Loop woke up" holding "Look at the deploy again." whole; the reply "The deploy is done."; a small grey centred line with a clock, a time and "Scheduled task started" and no box; the reply "Twelve tests pass.". Not: a badge "Scheduled wake-up", a box with only a time and no words, or a folded line "Scheduled wake-up: Check…".' });
@@ -122,7 +141,7 @@ async function steps(t, reloaded) {
     }
     await theme('Default Dark Modern');
     await when((x) => x.theme === 'dark', 30000);
-    // FB2. Show more opens the long prompt whole, Show less folds it again.
+    // FB2. Show more and Show less on the long prompt.
     await c.f.evaluate(pressFold, { start: LINES.long.slice(0, 30), more: true });
     const opened = await when((x) => { const b = longOf(x); return b && !b.folded && b.less; }, 10000);
     const o = opened ? longOf(opened) : null;
@@ -131,14 +150,36 @@ async function steps(t, reloaded) {
       expect: 'The same page with the first scheduled prompt\'s box opened: its head with the clock, the time and "Scheduled task started", the three paragraphs of the prompt whole, and "Show less" at the end of its last line.' });
     await c.f.evaluate(pressFold, { start: LINES.long.slice(0, 30), more: false });
     check(!!(await when((x) => { const b = longOf(x); return b && b.folded && b.more; }, 10000)), 'Show less folds it again', await read());
-    // FB3. /rewind lists the message typed alone.
+    // FB2b.
+    const idle = await when((x) => x.typedMenu === true, 15000);
+    check(!!idle && idle.boxes.length >= 2 && idle.boxes.every((b) => !b.menu) && idle.marks.every((m) => !m.menu),
+      'no scheduled prompt, box or line, has a Fork or rewind button, and the typed message has one', idle || (await read()));
+    /* Null when the row is not there; the checks above have already reported that. */
+    const hoverOn = async (sel, has) => {
+      const row = c.f.locator(sel).filter({ hasText: has }).first();
+      if (!(await row.count())) return null;
+      await row.hover();
+      return until(async () => { const x = await c.f.evaluate(menuUnder, { sel, has }).catch(() => null); return x && x.hover ? x : null; }, 5000, 100);
+    };
+    const typedHover = await hoverOn('#log .msg.user:not(.fired):not(.line-msg)', 'Note it.');
+    check(!!typedHover && typedHover.on, 'hovering the typed message shows its Fork or rewind', typedHover);
+    const markHover = await hoverOn('#log .msg.user.line-msg.line-mark', 'Scheduled task started');
+    check(!!markHover && !markHover.on, 'hovering the one-line prompt that has no words shows no Fork or rewind', markHover);
+    const longHover = await hoverOn('#log .msg.user.fired:not(.line-msg)', flat(LINES.long).slice(0, 30));
+    check(!!longHover && !longHover.on, 'hovering the long prompt\'s box shows no Fork or rewind', longHover);
+    const shortHover = await hoverOn('#log .msg.user.fired:not(.line-msg)', LINES.short);
+    check(!!shortHover && !shortHover.on, 'hovering the "Loop woke up" box shows no Fork or rewind', shortHover);
+    await shot('claude-fired-box-03-hover-dark', { features: ['claude-fired-box'], part: common.EDITOR,
+      expect: 'The same page with the pointer on the second scheduled prompt\'s box, headed "Loop woke up" and holding "Look at the deploy again.": no button at its top right, where a message you typed shows a small square with a bent arrow (Fork or rewind) under the pointer.' });
+    await t.page.mouse.move(0, 0);
+    // FB3. What /rewind lists.
     await c.f.fill('#input', '/rewind');
     await c.f.press('#input', 'Enter');
     const rw = await when((x) => Array.isArray(x.rows), 15000);
-    check(!!rw && rw.rows.length === 1 && /Note it\./.test(rw.rows[0]), '/rewind lists the message typed alone: no scheduled prompt and no empty row', rw && rw.rows);
+    check(!!rw && rw.rows.length === 1 && /Note it\./.test(rw.rows[0]), '/rewind lists only the typed message: no scheduled prompt and no empty row', rw && rw.rows);
     await t.page.keyboard.press('Escape');
     await when((x) => x.rows === null, 5000);
-    // FB4. Drawn again from the transcript.
+    // FB4. After a reload, drawn from the transcript.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {
@@ -151,7 +192,9 @@ async function steps(t, reloaded) {
     const bl = back ? longOf(back) : null;
     const bs = back ? shortOf(back) : null;
     check(!!bl && !!bs && bl.head === 'Scheduled task started' && bl.folded && bs.head === 'Loop woke up' && !bl.badge && !bs.badge,
-      'drawn again from its transcript, the two prompts are the same boxes with the same heads, the long one folded', back || (await read()));
+      'after the reload the two prompts are boxes with the same heads, the long one still folded', back || (await read()));
+    const again = await when((x) => x.boxes.length >= 2 && x.typedMenu === true, 15000);
+    check(!!again && again.boxes.every((b) => !b.menu), 'drawn again, still no Fork or rewind on a scheduled prompt\'s box', again || (await read()));
     await sleep(200);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
@@ -159,4 +202,4 @@ async function steps(t, reloaded) {
   return c;
 }
 
-module.exports = { run, readFired };
+module.exports = { run, readFired, menuUnder };

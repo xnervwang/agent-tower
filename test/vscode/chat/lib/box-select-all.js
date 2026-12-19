@@ -11,9 +11,9 @@
  * a few milliseconds after it is sent the key, and none comes within half a second. On the Claude Code page, three
  * times over, "/" typed opens the command menu, Esc closes it, Select All and Backspace empty the box and "@READ" typed
  * at once stays "@READ", with the list of files open; emptied the same way again, "/st" typed at once stays "/st", with
- * the command menu open. Then, the box empty and the conversation idle, Esc twice opens Rewind and Esc closes it, while
- * another key first, Enter, and then one Esc at once opens nothing: only Esc counts toward the two (chat/media/chat.js,
- * the box's keys), though the box looks for Select All first.
+ * the command menu open. Then, with the box empty and the conversation idle, Esc twice opens Rewind and Esc closes it,
+ * but Enter followed at once by one Esc opens nothing: only Esc presses count toward the two (chat/media/chat.js, the
+ * box's keys), even though the box checks for Select All first.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
@@ -106,7 +106,6 @@ async function run(t) {
         await page.keyboard.press('Escape');
         await f.fill('#input', '');
       }
-      /* Esc twice in the empty box of the idle conversation opens Rewind; Enter and then one Esc does not. */
       await f.click('#input');
       await sleep(900);
       await page.keyboard.press('Escape');
@@ -121,7 +120,7 @@ async function run(t) {
         await page.keyboard.press('Escape');
         await sleep(900);
         const once = await f.evaluate(rewindOpen).catch(() => null);
-        check(once === false, 'Claude Code: Enter in the empty box and then one Esc at once opens nothing: only Esc counts toward the two', { rewind: once, box: await read(f) });
+        check(once === false, 'Claude Code: Enter in the empty box followed at once by one Esc opens nothing, since only Esc presses count toward the two', { rewind: once, box: await read(f) });
         if (once) await page.keyboard.press('Escape');
       }
     } finally { await cl.close(); }

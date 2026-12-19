@@ -32,8 +32,8 @@ function visibleModels(list, mode, current) {
 /* The OpenCode model picked last, in the extension's global state (shared by every window and kept across a reload):
    new OpenCode conversations start with it unless agentTower.chat.model is an OpenCode model. The picker of an OpenCode
    conversation's first message keeps its choice only here unless agentTower.chat.engine is opencode, leaving the model
-   setting as the user set it. OpenCode Agent Plus's model is carried over here, not to the setting, as well
-   (src/host/plus-settings.js). */
+   setting as the user set it. The model carried over from OpenCode Agent Plus also goes here rather than to the
+   setting (src/host/plus-settings.js). */
 const KEPT_KEY = 'agentTower.chat.openCodeModel';
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');

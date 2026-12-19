@@ -186,7 +186,7 @@ async function run(t) {
     const savedModel = writes.filter((w) => (w.edits || []).some((e) => e.keyPath === 'model' && e.value === 'gpt-other')
       && (w.edits || []).some((e) => e.keyPath === 'model_reasoning_effort'));
     check(savedModel.length > 0 && writes.every((w) => savedModel.includes(w)),
-      "cx-scope: a model picked in a conversation is saved with its effort to config.toml for the conversations started after it, as on Codex's page", writes);
+      "cx-scope: a model picked in a conversation, with its effort, is saved to config.toml for later conversations, as on Codex's page", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
     /* GPT Other, the model picked above, takes Low, and Codex lists Low as its default. */
@@ -218,9 +218,9 @@ async function run(t) {
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
     if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
       const firstX2 = asked('turn/start').find((q) => q.threadId === x2.id) || {};
-      check(firstX2.model === 'gpt-other', "cx-scope: once a model is picked, the next conversation window A starts runs the model config.toml now names", firstX2);
-      /* Both conversations on gpt-test, the model that offers speeds: step 1 moved the first one to another model, which
-         the second started on. */
+      check(firstX2.model === 'gpt-other', "cx-scope: once a model is picked, window A's next conversation runs the model that config.toml now names", firstX2);
+      /* Both conversations are moved to gpt-test, the model that offers speeds: step 1 moved the first one to another
+         model, which the second started on. */
       const movedFrom = asked('thread/settings/update').length;
       for (const f of [x.f, x2.f]) await f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
       const moved = await until(() => {
@@ -305,7 +305,7 @@ async function run(t) {
     const sharedOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
     await setting('agentTower.chat.codex.contextMeter', true);
     const ownOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
-    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter where it is set, and follows agentTower.chat.codex.contextMeter instead once that is set',
+    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter has a value, and that one from then on',
       { sharedOn: !!sharedOn, sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
     await setting('agentTower.chat.codex.contextMeter', undefined);
     await setting('agentTower.chat.contextMeter', meterWas === null ? undefined : meterWas);

@@ -141,7 +141,7 @@ async function look(t) {
   fs.writeFileSync(path.join(folder, FOLDER, FILE), 'A file for the @ list.\n');
   const c = await common.open(t, 'official-glyphs');
   if (!c) return;
-  /* The conversation's tab's title. */
+  /* The title of the conversation's tab. */
   const tabLabel = () => call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
       return x ? x.label : "";`, c.id);
   /* The image the tab row draws for the conversation's tab. */
@@ -239,9 +239,10 @@ async function look(t) {
       if (tag === 'dark') {
         /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
            earlier step, or the desktop the run is on, may have moved the focus elsewhere, and on Windows another
-           program's window can take it back after the window was put in front, so the tab is read while the window
-           has the focus, the window put in front of the system's windows again each time it is found without it
-           (lib/window-front.js readFocused, which on Windows takes the focus back from another program's window). */
+           program's window can take it back after the window was put in front. So the tab is read while the window
+           has the focus, and whenever the window has lost it, the window is put in front of the system's windows
+           again (lib/window-front.js readFocused, which on Windows takes the focus back from another program's
+           window). */
         const isFocused = () => call('return vscode.window.state.focused;');
         const plain = iconName('stopped', tag);
         const read = await readFocused(page, proc, isFocused, async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 25000);
@@ -257,7 +258,7 @@ async function look(t) {
         { icon: await tabIcon(), label: await tabLabel() });
       if (tag === 'dark') {
         await shot('claude-official-glyphs-02-dark-tab-unread', { features: ['claude-official-glyphs'], part: TAB_ROW,
-          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is Claude Code's orange starburst logo with no dot and no ring, and its title is followed by a colour envelope with an arrow into it. No orange, blue, green or red dot on the logo.` });
+          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is Claude Code's orange starburst logo with no dot of any colour and no ring, and its title is followed by a colour envelope with an arrow into it.` });
       }
     }
   } finally {

@@ -176,8 +176,7 @@ async function run(t) {
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
         `${tag}: the command's box says "Started in the background", the task's id in the hover of those words, not the program's sentence`, { line: b.line, tip: b.tip, said: b.said });
-      // RR4. The subagent's call on one line, its title, no times under it; the subagent the turn waits for has nothing
-      // at the right and no icon, as the panel's row has none for a subagent in the foreground.
+      // RR4. The subagent's call on one line.
       check(a.row && a.title === RUN.agent.description && (a.end === null || a.end.text === '') && !a.link && !a.runs,
         `${tag}: the subagent's call is "${RUN.agent.subagent_type} agent · ${RUN.agent.description}", nothing at its right and no icon while it runs in the foreground`, a);
       check(a.headH <= 24.5 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child });
@@ -207,7 +206,7 @@ async function run(t) {
     const ended = await until(async () => { const x = await read(); return x.agent && !x.agent.runs && x.agent.state === 'state-done' && x.status === 'idle' ? x : null; }, 30000, 200);
     check(!!ended && (ended.agent.end === null || ended.agent.end.text === '') && !ended.agent.link
       && ended.agent.times === '' && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
-      'after the subagent the turn waited for ended, its row still has nothing at its right and no icon, no times under it, its dot in the success mark and still no box', ended ? ended.agent : await read());
+      'after the subagent the turn waited for ended, its row still has nothing at its right and no icon', ended ? ended.agent : await read());
 
     // RR8. The command's end: no line of it in the conversation, nor a line that the agent began the turn the program
     // took the notice up in, as Claude Code's panel draws none while the conversation runs; its row's pill gone.

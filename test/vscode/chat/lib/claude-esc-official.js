@@ -177,9 +177,19 @@ async function run(t) {
   const round = async (name, pages, from, back = from) => {
     const findAll = async () => { const o = {}; for (const [k, find] of Object.entries(pages)) o[k] = await find(); return o; };
     let frames = await findAll();
-    const f = frames[from];
-    if (!check(!!f, `${name}: ${from}'s page is open`, Object.keys(frames).filter((k) => !!frames[k]))) return;
-    await intoBox(t, f);
+    if (!check(!!frames[from], `${name}: ${from}'s page is open`, Object.keys(frames).filter((k) => !!frames[k]))) return;
+    /* The keyboard put in `from`'s box, and the key pressed only once it is there: a page opened just before (Claude
+       Code's side bar starting its session, a conversation starting in Agent Tower's) can still be built again or take
+       the keyboard back after the click, and the click then leaves it where it was. The page is found again and clicked
+       again while it is not there, three times at most. */
+    const missed = [];
+    for (let i = 0; i < 3; i++) {
+      if (frames[from]) await intoBox(t, frames[from]);
+      if (await until(async () => ((await where(t, frames)) === `${from}'s box` ? true : null), 3000, 200)) break;
+      missed.push(await where(t, frames));
+      frames = await findAll();
+    }
+    if (missed.length) console.log(`  note  claude-esc-official ${name}: a click in ${from}'s box left the keyboard in ${missed.join(', then ')} at first`);
     const start = await where(t, frames);
     const tabs = await towerTabs(t);
     const offs = await officialTabs(t);

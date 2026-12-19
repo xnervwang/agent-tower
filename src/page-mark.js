@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The address a webview page loads one of Agent Tower's own files from: the webview's address for it (asWebviewUri)
- * with this install's mark as its query, ?b=<mark>. A package of the same version installed over another goes into the
- * same folder, so without the mark a page made after a reload asks for exactly the addresses a page of the earlier
- * package asked for, and whatever keeps files by their address between the two (the webview service worker's cache,
- * which every window of the editor shares) can answer with the earlier file. The mark is the stamp VS Code writes into
- * the manifest of each copy it installs (build-order.js), which every install changes; an extension VS Code did not
- * install (one run from its folder) has none, and its addresses go without a query.
+ * The address a webview page loads one of Agent Tower's own files from: the address asWebviewUri() gives for it, with
+ * this install's mark as its query, ?b=<mark>. A package of the same version installed over another goes into the same
+ * folder, so without the mark a page made after a reload asks for exactly the addresses a page of the earlier package
+ * asked for, and the webview service worker's cache, which keeps files by their address and which every window of the
+ * editor shares, can answer with the earlier file. The mark is the stamp VS Code writes into the manifest of each copy
+ * it installs (build-order.js), which every install changes; an extension VS Code did not install (one run from its
+ * folder) has none, and its addresses go without a query.
  */
 const path = require('path');
 

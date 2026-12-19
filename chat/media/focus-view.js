@@ -14,7 +14,7 @@
  * background), then how many failed, were blocked by auto mode, were declined or were stopped. A turn with text between
  * its calls has one such row for each run. A click shows the run's calls under it, and a Collapse row after them folds
  * them again. While a call that can move to the background runs, a Run in background button stays under the row, as the
- * panel keeps one there, with why a move did not happen over it.
+ * panel keeps one there; when a move did not happen, the reason is written above the button.
  *
  * The working line's right end says which call runs and since when (clockWords), and the Focus button says what is on
  * screen and what a click does (buttonLabel).

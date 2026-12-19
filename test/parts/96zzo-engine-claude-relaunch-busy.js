@@ -247,24 +247,22 @@ async function stalePart(h) {
       + rec({ type: 'assistant', uuid: '00000000-2222-4222-8222-000000000003', parentUuid: '00000000-2222-4222-8222-000000000002',
         message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'TERMINAL' }], stop_reason: 'end_turn' } }));
     await c.catchUp();
-    await wait(500);
-    eq([!!bg, c.running(), c.pid() === pid, lines.some((l) => /another process added to its transcript; it goes once the work it runs has ended/.test(l))], [true, true, true, true],
-      'a program with a command running in the background keeps running when another process adds to the conversation\'s transcript, and the log says it will stop once the command has ended');
+    const gone = await until(() => !c.running());
+    eq([!!bg, !!gone, lines.some((l) => /the engine stops it: another process added to its transcript/.test(l))], [true, true, true],
+      'a program with a command running in the background is stopped when another process adds to the conversation\'s transcript, though no turn runs and nothing waits for the user');
+    eq(!!await until(() => evs.some((e) => e.type === 'background' && e.id === bg.id && e.status === 'done')), true, 'the background command ends with the program');
     const next = c.send('after the terminal');
-    await wait(600);
-    eq(ran().filter((r) => r.pid === pid).map((r) => r.ran), ['fgkeep'], 'a message sent meanwhile is not written to the program that does not know the terminal\'s turn');
-    await c.stopBackground(bg.id);
     const end = await Promise.race([next, wait(10000).then(() => null)]);
     const after = ran().filter((r) => r.ran === 'after the terminal');
-    eq([!!end && end.type === 'turnEnd', after.length === 1 && after[0].pid !== pid], [true, true],
-      'after the command ends, a new program takes over and runs the message');
+    eq([!!end && end.type === 'turnEnd', after.length === 1 && after[0].pid !== pid, ran().filter((r) => r.pid === pid).map((r) => r.ran)], [true, true, ['fgkeep']],
+      'a new program takes the next message and runs it; the old one never had it');
   } finally {
     c.dispose();
   }
 }
 
 /* A temporary conversation that was let go of (its tab closed) while its program still runs a background command is
-   deleted at once rather than refused: deleting it stops the program with what it runs. */
+   deleted at once instead of refused: deleting it stops the program and the command. */
 async function letGoDeletePart(h) {
   const { eq, wait } = h;
   const s = setup(h, 'letgo-delete');
@@ -281,7 +279,7 @@ async function letGoDeletePart(h) {
     const at = Date.now();
     const temp = await s.engine.deleteTemporary(c.id);
     eq([!!bg, ranBefore, temp && temp.outcome, temp && temp.reason, c.running(), Date.now() - at < 6000], [true, true, 'done', '', false, true],
-      'once let go of, it is deleted at once: its program, still running the background command, is stopped rather than the delete refused');
+      'once let go of, it is deleted at once and its program is stopped, background command and all');
   } finally {
     await s.engine.dispose();
   }
