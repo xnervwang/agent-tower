@@ -5435,6 +5435,10 @@ async function main() {
        with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
        a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page (lib/box-edit-keys.js). */
     if (!real && step('box-edit-keys')) await require('./lib/box-edit-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The message box's keys around Enter as each system's users press them: Shift+Enter, Alt+Enter and Ctrl+J as new
+       lines, Enter and Ctrl+Enter sending, with the @ list open and with useCtrlEnterToSend on, on a Claude Code, a Codex
+       and an OpenCode page and the side bar's home page (lib/box-enter-keys.js). */
+    if (!real && step('box-enter-keys')) await require('./lib/box-enter-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
