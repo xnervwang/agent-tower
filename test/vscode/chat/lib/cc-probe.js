@@ -102,7 +102,13 @@
  *                 then the subagent's, the command's and the folded run's Run in background
  *                 clicked, each answered as a call not moved (the profile stand-in-profiles/
  *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
- *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
+ *   subrows       a command and five subagents, one in the background (the turn subrows of the probes'      C1.28
+ *                 stand-in): the page, then Focus view with the run folded and opened, as all run; again
+ *                 once three have ended, folded and not; then once the turn has ended with the background
+ *                 one still running, and once that one has ended. At each, Focus view's rows of the
+ *                 subagents (subRows()), each Agent call's row (agentCards()) and the working line
+ *                 (workingLine()) measured
+ *   fired        a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
@@ -132,7 +138,7 @@ const TURNS = require('../helper/stand-in-turns/cc-probe');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates];
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates];
 /* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
@@ -307,6 +313,72 @@ function bgButtons() {
       border: `${s.borderTopWidth} ${s.borderTopStyle}`, background: s.backgroundColor, radius: s.borderTopLeftRadius, control: box(e.getBoundingClientRect()) });
   }
   return out;
+}
+
+/* Focus view's rows of the subagents that run under a run's row, as each page draws them, in the page's order: the row
+   before and after each, its words and its numbers, where they sit, how they are drawn, and its dot and line. */
+function subRows() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+  const font = (e) => { const s = getComputedStyle(e); return { size: s.fontSize, color: s.color, weight: s.fontWeight, opacity: s.opacity, family: s.fontFamily.slice(0, 40), nums: s.fontVariantNumeric }; };
+  const name = (x) => (x ? `${x.getAttribute('data-testid') || String(x.className || '').slice(0, 60)}: ${tidy(x.innerText).slice(0, 60)}` : null);
+  const rows = [...document.querySelectorAll('[data-testid="focus-subagent-row"], [data-testid="focus-subagent-overflow-row"], #log .focus-sub')].filter((e) => e.getClientRects().length);
+  return rows.map((e) => {
+    const s = getComputedStyle(e);
+    const dot = getComputedStyle(e, '::before');
+    const line = getComputedStyle(e, '::after');
+    const label = e.querySelector('label');
+    const nums = e.querySelector(':scope > span');
+    return { kind: e.getAttribute('data-testid') || String(e.className), text: tidy(e.innerText), label: label ? tidy(label.innerText) : '', numbers: nums ? tidy(nums.innerText) : '',
+      waiting: e.hasAttribute('data-waiting') || e.classList.contains('waiting'), row: box(e.getBoundingClientRect()),
+      labelBox: label ? box(label.getBoundingClientRect()) : null, numbersBox: nums ? box(nums.getBoundingClientRect()) : null,
+      labelFont: label ? font(label) : null, numbersFont: nums ? font(nums) : null, padding: `${s.paddingTop} ${s.paddingRight} ${s.paddingBottom} ${s.paddingLeft}`,
+      lineHeight: s.lineHeight, cursor: s.cursor, role: e.getAttribute('role') || '', tabIndex: e.tabIndex,
+      dot: { left: dot.left, top: dot.top, width: dot.width, height: dot.height, background: dot.backgroundColor, border: `${dot.borderTopWidth} ${dot.borderTopStyle} ${dot.borderTopColor}`,
+        shadow: dot.boxShadow, animation: dot.animationName, translate: dot.translate, transform: dot.transform, visibility: dot.visibility, display: dot.display },
+      line: { display: line.display, content: line.content, left: line.left, top: line.top, bottom: line.bottom, width: line.width, background: line.backgroundColor },
+      before: name(e.previousElementSibling), after: name(e.nextElementSibling) };
+  });
+}
+
+/* The call row of each subagent named in `descs` as each page draws it now: what the right end of its head says,
+   whether it shows the icon that opens its transcript, the line under it that says what a background subagent does,
+   and its dot. { desc, found: false } for one not shown. */
+function agentCards(descs) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const dotOf = (e) => { const d = getComputedStyle(e, '::before'); return { background: d.backgroundColor, border: `${d.borderTopWidth} ${d.borderTopStyle} ${d.borderTopColor}`, shadow: d.boxShadow, animation: d.animationName, size: `${d.width} ${d.height}` }; };
+  return descs.map((desc) => {
+    const t = [...document.querySelectorAll('#log .tool.agent-row')].find((r) => shown(r) && tidy((r.querySelector('.tool-summary') || {}).textContent) === desc);
+    if (t) {
+      const head = t.querySelector(':scope > .tool-head');
+      const end = head && head.querySelector(':scope > .agent-end');
+      const icon = head && head.querySelector(':scope > .agent-report');
+      return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: shown(icon), head: tidy(head && head.innerText), dot: dotOf(t), cls: String(t.className).slice(0, 120) };
+    }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let hit = null;
+    for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (n.nodeValue.trim() === desc && p && p.getClientRects().length && !p.closest('[data-testid^="focus-subagent"], #log .focus-sub, [role="dialog"]')) hit = p;
+    }
+    const row = hit && hit.closest('[class*="timelineMessage"]');
+    if (!row) return { desc, found: false };
+    const end = row.querySelector('[data-agent-end]');
+    const bgLine = row.querySelector('[data-testid="background-agent-line"]');
+    return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: [...row.querySelectorAll('a[title="Open transcript"]')].some(shown), bgLine: bgLine ? tidy(bgLine.innerText) : '',
+      head: tidy(hit.parentElement ? hit.parentElement.innerText : hit.innerText).slice(0, 120), dot: dotOf(row), cls: String(row.className).slice(0, 120) };
+  });
+}
+
+/* The page's working line under the log, as each page writes it, and on Agent Tower's page the parts at its right that
+   say which calls run (its tool-clock spans) that show. */
+function workingLine() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const t = document.querySelector('#status');
+  if (t) return { text: tidy(t.innerText), clock: [...t.querySelectorAll('.tool-clock')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => tidy(e.innerText)) };
+  const row = document.querySelector('[class*="spinnerRow"]');
+  return row ? { text: tidy(row.innerText), clock: [] } : null;
 }
 
 /* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
@@ -1013,6 +1085,49 @@ const PROBES = {
     }
     await P.waitText(B.closing, 20000);
     await look('ended');
+  } },
+  subrows: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    const R = TURNS.SUBROWS;
+    if (!(await P.open('empty'))) return;
+    const FOLD = { sel: '[data-testid="focus-fold-row"], #log .focus-line' };
+    const look = async (label) => {
+      await sleep(1200);
+      await P.settle(2500);
+      P.note('subagent rows', { label, rows: await P.frame.evaluate(subRows).catch((e) => e.message) });
+      P.note('agent cards', { label, cards: await P.frame.evaluate(agentCards, R.agents.map((a) => a.description)).catch((e) => e.message) });
+      P.note('working line', { label, line: await P.frame.evaluate(workingLine).catch((e) => e.message) });
+      await P.snap(label);
+    };
+    let focus = false;
+    const focusKey = async (on) => { await P.box(); await P.key('Control+Alt+f'); focus = on; };
+    try {
+      await P.box();
+      await P.send('[turn:cc-probe] subrows');
+      if (!(await P.waitText(R.opening, 20000))) P.note('no turn', {});
+      await sleep(2000);
+      await look('live');
+      await focusKey(true);
+      await look('folded');
+      if (await P.click(FOLD)) {
+        await look('unfolded');
+        await P.click(FOLD);
+      }
+      P.gate(R.gates[0]);
+      await look('folded-two');
+      await focusKey(false);
+      await look('two');
+      P.gate(R.gates[1]);
+      if (!(await P.waitText(R.closing, 20000))) P.note('no closing', {});
+      await look('turn-ended');
+      await focusKey(true);
+      await look('turn-ended-folded');
+      P.gate(R.gates[2]);
+      await sleep(1500);
+      await look('all-ended-folded');
+    } finally {
+      if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
+      for (const g of R.gates) P.gate(g);
+    }
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
     if (!(await P.open('entries'))) return;

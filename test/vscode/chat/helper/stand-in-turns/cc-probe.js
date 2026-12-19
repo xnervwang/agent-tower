@@ -28,6 +28,12 @@
  *              the program reports a subagent run in the foreground; the command becomes one once gate `bgbutton-0`
  *              opens, as the program reports a command after it has run for a few seconds; once gate `bgbutton-1`
  *              opens both end, and the turn ends with BGBUTTON.closing
+ *   subrows    the model runs SUBROWS.command and starts the five subagents of SUBROWS.agents in one answer, the
+ *              second in the background (listed as a background task, its call answered at once), the others in the
+ *              foreground; the first reads SUBROWS.read, and progress messages give the first, second and fourth
+ *              their tokens (SUBROWS.usage) and the second its summary. Once gate `subrows-0` opens the last three
+ *              end; once `subrows-1` opens the command and the first end and the turn ends with SUBROWS.closing while
+ *              the second runs on; it ends once `subrows-2` opens
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const path = require('path');
@@ -86,6 +92,35 @@ const BGBUTTON = Object.freeze({
   report: 'The docs are up to date.',
   closing: 'The integration tests pass and the docs are up to date.',
   gates: Object.freeze(['bgbutton-0', 'bgbutton-1']),
+});
+/* The words, calls and gates of the subrows turn. The subagents in the order of their calls: the first in the
+   foreground, reading a file, with its tokens counted; the second in the background, with a summary and its tokens;
+   the last three in the foreground, the fourth with its tokens counted and nothing said of what it does. */
+const SUBROWS = Object.freeze({
+  opening: 'I will run the unit tests and ask five helpers to look the project over meanwhile.',
+  command: Object.freeze({ command: 'npm test -- --runInBand', description: 'Run the unit tests' }),
+  output: '42 passing (8s)',
+  agents: Object.freeze([
+    Object.freeze({ description: 'Look over the docs', prompt: 'Look over the docs and report what is out of date.', subagent_type: 'general-purpose' }),
+    Object.freeze({ description: 'Check the changelog', prompt: 'Check that the changelog names every tag.', subagent_type: 'general-purpose', run_in_background: true }),
+    Object.freeze({ description: 'Read the tests', prompt: 'Read the tests and list the slow ones.', subagent_type: 'general-purpose' }),
+    Object.freeze({ description: 'Scan the scripts', prompt: 'Scan the scripts for unused ones.', subagent_type: 'general-purpose' }),
+    Object.freeze({ description: 'List the examples', prompt: 'List the examples that no longer run.', subagent_type: 'general-purpose' }),
+  ]),
+  read: 'docs/guide.md',
+  summary: 'Comparing the changelog with the tags',
+  usage: Object.freeze([
+    Object.freeze({ total_tokens: 1234, tool_uses: 1, duration_ms: 900 }),
+    Object.freeze({ total_tokens: 21500, tool_uses: 3, duration_ms: 2000 }),
+    null,
+    Object.freeze({ total_tokens: 900, tool_uses: 1, duration_ms: 500 }),
+    null,
+  ]),
+  launched: 'Async agent launched successfully.',
+  report: 'Nothing there is out of date.',
+  awayReport: 'The changelog names every tag.',
+  closing: 'The unit tests pass, and the changelog check goes on in the background.',
+  gates: Object.freeze(['subrows-0', 'subrows-1', 'subrows-2']),
 });
 
 /* stopNow: whether an interrupt request came since the stoppable turn began; wake: what lets that turn go on. */
@@ -208,10 +243,51 @@ async function play(ctx, words) {
       totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 0 });
     ctx.answer([{ type: 'text', text: B.closing }], 'end_turn');
     ctx.end(B.closing);
+  } else if (what === 'subrows') {
+    const R = SUBROWS;
+    const bash = ctx.id('toolu');
+    const calls = R.agents.map(() => ctx.id('toolu'));
+    const tasks = R.agents.map(() => ctx.id('task'));
+    const away = R.agents.findIndex((a) => a.run_in_background === true);
+    const ended = (i, text) => {
+      ctx.answer([{ type: 'text', text }], 'end_turn', calls[i]);
+      kit.sys(ctx, 'task_updated', { task_id: tasks[i], patch: { status: 'completed', end_time: Date.now() } });
+      ctx.result(calls[i], [{ type: 'text', text }], { status: 'completed', prompt: R.agents[i].prompt, agentId: tasks[i], content: [{ type: 'text', text }],
+        totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 1 });
+    };
+    ctx.answer([{ type: 'text', text: R.opening }, { type: 'tool_use', id: bash, name: 'Bash', input: R.command },
+      ...R.agents.map((a, i) => ({ type: 'tool_use', id: calls[i], name: 'Agent', input: a }))], 'tool_use');
+    kit.sys(ctx, 'background_tasks_changed', { tasks: [{ task_id: tasks[away], task_type: 'local_agent', description: R.agents[away].description, start_time: Date.now() }] });
+    R.agents.forEach((a, i) => kit.sys(ctx, 'task_started', { task_id: tasks[i], tool_use_id: calls[i], task_type: 'local_agent',
+      is_backgrounded: a.run_in_background === true, description: a.description }));
+    ctx.result(calls[away], R.launched, { isAsync: true, status: 'async_launched', agentId: tasks[away], description: R.agents[away].description, prompt: R.agents[away].prompt });
+    /* The first subagent reads a file, then the program counts its tokens; the second's summary and the fourth's
+       tokens come in progress messages of their own. */
+    const read = ctx.id('toolu');
+    ctx.answer([{ type: 'tool_use', id: read, name: 'Read', input: { file_path: path.join(ctx.cwd, R.read) } }], 'tool_use', calls[0]);
+    kit.sys(ctx, 'task_progress', { task_id: tasks[0], tool_use_id: calls[0], description: `Reading ${R.read}`, last_tool_name: 'Read', usage: R.usage[0] });
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: read, content: '     1\t# Guide', is_error: false }] },
+      parent_tool_use_id: calls[0], ...ctx.base() });
+    kit.sys(ctx, 'task_progress', { task_id: tasks[away], tool_use_id: calls[away], description: R.agents[away].description, summary: R.summary, last_tool_name: 'Bash', usage: R.usage[away] });
+    kit.sys(ctx, 'task_progress', { task_id: tasks[3], tool_use_id: calls[3], description: R.agents[3].description, usage: R.usage[3] });
+    await kit.gate(R.gates[0]);
+    for (const i of [2, 3, 4]) ended(i, R.report);
+    await kit.gate(R.gates[1]);
+    ctx.result(bash, R.output, { stdout: R.output, stderr: '', interrupted: false, isImage: false });
+    ended(0, R.report);
+    ctx.answer([{ type: 'text', text: R.closing }], 'end_turn');
+    ctx.end(R.closing);
+    /* The background subagent ends after the turn, at the last gate. */
+    kit.gate(R.gates[2]).then((words) => {
+      if (words === null) return;
+      ctx.answer([{ type: 'text', text: R.awayReport }], 'end_turn', calls[away]);
+      kit.sys(ctx, 'task_notification', { task_id: tasks[away], tool_use_id: calls[away], status: 'completed', summary: R.awayReport });
+      kit.sys(ctx, 'background_tasks_changed', { tasks: [] });
+    });
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS };
