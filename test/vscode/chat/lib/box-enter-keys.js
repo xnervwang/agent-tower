@@ -97,8 +97,8 @@ async function run(t) {
   const boxOf = (f, name, id = 'input') => {
     const read = () => f.evaluate(boxNow, id).catch((e) => ({ error: e.message }));
     const set = async (words) => { await f.evaluate(putIn, [id, words]); await f.evaluate(watchKeys); await sleep(60); };
-    /* Presses `key`, reads the box until `want` is met or `ms` pass, and checks that it was met with the box focused.
-       */
+    /* Presses `key`, reads the box until `want` is met or `ms` pass, and checks that it was met with the box
+       focused. */
     const expect = async (what, key, want, ms = 3000) => {
       await page.keyboard.press(key);
       let last = null;

@@ -86,8 +86,8 @@ async function run(t) {
     }
     return null;
   }, ms);
-  /* Waits until the opening block of conversation `id` passes `test(block)`, reading it from the tab's current frame.
-     */
+  /* Waits until the opening block of conversation `id` passes `test(block)`, reading it from the tab's current
+     frame. */
   const splashWhen = (place, id, test, ms) => until(async () => {
     const f = await splashFrame(place, 1000, id);
     const s = f ? await f.evaluate(readSplash).catch(() => null) : null;
@@ -120,8 +120,8 @@ async function run(t) {
       { bg: s.bg, editor: s.editorBg, side: s.sideBg, ink: s.ink, fg: s.fg, quiet: s.quiet, desc: s.desc, light: s.light });
     check(!s.turning && s.logos.every((l) => l.animation === 'at-splash-breathe'), `${label}: nothing turns; the logo only breathes`, s.logos.map((l) => l.animation));
   };
-  /* Releases the held opening of `id`: its page shows without the block, and the HTML it was given has the block first.
-     */
+  /* Releases the held opening of `id`: its page shows without the block, and the HTML it was given has the block
+     first. */
   const letGo = async (label, id, agent) => {
     hold(false);
     const f = await chatPage(id);

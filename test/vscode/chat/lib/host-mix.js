@@ -244,8 +244,8 @@ async function run(t) {
     check(r3.status === 0, 'host-mix: and the package under test installs once more, at the same version', r3.out);
     await reloaded();
     const again = await pagesWhole('the package under test installed again and the window reloaded', ids, true);
-    /* With the same version installed twice, each page requests the same files at different addresses the second time.
-       */
+    /* With the same version installed twice, each page requests the same files at different addresses the second
+       time. */
     const moved = ids.map((id) => ({ id, first: firstInstall.urls[id] || [], again: again.urls[id] || [] }));
     check(!!firstInstall.stamp && !!again.stamp && firstInstall.stamp !== again.stamp && moved.every((m) => m.first.length > 0 && m.first.length === m.again.length && m.first.every((u, i) => u !== m.again[i])),
       'host-mix: with the same version installed twice, the pages load their files at different addresses for each install, each carrying that install\'s stamp',
