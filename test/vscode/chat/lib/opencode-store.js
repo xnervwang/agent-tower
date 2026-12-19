@@ -66,14 +66,18 @@ async function run(t) {
     const custom = sectionOf(menu, 'Customize').map((r) => [r.name, r.note]);
     check(['MCP servers|Configured servers', 'Instructions|AGENTS.md files', 'Permissions|'].every((x) => custom.some((r) => r.join('|') === x)),
       'Customize lists MCP servers (Configured servers), Instructions (AGENTS.md files) and Permissions, as a Claude Code page lists its own', { custom });
-    check(sectionOf(menu, 'Slash Commands').some((r) => r.name === '/skills'), '/skills is a slash command', { slash: sectionOf(menu, 'Slash Commands').map((r) => r.name) });
     await shot('oc-store-1-menu', { features: ['OpenCode saved data'], expect: 'The command menu of an OpenCode page over its message box: under Customize the rows MCP servers ("Configured servers" at its right), Instructions ("AGENTS.md files") and Permissions, in the Claude Code panel\'s order.' });
+    /* The slash commands come after the panel's sections, under the fold of a menu of every row. */
+    await f.fill('#input', '/skills');
+    const typed = await until(async () => { const m = await f.evaluate(readMenu).catch(() => null); return m && m.open && m.sections.length ? m : null; }, 10000, 100);
+    const rows = typed ? typed.sections.flatMap((x) => x.rows.map((r) => ({ section: x.title, name: r.name }))) : [];
+    check(rows.some((r) => /^slash commands$/i.test(r.section) && /^\/?skills$/.test(r.name)), '/skills is a slash command', { rows });
     await f.fill('#input', '');
 
     // /permissions
     await typeCommand(f, '/permissions');
     const perms = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 2);
-    check(!!perms && perms.title.includes(folder.replace(require('os').homedir(), '~')) && perms.rows.some((r) => r.startsWith('shell: echo *')) && perms.rows.some((r) => r.startsWith('webfetch: https://opencode.ai/*')),
+    check(!!perms && [folder, folder.replace(require('os').homedir(), '~')].some((x) => perms.title.endsWith(x)) && perms.rows.some((r) => r.startsWith('shell: echo *')) && perms.rows.some((r) => r.startsWith('webfetch: https://opencode.ai/*')),
       '/permissions lists the rules Allow in this project saved, titled with the project', perms);
     await shot('oc-store-2-permissions', { features: ['OpenCode saved data'], expect: 'A quick pick at the top of the window titled "Permission rules saved for the project at …" with the rows "shell: echo *" and "webfetch: https://opencode.ai/*", each "allowed", and a trash button on the row under the pointer.' });
     const row = page.locator(`${QUICK} .quick-input-list .monaco-list-row`, { hasText: 'shell: echo *' }).first();
@@ -98,8 +102,10 @@ async function run(t) {
 
     // /skills
     await typeCommand(f, '/skills');
-    const sk = await quick((q) => /^Skills for/.test(q.title) && q.rows.length >= 4);
-    check(!!sk && sk.rows.some((r) => r.startsWith('release') && r.includes('Prepare a release')) && sk.rows.some((r) => /^OpenCode/.test(r)), '/skills lists the skills by where they come from', sk);
+    /* A heading is drawn at the right of the row it is over, not as a row of its own. */
+    const sk = await quick((q) => /^Skills for/.test(q.title) && q.rows.length >= 2);
+    check(!!sk && sk.rows.some((r) => r.startsWith('release') && r.includes('Prepare a release') && r.includes('Project')) && sk.rows.some((r) => /^OpenCode/.test(r) && r.includes('Built in')),
+      '/skills lists the skills by where they come from', sk);
     await shot('oc-store-5-skills', { features: ['OpenCode saved data'], expect: 'A quick pick "Skills for …" with a Project heading over "release" (Prepare a release, its SKILL.md path under it) and a Built in heading over "OpenCode".' });
     await escape();
 
@@ -110,7 +116,8 @@ async function run(t) {
       '/instructions lists the folder\'s CLAUDE.md, which OpenCode reads there, and the global AGENTS.md as none yet', ins);
     await shot('oc-store-6-instructions', { features: ['OpenCode saved data'], expect: 'A quick pick "Instructions for …": under Project "CLAUDE.md", saying OpenCode reads it here as the folder has no AGENTS.md, and under Global "AGENTS.md", every folder, none yet.' });
     await page.keyboard.press('Enter');
-    const tab = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.fsPath : "";').catch(() => ''), 10000, 100);
+    const tabNow = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.fsPath : "";').catch(() => '');
+    const tab = (await until(async () => ((await tabNow()) === claude ? claude : null), 10000, 100)) || await tabNow();
     check(tab === claude && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
   } finally {
     await page.keyboard.press('Escape').catch(() => {});

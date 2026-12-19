@@ -440,7 +440,7 @@ The Codex preview shows **Download image**, zoom buttons and the alt text. If th
 
 A shell command's permission request and its tool call row show the agent's description of the command. Open the row's details to see the command itself.
 
-An OpenCode request card offers **Allow once**, **Allow in this project** and **Deny**. Choosing **Allow in this project** has the same effect as OpenCode's **Always allow**. OpenCode stops asking about similar requests. With OpenCode 2, [**Permissions**](opencode.md#permission-rules-mcp-servers-skills-and-instructions) lists those rules and removes them. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
+An OpenCode request card offers **Allow once**, **Allow in this project** and **Deny**. Choosing **Allow in this project** has the same effect as OpenCode's **Always allow**. OpenCode stops asking about similar requests. With OpenCode 2.2.0 or later, [**Permissions**](opencode.md#permission-rules-mcp-servers-skills-and-instructions) lists those rules and removes them. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
 
 #### Where a request's diff opens
 
@@ -565,7 +565,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
-| **Show MCP Servers** | Shows the MCP servers of the conversation in front: Codex's or Claude Code's with their state; for OpenCode 2, those its configuration sets, without their state; for OpenCode 1, the output of `opencode mcp list` |
+| **Show MCP Servers** | Shows the MCP servers of the conversation in front: Codex's or Claude Code's with their state; for OpenCode 2.2.0 or later, those its configuration sets, without their state; for OpenCode 1, the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the conversation host and the agents' programs logged, their error output included |
 | **Toggle Focus View** | Turns Focus view on or off in the conversation in front; other conversations keep theirs |
 | **Focus the Message Box** (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), **Back to the Editor** | Move between the editor and the message box of the chat you used last: a chat tab, or the conversation in the Agent Tower Chat view once you click into it, for any agent. Lines you add from the editor go to that chat too. If you have no chat tab open and the Agent Tower Chat view shows an unused new-conversation page, the lines start a conversation in a tab instead. From an editor, the lines you selected go along as an `@` reference; with no chat tab open, a conversation starts. When you used Claude Code's own panel more recently, in a tab, the side bar or the bottom panel, the key is left to Claude Code's panel, so it goes back there |

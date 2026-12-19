@@ -117,6 +117,17 @@ test('MCP servers: from config.get, with the files mcp add writes; mcp add runs 
   await assert.rejects(oc.savedData('addMcpServer', { cwd: folder, name: 'bad name', command: ['x'] }), (e) => e.code === 'badRequest');
 });
 
+test('an OpenCode 2 before 2.2.0 is refused with what to update to, before anything starts; its instructions are read without CLAUDE.md', async (t) => {
+  const { oc, folder, served } = setup(t, { version: { major: 2, minor: 0, patch: 5, text: '2.0.5' } });
+  fs.writeFileSync(path.join(folder, 'CLAUDE.md'), 'x');
+  for (const op of ['permissions', 'mcpServers', 'skills', 'addMcpServer', 'removePermission']) {
+    await assert.rejects(oc.savedData(op, { cwd: folder, id: 'psv_1' }), (e) => e.code === 'tooOld' && /needs OpenCode 2\.2\.0 or later, and this is OpenCode 2\.0\.5/.test(e.message), op);
+  }
+  assert.equal(served().length, 0);
+  const got = await oc.savedData('instructions', { cwd: folder });
+  assert.deepEqual([path.basename(got.folders[0].file), got.folders[0].standsIn], ['AGENTS.md', false], 'OpenCode 2 before 2.3.1 reads no CLAUDE.md');
+});
+
 test('OpenCode 1 has no private server: the readings but the instructions are refused', async (t) => {
   const { oc, folder, served } = setup(t, { version: V1 });
   for (const op of ['permissions', 'mcpServers', 'skills', 'addMcpServer']) await assert.rejects(oc.savedData(op, { cwd: folder }), (e) => e.code === 'unsupported', op);

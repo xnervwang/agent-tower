@@ -27,7 +27,9 @@
  *                     folder); where a folder has no AGENTS.md it reads its CLAUDE.md, and ~/.claude/CLAUDE.md where
  *                     there is no global AGENTS.md, unless OPENCODE_DISABLE_CLAUDE_CODE or
  *                     OPENCODE_DISABLE_CLAUDE_CODE_PROMPT is set. OPENCODE_DISABLE_PROJECT_CONFIG leaves the folders
- *                     out. OpenCode 1 (its documentation) reads only the first of the folders' files going up, and
+ *                     out. OpenCode 2 reads CLAUDE.md so from 2.3.1 on (its changelog: "OpenCode again reads
+ *                     CLAUDE.md"; 2.0.0, 2.2.0 and 2.2.3 read none, measured). OpenCode 1 (its documentation) reads
+ *                     CLAUDE.md too, but only the first of the folders' files going up, and
  *                     OPENCODE_DISABLE_CLAUDE_CODE_PROMPT there leaves out ~/.claude/CLAUDE.md alone. These are found by
  *                     reading the folders, not by asking OpenCode, so they are known for OpenCode 1 too.
  *
@@ -43,6 +45,18 @@ const path = require('path');
 const truthy = (v) => v === '1' || String(v || '').toLowerCase() === 'true';
 const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
 const SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/* The first OpenCode 2 that reads a CLAUDE.md in place of a missing AGENTS.md. */
+const CLAUDE_MD_FROM = Object.freeze({ major: 2, minor: 3, patch: 1 });
+
+/* Whether `version` ({ major, minor, patch }, or a major alone) is `from` or later; a build numbered 0.0.0 is. */
+function atLeast(version, from) {
+  const v = typeof version === 'number' ? { major: version, minor: 0, patch: 0 } : version || {};
+  const a = [v.major, v.minor, v.patch].map((n) => Number(n) || 0);
+  if (a.every((n) => n === 0)) return true;
+  const b = [from.major, from.minor, from.patch];
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+}
 
 /* Whether `p` is `dir` or below it. */
 function inside(p, dir, platform = process.platform) {
@@ -201,11 +215,13 @@ function skillRows(list, { projectDir = '', configDir = '', home = os.homedir(),
  * { global: row, folders: [row], claude: whether CLAUDE.md stands in, projectOff }, a row being
  * { file, exists, standsIn } where `standsIn` marks a CLAUDE.md read in place of a missing AGENTS.md. `global.file`
  * is the global AGENTS.md when it is there or nothing stands in for it. folders[0] is `cwd`'s own (its AGENTS.md when
- * neither file is there); the others are only those that are there, nearest first. `line` is OpenCode's major version.
+ * neither file is there); the others are only those that are there, nearest first. `version` is OpenCode's
+ * ({ major, minor, patch }).
  */
-function instructionFiles({ cwd, configDir, home = os.homedir(), env = process.env, exists = fs.existsSync, platform = process.platform, line = 2 }) {
+function instructionFiles({ cwd, configDir, home = os.homedir(), env = process.env, exists = fs.existsSync, platform = process.platform, version = CLAUDE_MD_FROM }) {
+  const line = (typeof version === 'number' ? version : version && version.major) || 1;
   const promptOff = truthy(env.OPENCODE_DISABLE_CLAUDE_CODE_PROMPT);
-  const claude = !(truthy(env.OPENCODE_DISABLE_CLAUDE_CODE) || (line >= 2 && promptOff));
+  const claude = (line < 2 || atLeast(version, CLAUDE_MD_FROM)) && !(truthy(env.OPENCODE_DISABLE_CLAUDE_CODE) || (line >= 2 && promptOff));
   const homeClaudeOn = claude && !promptOff;
   const projectOff = truthy(env.OPENCODE_CONFIG_PROJECT_DISABLE || env.OPENCODE_DISABLE_PROJECT_CONFIG);
   const isFile = (f) => { try { return exists(f) && fs.statSync(f).isFile(); } catch (_) { return false; } };
@@ -242,4 +258,4 @@ function instructionFiles({ cwd, configDir, home = os.homedir(), env = process.e
   return { global, folders, claude, projectOff };
 }
 
-module.exports = { mcpServers, serverOf, configFileIn, splitWords, pairs, mcpAddArgs, descriptionOf, skillRows, instructionFiles, inside, SERVER_NAME };
+module.exports = { mcpServers, serverOf, configFileIn, splitWords, pairs, mcpAddArgs, descriptionOf, skillRows, instructionFiles, inside, atLeast, SERVER_NAME, CLAUDE_MD_FROM };

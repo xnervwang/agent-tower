@@ -14,6 +14,13 @@
 const fs = require('fs');
 const http = require('http');
 
+/* With FAKE_SERVE_FAIL_ONCE naming a file that is not there, it makes the file and exits as 2.2.3 did beside another
+   server starting. */
+if (process.env.FAKE_SERVE_FAIL_ONCE && !fs.existsSync(process.env.FAKE_SERVE_FAIL_ONCE)) {
+  fs.writeFileSync(process.env.FAKE_SERVE_FAIL_ONCE, '');
+  process.stderr.write('SQLiteError: database is locked\n');
+  process.exit(1);
+}
 const logFile = process.env.FAKE_SERVE_LOG;
 const log = (o) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify(o)}\n`); };
 const data = JSON.parse(fs.readFileSync(process.env.FAKE_SERVE_DATA, 'utf8'));

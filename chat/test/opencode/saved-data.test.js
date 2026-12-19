@@ -84,7 +84,7 @@ test('instructions: AGENTS.md, else the CLAUDE.md OpenCode reads in its place, i
   fs.mkdirSync(config, { recursive: true });
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   const put = (f, t2 = 'x') => fs.writeFileSync(f, t2);
-  const of = (cwd, env = {}, line = 2) => S.instructionFiles({ cwd, configDir: config, home, env, line, platform: process.platform });
+  const of = (cwd, env = {}, version = { major: 2, minor: 4, patch: 1 }) => S.instructionFiles({ cwd, configDir: config, home, env, version, platform: process.platform });
   const rel = (r) => r && { file: path.relative(root, r.file), exists: r.exists, standsIn: r.standsIn };
 
   let got = of(sub);
@@ -111,9 +111,17 @@ test('instructions: AGENTS.md, else the CLAUDE.md OpenCode reads in its place, i
   assert.equal(got.claude, false);
   assert.deepEqual(rel(got.folders[0]), { file: path.join('home', 'code', 'proj', 'pkg', 'AGENTS.md'), exists: false, standsIn: false }, 'no CLAUDE.md read: its AGENTS.md, new');
   assert.equal(rel(got.global).standsIn, false);
-  got = of(sub, { OPENCODE_DISABLE_CLAUDE_CODE_PROMPT: '1' }, 1);
+  got = of(sub, { OPENCODE_DISABLE_CLAUDE_CODE_PROMPT: '1' }, { major: 1, minor: 19, patch: 6 });
   assert.equal(rel(got.folders[0]).standsIn, true, 'OpenCode 1 still reads the folder\'s CLAUDE.md then');
   assert.equal(got.folders.length, 1, 'OpenCode 1 reads the first file going up alone');
   assert.equal(rel(got.global).standsIn, false, 'and not ~/.claude/CLAUDE.md');
   assert.deepEqual(of(sub, { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }).folders, [], 'project discovery off: no folder');
+  for (const v of [{ major: 2, minor: 0, patch: 0 }, { major: 2, minor: 3, patch: 0 }]) {
+    got = of(sub, {}, v);
+    assert.equal(got.claude, false, `${v.minor}: OpenCode 2 before 2.3.1 reads no CLAUDE.md`);
+    assert.deepEqual(rel(got.folders[0]), { file: path.join('home', 'code', 'proj', 'pkg', 'AGENTS.md'), exists: false, standsIn: false });
+    assert.equal(rel(got.global).file, path.join('home', '.config', 'opencode', 'AGENTS.md'));
+  }
+  assert.equal(of(sub, {}, { major: 2, minor: 3, patch: 1 }).claude, true, '2.3.1 reads it again');
+  assert.equal(S.atLeast({ major: 0, minor: 0, patch: 0 }, S.CLAUDE_MD_FROM), true, 'a 0.0.0 build counts as new');
 });

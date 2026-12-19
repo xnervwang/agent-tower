@@ -127,6 +127,10 @@ const providerList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'st
    module's folder that holds it. */
 const NO_MCP = Object.freeze({ experimental: { policies: [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }] } });
 const NO_MCP_FILE = 'opencode-no-mcp.json';
+/* The first OpenCode the private servers of savedData() were seen to work with: its own and acp's saved permission
+   rules, its skills once its plugins started, and no MCP server started with NO_MCP (measured on 2.2.0, 2.2.3, 2.4.1
+   and 2.6.4). 2.0.0 starts them in spite of the policy and exits at once from some of its private servers. */
+const STORE_FROM = Object.freeze({ major: 2, minor: 2, patch: 0, text: '2.2.0' });
 
 const EXPORT_WAIT_MS = 5000;
 /* Without the limit, tabs restored together would start one export each. */
@@ -299,6 +303,7 @@ function bedrockHelp(major) {
  *   openDatabase(file)  opens OpenCode's database read only, in place of node:sqlite (user-times.js)
  *   findOpenCode, startAcp, execFile, isAlive(pid)   test seams
  *   spawnServer    what starts a private server for savedData() (private-server.js), in place of child_process.spawn
+ *   storeFrom      overrides STORE_FROM ({ major, minor, patch, text })
  */
 function createOpenCode(opts = {}) {
   const now = opts.now || Date.now;
@@ -2421,7 +2426,7 @@ function createOpenCode(opts = {}) {
      *   'skills'           { started, skills: saved-data.js skillRows() }, `started` false when the folder's plugins
      *                      had not started within the wait and the list may lack some
      *   'instructions'     saved-data.js instructionFiles(), from the folders alone
-     * Throws an OpenCodeError 'unsupported' on OpenCode 1, which has no private server.
+     * Throws an OpenCodeError 'unsupported' on OpenCode 1, which has no private server, and 'tooOld' before STORE_FROM.
      */
     async savedData(op, args = {}) {
       const found = foundNow();
@@ -2436,9 +2441,13 @@ function createOpenCode(opts = {}) {
       };
       if (op === 'instructions') {
         const configDir = await configDirOf();
-        return savedData.instructionFiles({ cwd: cwd ? realPath(cwd) : '', configDir, home, env, line: (found.version && found.version.major) || 1 });
+        return savedData.instructionFiles({ cwd: cwd ? realPath(cwd) : '', configDir, home, env, version: found.version || 1 });
       }
       if (!found.version || found.version.major < 2) throw new server.OpenCodeError('unsupported', 'This needs OpenCode 2.');
+      const from = opts.storeFrom || STORE_FROM;
+      if (!savedData.atLeast(found.version, from)) {
+        throw new server.OpenCodeError('tooOld', `This needs OpenCode ${from.text} or later, and this is OpenCode ${found.version.text || [found.version.major, found.version.minor, found.version.patch].join('.')}. Update it with npm install -g @opencode/cli@latest.`);
+      }
       if (op === 'addMcpServer') {
         if (!cwd && !a.global) throw new server.OpenCodeError('badRequest', 'There is no folder to add the server to.');
         let args2;
