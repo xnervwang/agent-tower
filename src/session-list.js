@@ -998,7 +998,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { ok: true, reason: '' };
   }
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
-  /* The titles of the temporary conversations this window deleted, for a button pressed after that. */
+  /* The titles of the temporary conversations this window deleted, for a notice's button pressed after the deletion. */
   const goneTitles = new Map();
   /* The title a notice gives conversation `key`. */
   const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
