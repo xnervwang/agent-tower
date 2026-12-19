@@ -161,3 +161,63 @@ test('a trace gives the Layout and UpdateLayoutTree events of the renderer that 
   assert.strictEqual(L.traceLayouts([{ name: 'Paint', ph: 'X', pid: 1, dur: 5 }]), null, 'no Layout events');
   assert.strictEqual(L.traceLayouts(undefined), null);
 });
+
+/* ---- step typing-lag-long ---- */
+
+/* What the pages measured on a Linux test machine on the conversation of 10,000 rows, medians and 95th percentiles in
+   ms: with the log's rows out of sight skipped and a Codex page's scrollbar room set by an attribute (`after`), and
+   without one of the two (`before`): with every row laid out and painted, but for a Codex page's Shift+Enter and
+   Backspace, measured with the rows skipped and the scrollbar room written in a new style sheet each time. */
+const MEASURED = {
+  Codex: { after: { letter: [29.8, 39.5], enter: [120, 128.7], backspace: [106.6, 158.5] }, before: { letter: [79.3, 86.7], enter: [219.4, 225.3], backspace: [211.6, 213.5] } },
+  'Claude Code': { after: { letter: [63.7, 81.5], enter: [275.5, 282.1], backspace: [243.3, 245.5] }, before: { letter: [116.5, 146.4], enter: [409.1, 420.4], backspace: [368.6, 373.9] } },
+  OpenCode: { after: { letter: [67.8, 69.4], enter: [295.9, 299.8], backspace: [260.8, 265.5] }, before: { letter: [128.8, 165.9], enter: [478.7, 489.3], backspace: [427.7, 433.4] } },
+};
+const figures = (m) => Object.fromEntries(Object.entries(m).map(([k, [median, p95]]) => [k, { n: 20, median, p95, max: p95 }]));
+
+test('typing-lag-long holds each page to a median and a 95th percentile for each kind of key, over what it measured, the median under what it measured before', () => {
+  assert.deepStrictEqual(Object.keys(L.LONG_LIMITS).sort(), ['Claude Code', 'Codex', 'OpenCode']);
+  for (const [agent, lim] of Object.entries(L.LONG_LIMITS)) {
+    assert.deepStrictEqual(Object.keys(lim).sort(), ['backspace', 'enter', 'letter'], agent);
+    for (const [kind, [median, p95]] of Object.entries(lim)) {
+      assert.ok(median <= p95, `${agent} ${kind}: median ${median} under 95th percentile ${p95}`);
+      const a = MEASURED[agent].after[kind], b = MEASURED[agent].before[kind];
+      assert.ok(median > a[0] * 1.2 && p95 > a[1] * 1.15, `${agent} ${kind}: room over what was measured (${a})`);
+      assert.ok(median < b[0], `${agent} ${kind}: the median under what was measured before (${b})`);
+    }
+  }
+  assert.strictEqual(L.LONG_JUDGED, 10000);
+  assert.ok(L.LONG_SIZES.includes(L.LONG_JUDGED) && L.LONG_SIZES[0] <= 50);
+  assert.ok(L.PACED >= 300, 'keys far enough apart that none waits behind the one before on a long log');
+  assert.ok(L.LONG_GROW >= 16 && L.LONG_KEYS.length >= 16, 'enough keys of each kind for a 95th percentile');
+});
+
+test('typing-lag-long names each figure over its ceiling, and none of what the pages measure now', () => {
+  for (const agent of Object.keys(MEASURED)) {
+    assert.deepStrictEqual(L.overLong(figures(MEASURED[agent].after), agent), [], agent);
+    const over = L.overLong(figures(MEASURED[agent].before), agent);
+    assert.ok(over.filter((x) => /median/.test(x)).length === 3, `${agent}: ${over.join('; ')}`);
+  }
+  assert.match(L.overLong({ letter: { n: 0, median: null, p95: null } }, 'Codex').join('; '), /a letter has no figures/);
+  assert.deepStrictEqual(L.overLong({}, 'Nobody'), ['no ceilings for Nobody']);
+});
+
+test('the made-up long conversation is the same each time: mostly shell commands with their output', () => {
+  const shaped = require('./lib/shaped-history-events');
+  const vm = require('../../../chat/src/ui/view-model');
+  const a = shaped.history('claude', { rows: 3000 }), b = shaped.history('claude', { rows: 3000 });
+  assert.deepStrictEqual(a, b);
+  const items = vm.toView(vm.reduceAll(a, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' }), Date.now())).items;
+  assert.ok(items.length >= 2900 && items.length <= 3100, `${items.length} items`);
+  const calls = a.filter((e) => e.type === 'toolCall');
+  const users = a.filter((e) => e.type === 'userMessage');
+  assert.ok(calls.length / items.length > 0.5, 'most rows are tool calls');
+  assert.ok(calls.filter((c) => c.name === 'Bash').length / calls.length > 0.65, 'most calls run a shell command');
+  assert.ok(calls.length / users.length > 4 && calls.length / users.length < 12, 'four to twelve calls a turn');
+  for (const engine of ['codex', 'opencode']) assert.ok(shaped.history(engine, { rows: 200 }).some((e) => e.type === 'toolCall'), engine);
+});
+
+test('run.js takes typing-lag-long only when the run\'s list of steps names it, with the window\'s folder', () => {
+  const run = require('fs').readFileSync(require('path').join(__dirname, 'run.js'), 'utf8');
+  assert.match(run, /if \(!real && picked && picked\.has\('typing-lag-long'\) && step\('typing-lag-long'\)\) await require\('\.\/lib\/typing-lag'\)\.run\(\{[^}]*folder: p\.folder, root,[^}]*long: true \}\);/);
+});

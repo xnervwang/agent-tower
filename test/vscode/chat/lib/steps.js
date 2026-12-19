@@ -655,6 +655,7 @@ const NEEDS = {
   'turn-end-pill': [],
   'narrow-row-frames': [],
   'typing-lag': [],
+  'typing-lag-long': [],
   'idle-cpu': [],
   'cx-compare': [],
   'cx-compare-work-items': [],
