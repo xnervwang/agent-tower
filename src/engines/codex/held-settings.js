@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The settings picked for a Codex conversation that Codex has not taken yet, kept in a file of the engine's own folder,
+ * Settings picked for a Codex conversation that Codex has not applied yet, kept in a file in the engine's own folder
  * so that they outlive the conversation's object. The conversation host closes a conversation no window has shown for
  * a while (src/agent-host/host.js), and on an app-server without thread/settings/update a model, effort, speed, plan
- * mode or approval mode picked after the last turn is the conversation's alone until its next turn/start carries it
- * (conversation.js updateSettings). A conversation opened again starts from what is kept here: its page shows it, and
- * its next turn/start carries it.
+ * mode or approval mode picked after the last turn exists only in the conversation's object until its next turn/start
+ * sends it (conversation.js updateSettings). A conversation opened again starts from what is kept here: its page
+ * shows these settings, and its next turn/start sends them.
  *
  * The file holds { <thread id>: { at, settings } }, `settings` as the conversation holds them (conversation.js
  * heldNow). An entry older than MAX_AGE_MS, or past the newest MAX, is left out. The windows of one machine share the
@@ -56,7 +56,7 @@ function createHeldSettings({ dir = '', now = Date.now, log = () => {} } = {}) {
       const e = kept(read()).find(([k]) => k === String(id));
       return e ? { ...e[1].settings } : null;
     },
-    /* Holds `settings` for `id`, replacing what was held; none (an empty object) drops the entry. */
+    /* Stores `settings` for `id`, replacing any earlier entry; an empty object removes the entry. */
     set(id, settings) {
       if (!id) return;
       const k = String(id);

@@ -100,7 +100,7 @@ test('the plan\'s tab is checked once it is in front again after the conversatio
   assert.match(src, /const tab = await until\(async \(\) => \{ planTabs = await call\(PLAN_TABS\); fronts = await call\(FRONTS_READ\)\.catch\(\(\) => \[\]\);\n\s*return planTabs\.length === 1 && planTabs\[0\]\.active && order\(fronts\)\.again > 0 \? planTabs : null; \}, 10000\);/);
   assert.match(src, /check\(back\.taken && back\.clicked && made\.chat > 0 && fronts\[made\.chat\]\.at - fronts\[made\.plan\]\.at < REFRONT_MS,/,
     'the step checks that it made the conversation\'s group active again within the time the host waits for it');
-  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front, and brings it to the front again when the conversation's group is made active a moment later",/);
+  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front, and the tab is back in front after the conversation's group is made active a moment later",/);
   const run = src.slice(src.indexOf('async function run('));
   const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
   const back = run.indexOf('const back = await groupBack(t, chat, convTab);');
@@ -229,6 +229,6 @@ test('the step clicks the plan\'s title only after keyboardFound, and checks its
   const found = run.indexOf('await keyboardFound(t, chat, uri, ');
   const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
   assert.ok(found > 0 && click > found, 'keyboardFound comes before the click on the plan\'s title');
-  assert.match(run.slice(found, click), /check\(keys\.found, "VS Code has found the keyboard in the conversation's page before the plan's title is clicked", keys\);/);
+  assert.match(run.slice(found, click), /check\(keys\.found, "VS Code has noticed the focus in the conversation's page before the plan's title is clicked", keys\);/);
   assert.equal(run.slice(found, click).split('await ').length - 1, 1, 'nothing else is awaited between keyboardFound and the click');
 });

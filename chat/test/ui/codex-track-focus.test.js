@@ -135,7 +135,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
     'not while the page has not the focus or a dialog of its own is open');
   assert.match(body, /if \(window\.CodexChrome\.approvalTakesFocus\(document\.activeElement, input\)\) first\.focus\(\{ preventScroll: true \}\);/,
     'from the message box whatever it holds, and from what takes no typed text');
-  /* refocusBox gives the box the keyboard back; typedAt is set where its text changes. */
+  /* refocusBox puts the focus back in the box; typedAt is set where its text changes. */
   assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}/);
   assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
@@ -177,7 +177,7 @@ function askPage(focus) {
   const ringBox = { hidden: true, closed: 0 };
   const closeCtxBox = () => { if (!ringBox.hidden) ringBox.closed += 1; ringBox.hidden = true; };
   /* `asked`: the question's card over the box (chat.js dockedCard; dockedAsk while it waits), set by the check, null
-     once the card goes from there (dockAsk); `implementBox`: Implement this plan?. */
+     once the card leaves the dock (dockAsk); `implementBox`: the Implement this plan? card. */
   const asked = { ask: null };
   const implementBox = { hidden: true };
   const env = { CS: null, nodes, CH: {}, bottom, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
@@ -286,7 +286,7 @@ test('in a run of Codex approvals, each takes the focus on its Allow once', () =
   assert.equal(p.box.value, 'and then run the tests', 'the words stay in the box');
 });
 
-test('a Codex approval answered here gives the message box the keyboard back at once, before its card ends; one answered elsewhere, after 100 ms', () => {
+test('a Codex approval answered here moves the focus back to the message box at once, before its card ends; one answered elsewhere, after 100 ms', () => {
   const p = askPage('box');
   p.typed('and then tell me what it printed');
   const one = p.card('c1');
@@ -319,7 +319,7 @@ test('a Codex approval answered here gives the message box the keyboard back at 
   assert.equal(q.doc.activeElement, q.box, 'then the box');
 });
 
-test('two Codex approvals one after the other: the first answered, the box has the keyboard until the second comes, which takes it on its Allow once; with two waiting at once the second takes it as soon as the first is answered', () => {
+test('two Codex approvals one after the other: after the first is answered, the box has the focus until the second comes and moves it to its Allow once; with two waiting at once, the second takes the focus as soon as the first is answered', () => {
   const p = askPage('box');
   p.typed('and then tell me what it printed');
   const one = p.card('c1');
@@ -406,7 +406,7 @@ test('a Codex approval waiting with its card open takes the message box\'s place
   assert.equal(covered(p), true, 'the next one takes the place again');
 });
 
-test('a Codex question over the box, and Implement this plan?, take the message box\'s place as Codex\'s page has them, the words typed kept, and give it back once answered, put away or folded', () => {
+test('a Codex question over the box, and Implement this plan?, take the message box\'s place as on Codex\'s page, keep the typed words, and give the place back once answered, put away or folded', () => {
   const covered = (p) => p.bottom.marks.has(CH.APPROVAL_COVERS);
   const p = askPage('box');
   p.typed('and then tell me what it printed');
@@ -414,17 +414,17 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   const q = p.question();
   p.noteAsks();
   assert.equal(covered(p), true, 'the bar is marked while the question waits');
-  assert.equal(p.doc.activeElement, q.el, 'and the question takes the focus on its card from the message box, whatever it holds');
+  assert.equal(p.doc.activeElement, q.el, 'and the question moves the focus from the message box onto its card, whatever the box holds');
   assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'the words typed and the caret are still in the box');
-  /* Answered here: chat.js marks it sent; its card stays over the box until it goes from there, the box coming back
-     in the frame it goes in, never both at once. */
+  /* Answered here: chat.js marks it sent. Its card stays over the box until it leaves, and the box comes back in the
+     same frame, so the two never show at once. */
   q.sent = true;
   p.noteAsks(true);
   assert.equal(covered(p), true, 'answered here, its card still there: the box still out of the page');
   p.asked.ask = null;
   p.noteAsks();
   assert.equal(covered(p), false, 'its card gone, the box is back');
-  assert.equal(p.doc.activeElement, p.box, 'with the keyboard in it');
+  assert.equal(p.doc.activeElement, p.box, 'with the focus in it');
   assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'and what it held');
   /* Folded, the card gives the box back. */
   const two = p.question('q2');
@@ -449,9 +449,9 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   p.implementBox.hidden = true;
   p.noteAsks();
   assert.equal(covered(p), false, 'and gone');
-  /* chat.js marks the bar again as a question's card goes from over the box, giving the box the keyboard when the card
-     had it or none had it; and as Implement this plan? comes and goes, giving the box the keyboard back as it goes when
-     the card had it. */
+  /* chat.js marks the bar again when a question's card leaves the dock, and focuses the box if the card or nothing had
+     the focus. It also marks the bar as Implement this plan? appears and goes, and when the card goes it focuses the
+     box again if the card had the focus. */
   const d = PAGE.indexOf('  function dockAsk(entry, on) {');
   const dock = PAGE.slice(d, PAGE.indexOf('\n  }\n', d));
   assert.match(dock, /const had = !!CH && !!document\.activeElement && \(document\.activeElement === document\.body \|\| entry\.el\.contains\(document\.activeElement\)\);\n[\s\S]*else entry\.el\.remove\(\);\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) \{ coverBox\(\); if \(had\) refocusBox\(\); \}$/);
@@ -521,5 +521,5 @@ test('while an approval has the message box out of the page, its row keeps its l
   assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
   assert.match(FIT, /function fitRow\(\) \{\n\s*boxWait = false;\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
   assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\);\n\s*else if \(width !== fittedAt\) \{ if \(seen\.some\(\(e\) => e\.target === root\)\) now\(\); else \{ boxWait = true; later\(\); \} \}/,
-    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, and for a width it was not laid out at only with the page\'s root (composer-fit-frame.test.js)');
+    'while out of the page its width of 0 is not recorded; when it is back, the observer lays out what it missed at once, and a width it was never laid out at is laid out only with the page\'s root (composer-fit-frame.test.js)');
 });

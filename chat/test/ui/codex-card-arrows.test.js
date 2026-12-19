@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The arrow keys and Enter on a Codex question's card that chat.js draws, as Codex's own card takes them (media/chat.js
- * cxCardKey): Up and Down pick the answer before or after, with no going round, Down from the last into the box for
- * one's own answer and Up from that box back to the last answer; Left and Right turn the questions of a card of
- * several; the question's words and the box keep their keys; Enter on one of the card's buttons is that button's own.
+ * The arrow keys and Enter on the question cards chat.js draws on a Codex page, handled as on Codex's own card
+ * (media/chat.js cxCardKey). Up and Down pick the previous or next answer and stop at either end; Down from the last
+ * answer moves to the box for your own answer, and Up from that box goes back to the last answer. Left and Right
+ * switch between the questions of a card that has several. The question's text and the box handle their own keys,
+ * and Enter on one of the card's buttons presses that button.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,8 +36,8 @@ function maker(doc) {
   };
 }
 
-/* A Codex question card of `questions` questions (several shown one at a time), each of `answers` answers of `kind`
-   ('radio' or 'checkbox'), with Other's box when `other`; the cxCardKey of chat.js run on it. */
+/* A Codex question card with `questions` questions (several shown one at a time), each with `answers` answers of type
+   `kind` ('radio' or 'checkbox'), and an Other box when `other` is set; chat.js's cxCardKey runs on it. */
 function card({ questions = 1, answers = 3, kind = 'radio', other = true } = {}) {
   const doc = { activeElement: null };
   const mk = maker(doc);
@@ -92,17 +93,17 @@ function card({ questions = 1, answers = 3, kind = 'radio', other = true } = {})
   return { entry, doc, fields, picks, press, checked };
 }
 
-test('Up and Down on the card pick the answer after or before the one picked, with no going round; Down from the last goes to the box for one\'s own answer, Up there back to the last', () => {
+test('Up and Down on the card pick the next or previous answer and stop at either end; Down from the last goes to the box for your own answer, and Up there goes back to the last', () => {
   const c = card();
   /* Codex's card starts on its first answer, so Down from a card with nothing picked goes to the second. */
   assert.equal(c.press('ArrowDown'), true);
   assert.equal(c.checked(), '010', 'from the first answer the card starts on, Down picks the second');
-  assert.deepEqual(c.picks[0], { q: 0, n: 1, arrow: true }, 'picked as an arrow picks it, without going on to the next question');
+  assert.deepEqual(c.picks[0], { q: 0, n: 1, arrow: true }, 'an arrow\'s pick, which does not move on to the next question');
   assert.equal(c.doc.activeElement, c.entry.el, 'the focus stays on the card');
   c.press('ArrowDown');
   assert.equal(c.checked(), '001');
   c.press('ArrowDown');
-  assert.equal(c.doc.activeElement, c.fields[0].own, 'Down from the last answer goes to the box for one\'s own answer');
+  assert.equal(c.doc.activeElement, c.fields[0].own, 'Down from the last answer goes to the box for your own answer');
   assert.equal(c.press('ArrowDown'), false, 'the box keeps Down');
   assert.equal(c.press('ArrowUp'), true);
   assert.deepEqual([c.checked(), c.doc.activeElement], ['001', c.entry.el], 'Up in the box picks the last answer and puts the focus on the card');
@@ -110,13 +111,13 @@ test('Up and Down on the card pick the answer after or before the one picked, wi
   c.press('ArrowUp');
   assert.equal(c.checked(), '100');
   const before = c.picks.length;
-  assert.equal(c.press('ArrowUp'), true, 'Up at the first is the card\'s');
+  assert.equal(c.press('ArrowUp'), true, 'Up at the first answer is handled by the card');
   assert.deepEqual([c.checked(), c.picks.length], ['100', before], 'and does nothing: no going round to the last');
-  /* Up from the first answer the card starts on stays there, now shown picked. */
+  /* Up on a fresh card stays on the first answer, which now shows as picked. */
   const up = card();
   up.press('ArrowUp');
   assert.equal(up.checked(), '100');
-  /* With one's own answer chosen there is no answer picked: Up picks the last, Down goes back to the box. */
+  /* With an answer typed in the box, no listed answer is picked: Up picks the last, Down goes back to the box. */
   const mine = card();
   mine.fields[0].own.value = 'something else';
   mine.press('ArrowUp');
@@ -130,10 +131,10 @@ test('Up and Down on the card pick the answer after or before the one picked, wi
   own.press('ArrowDown');
   assert.equal(own.checked(), '001');
   own.press('ArrowDown');
-  assert.equal(own.checked(), '001', 'with no box of one\'s own, Down at the last does nothing');
+  assert.equal(own.checked(), '001', 'with no box for your own answer, Down at the last does nothing');
 });
 
-test('with the focus on an answer, Up and Down go from that answer and the focus goes along', () => {
+test('with the focus on an answer, Up and Down move from that answer and the focus moves with the pick', () => {
   const c = card();
   const [, second] = c.fields[0].inputs;
   second.focus();
@@ -143,10 +144,10 @@ test('with the focus on an answer, Up and Down go from that answer and the focus
   assert.deepEqual([c.checked(), c.doc.activeElement], ['010', second]);
 });
 
-test('on a question of several answers to tick, Up and Down tick or untick the answer after or before the last one ticked', () => {
+test('on a question with checkboxes, Up and Down toggle the answer before or after the last one ticked', () => {
   const boxFirst = card({ kind: 'checkbox' });
   boxFirst.press('ArrowDown');
-  assert.equal(boxFirst.doc.activeElement, boxFirst.fields[0].own, 'none ticked: Down goes to the box for one\'s own answer, as on Codex\'s card');
+  assert.equal(boxFirst.doc.activeElement, boxFirst.fields[0].own, 'none ticked: Down goes to the box for your own answer, as on Codex\'s card');
   const c = card({ kind: 'checkbox', other: false });
   c.press('ArrowDown');
   assert.equal(c.checked(), '100');
@@ -156,13 +157,13 @@ test('on a question of several answers to tick, Up and Down tick or untick the a
   assert.equal(c.checked(), '010', 'Up from the last ticked unticks the one before it');
 });
 
-test('Left and Right show the question before or after on a card of several, the focus on the card, nothing past either end; on a card of one they are not the card\'s', () => {
+test('Left and Right show the previous or next question on a card with several, with the focus on the card and nothing past either end; a card with one question leaves them alone', () => {
   const c = card({ questions: 3 });
   c.fields[0].inputs[0].focus();
   assert.equal(c.press('ArrowRight'), true);
   assert.deepEqual([c.entry.qPage, c.doc.activeElement], [1, c.entry.el]);
   c.press('ArrowRight');
-  assert.equal(c.press('ArrowRight'), true, 'Right at the last is the card\'s');
+  assert.equal(c.press('ArrowRight'), true, 'Right at the last question is handled by the card');
   assert.equal(c.entry.qPage, 2, 'and does nothing');
   c.press('ArrowLeft');
   c.press('ArrowLeft');
@@ -171,10 +172,10 @@ test('Left and Right show the question before or after on a card of several, the
   c.press('ArrowDown');
   assert.deepEqual([c.checked(0), c.checked(1)], ['010', '000'], 'Up and Down pick on the question shown');
   const one = card();
-  assert.equal(one.press('ArrowRight'), false, 'one question: Right is not the card\'s');
+  assert.equal(one.press('ArrowRight'), false, 'one question: the card leaves Right alone');
 });
 
-test("the question's words, a text box, a key held or a card folded leave the keys alone", () => {
+test("on the question's text, in a text box, with a modifier held or on a folded card, the arrows do nothing", () => {
   const c = card();
   assert.equal(c.press('ArrowDown', c.fields[0].legend), false, 'on the question\'s words');
   assert.equal(c.press('ArrowUp', c.fields[0].text), false, 'in a box for words');
@@ -185,13 +186,13 @@ test("the question's words, a text box, a key held or a card folded leave the ke
   assert.equal(c.checked(), '000');
 });
 
-test('chat.js wires the card\'s arrows on a Codex page, leaves Left and Right of a card of several to them there, and an arrow\'s pick does not go on', () => {
+test('chat.js wires the card\'s arrows on a Codex page, lets them handle Left and Right on a card with several questions, and does not move on after an arrow\'s pick', () => {
   assert.match(PAGE, /if \(AGENT === 'Codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
   assert.match(PAGE, /\(entry\.ccTabs \? entry\.el : entry\.form\)\.addEventListener\('keydown', \(e\) => \{\n\s*\/\*[^\n]*\*\/\n\s*if \(AGENT === 'Codex' \|\| \(e\.key !== 'ArrowLeft' && e\.key !== 'ArrowRight'\)\) return;/);
   assert.match(PAGE, /if \(!t \|\| t\.type !== 'radio' \|\| !t\.checked \|\| t\.dataset\.other \|\| entry\.qPage >= boxes\.length - 1 \|\| entry\.cxArrowPick\) return;/);
 });
 
-test("Enter on one of a Codex question card's buttons is that button's own, as on Codex's card; the other pages' rule is the one it was", () => {
+test("Enter on one of a Codex question card's buttons presses that button, as on Codex's card; other pages keep their existing rule", () => {
   const block = PAGE.slice(PAGE.indexOf("const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));"));
   assert.match(block, /^[^\n]*\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(AGENT === 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && ask\.el\.contains\(at\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*const ownButton = AGENT !== 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;/,
     'before the card answers: left without preventDefault, so that the button presses itself');

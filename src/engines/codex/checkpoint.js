@@ -5,33 +5,34 @@
 'use strict';
 /*
  * The checkpoint a Codex app-server keeps with its runner in the conversation host (src/agent-host/runners.js), from
- * which a later host takes the app-server on (index.js adopt()). One for each app-server, written whole each time:
+ * which a later host takes over the app-server (index.js adopt()). One for each app-server, written whole each time:
  *
  *   { engine: 'codex', format, channel, launch, hostPid, suspended, info, offset, nextId, threads: { <id>: thread } }
  *
- * `channel` and `launch` are the channel the app-server was started for and how that channel started Codex then
+ * `channel` is the channel the app-server was started for and `launch` how that channel launched Codex at the time
  * (index.js launchKey), `hostPid` the host that wrote it, `suspended` whether that host handed over (the last one its
  * suspend() wrote), `info` the app-server's answer to initialize, `offset` the byte of its output just past the last
- * line read, and `nextId` the id of the next request. Each open conversation loaded in it is one of `threads`
- * (conversation.js durable()): its thread without its turns, its settings now, its state when the turn it runs began
- * (or now, with none running), the byte that turn began at, that turn, the requests the app-server asked of it and the
- * requests it sent that start or join a turn. Only byte places, ids, settings and the conversation's own bookkeeping
+ * line read, and `nextId` the id of the next request. `threads` has an entry for each open conversation loaded in
+ * it (conversation.js durable()): the thread without its turns, its current settings, its state when its running turn
+ * began (or its current state when no turn runs), the output byte that turn began at, the turn itself, the requests
+ * the app-server has made of it, and the requests it sent that start or join a turn. Only byte places, ids, settings and the conversation's own bookkeeping
  * go in: no message's words, nor what the app-server said.
  *
  * Written at once as a turn starts or ends, the app-server asks something, a conversation opens or closes, and before
- * a request that starts or joins a turn is written (save); after an answer has been written to the app-server, so that
- * a host that takes it on asks again rather than never (saveAfter); and within SOON_MS of what changes between turns
- * (saveSoon).
+ * a request that starts or joins a turn is written (save); after an answer has been written to the app-server
+ * (saveAfter), so that if the host stops in between, the host that takes over still has the request and asks it again
+ * instead of losing it; and within SOON_MS of what changes between turns (saveSoon).
  */
 
 const FORMAT = 1;
-/* How far past the last request id it saw a host that takes the app-server on numbers its own requests: past those the
-   host before sent after its last checkpoint, whose answers it reads again. */
+/* How far past the checkpoint's last request id a host that takes over the app-server starts numbering its own
+   requests. The previous host may have sent requests after its last checkpoint, and their answers are read again, so
+   the new ids must stay clear of them. */
 const ID_GAP = 1000000;
 const SOON_MS = 500;
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/* Whether `kept` is a checkpoint this module wrote and can take on: null when it is, else why not. */
+/* null when `kept` is a checkpoint this module wrote and can take over, else the reason it is not. */
 function unusable(kept) {
   if (!kept || typeof kept !== 'object') return 'no checkpoint';
   if (kept.engine !== 'codex') return `a checkpoint of ${String(kept.engine)}`;
@@ -42,15 +43,15 @@ function unusable(kept) {
   return null;
 }
 
-/* The conversations of checkpoint `kept` that can be taken on: [thread], each with a thread id. */
+/* The conversations in checkpoint `kept` that can be taken over: the threads with a valid thread id. */
 const threadsOf = (kept) => Object.values(kept && kept.threads && typeof kept.threads === 'object' ? kept.threads : {})
   .filter((t) => t && t.thread && THREAD_ID.test(String(t.thread.id || '')));
 
 /*
  * The writes of one app-server's checkpoint: build() gives the state to write, or null for none, and write(state)
  * writes it (the handle's checkpoint()). save() writes now, saveSoon() within SOON_MS, saveAfter() once what is being
- * written now has gone out. hold() keeps every write back (while the app-server's output is read again after it was
- * taken on) until release(), which writes once.
+ * written now has gone out. hold() holds back every write (while the app-server's output is read again after a host
+ * took it over) until release(), which writes once.
  */
 function createSaver({ build, write, log = () => {}, soonMs = SOON_MS }) {
   let timer = null;
@@ -83,7 +84,7 @@ function createSaver({ build, write, log = () => {}, soonMs = SOON_MS }) {
     hold() { held = true; },
     release() { if (!held) return; held = false; save(); },
     get held() { return held; },
-    /* Nothing more is written: the app-server has been let go of or has stopped. */
+    /* Stops all writes, once the app-server has been released or has stopped. */
     stop() { off = true; if (timer) clearTimeout(timer); if (after) clearImmediate(after); timer = null; after = null; },
   };
 }

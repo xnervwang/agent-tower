@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The sidebar home page's hovers go with their controls (media/codex-home.js hover, showTip, watchTip), as a Codex
- * conversation's page's do: a hover that shows while its control is hidden or taken out goes too, as Plan's pill hides
- * under the pointer once Backspace at the start of the box turns plan mode off, a resize that hides the control takes it away, and a hover whose wait ends
- * after its control went is not drawn. A control that stays keeps its hover through other changes to the page.
+ * The sidebar home page's hovers go away with their controls (media/codex-home.js hover, showTip, watchTip), as on a
+ * Codex conversation's page. A hover goes when its control is hidden or removed, for example when Backspace at the
+ * start of the box turns plan mode off and hides the Plan pill under the pointer, or when a resize hides the control.
+ * A hover whose delay ends after its control has gone is not drawn. A control that stays keeps its hover through
+ * other changes to the page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,8 +17,8 @@ const { homePage } = require('./home-dom.js');
 const tip = (p) => p.doc.querySelector('.home-tip');
 const pick = (p, sel, words) => p.$('homePop').querySelectorAll(sel).find((b) => b.textContent.startsWith(words));
 
-/* The page's MutationObservers held for the test: changed(node) tells those that watch `node`, or a part it is in with
-   subtree, that it changed. */
+/* The page's MutationObservers, kept by the test: changed(node) notifies the ones that watch `node`, or watch one of
+   its ancestors with subtree set. */
 function observers() {
   const all = new Set();
   class Observer {
@@ -42,7 +43,7 @@ function withPlan() {
   return p;
 }
 
-test('Plan\'s hover, up while the pointer rests on the pill, goes once Backspace at the start of the box turns plan mode off and hides it', (t) => {
+test('Plan\'s hover, shown while the pointer rests on the pill, goes away when Backspace at the start of the box turns plan mode off and hides the pill', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const o = observers();
   try {
@@ -56,11 +57,11 @@ test('Plan\'s hover, up while the pointer rests on the pill, goes once Backspace
     p.key('Backspace');
     assert.ok(plan.hidden, 'Backspace at the start of the box turns plan mode off and hides the pill, the pointer still where it was');
     o.changed(plan);
-    assert.equal(tip(p), null, 'and the pill hidden takes its hover away');
+    assert.equal(tip(p), null, 'and hiding the pill removes its hover');
   } finally { o.restore(); }
 });
 
-test('Goal\'s hover goes once the pill hides, and a hover goes once a part its control is in hides', (t) => {
+test('Goal\'s hover goes away when the pill hides, and any hover goes away when a part containing its control hides', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const o = observers();
   try {
@@ -75,18 +76,18 @@ test('Goal\'s hover goes once the pill hides, and a hover goes once a part its c
     assert.equal(tip(p) && tip(p).textContent, 'Clear goal');
     goal.hidden = true;
     o.changed(goal);
-    assert.equal(tip(p), null, 'Goal hidden takes its hover away');
+    assert.equal(tip(p), null, 'hiding Goal removes its hover');
     const add = p.$('homeAdd');
     p.hover(add);
     t.mock.timers.tick(300);
     assert.ok(tip(p), '"+"\'s hover');
     add.parentNode.hidden = true;
     o.changed(add.parentNode);
-    assert.equal(tip(p), null, 'the part "+" is in hidden takes its hover away');
+    assert.equal(tip(p), null, 'hiding the part that "+" is in removes its hover');
   } finally { o.restore(); }
 });
 
-test('a resize that hides a hover\'s control takes the hover away', (t) => {
+test('a resize that hides a hover\'s control removes the hover', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const o = observers();
   try {
@@ -102,7 +103,7 @@ test('a resize that hides a hover\'s control takes the hover away', (t) => {
   } finally { o.restore(); }
 });
 
-test('a hover whose wait ends after its control was hidden or taken out is not drawn', (t) => {
+test('a hover whose delay ends after its control was hidden or removed is not drawn', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const o = observers();
   try {
@@ -118,11 +119,11 @@ test('a hover whose wait ends after its control was hidden or taken out is not d
     p.hover(add);
     add.remove();
     t.mock.timers.tick(300);
-    assert.equal(tip(p), null, 'nor for one taken out');
+    assert.equal(tip(p), null, 'nor for one removed');
   } finally { o.restore(); }
 });
 
-test('a hover whose control stays shown keeps through other changes to the page', (t) => {
+test('a hover whose control stays shown survives other changes to the page', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const o = observers();
   try {

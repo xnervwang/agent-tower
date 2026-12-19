@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Two things a Codex conversation's page does as the panels it follows do:
- *   /status      Codex's /status card, in the dock over the message box where Codex shows its cards:
+ * Two behaviours a Codex conversation's page copies from the panels it follows:
+ *   /status      the card Codex shows for /status, in the dock over the message box where Codex shows its cards:
  *                Status with Close at its right, then label and value rows holding what Codex's /status shows
  *                (media/codex-composer.js), the context row giving the last call's whole count; Close and Esc close it
  *   "/" + Enter  Enter on a partly typed command picks the menu's highlighted row, as in Codex's composer

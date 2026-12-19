@@ -7,11 +7,10 @@
    API key; and the step after a sign-in, as Codex's page has it. */
 .cx-signin { z-index: 20; }
 /* The sign-in page's first option and its main buttons are filled with the green that Codex pages use.
-   A Codex conversation in a tab gets the green by pointing the theme's button colours at it (chat.css, a Codex
-   page's accent), but the sidebar's home page only has the tokens that hold the green, embedded from chat.css
-   (chat/src/host/chat-sidebar.js), so the sign-in page points the button colours at those tokens itself, wherever it
-   shows. Under a high contrast theme the theme's own colours stay, as on a Codex page, and the focus rings use the
-   theme's colour under any theme. */
+   A Codex conversation in a tab gets it by pointing the theme's button colours at the page's accent (chat.css), but
+   the sidebar's home page only has the accent's colour tokens, embedded from chat.css (chat/src/host/chat-sidebar.js),
+   so the sign-in page points the button colours at those tokens itself, in the sidebar and in a tab. A high contrast
+   theme keeps its own colours, as on a Codex page, and the focus rings always use the theme's colour. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) .cx-signin {
   --vscode-button-background: var(--cx-accent-fill);
   --vscode-button-foreground: var(--cx-on-accent);

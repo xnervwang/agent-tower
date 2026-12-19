@@ -166,9 +166,9 @@ async function clickLog(chat, ms) {
 /* The waiting request's card on the page (the oldest not answered, as chat.js openPermission). */
 const CARD = '.permission:not(.settled)';
 
-/* A click on the waiting request's card in the page `chat` where the card has nothing of its own to press: down the
-   card's left edge, on the card or on words of it, not on a button, a link, a field or a label. Gives '' once clicked,
-   else why not. */
+/* A click on the waiting request's card in the page `chat`, at a point with nothing of its own to press: down the
+   card's left edge, on the card itself or its text, not on a button, a link, a field or a label. Returns '' once
+   clicked, else the reason it was not. */
 async function clickCard(chat, ms) {
   const at = await chat.evaluate((sel) => {
     const card = document.querySelector(sel);
@@ -187,13 +187,13 @@ async function clickCard(chat, ms) {
   return chat.click(CARD, { position: at, timeout: ms }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0]);
 }
 
-/* Presses `key` with the focus in the page `chat` on the waiting request's card, out of its text fields, as a Codex
-   page takes the number keys that answer a request only there (chat.js numberInCard), as Codex's own page does on its
-   card: true once pressed, false when the card does not get the focus within `ms`. VS Code gives a tab's page the focus
-   in two steps, the frame around the page first and the page a moment later, and after a tab in front of it closes the
-   second step at times does not come, the key then going to the frame around the page. So the card is clicked where
-   it has nothing to press (clickCard), as the user would to put the focus there, which leaves the focus on the card as
-   on Codex's page. */
+/* Presses `key` with the focus on the waiting request's card in the page `chat`, outside its text fields: a Codex page
+   takes the number keys that answer a request only there (chat.js numberInCard), as Codex's own page does. Returns
+   true once pressed, false when the card does not get the focus within `ms`. VS Code gives a tab's page the focus in
+   two steps, the frame around the page first and the page a moment later, and after a tab in front of it closes, the
+   second step sometimes never comes and the key goes to the frame around the page. So the card is clicked where it
+   has nothing to press (clickCard), as a user would click to focus it; on Codex's page too, such a click leaves the
+   focus on the card. */
 async function pressInPage({ page, until }, chat, key, ms = 5000) {
   await clickCard(chat, ms);
   const ready = await until(() => chat.evaluate((sel) => {
@@ -208,17 +208,17 @@ async function pressInPage({ page, until }, chat, key, ms = 5000) {
 }
 
 /*
- * Before a click on the page `chat` that opens a tab in another editor group, puts the keyboard in the page with VS Code
- * having found it there. VS Code finds out whether a webview's page holds the keyboard by looking every 250 milliseconds
- * (trackFocus in its webview's own page), and makes the page's group the active one when it finds that the page does.
- * A page that took the keyboard by itself just before such a click, as the Hook stats box does when a script opens it,
- * can be found holding it only after the new tab has made its own group active, and VS Code then
- * makes the conversation's group active again. So the empty file `file` opens beside the conversation and takes the
- * keyboard, until the page holds none and VS Code has nothing left to find in it; a click where the page's
- * log has nothing (clickLog) gives the keyboard to the page, and the conversation's tab `uri` coming forward as the
- * active group's is VS Code having found it there. The file's tab closes then, leaving the keyboard where it is. Gives
- * { found, beside, held, click }: `found` when VS Code saw the page holding the keyboard, `beside` when the file had
- * it, `held` whether the page holds it at the end, and `click` why the click on the log did not happen ('' once it did).
+ * Before a click on the page `chat` that opens a tab in another editor group, gives the page keyboard focus and waits
+ * until VS Code has noticed it. VS Code checks every 250 milliseconds whether a webview's page has keyboard focus
+ * (trackFocus in its webview's own page), and makes the page's group active when it finds that it does. A page that
+ * took the focus by itself just before such a click, as the Hook stats box does when a script opens it, may be
+ * noticed only after the new tab has made its own group active, and VS Code then makes the conversation's group active
+ * again. So the empty file `file` first opens beside the conversation and takes the focus, until the page has none and
+ * VS Code has nothing left to notice; then a click where the page's log has nothing (clickLog) focuses the page, and
+ * the conversation's tab `uri` becoming the active group's tab shows that VS Code has noticed. The file's tab then
+ * closes, leaving the focus where it is. Returns { found, beside, held, click }: `found` when VS Code saw the page
+ * holding the focus, `beside` when the file had it, `held` whether the page holds it at the end, and `click` why the
+ * click on the log did not happen ('' once it did).
  */
 async function keyboardFound({ call, until }, chat, uri, file) {
   fs.writeFileSync(file, '');
@@ -229,8 +229,8 @@ async function keyboardFound({ call, until }, chat, uri, file) {
   const held = () => chat.evaluate(() => document.hasFocus()).catch(() => null);
   let beside = false;
   try {
-    /* The file takes the keyboard again when the conversation's group came forward meanwhile; the group is read after
-       the page is seen without the keyboard, so that it reflects anything VS Code found before. */
+    /* The file takes the focus again if the conversation's group came forward in the meantime. The group is read only
+       after the page is seen without the focus, so the reading includes anything VS Code noticed before. */
     for (let i = 0; i < 3 && !beside; i++) {
       await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg.file));
         const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((y) => y.input instanceof vscode.TabInputText && y.input.uri.fsPath === vscode.Uri.file(arg.file).fsPath));
@@ -249,9 +249,9 @@ async function keyboardFound({ call, until }, chat, uri, file) {
 }
 
 /*
- * What the active group shows in front, each time that changes, from when FRONTS is called until FRONTS_STOP: [{ w, at }],
- * `w` 'plan' for a plan tab, 'chat' for the conversation's tab `arg` (its uri), 'other' for anything else. FRONTS gives
- * the conversation's tab's label, or ''.
+ * Records what the active group shows in front each time that changes, from the FRONTS call until FRONTS_STOP, as
+ * [{ w, at }]: `w` is 'plan' for a plan tab, 'chat' for the conversation's tab `arg` (its uri) and 'other' for anything
+ * else. FRONTS returns the conversation's tab's label, or ''.
  */
 const FRONTS = `const g = globalThis.__codexOwnFronts = { seen: [], subs: [] };
   const read = () => { const a = vscode.window.tabGroups.activeTabGroup; const i = a && a.activeTab && a.activeTab.input;
@@ -265,13 +265,13 @@ const FRONTS_READ = 'const g = globalThis.__codexOwnFronts; return g ? g.seen : 
 const FRONTS_STOP = 'const g = globalThis.__codexOwnFronts; if (g) for (const s of g.subs) s.dispose(); delete globalThis.__codexOwnFronts; return true;';
 
 /*
- * After a click on the plan's title in the page `chat`, does what VS Code does when it finds the page holding the
- * keyboard only after the plan's tab came to the front (src/host/plan-preview.js REFRONT_MS): makes the conversation's
- * group the active one again. Once the plan's tab has taken the keyboard from the page, as it does a moment after it
- * comes to the front, the conversation's tab `label`, in front of its group, is clicked in VS Code's tab bar, which
- * makes that group the active one at once; a look VS Code takes at the page meanwhile finds it as it found it before
- * the click on the title, so that only the click on the tab makes the conversation's group active. Gives
- * { taken, clicked }: taken once the plan's tab had the keyboard, clicked once the tab was clicked.
+ * After a click on the plan's title in the page `chat`, does what VS Code does when it notices only after the plan's
+ * tab came to the front that the page has keyboard focus (src/host/plan-preview.js REFRONT_MS): it makes the
+ * conversation's group active again. Once the plan's tab has taken the focus from the page, a moment after coming to
+ * the front, the conversation's tab `label`, in front of its group, is clicked in VS Code's tab bar, which makes that
+ * group active at once. Any check VS Code makes on the page in the meantime finds the same state as before the click
+ * on the title, so only the click on the tab makes the conversation's group active. Returns { taken, clicked }:
+ * `taken` is true once the plan's tab had the focus, `clicked` once the conversation's tab was clicked.
  */
 async function groupBack({ page, until }, chat, label) {
   const taken = !!(await until(() => chat.evaluate(() => (document.hasFocus() ? null : true)).catch(() => null), 5000, 10));
@@ -342,16 +342,16 @@ async function run(t) {
     "its Hook stats count the turn's two runs, one blocked, and list them in order", stats);
   await chat.evaluate(() => { const b = document.querySelector('.hook-cover .hook-close'); if (b) b.click(); });
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
-  /* The plan's title opens the same plan tab a Claude Code page opens. It is clicked in a page that VS Code has found
-     holding the keyboard, as for a user who has been reading the conversation (keyboardFound). */
+  /* The plan's title opens the same plan tab a Claude Code page opens. It is clicked in a page that VS Code already knows
+     has the focus, as for a user who has been reading the conversation (keyboardFound). */
   await unasked();
   const convTab = await call(FRONTS, uri).catch(() => '');
   const keys = await keyboardFound(t, chat, uri, path.join(path.dirname(settingsFile), 'beside.txt'));
-  check(keys.found, "VS Code has found the keyboard in the conversation's page before the plan's title is clicked", keys);
+  check(keys.found, "VS Code has noticed the focus in the conversation's page before the plan's title is clicked", keys);
   await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
   /* VS Code makes the conversation's group active again a moment after the plan's tab came to the front (groupBack),
-     as it does when it finds the page holding the keyboard late; the tab comes to the front again. The tab can be
-     there a moment before it is in front, so the tabs are read until the plan's is in front. */
+     as it does when it notices the page's focus late, and the plan's tab then comes to the front again. The tab can
+     exist a moment before it is in front, so the tabs are read until the plan's tab is in front. */
   const back = await groupBack(t, chat, convTab);
   let planTabs = [];
   let fronts = [];
@@ -362,8 +362,8 @@ async function run(t) {
   await call(FRONTS_STOP).catch(() => {});
   const made = order(fronts);
   check(back.taken && back.clicked && made.chat > 0 && fronts[made.chat].at - fronts[made.plan].at < REFRONT_MS,
-    `the plan's tab took the keyboard after it came to the front, and the conversation's group was made active again within ${REFRONT_MS} ms of that`, { back, fronts });
-  check(!!tab && tab[0].label === 'Fix x.js', "a click on the plan's title opens the plan's tab, Fix x.js, in front, and brings it to the front again when the conversation's group is made active a moment later",
+    `the plan's tab took the focus after coming to the front, and the conversation's group was active again within ${REFRONT_MS} ms of the plan's tab coming to the front`, { back, fronts });
+  check(!!tab && tab[0].label === 'Fix x.js', "a click on the plan's title opens the plan's tab, Fix x.js, in front, and the tab is back in front after the conversation's group is made active a moment later",
     { tab: tab || planTabs, fronts });
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType));
     if (t.length) await vscode.window.tabGroups.close(t); return true;`).catch(() => {});
