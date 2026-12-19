@@ -13,7 +13,7 @@
  * so the call says the same either way.
  */
 
-/* Whether event `ev` gives the end of a call whose turn was stopped while its request waited. */
+/* Whether event `ev` ends a call cut off by a stop while its permission request was still waiting. */
 const stoppedBeforeRun = (ev) => !!ev && (ev.type === 'toolResult' || ev.type === 'toolEnd') && ev.outcome === 'interrupted' && ev.beforeRun === true;
 
 /* `events` as a page draws them again: each such end declined, without `beforeRun` and `cut`; the others as they are.

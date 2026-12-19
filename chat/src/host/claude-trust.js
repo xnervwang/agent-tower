@@ -7,8 +7,8 @@
  * Claude Code's trust in a folder, which these pages ask for as Claude Code's own panel does. Claude Code reads a
  * folder's .claude/settings.json and .mcp.json, which can run programs, only once someone trusted the folder; its answer
  * is kept in its config file (.claude.json in CLAUDE_CONFIG_DIR, else in the home folder) as
- * projects[<key>].hasTrustDialogAccepted, the key being the folder's repository root when it is in one (a linked work
- * tree's, the repository its git records name), else the folder itself; a record of a folder above that does not count.
+ * projects[<key>].hasTrustDialogAccepted. The key is the folder's repository root when it is in one (for a linked work
+ * tree, the repository its git records name), else the folder itself; a record for a folder above it does not count.
  * A conversation of these pages runs whether or not the folder is trusted, but what it starts from its shell does not:
  * `claude --bg` and `claude -p` in a folder nobody trusted stop with "Workspace not trusted. Run `claude` in <folder>
  * once and accept the trust prompt, then retry."
@@ -24,7 +24,7 @@
  * CLAUDE_CONFIG_DIR has its program read the trust there. The home folder is never asked about: Claude Code keeps no
  * answer for it. On Windows a folder matches the conversation's regardless of letter case.
  *
- *   conversationEnv(conv, channels, base)   the environment conversation `conv`'s program runs in, as a window knows it
+ *   conversationEnv(conv, channels, base)   the environment conversation `conv`'s program runs in
  *   untrustedFolderOf(text)          the folder a command's output says is not trusted, '' when it does not name one,
  *                                    null when it does not say so
  *   createClaudeTrust(deps)          { heard(id, event, folder, conv), trust(folder, conv) }

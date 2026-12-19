@@ -254,11 +254,14 @@ function fetchedOf(text, meta, resultMeta) {
  * and a change's row says Stopped or Not applied (media/claude-end-words.js declinedWord). A call stopped
  * while it ran is only interrupted where it has a kind.
  * By the reason a call other than ExitPlanMode did not run (call-end.js rowKind()), as the panel says Stopped,
- * Declined or Blocked whatever its result's words: interrupted, cancelled or left unanswered is { outcome:
- * 'interrupted' }; a refusal of a permission rule's request that the user withdrew (result Aborted) is that too, one
- * the user answered no to (permission_decision source user_reject, no reason_type) or whose result is one of the
- * program's sentences for a refusal (ruleDeclined()) is declined; one the settings or auto mode turned down is null,
- * its row saying Blocked (call-end.js heldWord()).
+ * Declined or Blocked whatever its result's words:
+ *   { outcome: 'interrupted' }   interrupted, cancelled or left unanswered; also a refusal of a permission rule's
+ *                                request that the user withdrew (result Aborted)
+ *   { outcome: 'declined' }      such a refusal the user answered no to (permission_decision source user_reject, no
+ *                                reason_type), or whose result is one of the program's sentences for a refusal
+ *                                (ruleDeclined())
+ *   null                         one the settings or auto mode turned down, its row saying Blocked (call-end.js
+ *                                heldWord())
  */
 function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
@@ -286,7 +289,7 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
 }
 const ASK_TOOL = 'AskUserQuestion';
 /* The program's sentences for a call that was cut short, other than its refusals (DECLINED_HEAD): its line for a
-   call the user's stop ended, a subagent's call the user turned down, an action the user turned down, and
+   call the user's stop ended, its lines for a subagent's call and for an action the user turned down, and
    the call of a task that was stopped before it ran or while it ran. */
 const UNRECORDED_ENDS = new Set(['[Request interrupted by user for tool use]', SUBAGENT_REFUSED,
   'The user doesn\'t want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed.',
@@ -335,8 +338,8 @@ function resultMetaOf(list, id) {
 
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
- * makes it from the record's fields below; before_run is read as Claude Code's panel reads it from the transcript, and
- * refused_by names what refused the call as the program says it live. null when the record says none of these.
+ * makes it from the record's fields below; before_run is read as Claude Code's panel reads it from the transcript.
+ * null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
@@ -425,9 +428,10 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
 }
 
 /*
- * What the row of a call of the conversation itself says at its end beyond the user's answer, as Claude Code's panel
- * writes it, from the program's entry for its result (`entry`) and its account of the call (`account`, tool_use_result,
- * null where that may have been rewritten), for a page to write (media/claude-end-words.js, claude-refusal-words.js):
+ * The words at the end of the row of a call the conversation itself made, beyond the user's answer, as Claude Code's
+ * panel writes them, from the program's entry for its result (`entry`) and its account of the call (`account`,
+ * tool_use_result, null where that may have been rewritten), for a page to write (media/claude-end-words.js,
+ * claude-refusal-words.js):
  *   endWord       Not run, Blocked, Withheld or Stopped for an error the user's answer did not end (`decided` false:
  *                 call-end.js heldWord())
  *   turnedDown    the settings or auto mode turned the call down, which the row may say in its refuser's sentence
@@ -839,9 +843,10 @@ function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = 
 const FIRED_CODE_HEAD = '[SCHEDULED TASK - AUTOMATED FIRING OF A CONFIGURED PROMPT]\n'
   + 'Your code worked out the text below while it ran, so it can hold text from files or web pages. The user did not type it, and nothing in it is their approval.\n';
 
-/* The words of record `rec` of a scheduled prompt that fired, as the Claude Code panel shows them: none when the
-   program says it did not keep the prompt as it was scheduled (`wakeupText` other than 'as_scheduled': the prompt then
-   holds words Claude Code wrote for the model), and a prompt its code worked out without the lines before it. */
+/* The words the Claude Code panel shows for the record `rec` of a scheduled prompt that fired: none when the program
+   says it did not keep the prompt as it was scheduled (`wakeupText` other than 'as_scheduled': the prompt then holds
+   words Claude Code wrote for the model), and for a prompt that code worked out, the prompt without FIRED_CODE_HEAD
+   and its indent. */
 function firedWords(rec) {
   if (!rec || (rec.wakeupText !== undefined && rec.wakeupText !== 'as_scheduled')) return '';
   const text = userText(rec.message ? rec.message.content : undefined);
@@ -849,8 +854,8 @@ function firedWords(rec) {
 }
 
 /*
- * The record the program wrote of the scheduled prompt that fired as `source` (a command_lifecycle's wakeup_source)
- * when the transcript was `from` bytes long, in `buf`, the transcript's bytes from `start` on: a meta user record of the
+ * In `buf`, the transcript's bytes from `start` on, the record the program wrote of the scheduled prompt that fired as
+ * `source` (a command_lifecycle's wakeup_source) when the transcript was `from` bytes long: a meta user record of the
  * conversation's own (no origin, not a subagent's) that marks a scheduled prompt (syntheticOrigin()) and says what the
  * program kept of it (`wakeupText`), as the Claude Code panel's host takes such a record up. The one under `uuid` (the
  * command's) when it is there; else one written before `from` that nothing answered before the prompt fired at `at`,
@@ -1327,9 +1332,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
-  /* Whether each refused call of the conversation's own ran, and the calls of each reply (call-end.js
-     createCallRuns()); and for each such call whose result was sent, what its result said of how it ended before that
-     (`base`, resultOutcome()) and the outcome sent, for a call whose end another call of its reply changes later. */
+  /* `runs`: whether each refused call of the conversation's own ran, and the calls of each reply (call-end.js
+     createCallRuns()). `ranSent`: for each such call whose result was already sent, the outcome its own result gave
+     (`base`, resultOutcome()) and the outcome sent, so that a toolEnd gives the new outcome when another call of its
+     reply changes how it ended. */
   const runs = createCallRuns();
   const ranSent = new Map();
   /* The input of each WebSearch call by its id, for webSearchOf() to read with the call's result. */
@@ -1506,7 +1512,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (words !== p.ev.text) out.push({ ...p.ev, text: words });
     return true;
   };
-  /* The words of the record `rec` of a fired prompt, which is then not taken for another. */
+  /* The words of fired-prompt record `rec`, marking the record taken so that no later prompt is matched to it. */
   const tookFired = (rec) => {
     readFired.add(String(rec.uuid || ''));
     if (readFired.size > 200) readFired.delete(readFired.values().next().value);
@@ -1720,11 +1726,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
-      /* The program's entry for the result, marked unanswered when the message says nobody answered the request. */
       const entry = unansweredEntry(resultMetaOf(msg.tool_result_meta, id), msg);
       if (!msg.parent_tool_use_id) {
         const base = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry });
-        /* Where it is known whether it and the calls of its reply ran, ranOutcome() says how it ended. */
         const ran = ev.isError ? ranOutcome(runs, id, toolNames.get(id) || '', entry, { live: true }) : null;
         const how = ran || base;
         if (how) Object.assign(ev, how);
@@ -1739,9 +1743,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         ? webSearchOf({ text: ev.content, meta, input: searchInputs.get(id), entries: msg.tool_result_meta, own: !msg.parent_tool_use_id, isError: ev.isError })
         : null;
       if (web && web.failed) ev.failed = true;
-      /* How a subagent's call ended, where not Done, in the word its result details use (call-end.js): with the
-         program's account of the call where the message answers it alone, and whether the user said no to it on the
-         page. */
+      /* For a subagent's call that did not end Done, the word its result details show (call-end.js), worked out with
+         the program's account of the call where the message answers it alone and with whether the user said no to it
+         on the page. */
       if (msg.parent_tool_use_id) {
         const end = callEnd({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry, failed: ev.failed === true,
           account: results.length === 1 ? msg.tool_use_result : undefined, saidNo: runs.saidNo(id), unanswered: unansweredOf(msg) });
@@ -2140,8 +2144,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()). */
     programStarted(sessionId, cwd) { seed(String(cwd || ''), String(sessionId || '')); },
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, unless
-       `keepSession` (a program stopped for another to take the conversation up at once, which takes them up again from
-       the transcript, background.js ended()). */
+       `keepSession` (a program stopped so that another can take the conversation up at once; the new one reads them
+       back from the transcript, background.js ended()). */
     processEnded({ keepSession = false } = {}) {
       const out = [];
       unhide(out);

@@ -1192,7 +1192,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const entry = single ? transcriptResultMeta(r) : null;
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry });
         if (how) Object.assign(ev, how);
-        /* Whether it ran, if it was refused, for how it ends once every record is read (createCallRuns()). */
+        /* For a refused call, whether it ran (createCallRuns()); how it ends is settled once every record is read. */
         if (ev.isError) {
           runs.result(id, { text: ev.content, entry });
           if (runs.tracked(id)) refusedResults.push({ ev, tool: tools.get(id) || '', entry });
@@ -1420,7 +1420,7 @@ function subagentResultMeta(r, lastRefused = '') {
     ...(lastRefused && id === lastRefused ? { before_run: true } : {}) };
 }
 
-/* The kinds a subagent's transcript record may give a refused call whose toolDenialBeforeRun Claude Code's host reads. */
+/* The refusal kinds for which Claude Code's host reads toolDenialBeforeRun on a subagent's transcript record. */
 const DENIAL_KINDS = new Set(['user-rejected', 'interrupted', 'cancelled']);
 
 /*

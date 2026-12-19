@@ -16,16 +16,16 @@
  * does not record trust of the home folder, nor does trustFolder(), but a record of it that is there counts, as
  * workspace-trust counts it.
  *
- * On Windows the program compares the key with the path it was started in (2.1.353): its
- * links and junctions resolved, the rest spelled as given, the drive letter's case and each name's included, with
- * forward slashes; a record of C:/w/p is not found from c:\w\p, nor from C:\W\P, nor from the 8.3 name of a folder of
- * it. The folder's real path (fs.realpathSync.native) has an upper-case drive letter and each name as it is on disk,
- * and VS Code gives a folder with a lower-case drive letter, which is where Claude Code's panel, and the engine
- * (index.js folderFor), start their programs. So on Windows a folder is keyed in each of the ways a program is started
- * in it (keysOf()): its real path and the folder as it was given (startedKey()), each with either case of the drive
- * letter. It counts as trusted when any of them is recorded, and trustFolder() records the ones missing; a program
- * started in the folder has them recorded first (startOf()), so that a folder trusted under one of them is trusted for
- * the program too. Elsewhere the key is the real path alone.
+ * On Windows the program compares the key with the path it was started in (2.1.353): links and junctions resolved,
+ * everything else exactly as given, including the case of the drive letter and of each name, with forward slashes; a
+ * record of C:/w/p is not found from c:\w\p, nor from C:\W\P, nor from the 8.3 name of a folder of it. The folder's
+ * real path (fs.realpathSync.native) has an upper-case drive letter and each name as it is on disk, and VS Code gives a
+ * folder with a lower-case drive letter, which is where Claude Code's panel, and the engine (index.js folderFor), start
+ * their programs. So on Windows a folder is keyed in each of the ways a program is started in it (keysOf()): its real
+ * path and the folder as it was given (startedKey()), each with either case of the drive letter. It counts as trusted
+ * when any of them is recorded, and trustFolder() records the ones missing; a program started in the folder has them
+ * recorded first (startOf()), so that a folder trusted under one of them is trusted for the program too. Elsewhere the
+ * key is the real path alone.
  *
  * Claude Code's panel asks with a modal warning (DIALOG below, its words) and, on Trust folder, passes
  * workspaceTrust { accepted, directory } to the next session's initialize, which has the program write that key. Here
@@ -39,8 +39,8 @@
  * create({ env, channels }) gives the engine's calls: folderTrust(cwd, channel?) and trustFolder(cwd, channel?), each
  * resolving to a Trust: { directory, root, key, keys, trusted, home, file, dialog, accepted }, and for trustFolder
  * `written` too. `root` is '' outside a repository; `key` is the real path's key and `keys` every key the folder is
- * read and written under (`key` alone but on Windows); `home` is true for the home folder, which trustFolder() does not
- * write (`written` false, `reason` 'home'); `dialog` holds what the trust box says for the folder. A home folder
+ * read and written under (only `key`, except on Windows); `home` is true for the home folder, which trustFolder() does
+ * not write (`written` false, `reason` 'home'); `dialog` holds what the trust box says for the folder. A home folder
  * without a record that a page trusted stays trusted while the engine runs, as Claude Code's panel keeps the answer for
  * its window: `trusted` and `accepted` are true for it then. `accepted` is false for every other answer, a recorded
  * home folder's included.
@@ -139,8 +139,9 @@ function gitFolderUp(dir, fsx, P) {
   return '';
 }
 
-/* The entry of folder `d`'s .git in a repository's git folder, when that .git is a linked work tree's file: { dotGit,
-   entry, back, common }, the paths its gitdir: line, the entry's gitdir and its commondir name; null otherwise. */
+/* For folder `d` whose .git is a linked work tree's file, its entry in the repository's git folder: { dotGit, entry,
+   back, common }, the .git file, the folder its gitdir: line names, and the paths the entry's gitdir and commondir
+   files name; null otherwise. */
 function workTreeEntry(d, fsx, P) {
   const dotGit = P.join(d, '.git');
   let first = '';
@@ -184,7 +185,7 @@ function startedKey(cwd, fsx = HOST_FS, P = path.win32) {
   return keyOf(root || dir, 'win32');
 }
 
-/* The keys under which folder `cwd` is read and written on `platform` (see above); `key` is its real path's key. */
+/* The keys under which folder `cwd` is read and written on `platform` (see above). */
 function keysOf(cwd, key, platform, fsx = HOST_FS, P = pathOf(platform)) {
   if (platform !== 'win32') return [key];
   const started = startedKey(String(cwd || '.'), fsx, P);
@@ -277,8 +278,8 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
   const accepted = new Set();
   const treated = (t) => (!t.trusted && accepted.has(t.key) ? { ...t, trusted: true, accepted: true } : { ...t, accepted: false });
   const now = (cwd, channel) => treated(folderTrust(cwd, { env: envOf(channel), platform, fsx }));
-  /* A folder recorded trusted under some of its keys has the others recorded before conversation `c`'s program starts,
-     as that program reads one of them (Windows; elsewhere a folder has one key). */
+  /* Before conversation `c`'s program starts, a folder trusted under some of its keys gets the rest recorded too, since
+     that program reads one of them (Windows; elsewhere a folder has one key). */
   const complete = (c, t) => {
     if (!t || !t.trusted || t.home || !Array.isArray(t.missing) || !t.missing.length) return;
     try {
@@ -346,7 +347,7 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
       if (!trusted) return { sources: SOURCES.untrusted, env: { [IGNORE_VAR]: 'on' } };
       complete(c, t);
       /* Only the home folder is accepted without a record, so the directory initialize names is that folder, on Windows
-         spelled as the program spells the folder it is started in (startedKey()), as Claude Code's panel names the
+         as the program spells the folder it is started in (startedKey()), as Claude Code's panel names the
          folder its program reports. */
       const home = () => {
         const h = realOf((envOf(c.channel()).HOME) || os.homedir(), fsx, P);

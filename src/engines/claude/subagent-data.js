@@ -43,7 +43,7 @@
  * And `progress`, what its task_progress messages said, as Claude Code's panel keeps it for the subagent
  * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` is the latest message's
  * description where it differs from the task's own, else its last_tool_name, from the latest message that had one and
- * no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses` the
+ * no summary; `tool` that message's last_tool_name; `summary` the latest summary any message gave; `toolUses` the
  * latest count. Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page words
  * them (chat/media/claude-subagent-progress.js).
  */
@@ -83,8 +83,7 @@ function subagentFile(file, agentId) {
   return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
 }
 
-/* What its progress messages said of one subagent, as its events' `progress`: { step, tool, summary, toolUses }, each
-   only once known; null before any. */
+/* The `progress` of one subagent's events (see the head of this file); null before any progress message. */
 function progressOf(p) {
   if (!p) return null;
   const out = {};
@@ -110,9 +109,8 @@ function fieldsOf(s) {
   return out;
 }
 
-/* Takes in task_progress message `msg` for subagent `s`, as Claude Code's panel does (handleTaskProgress): a message
-   with a summary sets the summary, one without sets the step, and each sets the count of calls. `s.described` is the
-   task's own description, from task_started, which the program sends before any progress, else from its Agent call. */
+/* Takes in task_progress message `msg` for subagent `s`. `s.described` is the task's own description, from
+   task_started, which the program sends before any progress, else from its Agent call. */
 function progressed(s, msg) {
   const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0 });
   const description = said(msg.description);

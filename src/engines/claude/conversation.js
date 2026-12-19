@@ -304,7 +304,7 @@ const STOP_WAIT_MS = 10000;
 const LIVE_FORMAT = 1;
 const TAKE_OVER_MS = 60000;
 const EXIT_WAIT_MS = 3000;
-/* How often a message that waits while the conversation is open in another process looks again whether it still is,
+/* While the conversation is open in another process, how often a waiting message checks again whether it still is,
    besides each time the processes that have conversations open change (catchUp()). */
 const ELSEWHERE_LOOK_MS = 3000;
 /* How long Switch now (switchNow()) waits for the stale program to end the turn it stopped; after that the program
@@ -1096,8 +1096,8 @@ function createConversation(opts) {
     if (foregroundTasks.size > FOREGROUND_KEPT) foregroundTasks.delete(foregroundTasks.keys().next().value);
   };
 
-  /* The messages that wait to be written (waitToWrite()), and the sendWait event that last said why, as JSON ('' before
-     any). */
+  /* The messages held back from the program (waitToWrite()), and, as JSON, the sendWait event that last said why (''
+     before any). */
   const waiting = new Set();
   let waitNote = '';
   const emit = (ev) => {
@@ -1913,11 +1913,12 @@ function createConversation(opts) {
      next program, and onExit reports the work that ended with it. */
   let switching = null;
   /*
-   * Why the messages not yet written are held, as the sendWait event gives it to a page: reason 'stale' while a
-   * program that does not know the whole transcript has to go first, with `waitsFor` 'turn' (a turn runs in it),
-   * 'answer' (a prompt or question waits for the user) or '' (it is going), and `canSwitch` while switchNow() can have it
-   * go now; reason 'elsewhere' while the conversation is open in another process, `where` naming it, until it is closed
-   * there; reason '' once none waits. Each change is given once; whole histories end with the one in force (heldTail()).
+   * Why the messages not yet written are held, as the sendWait event gives it to a page: reason 'stale' while a program
+   * that does not know the whole transcript has to go first, with `waitsFor` 'turn' (a turn runs in it), 'answer' (a
+   * prompt or question waits for the user) or '' (the program is already on its way out), and `canSwitch` while
+   * switchNow() can have it go now; reason 'elsewhere' while the conversation is open in another process, `where`
+   * naming it, until it is closed there; reason '' once none waits. Each change is given once; whole histories end with
+   * the one in force (heldTail()).
    */
   function waitNow() {
     const list = [...waiting].filter((e) => !e.withdrawn && !e.shown);
@@ -1947,8 +1948,7 @@ function createConversation(opts) {
     if (t.unref) t.unref();
     lookers.add(done);
   });
-  /* Puts message `e` among the waiting ones and, unless it was shown held already, shows it to the pages as held, so
-     that a page that attaches later shows it at the end of its log. */
+  /* Puts message `e` among the waiting ones, so that a page that attaches later shows it at the end of its log. */
   const hold = (e) => {
     waiting.add(e);
     if (!e.held) { e.waits = true; emit(shownMessage(e, now(), true)); }
@@ -2291,8 +2291,8 @@ function createConversation(opts) {
     current.aborting = true;
     mapper.interrupted();
     /* A request still waiting is left to the program, as Claude Code's panel leaves it: the program withdraws the
-       requests the interrupt makes needless (control_cancel_request), and each withdrawn one settles as it is withdrawn
-       (askPermission); one it still wants, such as a background subagent's, keeps waiting for the user. */
+       requests the interrupt makes needless (control_cancel_request), and askPermission settles each one as the
+       program withdraws it; one it still wants, such as a background subagent's, keeps waiting for the user. */
     const c = current;
     if (proto) proto.request('interrupt', {}, { timeout: STOP_WAIT_MS }).catch(() => {});
     /* The program may end the turn before the request returns. */
@@ -2356,7 +2356,7 @@ function createConversation(opts) {
      while a program runs and the choice is the conversation's own, a model chosen here, kept for it or started with, or
      the settings' once a program has begun a turn on it, as Claude Code's panel holds a pick that is no longer
      provisional; '' while no program runs or the choice is still the settings' alone. Another run gives another key, so
-     a page's model list keeps the row of the choice no longer than the program it was made on runs (chat-panel.js
+     a page's model list keeps the row of the choice only while the program it was made on runs (chat-panel.js
      postModels). */
   conv.pickHeldBy = () => (proc && (model || turnBegun) ? `${proc.pid || 0}:${runs}` : '');
 
@@ -2706,8 +2706,8 @@ function createConversation(opts) {
     if (!ask || !ask.isQuestion) return false;
     /* Cancel and decline on a question's card answer the program as Claude Code's panel does when its card is closed
        with Esc or the close button: a denial with the message sent when the user turns a call down without a reason, an
-       interrupt, and a decision classed as the user's rejection; a subagent's question is denied as the panel denies a
-       subagent's request without words (wordless()). The program decides how the turn ends: a turn it stops ends with
+       interrupt, and a decision classed as the user's rejection; a subagent's question gets the denial the panel gives
+       a subagent's request without words (wordless()). The program decides how the turn ends: a turn it stops ends with
        its stopped mark ("[Request interrupted by user for tool use]"), and one it goes on with ends as usual, with no
        Interrupted row added here. */
     if (!answer || answer.action !== 'accept') {
@@ -2929,8 +2929,8 @@ function createConversation(opts) {
           reviewRelaunch();
         }
       }
-      /* While that process still has the conversation open, its turns are given once it lets the conversation go; the
-         messages sent meanwhile wait for that (waitToWrite()). */
+      /* While that process still has the conversation open, the turns it added are given only after it lets the
+         conversation go, and messages sent meanwhile wait until then (waitToWrite()). */
       if (elsewhere(id)) return 0;
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
@@ -3110,9 +3110,9 @@ function createConversation(opts) {
   conv.hasWork = () => !!proc && proc !== ending && !quietNow();
   conv.stopIfQuiet = (reason) => { if (!quietNow()) return false; quietStop(String(reason || 'asked to stop')); return true; };
   /*
-   * Switch now on the page's line over the messages that wait for a stale program: the turn it runs is stopped, as
-   * Stop does, and the program goes once that turn has ended, or after SWITCH_WAIT_MS whatever it does then, a prompt
-   * still waiting for the user included. False when no message waits for a stale program.
+   * The page's Switch now, on its line over the messages that wait for a stale program: the turn the program runs is
+   * stopped, as Stop does, and the program is let go when that turn ends, or after SWITCH_WAIT_MS at the latest, even
+   * with a prompt still waiting for the user. False when no message waits for a stale program.
    */
   conv.switchNow = () => {
     if (!stale || !proc || proc === ending || !waiting.size) return false;
