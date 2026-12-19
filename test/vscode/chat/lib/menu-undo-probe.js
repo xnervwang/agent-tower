@@ -10,7 +10,7 @@
  * (TRIES times each, in turn), then the palette opened and closed with Escape and words typed after it. A note after
  * each gives what the box held and a time line of the focus in three places: the window (W), the webview's frame that
  * holds the page (H) and the page (P), with the moments the step pressed its keys, and the editing commands the page ran
- * and the focus() it asked for, each with whether its frame and the frame that holds it had the focus then. Then
+ * and the focus() it asked for, each with whether its frame had the focus then. Then
  * Claude Code's panel in front with the focus in its side bar view's box, given words and the palette's Undo. The
  * probes judge nothing. Taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
  * extension.
@@ -39,24 +39,14 @@ function watch([t0, layer]) {
   const r = window.__muProbe = { t0, events: [], last: '' };
   const desc = (e) => (!e ? '-' : `${e.tagName}${e.id ? `#${e.id}` : ''}`);
   const push = (what) => r.events.push([Date.now() - r.t0, layer, what]);
-  /* In a page, the holding frame's hasFocus() as the page reads it: h true, - false, x when the page cannot reach it. */
-  const up = () => { if (layer !== 'P') return ''; try { return window.parent.document.hasFocus() ? 'h' : '-'; } catch (_) { return 'x'; } };
-  const state = () => `${desc(document.activeElement)}${document.hasFocus() ? '+' : '-'}${up()}`;
+  const state = () => `${desc(document.activeElement)}${document.hasFocus() ? '+' : '-'}`;
   window.addEventListener('focus', () => push('focus'));
-  /* In a page, the holding frame's own focus and blur, heard from the page. */
-  if (layer === 'P') {
-    try {
-      window.parent.addEventListener('focus', () => push('heard H focus'));
-      window.parent.addEventListener('blur', () => push('heard H blur'));
-    } catch (e) { push(`H out of reach: ${e && e.name}`); }
-  }
   window.addEventListener('blur', () => push('blur'));
   document.addEventListener('focusin', (e) => push(`in ${desc(e.target)}`), true);
   document.addEventListener('focusout', (e) => push(`out ${desc(e.target)}`), true);
   window.addEventListener('message', (e) => { if (e.data && e.data.type === 'editHistory') push(`told-${e.data.command}`); });
   /* In a page, each editing command run and each focus() asked for, with what came of it: what the page did. */
-  const held = () => { try { return window.parent !== window && window.parent.document.hasFocus(); } catch (_) { return null; } };
-  const where = () => `${document.hasFocus() ? '+frame' : ''}${held() ? '+held' : ''}`;
+  const where = () => (document.hasFocus() ? '+frame' : '');
   const exec = document.execCommand.bind(document);
   document.execCommand = (c, ...a) => { const w0 = where(); const ok = exec(c, ...a); push(`exec ${c}${w0}=${ok}`); return ok; };
   const focus = HTMLElement.prototype.focus;
