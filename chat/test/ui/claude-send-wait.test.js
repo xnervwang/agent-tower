@@ -43,7 +43,7 @@ test('the page draws the line over the held rows in the queue-paused line\'s sty
   const at = PAGE.indexOf('function sendWaitLine(w)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
-  assert.match(fn, /el\('div', 'queue-paused send-wait'\)/, 'in the style of the line Codex\'s paused queue has');
+  assert.match(fn, /el\('div', 'queue-paused send-wait'\)/, 'drawn like the line of Codex\'s paused queue');
   assert.match(fn, /if \(w\.canSwitch\)/, 'Switch now only while the agent can switch');
   assert.match(fn, /api\.postMessage\(\{ type: 'switchNow' \}\)/);
   assert.match(PAGE, /h\.sendWait && \(h\.held \|\| \[\]\)\.length \? \[sendWaitLine\(h\.sendWait\)\] : \[\]/, 'over the held rows, while there are any');
@@ -58,7 +58,7 @@ function setup(conversation, more = {}) {
   return { vscode, panel, chat };
 }
 
-test('the panel shows why messages wait and takes Switch now to the agent', async () => {
+test('the panel shows why messages wait and passes Switch now on to the agent', async () => {
   const c = createFakeConversation({ turns: [] });
   c.engine = 'claude';
   const calls = [];

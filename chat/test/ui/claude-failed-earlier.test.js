@@ -33,7 +33,7 @@ test('not while a subagent is running, and not once one has failed since your la
   assert.equal(S.failedEarlier(null, IDLE), IDLE);
 });
 
-test('the page passes the pill\'s hover through it on a Claude Code page', () => {
+test('on a Claude Code page, the page runs the pill\'s hover through failedEarlier()', () => {
   assert.match(CHAT, /const tip = MS \? MS\.failedEarlier\(m, said, failures\) : said;\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
   assert.match(CHAT, /const MS = AGENT === 'Claude Code' \? window\.ClaudeMapStates \|\| null : null;/);
 });

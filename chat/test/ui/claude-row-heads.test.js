@@ -54,7 +54,7 @@ const D = {
   known: (tool) => TN.TOOLS.includes(tool) || TN.toolName(tool) !== tool || TN.OWN_ROWS.has(tool) || Object.prototype.hasOwnProperty.call(TN.CALLED, tool),
 };
 
-/* The part of chat.js from the line that starts with `from` to the one that starts with `to`. */
+/* chat.js from the first `from` up to the `to` after it. */
 function cut(from, to) {
   const a = PAGE.indexOf(from);
   const b = a >= 0 ? PAGE.indexOf(to, a) : -1;
@@ -231,7 +231,7 @@ test('a running subagent\'s details show Now and its running call, or else Last 
   assert.equal(at(sub, child([tool('Read', { file_path: `${CWD}/src/lib/c.js`, offset: 10, limit: 5 })])).text, 'LastRead c.js (lines 10-14)', 'and with the lines read');
   assert.ok(last.cls.includes('map-sub-call'));
   const link = last.line.querySelector('.map-tool-file');
-  assert.ok(link && link.dataset.path === `${CWD}/src/a.js`, 'its file a link to the file, as in its list of calls');
+  assert.ok(link && link.dataset.path === `${CWD}/src/a.js`, 'its file linked, as in its list of calls');
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src' })])), null, 'no Last for a command it gave no description of');
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src', description: '' })])), null);
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src' }, 'running')])).text, 'NowBash List src', 'but Now for one that runs');

@@ -28,7 +28,7 @@ const { ROWS } = require('../helper/stand-in-turns/claude-row-ends');
 
 const MESSAGE = '[turn:claude-row-ends] Run each check once.';
 
-/* In the page: each call row's tool, words, the word at its end and what it is drawn as, and its box. */
+/* In the page: for each call row, its tool, its words, the word at its end with its classes, and its box. */
 function read() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const shown = (n) => !!n && !n.hidden && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;

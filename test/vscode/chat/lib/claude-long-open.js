@@ -27,9 +27,8 @@ const TURNS = 300;
    the three opens took 1.2 s on the Linux test machine (c7a.2xlarge) and 1.4 s on the Windows one (Windows Server 2025
    on an m7a.2xlarge), where one open alone had taken up to 1.8 and 3.1 s; each limit is under twice its machine's
    quickest, so a page twice as slow fails on either machine. An arm64 Linux machine (r7g.2xlarge) is slower still: its
-   quickest took 1.95 s. Claude Code's panel, which shows such a conversation in about a second, is not timed beside it:
-   a window has Claude Code's extension only in a run of the cc-compare steps (run.js), and this step never runs in the
-   same batch as those. */
+   quickest took 1.95 s. Claude Code's panel is not timed beside it: a window has Claude Code's extension only in a run
+   of the cc-compare steps (run.js), and this step never runs in the same batch as those. */
 const OPEN_MS_ON = Object.freeze({ win32: 2500 });
 const openMs = (platform = process.platform) => OPEN_MS_ON[platform] || 2000;
 const OPEN_MS = openMs();

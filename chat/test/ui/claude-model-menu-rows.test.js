@@ -33,7 +33,7 @@ const ARN3 = 'arn:aws:bedrock:us-east-1:111122223333:application-inference-profi
 const PROVISIONED = 'arn:aws:bedrock:us-west-2:111122223333:provisioned-model/qrst3456';
 const row = (value, name, description, resolvedModel, more = {}) => ({ id: `claude/${value}`, name, ...(description ? { description } : {}), ...(resolvedModel ? { resolvedModel } : {}), ...more });
 /* The program's list with Opus and Sonnet set to profiles (ANTHROPIC_DEFAULT_OPUS_MODEL, ANTHROPIC_DEFAULT_SONNET_MODEL
-   with the 1M mark), a custom option of a third and a named one of a provisioned model. */
+   with the 1M mark), a custom option for a third profile and a named custom option for a provisioned model. */
 const LIST = [
   row('default', 'Default', `Use the default model (currently ${ARN})`, ARN),
   row('sonnet', `${ARN2}[1m]`, 'Custom Sonnet model (1M context)', `${ARN2}[1m]`),

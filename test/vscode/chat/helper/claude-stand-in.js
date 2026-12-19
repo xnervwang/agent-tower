@@ -62,7 +62,8 @@
  *
  * Each call a subagent makes (a turn's answer with its `parent`) comes after the task_progress message the program
  * sends as the call begins: its words as the program writes them (activityWords), its tool and the count of the
- * subagent's calls so far, under the task a turn's task_started named, else one named after the Agent call.
+ * subagent's calls so far. The message names the task a turn's task_started gave, or else a task named after the Agent
+ * call.
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
@@ -198,9 +199,9 @@ function main() {
     process.stdout.write(`${JSON.stringify(withDenialKind(m))}\n`);
   };
   const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
-  /* The program's task_progress message for call `b` of the subagent that call `parent` started, sent before the call
-     as the program sends it: its words (activityWords, else the task's description), its tool, and the calls so far; no
-     tokens are counted. */
+  /* Sends the program's task_progress message for call `b` of the subagent that call `parent` started, before the call
+     itself: its words (activityWords, else the task's description), its tool and the calls so far; no tokens are
+     counted. */
   const progress = (parent, b) => {
     let t = tasks.get(parent);
     if (!t) { t = { taskId: `task_${parent}`, description: agentCalls.get(parent) || '', uses: 0 }; tasks.set(parent, t); }
