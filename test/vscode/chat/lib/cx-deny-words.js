@@ -48,6 +48,19 @@ function readCard() {
     below: !!rowBox && !!lastBox && rowBox.top >= lastBox.bottom - 1, sameWidth: !!rowBox && !!lastBox && Math.abs(rowBox.width - lastBox.width) <= 2,
   };
 }
+/* In the page: marks the open request's card, its box and its Deny and stop the turn (data-deny-step), so that a click
+   reaches them and not those of a card answered before, which stays in the page; false with no card open. */
+function markCard() {
+  for (const n of document.querySelectorAll('[data-deny-step]')) n.removeAttribute('data-deny-step');
+  const c = [...document.querySelectorAll('.permission')].filter((x) => !x.hidden && x.getBoundingClientRect().height > 0 && !x.classList.contains('settled')).pop();
+  if (!c) return false;
+  c.setAttribute('data-deny-step', 'card');
+  const box = c.querySelector('.perm-deny');
+  if (box) box.setAttribute('data-deny-step', 'box');
+  const stop = c.querySelector('.perm-actions button[data-decision="cancel"]');
+  if (stop) stop.setAttribute('data-deny-step', 'cancel');
+  return !!box && !!stop;
+}
 /* In the page: the user's messages and the log's words. */
 function readLog() {
   const log = document.getElementById('log');
@@ -89,7 +102,8 @@ async function run(t) {
     await cx.pointerAway(chat);
     await shot('cx-deny-words-01-card', { features: ['codex-deny-words'], part: EDITOR,
       expect: 'At the foot of a Codex conversation, in place of the message box, the request "Allow this command?" with "$ rm -rf build" and its numbered answers 1 Allow once, 2 Deny with Esc at its right, 3 Deny and stop the turn, and under them a fourth row numbered 4: a text box whose placeholder reads "Tell Codex what to do instead".' });
-    await chat.evaluate(() => { const c = [...document.querySelectorAll('.permission:not(.settled)')].pop(); if (c) c.focus(); });
+    await chat.evaluate(markCard);
+    await chat.evaluate(() => { const c = document.querySelector('[data-deny-step="card"]'); if (c) c.focus(); });
     await page.keyboard.press('4');
     const inBox = await until(async () => { const c = await chat.evaluate(readCard); return c && c.focused ? c : null; }, 5000, 100);
     check(!!inBox, 'with the focus on the card, 4 takes it to the box', await chat.evaluate(readCard));
@@ -98,7 +112,7 @@ async function run(t) {
     const left = await until(async () => { const c = await chat.evaluate(readCard); return c && !c.focused ? c : null; }, 5000, 100);
     check(!!left && left.cardFocused && left.value === STEER_WORDS && read(from, STEER_WORDS).length === 0,
       'Esc in the box leaves it for the card: the request stays open, its words kept, nothing sent', { card: left, wire: read(from, STEER_WORDS) });
-    await chat.click('.permission:not(.settled) .perm-deny', { timeout: 5000 }).catch(() => {});
+    await chat.click('[data-deny-step="box"]', { timeout: 5000 }).catch(() => {});
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     const steered = await until(() => { const r = read(from, STEER_WORDS); return r.includes('turn/steer') ? r : null; }, 20000, 200);
@@ -114,9 +128,12 @@ async function run(t) {
     from = wire().length;
     const card2 = await ask();
     if (!check(!!card2, 'a second request comes with its box', card2 || await chat.evaluate(readCard))) return;
-    await chat.click('.permission:not(.settled) .perm-deny', { timeout: 5000 }).catch(() => {});
+    check(await chat.evaluate(markCard), 'the second card has its box and Deny and stop the turn');
+    await chat.click('[data-deny-step="box"]', { timeout: 5000 }).catch(() => {});
     await page.keyboard.type(START_WORDS, { delay: 2 });
-    await chat.click('.permission:not(.settled) .perm-actions button[data-decision="cancel"]', { timeout: 5000 }).catch(() => {});
+    const typed = await until(async () => { const c = await chat.evaluate(readCard); return c && c.value === START_WORDS ? c : null; }, 5000, 100);
+    check(!!typed, 'the words are typed into the second card\'s box', await chat.evaluate(readCard));
+    await chat.click('[data-deny-step="cancel"]', { timeout: 5000 }).catch(() => {});
     const started = await until(() => { const r = read(from, START_WORDS); return r.includes('turn/start') ? r : null; }, 20000, 200);
     check(!!started && JSON.stringify(started) === JSON.stringify(['answer:cancel', 'turn/start']),
       'Deny and stop the turn with words in the box: the denial (cancel) first, then, once the turn it stops is over, the words in one turn/start', read(from, START_WORDS));
