@@ -102,6 +102,12 @@
  *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
  *                 each of its four gates the heads of its steps under its Agent call's row, and the
  *                 line of its details on each page's agent map that says what it is at
+ *   bgbutton      a command and a subagent run in the foreground (the turn bgbutton of the probes'       C1.28
+ *                 stand-in): the page as the turn starts, once both can move to the background with
+ *                 Run in background pointed at, then in Focus view with the run folded and opened;
+ *                 then the subagent's, the command's and the folded run's Run in background
+ *                 clicked, each answered as a call not moved (the profile stand-in-profiles/
+ *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -132,7 +138,7 @@ const TURNS = require('../helper/stand-in-turns/cc-probe');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates];
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates];
 /* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
@@ -249,6 +255,33 @@ function activityLine() {
   if (tower) return [...tower.children].map((c) => tidy(c.textContent)).join(' ') || tidy(tower.textContent);
   const official = [...document.querySelectorAll('[class*="activity_"]')].find(shown);
   return official ? tidy(official.innerText) : '';
+}
+
+/* Each Run in background control the page shows, in the page's order: the box of its words, where they sit in the
+   line that holds the control (that line's left and right edges) and what is drawn before that line, and how the
+   words are drawn (size, colour, opacity, weight, underline) and the control's frame (border, background, radius). */
+function bgButtons() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+  const out = [];
+  for (const e of document.querySelectorAll('button, [role="button"]')) {
+    if (!e.getClientRects().length || tidy(e.innerText) !== 'Run in background') continue;
+    const line = e.closest('[data-testid="run-in-background-line"], [data-testid="focus-run-in-background-row"], .focus-bg, .tool-bg-line, .tool-head') || e.parentElement;
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const words = range.getBoundingClientRect();
+    const lr = line.getBoundingClientRect();
+    const prev = line.previousElementSibling;
+    const s = getComputedStyle(e);
+    const inner = [...e.querySelectorAll('*')].find((x) => tidy(x.textContent) === 'Run in background' && !x.children.length) || e;
+    const w = getComputedStyle(inner);
+    out.push({ line: { testid: line.getAttribute('data-testid') || '', cls: String(line.className || '').slice(0, 90), box: box(lr) },
+      before: prev ? { testid: prev.getAttribute('data-testid') || '', cls: String(prev.className || '').slice(0, 90), text: tidy(prev.innerText).slice(0, 90) } : null,
+      words: box(words), fromLeft: Math.round(words.left - lr.left), fromRight: Math.round(lr.right - words.right),
+      size: w.fontSize, color: w.color, opacity: s.opacity, weight: w.fontWeight, underline: w.textDecorationLine,
+      border: `${s.borderTopWidth} ${s.borderTopStyle}`, background: s.backgroundColor, radius: s.borderTopLeftRadius, control: box(e.getBoundingClientRect()) });
+  }
+  return out;
 }
 
 /* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
@@ -955,6 +988,46 @@ const PROBES = {
     } finally {
       for (const g of S.gates) P.gate(g);
     }
+  } },
+  bgbutton: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    const B = TURNS.BGBUTTON;
+    if (!(await P.open('empty'))) return;
+    const BG = { re: '^Run in background$', exact: true, sel: 'button, [role="button"]' };
+    const FOLD = { sel: '[data-testid="focus-fold-row"], #log .focus-line' };
+    const look = async (label) => {
+      await sleep(1200);
+      await P.settle(2500);
+      P.note('run in background', { label, controls: await P.frame.evaluate(bgButtons).catch((e) => e.message) });
+      await P.snap(label);
+    };
+    let focus = false;
+    try {
+      await P.box();
+      await P.send('[turn:cc-probe] bgbutton');
+      if (!(await P.waitText(B.opening, 20000))) P.note('no turn', {});
+      await look('start');
+      P.gate(B.gates[0]);
+      await sleep(1500);
+      await look('shown');
+      if (await P.click(BG, { hover: true })) await look('shown-hover');
+      await P.box();
+      await P.key('Control+Alt+f');
+      focus = true;
+      await look('folded');
+      if (await P.click(BG, { hover: true })) await look('folded-hover');
+      if (await P.click(FOLD)) await look('unfolded');
+      if (await P.click({ ...BG, prefer: 'lowest' })) await look('agent-refused');
+      if (await P.click({ ...BG, prefer: 'lowest' })) await look('command-refused');
+      if (await P.click(FOLD)) {
+        await look('refolded');
+        if (await P.click(BG)) await look('folded-refused');
+      }
+    } finally {
+      if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
+      for (const g of B.gates) P.gate(g);
+    }
+    await P.waitText(B.closing, 20000);
+    await look('ended');
   } },
   bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
     if (!(await P.open('entries'))) return;
