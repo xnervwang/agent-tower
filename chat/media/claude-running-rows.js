@@ -106,18 +106,18 @@
      (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
      claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
-     words '' the row says nothing there, as the panel's does; without it, its latest call (activity()), or Working.
-     `held`, the call having no result yet (a subagent in the foreground), leaves the row saying nothing while the
-     subagent runs, as the panel's row says nothing at its right until the call has a result. */
+     words '' the row says nothing there (an end of words ''), as the panel's does; without it, its latest call
+     (activity()), or Working. `held`, the call having no result yet (a subagent in the foreground), leaves the row
+     saying nothing while the subagent runs, as the panel's row says nothing at its right until the call has a result. */
   function agentEnd(child, waits, parked, said = '', step = null, held = false) {
     if (!child || typeof child !== 'object' || said) return null;
     const status = child.status;
     if (status === 'running') {
-      if (held) return null;
+      if (held) return { words: '', pill: false, failed: false, tip: '' };
       if (waits) return { words: 'Needs input', pill: true, failed: false, tip: '' };
       if (parked) return { words: 'Waiting', pill: false, failed: false, tip: '' };
       if (step && typeof step === 'object') {
-        return step.words ? { words: String(step.words), verb: String(step.verb || ''), pill: false, failed: false, tip: String(step.tip || '') } : null;
+        return { words: String(step.words || ''), verb: step.words ? String(step.verb || '') : '', pill: false, failed: false, tip: step.words ? String(step.tip || '') : '' };
       }
       const now = activity(child);
       return now ? { words: now, pill: false, failed: false, tip: now } : { words: 'Working', pill: true, failed: false, tip: '' };
@@ -233,7 +233,8 @@
     if (p.words.textContent !== words) p.words.textContent = words;
     if (p.verb.textContent !== verb) p.verb.textContent = verb;
     p.verb.hidden = !verb;
-    p.end.hidden = !words;
+    /* An end with no words keeps its place, empty, so that the icon stays at the row's right end. */
+    p.end.hidden = !end;
     /* Not the class `pill`: chat.css styles .pill as a box of its own, which would turn the row's right end into a
        grey box as wide as a pill can be, with the words at its left. */
     p.end.classList.toggle('outcome-pill', !!end && end.pill);

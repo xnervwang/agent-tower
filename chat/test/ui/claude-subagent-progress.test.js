@@ -87,12 +87,12 @@ test('the right of the Agent call\'s row says the step, a verb then a file\'s na
   const running = { status: 'running', entries: [{ kind: 'tool', name: 'Bash', summary: 'old words' }] };
   assert.deepEqual(CLR.agentEnd(running, false, false, '', { verb: 'Reading ', words: 'a.js', tip: 'Reading src/a.js' }),
     { words: 'a.js', verb: 'Reading ', pill: false, failed: false, tip: 'Reading src/a.js' }, 'the row takes the step it is given');
-  assert.equal(CLR.agentEnd(running, false, false, '', { verb: '', words: '', tip: '' }), null, 'and says nothing for none');
+  assert.deepEqual(CLR.agentEnd(running, false, false, '', { verb: '', words: '', tip: '' }), { words: '', verb: '', pill: false, failed: false, tip: '' }, 'and says nothing for none, its place kept');
   assert.equal(CLR.agentEnd(running, true, false, '', { verb: '', words: 'x', tip: 'x' }).words, 'Needs input', 'Needs input still first');
   assert.equal(CLR.agentEnd(running).words, 'Bash \u00b7 old words', 'without a step, as before: its last call');
   const step = { verb: 'Reading ', words: 'a.js', tip: 'Reading src/a.js' };
-  assert.equal(CLR.agentEnd(running, false, false, '', step, true), null, 'nothing while the call has no result yet, a subagent the turn waits for');
-  assert.equal(CLR.agentEnd(running, true, false, '', step, true), null, 'not even Needs input, as the panel\'s row says nothing at its right then');
+  assert.equal(CLR.agentEnd(running, false, false, '', step, true).words, '', 'nothing while the call has no result yet, a subagent the turn waits for');
+  assert.equal(CLR.agentEnd(running, true, false, '', step, true).words, '', 'not even Needs input, as the panel\'s row says nothing at its right then');
   assert.equal(CLR.agentEnd({ status: 'done', since: 1000, ended: 6000 }, false, false, '', step, true).words, '5s', 'once it ended, how long it took');
 });
 

@@ -177,7 +177,7 @@ async function run(t) {
       // subagent the turn waits for runs, nothing else at the right, as the panel's row says nothing there until the
       // call has a result.
       small = b.small;
-      check(a.row && a.title === RUN.agent.description && a.end === null
+      check(a.row && a.title === RUN.agent.description && (a.end === null || a.end.text === '')
         && !!a.link && near(a.link.right, a.headEnd + 4) && near(a.link.w, 24) && a.link.label === `Open transcript: ${RUN.agent.description}`,
         `${tag}: the subagent's call is "${RUN.agent.subagent_type} agent · ${RUN.agent.description}", nothing at its right while it runs in the foreground, then a 24px icon named for opening its transcript`, a);
       check(a.headH <= 24.5 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child });
