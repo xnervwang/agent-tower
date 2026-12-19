@@ -26,10 +26,11 @@
  * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box,
  * the model still holding its answer; `escape-twice`, one command, Esc pressed twice in one go, the second before the
  * page has had a moment of its own to give the keyboard back. For those two, what came of the second Esc is read: where
- * it landed, whether the turn was stopped (the codex program then drops the request the model stand-in holds; waited
- * for three seconds) or went on to its end once the model answered, where the keyboard is, what the box holds and where
- * its caret is, and whether a card or a notice came (an approval, an element with the role of a dialog, a menu, a list,
- * a tooltip or an alert, and the lines of text new in the page).
+ * it landed (as it went down and as it came up), whether it armed the stop button, which then shows "Esc" for two
+ * seconds (looked for within one and a half), whether the turn was stopped (the codex program then drops the request
+ * the model stand-in holds; waited for three seconds) or went on to its end once the model answered, where the
+ * keyboard is, what the box holds and where its caret is, and whether a card or a notice came (an approval, an element
+ * with the role of a dialog, a menu, a list, a tooltip or an alert, and the lines of text new in the page).
  * Each page is also read the moment the key that answers an approval has been handled (armAnswerRead): in the same
  * task as the answer, so before anything the host sends about the request, its end among it, can come in.
  * Agent Tower's suggestion of Approve for me, which would take the box's place after the third approval allowed by
@@ -167,9 +168,10 @@ function readSide({ box, typed, layout = false }) {
    comes after the keydown), each reading taking the place of the one before, until the key comes up. The last is in
    the same task as the answer, so before anything the host sends about the request can come in, its end among it
    (each of the host's messages is a task of its own). With `presses` above one, the key is pressed that many times
-   and the reading is the first press's. Where each press landed is kept too: the element the key went to, whether it
-   is the box or Allow once. The readings are kept on the page until answerRead takes them ({ now, landed }; now null
-   when the key never came). The readSide given is passed in as source, the page's own scripts not seeing it. */
+   and the reading is the first press's. Where each press landed is kept too, as it went down and as it came up (a
+   page that takes the key in a listener of its own before this one's sees no keydown here, the keyup still): the
+   element the key went to, whether it is the box or Allow once. The readings are kept on the page until answerRead
+   takes them ({ now, landed, up }; now null when the key never came). The readSide given is passed in as source, the page's own scripts not seeing it. */
 function armAnswerRead(f, side, key, presses = 1) {
   const src = `(() => {
     const readSide = ${readSide.toString()};
@@ -178,19 +180,22 @@ function armAnswerRead(f, side, key, presses = 1) {
     const presses = ${JSON.stringify(presses)};
     window.__cxAnswerRead = null;
     window.__cxKeysLanded = [];
+    window.__cxKeysUp = [];
     let down = 0, up = 0;
     const take = () => { if (down === 1) window.__cxAnswerRead = readSide(arg); };
-    const land = (e) => {
-      if (e.key !== key) return;
+    const where = (e) => {
       const n = e.target && e.target.nodeType === 1 ? e.target : null;
       const button = n && n.closest ? n.closest('button') : null;
-      window.__cxKeysLanded.push({ tag: n ? n.tagName : '', text: n && n !== document.body ? String(n.innerText || n.value || '').replace(/\\s+/g, ' ').trim().slice(0, 40) : '',
-        inBox: !!n && [...document.querySelectorAll(arg.box)].some((b) => b === n || b.contains(n)), onAllow: !!button && /^Allow once\\b/.test(button.innerText.trim()) });
+      return { tag: n ? n.tagName : '', text: n && n !== document.body ? String(n.innerText || n.value || '').replace(/\\s+/g, ' ').trim().slice(0, 40) : '',
+        inBox: !!n && [...document.querySelectorAll(arg.box)].some((b) => b === n || b.contains(n)), onAllow: !!button && /^Allow once\\b/.test(button.innerText.trim()) };
     };
+    const land = (e) => { if (e.key === key) window.__cxKeysLanded.push(where(e)); };
     const onDown = (e) => { if (e.key !== key) return; down++; take(); };
     const onClick = () => { if (down) take(); };
     const onUp = (e) => {
-      if (e.key !== key || ++up < presses) return;
+      if (e.key !== key) return;
+      window.__cxKeysUp.push(where(e));
+      if (++up < presses) return;
       window.removeEventListener('keydown', land, true);
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('click', onClick);
@@ -205,11 +210,24 @@ function armAnswerRead(f, side, key, presses = 1) {
   return f.evaluate(src).catch(() => false);
 }
 const answerRead = (f) => f.evaluate(() => {
-  const x = { now: window.__cxAnswerRead || null, landed: window.__cxKeysLanded || [] };
+  const x = { now: window.__cxAnswerRead || null, landed: window.__cxKeysLanded || [], up: window.__cxKeysUp || [] };
   window.__cxAnswerRead = null;
   window.__cxKeysLanded = [];
+  window.__cxKeysUp = [];
   return x;
-}).catch(() => ({ now: null, landed: [] }));
+}).catch(() => ({ now: null, landed: [], up: [] }));
+/* In the page: a button in its lower part that shows "Esc" in place of its words or mark, drawn over it or as its
+   words, as a stop button armed by a first Esc on a running turn shows it; what it is, or null. */
+function escMarkOf() {
+  const vh = window.innerHeight;
+  for (const n of document.querySelectorAll('button, [role="button"]')) {
+    if (!n.getClientRects().length || n.getBoundingClientRect().top < vh * 0.45) continue;
+    const own = (n.innerText || '').replace(/\s+/g, ' ').trim();
+    const drawn = /"Esc"/.test(`${getComputedStyle(n, '::before').content} ${getComputedStyle(n, '::after').content}`);
+    if (own === 'Esc' || (!own && drawn)) return { tag: n.tagName, id: n.id || '', label: n.getAttribute('aria-label') || n.getAttribute('title') || '', own, drawn };
+  }
+  return null;
+}
 /* The page's text, and the lines of `now` that `was` did not have, each once. */
 const pageText = (f) => f.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
 const newLines = (was, now) => {
@@ -370,25 +388,30 @@ async function turn(t, { f, read, side, r, asked, snap }) {
     else if (r.key === 'escape') await snap(side, 'escape', `${PAGES[side]} with the short conversation, after Esc was pressed with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined or the turn stopped, the message box back with the words or not yet.`);
     else if (r.key === 'chain' && k === 0) await snap(side, 'between', `${PAGES[side]} with the short conversation, between the two approvals of one turn: the first, of "${r.commands[0]}", allowed with Enter and the model holding its next answer, which asks for "${r.commands[1]}"; the message box back with the words "${TYPED}" or not.`);
     /* Esc once more as soon as the keyboard is back in the box (escape-again), the model still holding its answer, or
-       the second of the two pressed in one go (escape-twice); then what came of it: whether the codex program dropped
+       the second of the two pressed in one go (escape-twice); then what came of it: the stop button it armed, looked
+       for within one and a half seconds (it is armed for two) and pictured then, whether the codex program dropped
        the request the model stand-in holds, as it does when the turn is stopped, waited for three seconds, and the
        page then, with the lines of text new in it. */
     if (r.escAgain === 'after' && one.heard) {
       await until(async () => { const x = await read(); return x.inBox ? x : null; }, 3000);
-      one.escAt = await read();
+      one.escAt = await read(true);
       was = await pageText(f);
       one.escArmed = await armAnswerRead(f, side, key);
       await page.keyboard.press(key);
       const second = await answerRead(f);
       one.escNow = second.now;
       one.escLanded = second.landed;
+      one.escUp = second.up;
     }
     if (r.escAgain === 'together' || (r.escAgain === 'after' && one.heard)) {
+      one.escMark = await until(() => f.evaluate(escMarkOf).catch(() => null), 1500);
+      one.escSoon = await read(true);
+      one.soonText = newLines(was, await pageText(f));
+      if (r.key === 'escape-again') await snap(side, 'escape-again', `${PAGES[side]} with the short conversation, after Esc declined the approval of "${r.commands[k]}" with "${TYPED}" typed, then Esc again once the keyboard was back in the message box, the model holding its next answer: the turn stopped or going on, the box with the words or not, a card or notice or none.`);
+      else await snap(side, 'escape-twice', `${PAGES[side]} with the short conversation, after Esc was pressed twice in one go with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined, the turn stopped or going on, the box with the words or not, a card or notice or none.`);
       one.cut = !!(await until(() => (model.dropped() > cutWas ? true : null), 3000));
       one.escAfter = await read(true);
       one.newText = newLines(was, await pageText(f));
-      if (r.key === 'escape-again') await snap(side, 'escape-again', `${PAGES[side]} with the short conversation, after Esc declined the approval of "${r.commands[k]}" with "${TYPED}" typed, then Esc again once the keyboard was back in the message box, the model holding its next answer: the turn stopped or going on, the box with the words or not, a card or notice or none.`);
-      else await snap(side, 'escape-twice', `${PAGES[side]} with the short conversation, after Esc was pressed twice in one go with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined, the turn stopped or going on, the box with the words or not, a card or notice or none.`);
     }
     /* Enter once more, as soon as the keyboard is back in the box (within three seconds), the model still holding its
        answer; then what the box holds once its words change, or after three seconds when they do not. */
@@ -424,8 +447,9 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   const said = (x) => (x.onAllow ? 'on Allow once' : x.inBox ? 'in the box' : JSON.stringify(x.focus));
   const box = (x) => `${x.boxShown ? 'shown' : 'not shown'}, holding ${JSON.stringify(x.boxText)}${x.caret ? ` with the caret at ${x.caret.start}${x.caret.end !== x.caret.start ? `-${x.caret.end}` : ''}` : ''}`;
   const landed = (x) => (!x ? 'where it was not read' : x.onAllow ? 'on Allow once' : x.inBox ? 'in the box' : `on ${x.tag}${x.text ? ` "${x.text}"` : ''}`);
-  const escaped = (one) => (!one.escAfter ? '' : `; Esc again${one.escAt ? ` with the keyboard ${said(one.escAt)}` : ' in the same go'} landed ${landed(one.escAt ? (one.escLanded || [])[0] : (one.landed || [])[1])}`
-    + ` (the first ${landed((one.landed || [])[0])}): the turn ${one.cut ? 'was stopped, the request the model held dropped' : 'was not stopped within three seconds'}, the keyboard ${said(one.escAfter)}, the box ${box(one.escAfter)}`
+  const escaped = (one) => (!one.escAfter ? '' : `; Esc again${one.escAt ? ` with the keyboard ${said(one.escAt)}` : ' in the same go'} went down ${landed(one.escAt ? (one.escLanded || [])[0] : (one.landed || [])[1])}`
+    + ` and came up ${landed(one.escAt ? (one.escUp || [])[0] : (one.up || [])[1])} (the first ${landed((one.landed || [])[0])}),`
+    + ` ${one.escMark ? `arming the stop button (${JSON.stringify(one.escMark)})` : 'arming no stop button within one and a half seconds'}${one.soonText && one.soonText.length ? `, new in the page then ${JSON.stringify(one.soonText)}` : ''}: the turn ${one.cut ? 'was stopped, the request the model held dropped' : 'was not stopped within three seconds'}, the keyboard ${said(one.escAfter)}, the box ${box(one.escAfter)}`
     + `${one.escAfter.asking ? ', an approval showing' : ''}${(one.escAfter.popups || []).length ? `, over the page ${JSON.stringify(one.escAfter.popups)}` : ''}${one.newText && one.newText.length ? `, new in the page ${JSON.stringify(one.newText)}` : ''}`);
   for (const [k, one] of result.approvals.entries()) {
     console.log(`  note  ${STEP} ${side} ${r.key} approval ${k + 1}: as it showed the keyboard was ${said(one.at)}, the box ${box(one.at)}`
@@ -484,8 +508,10 @@ function compareSides(check, o, w) {
       const how = r.escAgain === 'after' ? 'Esc pressed once more as soon as the approval is declined, the keyboard back in the box,' : 'Esc pressed twice in one go on the approval';
       const fate = (one, res) => (one.cut || (!one.heard && !one.after.asking) ? 'stops the turn' : !one.heard ? 'leaves the approval waiting'
         : res.done ? 'leaves the turn going on to its end' : 'leaves the turn not ending');
-      const seen = (one, res) => ({ heard: one.heard, cut: one.cut, output: one.output, done: res.done, stopped: res.stopped, landed: one.escLanded || one.landed });
+      const seen = (one, res) => ({ heard: one.heard, cut: one.cut, output: one.output, done: res.done, stopped: res.stopped, landed: one.escLanded || one.landed, up: one.escUp || one.up });
       check(fate(y, w[r.key]) === fate(x, o[r.key]), `${STEP}: ${r.key}: ${how} ${fate(x, o[r.key])}, as on Codex's own page`, { official: seen(x, o[r.key]), tower: seen(y, w[r.key]) });
+      check(!!y.escMark === !!x.escMark, `${STEP}: ${r.key}: and ${x.escMark ? 'arms the stop button, which shows "Esc" for a second press to stop the turn' : 'arms no stop button'}, as on Codex's own page`,
+        { official: { mark: x.escMark, soon: x.escSoon, text: x.soonText }, tower: { mark: y.escMark, soon: y.escSoon, text: y.soonText } });
       if (check(!!x.escAfter === !!y.escAfter, `${STEP}: ${r.key}: the second Esc is pressed on both pages`, { official: !!x.escAfter, tower: !!y.escAfter }) && x.escAfter) {
         const p = x.escAfter, q = y.escAfter;
         check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
