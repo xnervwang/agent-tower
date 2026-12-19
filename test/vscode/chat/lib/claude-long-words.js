@@ -44,8 +44,9 @@ const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark', 41], [346, 'D
 /* The rows the panel (Claude Code 2.1.347's new look) draws the lines of each row on, by the columns its new file's
    text is wide: the call, the arrows, the command (cut where the box is narrow), and the Edit's unchanged line, removed
    line and added line, whose text is a column narrower. Each row as its characters are, the indent that takes no room
-   and the words after a cut left out. 41 and 34 columns are a page 393 and 346 pixels wide, 44 and 37 the panel's at
-   those widths, whose call rows are wider; 68 a page 700 pixels wide, at the editor's 14px. */
+   and the words after a cut left out. 44 and 37 columns are the panel's at a page 393 and 346 pixels wide, and a Claude
+   Code page's there, which keeps no room for the rail beside its rows that narrow (chat/media/rail-peek.js RAIL_NARROW),
+   so the step moves the page narrower to 41 and 34; 68 a page 700 pixels wide, at the editor's 14px. */
 const PANEL_ROWS = Object.freeze({
   34: [
     ["const page = await fetch('https://", 'example.com/api/v2/items/list?', "page=1&size=20', options);"],
