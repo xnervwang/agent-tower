@@ -347,24 +347,40 @@ function ownMark({ start, mark = false }) {
   const b = buttons.find((x) => { const m = msgOf(x); return m && (m.textContent || '').includes(start) && !m.closest('#pinned, #outline'); });
   if (!b) return { found: false, buttons: buttons.length };
   const m = msgOf(b);
-  /* The words' box: Agent Tower's .user-box, or the child of the panel's message that holds the words. */
+  /* A screen reader's own words: in a box of a pixel or less that clips them, or clipped away. */
+  const unseen = (p) => {
+    for (let e = p; e && e !== m.parentElement; e = e.parentElement) {
+      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      if (((r.width <= 1 || r.height <= 1) && cs.overflow !== 'visible') || (cs.clip && cs.clip !== 'auto') || /inset\(50%\)/.test(cs.clipPath)) return true;
+    }
+    return false;
+  };
+  const filled = (e) => { const bg = getComputedStyle(e).backgroundColor; return !!bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg); };
+  /* The words as drawn: the first text that shows `start`. */
+  const tw = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+  let shownText = null;
+  for (let n = tw.nextNode(); n && !shownText; n = tw.nextNode()) if (n.nodeValue.includes(start) && n.parentElement && n.parentElement.getClientRects().length && !unseen(n.parentElement)) shownText = n;
+  /* What holds them, from the words up to the message, for the record. */
+  const chain = [];
+  for (let e = shownText ? shownText.parentElement : null; e && e !== m.parentElement; e = e.parentElement) {
+    chain.push({ tag: e.tagName.toLowerCase(), cls: String(e.className || '').slice(0, 80), bubble: e.hasAttribute('data-bubble'), filled: filled(e), rect: R(e.getBoundingClientRect()) });
+  }
+  /* The words' box: Agent Tower's .user-box, or on the panel the nearest element round the words that has a fill (the
+     bubble as it is drawn), else the child of the message that holds them. */
   let box = m.querySelector(':scope > .user-box');
+  if (!box && shownText) for (let e = shownText.parentElement; e && e !== m.parentElement && !box; e = e.parentElement) if (filled(e)) box = e;
   if (!box) {
-    const w = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
-    let n = w.nextNode();
-    while (n && !n.nodeValue.includes(start)) n = w.nextNode();
-    box = n ? n.parentElement : m;
+    box = shownText ? shownText.parentElement : m;
     while (box.parentElement && box.parentElement !== m) box = box.parentElement;
   }
-  /* The nearest element round the words that has a fill: the bubble as it is drawn. */
   let fill = null;
-  for (let e = box; e && e !== m.parentElement; e = e.parentElement) { const bg = getComputedStyle(e).backgroundColor; if (bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { fill = e; break; } }
+  for (let e = box; e && e !== m.parentElement; e = e.parentElement) if (filled(e)) { fill = e; break; }
   const pen = document.createElement('canvas').getContext('2d');
   const words = [];
   const walk = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const p = n.parentElement;
-    if (!p || p.closest('button, [role="menu"], .user-actions') || !p.getClientRects().length || getComputedStyle(p).visibility === 'hidden') continue;
+    if (!p || p.closest('button, [role="menu"], .user-actions') || !p.getClientRects().length || getComputedStyle(p).visibility === 'hidden' || unseen(p)) continue;
     const cs = getComputedStyle(p);
     pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     for (const x of n.nodeValue.matchAll(/\S+/g)) {
@@ -398,7 +414,7 @@ function ownMark({ start, mark = false }) {
   return { found: true, width: document.documentElement.clientWidth, bubble: m.hasAttribute('data-bubble'), msg: R(m.getBoundingClientRect()), box: bx,
     fill: fill ? R(fill.getBoundingClientRect()) : null, button: { ...br, shown }, toBox: { leftGap: +(bx.left - br.right).toFixed(1), rightGap: +(br.left - bx.right).toFixed(1), fromBoxLeft: +(br.left - bx.left).toFixed(1), fromBoxRight: +(bx.right - br.right).toFixed(1), fromBoxTop: +(br.top - bx.top).toFixed(1) },
     words: words.length, over: words.filter(meets).map((x) => ({ word: x.word, time: x.time, left: x.left, right: x.right, top: x.top, bottom: x.bottom })),
-    firstLine: first.length ? { start: first[0].left, end: first[first.length - 1].right, words: first.map((x) => x.word).join(' ') } : null, list: lr, point };
+    firstLine: first.length ? { start: first[0].left, end: first[first.length - 1].right, words: first.map((x) => x.word).join(' ') } : null, list: lr, point, chain };
 }
 
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
@@ -1768,7 +1784,8 @@ const PROBES = {
     const listTo = async (open) => {
       const now = await P.frame.evaluate(() => { const b = document.getElementById('navBtn'); return b && !b.hidden ? b.getAttribute('aria-pressed') === 'true' : null; }).catch(() => null);
       if (now === null || now === open) return now;
-      await P.frame.click('#navBtn', { timeout: 5000 }).catch((e) => P.note('list handle click failed', { error: e.message }));
+      /* Clicked in the page: in a page 400px wide or narrower the rail takes no clicks until it peeks (claude-row-look.css). */
+      await P.frame.evaluate(() => document.getElementById('navBtn').click()).catch((e) => P.note('list handle click failed', { error: e.message }));
       await sleep(600);
       return P.frame.evaluate(() => document.getElementById('navBtn').getAttribute('aria-pressed') === 'true').catch(() => null);
     };
