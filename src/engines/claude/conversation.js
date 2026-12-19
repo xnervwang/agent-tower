@@ -2072,7 +2072,7 @@ function createConversation(opts) {
     const list = [...waiting].filter((e) => !e.withdrawn && !e.shown);
     if (!list.length || suspended) return { type: 'sendWait', reason: '' };
     const away = list.find((e) => e.away);
-    if (away) return { type: 'sendWait', reason: 'elsewhere', where: away.away, ...(list.some((e) => e.away && e.awaySince > 0 && now() - e.awaySince >= heldNotice) ? { openHere: true } : {}) };
+    if (away) return { type: 'sendWait', reason: 'elsewhere', where: away.away, ...(list.some((e) => e.away && e.offered) ? { openHere: true } : {}) };
     const busy = current ? 'turn' : pendingAsks.size || otherWaits.size || sideAsks ? 'answer' : '';
     return { type: 'sendWait', reason: 'stale', waitsFor: busy, canSwitch: !!stale && !!proc && proc !== ending && !!busy };
   }
@@ -2103,12 +2103,14 @@ function createConversation(opts) {
      finds no other process has it open. */
   let openedHere = false;
   /* Message `e` waits for another process `where`: from the first time, after HELD_NOTICE_MS the line over it offers
-     Open here anyway, but for a program an earlier window left (`offer` false). */
+     Open here anyway (`e.offered`), but for a program an earlier window left (`offer` false). The timer marks it rather
+     than the wait being measured again, as a timer may fire a millisecond before its time by the clock. */
   const awayFrom = (e, where, offer = true) => {
     if (e.away !== where) { e.away = where; noteWait(); }
     if (!offer || e.awaySince > 0) return;
-    e.awaySince = now();
-    const t = setTimeout(() => { if (e.away && !e.withdrawn && !e.shown) noteWait(); }, heldNotice);
+    const since = now();
+    e.awaySince = since;
+    const t = setTimeout(() => { if (e.awaySince === since && e.away && !e.withdrawn && !e.shown) { e.offered = true; noteWait(); } }, heldNotice);
     if (t.unref) t.unref();
   };
   /* Puts message `e` among the waiting ones, so that a page that attaches later shows it at the end of its log; the
@@ -2182,6 +2184,7 @@ function createConversation(opts) {
         away = false;
         e.away = null;
         e.awaySince = 0;
+        e.offered = false;
         noteWait();
         try { await conv.catchUp(); } catch (_) { /* given with the next look */ }
         continue;

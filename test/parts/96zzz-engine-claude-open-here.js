@@ -110,7 +110,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([waits().map((e) => [e.reason, e.where, e.openHere === true]), prog.kids.length], [[['elsewhere', "Claude Code's panel", false]], 0],
     'the message waits while the panel has the conversation open, its line saying where at once, with no Open here anyway yet');
   const offered = await until(() => waits().find((e) => e.openHere === true), 2000);
-  eq([!!offered, !!offered && offered.where, Date.now() - t0 >= NOTICE_MS, prog.kids.length], [true, "Claude Code's panel", true, 0],
+  /* A timer may fire a millisecond or so before its time by the clock. */
+  eq([!!offered, !!offered && offered.where, Date.now() - t0 >= NOTICE_MS - 5, prog.kids.length], [true, "Claude Code's panel", true, 0],
     'once it has waited as long as the panel waits before its notice, the line offers Open here anyway, and still no program starts');
   const { at: _at, ...last } = (await conv.history()).filter((e) => e.type === 'sendWait').pop() || {};
   eq(last, { type: 'sendWait', reason: 'elsewhere', where: "Claude Code's panel", openHere: true }, 'a page that opens now gets the offer at the end of the history');
