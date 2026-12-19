@@ -224,7 +224,8 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.deepEqual(at(sub, child([read, tool('Bash', { command: 'npm test', description: 'Run the tests' }, 'running')])).text, 'NowBash Run the tests', 'Now: the call with no result yet');
   assert.deepEqual(at(sub, child([tool('Grep', { pattern: 'x' }, 'running'), read])).text, 'NowGrep "x"', 'the last of the calls that have none');
   const last = at(sub, child([{ kind: 'text', text: 'Reading.' }, read]));
-  assert.equal(last.text, 'LastRead a.js src', 'Last: its last call, once none runs');
+  assert.equal(last.text, 'LastRead a.js', 'Last: its last call, once none runs, a file without its folder, which the panel\'s rows draw apart from the head');
+  assert.equal(at(sub, child([tool('Read', { file_path: `${CWD}/src/lib/c.js`, offset: 10, limit: 5 })])).text, 'LastRead c.js (lines 10-14)', 'and with the lines read');
   assert.ok(last.cls.includes('map-sub-call'));
   const link = last.line.querySelector('.map-tool-file');
   assert.ok(link && link.dataset.path === `${CWD}/src/a.js`, 'its file a link to the file, as in its list of calls');
@@ -245,13 +246,13 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.equal(activityOf(true, [other, asking])(sub, child([read])).text, 'Waiting for your permission to run Bash. Its request is queued.', 'behind another request');
   assert.equal(activityOf(true, [{ kind: 'question', decision: null, subagent: { childId: 'c1' } }])(sub, child([read])).text,
     'Waiting for your permission to run AskUserQuestion. Close the agent map to answer.', 'a question it asks');
-  assert.equal(activityOf(true, [{ ...asking, decision: 'deny' }])(sub, child([read])).text, 'LastRead a.js src', 'not once the request is answered');
-  assert.equal(activityOf(true, [{ ...asking, subagent: { childId: 'other' } }])(sub, child([read])).text, 'LastRead a.js src', 'nor for another subagent\'s');
+  assert.equal(activityOf(true, [{ ...asking, decision: 'deny' }])(sub, child([read])).text, 'LastRead a.js', 'not once the request is answered');
+  assert.equal(activityOf(true, [{ ...asking, subagent: { childId: 'other' } }])(sub, child([read])).text, 'LastRead a.js', 'nor for another subagent\'s');
 
   assert.equal(activityOf(false)(sub, child([read], 'Read /w/proj/src/a.js')).text, 'NowRead /w/proj/src/a.js', 'another agent\'s page keeps "Now" and the last step\'s words');
   assert.match(PAGE, /const now = !e\.ended \? subActivity\(e, child\) : null;\n\s*if \(now\) out\.push\(now\);/, 'the details draw the line for a running subagent only');
   assert.match(MAP_CSS, /\.map-sub-call \.map-tool-file \{\s*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\);/, 'the line\'s file is a link as in the list of calls');
-  assert.match(MAP_CSS, /\.map-sub-call :is\(\.map-tool-dir, \.map-tool-after\) \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/, 'its folder in the quiet ink');
+  assert.match(MAP_CSS, /\.map-sub-call \.map-tool-after \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/, 'the lines after the name in the quiet ink');
 });
 
 test('chat.js declares each of its functions once, so that none of those cut out above is another\'s in the page', () => {

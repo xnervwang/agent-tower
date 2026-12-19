@@ -12889,9 +12889,9 @@
     return child && child.last ? String(child.last) : '';
   }
   /* Writes call head `h` (CALLHEAD.head) into `words`, as a subagent's details write a call: its name, then a file's
-     name as a link that opens it (the map's click on .map-tool-file), what follows the name and its folder, or else
-     the call's words, an MCP tool's after a dot (claude-map-look.css map-tool-mcp). */
-  function callHeadInto(words, h) {
+     name as a link that opens it (the map's click on .map-tool-file), what follows the name and, unless `folder` is
+     false, its folder, or else the call's words, an MCP tool's after a dot (claude-map-look.css map-tool-mcp). */
+  function callHeadInto(words, h, folder = true) {
     words.append(el('span', h.mcp && h.words ? 'map-tool-name map-tool-mcp' : 'map-tool-name', h.name));
     if (h.file) {
       const link = el('a', 'map-tool-sum map-tool-file', h.label);
@@ -12900,7 +12900,7 @@
       link.title = h.file;
       words.append(' ', link);
       if (h.after) words.append(el('span', 'map-tool-after', h.after));
-      if (h.dir) words.append(' ', el('span', 'map-tool-dir', h.dir));
+      if (h.dir && folder) words.append(' ', el('span', 'map-tool-dir', h.dir));
     } else if (h.words) words.append(' ', el('span', 'map-tool-sum', h.words));
     return words;
   }
@@ -12908,8 +12908,9 @@
    * The line of a running subagent's details that says what it is at, or null for none. On a Claude Code page, as the
    * panel's details say it: while a request of its own waits, that it waits for the user's permission to run the
    * request's tool and how to answer, or that the request is queued behind another; else "Now" and the head of its call
-   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf); else, before it made any call,
-   * its last line of text. Elsewhere "Now" and its last step's words (view-model childStep `last`).
+   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf), a file's without its folder,
+   * which the panel's rows draw apart from the head; else, before it made any call, its last line of text. Elsewhere
+   * "Now" and its last step's words (view-model childStep `last`).
    */
   function subActivity(e, child) {
     const line = (cls, ...parts) => { const d = el('div', `map-sub-now${cls ? ` ${cls}` : ''}`); d.append(...parts); return d; };
@@ -12923,7 +12924,7 @@
     const steps = child && Array.isArray(child.entries) ? child.entries : [];
     const at = CALLHEAD.activityOf(steps);
     const h = at ? CALLHEAD.head(at.step, callHeadOf) : null;
-    if (h) return line('map-sub-call', el('span', 'map-sub-label', at.label), callHeadInto(el('span', 'map-sub-step'), h));
+    if (h) return line('map-sub-call', el('span', 'map-sub-label', at.label), callHeadInto(el('span', 'map-sub-step'), h, false));
     if (steps.some((s) => s && s.kind === 'tool')) return null;
     return child && child.last ? line('', el('span', 'map-sub-step', child.last)) : null;
   }
