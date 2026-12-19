@@ -11,7 +11,11 @@
  * log, which adds the sub-agent filter to the row as the page draws in an animation frame. While the page keeps a width
  * and the filter stays as it is, the row keeps its shape: on no frame does it have a line too many, the send button off
  * its line, a part cut short or other steps, to change on the next frame. composer-fit.js fits the row in the resize
- * event's frame and in the microtask after its parts change.
+ * event's frame and in the microtask after its parts change. Then the box alone is made narrower twice and wide again,
+ * the page keeping its width, as a part beside the box taking room does: the box's ResizeObserver does not fit the row
+ * itself (fitted there, it would resize the bottom bar and the log after their observers were told of them for the
+ * frame, and the browser would report "ResizeObserver loop completed with undelivered notifications"), the row is fitted
+ * by the next frame to what a fitting from scratch gives at that width, and the page reports no such loop.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
@@ -52,6 +56,62 @@ function agentRow(engine, id) {
   ], vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), now);
   const item = vm.toView(s).items.find((x) => x.kind === 'tool' && x.child);
   return item ? { ...item, id } : null;
+}
+
+/* In the page: the box alone (#dock's max-width) made 60 and 100 pixels narrower and then as wide as it was, the page
+   keeping its width. For each width: whether the row was fitted while the box's observers were told of the width
+   (a probe value of data-fit on the box, which a fitting takes off, still there for an observer made after
+   composer-fit.js's), whether it was fitted two frames later, and whether a fitting from scratch then (a change of the
+   row's style, which composer-fit.js fits in the microtask after) leaves its steps as they were. With the
+   "ResizeObserver loop" errors the page reported meanwhile, or null where the box is not there or holds data-fit. */
+async function boxAlone() {
+  const dock = document.getElementById('dock'), composer = document.getElementById('composer'), tools = document.getElementById('tools');
+  if (!dock || !composer || !tools || composer.dataset.fit !== undefined) return null;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const steps = () => ['fit', 'squeeze', 'lowered', 'mapUp', 'mapOff', 'turnOff'].map((k) => `${k}=${tools.dataset[k] === undefined ? '-' : tools.dataset[k]}`)
+    .concat(`box=${composer.dataset.fit === undefined ? '-' : composer.dataset.fit}`).join(' ');
+  const loops = [];
+  const hear = (e) => { const m = String(e.message || (e.error && e.error.message) || ''); if (/ResizeObserver loop/.test(m)) loops.push(m); };
+  window.addEventListener('error', hear);
+  const old = dock.style.maxWidth;
+  const was = composer.clientWidth;
+  const page = innerWidth;
+  const runs = [];
+  try {
+    await frame(); await frame();
+    for (const to of [was - 60, was - 100, 0]) {
+      runs.push(await new Promise((done) => {
+        let seen = null;
+        const ro = new ResizeObserver(() => {
+          if (seen) return;
+          seen = { width: composer.clientWidth, page: innerWidth, inObserver: composer.dataset.fit !== 'probe' };
+          frame().then(frame).then(() => {
+            ro.disconnect();
+            const later = composer.dataset.fit !== 'probe';
+            if (!later) delete composer.dataset.fit;
+            const got = steps();
+            tools.style.setProperty('--box-alone', String(to));
+            Promise.resolve().then(() => {
+              const fresh = steps();
+              tools.style.removeProperty('--box-alone');
+              done({ ...seen, later, got, fresh });
+            });
+          });
+        });
+        requestAnimationFrame(() => {
+          composer.dataset.fit = 'probe';
+          dock.style.maxWidth = to ? `${to}px` : old;
+          ro.observe(composer);
+        });
+      }));
+    }
+    await frame(); await frame();
+  } finally {
+    dock.style.maxWidth = old;
+    if (composer.dataset.fit === 'probe') delete composer.dataset.fit;
+    window.removeEventListener('error', hear);
+  }
+  return { page, was, runs, loops };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -185,6 +245,16 @@ async function watch(t, o) {
   console.log(`  note  ${who}: ${got.length} frames; ${shapes.join('; ')}`);
   check(!breaks.filter((b) => !b.sub).length, `${who}: while the tab is resized between narrow widths, the row under the box fits from the first frame at each width`, breaks.filter((b) => !b.sub).slice(0, 4));
   check(!!sub && !breaks.filter((b) => b.sub).length, `${who}: as the sub-agent filter comes into the row, the row fits with it from its first frame`, breaks.filter((b) => b.sub).slice(0, 4));
+  /* The frame reader stopped above takes its probe off the page on the next frame; read as it goes, the probe, just
+     under the page's body, would be told of on every frame with the box. */
+  await sleep(200);
+  const alone = await f.evaluate(boxAlone).catch((e) => ({ error: String(e && e.message || e) }));
+  const runs = alone && alone.runs || [];
+  const narrowed = runs.length === 3 && runs[0].width < alone.was && runs[1].width < runs[0].width && runs[2].width === alone.was && runs.every((r) => r.page === alone.page);
+  check(!!alone && !alone.error && narrowed, `${who}: the box alone is made narrower twice and as wide again, the page keeping its width`, alone);
+  check(narrowed && runs.every((r) => !r.inObserver), `${who}: the box's ResizeObserver does not fit the row for a width only the box took`, runs);
+  check(narrowed && runs.every((r) => r.later && r.got === r.fresh), `${who}: two frames on, the row is fitted to the box's width, as a fitting from scratch fits it`, runs);
+  check(!!alone && !alone.error && alone.loops.length === 0, `${who}: meanwhile the page reports no ResizeObserver loop`, alone && alone.loops);
   const part = kit.EDITOR;
   if (o.look === 'dark') {
     if (o.agent === 'Codex') await shot('narrow-row-frames-01-codex-dark', { features: ['narrow-row-frames'], part,
