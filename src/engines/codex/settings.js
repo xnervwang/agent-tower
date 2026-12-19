@@ -46,9 +46,10 @@
  *                            not change: what Codex reported when it opened the conversation (tierOpened) or when its
  *                            settings changed (thread/settings/updated), else what config.toml gave the first time its
  *                            speeds were asked for. setServiceTier gives the conversation named the speed with
- *                            thread/settings/update, for its next turns (an app-server without it gets the speed with
- *                            the conversation's next turn/start: conversation.js updateSettings, which also keeps it
- *                            past the conversation until Codex takes it), and writes service_tier with config/batchWrite
+ *                            thread/settings/update, for its next turns (an app-server without that method gets the
+ *                            speed with the conversation's next turn/start instead; conversation.js updateSettings
+ *                            holds the pick, beyond the conversation object too, until Codex takes it), and writes
+ *                            service_tier with config/batchWrite
  *                            as that page does ("default" for standard) when it is not the one saved there, for the
  *                            conversations started after it; the other open conversations keep theirs
  *   feedbackKinds(),         the kinds Codex's Share feedback dialog offers, and feedback/upload with the conversation's
@@ -357,8 +358,8 @@ function create(api) {
     while (threadTiers.size > 500) threadTiers.delete(threadTiers.keys().next().value);
   };
   const fire = (ev) => { for (const fn of [...listeners]) { try { fn(ev); } catch (e) { api.log(`settings listener: ${e.message}`); } } };
-  /* Whether open conversation `id` holds a speed picked that Codex has not taken, which what Codex reports does not
-     undo (conversation.js held). */
+  /* Whether open conversation `id` holds a picked speed that Codex has not taken yet (conversation.js held); a speed
+     Codex reports meanwhile does not replace it. */
   const heldSpeed = (id) => {
     const conv = api.open && typeof api.open.get === 'function' ? api.open.get(String(id)) : null;
     const h = conv && typeof conv._held === 'function' ? conv._held() : null;

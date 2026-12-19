@@ -10,11 +10,11 @@
  * Notifications and the app-server's requests go to the handlers given to startAppServer(). When the process exits,
  * pending requests fail, onExit gets the code or signal with the end of its stderr, and the handle is closed for good.
  *
- * In the conversation host the program runs in a runner (src/agent-host/runners.js), which outlives the host: the
- * handle's checkpoint(state) keeps a state with the runner, and detach() lets go of the program without stopping it,
- * its standard input left open. A later host takes it on with adoptAppServer(): the same handle, on the runner it was
- * given, which is not sent initialize again (the app-server has had it, and its stdio is the same pipe), and reads the
- * output once the caller follows the runner from the byte it names.
+ * In the conversation host the program runs in a runner (src/agent-host/runners.js), which outlives the host. The
+ * handle's checkpoint(state) stores a state with the runner, and detach() releases the program without stopping it,
+ * leaving its standard input open. A later host takes the program over with adoptAppServer(), which returns the same
+ * kind of handle for the runner it is given. It does not send initialize again, since the app-server already had it
+ * over the same stdio pipe.
  */
 const cp = require('child_process');
 const { createRpc } = require('./rpc');
@@ -63,9 +63,10 @@ async function startAppServer(launch, opts = {}) {
 }
 
 /*
- * The app-server an earlier conversation host left running in runner `child` (a RunnerChild of src/agent-host/
- * runners.js with follow()), taken on without initialize: the handle startAppServer() gives, with `info` the answer
- * initialize gave the earlier host. opts: offset (the byte the caller follows the runner from), nextId (the first id of
+ * Takes over the app-server an earlier conversation host left running in runner `child` (a RunnerChild of
+ * src/agent-host/runners.js with follow()), without sending initialize. Returns the same handle as startAppServer();
+ * its `info` is opts.info, the initialize answer the earlier host got. opts: offset (the byte offset the caller will
+ * follow the runner from), nextId (the first id of
  * this connection's requests), and the handlers and log of startAppServer(). Nothing is read until the caller calls
  * child.follow(offset).
  */
@@ -80,7 +81,8 @@ function adoptAppServer(child, opts = {}) {
   return handleOf(child, conn, opts.info && typeof opts.info === 'object' ? opts.info : {}, () => stderr);
 }
 
-/* The JSON-RPC connection to `child`, with the handlers of `opts`, and what the process said as it exited. */
+/* The JSON-RPC connection to `child` with the handlers of `opts`; `exited` is set to the exit info and the end of
+   stderr. */
 function connect(child, opts, log, stderrOf) {
   const out = { rpc: null, exited: null };
   out.rpc = createRpc(child, {
@@ -120,12 +122,12 @@ function handleOf(child, conn, info, stderrOf) {
     stderr: stderrOf,
     /* Whether the program runs in a runner that keeps a checkpoint for a later conversation host. */
     get durable() { return !!child && typeof child.checkpoint === 'function' && typeof child.detach === 'function' && !detached; },
-    /* Keeps `state` with the runner (src/agent-host/runners.js); false where there is none, or once let go of. */
+    /* Keeps `state` with the runner; false without a runner, or after detach(). */
     checkpoint(state) {
       if (detached || !child || typeof child.checkpoint !== 'function') return false;
       try { return child.checkpoint(state) === true; } catch (_) { return false; }
     },
-    /* Lets go of the program for the next conversation host, without stopping it: its standard input stays open. */
+    /* Releases the program for the next conversation host without stopping it. */
     get detached() { return detached; },
     detach() {
       if (detached) return;

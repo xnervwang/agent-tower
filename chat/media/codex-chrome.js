@@ -582,11 +582,10 @@
     if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
-  /* The bar's mark that a request's card takes the message box's place (chat.js coverBox), as Codex's own page takes its
-     box away while a request waits (an approval, a question, Implement this plan?) and puts it back as the request is
-     answered: codex-chrome.css hides the box and its row of buttons while the mark is set, with their contents and the
-     caret kept. The model's questions (codex-ask.js) are no request of that kind: Codex's page keeps its box under
-     them. */
+  /* Set on the bar while a request's card stands in for the message box (chat.js coverBox). Codex's own page removes
+     its box while a request waits (an approval, a question, Implement this plan?) and restores it once the request is
+     answered; codex-chrome.css hides the box and its row of buttons while this attribute is set, keeping their contents
+     and the caret. The model's questions (codex-ask.js) do not count: Codex's page keeps its box under them. */
   const APPROVAL_COVERS = 'data-cx-approval';
   /* Whether approval `entry`, the one the page's keys answer (chat.js openPermission: the oldest still waiting, not
      answered here, its card shown), takes the message box's place: while its card is open; folded to its title, it
@@ -594,19 +593,19 @@
   function approvalCovers(entry) {
     return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
   }
-  /* Whether question `ask`, the one waiting over the box (chat.js dockedAsk: not answered, not answered here), takes the
-     message box's place, as Codex's page takes its box away under the card of its question: while its card shows;
-     folded, it leaves the box. */
+  /* Whether question `ask`, the one waiting over the box (chat.js dockedAsk: unanswered, and not answered from this
+     page either), stands in for the message box. Codex's page removes its box under a question's card too; here that
+     holds while the card shows, and a folded card leaves the box in place. */
   function questionCovers(ask) {
     return !!ask && !!ask.el && !ask.askFolded && !ask.el.hidden;
   }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
      message box: the log runs down behind the bar (chat.css #log), so its track keeps clear of the bar's height. */
-  /* The log's scrollbar track's room under it, in whole pixels, for a bottom bar up to TRACK_MAX px high. */
+  /* The space kept clear at the bottom of the log's scrollbar track. */
   const TRACK_MAX = 2000;
   const trackPx = (h) => Math.min(TRACK_MAX, Math.max(0, Math.round(Number(h) || 0)));
   const trackFootRule = (h) => `body[data-agent="Codex"] #log[data-cx-foot="${trackPx(h)}"]::-webkit-scrollbar-track { margin-bottom: ${trackPx(h)}px; }`;
-  /* The rule for every height, written once: trackFoot then names the one that applies with an attribute of the log. */
+  /* One rule per height from 0 to TRACK_MAX; trackFoot picks one by setting an attribute on the log. */
   const trackFootRules = () => Array.from({ length: TRACK_MAX + 1 }, (_, k) => trackFootRule(k)).join('\n');
   /* The host's latest 'codexAgents' message about the conversation's sub-agents, which the background agents panel also
      gets; null until one arrives. */
@@ -723,7 +722,7 @@
    * labels in `off` hidden, and says whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
-    /* Whether the row fits as it is, which wordsOff tries first. */
+    /* The result of wordsOff's first try, with no labels hidden. */
     let whole = null;
     const off = wordsOff((o) => { const ok = fits(false, o); if (whole === null) whole = ok; return ok; }, shown);
     if (whole) return { line: false, off: [] };
@@ -807,19 +806,20 @@
   const GOAL_TIP_GAP = 6;
   const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
-     stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
-     turn. A press Codex's composer leaves alone is taken and does nothing: one held down (`repeat`), one with a
-     modifier held, Shift too (`mods`), and one within ESC_QUIET_MS of an Esc that something open over the page or a
-     waiting card took, or of a press so left alone (`soon`), and, while a request's card takes the message box's place
-     (`covered`), one its card does not take, as Codex's page has no box then for Esc to stop the turn from. After the
+     stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within that time stops
+     the turn. Presses that Codex's composer ignores are taken here and do nothing: a held key (`repeat`); one with a
+     modifier, Shift included (`mods`); one within ESC_QUIET_MS of an Esc that something open over the page or a waiting
+     card handled, or of another ignored press (`soon`); and, while a request's card stands in for the message box
+     (`covered`), any Esc the card does not handle, since Codex's page then has no box to stop the turn from. After the
      page answers an approval and until the host says it is over (`settling`), Esc does nothing, as on Codex's own page,
-     whose keyboard is still on the answered card then. 'arm', 'stop' (which the page carries out as chat.js's
-     escapeAction does), 'hold' for a press taken that does nothing, or '' when the key is not this one's to take. */
+     where the focus is still on the answered card at that point. Returns 'arm', 'stop' (which the page carries out as
+     chat.js's escapeAction does), 'hold' for a press taken that does nothing, or '' when the key is not this function's
+     to handle. */
   const STOP_ARM_MS = 2000;
   const ESC_QUIET_MS = 500;
-  /* The cards of a request waiting and Find in session, whose Esc is their own, as Codex's composer leaves Esc alone
-     from within its request cards (their request-navigation boundary) and its find field: the model's questions'
-     card (codex-ask.js), a question's card, a request's card (codex-timeline.js) and Implement this plan?. */
+  /* Elements that handle Esc themselves: the model's question card (codex-ask.js), a docked question, a request's card
+     (codex-timeline.js), Implement this plan? and Find in session. Codex's composer likewise leaves Esc to its request
+     cards (their request-navigation boundary) and to its find field. */
   const ESC_OWN = '.cx-ask-card, .cc-ask.docked, .cx-asking, #implementAsk, #claudeFind';
   function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false, settling = false, soon = false,
     covered = false } = {}) {
@@ -872,8 +872,8 @@
   }
   /*
    * The rows of Model's Recent models, from the host's 'cxChromeRecent' { rows: [{ model, name, effort, tier, tierName }] }
-   * (media/recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
-   * and, as Codex's numbers its first three, the key that picks it.
+   * (media/recent-models.js recentRows): the model's name with the effort's name under it, the speed on the right and,
+   * for the first three rows as in Codex, the number key that picks it.
    */
   function recentMenuRows(rows) {
     return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.model === 'string' && r.model).slice(0, 3).map((r, i) => ({
@@ -1908,11 +1908,11 @@
       window.addEventListener('message', (e) => { const m = e && e.data; if (m && m.type === 'codexAgents') hostAgents = heardAgents(m); });
     }
 
-    /* ---- Esc on a running turn: whether the stop is armed, and Esc's quiet moment (escapeStep's `soon`) ---- */
+    /* ---- Esc on a running turn: the armed stop and the quiet period after some presses (escapeStep's `soon`) ---- */
     let stopArmed = 0;
-    /* An Esc that something open over the page or a card's own Esc took, or one held down or left alone in the quiet
-       moment, starts ESC_QUIET_MS in which a further Esc neither arms nor stops the turn, as Codex's composer keeps
-       them; noted first of all, before the popups' own listeners stop the Esc that closes them. */
+    /* After an Esc that closed something open over the page or was handled by a card, or one held down or pressed in
+       the quiet period, a further Esc within ESC_QUIET_MS neither arms nor stops the turn, as in Codex's composer. The
+       listener captures on the window, so it sees the Esc before a popup's own listener stops it. */
     const escQuiet = { until: -Infinity, ev: null, soon: false };
     if (typeof window === 'object' && window && typeof window.addEventListener === 'function') {
       window.addEventListener('keydown', (e) => {
@@ -1923,8 +1923,8 @@
         if (escQuiet.soon || e.repeat || escOverlay() || inEscOwn(e.target)) escQuiet.until = t + ESC_QUIET_MS;
       }, true);
     }
-    /* What is open over the page for Esc to close first: a popup, a dialog that holds the keys, the message box's lists
-       and boxes, the agent map, the outline, or the focus in a dialog, a menu or a list. */
+    /* Whether something open over the page gets Esc first: a popup, a dialog that holds the keys, one of the message
+       box's lists or boxes, the agent map or the outline; or the focus is inside a dialog, menu or list. */
     function escOverlay() {
       if (pop || dialogHeld()) return true;
       for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline']) { const n = $(id); if (n && !n.hidden) return true; }
@@ -1933,7 +1933,6 @@
       const a = document.activeElement;
       return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
     }
-    /* Whether `t` is in a card whose Esc is its own (ESC_OWN). */
     const inEscOwn = (t) => !!t && typeof t.closest === 'function' && !!t.closest(ESC_OWN);
     const escBusy = () => typeof deps.busy === 'function' && deps.busy() === true;
     function disarm() {
@@ -2085,7 +2084,8 @@
     document.addEventListener('keydown', (e) => {
       if (pop && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); closePop(true); }
     }, true);
-    /* A resize that hides a hover box's control, as the narrow page's rules do, takes the box away too (watchTip). */
+    /* A resize can hide a hover box's control (the narrow page's rules do), and the box then goes as well
+       (watchTip). */
     window.addEventListener('resize', () => { closePop(false); if (tipFor && !tipTargetShown(tipFor)) hideTip(); });
 
     /* ---- the hover boxes drawn in place of a native tooltip ---- */
@@ -2101,14 +2101,14 @@
       if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.cxTipId) tipFor.removeAttribute('aria-describedby');
       tipFor = null;
     }
-    /* Whether `target` is on the page and drawn: not taken out, and not hidden itself or under a hidden part. */
+    /* Whether `target` is still in the page and rendered. */
     function tipTargetShown(target) {
       if (!target || !target.isConnected) return false;
       return typeof target.getClientRects !== 'function' || target.getClientRects().length > 0;
     }
-    /* A hover box goes with its control: while it shows, a change to the page that takes the control out or hides it,
-       as a reply's Auto-review stats button is taken out when the log is drawn again, takes the box away too. A control
-       taken out has no mouseleave or blur of its own to do it. */
+    /* While a hover box shows, removes it when a change to the page removes or hides its control, as happens to a
+       reply's Auto-review stats button when the log is redrawn. A removed control fires no mouseleave or blur that
+       would hide the box. */
     function watchTip() {
       if (tipWatch || typeof MutationObserver !== 'function' || !document.body) return;
       tipWatch = new MutationObserver(() => { if (tipFor && !tipTargetShown(tipFor)) hideTip(); });
@@ -2171,7 +2171,7 @@
        it (placeAround), `beside` at a menu row's side (placeBeside), else it goes over the control at its left. */
     function showTip(target, lines, opts = {}) {
       hideTip();
-      /* A control drawn again meanwhile, as the effort box is after a pick, or hidden meanwhile has no tip. */
+      /* No tip for a control redrawn (as the effort box is after a pick) or hidden while the tip waited. */
       if (!tipTargetShown(target)) return;
       const words = typeof lines === 'function' ? lines() : lines;
       if (!words || (Array.isArray(words) && !words.length)) return;
@@ -2221,8 +2221,8 @@
     }
 
     /* The log's scrollbar ends over the bottom bar (trackFootRule), given the bar's height each time chat.js lays the bar
-       out (floatH): one adopted sheet holds the rule for each height, written once, and each change of the height
-       changes an attribute of the log alone, which redraws only its scrollbar. Writing the sheet again for each
+       out (floatH): an adopted sheet holds all of trackFootRules(), and a new height only changes the log's
+       data-cx-foot attribute, which redraws just the scrollbar. Writing the sheet again for each
        height had the browser match it against the whole page, about 100 ms on a log of ten thousand rows; a custom
        property set on the log would be inherited by every row and restyle them all. */
     let trackSheet = null;
@@ -2337,8 +2337,9 @@
     function paintTitle() {
       backBtn.hidden = !child;
       /* A conversation with no message yet shows no header of Codex's own, as Codex's page opened for a new chat has
-         none; the shared header shows on every page, as on the other agents' pages. The header keeps its room meanwhile
-         (data-fresh, codex-chrome.css), so that the page under it does not move down as the first message comes. */
+         none; the shared header shows on every page, as it does for the other agents. The header keeps its room
+         meanwhile (data-fresh, codex-chrome.css), so that the page under it does not move down as the first message
+         comes. */
       const fresh = !child && !String((deps.head() && deps.head().title) || '').trim() && !(typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
       if (bar.hasAttribute('data-fresh') !== fresh) { if (fresh) bar.setAttribute('data-fresh', ''); else bar.removeAttribute('data-fresh'); }
       if (childTitleEl.hidden !== !child) childTitleEl.hidden = !child;
@@ -2691,7 +2692,7 @@
       paintWhere();
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
-      /* The arming is the running turn's, as on Codex's page: it ends once no turn runs. */
+      /* The stop is armed only for the running turn, as on Codex's page, so it is disarmed once no turn runs. */
       if (stopArmed && !escBusy()) disarm();
     }
     /* The share of the context window in use, written after the context ring as the official panel's meter does, from
@@ -3578,15 +3579,15 @@
     /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
        press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. Whether a turn
        runs is chat.js's (deps.busy), not whether the stop button shows: while words or files are in the box it does
-       not, as on Codex's own page, whose Esc still stops the turn then, the first press arming it with nothing shown.
-       A permission request waiting for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from
-       stopping the turn; so do Implement this plan? while it shows and an Esc from within a card whose Esc is its own
-       (ESC_OWN), which the card takes. A question waiting takes the box's place: Esc from its card or the log is the
-       card's, which takes it before this (codex-timeline.js), and an Esc it does not take does nothing (escapeStep's
-       `covered`). The turn Esc stops gives the message box the keyboard, as Codex's composer does (chat.js). Once this
-       page has answered an approval (deps.answered), the host may not have said yet that it is over: an Esc pressed
-       then, right after the one that declined it, does nothing (escapeStep's `settling`), and once the host has said so
-       it arms the stop as on any running turn; it does not go on to chat.js, which finds no request open and would stop
+       not, yet on Codex's own page Esc still stops the turn then, the first press arming the stop without showing
+       anything. A permission request waiting for an answer leaves Esc to chat.js too, as Codex's approval surface keeps
+       Esc from stopping the turn; so does Esc while Implement this plan? shows, or when it is pressed inside an element
+       that handles Esc itself (ESC_OWN). A question waiting takes the box's place: Esc from its card or the log is the
+       card's, which takes it before this (codex-timeline.js), and any other Esc does nothing (escapeStep's `covered`).
+       Stopping the turn with Esc focuses the message box, as Codex's composer does (chat.js). After this page answers
+       an approval (deps.answered), the host may not yet have reported it over. An Esc pressed in that gap, right after
+       the one that declined the approval, does nothing (escapeStep's `settling`); once the host has reported it, Esc
+       arms the stop as on any running turn instead of going on to chat.js, which would find no request open and stop
        the turn. */
     const stopBtn = $('stop');
     let escStops = true;
@@ -3600,10 +3601,10 @@
       const items = typeof deps.items === 'function' ? deps.items() || [] : [];
       return items.some((it) => it && it.kind === 'permission' && !it.decision && !answered(it));
     };
-    /* Esc with no turn running, nothing open over the page, no card of a request waiting and the message box shown but
-       without the keyboard gives the box the keyboard, as Codex's composer does (its focus-composer): once the page
-       has had the key, and only if nothing on it took the key meanwhile. A held key does it too; one with a modifier
-       does not. */
+    /* When no turn runs, nothing is open over the page, no request card waits and the message box is shown but not
+       focused, Esc focuses the box, as Codex's composer does (its focus-composer). That happens after the rest of the
+       page has seen the key, and only if nothing handled it. A held key also does this; a key with a modifier does
+       not. */
     let escToBox = null;
     const boxWantsEsc = () => {
       const box = $('input');
@@ -3632,7 +3633,7 @@
         stopArmed = setTimeout(disarm, STOP_ARM_MS);
       }, true);
       stopBtn.addEventListener('click', disarm);
-      /* Last of all, as the key leaves the page (escToBox). */
+      /* Runs in the bubbling phase on the window, after the page's other handlers (escToBox). */
       window.addEventListener('keydown', (e) => {
         if (e !== escToBox) return;
         escToBox = null;
@@ -3641,7 +3642,7 @@
     }
 
     return {
-      /* A message sent ends the arming, as Codex's composer clears it when it sends (chat.js submit). */
+      /* Sending a message disarms the stop, as in Codex's composer (chat.js submit). */
       disarmStop: disarm,
       paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */

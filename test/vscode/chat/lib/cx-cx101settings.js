@@ -139,9 +139,8 @@ function readAskFit() {
   const named = (n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className.trim() ? `.${n.className.trim().split(/\s+/).join('.')}` : ''}`;
   const card = document.querySelector('#dock > .question.cc-ask.docked:not(.settled)');
   const composer = document.getElementById('composer');
-  /* The question takes the message box's place while it waits (codex-chrome.css #bottom[data-cx-approval]): the box
-     is read where it comes back to, with the bar's mark taken off for the reading and put back before the next frame
-     is drawn. */
+  /* While the question waits it stands in for the message box (codex-chrome.css #bottom[data-cx-approval]). To read
+     where the box will come back, the bar's attribute is taken off and put back before the next frame is drawn. */
   const bar = document.getElementById('bottom');
   const boxOut = !shown(composer);
   const marked = !!bar && bar.hasAttribute('data-cx-approval');
@@ -299,8 +298,8 @@ async function run(t) {
     const opened = await cx.codexPage(t, {}, 'Settings card stand-in');
     if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
     const chat = opened.chat;
-    /* Post the turn only once the page has the conversation's own view; otherwise that view is drawn over the turn.
-       An opening page shows its row of buttons only once the models come (chat.js opened()). */
+    /* Post the turn only after the page has the conversation's own view, which would otherwise be drawn over it. A page
+       that is opening shows its row of buttons only when the models arrive (chat.js opened()). */
     const settled = await cx.pageSettled(t, chat);
     if (!check(settled.script && settled.answered && settled.listed && settled.row,
       'the new page has the stand-in\'s models from the extension and shows its row of buttons', settled)) return;
@@ -390,7 +389,7 @@ async function run(t) {
     console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
     await cx.pointerAway(chat);
     await shot('cxst-5-ask-first', { features: ['codex-request-one-at-a-time'], part: EDITOR,
-      expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, in the message box's place, with only the Work locally strip under it and no message box, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
+      expect: `A Codex conversation: your message "Write the monthly report.", then the turn's rows, including one named "Question". At the foot, one card only where the message box would be, with nothing under it but the Work locally strip: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
     /* The question read at each width in a dark and a light theme, each width set by splitting the editor into the
        conversation's group and an empty group beside it. */
     const full = await chat.evaluate(() => innerWidth);
