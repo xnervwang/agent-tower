@@ -122,7 +122,7 @@ test('a new width laid out before any fitting for it is fitted at once in the bo
     assert.equal(p.composer.dataset.fit, 'probe', `${agent}: and the row is not fitted again`);
     p.composer.clientWidth = 228;
     p.resize();
-    assert.equal(p.frames.length, 1, `${agent}: a width its resize event gives in time is fitted on that frame`);
+    assert.equal(p.frames.length, 1, `${agent}: a width whose resize event comes in time is fitted on that frame`);
     p.run();
     p.composer.dataset.fit = 'probe';
     p.sized();

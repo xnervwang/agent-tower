@@ -7,8 +7,8 @@
  * Through extension.js with an Agent Tower that keeps temporary conversations: after VS Code opens the folder again, a
  * temporary conversation's chat tab that VS Code restored behind another tab is named, for any agent, with the
  * hourglass before its title, as its page would draw it; one that becomes temporary later gets the hourglass, and one
- * that is kept loses it; a tab VS Code dropped that the record of the window's chat tabs opens again behind the others
- * (src/host/tab-record.js) is named the same way; and a resource's name read back has no hourglass in it.
+ * that is kept loses it; a tab VS Code dropped, which the record of the window's chat tabs opens again behind the
+ * others (src/host/tab-record.js), is named the same way. A resource's name read back has no hourglass in it.
  */
 const test = require('node:test');
 const assert = require('node:assert');

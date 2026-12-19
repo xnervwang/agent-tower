@@ -34,7 +34,7 @@ test("each agent's block draws the official logo files its tab icon uses, one fo
     const logos = [...html.matchAll(/<svg class="at-splash-logo([^"]*)"[\s\S]*?<\/svg>/g)];
     if (files.light === files.dark) {
       assert.equal(logos.length, 1, engine);
-      assert.deepEqual(pathsOf(logos[0][0]), pathsOf(fs.readFileSync(files.light, 'utf8')), `${engine}: the file's drawing as it is`);
+      assert.deepEqual(pathsOf(logos[0][0]), pathsOf(fs.readFileSync(files.light, 'utf8')), `${engine}: the same paths as the file`);
     } else {
       assert.deepEqual(logos.map((m) => m[1].trim()), ['at-splash-light', 'at-splash-dark'], engine);
       assert.deepEqual(pathsOf(logos[0][0]), pathsOf(fs.readFileSync(files.light, 'utf8')), `${engine}: the light theme's file`);
@@ -98,7 +98,7 @@ test("the chat page has the block first in its body, styled before the page's st
     const hide = html.indexOf('<style>body { visibility: hidden; }</style>');
     const own = html.indexOf('<style>#atSplash {');
     const sheet = html.indexOf('<link rel="stylesheet"');
-    assert.ok(hide > 0 && own > hide && sheet > own, `${engine}: its style comes with the page's first, before its style sheets`);
+    assert.ok(hide > 0 && own > hide && sheet > own, `${engine}: its style comes right after the page's first style and before its style sheets`);
     assert.match(html, /style-src [^;]*'unsafe-inline'/, 'the page\'s content security policy allows inline styles');
   }
   assert.match(htmlOf('opencode'), /<div class="at-splash-name">OpenCode<\/div>/, 'no title: the agent alone');
@@ -154,7 +154,7 @@ test('the page removes the block when the whole conversation first shows', () =>
   assert.ok(at > PAGE.indexOf('OPENING_MS);\n'), 'the block is found once the opening block has run');
   const code = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
   assert.match(code, /late\.textContent = late\.dataset\.drawing/, 'its late line says the conversation is being drawn once the script runs');
-  assert.match(code, /onWhole\.push\(function dropSplash\(\) \{ splashEl\.remove\(\); \}\)/, 'and it goes from the page');
+  assert.match(code, /onWhole\.push\(function dropSplash\(\) \{ splashEl\.remove\(\); \}\)/, 'and is removed from the page');
   const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
   assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(\);/, 'in the task in which the rows go into the log');
 });

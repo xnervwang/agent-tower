@@ -82,8 +82,8 @@ test('a Claude Code page\'s "Esc to stop" is written only as it shows or hides',
   assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], [0, 0], 'the box empty: neither is shown or written');
   input.value = 'a';
   paint();
-  assert.deepEqual([state.stopSaid.hidden, state.stopHint.hidden], [false, false], 'words in the box while the turn runs: it shows');
+  assert.deepEqual([state.stopSaid.hidden, state.stopHint.hidden], [false, false], 'words in the box while the turn runs: the hint shows');
   const was = [state.stopSaid.writes, state.stopHint.writes];
   for (const v of ['ab', 'abc', 'abcd']) { input.value = v; paint(); }
-  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], was, 'more keys while it shows write nothing more');
+  assert.deepEqual([state.stopSaid.writes, state.stopHint.writes], was, 'further keys while it shows write nothing');
 });

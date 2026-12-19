@@ -7,14 +7,14 @@
  * The message box's keys around Enter on every agent's page and on the side bar's home page (media/enter-keys.js,
  * media/composer.js enterAction, media/chat.js, src/host/chat-sidebar.js), as Claude Code's panel and Codex's composer
  * have them:
- *   Alt+Enter     a new line (Option+Enter on a Mac), which goes on to VS Code; on a Codex page with a list open it
- *                 is left to the list, as before
- *   Ctrl+J        a new line on a Claude Code or an OpenCode page while agentTower.chat.ctrlJInsertsNewline is on,
- *                 which VS Code gets only on a Mac or as the second key of one of its chords; a Codex page does not
- *                 take it
+ *   Alt+Enter     a new line (Option+Enter on a Mac); the key also goes on to VS Code. On a Codex page with the list
+ *                 under the box open, it is left to the list, as before
+ *   Ctrl+J        a new line on a Claude Code or an OpenCode page while agentTower.chat.ctrlJInsertsNewline is on;
+ *                 VS Code gets the key only on a Mac or as the second key of one of its chords. A Codex page does
+ *                 not take it
  *   a list open   Ctrl or Cmd with Enter takes the list's row on a Claude Code or an OpenCode page, as Enter does
  *   the home page its box sends by agentTower.chat.useCtrlEnterToSend, or Codex's Enter setting on Codex's home page,
- *                 and has the same new lines, Select All, Undo and Redo, which it does itself
+ *                 and has the same new lines; it does Select All, Undo and Redo itself
  * The window step box-enter-keys presses them on each page.
  */
 const test = require('node:test');
@@ -30,7 +30,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const PAGE = read('chat', 'media', 'chat.js');
 
-/* A keydown event that records what was done with it: Enter with no modifier, with the fields of `o` over it. */
+/* A keydown event, Enter with no modifier by default, that records what was done with it. */
 function key(o = {}) {
   const e = { key: 'Enter', keyCode: 13, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false, timeStamp: 0,
     prevented: false, stopped: false, ...o };
@@ -41,8 +41,8 @@ function key(o = {}) {
 const ctrlJ = (o = {}) => key({ key: 'j', keyCode: 74, ctrlKey: true, ...o });
 const altEnter = (o = {}) => key({ altKey: true, ...o });
 
-/* A textarea holding `value` with the caret at its end, and a document whose editing puts text in at the caret as a
-   browser does; execCommand fails for the commands in `refuse`. */
+/* A textarea holding `value` with the caret at its end, and a document whose execCommand edits it as a browser's
+   does; execCommand fails for the commands in `refuse`. */
 function box(value = 'one') {
   const b = { value, selectionStart: value.length, selectionEnd: value.length, scrollHeight: 40, scrollTop: 0, inputs: 0, selected: false,
     setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; }, dispatchEvent() { this.inputs += 1; return true; }, focus() {}, select() { this.selected = true; } };
@@ -97,7 +97,7 @@ test('Ctrl+J is a new line on a Claude Code and an OpenCode page while the setti
   assert.equal(EK.takesCtrlJ('Codex', true), false);
 });
 
-test('a key less than five seconds after Ctrl+K, Ctrl+M or Ctrl+; is the second of a chord, modifiers left out', () => {
+test('a key within CHORD_MS (five seconds) of Ctrl+K, Ctrl+M or Ctrl+; is the second of a chord; a modifier pressed alone does not count', () => {
   const watch = EK.chordWatch();
   assert.equal(watch(key({ key: 'k', keyCode: 75, ctrlKey: true, timeStamp: 1000 })), false);
   assert.equal(watch(key({ key: 'Control', keyCode: 17, ctrlKey: true, timeStamp: 1500 })), false, 'Ctrl held again');
@@ -110,7 +110,7 @@ test('a key less than five seconds after Ctrl+K, Ctrl+M or Ctrl+; is the second 
   watch(key({ key: 'k', keyCode: 75, ctrlKey: true, timeStamp: 20000 }));
   watch(key({ key: 'a', keyCode: 65, timeStamp: 20100 }));
   assert.equal(watch(ctrlJ({ timeStamp: 20200 })), false, 'another key between them ends the chord');
-  assert.equal(EK.startsChord(key({ key: 'k', keyCode: 75, ctrlKey: true, shiftKey: true })), false, 'Ctrl+Shift+K is not one');
+  assert.equal(EK.startsChord(key({ key: 'k', keyCode: 75, ctrlKey: true, shiftKey: true })), false, 'Ctrl+Shift+K does not start one');
 });
 
 test('a Ctrl+J taken as a new line goes on to VS Code only on a Mac or as the second key of a chord', () => {
@@ -147,8 +147,8 @@ test('with a list open, Ctrl or Cmd with Enter takes its row when the page passe
   assert.equal(C.enterAction({ key: 'Enter', ctrlKey: true, modsPick: true }), 'send', 'no list: it sends');
 });
 
-/* The page's handling of Alt+Enter and Ctrl+J in its box: the part of the box's keydown handler between the editing
-   keys and Esc, run on `e` with the page's state; 'on' when it left the key to the rest of the handler. */
+/* The chat page's handling of Alt+Enter and Ctrl+J in its box: the part of the box's keydown handler between the
+   editing keys and Esc, run on `e` with the page's state; 'on' when it left the key to the rest of the handler. */
 function pageKeys(e, { agent = 'Claude Code', menu = null, ctrlJOn = true, mac = false, second = false, value = 'one' } = {}) {
   const at = PAGE.indexOf('    if (EK.altEnterKey(e)');
   const end = PAGE.indexOf('    /* Only Esc counts toward the two', at);
@@ -188,7 +188,7 @@ test('Ctrl+J starts a new line on a Claude Code and an OpenCode page, and VS Cod
   assert.deepEqual([cx.left, cx.value, cx.prevented, cx.stopped], [true, 'one', false, false], 'a Codex page leaves it to VS Code');
 });
 
-test('the box\'s keys: the new lines come before the list\'s keys and Enter, and Ctrl or Cmd+Enter picks off a Codex page', () => {
+test('the box\'s keys: the new lines come before the list\'s keys and Enter, and Ctrl or Cmd+Enter takes the list\'s row except on a Codex page', () => {
   const start = PAGE.indexOf("  input.addEventListener('keydown', (e) => {\n    const composing");
   const alt = PAGE.indexOf('if (EK.altEnterKey(e)', start);
   const cj = PAGE.indexOf('if (EK.ctrlJKey(e)', start);
@@ -217,7 +217,7 @@ test('the ctrlJInsertsNewline setting is on by default and reaches every page; e
   assert.match(read('chat', 'src', 'ui', 'chat-panel.js'), /type: 'composer', ctrlEnter: c\.ctrlEnter === true, ctrlJ: c\.ctrlJ !== false,/);
   const files = require('../../src/ui/page-files.js');
   const list = files.SCRIPTS.map((f) => f[1]);
-  /* It needs none of the other page scripts; chat.js reads window.EnterKeys. */
+  /* enter-keys.js needs none of the other page scripts; chat.js reads window.EnterKeys. */
   assert.ok(list.indexOf('enter-keys.js') > 0 && list.indexOf('enter-keys.js') < list.indexOf('chat.js'), list.join(' '));
 });
 
@@ -239,7 +239,7 @@ function home({ keys, codex = false, listed = false, mac = false, value = 'one' 
   return { b, d, press, tell, sent: () => sent };
 }
 
-test('the home page\'s box sends with Enter, or with Ctrl or Cmd+Enter by the setting, and Shift+Enter is a new line', () => {
+test('the home page\'s box sends with Enter, or with Ctrl or Cmd+Enter when useCtrlEnterToSend is on, and Shift+Enter is a new line', () => {
   const h = home();
   h.press(key({ shiftKey: true }));
   assert.equal(h.sent(), 0);
@@ -296,7 +296,7 @@ test('Codex\'s home page sends by Codex\'s Enter setting', () => {
   assert.equal(oc.sent(), 1);
 });
 
-test('the home page\'s box selects all, undoes and redoes itself, keeping the keys from VS Code', () => {
+test('the home page\'s box handles Select All, Undo and Redo itself and keeps the keys from VS Code', () => {
   const h = home();
   const a = h.press(key({ key: 'a', keyCode: 65, ctrlKey: true }));
   assert.deepEqual([h.b.selected, a.prevented, a.stopped], [true, true, true]);
@@ -314,7 +314,7 @@ test('the home page\'s box selects all, undoes and redoes itself, keeping the ke
   assert.equal(cx.d.cmds.at(-1), 'redo', 'but on Codex\'s home page, as Codex\'s composer has it');
 });
 
-test('the home page embeds the keys\' files before Codex\'s part, and Codex\'s picks go in through putIn', () => {
+test('the home page embeds the scripts its box keys use ahead of its own script, and Codex\'s picks go in through putIn', () => {
   const html = sidebar.emptyPage('n', null, 1);
   const pos = (s) => html.indexOf(s);
   assert.ok(pos('root.ChatComposer = api') > 0 && pos('root.EnterKeys = api') > 0 && pos('root.CodexCmds = api') > 0);

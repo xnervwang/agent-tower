@@ -5,10 +5,9 @@
 'use strict';
 /*
  * Shift+Tab pressed several times on a Codex or an OpenCode page before the host has answered: each press goes to the
- * host, the last one too when it comes back to the mode the host named last, so that the mode the page ends on is the
- * one the conversation is put in. The page's handler for mode changes is run on stand-ins: it sends each change, and
- * compares the next press with the mode it sent. A Claude Code page numbers its picks
- * (claude-mode-picks.test.js).
+ * host, even one that comes back to the mode the host named most recently, so that the mode the page ends on is the one
+ * the conversation is put in. The page's handler for mode changes is run on stand-ins: it sends each change, and
+ * compares the next press with the mode it sent. A Claude Code page numbers its picks (claude-mode-picks.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

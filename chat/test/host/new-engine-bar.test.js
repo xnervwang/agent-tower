@@ -95,7 +95,7 @@ test('setting agentTower.chat.engine to an agent picks it on the New bar, and au
   control.setConfig('agentTower.chat.engine', 'claude');
   assert.deepStrictEqual([bar.chosen, bar.defaults], [['claude-code'], ['claude-code']]);
   control.setConfig('agentTower.chat.engine', 'auto');
-  assert.deepStrictEqual(bar.chosen, ['claude-code'], 'auto picks no agent');
+  assert.deepStrictEqual(bar.chosen, ['claude-code']);
   assert.strictEqual(bar.defaults[bar.defaults.length - 1], 'opencode', 'the default given to the core is the agent auto found: OpenCode, as no program is on PATH');
   control.setConfig('agentTower.chat.model', 'fake/fake-large');
   assert.deepStrictEqual(bar.chosen, ['claude-code'], 'a model setting picks no agent');
