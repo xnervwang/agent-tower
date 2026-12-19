@@ -10,27 +10,37 @@
  *   end       the turn ending, from the reply's last words to a while after the page is idle
  *   card      a turn with a command: its card comes in running, takes its output and the turn ends
  *   expand    that card opened by a click on its summary, then closed
+ *   media     a reply with an image (a data: URL) and a closed Mermaid block in it, then words after them, streamed in
+ *             (helper/media-reply.js)
  *   long      a log made taller than its view and scrolled to its end, then a reply streamed in
  *   tab       another conversation's tab shown over the page, then the page's tab again
  *   here      (Claude Code, OpenCode) the page's tab closed and its conversation picked from the Recent sessions of an
  *             empty conversation's tab, which takes the tab over
  *   reload    (OpenCode, before `here`) the window reloaded and the conversation's tab shown again; (Claude Code,
  *             Codex) the webviews reloaded
- * and in the side bar (side-reply-flicker) stream, end, card and long, then the side bar moved to a new conversation
- * (switch) and back to the first from its Recent sessions (back).
+ *   winreload (Claude Code, before `here`; Codex, last) the window reloaded and the conversation's tab shown again
+ * and in the side bar (side-reply-flicker) an OpenCode conversation's stream, end, card and long, then the side bar
+ * moved to a new conversation (switch) and back to the first from its Recent sessions (back); then a Claude Code and
+ * a Codex conversation's stream and end there, each a new conversation's first message.
  * In each moment, judged from the first frame the page shows rows in where it is built again: no row the page had
  * drawn is taken out and put in again with the same id; the layout shifts with no input just before them add up to
  * CLS_MAX at most; and in the moments where the log is at its end as the reply comes in, it stays there, never scrolled
- * up and never left behind for longer than lib/flicker-watch.js BEHIND_MS. The parts inside rows built again with the
- * same words are counted and noted, not checked. The frames, each moment's record and its judgement, and the frames
+ * up and never left behind for longer than lib/flicker-watch.js BEHIND_MS. In `media` no image and no diagram's picture
+ * the page had drawn is taken out and made anew (its layout shifts, as the diagram takes its code's place, are noted).
+ * In the side bar's first moment of each conversation the page never shows its message box without the box's row of
+ * buttons. In a window's reload the opening block shows in one tab only, the one that gets the conversation's page,
+ * not first in the restored tab and then in another (lib/flicker-watch.js openings()). The parts inside rows built
+ * again with the same words are counted and noted, not checked. The frames, each moment's record and its judgement,
+ * and the frames
  * around each thing it found are kept in <out>/reply-flicker/<page>/<moment>/:
  *   claude-reply-flicker     a Claude Code page on the stand-in claude program (its turn helper/stand-in-turns/
  *                            claude-page-steady.js)
  *   cx-reply-flicker         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turns driven
  *                            by lib/cx-composer-steady.js
  *   opencode-reply-flicker   an OpenCode page on the fake backend, its turns played from a script
- *   side-reply-flicker       an OpenCode page in the secondary side bar
- * Every tab and setting the step opens or changes goes back as it was.
+ *   side-reply-flicker       an OpenCode, a Claude Code and a Codex page in the secondary side bar
+ * Every tab and setting the step opens or changes goes back as it was, and the secondary side bar is left shown or
+ * closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const os = require('os');
@@ -40,6 +50,9 @@ const common = require('./t3-replies-common');
 const OC = require('./opencode-turns');
 const SB = require('./steady-begun');
 const { sendThroughForm } = require('./claude-page-steady');
+const { sideLeftAsFound } = require('./editor-room');
+const { mediaPieces } = require('../helper/media-reply');
+const CLAUDE_STAND_IN = require('./t3-replies-common').STAND_IN;
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CX_FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -52,7 +65,7 @@ const CLS_MAX = 0.05;
 /* The moments in which the log is at its end as the reply comes in. */
 const FOLLOWING = new Set(['stream', 'end', 'card', 'long']);
 /* The moments in which the page may be built again: judged from the first frame it shows rows in. */
-const OPENING = new Set(['tab', 'here', 'reload', 'switch', 'back']);
+const OPENING = new Set(['tab', 'here', 'reload', 'winreload', 'switch', 'back']);
 
 /* An OpenCode reply of markdown in pieces of about `size` characters, ending with `last`. */
 function pieces(last, size = 14) {
@@ -110,7 +123,7 @@ function session(t, page, label) {
       const r = { page, name, from, to, err, kept: { frames: kept.frames, fps: kept.fps }, events: kept.events, ...summary(j) };
       done.push(r);
       console.log(`  note  ${label}, ${name}: ${JSON.stringify(r)}`);
-      return { j, got, err, f };
+      return { j, got, err, f, from, to, r };
     },
     async finish() {
       if (rec) await rec.stop();
@@ -126,19 +139,53 @@ function summary(j) {
   return { read: true, lsOk: j.lsOk, ms: j.ms, pageFrames: j.pageFrames, builtAgain: j.pageBuiltAgain, judgedFrom: j.judgedFrom, cls: j.cls, maxShift: j.maxShift, shifts: j.shifts,
     rebuilt: j.rebuilt.length, rebuiltRows: j.rebuilt.slice(0, 5), moved: j.moved, redrawn: j.redrawnAll, redrawnRows: Object.keys(j.redrawn).length, rowDels: j.rowDels,
     back: j.back.length, backAt: j.back.slice(0, 3), behind: j.behind.length, behindAt: j.behind.slice(0, 3), shrunk: j.shrunk.length, shrunkAt: j.shrunk.slice(0, 3),
-    blank: j.blank.length, blankAt: j.blank.slice(0, 3), heights: j.heights, end: j.end, topShift: j.top.slice(0, 2) };
+    blank: j.blank.length, blankAt: j.blank.slice(0, 3), bareBox: (j.bareBox || []).length, bareAt: (j.bareBox || []).slice(0, 3),
+    media: (j.media || []).length, mediaAt: (j.media || []).slice(0, 3), mediaShown: j.mediaShown || 0, heights: j.heights, end: j.end, topShift: j.top.slice(0, 2) };
 }
 
-/* The checks of moment `name` of page `label`. */
-function verdict(check, label, name, m) {
+/* The checks of moment `name` of page `label`; `first`, a new conversation's first message, where the page also never
+   shows its message box without the box's row of buttons. */
+function verdict(check, label, name, m, { first = false } = {}) {
   const j = m.j;
   if (!check(!!j && j.read && j.lsOk && !m.err, `${label}, ${name}: the moment runs and the page is read through it, layout shifts and all`, { err: m.err, read: !!j && j.read, lsOk: j && j.lsOk })) return;
   check(!j.rebuilt.length, `${label}, ${name}: no row the page had drawn is taken out and put in again`, j.rebuilt.slice(0, 6));
-  check(j.cls <= CLS_MAX, `${label}, ${name}: its layout shifts add up to ${CLS_MAX} at most (${j.cls})`, j.top.slice(0, 3));
+  if (name === 'media') {
+    check(j.mediaShown > 0 && !j.media.length, `${label}, media: the image and the diagram are drawn, and none the page had drawn is taken out and made anew as the words after them come in (${j.media.length} made anew)`,
+      { shown: j.mediaShown, anew: j.media.slice(0, 6) });
+  } else check(j.cls <= CLS_MAX, `${label}, ${name}: its layout shifts add up to ${CLS_MAX} at most (${j.cls})`, j.top.slice(0, 3));
   if (FOLLOWING.has(name)) {
     check(!j.back.length && !j.behind.length, `${label}, ${name}: the log, at its end, stays at its end as the reply comes in, never scrolled up nor left behind`,
       { back: j.back.slice(0, 4), behind: j.behind.slice(0, 4) });
   }
+  if (first) check(!j.bareBox.length, `${label}, ${name}: the page never shows its message box without the box's row of buttons`, j.bareBox.slice(0, 4));
+}
+
+/* The check of a window's reload, moment `m` of conversation `id`: the opening block shows in one tab only. */
+function oneOpening(t, label, name, id, m) {
+  const o = FW.openings(t.page, id, m.from - 500, m.to);
+  console.log(`  note  ${label}, ${name}: the tabs that showed the opening block: ${JSON.stringify(o)}`);
+  t.check(o.ok && o.tabs.length === 1, `${label}, ${name}: the opening block shows once, in the one tab that gets the conversation's page, not first in the restored tab and again in another (${o.tabs.length} tab(s))`, o);
+}
+
+/* Moment `winreload` of a page (`d` as for tabMoments): the window reloaded, then the conversation's tab shown again. */
+async function windowReload(t, S, label, d) {
+  const id = await d.id();
+  const before = (await chatTabs(t.call)).find((x) => x.id === id);
+  console.log(`  note  ${label}, winreload: before the reload the tab is ${JSON.stringify(before || null)}`);
+  const m = await S.moment('winreload', d.f, async () => {
+    await t.reload();
+    await S.restart();
+    await t.until(() => t.ext('return !!(api && api.test);').catch(() => false), 60000);
+    await t.until(async () => {
+      const x = (await chatTabs(t.call)).find((y) => y.id === id);
+      if (x && !x.active) await openConv(t.call, id);
+      return d.again(2000);
+    }, 60000, 500);
+  }, { after: 3000 });
+  verdict(t.check, label, 'winreload', m);
+  oneOpening(t, label, 'winreload', id, m);
+  console.log(`  note  ${label}, winreload: after the reload the tab is ${JSON.stringify((await chatTabs(t.call)).find((x) => x.id === id) || null)}`);
+  return m;
 }
 
 const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) => {
@@ -159,7 +206,7 @@ async function openCard(t, f) {
   await f.locator(sel).last().click({ timeout: 5000 });
 }
 const chatTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
-  .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive, label: x.label }));`).catch(() => []);
+  .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive, label: x.label, resource: decodeURIComponent(x.input.uri.path.split("/").pop()) }));`).catch(() => []);
 const closeTab = (call, id) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
 const openConv = (call, id) => call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
 /* Opens another conversation's tab with `command` and then shows conversation `id`'s tab again; the other tab's id. */
@@ -173,7 +220,7 @@ async function otherTab(t, command, id) {
 }
 
 /* The moments a page in an editor tab goes through. `d`: { f() its frame now, again() finds it again, stream(n, last),
-   endTurn(), card(last), fill(), command (its New Conversation), id(), shot() the step's picture }. */
+   endTurn(), card(last), media(last), fill(), command (its New Conversation), id(), shot() the step's picture }. */
 async function tabMoments(t, S, label, d) {
   const { check, until, sleep } = t;
   const v = (name, m) => verdict(check, label, name, m);
@@ -187,6 +234,10 @@ async function tabMoments(t, S, label, d) {
   v('card', await S.moment('card', d.f, () => d.card('FLKC1'), { after: 1200 }));
   // expand
   v('expand', await S.moment('expand', d.f, () => openCard(t, d.f()), { after: 1000 }));
+  // media
+  await toEnd(d.f());
+  S.scrolled();
+  v('media', await S.moment('media', d.f, () => d.media('FLKM1'), { after: 1500 }));
   // long
   check(await d.fill(), `${label}: the log is filled past its view`);
   await toEnd(d.f());
@@ -279,6 +330,7 @@ async function runClaude(t) {
       async stream(n) { await begin(); say(`stream f${n} 120`); if (!(await shows(until, () => c.f, `done-f${n}.`))) throw new Error('the reply did not come'); },
       endTurn,
       async card() { await begin(); say('line'); await sleep(700); say('call'); await sleep(900); say(`stream c${k} 20`); await shows(until, () => c.f, `done-c${k}.`); await endTurn(); },
+      async media() { await begin(); say(`media m${k} 60`); if (!(await shows(until, () => c.f, `done-m${k}.`))) throw new Error('the reply did not come'); await endTurn(); },
       async fill() {
         for (let i = 0; i < 3; i++) {
           const room = await c.f.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.clientHeight; }).catch(() => 0);
@@ -290,6 +342,7 @@ async function runClaude(t) {
       shot: () => t.shot('reply-flicker-claude-01', { features: ['reply flicker'], part: EDITOR,
         expect: 'A Claude Code chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
+    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id });
     other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', /Reply with the single word READY/);
     v2(check, label, 'reload', await S.moment('reload', () => c.f, async () => {
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
@@ -362,6 +415,7 @@ async function runCodex(t) {
       async stream(n) { await begin(); say(`stream f${n} 120`); if (!(await shows(until, () => f, `done-f${n}.`))) throw new Error('the reply did not come'); },
       endTurn,
       async card() { await begin(); say(`cmd c${k}`); await sleep(1200); say(`cmdend c${k}`); await sleep(700); say(`stream c${k} 20`); await shows(until, () => f, `done-c${k}.`); await endTurn(); },
+      async media() { await begin(); say(`media m${k} 60`); if (!(await shows(until, () => f, `done-m${k}.`))) throw new Error('the reply did not come'); await endTurn(); },
       async fill() {
         for (let i = 0; i < 3; i++) {
           const room = await f.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.clientHeight; }).catch(() => 0);
@@ -378,6 +432,11 @@ async function runCodex(t) {
       await sleep(1500);
       await find(true);
     }, { after: 2500 }));
+    if (t.reload) {
+      /* The tab's own id, which its resource carries; the page may name the conversation by its thread's. */
+      const tab = (await chatTabs(call)).find((x) => x.active) || {};
+      await windowReload(t, S, label, { f: () => f, again: () => find(true), id: () => tab.id || id });
+    }
   } finally {
     await S.finish().catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
@@ -412,6 +471,10 @@ async function runOpenCode(t) {
           { type: 'toolResult', id: 'flk-ls', content: out, isError: false }, { wait: 500 }, delta(`They are listed. ${last}`)], null, 'Flicker card turn');
         if (!(await c.ended(last, 30000))) throw new Error('the card turn did not end');
       },
+      async media(last) {
+        await c.play(mediaPieces('m1', 60).flatMap((p) => [delta(p), { wait: 40 }]), last, 'Flicker media turn');
+        if (!(await c.ended(last, 30000))) throw new Error('the media turn did not end');
+      },
       async fill() {
         await c.play([delta(tallReply(80))], 'FLKFILL', 'Flicker fill turn');
         return !!(await c.ended('FLKFILL', 30000)) && c.f.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.clientHeight > 400; }).catch(() => false);
@@ -432,6 +495,7 @@ async function runOpenCode(t) {
         }, 60000, 500);
       }, { after: 3000 });
       verdict(check, label, 'reload', m);
+      oneOpening(t, label, 'reload', c.id, m);
     }
     other = await here(t, S, label, c, 'agentTower.chat.newConversation', /Flicker stream turn/);
   } finally {
@@ -441,28 +505,37 @@ async function runOpenCode(t) {
   }
 }
 
-/* t: { page, call, ext, check, shot, until, sleep, out } */
+/* The shown page of agent `agent` ('OpenCode', 'Claude Code', 'Codex') in the secondary side bar of window `page`, of
+   conversation `id` where given. */
+async function sidePageOf(page, agent, id = '') {
+  const r = await page.locator(SIDE).first().boundingBox().catch(() => null);
+  if (!r) return null;
+  for (const f of page.frames()) {
+    try {
+      const m = await f.evaluate(() => ({ box: !!document.getElementById('input'), agent: (document.body && document.body.dataset.agent) || '', conversation: (document.body && document.body.dataset.conversation) || '' }));
+      if (!m.box || m.agent !== agent || (id && m.conversation !== id)) continue;
+      let top = f;
+      while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+      const el = top.parentFrame() ? await top.frameElement() : null;
+      const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+      if (b && b.width > 0 && b.x + b.width / 2 >= r.x && b.x + b.width / 2 <= r.x + r.width) return f;
+    } catch (_) { /* detached */ }
+  }
+  return null;
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, folder, out } */
 async function runSide(t) {
+  await sideOpenCode(t);
+  for (const agent of ['claude', 'codex']) await sideFirst(t, agent);
+}
+
+/* An OpenCode conversation in the secondary side bar, from its first message. */
+async function sideOpenCode(t) {
   const { page, call, ext, check, until, sleep } = t;
   const label = 'side-reply-flicker';
   const sidebarNow = () => ext('return api.test.sidebar();').catch(() => ({}));
-  /* The shown OpenCode page in the secondary side bar, of conversation `id` where given. */
-  const sidePage = async (id = '') => {
-    const r = await page.locator(SIDE).first().boundingBox().catch(() => null);
-    if (!r) return null;
-    for (const f of page.frames()) {
-      try {
-        const m = await f.evaluate(() => ({ box: !!document.getElementById('input'), agent: (document.body && document.body.dataset.agent) || '', conversation: (document.body && document.body.dataset.conversation) || '' }));
-        if (!m.box || m.agent !== 'OpenCode' || (id && m.conversation !== id)) continue;
-        let top = f;
-        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
-        const el = top.parentFrame() ? await top.frameElement() : null;
-        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
-        if (b && b.width > 0 && b.x + b.width / 2 >= r.x && b.x + b.width / 2 <= r.x + r.width) return f;
-      } catch (_) { /* detached */ }
-    }
-    return null;
-  };
+  const sidePage = (id = '') => sidePageOf(page, 'OpenCode', id);
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;').catch(() => {});
   let id = await until(async () => { const s = await sidebarNow(); return s && s.current ? s.current : null; }, 30000, 200) || '';
   let f = id ? await until(() => sidePage(id), 30000, 300) : null;
@@ -475,8 +548,8 @@ async function runSide(t) {
   const streamed = (last, hold = 1500) => pieces(last, 10).flatMap((p) => [delta(p), { wait: 60 }]).concat([{ wait: hold }]);
   try {
     await S.start();
-    const v = (name, m) => verdict(check, label, name, m);
-    v('stream', await S.moment('stream', () => f, async () => { await play(streamed('FLKS1'), 'Flicker side turn'); if (!(await shows(until, () => f, 'FLKS1'))) throw new Error('the reply did not come'); }, { after: 0 }));
+    const v = (name, m, o) => verdict(check, label, name, m, o);
+    v('stream', await S.moment('stream', () => f, async () => { await play(streamed('FLKS1'), 'Flicker side turn'); if (!(await shows(until, () => f, 'FLKS1'))) throw new Error('the reply did not come'); }, { after: 0 }), { first: true });
     v('end', await S.moment('end', () => f, async () => { await statusIs(until, () => f, 'idle', 30000); }, { after: 1500 }));
     v('card', await S.moment('card', () => f, async () => {
       await play([delta('Listing the files first.'), { type: 'toolCall', id: 'flks-ls', name: 'bash', input: { command: 'ls', description: 'List the files' } }, { wait: 1000 },
@@ -516,4 +589,61 @@ async function runSide(t) {
   }
 }
 
-module.exports = { runClaude, runCodex, runOpenCode, runSide, verdict, summary, CLS_MAX, FOLLOWING, OPENING };
+/* A new Claude Code (`agent` 'claude', on the stand-in claude program) or Codex ('codex', on the stand-in app-server)
+   conversation in the secondary side bar: its first message (stream) and the end of that turn (end). */
+async function sideFirst(t, agent) {
+  const { page, call, ext, check, until, sleep } = t;
+  const name = agent === 'claude' ? 'Claude Code' : 'Codex';
+  const label = `side-reply-flicker, ${name}`;
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const read = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key).catch(() => undefined);
+  const sidebarNow = () => ext('return api.test.sidebar();').catch(() => ({}));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `side-flicker-${agent}-`));
+  const ctl = path.join(dir, 'turn.txt');
+  fs.writeFileSync(ctl, '');
+  const say = (line) => fs.appendFileSync(ctl, `${line}\n`);
+  const keys = agent === 'claude' ? ['agentTower.chat.claude.channels', 'agentTower.chat.engine'] : ['agentTower.chat.codex.channels'];
+  const was = {};
+  for (const k of keys) was[k] = await read(k);
+  let S = null;
+  try {
+    if (agent === 'claude') {
+      await setting('agentTower.chat.claude.channels', [{ name: 'Side flicker stand-in', program: process.execPath, args: [CLAUDE_STAND_IN],
+        env: { CLAUDE_STAND_IN_LOG: path.join(dir, 'stand-in.jsonl'), CLAUDE_PAGE_STEADY: ctl } }]);
+      await setting('agentTower.chat.engine', 'claude');
+      if (t.folder) await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+        return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, t.folder).catch(() => false);
+    } else await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE], env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl } }]);
+    await sleep(500);
+    const before = ((await sidebarNow()) || {}).current || '';
+    const command = agent === 'claude' ? 'agentTower.chat.newConversationInSidebar' : 'agentTower.chat.newCodexConversationInSidebar';
+    await call(`await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("${command}"); return true;`).catch(() => {});
+    await until(async () => { const x = await sidebarNow(); return x && x.current && x.current !== before ? true : null; }, 20000, 200);
+    /* The page found as soon as it has its box, under its opening block where it still shows one. */
+    let f = await until(() => sidePageOf(page, name), 30000, 100);
+    if (!check(!!f, `${label}: ${command} shows a ${name} page in the side bar`, await sidebarNow())) return;
+    S = session(t, `side-${agent}`, label);
+    await S.start();
+    const sent = agent === 'claude' ? '[turn:claude-page-steady] Flicker side first message' : 'Hold steady, side first message';
+    verdict(check, label, 'stream', await S.moment('stream', () => f, async () => {
+      const started = SB.begun(ctl);
+      if (!(await f.evaluate(sendThroughForm, sent).catch(() => false))) throw new Error('the message did not go');
+      if (!(await statusIs(until, () => f, 'busy'))) throw new Error('the turn did not start');
+      if (agent === 'codex' && !(await SB.startedAfter(until, ctl, started))) throw new Error('the stand-in did not start the turn');
+      await sleep(300);
+      say('stream s1 60');
+      if (!(await shows(until, () => f, 'done-s1.'))) throw new Error('the reply did not come');
+    }, { after: 0 }), { first: true });
+    verdict(check, label, 'end', await S.moment('end', () => f, async () => {
+      say('end');
+      if (!(await statusIs(until, () => f, 'idle', 30000))) throw new Error('the turn did not end');
+    }, { after: 1500 }));
+    f = (await sidePageOf(page, name)) || f;
+  } finally {
+    if (S) await S.finish().catch(() => {});
+    await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+    for (const k of keys) await setting(k, was[k]).catch(() => {});
+  }
+}
+
+module.exports = { runClaude, runCodex, runOpenCode, runSide: sideLeftAsFound(runSide), verdict, summary, CLS_MAX, FOLLOWING, OPENING };

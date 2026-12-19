@@ -58,6 +58,7 @@ const HOSTS = Object.freeze([['goal paused', '1 terminal · goal paused'], ['1 t
  * to the file FAKE_CODEX_STEADY names says, one line at a time, in order:
  *   think <id>          a thinking item, its summary and its end
  *   stream <id> <n>     a reply item whose words come in as n deltas, 40ms apart, then its end
+ *   media <id> <n>      the same with an image and a Mermaid diagram before the n words (helper/media-reply.js)
  *   cmd <id>            a command starts and runs
  *   cmdend <id>         that command ends
  *   exec <id>           a command starts through Codex's unified exec and runs, which the page counts among the
@@ -117,12 +118,13 @@ function handle(method, params, fake) {
       n('item/reasoning/summaryTextDelta', { itemId: a, delta: 'Reading how the totals are rounded', summaryIndex: 0 });
       await wait(200);
       n('item/completed', { item: { type: 'reasoning', id: a, summary: ['Reading how the totals are rounded'], content: [] }, completedAtMs: Date.now() });
-    } else if (what === 'stream') {
+    } else if (what === 'stream' || what === 'media') {
       const count = Number(b) || 20;
       const words = [];
+      const parts = what === 'media' ? require('../helper/media-reply').mediaPieces(a, count)
+        : Array.from({ length: count }, (_, i) => (i === count - 1 ? `done-${a}.` : `word${i}${i % 9 === 8 ? '\n\n' : ' '}`));
       n('item/started', { item: { type: 'agentMessage', id: a, text: '' }, startedAtMs: Date.now() });
-      for (let i = 0; i < count; i++) {
-        const w = i === count - 1 ? `done-${a}.` : `word${i}${i % 9 === 8 ? '\n\n' : ' '}`;
+      for (const w of parts) {
         words.push(w);
         n('item/agentMessage/delta', { itemId: a, delta: w });
         await wait(40);

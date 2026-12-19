@@ -6303,10 +6303,11 @@ async function main() {
        in and is opened, a long log takes a reply at its end, another tab is shown over the page and the page is built
        again, no drawn row is built anew, the layout shifts stay small and a log at its end stays there, on a Claude
        Code, a Codex and an OpenCode page in a tab and an OpenCode page in the side bar (lib/reply-flicker.js,
-       lib/flicker-watch.js). The OpenCode one reloads the window, so it comes last. */
-    if (!real && step('claude-reply-flicker')) await require('./lib/reply-flicker').runClaude({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
-    if (!real && step('cx-reply-flicker')) await require('./lib/reply-flicker').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
-    if (!real && step('side-reply-flicker')) await require('./lib/reply-flicker').runSide({ page, call, ext, check, shot, until, sleep, out: OUT });
+       lib/flicker-watch.js). Each tab's page is also reloaded with the window, where the opening block shows in one tab
+       only; the OpenCode one hands its tab over after that, so it comes last. */
+    if (!real && step('claude-reply-flicker')) await require('./lib/reply-flicker').runClaude({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, out: OUT });
+    if (!real && step('cx-reply-flicker')) await require('./lib/reply-flicker').runCodex({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, out: OUT });
+    if (!real && step('side-reply-flicker')) await require('./lib/reply-flicker').runSide({ page, call, ext, check, shot, until, sleep, folder: p.folder, out: OUT });
     if (!real && step('opencode-reply-flicker')) await require('./lib/reply-flicker').runOpenCode({ page, call, ext, check, shot, until, sleep, reload: w.reload, out: OUT });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
