@@ -112,11 +112,11 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 
 ## Plan mode
 
-Choose **Build** or **Plan** under the message box; the mode you choose applies to the messages you send next. In **Plan**, OpenCode reads the code and plans the work without changing files.
+Under the message box, choose **Build** or **Plan**. In **Plan**, OpenCode reads the code and plans the work without changing files.
 
-When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it if you stopped the turn, the turn ended in an error, or you're back in **Build**.
+When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it after a turn you stopped or one that ended in an error.
 
-Choose **Yes** to switch to **Build**. After OpenCode switches, Agent Tower sends `Please implement the plan.` once as your next message. Choose **No** to dismiss the question for that plan. Agent Tower sends nothing, and you stay in **Plan**.
+Choose **Yes** to switch to **Build**. Agent Tower then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
 
 ## Settings
 
