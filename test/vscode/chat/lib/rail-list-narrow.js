@@ -134,9 +134,11 @@ function readRail(arg) {
   const lb = log.getBoundingClientRect();
   const ls = cs(log);
   const column = { left: r1(lb.left + parseFloat(ls.paddingLeft)), right: r1(lb.left + log.clientLeft + log.clientWidth - parseFloat(ls.paddingRight)) };
-  /* The box `e` clips what it holds to, where it clips: inside its borders. */
+  /* The box `e` clips what it holds to, where it clips: inside its borders. An inline box or one with no box of its own
+     clips nothing, whatever its overflow says. */
   const clipOf = (e) => {
     const s = cs(e);
+    if (s.display === 'inline' || s.display === 'contents') return null;
     if (s.overflowX === 'visible' && s.overflowY === 'visible' && s.clip === 'auto') return null;
     const b = e.getBoundingClientRect();
     const left = b.left + e.clientLeft, top = b.top + e.clientTop;
