@@ -439,7 +439,7 @@ test('the Effort row picked moves to the next level, round to the lowest, and le
 
 /* ---------- Switch model ---------- */
 
-test("Switch model has the model as the panel's menu names it at its right on a Claude Code page, the pill's words on an OpenCode one", () => {
+test("on a Claude Code page Switch model shows at its right the model name the panel's menu uses; on an OpenCode page, the pill's words", () => {
   const src = partOf("    if (AGENT !== 'Codex') {\n      const model = list.find((c) => c.name === 'model');", "\n    /* A section's commands come last");
   const trail = (agent) => {
     const modelSel = el('button', '');

@@ -12,10 +12,10 @@
  * the window load the plugin again by itself: nothing asks to trust its hooks then, in a dialog or a notification, nor
  * once a new Codex conversation opens, nor once the first one, its tab closed, is opened again by its id. A message sent
  * to the conversation as the window sends one (api.test.send) goes in and is answered at once, while over the message
- * box the page asks "Trust work plan hooks?" with how many hooks wait, Show the hooks, Not now and Trust
- * them, taking no focus. Trust them puts the card away and trusts the hooks, and Review hooks goes. Its tabs close by the
- * ids they are named by (lib/own-tabs.js), and the channel and the token mode go back to their defaults afterwards. On a
- * machine with no Python 3 the Install command first asks to download one, and without it the plugin goes into Codex
+ * box the page asks "Trust work plan hooks?" with how many hooks wait, Show the hooks, Not now and Trust them, taking
+ * no focus. Trust them puts the card away and trusts the hooks, and the Review hooks button goes. Its tabs close by the
+ * ids they are named by (lib/own-tabs.js), and the channel and the token mode go back to their defaults afterwards. On
+ * a machine with no Python 3 the Install command first asks to download one, and without it the plugin goes into Codex
  * with no hooks, so nothing waits for trust: the step says so and stops there (installAsk).
  */
 const fs = require('fs');
@@ -150,7 +150,6 @@ async function run(t) {
     await sleep(1500);
     const start = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
     if (!check(!!start, 'a new Codex conversation opens on the stand-in app-server')) return;
-    /* The id its tab is named by, which it keeps once the first message starts a conversation in its place. */
     const startId = await start.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
     /* A new Codex conversation has no thread until its page sends the first message, which starts one in its place;
        the messages the window sends need a conversation that already has a thread. */
@@ -195,10 +194,10 @@ async function run(t) {
     const atNew = await askedOutside(page, until);
     check(!atNew && !(await fresh.evaluate(readPage, REPLY)).card, 'and nothing asks to trust the hooks as it opens', atNew);
     if (atNew && (await dialogOf(page))) await press(page, 'Cancel');
-    /* The conversations that have a chat tab, as the window finds them among its tabs. */
+    /* The conversations with a chat tab open in the window. */
     const tabbed = () => ext('return api.test.tabConversations();').then((x) => x || [], () => []);
-    /* Closes the chat tab of conversation `x`, by the ids in `names` it may be named by: its own, or that of the new
-       conversation whose first message started it in its place. */
+    /* Closes the chat tab of conversation `x`, whose tab may carry any id in `names`: its own, or that of the new
+       conversation whose first message started it. */
     const closeChat = async (x, names = [x]) => {
       await closeChatTabs(call, names);
       return until(async () => (!(await tabbed()).includes(x) && !(await pagesNow()).includes(x)) || null, 10000);
@@ -207,18 +206,18 @@ async function run(t) {
     check(!!(await closeChat(id, [startId, id])), 'the first conversation\'s tab is closed', { tabs: await tabbed(), pages: await pagesNow() });
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
     chat = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000, id);
-    if (!check(!!chat, 'the first conversation, after its tab is closed, opens again by its id', { pages: await pagesNow() })) return;
+    if (!check(!!chat, 'the first conversation opens again by its id after its tab is closed', { pages: await pagesNow() })) return;
     const atOpen = await askedOutside(page, until);
     check(!atOpen && !(await chat.evaluate(readPage, REPLY)).card, 'and nothing asks to trust the hooks as it opens', atOpen);
     if (atOpen && (await dialogOf(page))) await press(page, 'Cancel');
 
-    /* A message the window sends, the way a supervisor's or another conversation's message is sent: it starts a turn,
-       the first moment the hooks would run. The page asks then, and the message goes in without waiting for the answer.
+    /* A message the window sends as a supervisor or another conversation would: it starts a turn, the first moment
+       the hooks would run. The page asks then, and the message goes in without waiting for the answer.
        */
     const before = await chat.evaluate(readPage, REPLY);
     await ext('api.test.send(arg.id, arg.text); return true;', { id, text: WORDS });
     const asked = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.card && r.card.shown ? r : null; }, 20000);
-    if (!check(!!asked, 'after the message the page asks, over its message box, to trust the hooks', await chat.evaluate(readPage, REPLY))) return;
+    if (!check(!!asked, 'after the message, a card over the message box asks to trust the hooks', await chat.evaluate(readPage, REPLY))) return;
     const n = countIn(asked.card.desc);
     check(asked.card.title === CARD_TITLE && n > 0 && asked.card.role === 'status' && asked.card.above && !asked.card.focused
       && asked.card.desc.endsWith('Trusted hooks run outside its sandbox, from your next message. Show the hooks')

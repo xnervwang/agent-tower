@@ -198,8 +198,7 @@ function page({ stop = false } = {}) {
   const mk = (tag, id) => { const e = new El(tag, doc); if (id) e.id = id; return e; };
   const form = mk('form', 'form');
   form.append(mk('button', 'attach'), mk('select', 'mode'), mk('button', 'planToggle'), mk('button', 'ideCtx'), mk('textarea', 'input'));
-  /* The stop button of a turn that runs, with the page saying a turn runs (busy), for Esc on a running turn
-     (escapeStep). */
+  /* A running turn's stop button, with the page marked busy (escapeStep). */
   if (stop) form.append(mk('button', 'stop'));
   doc.body.append(mk('div', 'middle'), form);
   const el = (tag, cls, text) => { const e = new El(tag, doc); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -369,7 +368,7 @@ test('on a conversation\'s page the dialog before Full access keeps the focus am
 
 /* ---- a reply's turn box ---- */
 
-/* The … menu of the reply in turn `turn`, filled as chat.js fills it, and the button that opens it. */
+/* The … menu of the reply in turn `turn`, with the items chat.js puts in it, and the button that opens it. */
 function replyMenuOf(doc, turn) {
   const btn = doc.createElement('button');
   btn.className = 'reply-more';

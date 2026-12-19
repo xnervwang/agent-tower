@@ -5,10 +5,9 @@
 'use strict';
 /*
  * Shift+Tab pressed several times on a Codex or an OpenCode page before the host has answered: each press goes to the
- * host, the last one too when it comes back to the mode the host named last, so that the mode the page ends on is the
- * one the conversation is put in. The page's handler of a change of the mode, run on stand-ins: a change is sent, and
- * the mode it sent is then the one the next press is compared with. A Claude Code page numbers its picks
- * (claude-mode-picks.test.js).
+ * host, even one that comes back to the mode the host named most recently, so that the mode the page ends on is the one
+ * the conversation is put in. The page's handler for mode changes is run on stand-ins: it sends each change, and
+ * compares the next press with the mode it sent. A Claude Code page numbers its picks (claude-mode-picks.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,9 +28,8 @@ function partOf(from, to) {
 
 const HANDLERS = partOf('  for (const [id, sel] of Object.entries(optionSels)) {\n    sel.addEventListener(\'change\'', '  /* ---------- attachments ---------- */');
 
-/* A page of `agent` whose mode the host last named `current`, with OpenCode's own permission modes shown or not
-   (`perm`): the messages it sends for the presses that set the mode to each of `presses` in turn, the host answering
-   none of them meanwhile. */
+/* The messages a page sends as its mode is set to each value of `presses` in turn, with no answer from the host in
+   between; `perm` shows OpenCode's own permission modes. */
 function pressed({ agent, perm = false, current, presses }) {
   const sent = [];
   const listeners = {};
@@ -42,25 +40,25 @@ function pressed({ agent, perm = false, current, presses }) {
   return { sent, current: sel.dataset.current };
 }
 
-test('a Codex page sends every press, the one back to the mode the host named last too', () => {
+test('a Codex page sends every press, including the one that returns to the mode the host named last', () => {
   const r = pressed({ agent: 'Codex', current: 'ask', presses: ['auto-review', 'ask'] });
   assert.deepEqual(r.sent, [{ type: 'setOption', id: 'mode', value: 'auto-review', inPage: true }, { type: 'setOption', id: 'mode', value: 'ask', inPage: true }]);
   const round = pressed({ agent: 'Codex', current: 'full-access', presses: ['ask', 'auto-review', 'full-access'] });
   assert.deepEqual(round.sent.map((m) => m.value), ['ask', 'auto-review', 'full-access'], 'round the three modes and back');
 });
 
-test('an OpenCode page sends every press, with its own permission modes shown and without', () => {
+test('an OpenCode page sends every press, whether or not its own permission modes are shown', () => {
   const shown = pressed({ agent: 'OpenCode', perm: true, current: 'build', presses: ['plan', 'build'] });
   assert.deepEqual(shown.sent, [{ type: 'setPermissionMode', mode: 'plan' }, { type: 'setPermissionMode', mode: 'build' }]);
   const plain = pressed({ agent: 'OpenCode', current: 'build', presses: ['plan', 'build'] });
   assert.deepEqual(plain.sent, [{ type: 'setOption', id: 'mode', value: 'plan' }, { type: 'setOption', id: 'mode', value: 'build' }]);
 });
 
-test('the mode sent is the one the next press is compared with: picking it again sends nothing', () => {
+test('picking the mode just sent again sends nothing', () => {
   for (const agent of ['Codex', 'OpenCode']) {
     const r = pressed({ agent, perm: agent === 'OpenCode', current: 'a', presses: ['b', 'b'] });
     assert.equal(r.sent.length, 1, agent);
     assert.equal(r.current, 'b', agent);
   }
-  assert.equal(pressed({ agent: 'Codex', current: 'a', presses: ['a'] }).sent.length, 0, 'the mode the host named, picked with nothing on its way, is not sent');
+  assert.equal(pressed({ agent: 'Codex', current: 'a', presses: ['a'] }).sent.length, 0, 'picking the mode the host named, with no change on its way, sends nothing');
 });

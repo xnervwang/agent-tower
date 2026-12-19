@@ -128,7 +128,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('the suggestion of Approve for me', async () => {
-    /* The stand-in reports Codex's default mode: Codex's panel counts approvals in no other mode. */
+    /* The stand-in runs in Codex's default mode, the only mode where its panel counts approvals. */
     const engine = engineWith({ env: { FAKE_CODEX_MODE: 'auto' } });
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });

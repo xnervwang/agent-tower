@@ -17,7 +17,7 @@
  *
  * Before its first message such a page offers no Branch chat, as Codex's own new chat page has none (its fork command is
  * there only for a conversation of its own). The agent of new conversations and the channel go back as they were, the
- * tab closes by the id it is named by however the step ends (lib/own-tabs.js) and the sidebar lets go of what it holds.
+ * tab closes, however the step ends, by the id it is named by (lib/own-tabs.js) and the sidebar lets go of what it holds.
  */
 const fs = require('fs');
 const os = require('os');
@@ -133,7 +133,7 @@ async function run(t) {
             expect: 'A Codex conversation tab after two messages: the user\'s "First message in a tab" with the stand-in\'s reply under it (thinking, a command, a changed file and its text), then "Second message in a tab" and its reply; the message box at the bottom, empty and ready. The tab is titled with the name the stand-in gives the thread; beside it is only the OpenCode tab of the step before, no second Codex tab.' });
         }
       }
-      /* The tab keeps the id it opened with when the conversation the first message starts takes its page over. */
+      /* The tab keeps the id it opened with after the first message's conversation takes its page over. */
       await closeChatTabs(call, [standbyId]);
     }
 

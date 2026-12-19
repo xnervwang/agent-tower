@@ -27,7 +27,7 @@ const fs = require('fs');
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
 const HOLD_MS = 120000;
 
-/* Resolves once `file` exists, deleting it so that the next turn waits for it again, or after HOLD_MS. */
+/* Resolves when `file` appears or HOLD_MS passes; the file is deleted, so the next turn waits for it again. */
 function whenThere(file) {
   return new Promise((resolve) => {
     const end = Date.now() + HOLD_MS;
@@ -86,9 +86,7 @@ async function run(threadId, turnId, text, fake) {
     fake.send({ method: 'warning', params: { threadId, message: 'Another warning.' } });
     reply('Answered.');
   } else if (text === 'three' || text === 'four') {
-    /* "four" with APPROVALS_GO asks for each approval after the first once the check creates `<APPROVALS_GO>.<N>`, or
-       HOLD_MS later, so that the check sees where the page puts the keyboard's focus after an answer before the next
-       request comes. */
+    /* Held so that the check sees where the page puts the focus after an answer before the next request comes. */
     const go = text === 'four' ? process.env.APPROVALS_GO || '' : '';
     const got = [];
     for (let i = 1; i <= (text === 'four' ? 4 : 3); i++) {

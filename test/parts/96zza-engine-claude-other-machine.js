@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const e = createEngine({ env, storageDir: store, channels: () => [chan], log: (l) => logged.push(l) });
     engines.push(e);
     const row = async (id) => (await e.listSessions({ folders: [cwd] })).find((r) => r.id === id) || {};
-    /* Sends `words` to conversation `c` and resolves with the sendWait event that says why it waits elsewhere, or null. */
+    /* Sends `words` to conversation `c` and resolves with its sendWait event of kind elsewhere, or null. */
     const waitsElsewhere = async (c, words) => {
       const seen = [];
       c.on((ev) => seen.push(ev));
@@ -127,7 +127,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       const was = starts().length;
       const w = await waitsElsewhere(c, 'hi');
       eq([w && w.where, starts().length - was, c.running()], ['a Claude Code process on another machine that shares this home folder', 0, false],
-        'and it is not started here: the message waits, under a line that says it is open on another machine that shares the home folder, and no process starts');
+        'the message waits under a line saying the conversation is open on another machine that shares the home folder, and no process starts here');
       c.dispose();
     }
     drop(gone(0));

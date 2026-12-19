@@ -35,8 +35,8 @@ function dotOf(row) {
 const dialogOf = (row) => !!row && row.activity === 'waiting' && !!row.waitingFor && row.waitingFor.kind !== 'planQuestion';
 
 /* What the session list's Needs you filter, its count and badge, the status bar's "N conversations need you" and the
-   Conversations tab's badge all count: a dialog or a question in the plan, a question asked while a turn runs too, whose
-   dot is the turn's green. */
+   Conversations tab's badge all count: a dialog or a question in the plan, including a question asked while a turn
+   runs, whose dot stays the turn's green. */
 const needsYou = (row) => !!row && (!!row.asks || row.activity === 'waiting');
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');

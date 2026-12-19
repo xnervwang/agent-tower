@@ -586,7 +586,7 @@
    * nothing under it that says the question again (what) and the reason Codex gave on the grey line under it (desc), as
    * Codex's page asks it, not in a box (detail); { label, tool } for any other headed by Codex's question, that
    * question itself. Null for a request with neither a command nor a question.
-   * A subagent's request (`from`, { title }) is asked in Codex's wording, which names the subagent, and is marked
+   * A subagent's request (`from`, { title }) uses Codex's wording, which names the subagent, and is marked
    * `actor`: "Do you want <it> to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
    */
   function askWords(req, from) {
@@ -1216,7 +1216,7 @@
       paintAutoDeclined(entry, auto, shut);
       plainHead(entry, noOpen);
     }
-    /* The head of a row that does not open (`plain`) is no button. chat.js makes every call's head a button. */
+    /* A row that does not open (`plain`) gets a plain head instead of the button chat.js makes of every call's head. */
     function plainHead(entry, plain) {
       const h = entry.head;
       if (plain) {
@@ -2190,13 +2190,13 @@
     /* Codex's page shows one request at a time, in the message box's place: a question of Codex's own (chat.js's ccAsk
        card) first, then an approval, then an MCP server's form (or the settings suggestion), the latest of each in the
        current turn, since the view model ends a turn's requests when the next turn starts. One this page has answered
-       stays until the view model records the answer, but for an approval chat.js puts away as it is answered (one whose
-       call has a row of its own), whose place the next one takes at once. The requests not shown are kept out of the
+       stays until the view model records the answer, except an approval chat.js puts away as it is answered (one whose
+       call has a row of its own): the next request takes its place at once. The requests not shown are kept out of the
        page until their turn: an approval is hidden while its call's row stays in the log; a question is hidden while
        its Question row stays in the log; a form keeps its line in the log (cx-form-queued). chat.js leaves a form's
        card in the log, so this page moves the one shown into the dock itself, under Work locally and right over the
        box, which codex-timeline.css hides except for its line of buttons. The form's place in the log is kept (cxSlot)
-       for its line, and the card goes back there once it no longer waits (undockSettings). Cards this page docks get
+       for its line, and the card goes back there once it stops waiting (undockSettings). Cards this page docks get
        the same docked mark as chat.js's own, so that redrawing the log takes them out of the dock. */
     const dockables = new Set();
     /* Approvals and Codex's own questions that are waiting (paintRequest), kept for settleForms. */
@@ -2357,7 +2357,7 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
-      /* Once answered, a request's time shows when it was asked and when it was answered (chat.js); the seconds after
+      /* A request's time shows when it was asked and, once it is answered, when that was (chat.js); the seconds after
          your message that chat.js writes after a time would read as how long it waited (codex-timeline.css). */
       entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
@@ -2447,10 +2447,10 @@
     /*
      * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
      * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
-     * nothing has come after it; each line sits after the row that was last when its run began. Once something of the
-     * turn comes after it, the line goes, as Codex's page drops the retry with the next words
-     * of the reply. If nothing of the turn came between them, the error the turn then failed with takes the place of
-     * its last line, where Codex's page puts it too, with its details open when it has any.
+     * nothing has come after it; each line stays where its run began, after the row that was last then. Once something
+     * of the turn comes after it, the line goes, as Codex's page drops the retry with the next words of the reply. If
+     * nothing of the turn came between them, the error the turn failed with replaces its last line, as on Codex's page,
+     * and shows its details open if it has any.
      */
     let reconnects = [];
     let lastRetryAt = null;
@@ -3253,9 +3253,9 @@
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
-      /* A reply with buttons gets its time at the end of the time line its buttons share; where the page's own times
-         are turned off (agentTower.chat.timestamps), your message gets its time among its buttons. Both show while the
-         pointer is over the message, with the full time in their tip. */
+      /* The time of a reply with buttons goes at the end of the line its buttons share; where the page's own times
+         are turned off (agentTower.chat.timestamps), the time of your message goes among its buttons. Both show while the
+         pointer is over the message, with the full time in their tip, as on Codex's page (codex-timeline.css). */
       for (const e of entries) {
         if (!e.item) continue;
         const user = e.item.kind === 'user';

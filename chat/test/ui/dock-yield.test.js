@@ -166,11 +166,11 @@ test('a question docked over the box, a plan to implement and Approve for me cou
   }
 });
 
-test('the requests are looked for among the children of the log and the dock, not by matching every element of the page', () => {
-  assert.deepEqual([...DY.PARENTS], ['log', 'dock'], 'each part of the list names a child of the log or of the dock');
+test('the requests are looked for only among the children of the log and the dock', () => {
+  assert.deepEqual([...DY.PARENTS], ['log', 'dock'], 'every selector in the list starts at the log or the dock');
   const p = page();
   try {
-    /* Elements that match a selector as a browser's do, and a page that counts what it is asked. */
+    /* Elements whose matches() works as a browser's does, and a page that counts its querySelectorAll calls. */
     const withMatch = (e) => { e.matches = (sel) => sel.split(/,\s*/).map(matcher).some((f) => f(e)); return e; };
     for (const e of [p.implement, p.form]) withMatch(e);
     for (let i = 0; i < 500; i++) p.log.append(withMatch(fakeEl('div', i % 2 ? 'msg reply' : 'tool')));
@@ -198,14 +198,14 @@ test('the requests are looked for among the children of the log and the dock, no
   }
 });
 
-test('an attribute written again with the value it had is no change, and the dock is not looked at again for it', () => {
+test('an attribute rewritten with the value it had is not a change, and the dock is not checked again for it', () => {
   const el = (attrs) => ({ getAttribute: (n) => (n in attrs ? attrs[n] : null) });
   assert.equal(DY.changed({ type: 'attributes', target: el({ hidden: '' }), attributeName: 'hidden', oldValue: '' }), false, 'hidden set on a hidden button');
   assert.equal(DY.changed({ type: 'attributes', target: el({ class: 'a b' }), attributeName: 'class', oldValue: 'a b' }), false, 'the same classes');
   assert.equal(DY.changed({ type: 'attributes', target: el({}), attributeName: 'hidden', oldValue: '' }), true, 'shown');
   assert.equal(DY.changed({ type: 'attributes', target: el({ class: 'permission settled' }), attributeName: 'class', oldValue: 'permission' }), true, 'settled');
   assert.equal(DY.changed({ type: 'childList', target: el({}) }), true, 'a row added or removed');
-  assert.equal(DY.WATCH.attributeOldValue, true, 'the observer keeps the values attributes had');
+  assert.equal(DY.WATCH.attributeOldValue, true, 'the observer records the attributes\' old values');
   const p = page();
   try {
     let looks = 0;
@@ -218,9 +218,9 @@ test('an attribute written again with the value it had is no change, and the doc
     looks = 0;
     const button = el({ hidden: '' });
     fire([{ type: 'attributes', target: button, attributeName: 'hidden', oldValue: '' }, { type: 'attributes', target: el({ class: 'x' }), attributeName: 'class', oldValue: 'x' }]);
-    assert.equal(looks, 0, 'a key typed that wrote hidden on a hidden button: nothing is looked at');
+    assert.equal(looks, 0, 'a key that set hidden again on a hidden button: no lookup');
     fire([{ type: 'attributes', target: button, attributeName: 'hidden', oldValue: '' }, { type: 'childList', target: el({}) }]);
-    assert.ok(looks > 0, 'with a row added among them, the page is looked at');
+    assert.ok(looks > 0, 'with a row added among them, there is a lookup');
   } finally {
     done();
   }

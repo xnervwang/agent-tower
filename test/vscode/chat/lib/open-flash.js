@@ -18,8 +18,8 @@
  *     html, held until the first reset is drawn, media/chat.js letWelcomeShow);
  *   - from its first paint its message box is at the foot of the page, where a conversation's is, not under the head as
  *     on a page whose style sheet has not applied yet;
- *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html, and one that
- *     opens on messages in the sidebar, or a Codex one, is kept from sight until they are drawn), its
+ *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html; one that
+ *     opens on messages in the sidebar, or a Codex one, stays hidden until they are drawn), its
  *     header, log and foot keep their place and size, the visible buttons under the message box keep theirs and appear
  *     together, its model's button names the model from the start and never reads Loading models…, and its empty box's
  *     words do not change.

@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The line a Claude Code conversation gives once it has stopped a program that no longer knows its whole transcript
- * and a new one takes the conversation up (conversation.js switchedWork(), `other` kind claudeSwitched): it names the
- * work that ran in the old program and ended with it. Here the old program runs a command in the background (a Bash
- * call with run_in_background, which the program lists among its background tasks) and has a recurring prompt of its
- * session scheduled when another process adds a turn to the transcript; the command does not keep the program, the
- * line names the command, and the prompt stays pending for the next program. A program with nothing in the background
+ * When a Claude Code conversation stops a program that no longer knows its whole transcript and a new program takes
+ * over (conversation.js switchedWork(), `other` kind claudeSwitched), it gives a line naming the work that ran in the
+ * old program and ended with it. Here, when another process adds a turn to the transcript, the old program runs a
+ * command in the background (a Bash call with run_in_background, listed among its background tasks) and has a recurring
+ * prompt of its session scheduled; the program is stopped anyway, the line names the command, and the prompt stays
+ * pending for the next program. A program with nothing in the background
  * gives no such line. The programs are stand-ins in this process; ids and words are made up.
  */
 const fs = require('fs');
@@ -22,7 +22,7 @@ const SID = '6b5a4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d';
 const MODEL = 'claude-fake-1';
 const COMMAND = 'Watch the build log';
 
-/* Stand-in programs: each spawn() a new one, which answers the control requests the conversation sends and exits once
+/* Stand-in programs: each spawn() starts a new one, which answers the conversation's control requests and exits when
    its input ends. */
 function programs() {
   const kids = [];
@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       rec({ type: 'system', subtype: 'turn_duration' });
       k.say({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: SID });
     };
-    /* A turn another process adds to the transcript. */
+    /* Adds a turn by another process to the transcript. */
     const other = (words) => {
       rec({ type: 'user', message: { role: 'user', content: `From elsewhere: ${words}` } });
       rec({ type: 'assistant', message: { model: MODEL, id: `mx${++n}`, role: 'assistant', content: [{ type: 'text', text: `There: ${words}` }] } });
@@ -123,7 +123,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [{ type: 'system', subtype: 'task_started', task_id: 'bsw1', tool_use_id: 'tu-bash', task_type: 'local_bash', description: COMMAND, is_backgrounded: true },
       { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'bsw1', task_type: 'local_bash', description: COMMAND, start_time: Date.now() }] }]];
 
-  // 1. A command runs in the old program's background: the program still goes, and the line names the command.
+  // 1. A command runs in the old program's background: the program still exits, and the line names the command.
   {
     const t = setup('command');
     const first = t.conv.send('Watch the build and check the queue every half hour.');
@@ -134,19 +134,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(t.lastPending().items.some((x) => x.kind === 'command' && x.label === COMMAND), true, 'command: the turn leaves the command running in the background');
     t.other('one');
     await t.conv.catchUp();
-    eq(!!await until(() => k.gone, 3000), true, 'command: the old program goes though a command of its runs in the background');
+    eq(!!await until(() => k.gone, 3000), true, 'command: the old program exits even though one of its commands runs in the background');
     const line = await until(() => t.switched().pop(), 3000);
     eq([!!line, !!line && line.title.includes(`Stopped with the old one: ${COMMAND} (command)`), !!line && line.text], [true, true, `${COMMAND} (command)`],
-      'command: once it has exited, a line says a new process takes the conversation up and names the command that stopped with the old one');
+      'command: once it has exited, a line says a new process took over and names the command that stopped with the old one');
     eq([t.lastPending().items.some((x) => x.kind === 'command'), t.lastPending().items.some((x) => x.id === 'cr1')], [false, true],
-      'command: the command is no longer pending, the prompt of its session is');
+      'command: the command is no longer pending, but the prompt still is');
     const sent = t.conv.send('After the switch.');
     const next = await until(() => t.prog.kids[1] && t.wrote(t.prog.kids[1], 'After the switch.') && t.prog.kids[1], 3000);
     eq(!!next, true, 'command: the next message goes to a new program');
     if (next) { t.turn(next, [], 'Answered.'); await sent; }
   }
 
-  // 2. Nothing runs in the old program's background: no line.
+  // 2. The old program has nothing in the background, so no line is given.
   {
     const t = setup('none');
     const first = t.conv.send('Check the queue every half hour.');
@@ -156,8 +156,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(30);
     t.other('two');
     await t.conv.catchUp();
-    eq(!!await until(() => k.gone, 3000), true, 'none: the old program goes');
+    eq(!!await until(() => k.gone, 3000), true, 'none: the old program exits');
     await wait(100);
-    eq(t.switched().length, 0, 'none: with nothing in its background, no line names work that stopped with it');
+    eq(t.switched().length, 0, 'none: a program with nothing in the background gets no such line');
   }
 };

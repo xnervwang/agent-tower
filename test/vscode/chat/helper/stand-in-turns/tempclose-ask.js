@@ -6,7 +6,7 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:tempclose-ask] bash` or
    `[turn:tempclose-ask] question`, for the window step of a temporary conversation closed while it waits
    (lib/temp-close.js): the model asks to run a Bash command, or asks a question with AskUserQuestion, waits for
-   the answer and ends the turn with a line that says whether it was allowed. */
+   the answer and ends the turn with a line that says whether the tool call was allowed. */
 const QUESTION = Object.freeze({ question: 'Which branch?', header: 'Branch', multiSelect: false,
   options: [{ label: 'main', description: 'Everything merged so far' }, { label: 'release', description: 'Only the fixes picked for it' }] });
 

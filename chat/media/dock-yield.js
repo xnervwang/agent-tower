@@ -38,8 +38,9 @@
   /* What a change to which shows, settles or hides a request; with the value an attribute had, so that one written again
      with the same value counts as no change (changed()). */
   const WATCH = Object.freeze({ childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'], attributeOldValue: true });
-  /* The ids of the elements whose children ASKS names, when each of its parts names a child of one by its id ("#log >
-     .permission:not(.settled)", "#dock > #implementAsk"); null when a part names anything else. */
+  /* When every comma-separated part of ASKS selects a child of an element by that element's id ("#log >
+     .permission:not(.settled)", "#dock > #implementAsk"), the ids of those parent elements; null when a part selects
+     anything else. */
   const PARENTS = (() => {
     const ids = [];
     for (const part of ASKS.split(',')) {
@@ -50,7 +51,8 @@
     return Object.freeze(ids);
   })();
 
-  /* The children of PARENTS in document `doc`, or null when they cannot be read and matched there. */
+  /* The children of the PARENTS elements in document `doc`; null when the document cannot look them up or a child
+     cannot be matched. */
   function childrenOf(doc) {
     if (!PARENTS || typeof doc.getElementById !== 'function') return null;
     const out = [];
@@ -67,7 +69,7 @@
 
   /* Whether a request waits in document `doc`: one of ASKS not hidden. They are looked for among the children of the log
      and the dock (childrenOf()) where ASKS names those alone, rather than by matching ASKS against every element of
-     the page, which in a long conversation takes milliseconds and is asked again for most changes in the dock. */
+     the page: in a long conversation that takes milliseconds, and waits() runs again for most changes in the dock. */
   function waits(doc) {
     if (!doc || typeof doc.querySelectorAll !== 'function') return false;
     const kids = childrenOf(doc);
@@ -79,8 +81,8 @@
     return false;
   }
 
-  /* Whether mutation record `r` changed anything: an attribute written again with the value it had did not, as a button's
-     hidden the page writes on each key typed. */
+  /* False for a mutation record `r` that changed nothing: an attribute written again with the value it had, as the page
+     rewrites a button's hidden on each key typed. True for any other record. */
   function changed(r) {
     if (!r || r.type !== 'attributes' || !r.target || typeof r.target.getAttribute !== 'function') return true;
     return r.oldValue !== r.target.getAttribute(r.attributeName);

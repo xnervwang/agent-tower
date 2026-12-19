@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The chat sidebar's empty view as a new conversation's page (src/host/chat-sidebar.js `standby`), as the Claude Code
- * panel's sidebar has it: the view shows the opening block of the agent New Conversation starts while the conversation
- * is made (src/ui/opening-splash.js), shows its page with the
- * program waiting for the user and no Close button, keeps it for the next empty view and reload while it has had no
+ * panel's sidebar has it: while the conversation is made the view shows the opening block (src/ui/opening-splash.js)
+ * of the agent New Conversation starts, then its page with the program waiting for the user and no Close button,
+ * keeps it for the next empty view and reload while it has had no
  * message, makes it the conversation shown with its first message, follows a change of the agent New Conversation
  * starts, and draws its home page when no conversation comes; and, through extension.js with the window tests' fake
  * backend, that New Conversation's agent set to Claude Code fills the view this way with no tab and nothing said in the
@@ -66,7 +66,7 @@ function make({ memo = memento(), choice = { key: 'claude' }, hold = null } = {}
 }
 const shows = () => control.state.context[sidebarMod.SHOWS];
 
-test('the empty view shows the opening block of the agent New Conversation starts, then a new conversation\'s page whose program waits, with no Close', async () => {
+test('the empty view shows the opening block first, then a new conversation\'s page whose program waits, with no Close', async () => {
   let release = null;
   const hold = new Promise((r) => { release = r; });
   const { s, view, opened, starts, memo, build } = make({ hold });

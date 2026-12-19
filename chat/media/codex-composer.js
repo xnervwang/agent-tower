@@ -309,7 +309,8 @@
    * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
    * Codex's logs go too, a line, the fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside
    * it does not close it and the page under it stays usable; while the focus is in it Tab and Shift+Tab go round its
-   * controls and Esc closes it (holdDialog, modal false). Its title moves it and its corner sizes it (the stylesheet).
+   * controls and Esc closes it (holdDialog, modal false). Dragging its title moves it; its corner resizes it (resize in
+   * codex-composer.css).
    * A kind once picked stays picked until another is, and Cmd+Enter in the details submits. send({ classification,
    * reason, includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed()
    * once the dialog is gone, by ×, Escape, or done() with an answer that went; copy(text) and open(url), when given,
@@ -1222,7 +1223,7 @@
       if (f && typeof f.requestSubmit === 'function') f.requestSubmit();
       else if (f && typeof f.dispatchEvent === 'function') f.dispatchEvent(new Event('submit', { cancelable: true }));
     }
-    /* Refuses the message in the box while the hold is on, to send it once the hold is over (setHold). */
+    /* A message refused here is submitted by setHold once the hold ends. */
     function refuseHeld() {
       if (!holding) return false;
       heldBack = true;
@@ -1373,7 +1374,7 @@
        Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it, unless the user is typing in
        another field then (nudgeTakesFocus). Approve for me puts the conversation in that mode; Keep manual approvals
        tells the host, which keeps it for every conversation, and the suggestion is not shown again; either one puts the
-       message box back. Its row in the log takes no room. The card is the latest suggestion's. None shows once that one
+       message box back. Its row in the log has no height. Only the last suggestion has a card. None shows once that one
        is chosen, while the conversation is in Approve for me mode, or once the engine takes it back: its row is then
        marked `withdrawn` (answered here or in another page, or withdrawn as the conversation goes on in another
        app-server), and a page rebuilt from the log reads that mark too. */

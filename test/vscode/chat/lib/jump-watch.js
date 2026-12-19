@@ -334,8 +334,8 @@ function begin(f, name = 'tower', first = 'start') {
   return f.evaluate(watch, { layout: LAYOUTS[name], mark: first });
 }
 
-/* The smallest move of a part that the screen can show in watch `got`: one screen pixel in the page's pixels (`px`, which
-   is 1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
+/* The smallest move of a part the screen can show in watch `got`: one screen pixel, measured in page pixels (`px`,
+   1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
    page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a part that
    rounds to the screen pixel above or below moves by more than EPS page pixels. */
 function pixel(got) {
@@ -535,10 +535,10 @@ function shapes(got, names = null, { eps = EPS } = {}) {
 const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d.frames === 1 ? '' : 's'} from ${d.at}ms while "${d.mark}", ${d.settled} once laid out`;
 
 /*
- * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: starting `before` frames
- * ahead of its move and ending `after` frames after it came back or turned, at most `max` lines. Each line has the frame's time from the
- * watch's start and its number, what the step was doing, the kinds of change heard on it, every part among `only`
- * (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and, where it
+ * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: from `before` frames ahead
+ * of its move to `after` frames past where it came back or turned, at most `max` lines. Each line has the frame's time
+ * from the watch's start and its number, what the step was doing, the kinds of change heard on it, every part among
+ * `only` (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and, where it
  * changed, the row log.lastGap was read from.
  */
 function trace(got, j, { only = null, before = 3, after = 3, max = 80 } = {}) {
