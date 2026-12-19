@@ -5870,6 +5870,10 @@ async function main() {
        a light theme, on the stand-in claude program (lib/claude-peer-colors.js). */
     if (!real && step('claude-peer-colors')) await require('./lib/claude-peer-colors').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     if (!real && step('tower-notice-look')) await require('./lib/tower-notice-look').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Agent Tower's notice, a hand-off passed on, the hand-off a supervisor got and another conversation's message,
+       opened on a Claude Code, a Codex and an OpenCode page: each folded line opens in place to one block with the
+       message as it came and a chevron at its corner that folds it back (lib/notice-fold.js). */
+    if (!real && step('notice-fold')) await require('./lib/notice-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

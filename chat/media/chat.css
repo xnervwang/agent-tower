@@ -8931,7 +8931,8 @@ details.reasoning.aside > summary .label {
 /* Agent Tower's notice (chat.js paintTowerNotice), drawn as another conversation's message is (.msg.user.peer): its
    mark, the extension's icon, at its left, over its line the name Agent Tower and the time in the small grey words of a
    sender's line, and its one line, which conversations and what happened to them, in the same grey bubble, cut at the
-   log's column, with a chevron; opened, the whole notice in that bubble under it. */
+   log's column, with a chevron; opened, that bubble in place holds the whole notice, its line gone, with the chevron
+   that folds it at the bubble's top right corner (.aside-fold). */
 #log details.aside.tower-notice {
   position: relative;
   margin: 18px 0 14px;
@@ -9012,20 +9013,44 @@ body.vscode-high-contrast #log details.aside.tower-notice > .aside-text, body.vs
   font-size: 12px;
   color: var(--vscode-descriptionForeground);
 }
-#log details.aside.tower-notice[open] .tn-line .codicon {
-  transform: rotate(90deg);
+#log details.aside.tower-notice[open] .tn-line {
+  display: none;
 }
 #log details.aside.tower-notice > .aside-text {
   box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 5px 10px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--peer-bg);
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 3px 10px 10px 10px;
+}
+/* The chevron that folds an opened notice back to its line (chat.js asideWords): at the top right corner of the
+   notice's block, floated at the end of its text's first line and as tall as that line, so that it takes no line of
+   its own, pointing down as an opened line's chevron does. */
+#log details.aside > .aside-text > .aside-fold {
+  float: right;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.5em;
+  margin: 0 -6px 0 8px;
+  padding: 0 2px;
+  line-height: 1;
+  color: var(--vscode-descriptionForeground);
+  border-radius: 4px;
+}
+#log details.aside > .aside-text > .aside-fold:hover {
+  color: var(--vscode-foreground);
+}
+#log details.aside > .aside-text > .aside-fold .codicon {
+  font-size: 12px;
+}
+body.cx-tl #log details.aside.cx-hook > .aside-text > .aside-fold {
+  display: none;
 }
 /* A message that is not your own words folded to one line (media/line-msg.js), as the Claude Code panel's new look
    draws a message another conversation or a subagent sent: small words in the description colour in the middle of the
@@ -11601,15 +11626,19 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 #log .sys-line .sys-raw:empty {
   display: none;
 }
-/* A notice on a Codex page: its line on one line, cut by the page's width, and once opened its whole
-   text in the line's place, which a click folds again (chat.js). */
+/* A notice on a Codex page: its line on one line, cut by the page's width. On every page, once opened, its whole text
+   is in the line's place, one block with the chevron that folds it at its top right corner (chat.js asideWords); on a
+   Codex page a click on the text folds it too. */
 body[data-agent="Codex"] #log .sys-line > summary {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-body[data-agent="Codex"] #log details.sys-line[open] > summary {
+#log details.sys-line[open] > summary {
   display: none;
+}
+#log details.sys-line[open] > .aside-text {
+  margin-top: 0;
 }
 body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   cursor: pointer;

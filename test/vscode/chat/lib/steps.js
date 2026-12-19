@@ -543,6 +543,7 @@ const NEEDS = {
   'claude-wake-line': [],
   'claude-peer-colors': [],
   'tower-notice-look': [],
+  'notice-fold': [],
   'claude-usage-fresh': [],
   'claude-menu-rows': [],
   'cx-cx101shared4': [],

@@ -180,7 +180,7 @@ async function run(t) {
     await w.call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(SOURCE)}, sessionId: arg, title: "Autostop lead" });`, L).catch(() => {});
     const lf = await frameWith(w.page, '#input', 30000, L);
     /* The page draws Agent Tower's notice to a supervisor with Agent Tower's mark and one line of what happened
-       (details.tower-notice, chat.js paintTowerNotice), its whole text under it once it is opened; the other rows are
+       (details.tower-notice, chat.js paintTowerNotice), its whole text in that line's place once it is opened; the other rows are
        looked through too, so that a notice drawn some other way is still found, and fails the check as not Agent
        Tower's. */
     const notice = lf ? await until(() => lf.evaluate((pid) => {
