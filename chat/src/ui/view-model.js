@@ -139,8 +139,10 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`), and leaves whose
- * turn it is as it was. A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
+ * `origin` 'task-notification'), after the subagent's message when its notice has a result (`<result>`) on a page of
+ * another agent's, and leaves whose turn it is as it was: Claude Code's panel draws a notice as its summary's line alone.
+ * One the engine marks `noLine` becomes neither, and only hides the line of the turn it began.
+ * A message the engine marks `synthetic` with an `origin` is drawn as what it is (originMessage):
  * a background task's end as that line, a subagent's report as the subagent's message, a scheduled prompt as a user
  * item with `wakeup` and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
  * takes its place. The page puts the time in front of a notice that has an `origin`.
@@ -368,18 +370,18 @@ const subagentSender = (title, toolId) => ({ kind: 'subagent', sourceId: '', ses
   ...(typeof toolId === 'string' && toolId ? { toolId } : {}) });
 /* The rows of a task's end: its end as a line the page draws as the program's (`system`, with `raw`, the notice as it
    came), after what the subagent answered when the notice has it, as a message of the subagent's (a user item with its
-   `sender`). */
-function taskRows(task, line, raw) {
+   `sender`), unless `lineOnly`, as on a Claude Code page, whose panel draws the line alone. */
+function taskRows(task, line, raw, lineOnly = false) {
   const parts = taskLineOf(task);
   const end = { kind: 'notice', level: 'info', text: line, unsolicited: true, system: true, ...(raw ? { raw } : {}), ...(parts ? { task: parts } : {}) };
-  if (!task || !task.result) return [end];
+  if (!task || !task.result || lineOnly) return [end];
   return [{ kind: 'user', text: task.result, sender: subagentSender(parts && parts.kind === 'Agent' ? parts.name : '', task.toolId) }, end];
 }
 /* Appends a task's end (taskRows) to the turn in progress or, before any, to what the next turn takes, `by` saying
    whose that turn is. */
 function addTaskRows(s, task, line, at, by, raw) {
   const turn = s.turn ? s.turn.id : null;
-  for (const row of taskRows(task, line, raw)) {
+  for (const row of taskRows(task, line, raw, s.engine === 'claude')) {
     const r = append({ ...s, lastAt: at }, { ...row, turn, at, origin: 'task-notification' });
     s = s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
   }
@@ -1588,10 +1590,12 @@ function headFields(input) {
 /* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
    subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
    not appended to the text of a replayed step. */
-function childStep(c, e, replayed = false, engine = '') {
+function childStep(c, e, replayed = false, engine = '', came = null) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
-  const mark = replayed ? { replayed: true } : {};
+  /* A step that begins here keeps when it came and where it comes among the steps of all the conversation's subagents
+     (`came`: { at, n }), as a Claude Code page lays a turn's subagents' steps out in the order they came. */
+  const mark = { ...(replayed ? { replayed: true } : {}), ...(came ? { at: came.at, n: came.n } : {}) };
   if ((e.type === 'text' || e.type === 'reasoning') && e.delta) {
     const kind = e.type;
     if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
@@ -1656,11 +1660,13 @@ function toolItemOf(s, toolId) {
 
 /* `since` is when the subagent was first heard of, `ended` when it first stopped running (0 while it runs). */
 /* A subagent as the page draws it. `events` are the changes of its state, [{ status, at }] oldest first, the latest
-   CHILD_EVENTS: Codex's page draws a row for each. */
+   CHILD_EVENTS: Codex's page draws a row for each. `tookMs`, where the engine says, is how long its program says it has
+   run (Claude Code's progress `durationMs`), which the page writes as the time it took in place of the time between
+   `since` and `ended`. */
 const CHILD_EVENTS = 20;
 function childView(c) {
   return { childId: c.childId, title: c.title, status: c.status, said: c.said || c.status, error: c.error, entries: c.entries, dropped: c.dropped, last: c.last,
-    since: c.since || 0, ended: c.ended || 0, events: c.events || [] };
+    since: c.since || 0, ended: c.ended || 0, events: c.events || [], ...(c.tookMs > 0 ? { tookMs: c.tookMs } : {}) };
 }
 
 /* The states a subagent can be told to be in; all but running are ends. Codex's are interrupted, and unavailable for one
@@ -1686,11 +1692,19 @@ function onSubagent(s, ev, at) {
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;
+  /* How long its program says it has run, as the latest progress the engine gives says it (none there: not said). */
+  if (ev.progress && typeof ev.progress === 'object') {
+    const ms = Number(ev.progress.durationMs);
+    c.tookMs = Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 0;
+  }
   if (!s.children[childId] || c.status !== before.status) c.events = [...(before.events || []), { status: c.status, at }].slice(-CHILD_EVENTS);
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine);
+  /* The steps the conversation's subagents have had so far, those dropped from the start of their lists too: where a
+     step that begins with this event comes among them. */
+  const n = Object.values(s.children || {}).reduce((sum, x) => sum + (x && Array.isArray(x.entries) ? x.entries.length + (Number(x.dropped) || 0) : 0), 0);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine, { at, n });
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -2493,12 +2507,15 @@ function originMessage(s, ev, at) {
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
+  /* A notice the engine marks noLine (Claude Code's of a background task's end while the conversation runs) has no
+     rows: it only takes the place of the turn's own line, which then goes. */
+  if (ev.origin === 'task-notification' && ev.noLine === true) return own ? { ...replace(s, own.id, { hidden: true, own: false }), lastAt: at } : s;
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     at = endedWithSession(s, task, at);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
     const raw = clip(text.trim(), 4000);
-    const rows = taskRows(task, line, raw);
+    const rows = taskRows(task, line, raw, s.engine === 'claude');
     if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, system: true, raw, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
     return addTaskRows(s, task, line, at, keptBy, raw);
@@ -2828,6 +2845,9 @@ function reduce(s, ev, now) {
       if (counted) patch.change = counted;
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
       if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
+      /* A Claude Code command run in the background whose end the transcript read back does not tell (`endUnknown`),
+         which the Claude Code panel draws as ended in a way it does not know; a later event of its task says more. */
+      if (s.engine === 'claude' && ev.endUnknown === true) patch.backgroundOutcome = 'unknown';
       /* A failed call whose words are for the model, or whose input did not fit the tool (Claude Code's `forClaude`,
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;

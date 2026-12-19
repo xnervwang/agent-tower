@@ -124,8 +124,9 @@ test('the sheet draws the steps on the log\'s line and hides them with the main 
   assert.ok(at('claude-agent-steps.css') > at('claude-running-rows.css'), 'after the sheet of the subagent\'s call row');
   assert.ok(at('claude-agent-steps.js') >= 0 && at('claude-agent-steps.js') < at('chat.js'), 'the script before chat.js');
   assert.ok(at('claude-tool-names.js') >= 0 && at('claude-tool-names.js') < at('chat.js'), 'and the names\' script');
-  assert.match(PAGE, /if \(CAS\) CAS\.paint\(entry, item, \{ doc: document, background: \(!!sub && sub\.backgrounded === true\) \|\| P\.inputField\(item && item\.input, 'run_in_background'\) === true,/,
-    'the subagent\'s call row draws them, unless the agent map or its call says it runs in the background');
+  assert.match(PAGE, /return \(!!sub && sub\.backgrounded === true\) \|\| P\.inputField\(item && item\.input, 'run_in_background'\) === true;/);
+  assert.match(PAGE, /CAS\.paintAll\(last, rows\.map\(\(e\) => \(\{ child: e\.item && e\.item\.kind === 'tool' \? e\.item\.child : null, background: agentAway\(e\.item, subOf\(e\.item\)\) \}\)\), d\);/,
+    'the subagents\' call rows draw them, unless the agent map or a call says its subagent runs in the background');
 });
 
 test('the view model marks the steps read back from a transcript', () => {

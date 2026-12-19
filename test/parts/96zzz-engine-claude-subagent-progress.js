@@ -14,7 +14,14 @@ const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
-  const D = require(path.join(root, 'src', 'engines', 'claude', 'subagent-data.js'));
+  /* The fields of a subagent's progress this file checks; how long it has run (durationMs) is checked by
+     96zzz-engine-claude-subagent-real-ends. */
+  const pick = (p) => (p ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'durationMs')) : p);
+  const D0 = require(path.join(root, 'src', 'engines', 'claude', 'subagent-data.js'));
+  const D = { ...D0, createSubagentData: (...a) => {
+    const d = D0.createSubagentData(...a);
+    return { ...d, fields: (id) => { const f = d.fields(id); return f.progress ? { ...f, progress: pick(f.progress) } : f; } };
+  } };
   const S = 'd4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f71';
   let clock = Date.parse('2026-12-18T10:00:00.000Z');
   let seq = 0;
@@ -26,7 +33,7 @@ module.exports = async ({ eq, root }) => {
     message: { model: 'claude-x', id: `m-${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } });
   const progress = (fields, uses) => sys('task_progress', { task_id: 'a7f0', tool_use_id: 'tu-sub', subagent_type: 'general-purpose',
     usage: { total_tokens: 13000 + uses, tool_uses: uses, duration_ms: 1000 * uses }, ...fields });
-  const progressOf = (evs) => evs.filter((e) => e.type === 'subagent' && e.childId === 'tu-sub' && !e.event).map((e) => e.progress || null);
+  const progressOf = (evs) => evs.filter((e) => e.type === 'subagent' && e.childId === 'tu-sub' && !e.event).map((e) => pick(e.progress) || null);
 
   const m = mapper();
   m.startTurn('t1');

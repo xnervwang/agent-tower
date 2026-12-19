@@ -117,7 +117,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice,
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
   rowEndOf, ranOutcome } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -847,6 +847,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     endsOf.set(toolId, ev);
     const tokens = Number(tagOf(text, 'subagent_tokens'));
     if (tokens > 0) dataOf(toolId).tokens = tokens;
+    /* How long the program says it ran, the <duration_ms> of its notice, as the running conversation's end carries it
+       (subagent-data.js `progress.durationMs`) and as the Claude Code panel takes it for the row of a conversation it
+       read from its transcript. */
+    const ran = Number(tagOf(text, 'duration_ms'));
+    if (Number.isFinite(ran) && ran > 0) ev.progress = { durationMs: Math.round(ran) };
     return ev;
   };
 
@@ -1277,6 +1282,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           tc.taskId = said ? said.trim() : named;
           if (tc.taskId) taskTools.set(tc.taskId, id);
           if (typeof account.backgroundOutputPath === 'string' && account.backgroundOutputPath.trim()) tc.output = account.backgroundOutputPath.trim();
+          if (tc.taskId) tc.result = ev;
         }
         /* A TaskStop call that stopped one of them ends it, stopped: the program writes no notice of that task. */
         if (!ev.isError && STOP_TOOLS.has(tools.get(id))) {
@@ -1299,11 +1305,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
             const report = status === 'done' ? callReport(single ? r.toolUseResult : null, ev.content) || reports.get(agentId) || '' : '';
             if (report) done.summary = report;
+            /* No line of its end, as a live one has none (mapper.js): the transcript tells the model of it in the call's
+               result alone. */
             out.push(done);
             endsOf.set(id, done);
-            /* One that finished, as the record's account of the call says (status 'completed'): the line of its end in
-               the conversation, as a live one has it (agentEndNotice()). */
-            if (status === 'done' && single && r.toolUseResult && typeof r.toolUseResult === 'object' && r.toolUseResult.status === 'completed') out.push(agentEndNotice(id, agentId, c.title, at));
           }
         }
       }
@@ -1322,6 +1327,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     Object.assign(ev, ran);
   }
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
+  /* A command or a monitor that went on in the background and whose end the transcript does not tell (the app stopped
+     it, or the session ended while it ran: the program then writes no record of its notice) has its result marked
+     endUnknown, as the Claude Code panel draws such a task as ended in a way it does not know. No `background` event
+     says it ended: its program may still be running it. */
+  for (const c of taskCalls.values()) if (c.taskId && !c.ended && c.result) c.result.endUnknown = true;
   decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });

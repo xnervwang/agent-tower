@@ -90,8 +90,8 @@ module.exports = async ({ eq, tmp, root }) => {
       'the subagent ends with its report, not with the note that the report came as a message');
     const ends = evs.map((e, i) => (e.type === 'turnEnd' ? i : -1)).filter((i) => i >= 0);
     eq([page(evs.slice(ends[0] + 1, ends[1] + 1)), page(evs.slice(ends[1] + 1))],
-      [['message from Count to three: three', 'took 2s'], ['Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)', 'took 2s']],
-      'the page draws what began each turn in place of the line saying the agent began it, two notices of one turn as two lines, and the length of each reply');
+      [['message from Count to three: three', 'took 2s'], ['took 2s']],
+      'the page draws what began each turn in place of the line saying the agent began it, no line for the command\'s notice nor for the subagent\'s, as Claude Code\'s panel draws no line of a background task\'s end while the conversation runs, and the length of each reply');
   }
 
   /* Another conversation's message, from a process Claude Code's sessions/ records still name */
