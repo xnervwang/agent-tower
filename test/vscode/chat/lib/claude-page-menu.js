@@ -128,10 +128,22 @@ async function run(t) {
 
     /* Opens the menu by a right click on `what` at `position`, waits for `item` in it, and gives its groups; the menu
        stays open. */
+    /* A right click that opens no menu at all (not one that comes late: the picture after the read then shows none)
+       while the window does not have the focus, which closes a menu as it opens, or while VS Code still has the layer
+       of the menu before over the window, which takes the click, is made again once; any other is read as it is. What
+       the window was like is written to the log. */
     const menuOn = async (what, position, item) => {
-      await f.evaluate(() => { const s = window.getSelection(); if (s) s.removeAllRanges(); });
-      await what.click({ button: 'right', ...(position ? { position } : {}) });
-      await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+      for (let i = 0; i < 2; i++) {
+        await f.evaluate(() => { const s = window.getSelection(); if (s) s.removeAllRanges(); });
+        await what.click({ button: 'right', ...(position ? { position } : {}) });
+        const shown = await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+        if (shown || i) break;
+        const at = await page.evaluate(() => ({ focused: document.hasFocus(), layer: [...document.querySelectorAll('.context-view-block')].some((e) => e.getClientRects().length > 0),
+          menus: document.querySelectorAll('.context-view .monaco-menu').length, theme: document.querySelector('.monaco-workbench').className.split(/\s+/).filter((c) => /^(vs|vs-dark|hc-black|hc-light)$/.test(c)).join(' ') }));
+        console.log(`  note  claude-page-menu: a right click for "${item}" opened no menu; the window then: ${JSON.stringify(at)}`);
+        if (at.focused && !at.layer) break;
+        await closeMenu();
+      }
       return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf);
     };
     /* Closes the menu and waits until VS Code has removed both the menu and its overlay on the window to catch the
@@ -146,6 +158,8 @@ async function run(t) {
       await theme(idOf);
       const kind = name === 'dark' ? 'vscode-dark' : 'vscode-light';
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
+      /* The workbench in the theme too, before the first right click in it. */
+      await until(async () => (await page.evaluate((x) => document.querySelector('.monaco-workbench').classList.contains(x), name === 'dark' ? 'vs-dark' : 'vs')) || null, 15000, 200);
       const tag = `${name === 'dark' ? 'Dark' : 'Light'} Modern`;
 
       // PM1. On the conversation: Cut, Copy and Paste first, then the conversation's items in the panel's order.
