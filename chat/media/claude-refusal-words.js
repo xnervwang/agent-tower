@@ -57,7 +57,6 @@
   const PRIVACY_PLUGIN = 'cc-plugin-privacy';
   const PRIVACY_SAID = 'This call was refused: it, or a script it names, holds or reads the account\'s email address or the person\'s git one beside what looks like a client\'s identity, or puts the address in a URL. Use a generic client name. If a site needs a real contact, ask the person which to use. To send this address, the person sets it themselves in an environment variable the script reads, or runs the command themselves with `!`.';
   const PRIVACY = 'This call seems to include or read your email address, so it didn\u2019t run. You can run it yourself.';
-  /* The sentence the program adds to an auto mode refusal when a permission rule for `tool` would let the call run. */
   const allowRule = (tool) => `To allow this type of action in the future, the user can add a permission rule for ${tool} to their settings.`;
   const FOLD_CHARS = 800;
   const FOLD_LINES = 12;
@@ -66,8 +65,6 @@
   const isFailed = (item) => !!item && typeof item === 'object' && item.kind === 'tool' && item.state === 'error' && !item.outcome;
   const said = (item) => String((item && item.result) || '').replace(/\r\n?/g, '\n').trim();
 
-  /* The sentence for whoever refused call `item` (a hook, a rule, Don't ask mode), `command` the command it ran (null
-     for none): { label, words, foot?, folds } or null. */
   function refuserSentence(item, text, command) {
     const tool = String(item.name || '');
     switch (item.refusedBy) {

@@ -244,7 +244,7 @@
     return input.command && !input.description ? null : { label: 'Last', step: last };
   }
 
-  /* The calls that work on a file, by the field that names it. */
+  /* For each tool that works on a file, the input field that holds the file's path. */
   const FILE_FIELDS = Object.freeze({ Read: 'file_path', Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' });
   /* Where Claude Code keeps plans; the panel labels a write to one of these files "plan". */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;

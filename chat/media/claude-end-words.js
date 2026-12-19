@@ -47,7 +47,6 @@
   const STOPPED = 'Stopped';
   /* How the program starts the result of a command that ended with a code other than nought. */
   const LEAD_CODE = /^Exit code (-?\d{1,6})(?=\n|$)/;
-  /* The words the engine gives a call that was refused, cancelled or never ran (mapper.js rowEndOf `endWord`). */
   const HELD_WORDS = new Set(['Not run', 'Blocked', 'Withheld', STOPPED]);
   const HELD_DECLINED = new Set(['Not run', 'Withheld', STOPPED]);
   const STOPPED_LEAD = 'Exit code 137\n[Request interrupted by user for tool use]\n';
@@ -55,7 +54,6 @@
     [143, 'Terminated \u00b7 exit 143'], [144, 'Terminated \u00b7 exit 144']]);
   /* A command run under timeout (or gtimeout). */
   const UNDER_TIMEOUT = new RegExp(String.raw`(?:^|[;&|(\n"'])\s{0,9}(?:(?:\w{1,40}=\S{0,80}|sudo)\s+){0,5}(?:\S{0,80}/)?g?timeout\s`);
-  /* The program's words for a silent command's exit code, matched by `exitMeaning` or, without one, by `exitWords`. */
   const QUIET_WORDS = Object.freeze([['no_match', 'No matches found'], ['condition_false', 'Condition is false'], ['files_differ', 'Files differ']]);
   /* A command line that runs several commands, joined by ;, &, a line break or ||, after a leading cd and the
      redirections of both outputs (&> and >&) are taken out. */
@@ -102,21 +100,12 @@
     return m && Number(m[1]) !== 0 ? Number(m[1]) : null;
   }
 
-  /* Failed for command `item` whose row says no exit code (`code`, null for none), where it ended in an error of its
-     own (`ownError`, claude-edit-failure.js) and its result is not only what the program wrote for the model; '' for
-     any other. */
   function shellFailed(item, code, ownError) {
     const it = item && typeof item === 'object' ? item : {};
     if (!SHELL_ROWS.has(it.name) || code != null || typeof ownError !== 'function' || muted(it)) return '';
     return ownError(it) ? FAILED : '';
   }
 
-  /*
-   * What the row of failed command `item` writes in place of its exit code `code` (leadCode), given its command line:
-   * { word: Stopped, failed: false } for one the user's stop killed; for a Bash command whose output, without the parts
-   * written for the model, is only the line of that code, run as it was asked (no `inputChanged`) and with a
-   * result no plugin rewrote (no `rewritten`), { word, failed: true } by CODE_WORDS; null for any other.
-   */
   function exitWord(item, code, command) {
     const it = item && typeof item === 'object' ? item : {};
     if (code == null || !SHELL_ROWS.has(it.name)) return null;
