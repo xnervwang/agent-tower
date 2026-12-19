@@ -80,6 +80,17 @@ test('a page goes over a ceiling when a short draft is slow, or a long draft or 
   assert.match(L.overLimits({ short: caseOf(5), long: busy, push: caseOf(5) }).join('\n'), /in the long case the page's input listeners take/);
 });
 
+test('a page goes over a ceiling when the box growing by a line makes the key several times slower than a short draft\'s', () => {
+  const caseOf = (ms) => L.summarize({ keys: keys(24, () => ms, 0.02) });
+  const lim = L.LIMITS;
+  const three = { short: caseOf(5), long: caseOf(5), push: caseOf(5) };
+  assert.deepStrictEqual(L.overLimits({ ...three, grow: caseOf(5 + lim.growPlus - 1) }), [], 'a grow key within the ceiling');
+  assert.match(L.overLimits({ ...three, grow: caseOf(5 + lim.growPlus + 1) }).join('\n'), /the grow case's median/, 'a grow key over it');
+  assert.match(L.overLimits({ ...three, grow: caseOf(130) }).join('\n'), /lays the log out again/, 'what the pages took before the fix');
+  assert.deepStrictEqual(L.overLimits({ ...three, grow: L.summarize(null) }), ['the grow case has no figures']);
+  assert.deepStrictEqual(L.overLimits(three), [], 'a page without the grow case');
+});
+
 test('the words typed are letters and spaces only, so that no menu of the box opens; the long draft is thousands of characters', () => {
   assert.strictEqual(L.TYPED.length, 120);
   assert.match(L.TYPED, /^[a-z ]+[a-z]$/);

@@ -32,7 +32,8 @@
  * long conversation, LOG_ROWS rows of lib/big-history-events.js, sent through the host's channel the way the host sends
  * one ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and
  * that the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn,
- * its 95th percentile, and how far a long draft and the host's posts may slow the median compared with a short draft's.
+ * its 95th percentile, and how far a long draft, the host's posts and the box growing by a line may slow the median
+ * compared with a short draft's.
  * Then the box grows by a line and back (the grow case, growCase()): GROW times Shift+Enter, which puts a new line in
  * the box and so makes the bottom bar a line higher, and Backspace, which takes it out, GROW_GAP ms apart, each key
  * timed as above; its figures are those of the keys after which the bar's height changed. The case is typed a second
@@ -110,6 +111,10 @@ const LIMITS = Object.freeze({
   /* The same for the push case. */
   pushTimes: 3,
   pushPlus: 30,
+  /* And for the grow case, the keys that make the box a line higher or lower: a page that lays its whole log out again
+     each time takes over 100 ms a key on that machine. */
+  growTimes: 6,
+  growPlus: 50,
 });
 
 /* ---------- in the page ---------- */
@@ -231,7 +236,10 @@ function boxState() {
  *   inherited   the same through a custom property that is inherited, so that every row's style has it
  *   block       `after` with the log laid out as a block, not a column flex container
  *   hidden      `padding` with the log's rows content-visibility: auto, so that those out of sight are not laid out
- * With `rows`, the number of the log's children, and `elements`, of its elements. Nothing of it is left on the page.
+ *   middle      `padding` with the log's part of the page (#middle) a size container, as it is only while a request is
+ *               open (chat.css), and as it was always before: what the message box growing by a line cost then
+ * With `rows`, the number of the log's children, `elements`, of its elements, and `container`, the log's container-type.
+ * Nothing of it is left on the page.
  */
 function relayoutCosts(n) {
   const log = document.getElementById('log');
@@ -241,7 +249,8 @@ function relayoutCosts(n) {
     + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; --typing-lag-room: inherit; height: var(--typing-lag-room); }'
     + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }'
     + ' #log.typing-lag-block { display: block; }'
-    + ' #log.typing-lag-hidden > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }';
+    + ' #log.typing-lag-hidden > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }'
+    + ' #middle.typing-lag-middle { container-type: inline-size; }';
   document.head.appendChild(style);
   const median = (v) => { const s = v.slice().sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 100) / 100; };
   const time = (change) => {
@@ -276,9 +285,52 @@ function relayoutCosts(n) {
   const hidden = time(padBy);
   log.style.paddingBottom = pad;
   log.classList.remove('typing-lag-hidden');
+  const mid = document.getElementById('middle');
+  let middle = null;
+  if (mid) {
+    mid.classList.add('typing-lag-middle');
+    void log.scrollHeight;
+    middle = time(padBy);
+    log.style.paddingBottom = pad;
+    mid.classList.remove('typing-lag-middle');
+  }
   style.remove();
   void log.scrollHeight;
-  return { padding, after, inherited, block, hidden, rows: log.children.length, elements: log.getElementsByTagName('*').length };
+  return { padding, after, inherited, block, hidden, middle, rows: log.children.length, elements: log.getElementsByTagName('*').length, container: getComputedStyle(log).containerType };
+}
+
+/*
+ * In a page: what it costs to lay the page out again after the room under its list of messages changes by a pixel, on
+ * Claude Code's panel (its list, [class*="messagesContainer_"], ends in a box as high as the message box, which the
+ * panel resizes as the box grows) or on an Agent Tower page (#log, whose padding-bottom chat.js floatH() sets), as
+ * relayoutCosts() times it, `n` times: { room, the median in milliseconds, rows, the list's children, elements, its
+ * elements }, or null where the page has no such list. Nothing of it is left on the page.
+ */
+function roomCosts(n) {
+  const list = document.querySelector('body[data-agent] #log') || document.querySelector('[class*="messagesContainer_"]');
+  if (!list) return null;
+  const tower = list.id === 'log';
+  /* The panel's box sits last in the list's last child, which is display: contents. */
+  let end = tower ? null : list.lastElementChild;
+  while (end && getComputedStyle(end).display === 'contents') end = end.lastElementChild;
+  if (!tower && !end) return null;
+  const was = tower ? list.style.paddingBottom : end.style.height;
+  const wasMin = tower ? '' : end.style.minHeight;
+  const base = tower ? parseFloat(getComputedStyle(list).paddingBottom) || 0 : end.offsetHeight;
+  const by = (up) => { if (tower) list.style.paddingBottom = `${base + (up ? 1 : 0)}px`; else { end.style.height = `${base + (up ? 1 : 0)}px`; end.style.minHeight = end.style.height; } };
+  const out = [];
+  void list.scrollHeight;
+  for (let i = 0; i < n; i++) {
+    const t0 = performance.now();
+    by(i % 2 === 0);
+    void list.scrollHeight;
+    void document.body.getBoundingClientRect();
+    out.push(performance.now() - t0);
+  }
+  if (tower) list.style.paddingBottom = was; else { end.style.height = was; end.style.minHeight = wasMin; }
+  void list.scrollHeight;
+  out.sort((a, b) => a - b);
+  return { room: Math.round(out[Math.floor(out.length / 2)] * 100) / 100, rows: list.children.length, elements: list.getElementsByTagName('*').length };
 }
 
 /* ---------- reading the numbers ---------- */
@@ -423,6 +475,13 @@ function overLimits(r, limits = LIMITS) {
     if (!c || c.median === null) { out.push(`the ${name} case has no figures`); continue; }
     const most = Math.max(s.median * times, s.median + plus);
     if (c.median > most) out.push(`the ${name} case's median is ${c.median} ms, over ${Math.round(most * 10) / 10} (${times} times the short draft's ${s.median} ms, or ${plus} ms more)`);
+  }
+  /* The grow case, where a page has one. */
+  const g = r.grow && r.grow.drawn;
+  if (r.grow && (!g || g.median === null)) out.push('the grow case has no figures');
+  else if (g) {
+    const most = Math.max(s.median * limits.growTimes, s.median + limits.growPlus);
+    if (g.median > most) out.push(`the grow case's median is ${g.median} ms, over ${Math.round(most * 10) / 10} (${limits.growTimes} times the short draft's ${s.median} ms, or ${limits.growPlus} ms more): the box growing by a line lays the log out again`);
   }
   return out;
 }
@@ -621,7 +680,13 @@ async function cases(t, f, who, list, { id = '', dir, grow = false }) {
   const lay = await f.evaluate(relayoutCosts, 10).catch(() => null);
   if (lay) {
     out.relayout = lay;
-    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms`);
+    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements, container-type ${lay.container}): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms, the padding with #middle a size container ${lay.middle} ms`);
+  }
+  /* The same change of the room under the list of messages on any page, Claude Code's panel too (roomCosts()). */
+  const room = await f.evaluate(roomCosts, 10).catch(() => null);
+  if (room) {
+    out.room = room;
+    console.log(`  note  typing-lag: ${who}: room under the list of messages made again (median of 10, ${room.rows} children, ${room.elements} elements): ${room.room} ms`);
   }
   return out;
 }
@@ -730,7 +795,7 @@ async function runOwn(t) {
       check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box, which ends up holding the words`,
         CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
       const over = overLimits(r);
-      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower)`, over);
+      check(!over.length, `typing-lag, ${agent}: a key shows within the ceilings (short draft median ${LIMITS.shortMedian} ms, 95th percentile ${LIMITS.shortP95} ms; the page's input listeners ${LIMITS.inputMedian} ms a key; a long draft and the host's posts at most ${LIMITS.longTimes} times slower; a key that makes the box a line higher or lower at most ${LIMITS.growPlus} ms more than a short draft's)`, over);
       await o.f.evaluate((w) => { const b = document.getElementById('input'); if (b) { b.value = w; b.dispatchEvent(new Event('input')); } }, TYPED).catch(() => {});
       await sleep(400);
       if (agent === 'Codex') await shot('typing-lag-01-codex', { features: ['typing-lag'], part: EDITOR,
@@ -776,7 +841,7 @@ async function runOfficial(t) {
         const width = await I.fit(tt, place, o.frame);
         const who = `${side === 'official' ? 'Claude Code panel' : 'Agent Tower Claude'} ${state}`;
         const id = side === 'tower' ? await o.frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : '';
-        const r = await cases(tt, o.frame, who, side === 'tower' ? CASES : ['short', 'long'], { id, dir });
+        const r = await cases(tt, o.frame, who, side === 'tower' ? CASES : ['short', 'long'], { id, dir, grow: state === 'long' });
         all.states[state][side] = { width, ...lean(r) };
         const names = Object.keys(r).filter((c) => CASES.includes(c));
         /* On Linux and macOS, Claude Code's panel, opened on the long conversation, sometimes drops the first key typed
@@ -802,4 +867,4 @@ async function runOfficial(t) {
 /* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */
 const run = (t) => (t && t.official ? runOfficial(t) : runOwn(t));
 
-module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, LIMITS, TYPED, LONG, CASES, GROW };
+module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, roomCosts, LIMITS, TYPED, LONG, CASES, GROW };
