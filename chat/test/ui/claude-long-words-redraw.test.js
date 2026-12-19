@@ -8,13 +8,15 @@
  * match the number of columns used to measure the panel's rows for comparison with the page's long lines. Like the
  * panel, the page keeps a long line's original cutoff until the width of its change box shifts by more than FOLLOW_STEP
  * pixels, so the step resizes past that threshold and back to redraw the line at the comparison width. The page may have
- * been moved wider or narrower, so it goes past the widest width it has had since the line was drawn.
+ * been moved wider or narrower, and a page past 400px gives the rail its room back, so the step reads the box's own width
+ * and widens the page until the box is past the threshold of every width it has had since the line was drawn.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const DF = require('../../media/claude-diff-fold.js');
+const COL = require('../../../test/vscode/chat/lib/claude-long-words-columns');
 
 const STEP = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'claude-long-words.js'), 'utf8');
 
@@ -31,28 +33,40 @@ test('a line is cut at the width its box was first drawn at, so moving the page 
   assert.ok(wider.change.rows[0].t.endsWith('--region=us-west-2 '), 'the wider one after the space, as the panel\'s row at 34 columns ends');
 });
 
-test('after moving the page to the panel\'s columns, the step moves it past FOLLOW_STEP and back before it reads the rows', () => {
+test('after moving the page to the panel\'s columns, the step widens it till the box has followed and moves it back before it reads the rows', () => {
   const nudge = STEP.indexOf('COL.nextWidth(page, held, edit, want)');
-  const redraw = STEP.indexOf('await sizeTo(widest + DF.FOLLOW_STEP + 8);');
-  const back = STEP.indexOf('page = await sizeTo(page);', redraw);
-  const read = STEP.indexOf('seen = await settled(tag);', back);
+  const unsure = STEP.indexOf('if (seen && !(low === high && high === seen.rows[0].box)) {');
+  const redraw = STEP.indexOf('far = await sizeTo(far + high + DF.FOLLOW_STEP + 8 - box);');
+  const read = STEP.indexOf('box = await boxNow();', redraw);
+  const back = STEP.indexOf('page = await sizeTo(page);', read);
+  const again = STEP.indexOf('seen = await settled(tag);', back);
   const drawn = STEP.indexOf('the rows are drawn again for the width of their box');
-  assert.ok(nudge > 0 && redraw > nudge && back > redraw && read > back && drawn > read, 'resized to that width, then past the step and back, then read');
-  assert.match(STEP.slice(nudge, redraw), /if \(seen\) \{/, 'at every width, the page moved or not');
+  assert.ok(nudge > 0 && unsure > nudge && redraw > unsure && read > redraw && back > read && again > back && drawn > again,
+    'resized to that width, then, unless the lines are surely drawn for it, widened past the step as the box is read and back, then read');
+  assert.match(STEP.slice(unsure, redraw), /!\(low === high && high === box\)/, 'widened until the box is past the step of every width it has had');
+  assert.match(STEP.slice(read, back), /boxIs\(box\);/, 'each width it is widened to counts');
+  assert.match(STEP, /const boxIs = \(b\) => \{ \[low, high\] = COL\.drawnFor\(\[low, high\], b, DF\.FOLLOW_STEP\); \};/);
+  const settles = STEP.split('seen = await settled(tag);\n').slice(1).filter((rest) => /^\s*if \(seen\) boxIs\(seen\.rows\[0\]\.box\);/.test(rest)).length;
+  assert.equal(settles, 2, 'each reading after a move to the columns or back counts the box');
 });
 
-test('the step goes past FOLLOW_STEP beyond the widest page since the rows were drawn, as it may have moved the page narrower', () => {
-  const loop = STEP.indexOf('for (const [px, name, tag, want] of WIDTHS)');
-  assert.ok(STEP.lastIndexOf('let widest = WIDTHS[0][0];', loop) > 0, 'the turn is drawn at the first width');
-  assert.ok(STEP.indexOf('widest = Math.max(widest, got);', loop) > loop, 'each width the page is sized to counts');
-  assert.match(STEP.slice(loop), /page = await sizeTo\(next\);\n\s*widest = Math\.max\(widest, page\);/, 'each move to the columns counts');
-  const back = STEP.indexOf('page = await sizeTo(page);', loop);
-  assert.ok(STEP.indexOf('widest = page;', back) > back, 'once drawn again, they are drawn for the page as it is');
-  /* A page 393px wide whose rows hold more columns than the panel's is moved narrower, to 373px. Past FOLLOW_STEP of
-     the page alone (413px) is within it of the 393px the rows were drawn at, so they would not be drawn again. */
-  const drawnAt = 393, page = 373;
-  const moved = (from, to) => Math.abs(to - from) > DF.FOLLOW_STEP;
-  assert.equal(moved(drawnAt, page + DF.FOLLOW_STEP + 8), false);
-  const far = Math.max(drawnAt, page) + DF.FOLLOW_STEP + 8;
-  assert.ok(moved(drawnAt, far) && moved(far, page), 'past the step from where they were drawn, and back');
+test('the widths a box\'s lines may be drawn for, through the moves of a page 393px wide whose box holds more columns than the panel\'s', () => {
+  const S = DF.FOLLOW_STEP;
+  /* The turn drawn at 393px, its box 339px; moved narrower to 373px, the box 319px: within the step, not followed. */
+  let d = COL.drawnFor([0, 0], 339, S);
+  assert.deepEqual(d, [339, 339]);
+  d = COL.drawnFor(d, 319, S);
+  assert.deepEqual(d, [319, 339]);
+  /* At 433px a page past 400px gives the rail its room back, so its box is 350px: within the step of 339px still, as a
+     move of FOLLOW_STEP and a few pixels past the page alone would leave it. */
+  assert.deepEqual(COL.drawnFor(d, 350, S), [319, 350]);
+  /* Widened on, a box of 379px could still be drawn for 350px; at 473px it is 390px, past the step of every width it
+     has had: drawn for it; and back at 319px drawn for that. */
+  d = COL.drawnFor(d, 350, S);
+  assert.deepEqual(COL.drawnFor(d, 379, S), [319, 379]);
+  d = COL.drawnFor(d, 390, S);
+  assert.deepEqual(d, [390, 390]);
+  assert.deepEqual(COL.drawnFor(d, 319, S), [319, 319]);
+  /* A box that was not read leaves them as they were. */
+  assert.deepEqual(COL.drawnFor([300, 310], 0, S), [300, 310]);
 });
