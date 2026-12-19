@@ -1,0 +1,39 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The hover of a Claude Code page's agents pill leads with the subagents that failed before your last message, as
+ * the Claude Code panel's pill does: "1 agent failed earlier · No agents are working · Click to open the agent map",
+ * once none of the map's subagents runs and none failed since your last message (media/claude-map-states.js
+ * failedEarlier(), which media/chat.js passes the pill's hover through).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const S = require('../../media/claude-map-states.js');
+
+const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const IDLE = 'No agents are working · Click to open the agent map';
+const TASK = 'A background task is running · Click to open the agent map';
+const map = (...subagents) => ({ shown: true, subagents });
+
+test('the subagents that failed earlier lead the hover once none runs', () => {
+  assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }, { ended: true, status: 'done' }), IDLE), `1 agent failed earlier · ${IDLE}`);
+  assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }, { ended: true, status: 'failed' }), TASK), `2 agents failed earlier · ${TASK}`);
+  assert.equal(S.failedEarlier(map({ ended: true, status: 'done' }, { ended: true, status: 'stopped' }), IDLE), IDLE, 'none failed: the hover alone');
+});
+
+test('not while a subagent runs, nor once one failed since your last message', () => {
+  assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }, { ended: false, status: 'running' }), 'Agents are working · Click to open the agent map'),
+    'Agents are working · Click to open the agent map');
+  assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }), 'An agent failed · Click to open the agent map', 1), 'An agent failed · Click to open the agent map');
+  assert.equal(S.failedEarlier(null, IDLE), IDLE);
+});
+
+test('the page passes the pill\'s hover through it on a Claude Code page', () => {
+  assert.match(CHAT, /const tip = MS \? MS\.failedEarlier\(m, said, failures\) : said;\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
+  assert.match(CHAT, /const MS = AGENT === 'Claude Code' \? window\.ClaudeMapStates \|\| null : null;/);
+});

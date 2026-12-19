@@ -130,7 +130,7 @@ const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
-const { agentStopped, createCallRuns } = require('./call-end');
+const { agentStopped, createCallRuns, callEnd, unansweredOf } = require('./call-end');
 
 /* A transcript record's account of its call (toolUseResult) where the Claude Code panel trusts what it says of how the
    call ran: written by a program from web-search-hits.js TRUSTED_FROM on, for a result no plugin rewrote, and not
@@ -1175,7 +1175,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (a && a.meta && typeof a.meta.model === 'string') d.resolved = a.meta.model.trim();
             if (a && await isFile(a.file)) d.transcript = a.file;
             const seen = (m) => { if (tokensOf(m.usage)) d.tokens = tokensOf(m.usage); if (modelOf(m)) d.model = modelOf(m); };
-            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u), seen)) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev, replayed: true });
+            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u), seen, a.meta)) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev, replayed: true });
           }
         }
       }
@@ -1401,16 +1401,65 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
   return shown;
 }
 
-/* A subagent's steps as events: its text, reasoning, tool calls and their results; `priced(key, model, usage)` hears
-   each of its model calls, and `seen(message)` each of its assistant messages, in order. */
-async function subagentEvents(file, priced, seen = () => {}) {
+/*
+ * The program's entry for the result a subagent's transcript record `r` holds alone, as Claude Code's host gives it for
+ * a subagent's transcript (its getSubagentTranscript with the declined calls asked for): what the record says of the
+ * call (transcriptResultMeta()), the decision that refused it kept only where the settings refused a call the user
+ * turned down (permission_decision { decision 'reject', source 'config' }), and before_run only where `lastRefused`
+ * says it (subagentLastRefused()). null for none.
+ */
+function subagentResultMeta(r, lastRefused = '') {
+  const entry = transcriptResultMeta(r);
+  if (!entry) return null;
+  const { permission_decision: decided, before_run: never, ...rest } = entry;
+  const d = r && r.permissionDecision && typeof r.permissionDecision === 'object' ? r.permissionDecision : {};
+  const content = contentOf(r);
+  const id = Array.isArray(content) && content[0] ? String(content[0].tool_use_id || '') : '';
+  return { ...rest,
+    ...(rest.non_execution_kind === 'user-rejected' && d.decision === 'reject' && d.source === 'config' && !d.reasonType ? { permission_decision: { decision: 'reject', source: 'config' } } : {}),
+    ...(lastRefused && id === lastRefused ? { before_run: true } : {}) };
+}
+
+/* The kinds a subagent's transcript record may give a refused call whose toolDenialBeforeRun Claude Code's host reads. */
+const DENIAL_KINDS = new Set(['user-rejected', 'interrupted', 'cancelled']);
+
+/*
+ * The call of a subagent run in the background whose result says it never ran, as Claude Code's host reads it from the
+ * subagent's records `recs` and its metadata `meta` (.meta.json): only for a subagent asked for in the background
+ * (requestShape 'background') that the user did not stop (no stoppedByUser), one of whose results is a call the user
+ * turned down; the first call of its last reply (the assistant records of its last model message) whose result is a
+ * refusal (DENIAL_KINDS), when that result says it never ran (toolDenialBeforeRun). '' for none.
+ */
+function subagentLastRefused(recs, meta) {
+  const m = meta && typeof meta === 'object' ? meta : {};
+  if (m.requestShape !== 'background' || m.stoppedByUser !== undefined) return '';
+  const single = (r) => r && r.type === 'user' && Array.isArray(contentOf(r)) && contentOf(r).filter((b) => b && b.type === 'tool_result').length === 1;
+  if (!recs.some((r) => single(r) && r.toolDenialKind === 'user-rejected')) return '';
+  const never = new Map();
+  for (const r of recs) {
+    const c = r && r.type === 'user' ? contentOf(r) : null;
+    const id = Array.isArray(c) && c[0] ? c[0].tool_use_id : undefined;
+    if (DENIAL_KINDS.has(r.toolDenialKind) && id !== undefined) never.set(String(id), r.toolDenialBeforeRun === true);
+  }
+  const replies = recs.filter((r) => r && r.type === 'assistant').map((r) => r.message || {});
+  const last = replies.length ? replies[replies.length - 1].id : undefined;
+  const call = replies.filter((x) => x.id === last).flatMap((x) => (Array.isArray(x.content) ? x.content : [])).find((b) => !!b && never.has(String(b.id)));
+  return call && never.get(String(call.id)) ? String(call.id) : '';
+}
+
+/* A subagent's steps as events: its text, reasoning, tool calls and their results, each result of an error with the
+   word its call ended with (call-end.js callEnd()) where not Done; `priced(key, model, usage)` hears each of its model
+   calls, and `seen(message)` each of its assistant messages, in order; `meta` is its .meta.json. */
+async function subagentEvents(file, priced, seen = () => {}, meta = null) {
   const out = [];
   let lastAt = 0;
   /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()). */
   const tools = new Map();
   /* WebSearch inputs by call id (webSearchOf()). */
   const searchInputs = new Map();
-  for (const r of await subagentRecords(file)) {
+  const recs = await subagentRecords(file);
+  const lastRefused = subagentLastRefused(recs, meta);
+  for (const r of recs) {
     const at = timeOf(r) || lastAt;
     lastAt = at;
     const content = contentOf(r);
@@ -1445,6 +1494,11 @@ async function subagentEvents(file, priced, seen = () => {}) {
         if (web && web.failed) ev.failed = true;
         const search = web ? web.search : searchCountOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (search) ev.display = { ...ev.display, search };
+        /* How the call ended, as for a result that came while the subagent ran, from the entry Claude Code's host gives
+           a subagent's transcript, which carries none of the program's account of the call. */
+        const end = callEnd({ tool: tools.get(ev.id) || '', text: ev.content, isError: ev.isError, entry: results.length === 1 ? subagentResultMeta(r, lastRefused) : null,
+          failed: ev.failed === true, unanswered: unansweredOf(r) });
+        if (end !== 'Done') ev.end = end;
         out.push(ev);
       }
     }

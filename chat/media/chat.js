@@ -13373,7 +13373,10 @@
     if (AGENT === 'Claude Code' && MX) bgSum.textContent = MX.pillWords(m, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
-    const tip = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || (MS && dot === 'idle' ? MS.idleTip(m) : PILL_TITLE[dot]) : PILL_TITLE[dot];
+    const said = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || (MS && dot === 'idle' ? MS.idleTip(m) : PILL_TITLE[dot]) : PILL_TITLE[dot];
+    /* On a Claude Code page, as on the panel's pill, the subagents that failed before your last message lead the hover
+       once none of them runs (claude-map-states.js failedEarlier()). */
+    const tip = MS ? MS.failedEarlier(m, said, failures) : said;
     bgSum.title = `${bgSum.textContent}\n${tip}`;
     /* With claude-map-look.js, the hover text is the sentence alone, as on the Claude Code panel; and a Claude Code
        page's words are in parts behind the diagram mark, which a squeezed footer shows with the count alone
