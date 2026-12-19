@@ -1323,9 +1323,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
       return heldOutside(r, out.label, quiet);
     }
-    /* A row of another worktree of this window's repository opens in that worktree's window when that window lists it
-       too, as a link to it does (src/views.js sendHome): that is the window it belongs in. When that window does not
-       take it, it opens here. */
+    /* A row from another worktree of this window's repository opens in the window that has that worktree, if that
+       window lists it too, as a link to it does (src/views.js sendHome): that is the window it belongs in. When that
+       window does not take it, it opens here. */
     if (!quiet && typeof host.sendHome === 'function') {
       let sent = false;
       try { sent = (await host.sendHome({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd })) === true; }
@@ -1411,7 +1411,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
   /* Tells onDidChangeNewAgent's listeners when newAgent() has changed since it was last checked: after a pick in the
-     bar, a refresh (a window coming to the front runs one, which takes in a pick made in another window), or a new
+     bar, a refresh (run when a window comes to the front, picking up a choice made in another window), or a new
      default. */
   function noteNew() {
     const now = newAgent();

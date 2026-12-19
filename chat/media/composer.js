@@ -253,7 +253,7 @@
      things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
      writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
      does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
-     rules Allow in this project saved, which it removes (src/host/opencode-store.js). */
+     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
   const AGENT_WORDS = Object.freeze({
@@ -993,9 +993,10 @@
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer,
      which attaches an image, a PDF or a text file as what it is (where the agent takes that kind) and leaves out any
      other file as a dropped one is left out, and
-     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
-     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
-     (`sketch`, media/sketch.js addRow), where the page offers Sketch now, false elsewhere, as on the sidebar's home page. */
+     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser
+     in the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
+     (`sketch`, media/sketch.js addRow), where the page offers Sketch now; `sketch` is false elsewhere, such as on the
+     sidebar's home page. */
   function addMenu({ images = false, files = false, pdf = false, text = false, browser = false, sketch = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });

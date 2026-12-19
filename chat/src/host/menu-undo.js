@@ -16,9 +16,9 @@
  * Code runs the command registered last). Each tells the chat pages that are shown, and the one the focus is in, or
  * comes back to as the menu or the palette closes, carries the command out there as VS Code does in a webview with the
  * focus (media/edit-history.js). Each also runs VS Code's own command (default:undo, default:redo), as VS Code would
- * have: for the editor, input or view that has the focus, and with the focus in the chat tab, its empty history. Once
- * no chat tab is in front the two commands are VS Code's again. Nothing is written to the tab's document, which stays
- * without unsaved changes.
+ * have: on the editor, input or view that has the focus, which for the chat tab is an empty history. Once no chat tab
+ * is in front the two commands are VS Code's again. Nothing is written to the tab's document, which stays without
+ * unsaved changes.
  */
 
 const COMMANDS = Object.freeze(['undo', 'redo']);

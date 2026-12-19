@@ -370,8 +370,8 @@
     const right = { x: o.to.x - Math.cos(a + w) * r, y: o.to.y - Math.sin(a + w) * r };
     return { left, right, base: { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 } };
   }
-  /* An arrow in `surface`: its point moved back along it until the whole arrow, its head too, fits, then the arrow moved
-     to lie inside; null where a line that wide does not fit at all. */
+  /* An arrow in `surface`: its point moved back along it until the arrow, head included, fits, then the arrow moved to
+     lie inside; null where a line that wide does not fit at all. */
   function fitArrow(o, surface) {
     if (!surface) return o;
     const n = norm(surface);
@@ -567,7 +567,7 @@
     return { x: axis(r.x, r.width, s.x, s.width, d.x), y: axis(r.y, r.height, s.y, s.height, d.y) };
   }
 
-  /* A pen line of one point, which is a dot: its size is what a resize changes. */
+  /* A pen line of a single point, drawn as a dot; a resize changes its size. */
   const isDot = (o) => o.kind === 'stroke' && !(o.resizeBasis && (o.resizeBasis.x != null || o.resizeBasis.y != null))
     && o.points.length > 0 && o.points.every((p) => p.x === o.points[0].x && p.y === o.points[0].y);
   /* The box a resize scales: for a pen line, the box of its points (a dot's bounds); for a line or an arrow, of its two
@@ -686,7 +686,6 @@
   /* Which handle `h` of `o` becomes when dragged to `p`, for the pointer's shape during the drag. */
   const resizedHandle = (o, h, p) => turned(h, o.kind === 'line' || o.kind === 'arrow' ? null : resizeBox(o, h, p));
 
-  /* Whether `p` is inside text object `o`'s box. */
   const onText = (o, p) => !!o && o.kind === 'text' && isIn(p, norm(o.bounds));
 
   return { PEN, ERASER, START_PRESSURE, LEAST_PRESSURE, MIN_STEP, SHAPES, BOXED, LEAST_SHAPE, STAR, HEART, clamp, dist, newId, empty, withObjects, stylusPressure,

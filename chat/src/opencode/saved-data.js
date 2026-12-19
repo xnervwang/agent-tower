@@ -71,8 +71,8 @@ function inside(p, dir, platform = process.platform) {
 
 /* ---------- MCP servers ---------- */
 
-/* What a server's entry in a configuration document is: { type: 'local', command } or { type: 'remote', url }, with
-   `disabled`; null for anything else. */
+/* A server's entry in a configuration document: { type: 'local', command } or { type: 'remote', url }, with `disabled`;
+   null for anything else. */
 function serverOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   if (v.type === 'local' && Array.isArray(v.command) && v.command.every((x) => typeof x === 'string')) {

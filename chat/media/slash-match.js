@@ -407,7 +407,7 @@
     });
   }
 
-  /* With a good match first, the menu leaves out the commands the search only came near: it keeps those that are a
+  /* With a good match first, the menu leaves out near misses: it keeps those that are a
      good match or whose name, id, description, alias or `hint` (the words beside it in the menu) holds q. */
   function withoutNearMisses(sections, q) {
     const first = sections.length ? sections[0][1][0] : undefined;

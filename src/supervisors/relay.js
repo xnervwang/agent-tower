@@ -98,9 +98,9 @@ const MAX_SENT_TEXT = 300;
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : '');
 /* The fields of the call each kind only steward-relay.py makes carries, worked out from the request. */
 const tabbed = (req) => Object.assign(req.tab === true ? { tab: true } : {}, req.show === true ? { show: true } : {});
-/* Where a conversation a supervisor opens or resumes is shown: 'none', no tab, its agent going on in the conversation
-   host or with no page in a window; 'tab' (--tab), a tab behind the one in front, and the user is told where it is;
-   'show' (--show), a tab in front and its window brought to the front. */
+/* Where a conversation that a supervisor opens or resumes is shown: 'none', no tab, its agent going on in the
+   conversation host or with no page in a window; 'tab' (--tab), a tab behind the one in front, and the user is told
+   where it is; 'show' (--show), a tab in front and its window brought to the front. */
 const openOf = (req) => (req.show === true ? 'show' : req.tab === true ? 'tab' : 'none');
 const SCRIPT_FIELDS = {
   close: (req, to) => ({ to, confirmed: req.confirmed === true }),
@@ -523,7 +523,6 @@ function create(deps) {
     if (action === 'draft' && !ROW.test(row)) return { outcome: 'refused', reason: 'the row is not a row number such as 3 or 2.1' };
     if (req.temp === true && action !== 'open') return { outcome: 'refused', reason: 'only a new conversation opened with --open can be temporary' };
     if ((req.show === true || req.tab === true) && action !== 'open' && action !== 'resume') return { outcome: 'refused', reason: 'only --open and --resume take --tab and --show' };
-    /* No tab unless one is asked for (openOf); the conversation goes on without one. */
     const open = openOf(req);
     const confirmed = action === 'close' && req.confirmed === true;
 
