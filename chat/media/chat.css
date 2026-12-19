@@ -447,13 +447,15 @@ body[data-opening~="title"] > :not(#atSplash) {
 /* The log's part of the page is a size container only while a request is open, for the box in the request's card
    (claude-look.css .perm-deny-row): a size container around the log has Chrome lay every row of the log out again
    each time the room under the last row changes (chat.js floatH()), as the message box growing by a line does, over
-   100 ms a line on a long conversation; without it only the rows in sight are. What else measures the page's width
+   100 ms a line on a long conversation; without it only the rows in sight are. It keeps the containment a container
+   has but for its size, so that what is placed or stacked in it stays as it was. What else measures the page's width
    here measures the viewport, the same width: #middle spans the body, which has no padding. */
 #middle {
   flex: 1 1 auto;
   position: relative;
   display: flex;
   min-height: 0;
+  contain: layout style;
 }
 #middle:has(> #log > .permission:not(.settled)) {
   container: middle / inline-size;
