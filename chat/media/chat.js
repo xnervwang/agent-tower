@@ -14863,7 +14863,9 @@
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or box
-     of the page is open, or the page does not have the focus. `sent` marks one this page has answered. On a Codex page
+     of the page is open, or the page does not have the focus, nor once the focus has been put on another control in
+     those 100 ms: a dialog opened then holds it, and gives it back to the button that opened it as it closes. `sent`
+     marks one this page has answered. On a Codex page
      an approval answered here (`here`, from answer() and answerApproval()) gives the focus back at once, as Codex's own
      page does, with the box's words and caret as they were, before the host says the request is over. */
   let asksWaiting = 0;
@@ -14882,8 +14884,11 @@
     clearTimeout(refocusTimer);
     refocusTimer = 0;
     if (CH && here === true) { refocusBox(); return; }
+    const from = document.activeElement;
     refocusTimer = setTimeout(() => {
       refocusTimer = 0;
+      const at = document.activeElement;
+      if (at && at !== from && at !== document.body && at !== document.documentElement) return;
       refocusBox();
     }, 100);
   }
