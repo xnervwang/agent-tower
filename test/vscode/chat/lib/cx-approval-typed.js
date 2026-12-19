@@ -50,12 +50,14 @@
  * of buttons under it are out of the page while an approval waits, and back with the keyboard, the words and the caret
  * once it is answered, and that already the moment it is answered, its card put away then, before the host says the
  * request is over, and after a second Esc the box is still there with the keyboard, the words and the caret, no
- * approval showing. A run takes the step only when its steps name it, as it installs Codex's own extension from the
- * marketplace.
+ * approval showing. After its turns, each page's row of buttons under the box is read while a turn runs and while none
+ * does, and held to Codex's own, as lib/cx-busy-foot.js says. A run takes the step only when its steps name it, as it
+ * installs Codex's own extension from the marketplace.
  */
 const fs = require('fs');
 const path = require('path');
 const compare = require('./cx-compare');
+const busyFoot = require('./cx-busy-foot');
 const { callFor, escalated } = require('./cx-jumps-compare');
 
 const STEP = 'cx-approval-typed';
@@ -244,7 +246,7 @@ const newLines = (was, now) => {
   return [...new Set(String(now).split('\n').map((x) => x.trim()).filter((x) => x && !old.has(x)))].slice(0, 20).map((x) => x.slice(0, 120));
 };
 
-/* t: { page, call, ext, check, shot, until, sleep, out, prepared } */
+/* t: { page, call, ext, check, shot, until, sleep, out, prepared, user } */
 async function run(t) {
   const { page, check, shot, until, out, prepared } = t;
   if (!prepared) {
@@ -315,10 +317,14 @@ async function run(t) {
         if (!result) break;
         got[side][r.key] = result;
       }
+      const reopen = (ready) => (side === 'official' ? compare.openOfficial(t, short.officialId, ready) : compare.openTower(t, short.towerId, ready));
+      got[side].foot = (await busyFoot.run(t, { f, side, box: BOX[side], typed: TYPED, asked, reopen })).readings;
+      busyFoot.notes(side, got[side].foot);
       fs.writeFileSync(path.join(keep, `${side}.json`), JSON.stringify(got[side], null, 2));
       await compare.close(t);
     }
     compareSides(check, got.official, got.tower);
+    busyFoot.compare(check, got.official && got.official.foot, got.tower && got.tower.foot);
   } finally {
     model.release();
     model.state.reply = replyWas;

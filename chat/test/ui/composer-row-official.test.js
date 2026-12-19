@@ -83,7 +83,7 @@ test('a Claude Code page queue row has Remove from queue and Send now only', () 
 });
 
 test('while a turn runs and the Claude Code box has text, the box shows only the send button and the line says Esc stops the turn', () => {
-  assert.match(PAGE, /stopBtn\.hidden = !busy \|\| \(typed && AGENT === 'Claude Code'\);/);
+  assert.match(PAGE, /stopBtn\.hidden = !busy \|\| \(typed && \(AGENT === 'Claude Code' \|\| AGENT === 'Codex'\)\);/);
   assert.match(PAGE, /words\.append\(el\('kbd', null, 'Esc'\), ' to stop'\);/);
   assert.match(PAGE, /document\.hasFocus\(\) && document\.activeElement === input;/);
   const styles = FILES.STYLES ? FILES.STYLES.map((e) => e[1]) : null;
