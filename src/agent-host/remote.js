@@ -164,10 +164,10 @@ function connectHost(options = {}) {
   const receivedWaits = new Map();
   const hostReceives = () => { const h = client.hello || {}; return Array.isArray(h.capabilities) && h.capabilities.includes('received'); };
   const receivedOf = (op) => new Promise((resolve) => { const list = receivedWaits.get(op) || []; list.push(resolve); receivedWaits.set(op, list); });
-  /* `work` settled within `ms`, else a rejection coded 'timeout' that names `what`. */
+  /* `work` settled within `ms`, else a rejection coded 'timeout' that names `what`. The timer keeps the process up: a
+     message on its way is waited for. */
   const within = (work, ms, what) => new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(Object.assign(new Error(`${what} took more than ${Math.round(ms / 1000)} s`), { code: 'timeout' })), ms);
-    if (typeof t.unref === 'function') t.unref();
     Promise.resolve(work).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   });
   const reachMs = options.reachMs > 0 ? options.reachMs : REACH_MS;
