@@ -30,9 +30,6 @@ on:
     # 11 minutes past every third hour: away from the hour and the half hour, when runs are likeliest to be dropped, and
     # away from codex-against-latest's 41.
     - cron: '11 */3 * * *'
-  # Temporary: one trial run of this branch before the workflow is on the default branch.
-  push:
-    branches: [claude-x9b3-cclatest]
   workflow_dispatch:
     inputs:
       version:
