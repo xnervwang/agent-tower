@@ -226,7 +226,7 @@ const QUEUE_READ_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
-  'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths',
+  'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths',
   'credentials', 'sessionStore']);
 /* The requests answered before the runners an earlier host left have stopped: none of them starts a program. */
 const UNGATED = new Set(['configure', 'conversations', 'stop', 'yield', 'detach']);

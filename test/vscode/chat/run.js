@@ -3165,13 +3165,14 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
-            // 3u. The MCP servers, in an output channel.
+            // 3u. The MCP servers OpenCode 2's configuration sets, in an output channel, without their state.
             const mcp = await exec('agentTower.chat.showMcpServers');
             /* The output view draws spaces as no-break spaces. */
-            const mcpShown = await until(() => page.evaluate(() => { const e = document.getElementById('workbench.parts.panel'); return !!e && /No MCP servers configured/.test(e.textContent.replace(/\u00a0/g, ' ')); }), 20000);
-            check(/No MCP servers configured/.test(mcp || '') && mcpShown, 'Show MCP Servers puts the output of opencode mcp list in an output channel', { mcp, mcpShown });
+            const mcpShown = await until(() => page.evaluate(() => { const e = document.getElementById('workbench.parts.panel'); return !!e && /No MCP servers are configured/.test(e.textContent.replace(/\u00a0/g, ' ')); }), 20000);
+            check(/as its configuration sets them/.test(mcp || '') && /No MCP servers are configured/.test(mcp || '') && /whether one is connected is not shown/.test(mcp || '') && mcpShown,
+              'Show MCP Servers lists the MCP servers OpenCode\'s configuration sets in an output channel, without their state', { mcp, mcpShown });
             await shot('22-mcp', { features: ['MCP servers'],
-              expect: 'The panel at the bottom shows the output channel "Agent Tower: MCP Servers": a line "$ opencode mcp list (…)", "No MCP servers configured" and a line on adding a server with opencode mcp add.',
+              expect: 'The panel at the bottom shows the output channel "Agent Tower: MCP Servers": "OpenCode\'s MCP servers for … as its configuration sets them (…)", "No MCP servers are configured.", a line saying each conversation connects them so their state is not shown, and a line on adding one with /mcp or opencode mcp add.',
               part: '#workbench\\.parts\\.panel' });
             await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
           }
@@ -3960,6 +3961,7 @@ async function main() {
     /* An OpenCode page's failed row has Copy and Bookmark, which keeps the error among the bookmarks, in a tab and in the
        side bar (lib/opencode-error-bookmark.js). */
     if (step('opencode-error-bookmark')) await require('./lib/opencode-error-bookmark').run({ page, call, check, shot, until, sleep, real });
+    if (step('opencode-store')) await require('./lib/opencode-store').run({ page, call, check, shot, until, sleep, frameWith, real, home: p.agentHome, folder: p.folder });
     if (step('gap-host')) await require('./lib/gap-host').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line, folder: p.folder, out: OUT, chatUris, front, home: p.agentHome });
     if (step('model-groups')) await require('./lib/model-groups').run({ page, call, check, until, sleep, shot, frameWith, real });
     if (step('prefill')) await require('./lib/prefill').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real });

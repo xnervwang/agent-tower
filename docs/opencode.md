@@ -125,6 +125,17 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 
 Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine, and it reads these two settings when it starts. A workspace can't have values of its own.
 
+## Permission rules, MCP servers, skills and instructions
+
+With OpenCode 2, an OpenCode chat page has these where a Claude Code page has its own: type `/` to find **MCP servers**, **Instructions** and **Permissions** under **Customize**, and `/skills` with the other commands. Each one reads what OpenCode keeps for the conversation's folder when you open it, and opens in VS Code's quick pick at the top of the window.
+
+- **Permissions** (`/permissions`) lists the rules that **Allow in this project** saved for the folder's project, which the title names. Folders outside a Git repository share one set of rules. Select a rule's trash button and confirm to remove it. OpenCode then asks again before doing that, in conversations that are already open too.
+- **MCP servers** (`/mcp`) lists the servers that OpenCode's configuration sets for the folder, each with its command or URL and the file that sets it. Select a server to open that file. The list doesn't show whether a server is connected, because each conversation connects its servers itself. **Add server…** asks for a name, whether to keep the server in the folder's configuration file or in OpenCode's global one, and a command or a URL, then runs `opencode mcp add`.
+- `/skills` lists the skills OpenCode finds for the folder, grouped by where they come from. Select one to open its `SKILL.md`.
+- **Instructions** (`/instructions`) lists the instruction files OpenCode reads for the folder: the folder's `AGENTS.md`, the ones in the folders above it, and the global one in OpenCode's configuration folder. In a folder without an `AGENTS.md`, OpenCode reads its `CLAUDE.md`, so that is the file listed; without a global `AGENTS.md`, it reads `~/.claude/CLAUDE.md`. Select a file to open it. A file that doesn't exist yet opens in a new editor tab, and isn't created until you save it.
+
+With OpenCode 1, only **Instructions** is available, and `/mcp` shows the output of `opencode mcp list`.
+
 ## Commands
 
 In the **Command Palette**, each command title starts with `Agent Tower: `.
@@ -142,7 +153,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 ### OpenCode versions
 
 - With OpenCode 2, **Stop agent** in a subagent's details in the [Agent map](chat.md#agent-map) stops that subagent, also while it waits for you to answer a request, which then ends unanswered. Stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only when you stop its turn.
-- OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
+- OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages, and the chat page has no **Permissions**, **MCP servers** or `/skills` list. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
 - Work plans also require Python 3.7 or later on the machine where OpenCode runs.
 - Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
 - **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.

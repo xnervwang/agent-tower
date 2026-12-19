@@ -1,0 +1,125 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * An OpenCode page's /permissions, /mcp, /skills and /instructions (chat/src/host/opencode-store.js), for
+ * test/vscode/chat/run.js, on the fake backend, whose saved data is the fake-saved.json the step writes in the chat
+ * pages' folder (chat/test/vscode/fake-backend.js savedData). Typed "/" the command menu lists MCP servers (Configured
+ * servers), Instructions (AGENTS.md files) and Permissions under Customize, as a Claude Code page lists its own there,
+ * and /skills among the slash commands. /permissions opens a quick pick titled with the project, a rule's Remove asks
+ * first in a modal that names the project and says OpenCode asks again, and once confirmed the rule is gone from the
+ * list and from the saved data. /mcp lists Add server… and each configured server with what it runs and the file it is
+ * set in, no state. /skills lists the skills under Project and Built in. /instructions in a folder with a CLAUDE.md and
+ * no AGENTS.md lists that CLAUDE.md, saying OpenCode reads it there, and the global AGENTS.md as none yet; Enter opens
+ * the CLAUDE.md, and no AGENTS.md is made. The step puts back the engine setting and removes the files it wrote.
+ */
+const fs = require('fs');
+const path = require('path');
+const { readMenu, sectionOf } = require('./t1-menu');
+
+const QUICK = '.quick-input-widget';
+/* The quick pick on show: its title and its rows' words. */
+function readQuick() {
+  const box = [...document.querySelectorAll('.quick-input-widget')].find((e) => e.offsetParent);
+  if (!box) return null;
+  const text = (n) => (n ? n.innerText.replace(/\s+/g, ' ').trim() : '');
+  return { title: text(box.querySelector('.quick-input-title')), placeholder: (box.querySelector('.quick-input-box input') || {}).placeholder || '',
+    rows: [...box.querySelectorAll('.quick-input-list .monaco-list-row')].filter((r) => r.offsetParent).map(text) };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, real, home, folder } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, frameWith, real, home, folder } = t;
+  if (real) return;
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;').catch(() => undefined);
+  const savedFile = path.join(home, 'fake-saved.json');
+  const claude = path.join(folder, 'CLAUDE.md');
+  const agents = path.join(folder, 'AGENTS.md');
+  const hadClaude = fs.existsSync(claude);
+  const hadAgents = fs.existsSync(agents);
+  const skillFile = path.join(folder, '.opencode', 'skills', 'release', 'SKILL.md');
+  fs.writeFileSync(savedFile, JSON.stringify({
+    project: { id: 'fake-project', directory: folder },
+    rules: [{ id: 'psv_one', action: 'shell', resource: 'echo *', created: 0 }, { id: 'psv_two', action: 'webfetch', resource: 'https://opencode.ai/*', created: 0 }],
+    servers: [{ name: 'docs', type: 'remote', url: 'https://docs.example/mcp', disabled: false, file: path.join(folder, 'opencode.json') }],
+    skills: [{ id: 'release', name: 'release', description: 'Prepare a release', path: skillFile, scope: 'project' },
+      { id: 'opencode', name: 'OpenCode', description: '', path: 'skill://opencode/SKILL.md', scope: 'builtin' }],
+  }));
+  if (!hadClaude) fs.writeFileSync(claude, '# Project notes\n');
+  const quick = (want, ms = 15000) => until(async () => { const q = await page.evaluate(readQuick).catch(() => null); return q && want(q) ? q : null; }, ms, 100);
+  const escape = async () => { await page.keyboard.press('Escape'); await until(async () => !(await page.evaluate(readQuick).catch(() => null)), 5000, 100); };
+  const typeCommand = async (f, words) => { await f.fill('#input', words); await sleep(300); await f.press('#input', 'Enter'); };
+  try {
+    await setting('agentTower.chat.engine', 'opencode');
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const f = await frameWith(page, '#input', 30000);
+    if (!check(!!f, 'a new OpenCode conversation opens')) return;
+    const agent = await until(() => f.evaluate(() => document.body.dataset.agent || '').catch(() => ''), 15000, 100);
+    check(agent === 'OpenCode', 'the page is an OpenCode page', { agent });
+
+    // The menu: Customize holds the three, as on a Claude Code page.
+    await f.fill('#input', '/');
+    const menu = await until(async () => { const m = await f.evaluate(readMenu).catch(() => null); return m && m.open && sectionOf(m, 'Customize').length ? m : null; }, 10000, 100);
+    const custom = sectionOf(menu, 'Customize').map((r) => [r.name, r.note]);
+    check(['MCP servers|Configured servers', 'Instructions|AGENTS.md files', 'Permissions|'].every((x) => custom.some((r) => r.join('|') === x)),
+      'Customize lists MCP servers (Configured servers), Instructions (AGENTS.md files) and Permissions, as a Claude Code page lists its own', { custom });
+    check(sectionOf(menu, 'Slash Commands').some((r) => r.name === '/skills'), '/skills is a slash command', { slash: sectionOf(menu, 'Slash Commands').map((r) => r.name) });
+    await shot('oc-store-1-menu', { features: ['OpenCode saved data'], expect: 'The command menu of an OpenCode page over its message box: under Customize the rows MCP servers ("Configured servers" at its right), Instructions ("AGENTS.md files") and Permissions, in the Claude Code panel\'s order.' });
+    await f.fill('#input', '');
+
+    // /permissions
+    await typeCommand(f, '/permissions');
+    const perms = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 2);
+    check(!!perms && perms.title.includes(folder.replace(require('os').homedir(), '~')) && perms.rows.some((r) => r.startsWith('shell: echo *')) && perms.rows.some((r) => r.startsWith('webfetch: https://opencode.ai/*')),
+      '/permissions lists the rules Allow in this project saved, titled with the project', perms);
+    await shot('oc-store-2-permissions', { features: ['OpenCode saved data'], expect: 'A quick pick at the top of the window titled "Permission rules saved for the project at …" with the rows "shell: echo *" and "webfetch: https://opencode.ai/*", each "allowed", and a trash button on the row under the pointer.' });
+    const row = page.locator(`${QUICK} .quick-input-list .monaco-list-row`, { hasText: 'shell: echo *' }).first();
+    await row.hover().catch(() => {});
+    await page.locator(`${QUICK} .quick-input-list .monaco-list-row .codicon-trash`).first().click({ timeout: 5000 }).catch(() => {});
+    const ask = await until(() => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; }).catch(() => ''), 10000, 100);
+    check(/Remove the rule "shell: echo \*"/.test(ask) && /the project at/.test(ask) && /asks before doing it again/.test(ask), 'Remove asks first, naming the project and saying OpenCode asks again', { ask });
+    await shot('oc-store-3-remove-ask', { features: ['OpenCode saved data'], expect: 'VS Code\'s modal "Remove the rule "shell: echo *"?" saying it allows this in the project at the workspace folder and that OpenCode then asks again, with Remove and Cancel.' });
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Remove$/ }).first().click({ timeout: 5000 }).catch(() => {});
+    const after = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 1);
+    const left = (() => { try { return JSON.parse(fs.readFileSync(savedFile, 'utf8')).rules.map((r) => r.id); } catch (_) { return null; } })();
+    check(!!after && after.rows[0].startsWith('webfetch:') && JSON.stringify(left) === '["psv_two"]', 'once confirmed the rule is removed and the list read again', { after, left });
+    await escape();
+
+    // /mcp
+    await typeCommand(f, '/mcp');
+    const mcp = await quick((q) => q.title === 'MCP servers' && q.rows.length >= 2);
+    check(!!mcp && /Add server/.test(mcp.rows[0]) && mcp.rows.some((r) => r.includes('docs') && r.includes('https://docs.example/mcp') && r.includes('opencode.json'))
+      && mcp.rows.every((r) => !/connected|needs auth|failed/i.test(r)), '/mcp lists Add server… and each configured server with where it connects and its file, no state', mcp);
+    await shot('oc-store-4-mcp', { features: ['OpenCode saved data'], expect: 'A quick pick "MCP servers": a first row "Add server…" with a plus, then under Configured the row "docs", "remote", with its URL and the opencode.json it is set in; no connected or failed marks.' });
+    await escape();
+
+    // /skills
+    await typeCommand(f, '/skills');
+    const sk = await quick((q) => /^Skills for/.test(q.title) && q.rows.length >= 4);
+    check(!!sk && sk.rows.some((r) => r.startsWith('release') && r.includes('Prepare a release')) && sk.rows.some((r) => /^OpenCode/.test(r)), '/skills lists the skills by where they come from', sk);
+    await shot('oc-store-5-skills', { features: ['OpenCode saved data'], expect: 'A quick pick "Skills for …" with a Project heading over "release" (Prepare a release, its SKILL.md path under it) and a Built in heading over "OpenCode".' });
+    await escape();
+
+    // /instructions
+    await typeCommand(f, '/instructions');
+    const ins = await quick((q) => /^Instructions for/.test(q.title) && q.rows.length >= 2);
+    check(!!ins && ins.rows.some((r) => r.startsWith('CLAUDE.md') && /reads it here, as this folder has no AGENTS\.md/.test(r)) && ins.rows.some((r) => r.startsWith('AGENTS.md') && /none yet/.test(r)),
+      '/instructions lists the folder\'s CLAUDE.md, which OpenCode reads there, and the global AGENTS.md as none yet', ins);
+    await shot('oc-store-6-instructions', { features: ['OpenCode saved data'], expect: 'A quick pick "Instructions for …": under Project "CLAUDE.md", saying OpenCode reads it here as the folder has no AGENTS.md, and under Global "AGENTS.md", every folder, none yet.' });
+    await page.keyboard.press('Enter');
+    const tab = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.fsPath : "";').catch(() => ''), 10000, 100);
+    check(tab === claude && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
+  } finally {
+    await page.keyboard.press('Escape').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    await setting('agentTower.chat.engine', was).catch(() => {});
+    try { fs.rmSync(savedFile, { force: true }); } catch (_) { /* gone */ }
+    if (!hadClaude) { try { fs.rmSync(claude, { force: true }); } catch (_) { /* gone */ } }
+    if (!hadAgents) { try { fs.rmSync(agents, { force: true }); } catch (_) { /* not made */ } }
+  }
+}
+
+module.exports = { run, readQuick };

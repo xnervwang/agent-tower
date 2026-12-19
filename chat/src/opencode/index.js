@@ -50,6 +50,7 @@
  * OpenCode, for the host that comes next.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const childProcess = require('child_process');
@@ -65,6 +66,8 @@ const { notTyped } = require('../notices');
 const { stopSession } = require('../host/agent-stop');
 const turnPages = require('../host/turn-pages');
 const compactionPoints = require('./compaction-point');
+const privateServer = require('./private-server');
+const savedData = require('./saved-data');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -290,6 +293,7 @@ function bedrockHelp(major) {
  *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
  *   openDatabase(file)  opens OpenCode's database read only, in place of node:sqlite (user-times.js)
  *   findOpenCode, startAcp, execFile, isAlive(pid)   test seams
+ *   spawnServer    what starts a private server for savedData() (private-server.js), in place of child_process.spawn
  */
 function createOpenCode(opts = {}) {
   const now = opts.now || Date.now;
@@ -659,6 +663,18 @@ function createOpenCode(opts = {}) {
     if (h && !(proc && h.before(proc.conn.lineStart))) h.onUpdate(u);
   }
 
+  /* The inline configuration OpenCode of version line `line` starts with, beside the permission rules (acpLaunch). */
+  function inlineConfig(line) {
+    let config = null;
+    try {
+      config = typeof settings.config === 'function' ? settings.config(line) : settings.config;
+    } catch (e) {
+      log(`building the extra OpenCode config failed: ${e.message}`);
+    }
+    if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
+    return config;
+  }
+
   /* `restarted`: started by restartSoon(), not for something asked of it. */
   function ensure({ restarted = false } = {}) {
     if (disposed) return Promise.reject(new server.OpenCodeError('disposed', 'OpenCode integration was disposed'));
@@ -674,13 +690,7 @@ function createOpenCode(opts = {}) {
     const g = ++gen;
     try { fs.mkdirSync(root, { recursive: true, mode: 0o700 }); } catch (_) { /* cwd falls back below */ }
     const line = (found.version && found.version.major) || 1;
-    let config = null;
-    try {
-      config = typeof settings.config === 'function' ? settings.config(line) : settings.config;
-    } catch (e) {
-      log(`building the extra OpenCode config failed: ${e.message}`);
-    }
-    if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
+    const config = inlineConfig(line);
     const started = start({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config, cwd: fs.existsSync(root) ? root : undefined,
       baseEnv: base, spawn: opts.spawn });
     let exited;
@@ -759,6 +769,18 @@ function createOpenCode(opts = {}) {
 
   /* The OpenCode in use, or the one that would start; throws like findOpenCode. */
   const foundNow = () => (proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } }));
+
+  /* The environment `acp` starts with (acpLaunch, inline configuration included), without its server password, as a
+     subcommand's (subcommandEnv): a private server in it reads what the conversations read. */
+  function storeEnv(found) {
+    const line = (found.version && found.version.major) || 1;
+    const launch = server.acpLaunch({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config: inlineConfig(line),
+      baseEnv: envGiven || baseEnv() });
+    const e = { ...launch.env };
+    delete e.OPENCODE_SERVER_PASSWORD;
+    return server.subcommandEnv({}, e);
+  }
+  const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
 
   /* Runs `opencode <args>` (subcommandArgs adds --standalone on 2.x); resolves { stdout, stderr }, or rejects with an
      OpenCodeError of `code` carrying OpenCode's error message. */
@@ -2353,6 +2375,86 @@ function createOpenCode(opts = {}) {
         log(`listing OpenCode's credentials failed: ${(e && e.message) || e}`);
         return null;
       }
+    },
+
+    /*
+     * What OpenCode 2 keeps on disk for folder `args.cwd`, read or changed in a private server of its own
+     * (private-server.js, saved-data.js), in the environment and inline configuration `acp` starts with (storeEnv):
+     *   'permissions'      { project: { id, directory }, rules: [{ id, action, resource, created }] }, the rules Allow
+     *                      always saved for the folder's project
+     *   'removePermission' { id }: removes that rule
+     *   'mcpServers'       { servers: [{ name, type, command | url, disabled, file }], project, global }: the configured
+     *                      MCP servers, and the files `opencode mcp add` writes for the folder and for every folder
+     *   'addMcpServer'     { name, global, command | url, environment, headers }: `opencode mcp add`; resolves { file }
+     *   'skills'           { started, skills: saved-data.js skillRows() }, `started` false when the folder's plugins
+     *                      had not started within the wait and the list may lack some
+     *   'instructions'     saved-data.js instructionFiles(), from the folders alone
+     * Throws an OpenCodeError 'unsupported' on OpenCode 1, which has no private server.
+     */
+    async savedData(op, args = {}) {
+      const found = foundNow();
+      const a = args && typeof args === 'object' ? args : {};
+      const cwd = typeof a.cwd === 'string' && path.isAbsolute(a.cwd) ? a.cwd : '';
+      const env = storeEnv(found);
+      const home = env.HOME || os.homedir();
+      /* Where OpenCode keeps its configuration: as `opencode debug paths` names it, else where it looks by default. */
+      const configDirOf = async () => {
+        try { const c = (await api.dataPaths()).config; if (c) return c; } catch (e) { log(`reading OpenCode's folders failed: ${e.message}`); }
+        return path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'opencode');
+      };
+      if (op === 'instructions') {
+        const configDir = await configDirOf();
+        return savedData.instructionFiles({ cwd: cwd ? realPath(cwd) : '', configDir, home, env, line: (found.version && found.version.major) || 1 });
+      }
+      if (!found.version || found.version.major < 2) throw new server.OpenCodeError('unsupported', 'This needs OpenCode 2.');
+      if (op === 'addMcpServer') {
+        if (!cwd && !a.global) throw new server.OpenCodeError('badRequest', 'There is no folder to add the server to.');
+        let args2;
+        try { args2 = savedData.mcpAddArgs(a); } catch (e) { throw new server.OpenCodeError('badRequest', e.message); }
+        const r = await new Promise((resolve, reject) => {
+          execFile(found.path, server.subcommandArgs(found.version, args2), { cwd: cwd || os.homedir(), timeout: 60000, env, windowsHide: true }, (err, stdout, stderr) => {
+            if (err) { reject(new server.OpenCodeError('mcpAddFailed', String(stderr || stdout || err.message).replace(ANSI, '').trim().slice(0, 300))); return; }
+            resolve(String(stdout || ''));
+          });
+        });
+        const m = /added to (.+?)\s*$/m.exec(r.replace(ANSI, ''));
+        return { file: m ? m[1].trim() : '' };
+      }
+      const dir = cwd ? realPath(cwd) : '';
+      const open = (fn) => privateServer.withServer({ bin: found.path, env, cwd: dir && fs.existsSync(dir) ? dir : (fs.existsSync(root) ? root : os.homedir()), spawn: opts.spawnServer }, fn)
+        .catch((e) => { throw e instanceof server.OpenCodeError ? e : new server.OpenCodeError('readFailed', String(e && e.message || e).slice(0, 300)); });
+      const here = privateServer.location(dir);
+      if (op === 'permissions') {
+        return open(async (s) => {
+          const where = dir ? await s.get(`/api/location?${here}`) : null;
+          const project = where && where.project && typeof where.project.id === 'string' ? { id: where.project.id, directory: String(where.project.directory || dir) } : null;
+          const listed = await s.get(`/api/permission/saved${project ? `?projectID=${encodeURIComponent(project.id)}` : ''}`);
+          const rules = (listed && Array.isArray(listed.data) ? listed.data : []).filter((r) => r && typeof r.id === 'string' && (!project || r.projectID === project.id))
+            .map((r) => ({ id: r.id, action: String(r.action || ''), resource: String(r.resource || ''), created: Date.parse((r.time && r.time.created) || '') || Number((r.time && r.time.created) || 0) || 0 }));
+          return { project, rules };
+        });
+      }
+      if (op === 'removePermission') {
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(a.id || ''))) throw new server.OpenCodeError('badRequest', 'Not a saved rule.');
+        await open((s) => s.del(`/api/permission/saved/${encodeURIComponent(a.id)}`));
+        return true;
+      }
+      if (op === 'mcpServers') {
+        const entries = await open((s) => s.get(`/api/config?${here}`));
+        const configDir = await configDirOf();
+        return { servers: savedData.mcpServers(entries), project: dir ? savedData.configFileIn(dir) : '', global: savedData.configFileIn(configDir) };
+      }
+      if (op === 'skills') {
+        const configDir = await configDirOf();
+        return open(async (s) => {
+          const started = dir ? await s.started(dir) : true;
+          const where = dir ? await s.get(`/api/location?${here}`) : null;
+          const listed = await s.get(`/api/skill${dir ? `?${here}` : ''}`);
+          const projectDir = where && where.project && typeof where.project.directory === 'string' && where.project.id !== 'global' ? where.project.directory : dir;
+          return { started, skills: savedData.skillRows(listed && listed.data, { projectDir, configDir, home }) };
+        });
+      }
+      throw new server.OpenCodeError('badRequest', `Not a reading of OpenCode's saved data: ${String(op).slice(0, 40)}`);
     },
 
     async mcpList() {

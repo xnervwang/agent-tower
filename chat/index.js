@@ -1159,6 +1159,10 @@ function start(context, log, gate, channel, core) {
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
+    /* An OpenCode page's /permissions, /mcp, /skills and /instructions, read from what OpenCode keeps on disk when one
+       runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
+    const ocStore = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
+      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
     /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
        saved history. With messages in it, the page is built for them. */
     const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
@@ -1223,7 +1227,7 @@ function start(context, log, gate, channel, core) {
         if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
-        if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        if (engine === 'opencode' && !(ocStore && ocStore.runs('mcp'))) list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         /* Claude Code's Clear session, in place of the program's /clear, which a chat page does not run. */
         /* /reset finds it too, as the program's /clear is also named. */
         if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: ['reset'] });
@@ -1233,10 +1237,11 @@ function start(context, log, gate, channel, core) {
         }
         /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
            Code conversation's /instructions, /hooks, /permissions and /memory open its dialogs (src/host/claude-extras.js). */
-        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions'))) {
+        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions')) && !(ocStore && ocStore.runs('instructions'))) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
+        if (ocStore) list.push(...ocStore.pageCommands());
         /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does, in the
            panel's words but on a Codex page. */
         list.push({ name: 'extension-settings', description: engine === 'codex' ? "Open Agent Tower's settings" : 'Open extension settings', icon: 'gear' });
@@ -1261,6 +1266,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'fork') return forkWithWords(entry.id, typeof text === 'string' ? text : '', panel.inSidebar === true && conv.engine !== 'codex' ? 'sidebar' : 'tab');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
+        if (ocStore && ocStore.runs(name)) return ocStore.run(name);
         if (name === 'mcp') return showMcp(entry.id);
         if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel, text);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
@@ -3782,7 +3788,8 @@ function start(context, log, gate, channel, core) {
     accountChanged: () => claudeAccountChanged() });
   subs.push(...claudeAccount.register());
 
-  /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
+  /* OpenCode's MCP servers in an output channel of its own: on OpenCode 2 those its configuration sets, on OpenCode 1
+     `opencode mcp list`; servers are added with an OpenCode page's /mcp or in OpenCode's configuration. For a
      Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude
      Code conversation, its program's (src/host/claude-extras.js mcpText). */
   let mcpChannel = null;
@@ -3799,6 +3806,18 @@ function start(context, log, gate, channel, core) {
     if (of && backend.engineOf(of) === 'claude') {
       const e = manager.get(of);
       const listed = await require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
+    /* On OpenCode 2 the servers its configuration sets for the conversation's folder (src/host/opencode-store.js
+       serversText), without their state: a private server's connections are not those of the conversations'. */
+    if (backend.canRename(undefined) === true) {
+      const e = of ? manager.get(of) : null;
+      const cwd = (e && e.conversation && e.conversation.cwd) || folderPaths()[0] || '';
+      let listed;
+      try { listed = require('./src/host/opencode-store').serversText(await backend.savedData('mcpServers', { cwd }), cwd); } catch (err) { listed = `OpenCode's MCP servers could not be read: ${(err && err.message) || err}`; }
       mcpChannel.clear();
       mcpChannel.appendLine(listed);
       mcpChannel.show(true);

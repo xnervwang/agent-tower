@@ -214,8 +214,7 @@
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged',
       description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.', section: 'Model', place: 6 },
-    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
-    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0 },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], rawLabel: 'Manage plugins', description: 'Install, enable, or disable plugins', section: 'Customize', place: 1,
       slashRow: { filterOnly: true, description: 'Install, enable, or disable plugins' } },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
@@ -251,9 +250,12 @@
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
      things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
-     /status does. */
+     /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions
+     are the rules Allow always saved, which it removes (src/host/opencode-store.js). */
   const AGENT_WORDS = Object.freeze({
-    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
+    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
+      permissions: Object.freeze({ description: 'View and remove saved permission rules' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
   });

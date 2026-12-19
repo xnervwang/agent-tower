@@ -1128,6 +1128,33 @@ function createOpenCode(opts = {}) {
     info: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, pid: process.pid, agent: { name: 'fake' } }),
     dataPaths: async () => ({ db: file }),
     mcpList: async () => 'No MCP servers configured (the fake backend has none)',
+    /* OpenCode 2's saved data (src/opencode/index.js savedData) from fake-saved.json in the chat pages' folder, which a
+       window test writes: { project, rules, servers, skills }. A rule removed and a server added are written back, a
+       server to `servers` with the file `opencode mcp add` would write; instructions are read from the folders as the
+       real backend reads them. */
+    savedData: async (op, args = {}) => {
+      const fileOf = path.join(chatHome(), 'fake-saved.json');
+      let d = {};
+      try { d = JSON.parse(fs.readFileSync(fileOf, 'utf8')); } catch (_) { d = {}; }
+      const save = () => fs.writeFileSync(fileOf, JSON.stringify(d, null, 2));
+      const saved = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'saved-data.js'));
+      const cwd = String((args && args.cwd) || '');
+      const configDir = path.join(chatHome(), 'fake-opencode-config');
+      if (op === 'instructions') return saved.instructionFiles({ cwd, configDir });
+      if (op === 'permissions') return { project: d.project || (cwd ? { id: 'fake-project', directory: cwd } : null), rules: d.rules || [] };
+      if (op === 'removePermission') { d.rules = (d.rules || []).filter((r) => r.id !== args.id); save(); return true; }
+      if (op === 'mcpServers') return { servers: d.servers || [], project: cwd ? saved.configFileIn(cwd) : '', global: saved.configFileIn(configDir) };
+      if (op === 'addMcpServer') {
+        saved.mcpAddArgs(args);
+        const file = args.global ? saved.configFileIn(configDir) : saved.configFileIn(cwd);
+        const server = args.url ? { type: 'remote', url: args.url, disabled: false } : { type: 'local', command: args.command, disabled: false };
+        d.servers = (d.servers || []).filter((x) => x.name !== args.name).concat([{ name: args.name, ...server, file }]);
+        save();
+        return { file };
+      }
+      if (op === 'skills') return { started: true, skills: d.skills || [] };
+      throw new Error(`the fake backend has no ${op}`);
+    },
     /* The credentials a window test wrote to fake-credentials.json in the chat pages' folder, in the shape of the real
        backend's credentials(); none until it writes one. */
     credentials: async () => {
