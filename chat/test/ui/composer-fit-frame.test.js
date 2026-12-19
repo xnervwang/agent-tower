@@ -77,7 +77,7 @@ function page(agent, { parts = [], narrow = false } = {}) {
      entries of the round it is told in. */
   const sized = (withPage = false) => resizes[0].cb(withPage ? [{ target: root }, { target: composer }] : [{ target: composer }]);
   return { tools, composer, root, frames, run, resize: () => resized.forEach((fn) => fn()), sized, changed: () => mutations[0].cb([]),
-    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, mutations, made, F: window.ComposerFit };
+    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, resizes, mutations, made, F: window.ComposerFit };
 }
 
 test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
@@ -227,4 +227,27 @@ test('the … button\'s open menu stays open as the row is fitted again while it
   p.changed();
   assert.ok(!info.hasAttribute('data-folded'), 'the button back in the row');
   assert.equal(menu.hidden, true, 'with nothing left in it, the fitting closes it');
+});
+
+test('a width of the box that differs by less than a pixel, its clientWidth the same, is fitted on the next frame', () => {
+  /* Where a CSS pixel is not a whole number of the screen's, as in a window zoomed out, the box can widen by a fraction
+     of a pixel after the row was fitted, and that fraction can be what the mode's words lacked then. */
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = page(agent);
+    const fine = p.resizes.find((r) => r !== p.resizes[0] && r.targets.length === 1 && r.targets[0] === p.composer);
+    assert.ok(fine, `${agent}: the box has an observer of its own for its exact width`);
+    p.composer.getBoundingClientRect = () => ({ left: 0, right: 380.5, top: 0, bottom: 26, width: 380.5, height: 26 });
+    p.composer.dataset.fit = 'probe';
+    p.sized();
+    assert.equal(p.frames.length, 0, `${agent}: the box's width observer sees no new clientWidth`);
+    fine.cb([{ target: p.composer }]);
+    assert.equal(p.frames.length, 1, `${agent}: the exact width's observer asks for a frame`);
+    p.run();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: and the row is fitted on it`);
+    fine.cb([{ target: p.composer }]);
+    assert.equal(p.frames.length, 0, `${agent}: with the width it was fitted at, nothing more`);
+    p.composer.clientWidth = 300;
+    fine.cb([{ target: p.composer }]);
+    assert.equal(p.frames.length, 0, `${agent}: a new clientWidth is left to the box's width observer`);
+  }
 });
