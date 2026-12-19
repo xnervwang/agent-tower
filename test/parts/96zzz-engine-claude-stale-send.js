@@ -200,6 +200,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'elsewhere: it is given held as `waiting`, which the receipt does not count as the conversation having taken it: it still waits to know');
     const history = await t.conv.history();
     eq((history.filter((e) => e.type === 'sendWait').pop() || {}).where, "Claude Code's panel", 'elsewhere: the whole history ends with why the message waits');
+    eq(t.conv.wouldWait(), { reason: 'elsewhere', where: "Claude Code's panel" }, 'elsewhere: wouldWait() says a message sent now would wait for the panel too');
     open = null;
     await t.conv.catchUp();
     const k = await until(() => t.prog.kids[0] && t.wrote(t.prog.kids[0], 'While the panel has it.') && t.prog.kids[0], 3000);
@@ -246,7 +247,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await t.conv.catchUp();
     const sent = t.conv.send('With a quiet terminal open.');
     const took = await until(() => t.wrote(k, 'With a quiet terminal open.'), 2000);
-    eq([!!took, t.prog.kids.length, t.waits().length], [true, 1, 0], 'open-quiet: a terminal that only has the conversation open does not hold a message for the program here');
+    eq([!!took, t.prog.kids.length, t.waits().length, t.conv.wouldWait()], [true, 1, 0, null], 'open-quiet: a terminal that only has the conversation open does not hold a message for the program here');
     if (took) { t.answer(k, 'Answered.'); await sent; }
   }
 

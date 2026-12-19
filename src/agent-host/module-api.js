@@ -290,6 +290,12 @@ function createModuleApi(inner) {
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: require('../../chat/src/host/engine-source').REFUSED };
     const why = codexDeliver.waiting(rec.engine, rec.conv) || waitingWhy(rec.conv);
     if (why) return { outcome: 'notReceived', reason: why, waiting: true };
+    /* A Claude Code conversation another process has open, with no program of its own here, keeps a message from its
+       page until that process lets it go (src/engines/claude/conversation.js wouldWait()); what is handed on from
+       elsewhere is not taken then, so that its sender can reach the process that has it (an inbox socket). */
+    let away = null;
+    try { away = rec.engine === 'claude' && typeof rec.conv.wouldWait === 'function' ? rec.conv.wouldWait() : null; } catch (_) { away = null; }
+    if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true };
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
     /* A read-only sub-agent takes nothing from elsewhere; its page shows no message box. */
     let ro = '';

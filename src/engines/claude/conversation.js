@@ -3106,6 +3106,17 @@ function createConversation(opts) {
     if (t.unref) t.unref();
     return true;
   };
+  /* Whether a message sent now would wait to be written (waitToWrite()), and why: { reason: 'stale' } while a stale
+     program has not gone, { reason: 'elsewhere', where } while no program runs here and another process has the
+     conversation open, else null. For what the conversation host hands on from elsewhere (module-api.js deliver()),
+     whose senders have other ways to reach such a conversation. */
+  conv.wouldWait = () => {
+    if (stale && proc && proc !== ending) return { reason: 'stale' };
+    if (proc && proc !== ending && proto && !proto.closed) return null;
+    let other = null;
+    try { other = elsewhere(id); } catch (_) { other = null; }
+    return other ? { reason: 'elsewhere', where: whereOf(other) } : null;
+  };
   /* The program stopped as stale (`pid`) has exited: the background commands, monitors and subagents that ran in it ended
      with it, which the next program reads from the transcript; the page gets a line that names them. */
   function switchedWork(pid) {
