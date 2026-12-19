@@ -4401,7 +4401,8 @@ function start(context, log, gate, channel, core) {
    is gone with the window. A Claude Code turn is not stopped: closing the conversation ends the claude program's input,
    and the program finishes the turn it is in before it exits (src/engines/claude/conversation.js dispose()). One in
    which a permission prompt or an MCP server's form waits is ended, as Claude Code's own panel ends its programs as the
-   window goes, and so is a program whose background subagent waits for a permission prompt. */
+   window goes, and so is a program whose background subagent waits for a permission prompt, and, within two seconds,
+   one that runs no turn but has work going, such as a subagent in the background. */
 function deactivate() {
   if (!running) return undefined;
   const { manager, backend, registration } = running;
