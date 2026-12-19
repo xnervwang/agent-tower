@@ -3505,7 +3505,10 @@
     /* ---- Esc on a running turn (escapeStep) ---- */
     /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
        press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. A request waiting
-       for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. */
+       for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. An approval
+       this page has answered (deps.answered) waits no longer, though the host has not said yet that it is over: an Esc
+       pressed right after the one that declined it arms the stop as on any running turn, as on Codex's own page,
+       rather than going to chat.js, which finds no request open and would stop the turn. */
     const stopBtn = $('stop');
     let stopArmed = 0;
     let escStops = true;
@@ -3517,7 +3520,8 @@
       const bg = $('background');
       if (bg && bg.open) return true;
       const items = typeof deps.items === 'function' ? deps.items() || [] : [];
-      if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision)) return true;
+      const answered = (it) => it.kind === 'permission' && typeof deps.answered === 'function' && deps.answered(it) === true;
+      if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision && !answered(it))) return true;
       const a = document.activeElement;
       return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
     };
