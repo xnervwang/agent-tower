@@ -332,8 +332,7 @@ async function run(t) {
 
     /* In a narrow tab, the box comes back from under a request opened in its place, once when the request is folded to
        its title and once when it is answered. From the first frame the box is shown, its row has the layout it settles
-       on, not the one fitted while the box was hidden. The turn sent again asks for the first request at once, and for
-       the next only once the STATES.go file is written again. */
+       on, not the one fitted while the box was hidden. */
     for (const name of [STATES.go, STATES.again, STATES.ask, STATES.last]) fs.rmSync(path.join(folder, name), { force: true });
     const narrowAt = await widthTo({ page, call, until }, f, NARROW[0]);
     check(!!narrowAt.width && Math.abs(narrowAt.width - NARROW[0]) <= 2, `the tab is made ${NARROW[0]}px wide`, narrowAt);
