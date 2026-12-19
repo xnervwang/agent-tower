@@ -10,9 +10,11 @@
  * and redo commands to a chat tab's own history, which holds nothing, ahead of its page. On each page, words typed in
  * the message box and then:
  *   the palette    its Undo takes the words back and its Redo brings them back
- *   the Edit menu  the same, from the window's own menu bar on Linux and Windows, opened with a click and its item
- *                  taken with the arrow keys and Enter; a Mac's menu bar is the system's, out of a page's reach, and
- *                  its Undo runs the command as the next line does, the focus left in place
+ *   the Edit menu  from the window's own menu bar on Linux and Windows, opened with a click and its item taken with
+ *                  the arrow keys and Enter: as in Claude Code's own panel, the box keeps its words, since the menu
+ *                  bar takes the focus out of the page and VS Code leaves it on the window as the menu closes; a
+ *                  Mac's menu bar is the system's, out of a page's reach, and leaves the focus where it was, so its
+ *                  Undo runs the command as the next line does
  *   the command    undo and redo run as an extension runs them, with the focus left in the box
  * and on the Claude Code page also:
  *   no focus       with the box's focus taken off it and nothing else on the page focused, the palette's Undo takes
@@ -128,9 +130,11 @@ async function run(t) {
 
   /* The box of page `f`, on agent `name`'s page. */
   const history = async (f, name, { more = false } = {}) => {
-    const expect = async (what, how, want) => {
+    /* With `stays`, `want` has to hold of the box once the page has had longer than it waits for the focus. */
+    const expect = async (what, how, want, { stays = false } = {}) => {
       await f.evaluate(watch).catch(() => false);
       const failed = await how();
+      if (stays) await sleep(1500);
       const { r, held } = await settle(f, want);
       const w = await page.evaluate(windowNow).catch(() => ({}));
       const events = await f.evaluate(() => (window.__menuUndoWatch || {}).events || []).catch(() => []);
@@ -152,9 +156,12 @@ async function run(t) {
       await shot('mu1-claude-palette-redo', { features: ['Undo and Redo from the menus'], part: '#workbench\\.parts\\.editor',
         expect: 'A Claude Code conversation with nothing sent. The message box holds the words "one two", brought back by the Command Palette\'s Redo after its Undo took them out; the tab\'s title shows no dot for unsaved changes.' });
     }
+    /* As in Claude Code's own panel (lib/menu-undo-official.js notes it): the window's menu bar takes the focus out of
+       the page, and as it closes VS Code does not give it back to a webview but leaves it on the window, where Undo
+       and Redo have nothing to take back; the box keeps its words, past the time the page waits for the focus. */
     if (MENU_BAR) {
-      await expect('the Edit menu\'s Undo takes them back', () => menu('Undo'), (r) => r.value === '');
-      await expect('and its Redo brings them back', () => menu('Redo'), (r) => r.value === WORDS);
+      await expect('the Edit menu\'s Undo leaves the box\'s words, as Claude Code\'s panel leaves its own', () => menu('Undo'), (r) => r.value === WORDS, { stays: true });
+      await expect('and so does its Redo', () => menu('Redo'), (r) => r.value === WORDS, { stays: true });
     }
     await f.click('#input');
     await expect('undo run as an extension runs it, the focus in the box, takes them back', () => command('undo'), (r) => r.value === '' && r.focused);
