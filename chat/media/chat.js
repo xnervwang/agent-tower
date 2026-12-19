@@ -3078,17 +3078,30 @@
   const sendBtn = $('send');
   const statusEl = $('status');
   const queuedEl = $('queued');
-  /* Each row of the log is marked data-drawn two frames after it comes, once a frame has drawn it and recorded its
-     height (chat.css #log > *): from then on it is skipped while out of sight and keeps that height. */
-  if (log && typeof MutationObserver === 'function' && typeof requestAnimationFrame === 'function') {
+  /* Each row of the log is marked data-drawn a frame after the first frame it is laid out at a height of its own, once
+     the browser has recorded that height (chat.css #log > *): from then on it is skipped while out of sight and keeps
+     that height. A row that comes hidden, or under display: none, has no height until it shows, so it is marked only
+     after it has been drawn, and never skipped at the 40px of a row not yet drawn. */
+  if (log && typeof MutationObserver === 'function' && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function') {
     const fresh = new Set();
     let marking = 0;
     const mark = () => { marking = 0; for (const e of fresh) if (e.isConnected) e.setAttribute('data-drawn', ''); fresh.clear(); };
-    const take = (nodes) => {
-      for (const n of nodes) if (n.nodeType === 1 && !n.hasAttribute('data-drawn')) fresh.add(n);
-      if (fresh.size && !marking) marking = requestAnimationFrame(() => { marking = requestAnimationFrame(mark); });
-    };
-    new MutationObserver((list) => { for (const m of list) take(m.addedNodes); }).observe(log, { childList: true });
+    const heightOf = (r) => (r.borderBoxSize && r.borderBoxSize[0] ? r.borderBoxSize[0].blockSize : r.contentRect.height);
+    const sized = new ResizeObserver((list) => {
+      for (const r of list) {
+        if (!(heightOf(r) > 0)) continue;
+        sized.unobserve(r.target);
+        if (r.target.isConnected) fresh.add(r.target);
+      }
+      if (fresh.size && !marking) marking = requestAnimationFrame(mark);
+    });
+    const take = (nodes) => { for (const n of nodes) if (n.nodeType === 1 && !n.hasAttribute('data-drawn')) sized.observe(n); };
+    new MutationObserver((list) => {
+      for (const m of list) {
+        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { sized.unobserve(n); fresh.delete(n); }
+        take(m.addedNodes);
+      }
+    }).observe(log, { childList: true });
     take(log.children);
   }
   const menuEl = $('menu');

@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The rows of the log out of sight are skipped (media/chat.css, content-visibility: auto on #log's children once
- * chat.js has marked them drawn, each keeping the height it was last drawn at), so that
+ * chat.js has marked them drawn, a frame after each was first laid out at a height of its own, so that each keeps the
+ * height it was last drawn at), so that
  * a key typed in the message box lays out and paints the rows in sight alone however long the conversation is: without
  * it, on a conversation of ten thousand rows each key that makes the bottom bar a line higher or lower lays every row
  * out again. Left out are what sticks to an edge of the log or stands over its end, which a skipped row could not keep
@@ -53,10 +54,54 @@ test('the log\'s rows out of sight are skipped once drawn, keeping the height th
   assert.ok(!all.some((r) => /#log/.test(r.selector) && r.decls.has('contain-intrinsic-size')), 'only the block size is held: a row\'s width stays the log\'s');
 });
 
-test('chat.js marks each row of the log drawn a frame after it comes', () => {
-  assert.match(CHAT_JS, /new MutationObserver\(\(list\) => \{ for \(const m of list\) take\(m\.addedNodes\); \}\)\.observe\(log, \{ childList: true \}\)/);
-  assert.match(CHAT_JS, /setAttribute\('data-drawn', ''\)/);
-  assert.match(CHAT_JS, /requestAnimationFrame\(\(\) => \{ marking = requestAnimationFrame\(mark\); \}\)/, 'two frames: one draws the row and records its height');
+/* The part of chat.js that marks the log's rows drawn, run with stand-ins of the observers and of the frames: `rows`
+   are { h } (the height the row is laid out at); `frame()` runs the frame callbacks waiting; `size(row)` reports the
+   row's height to the size observer as the browser does after a layout. */
+function marker(rows) {
+  const at = CHAT_JS.indexOf('  /* Each row of the log is marked data-drawn');
+  const end = CHAT_JS.indexOf('    take(log.children);\n  }\n', at);
+  assert.ok(at > 0 && end > at, 'the marking in chat.js');
+  const body = CHAT_JS.slice(at, end + '    take(log.children);\n  }\n'.length);
+  const el = (h) => ({ nodeType: 1, h, isConnected: true, attrs: {}, hasAttribute(k) { return k in this.attrs; }, setAttribute(k, v) { this.attrs[k] = v; } });
+  const log = { children: rows.map((r) => el(r.h)) };
+  let frames = [], mo = null, ro = null;
+  const watched = new Set();
+  class MO { constructor(fn) { this.fn = fn; mo = this; } observe() {} }
+  class RO { constructor(fn) { this.fn = fn; ro = this; } observe(e) { watched.add(e); } unobserve(e) { watched.delete(e); } }
+  // eslint-disable-next-line no-new-func
+  new Function('log', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', body)(log, MO, RO, (fn) => { frames.push(fn); return frames.length; });
+  return {
+    log, watched, el,
+    size: (...es) => ro.fn(es.map((e) => ({ target: e, borderBoxSize: [{ blockSize: e.h }], contentRect: { height: e.h } }))),
+    add: (e) => { log.children.push(e); mo.fn([{ addedNodes: [e], removedNodes: [] }]); },
+    remove: (e) => { e.isConnected = false; mo.fn([{ addedNodes: [], removedNodes: [e] }]); },
+    frame: () => { const f = frames; frames = []; for (const fn of f) fn(); },
+  };
+}
+
+test('chat.js marks a row drawn a frame after it is first laid out at a height of its own, and a hidden row only once it shows', () => {
+  const m = marker([{ h: 40 }, { h: 0 }]);
+  const [shown, hidden] = m.log.children;
+  assert.ok(m.watched.has(shown) && m.watched.has(hidden), 'every row is watched for its size');
+  m.size(shown, hidden);
+  assert.ok(!('data-drawn' in shown.attrs), 'not in the frame it is laid out in');
+  m.frame();
+  assert.ok('data-drawn' in shown.attrs, 'the frame after');
+  assert.ok(!m.watched.has(shown), 'and no longer watched');
+  assert.ok(!('data-drawn' in hidden.attrs) && m.watched.has(hidden), 'a row with no height is not marked and still watched');
+  hidden.h = 120;
+  m.size(hidden);
+  m.frame();
+  assert.ok('data-drawn' in hidden.attrs, 'marked once it shows');
+  const late = m.el(0);
+  m.add(late);
+  assert.ok(m.watched.has(late), 'a row that comes later is watched');
+  m.remove(late);
+  assert.ok(!m.watched.has(late), 'and no longer once it is gone');
+  const back = m.el(30);
+  back.attrs['data-drawn'] = '';
+  m.add(back);
+  assert.ok(!m.watched.has(back), 'a row put back that was drawn before keeps its mark');
 });
 
 test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {
