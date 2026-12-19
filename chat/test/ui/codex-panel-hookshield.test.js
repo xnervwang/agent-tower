@@ -9,7 +9,7 @@
  * trust, the open Codex pages with no message waiting read Review hooks again (src/host/codex-hooks.js followPlan, as
  * chat/index.js wires it): after an install the button comes with how many, a changed plugin changes the number, a
  * trust takes it away. Hooks listed as they were are not read again, and the pages of one channel and folder share one
- * read. A page whose message waits for the first pass is left to read them as that wait ends
+ * read. A page with a message waiting for the first pass reads them when that wait ends
  * (chat/test/ui/codex-panel-hookwait.test.js). The conversations' engine is a stand-in whose hooks/list answers from what
  * the stand-in Codex of the work plan holds, as Codex's reads them from disk on each call.
  */
@@ -134,10 +134,10 @@ test('the window\'s first pass installs the plugin: an open Codex page with no m
   assert.deepEqual(sorted(t.reads), ['/other', '/w'], 'one hooks/list for each folder, which its pages share, and none for the page whose message waits');
   assert.equal(d.shield(), null, 'that page reads them once its wait ends');
   assert.equal(await sending, 'sent', 'the message goes without waiting for the trust the pages ask for');
-  assert.ok(t.plan.trustAsk(), 'which they ask once the message is about to start a turn');
+  assert.ok(t.plan.trustAsk(), 'the pages ask for it once the message is about to start a turn');
   await started;
   await t.plan.whenIdle();
-  assert.deepEqual(sorted(t.reads), ['/other', '/w'], 'the ask left them as they were: nothing more is read');
+  assert.deepEqual(sorted(t.reads), ['/other', '/w'], 'asking for trust reads no hooks again');
   t.end();
 });
 

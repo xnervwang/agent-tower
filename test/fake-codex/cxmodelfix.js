@@ -6,28 +6,29 @@
 /*
  * What a new conversation's model, effort and first message depend on, for the stand-in app-server
  * (test/fake-codex-app-server.js, FAKE_CODEX_EXTRA), for test/parts/96zp-cxmodelfix-engine.js and the window step
- * cx-modelstart: the JSON of FAKE_CXMF_STATE is { config, account, requirements, models, readiness }:
+ * cx-modelstart. The methods answer from the JSON of FAKE_CXMF_STATE, { config, account, requirements, models,
+ * readiness }:
  *
- *   model/list                 `models`, else MODELS: gpt-astra the default, at its default effort low
+ *   model/list                 `models`, else MODELS, where gpt-astra is the default model, with default effort low
  *   config/read                { config }: `config`, config.toml's keys as Codex gives them (model, model_provider,
  *                              model_reasoning_effort)
- *   account/read               `account` 'chatgpt' (a ChatGPT sign-in), 'apikey' (an API key) or none; an OpenAI
+ *   account/read               `account` 'chatgpt' (a ChatGPT sign-in), 'apikey' or none; an OpenAI
  *                              sign-in required only on the openai provider (config.toml's model_provider openai or
- *                              not set), as Codex says a provider of its own takes none
+ *                              not set), since Codex asks no sign-in for a provider of its own
  *   configRequirements/read    { requirements }: `requirements`, null by default
  *   permissionProfile/list     Codex's three built-in profiles, all allowed
  *   windowsSandbox/readiness   { status: `readiness` }, where the state names one (for an engine made for win32)
- *   thread/start               the model asked for, else config.toml's, else gpt-astra, and the effort config.toml (or
- *                              the request's config) gives, null with none, as Codex reports a thread it starts; and
- *                              the approval settings asked for
+ *   thread/start               the model asked for, else config.toml's, else gpt-astra; the effort config.toml (or
+ *                              the request's config) gives, else null; and the approval settings asked for, as Codex
+ *                              reports a thread it starts
  *   config/batchWrite          sets each edit's dotted key path in `config` (a null value takes the key out), so that
  *                              the next config/read gives it
- *   turn/start                 answered by the stand-in itself; before that, for a model model/list does not have, the
- *                              warning notification Codex sends that the model has no metadata in its catalog
+ *   turn/start                 answered by the stand-in itself; for a model model/list does not have, it first sends
+ *                              the warning notification Codex sends that the model has no metadata in its catalog
  *
- * While the file FAKE_CXMF_HOLD names lists a method (one a line, or comma-separated), the answers to it are kept
- * back, and go, in order, as soon as it no longer lists it, as test/vscode/chat/helper/cx-model-relay.js keeps them
- * back in front of a real codex.
+ * While the file FAKE_CXMF_HOLD names lists a method (one a line, or comma-separated), the answers to that method are
+ * kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
+ * keeps them back in front of a real codex.
  */
 const fs = require('fs');
 

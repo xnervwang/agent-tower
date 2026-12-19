@@ -154,7 +154,7 @@ test('with the probes\' profile, an interrupt request during the stoppable turn\
   const bash = await within(call, 20000, 'the turn did not call Bash in 20 s');
   const asked = Date.now();
   c.abort();
-  const end = await within(ended, 8000, 'the turn did not end in 8 s of the interrupt');
+  const end = await within(ended, 8000, 'the turn did not end within 8 s of the interrupt');
   const result = events.find((e) => e.type === 'toolResult' && e.id === bash.id);
   assert.deepStrictEqual([bash.name, end.type, end.reason, !!result && result.isError, Date.now() - asked < 8000], ['Bash', 'turnEnd', 'aborted', true, true],
     'the Bash call\'s result is an error and the turn ends as aborted, within 8 s of the interrupt');

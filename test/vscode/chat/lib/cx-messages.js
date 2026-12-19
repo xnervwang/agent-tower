@@ -97,8 +97,8 @@ const codexFrame = (t, ms = 30000) => t.until(async () => {
 }, ms);
 
 /* Runs `body` on a new Codex page in the window's folder made a repository, the channel set to the stand-in program
-   for it; the tab is closed and the setting and the folder are as they were after it. `preview`, when given, is the
-   preview of the stand-in's conversations (FAKE_CODEX_PREVIEW), which titles the one the page starts. */
+   for it; afterwards the tab is closed and the setting and the folder are put back. `preview`, when given, is the
+   preview the stand-in gives its conversations (FAKE_CODEX_PREVIEW), and so the title of the one the page starts. */
 async function onCodexPage(t, what, body, preview = '') {
   const { call, check, sleep } = t;
   const { setting } = require('./window').helpers(call);
@@ -169,8 +169,8 @@ const picture = (t) => async (name, opts) => {
 const clipboard = (t) => t.call('return vscode.env.clipboard.readText();');
 const clearClipboard = (t) => t.call('await vscode.env.clipboard.writeText(""); return true;');
 
-/* In the page: the conversation's title in its header, the shared one of a tab (#pageHead) or Codex's own of the side
-   bar (#cxHead); null with neither. */
+/* In the page: the conversation's title in its header, the shared header of a tab (#pageHead) or Codex's own header in
+   the side bar (#cxHead); null with neither. */
 function headTitle() {
   const n = document.querySelector('#pageHead .title-text .title-inner') || document.querySelector('#pageHead .page-title') || document.querySelector('#cxHead .cx-head-title');
   return n ? n.textContent.trim() : null;
@@ -448,8 +448,8 @@ async function chatStep(t) {
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
 
     // 936. Copy as Markdown in the header's Copy menu. Every update from the extension carries its own head, so the
-    // conversation's own title is MD_TITLE too (the stand-in's preview), and the turn is drawn once the page has it from
-    // the extension: the updates after that one carry the same title, and none from before it is still on its way.
+    // conversation's own title is MD_TITLE too (the stand-in's preview). The turn is drawn only once the page shows that
+    // title from the extension: every later update carries the same title, and no earlier one is still on its way.
     const named = await until(() => chat.evaluate(headTitle).then((x) => (x === MD_TITLE ? true : null), () => null), 15000);
     if (!check(!!named, `the extension titles the conversation "${MD_TITLE}", the stand-in's preview`, await chat.evaluate(headTitle).catch(() => null))) return;
     if (!check(!!(await draw(t, chat, viewOf(MD_TURN, MD_TITLE), 'They pass now.')), 'the page draws the turn to copy', null)) return;

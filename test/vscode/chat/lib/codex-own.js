@@ -13,7 +13,8 @@
  * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
  * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
  * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at the layer of the hook that gave
- * it, a message a UserPromptSubmit hook blocked with the hook's warning line, and Agent Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's
+ * it, and a message a UserPromptSubmit hook blocked with the hook's warning line; then an Agent Tower notice, the
+ * wake-up badge, a plan update's explanation, and a permission request with Codex's
  * answers in its order, which a number key answers.
  */
 const fs = require('fs');
