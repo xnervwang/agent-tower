@@ -50,10 +50,8 @@
     ['File is covered by a Read deny rule in your permission settings and cannot be edited.', 'A Read rule matches this path.'],
     ['File is covered by a Read deny rule in your permission settings and cannot be written.', 'A Read rule matches this path.'],
   ]);
-  /* How a hook's refusal begins: its event, the tool, then the hook's script in brackets if the program names it. */
   const HOOK_LEAD = /^(PreToolUse):[\w-]{1,200} hook error: (?=\S)/;
   const HOOK_SCRIPT = /^(PreToolUse:\S+ hook error: )\[(?:[^[\]]|\[[^[\]]*\])*\]: \s*(?=\S)(?![\s\S]*\]: )/;
-  /* A script name short enough for the line under the sentence; a longer one goes into the box after a line break. */
   const SCRIPT_SHORT = /^.{0,70}$/;
   const PLUGIN_LEAD = /^Permission to use \w{1,20} denied by plugins? ((?:cc-plugin-[a-z-]{1,40}, ){0,9}cc-plugin-[a-z-]{1,40}): /;
   const PRIVACY_PLUGIN = 'cc-plugin-privacy';

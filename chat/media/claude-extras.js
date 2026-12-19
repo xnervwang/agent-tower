@@ -139,8 +139,8 @@
       before.slice(kind ? kind[0].length : 0).replace(NO_REASON, 'No reason provided'), at >= 0 ? r.slice(at + rule.length) : ''];
     return parts.map((p) => p.trim()).filter(Boolean).join('\n') || 'No reason provided';
   }
-  /* The classifier's reason in a refused call's result, or null when the result is not such a refusal; `tool` the tool
-     a permission rule would let run (reasonWords). */
+  /* The classifier's reason in a refused call's result, or null when the result is not such a refusal; `tool` goes
+     to reasonWords. */
   function blockedReason(text, tool = '') {
     const t = String(text || '');
     if (!t.startsWith(BLOCKED_HEAD)) return null;
@@ -1673,7 +1673,7 @@
    * page 'effort' (/model, /effort), and openContext() the box of what fills the context window (/context).
    */
   /* The messages /rewind lists, the last of which Edit prompt and retry takes ({ id, text, at, wakeup, origin, sender,
-     sending, hidden }, chat.js), picked as the Claude Code panel picks them: messages typed into the conversation that
+     sending, hidden }, chat.js), as the Claude Code panel picks them: messages typed into the conversation that
      have words, including those a supervisor or Agent Tower passed on, whose records the panel takes for typed ones;
      not a scheduled prompt, what another conversation or a subagent sent (its report and a task's end notice
      among them), a message not sent yet or one taken back. */

@@ -28,7 +28,7 @@
  *                              panel heads it ({ name, file, label, after, dir, words }, claude-call-head.js head()), or
  *                              without it name(tool, step) the label a call row gives the tool,
  *                              before the step's own words, each such row folded with its result under it;
- *                              unknown(step) the subject and fields of a call of a tool Claude Code does not have
+ *                              unknown(step) the subject and fields of a call to a tool Claude Code lacks
  *                              (claude-call-head.js unknownCall), or null }. A step that has not changed since the last
  *                              draw keeps its row; a step's folded row that was open stays open when drawn again. The
  *                              log's line runs from the call's dot to the last step's (lineInto()), measured once the
@@ -94,7 +94,7 @@
   /*
    * The body of call step `e`'s row, { end, box }, as the Claude Code panel's new look draws the same call among a
    * subagent's messages: open, like a row of the main conversation. `end` is the text at the row's right ('' for
-   * nothing); `box` what the box under the row holds, null for none: `command` ({ sign, text }) a shell's command
+   * nothing); `box` null for none: `command` ({ sign, text }) a shell's command
    * after its sign, `fields` ([name, value] pairs) the input other than the subject, for a tool Claude Code does not
    * have (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
    *   Bash, PowerShell   the box: the command, and the output once there is one;

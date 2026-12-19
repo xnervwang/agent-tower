@@ -8,7 +8,7 @@
  * program says of the call, where media/chat.js would otherwise write others:
  *
  * - A call declined where the program did not say why it did not run (`unrecorded`: src/engines/claude/mapper.js
- *   resultOutcome, as in a transcript an older program wrote), or whose result is, with nothing said of why, another of
+ *   resultOutcome, as in a transcript an older program wrote), or whose result is just another of
  *   the program's sentences for a call that did not end on its own (its stop line among them): the panel reads its
  *   result as an error it has no word for (declinedWord). An Edit, Write or NotebookEdit row says Not
  *   applied, or Stopped where the result is the stop line or the program's correction that the change was stopped while
@@ -49,9 +49,7 @@
   const LEAD_CODE = /^Exit code (-?\d{1,6})(?=\n|$)/;
   /* The words the engine gives a call that was refused, cancelled or never ran (mapper.js rowEndOf `endWord`). */
   const HELD_WORDS = new Set(['Not run', 'Blocked', 'Withheld', STOPPED]);
-  /* The ones shown in a declined call's pill; Blocked looks like a call auto mode refused. */
   const HELD_DECLINED = new Set(['Not run', 'Withheld', STOPPED]);
-  /* The start of the result of a command killed by the user's stop. */
   const STOPPED_LEAD = 'Exit code 137\n[Request interrupted by user for tool use]\n';
   const CODE_WORDS = new Map([[124, 'Timed out \u00b7 exit 124'], [137, 'Killed \u00b7 exit 137'], [139, 'Crashed \u00b7 exit 139'],
     [143, 'Terminated \u00b7 exit 143'], [144, 'Terminated \u00b7 exit 144']]);
@@ -59,8 +57,8 @@
   const UNDER_TIMEOUT = new RegExp(String.raw`(?:^|[;&|(\n"'])\s{0,9}(?:(?:\w{1,40}=\S{0,80}|sudo)\s+){0,5}(?:\S{0,80}/)?g?timeout\s`);
   /* The program's words for a silent command's exit code, matched by `exitMeaning` or, without one, by `exitWords`. */
   const QUIET_WORDS = Object.freeze([['no_match', 'No matches found'], ['condition_false', 'Condition is false'], ['files_differ', 'Files differ']]);
-  /* A command that runs more than one: joined by ;, &, a line break or ||, once a cd before it and the redirections
-     of both outputs (&> and >&) are left out. */
+  /* A command line that runs several commands, joined by ;, &, a line break or ||, after a leading cd and the
+     redirections of both outputs (&> and >&) are taken out. */
   const LEAD_CD = /^cd [^;&|<>(`\n]+(?:&&|;)/;
   const BOTH_OUTPUTS = /&>|>&/g;
   const SEVERAL = /\|\||[;&\n]/;
@@ -89,8 +87,8 @@
     return { word: it.endWord, declined: HELD_DECLINED.has(it.endWord) };
   }
 
-  /* Whether the result of failed call `item` is only what the program wrote for the model (its parts for the model
-     alone, the engine's `forClaudeParts`), of which the panel says nothing at the row's end. */
+  /* Whether the result of failed call `item` holds only the parts written for the model (the engine's
+     `forClaudeParts`); the panel shows nothing at the end of such a row. */
   function muted(item) {
     const it = item && typeof item === 'object' ? item : {};
     const text = String(it.result || '');

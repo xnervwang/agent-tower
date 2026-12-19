@@ -23,8 +23,8 @@
  *   OPEN_LEAST               the list's minimum height while the folded rows are shown
  *   openScroll(o)            how far the list scrolls once the folded rows are shown, so that the More models row is
  *                            near its top with the row over it in sight: `o` is { listHeight, above, moreTop, listTop },
- *                            the list's height, the height of the row over the More models row and the tops of the
- *                            two
+ *                            the list's height, the height of the row above More models, and the tops of More models
+ *                            and the list
  *   tellsReader(platform, onCombobox)
  *                            whether the page says the More models row's new state to a screen reader as it opens or
  *                            folds: not on Linux while focus is on the combobox whose active option is that row, where

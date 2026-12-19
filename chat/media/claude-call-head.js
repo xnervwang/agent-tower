@@ -57,10 +57,10 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeCallHead = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The longest command the panel puts in words. */
+  /* Commands longer than this get no words from the panel. */
   const COMMAND_MAX = 2000;
   /* A plain argument: a short relative or absolute path of word characters, dots, slashes and hyphens, not an option,
-     not under a system folder and with no hidden part. SECRET rules out anything that looks like a secret. */
+     not under a system folder and with no hidden part. */
   const PLAIN = /^(?!-|\/\/)(?!.*(?:^|\/)(?:proc|sys|dev|etc|private)(?:\/|$))(?!.*(?:^|\/)\.(?!\.?(?:\/|$)))[\w./-]{1,64}$/i;
   const SECRET = /[A-Za-z0-9]{20,}|sk-|ghp_|gho_|xox|AKIA|eyJ|memory|secret|credential|token|passw|api.?key|id_rsa|id_dsa|id_ed25519|id_ecdsa|(?:^|[^a-z])id_mldsa|_netrc|private.?key|signing.?key|passphrase|cookie|^\/(?:private\/)?etc(?:\/|$)|~\d|\.(?:pem|key|p12|pfx|jks|ppk|env|keychain)(?:[._-]|$)/i;
   /* A cd or a recursive search into one of these folders gets no words: home, a parent, the root, system folders. */
@@ -152,7 +152,7 @@
     return undefined;
   }
   const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
-  /* Several parts' words in one line: the first two joined by "and", more by commas and how many more. */
+  /* Several parts' words in one line: "A and b" for two, "A, b, and N more" for more. */
   function joined(words) {
     const all = words.filter((w, i) => words.indexOf(w) === i);
     const [first, second] = all;
@@ -239,9 +239,6 @@
     const running = calls.filter((c) => c.state === 'running').pop();
     if (running) return { label: 'Now', step: running };
     const last = calls[calls.length - 1];
-    /* Fewer calls known than the program's progress has counted: the newest call has not arrived, so the last known
-       one is not the last (the panel's lastCallOf does the same). Steps dropped from the start of the list count as
-       known. */
     if (!last || calls.length + (Number(dropped) || 0) < (Number(toolUses) || 0)) return null;
     const input = last.head && typeof last.head === 'object' ? last.head : {};
     return input.command && !input.description ? null : { label: 'Last', step: last };
@@ -249,7 +246,7 @@
 
   /* The calls that work on a file, by the field that names it. */
   const FILE_FIELDS = Object.freeze({ Read: 'file_path', Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' });
-  /* Where Claude Code keeps a plan, whose file the panel names "plan" on the row that writes it. */
+  /* Where Claude Code keeps plans; the panel labels a write to one of these files "plan". */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
   const text = (v) => (typeof v === 'string' ? v : '');
 

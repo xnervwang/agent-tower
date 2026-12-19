@@ -15,7 +15,7 @@
  *                         which is the row's button, with an arrow after it; at the line's right what the subagent is
  *                         at (agentEnd(): while it works, the step the program's progress gives on a Claude Code
  *                         page, a verb then a file's name ("Reading a.js") or the whole step, and nothing there
- *                         while the call has no result yet (a subagent in the foreground), else its last call,
+ *                         for a subagent in the foreground, whose call has no result yet; else its last call,
  *                         Waiting while it waits on work of its own,
  *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
  *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
@@ -208,7 +208,7 @@
    * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended even though
    * there is no such word (its result is only the program's stop line): the row then shows nothing of what the
    * subagent was at; `step` what it is at while it works and `held` whether the call has no result yet (agentEnd()).
-   * The title becomes the row's button in place of its head and keeps whether the row is open.
+   * The title becomes the row's button in place of its head.
    */
   function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, held = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;

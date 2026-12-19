@@ -45,7 +45,7 @@
  *                          is a Bedrock profile's ARN gets the name the button would give it with no other row and no
  *                          reply counted (its family, "Opus", for a family's own row whose name is the ARN, else the
  *                          profile's id), its line has the profile's id in place of the ARN, or the id in brackets
- *                          when a row so named by its family has no ARN in its line, and `address` is its model in
+ *                          when the row, named by its family, has no ARN in its line, and `address` is its model in
  *                          full; any other row keeps its name and line with '' for `address`, and so does a profile's
  *                          row that none of this changes
  *   menuWords(value, name, description, { shared, promo })
@@ -322,8 +322,6 @@
     const value = row ? row.value : now;
     if (!value || !rows.length) return { name: '', address: '' };
     const named = servedName(model, list, served, current) || pillName(model) || (row ? row.displayName : fromId(now, OTHER));
-    /* The row whose name the panel shows: the row itself when it has a name of its own, else the row whose name
-       pickedName looks up, which a reply from another model can change. */
     const reply = countedReply(served, current);
     const looked = row && ownName(row) ? row.displayName : pickedName(value, reply, rows);
     const by = looked === undefined ? undefined : row && row.displayName === looked ? row : rows.find((r) => r.displayName === looked);
