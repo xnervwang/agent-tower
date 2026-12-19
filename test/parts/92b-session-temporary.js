@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Temporary conversations in the session list (src/session-list.js, src/session-store.js): started from the New bar or
- * registered by their source, left out of every section, given a grace period once closed that is written to the store,
+ * registered by their source, left out of every section, given a grace period, written to the store, once closed,
  * deleted by their source when it ends, kept or deleted at once from the notification, and never made temporary by a
  * source once the user has written to them. Closing one starts its countdown at the tab event, whatever still runs in
  * it, and one never sent a message is deleted at once. The countdown's lines sit above the list, a button pressed once
@@ -337,12 +337,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const told = said(t, /Temporary conversation "Still busy" was closed/);
     eq([rec.closedAt, rec.deleteAt, rec.title, told.length, told[0] && /stop 2 running background commands or sub-agents/.test(told[0].message), told[0] && told[0].buttons, list.closedTemporary('codex', 'busy')],
       [now0 + MIN, now0 + 11 * MIN, 'Still busy', 1, true, ['Keep', 'Delete Now', 'Open'], true],
-      'the tab event starts the countdown of one still running a turn and background work, and the notice says how many running commands and sub-agents deleting it stops');
+      'the tab event starts the countdown even for one still running a turn and background work, and the notice says how many running commands and sub-agents deleting it would stop');
     eq(list.closedTemporary('codex', 'quiet'), false, 'a conversation still shown is not closed');
     const { backgroundCount } = require(path.join(root, 'chat', 'src', 'host', 'background-count.js'));
     eq(backgroundCount({ background: [{ kind: 'shell' }, { kind: 'detached' }, { kind: 'subagent', backgrounded: true }, { kind: 'subagent', backgrounded: false },
       { kind: 'worker' }, { kind: 'session' }], detached: 1 }), 4,
-    'a row counts background commands, detached ones and those that left OpenCode included, and sub-agents running in the background, but not a sub-agent of the turn or a conversation of its own');
+    'a row counts background commands, including detached ones and those that left OpenCode, and sub-agents running in the background, but not a sub-agent of the turn or a conversation of its own');
     clock = now0 + MIN + 5000;
     await list.refresh({ relist: true });
     eq([list.store().record('codex', 'busy').temp.closedAt, said(t, /"Still busy" was closed/).length], [now0 + MIN, 1],

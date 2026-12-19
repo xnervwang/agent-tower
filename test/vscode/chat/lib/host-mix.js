@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * Installs a later build of Agent Tower, of the same version or a later one, over a release whose conversation host has
- * work going, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the
- * stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
+ * Installs a newer build of Agent Tower (the same version number or a higher one) over a release whose conversation
+ * host has work going, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and
+ * the stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
  * (oldPackage()). Its host runs three Claude Code conversations (one running a command that has not ended, one waiting
  * for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle OpenCode and an idle
  * Codex conversation.
  *
  * The package under test is installed over it with --force, in the same extensions and user data folders, and the
- * window is only reloaded. Every chat tab then has its page with its history, and the page loads the installed
- * package's own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
+ * window is only reloaded. Every chat tab then opens its page with its history, loading the installed package's
+ * own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
  * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the
  * conversations' work while a window has claimed the host for the new build (run/<host>/build.json,
  * src/agent-host/handoff.js), and the idle Claude Code, Codex and OpenCode conversations each answer a message through
@@ -141,7 +141,7 @@ async function run(t) {
     }
     return null;
   };
-  /* Waits until the page of `id` is idle with `text` in it at least `times` times. */
+  /* Waits until the page of `id` is idle and shows `text` `times` times or more. */
   const answered = (id, text, times = 1, ms = 60000) => until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
     const n = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
@@ -228,7 +228,7 @@ async function run(t) {
     const fb = await front(busy.id);
     const fa = await front(ask.id);
     check(!!fb && !!(await fb.evaluate(() => document.body.dataset.status === 'working').catch(() => false)) && !!fa && !!(await fa.$(ALLOW)),
-      'host-mix: on their pages, the command still runs and the Claude Code permission still waits');
+      'host-mix: on their pages, the command is still running and the Claude Code permission request is still open');
     check(!!(await say(idle.id, 'Say the single word idleswapped')) && !!(await answered(idle.id, 'idleswapped', 2)), 'host-mix: the idle Claude Code conversation answers a message through the released host');
     check(!!(await say(cx, 'Hello again after the swap')) && !!(await answered(cx, 'Running it.', 2)), 'host-mix: so does the Codex one');
     check(!!(await say(oc, 'Say: after the swap')) && !!(await answered(oc, 'after the swap', 2)), 'host-mix: and the OpenCode one');

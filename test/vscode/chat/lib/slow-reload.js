@@ -12,8 +12,8 @@
  * opening it again; and a message typed into the tab after each reload is answered. AGENT_TOWER_CHAT_SLOW_RELOADS sets
  * how many reloads there are, 2 by default. Last, with the conversation behind the page let go of in the window, a
  * message typed there is kept by the window until the conversation host says it has it (src/agent-host/remote.js
- * send()), which then has the conversation answer it: the box lets it go, the page says nothing of it not being sent,
- * and once the conversation's tab opens again its page has the message once, with the reply after it.
+ * send()), which then has the conversation answer it: the box lets it go, the page shows no notice that it was not
+ * sent, and once the conversation's tab opens again its page has the message once, with the reply after it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,8 +30,8 @@ const BUSY = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   while (Date.now() - from < arg.ms) { Math.sqrt(from); }
   return { active: !!(e && e.isActive), waitedMs: from - t0, heldMs: Date.now() - from };`;
 const REOPENED = /has no extension host behind it: opening it again/;
-/* The window's lines of a message's send through the conversation host (src/agent-host/remote.js send()): the message
-   kept while it reaches the conversation there, and dropped from what the window keeps once the host has it. */
+/* The window's log lines for sending a message through the conversation host (src/agent-host/remote.js send()): the
+   message kept while it reaches the conversation there, and dropped from what the window keeps once the host has it. */
 const REACHING = /sending ([0-9a-f]+) to [^:]*: reaching its conversation in the host/;
 const HAS_IT = (op) => new RegExp(`sending ${op} to [^:]*: the host has it`);
 
@@ -121,8 +121,8 @@ async function run(t) {
     console.log(`  note  slow reloads: the tab was opened again after ${reopened} of ${times}`);
     await shot('slow-reload-01-answered', { features: ['slow reload'], part: EDITOR,
       expect: `A chat tab in front; the end of its page shows the message "Reply with only the word slowword${times}." and under it the reply "slowword${times}".` });
-    /* The page left with a conversation this window let go of, as one that lost it: a message typed there is kept by
-       the window until the conversation host has it, and the conversation the host keeps answers it, once. */
+    /* A page still showing a conversation this window let go of: a message typed there is kept by the window until the
+       conversation host has it, and the host's conversation answers it once. */
     if (f) {
       const dropped = await ext('return api.test.dropConversationOf(arg);', id);
       const WORD = 'slowlost';
@@ -139,7 +139,7 @@ async function run(t) {
       }, 60000);
       const left = await look(f);
       check(dropped && !!kept && kept.has === 1 && left.box === '' && !/sent/.test(left.note || ''),
-        'a message typed into a page whose conversation this window let go of is kept by the window until the conversation host has it: the box lets it go and the page says nothing of it not being sent',
+        'a message typed into a page whose conversation this window let go of is kept by the window until the conversation host has it: the box lets it go and the page shows no notice that it was not sent',
         { dropped, kept, page: left, log: sends().slice(-8) });
       await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
       await sleep(1500);

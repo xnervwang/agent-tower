@@ -266,7 +266,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       fs.appendFileSync(rollout, '{"type":"response_item"}\n');
       const told = await until(() => events.some((ev) => ev.sessionId === H2 && !ev.released));
       eq([refused && refused.code, quiet, told, events.some((ev) => ev.sessionId === H2 && ev.released === true)], ['elsewhere', 0, true, false],
-        'while another window has a conversation, nothing is told while its rollout stays as it was, and a change to it there is told, not as released');
+        'while another window has a conversation, no event comes while its rollout is unchanged, and a change to it there brings an event that does not say released');
       locks();
       await until(() => events.some((ev) => ev.sessionId === H2 && ev.released === true));
     }
@@ -387,7 +387,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const gaveUp = await until(() => lines.some((l) => l.includes(H4) && /cannot be followed on this system/.test(l)));
       await wait(150);
       eq([gaveUp, ev5.some((ev) => ev.sessionId === H4 && ev.released === true)], [true, false],
-        'and one with no lock file to follow is let be: not told released');
+        'and one with no lock file to follow is left alone and not reported as released');
       const e2 = use(make({ FAKE_CODEX_HELD: H1, FAKE_CODEX_RELEASING: R1 }, { proc: procOff, alive: (pid) => pid === FP(4700) || pid === FP(4600) }));
       record({ pid: FP(4700), open: [H1] });
       record({ pid: FP(4600), open: [], closed: { [R1]: Date.now() } });

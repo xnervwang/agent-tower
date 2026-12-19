@@ -7,8 +7,8 @@
  * Taking back a message sent to a Claude Code conversation that waits to be written at all (conversation.js
  * waitToWrite(), takeBack()), and the prompts of its session that a program takes up again (background.js
  * sessionJobsIn(), resumed()):
- *   - two messages sent while a stale program runs a turn of its own are each given held as `waiting` at once, and the
- *     queue names both; takeBack() takes each back, the queue and the line over them follow, neither is written to any
+ *   - two messages sent while a stale program runs a turn of its own are each held at once (`waiting`), and the queue
+ *     names both; takeBack() takes each back, the queue and the line over them follow, neither is written to any
  *     program, and their send() resolves with nothing;
  *   - a message that waits while Claude Code's panel has the conversation open is named by the queue, which the whole
  *     history ends with too; taken back, it is not written once the panel lets the conversation go;
@@ -148,7 +148,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const settled = (p) => Promise.race([p, wait(1000).then(() => 'pending')]);
   const timers = (t) => lastPending(t).items.filter((x) => ['timer', 'loop', 'wakeUp'].includes(x.kind)).map((x) => [x.kind, x.id || '', x.armed === true]).sort();
 
-  // 1. Two messages wait for a stale program's own turn: each is held at once, and each can be taken back.
+  // 1. Two messages behind a stale program's own turn.
   {
     const t = setup('turn');
     const k = await schedule(t);
@@ -164,7 +164,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const second = t.conv.send('Second that waits.');
     await until(() => heldOf(t, 'First that waits.') && heldOf(t, 'Second that waits.'), 1000);
     const a = heldOf(t, 'First that waits.'), b = heldOf(t, 'Second that waits.');
-    eq([!!a && a.waiting === true, !!b && b.waiting === true], [true, true], 'turn: both messages are given held at once, as waiting to be written');
+    eq([!!a && a.waiting === true, !!b && b.waiting === true], [true, true], 'turn: both messages are held at once, waiting to be written');
     eq(lastQueue(t), [a && a.messageId, b && b.messageId], 'turn: the queue names both, in the order sent');
     eq(await t.conv.takeBack(b ? b.messageId : ''), true, 'turn: takeBack() takes the second one back');
     eq([withdrawn(t, b && b.messageId), lastQueue(t), await settled(second)], ['takenBack', [a && a.messageId], null],

@@ -59,7 +59,7 @@ test('a click makes a box 240 wide from just left of it, its first line\'s middl
   assert.equal(edge.y, 300 - 46);
 });
 
-test('as much of what is typed as fits below the box\'s top is taken; a change that is not an addition and does not fit is not', () => {
+test('as much of what is typed as fits below the box\'s top is taken; a replacement that does not fit leaves the old text', () => {
   const L = fixed();
   /* A box two lines high from its top to the canvas's bottom: 2 × 30 + 16 = 76. */
   const draft = { text: '', bounds: { x: 0, y: 224, width: 116, height: 46 }, style: { size: 24 }, surface: BOX };
@@ -93,10 +93,10 @@ test('the text tool\'s press opens a box at its size and colour; the words go on
   assert.deepEqual([t.text, t.style.size, t.style.color, t.objectId], ['', 24, '#2563eb', null]);
   assert.equal(e.setText('Hello'), 'Hello');
   assert.equal(e.isEmpty(), false, 'words being typed are a drawing to attach');
-  assert.equal(click(e, 300, 250), true, 'a press elsewhere puts them on the canvas and goes on as a press of the select tool');
+  assert.equal(click(e, 300, 250), true, 'a press elsewhere puts them on the canvas and then acts as a select-tool press');
   assert.equal(e.getSnapshot().textEdit, null);
   assert.deepEqual(texts(e), ['Hello']);
-  assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId], ['select', null], 'the select tool is picked, and the press on nothing let the words go');
+  assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId], ['select', null], 'the select tool is active, and the press on empty canvas leaves nothing selected');
   e.setTool('text');
   click(e, 300, 250);
   e.commitText();
@@ -114,7 +114,7 @@ test('words put on the canvas are picked with the select tool; the text tool\'s 
   const [o] = e.getSnapshot().document.objects;
   assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId], ['select', o.id]);
   e.setTool('text');
-  assert.equal(e.getSnapshot().selectionId, null, 'another tool lets the words go');
+  assert.equal(e.getSnapshot().selectionId, null, 'picking another tool deselects the words');
   assert.equal(click(e, o.bounds.x + T.PADDING + 10, o.bounds.y + T.PADDING + 15), 'picked');
   assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId, e.getSnapshot().textEdit], ['select', o.id, null]);
   assert.equal(e.editPicked(), true);

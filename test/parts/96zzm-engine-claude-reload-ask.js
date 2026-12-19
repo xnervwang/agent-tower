@@ -6,20 +6,20 @@
 /*
  * A Claude Code conversation let go (src/engines/claude/conversation.js dispose()), as a window that reloads or closes
  * lets it go, while a permission prompt of its turn waits: the program takes its input closing as a refusal of the call
- * and the model would go on, so the program is killed once it has refused the call, or after the asked wait when it
- * does not, as Claude Code's own extension ends its programs as the window goes. A plan's prompt is ended so too. A
- * question's the program ends the turn for by itself, and a turn whose prompt was answered goes on to its end as before.
- * The engine's dispose() waits for such a program to be gone, so that the window it goes with does not go first.
+ * and the model would go on, so the program is killed once it has refused the call, or after askedStopMs when it does
+ * not, as Claude Code's own extension ends its programs as the window goes. A plan's prompt is ended so too. For a
+ * question the program ends the turn by itself, and a turn whose prompt was answered goes on to its end as before.
+ * The engine's dispose() waits for such a program to exit, so that its window does not close first.
  * Against a stand-in program with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
 
 /* The stand-in: answers every control request; for a message it begins a turn that calls FAKE_TOOL (Bash by default)
-   and asks for its permission. Answered, the call runs and the turn ends once the input closes. Unanswered when the input
-   closes, it refuses the call as the program does ("Tool permission stream closed"), FAKE_REFUSE_MS after, and,
-   FAKE_AFTER_END_MS later, the model goes on and the turn ends; with FAKE_QUIET_AT_END=1 it says nothing and runs on; a question it cancels and
-   ends the turn as interrupted. It notes SIGTERM and exits. What it sees goes to FAKE_LOG. */
+   and asks for its permission. Answered, the call runs and the turn ends once the input closes. Unanswered when the
+   input closes, it refuses the call as the program does ("Tool permission stream closed"), FAKE_REFUSE_MS after, and,
+   FAKE_AFTER_END_MS later, the model goes on and the turn ends; with FAKE_QUIET_AT_END=1 it says nothing and runs on; a
+   question it cancels and ends the turn as interrupted. It notes SIGTERM and exits. What it sees goes to FAKE_LOG. */
 function askingProgram() {
   const fsx = require('fs');
   const args = process.argv.slice(2);
@@ -97,7 +97,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
   const started = [];
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (_) { return false; } };
 
-  /* A conversation on the stand-in; `fakeEnv` sets its FAKE_ variables, `askedStopMs` the asked wait. */
+  /* A conversation on the stand-in; `fakeEnv` sets its FAKE_ variables, `askedStopMs` the wait before such a kill. */
   const open = (name, fakeEnv, askedStopMs) => {
     const dir = tmp(`reload-ask-${name}`);
     const cwd = path.join(dir, 'cwd');
@@ -136,7 +136,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       eq(gone, true, 'stopping() of a conversation let go while a permission prompt waits resolves once its program has exited');
       const out = await exited(c, 6000);
       eq([!!ask && ask.type, pid > 0, out, said().includes('refused'), said().includes('SIGTERM'), said().includes('went on')], ['permission', true, true, true, true, false],
-        'a conversation let go while a tool call\'s permission prompt waits has its program killed once the program refused the call, before the model goes on, a second dispose() included');
+        'a conversation let go while a tool call\'s permission prompt waits has its program killed once the program refused the call, before the model goes on, also when dispose() is called again');
       eq([lines.includes(`claude (pid ${pid}): the engine stops it: the conversation was closed; a permission prompt waited, so it is killed once it has refused the call`),
         lines.includes(`claude (pid ${pid}): killed, since it gave the call that waited its result`),
         lines.includes(`claude (pid ${pid}) exited with code 143, stopped by the engine: the conversation was closed`), lines.some((l) => /not killed: it finishes the turn/.test(l))],
@@ -163,7 +163,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       const took = Date.now() - t0;
       eq([!!ask && ask.type, done, took >= 300, alive(pid), said().includes('refused'), said().includes('SIGTERM'), said().includes('went on')],
         ['permission', true, true, false, true, true, false],
-        'the engine\'s dispose() resolves only once the program a conversation ended for its waiting permission prompt has refused the call and gone');
+        'the engine\'s dispose() resolves only once the program, ended with its permission prompt waiting, has refused the call and exited');
     }
 
     /* ---------- a plan's prompt waits: ended the same way ---------- */
@@ -176,7 +176,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
         'a conversation let go while the prompt to approve a plan waits has its program killed once the program refused the call');
     }
 
-    /* ---------- a program that does not refuse the call: killed after the asked wait ---------- */
+    /* ---------- a program that does not refuse the call: killed after askedStopMs ---------- */
     {
       const { c, lines, said } = open('quiet', { FAKE_QUIET_AT_END: '1' }, 400);
       await promptWaits(c);
@@ -185,7 +185,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       const out = await exited(c, 5000);
       eq([out, said().includes('end of input'), said().includes('SIGTERM'),
         lines.includes(`claude (pid ${pid}): killed, since it had not refused the call 0.4 s after its input closed`)],
-      [true, true, true, true], 'a program that says nothing of the call once its input closed is killed after the asked wait');
+      [true, true, true, true], 'a program that says nothing of the call once its input closed is killed after askedStopMs');
     }
 
     /* ---------- a question waits: the program ends the turn itself, not killed ---------- */
@@ -197,7 +197,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       const out = await exited(c, 6000);
       eq([!!ask && ask.type, out, said().includes('interrupted itself'), said().includes('SIGTERM'),
         lines.includes(`claude (pid ${pid}): the engine stops it: the conversation was closed; not killed: it finishes the turn it runs, then exits`)],
-      ['question', true, true, false, true], 'a conversation let go while a question waits is let go to finish, which the program ends as interrupted by itself, as before');
+      ['question', true, true, false, true], 'a conversation let go while a question waits is left to finish: the program ends the turn as interrupted by itself, as before');
     }
 
     /* ---------- the prompt was answered: the turn goes on to its end, not killed ---------- */

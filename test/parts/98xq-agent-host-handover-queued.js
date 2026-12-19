@@ -22,10 +22,9 @@
  *   - a host without the capability to wait for a queued message (an older release): a window of a newer build asks
  *     it to hand over only once every conversation whose engine cannot leave its programs is idle;
  *   - such a host lists the conversation as idle between the end of a turn and the start of the one its program begins
- *     for the message queued behind it, and would hand over in that moment once asked: the window does not ask then,
- *     neither while the message is its own and waits for its turn, nor before the conversation has stayed idle a while
- *     when the message is another window's; with its own message in a queue the user's stop paused, it asks after
- *     waiting the time a host waits for such a turn.
+ *     for the message queued behind it, and would hand over in that moment once asked. The window does not ask then:
+ *     with its own message it waits for that message's turn, and with another window's it waits until the conversation
+ *     has stayed idle a while; with its own message in a queue the user's stop paused, it asks after turnDueMs.
  *
  * The checks control the timing: a turn is held until the check lets it end, and the turn that takes a queued message
  * starts by itself after it, as the program would.
@@ -72,7 +71,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const queuedEnd = await late(s.queued, 5000);
       await until(() => s.h1.exited, 5000);
       eq([what(heldEnd), what(queuedEnd), k.counts.queuedStarted, k.counts.queuedAnswered, k.counts.queuedCut], ['turnEnd', 'turnEnd', 1, 1, 0],
-        `${label}: the queued message's turn runs to its end and is answered once before the host goes`);
+        `${label}: the queued message's turn ends and is answered once before the host exits`);
       eq(s.h1.exited === true, true, `${label}: then the host hands over`);
     } catch (e) {
       bad(`${label}: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
@@ -153,7 +152,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await k.tearDown(); }
   }
 
-  /* ── An older host, between a turn and the one its program starts for the message queued behind it ── */
+  /* ── An older host in the gap before a queued message's turn ── */
   const asks = (k) => k.logs.filter((l) => /asks the host to hand over/.test(l)).length;
   /* A turn held in older host h1 of build b1, a window w2 of a newer build watching it with `looks`, and message
      `words` queued behind the turn from w2's page (`own`) or from w1's. */
@@ -177,7 +176,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   for (const own of [true, false]) {
     const label = own ? 'the window\'s own queued message' : 'another window\'s queued message';
     /* The program starts the queued turn 600 ms after the turn before it ends; the window looks every 40 ms. With its
-       own message it waits for that message's turn however short the time it waits for the conversation to stay idle. */
+       own message it waits for that message's turn even when the wait for the conversation to stay idle is shorter. */
     const k = setUp(own ? 'older-gap-own' : 'older-gap-other', { capabilities: ['yield'], startMs: 600 });
     try {
       const s = await olderHostQueue(k, `the words in the gap (${own ? 'own' : 'other'})`, own, { oldYieldCheckMs: 40, oldYieldSettleMs: own ? 100 : 1000 });
@@ -185,7 +184,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       k.convOf(s.h1, s.c1.id).endHeld();
       await until(() => k.counts.queuedStarted === 1, 3000);
       eq([k.counts.queuedStarted, asks(k), s.h1.exited || false], [1, 0, false],
-        `${label}: in the moment between the turn's end and the start of the queued message's turn, the window does not ask the older host to hand over`);
+        `${label}: in the gap before the queued message's turn, the window does not ask the older host to hand over`);
       const queuedEnd = await late(s.queued, 5000);
       await until(() => s.h1.exited, 5000);
       eq([what(queuedEnd), k.counts.queuedAnswered, k.counts.queuedCut, asks(k), s.h1.exited === true], ['turnEnd', 1, 0, 1, true],

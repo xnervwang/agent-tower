@@ -220,7 +220,7 @@ async function run(t) {
       hold(true);
       await t.reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
-      /* Brings the restored tab of the Claude Code conversation to the front, in case another tab is in front. */
+      /* Brings the restored Claude Code tab to the front, which another tab may have taken. */
       await call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
         if (x) vscode.commands.executeCommand("vscode.openWith", x.input.uri, "${VIEW}", { viewColumn: x.group.viewColumn, preview: false }).then(() => {}, () => {}); return !!x;`, ids.claude).catch(() => {});
       const s = await splashWhen('tab', ids.claude, () => true, 60000);

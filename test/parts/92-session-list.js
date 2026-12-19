@@ -1324,7 +1324,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.inView([key('codex', 'z')]);
     list.inView([]);
     eq(told, [['x', 'y'], ['z'], []],
-      'a source with sessionsInView is told its own rows in the view, each once, only when they differ from what it was told last, and none once there are none; a source without it is not asked');
+      'a source with sessionsInView is told its own rows in the view, each once and only when they changed since it was last told, and an empty list once there are none; a source without it is not asked');
     list.dispose();
   }
 };

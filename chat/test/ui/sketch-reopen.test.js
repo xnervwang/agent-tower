@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A sketch opened again from its card, and what the editor's history and eraser do as Codex's Sketch does them: Undo
+ * A sketch opened again from its card, and the editor's history and eraser, which work as in Codex's Sketch: Undo
  * and Redo give back the whole style picked with the object, Undo calls off a gesture being drawn, the eraser takes
  * away words whose letters it goes over (media/sketch-editor.js, media/sketch-text.js erasedBy); the page keeps the
  * editor with the picture attached, a sketch's card opens the editor again and its new picture takes the old one's
@@ -47,7 +47,7 @@ function words(e, text = 'hello') {
   return e.getSnapshot().document.objects.find((o) => o.kind === 'text');
 }
 
-test('Undo and Redo give back the whole style, the colour and the width, with the object picked, as Codex\'s history does', () => {
+test('Undo and Redo restore both the colour and the width of the picked object, as Codex\'s history does', () => {
   const e = editor();
   e.setTool('rectangle');
   stroke(e, [[20, 20], [120, 90]]);
@@ -67,7 +67,7 @@ test('Undo and Redo give back the whole style, the colour and the width, with th
   assert.equal(e.getSnapshot().drawingWidthPx, 40, 'with another tool than select the style is left as it is');
 });
 
-test('Undo while a line is drawn calls it off and undoes nothing more; Redo calls it off and redoes, as Codex\'s does', () => {
+test('Undo while a line is being drawn cancels that line and undoes nothing else; Redo cancels it and then redoes, as in Codex', () => {
   const e = editor();
   stroke(e, [[20, 50], [200, 50]]);
   e.down(at(2, 20, 120), BOX);
@@ -111,7 +111,7 @@ test('the eraser takes words away whole where it goes over their letters, as Cod
   assert.deepEqual(kinds(e), [], 'one within half its width of them takes them');
 });
 
-test('words are met where the path comes within half its width of a line of them, as far as its words reach', () => {
+test('the eraser takes words when its path comes within half its width of one of their lines, up to where that line ends', () => {
   const L = fixed();
   const o = { kind: 'text', text: 'ab\nabcd', bounds: { x: 0, y: 0, width: 200, height: 80 }, style: { color: '#000000', size: 24 } };
   const [a, b] = T.wordBoxes(o, L);
@@ -162,10 +162,10 @@ test('a sketch is attached in place of the one it was opened again from, with wh
   assert.equal(sk.reopen({ id: 3 }), false, 'an image with no sketch is not opened in the editor');
   assert.equal(sk.reopen(null), false);
   const off = S.create({ offered: () => false, addImage() {} });
-  assert.equal(off.reopen({ id: 3, sketch: kept }), false, 'not where the page takes no sketch now');
+  assert.equal(off.reopen({ id: 3, sketch: kept }), false, 'nor on a page that does not offer sketches');
 });
 
-/* chat.js's cards and addImageFile, as the page has them, with a FileReader of the page's. */
+/* chat.js's cards and addImageFile as the page loads them, with the page's own FileReader. */
 function slice(from, to) {
   const a = PAGE.indexOf(from);
   const b = PAGE.indexOf(to, a);

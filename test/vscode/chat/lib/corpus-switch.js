@@ -400,10 +400,10 @@ async function run(t, { shells = false } = {}) {
      question about the conversations open in the official panels is answered as it asks, Move to Agent Tower. */
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
-  /* The notice may have hidden into the notification center by now: its button is clicked there then. It is in the
+  /* The notice may have hidden into the notification center by now; if so, its button is clicked there. It is in the
      window whose start gathered, S-A or S-B. Agent Tower says the uninstalls are over in a notice of that window
      (UNINSTALLED); when that does not come within 90 s of a click, the click did not take, and they are uninstalled
-     with the command, as when there is no button, which the step waits for itself. */
+     with the command, as when there is no button, and the step waits for that itself. */
   const both = [['S-A', a], ['S-B', b]].filter(([, x]) => x);
   const doneNotice = async (wins, words) => {
     for (const [label, w] of wins) {

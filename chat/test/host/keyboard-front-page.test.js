@@ -103,7 +103,7 @@ test('Cmd+Esc from the editor and Add to chat go to the page that took the keybo
   assert.deepStrictEqual({ tab: count(tab, 'compose') - composed.tab, side: count(side, 'compose') - composed.side }, { tab: 0, side: 1 },
     'the editor\'s reference goes to the sidebar\'s page');
 
-  // A click into the tab's page.
+  // The user clicks into the tab's page.
   tab.fromPage({ type: 'pageFocused' });
   tab.fromPage({ type: 'pageBlurred' });
   await settle();

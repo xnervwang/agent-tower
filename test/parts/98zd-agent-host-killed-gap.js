@@ -8,18 +8,18 @@
  * the next host at once. Real hosts, each a process of its own (src/agent-host/main.js), running the OpenCode module on
  * test/fake-opencode.js through runners, and one window through remote.js, each case on a set of folders of its own:
  *
- *   - no host starts for a while (the window's start() starts none): the window's send of the message whose turn
- *     waits on a permission request settles as sent, since its conversation took it, and does not wait for a host that
- *     is not coming; the program goes on in its runner with no host; once start() starts hosts again, the window
- *     starts the next one by itself, as it connects again on its own; the window, reading the conversation as a page
- *     looked at again does, has the request open with its id there, answering it ends the turn allowed, and OpenCode
- *     had the prompt once and the answer once, from the same program;
+ *   - no host starts for a while (the window's start() starts none): when the window sends a message whose turn
+ *     waits on a permission request, the send settles as sent, since its conversation took it, and does not wait for a
+ *     host that is not coming; the program goes on in its runner with no host; once start() starts hosts again, the
+ *     window starts the next one by itself when it connects again; the window, reading the conversation as a page does
+ *     when it is looked at again, has the request open with its id; allowing it ends the turn, and OpenCode had the
+ *     prompt once and the answer once, from the same program;
  *   - its program dies with it (killed too): the next host, which the window starts, gives the window the conversation
  *     with nothing left waiting on the request that died with the program, and the conversation answers its next
  *     message; the prompt of the turn that was cut off is not given to the next program.
  *
- * The moments are fixed by what the check does: the kill comes once the window has the permission request, the host
- * that is to come starts only once the check lets start() start it, and each wait is a bounded poll of a condition the
+ * The moments are fixed by what the check does: the kill comes once the window has the permission request, start()
+ * starts the next host only once the check allows it, and each wait is a bounded poll of a condition the
  * hosts and the window reach on their own.
  */
 const cp = require('child_process');
@@ -31,8 +31,8 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const remote = H('remote.js');
-  /* Polls f until it gives a truthy value, or gives its last value after `ms`: each condition is one the hosts or the
-     window reach on their own, and the bound only ends a run that hangs, also on a machine busy with other work. */
+  /* Polls f until it gives a truthy value, or gives its last value after `ms`; even on a busy machine the bound only
+     ends a run that hangs. */
   const until = async (f, ms = 30000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 
@@ -59,7 +59,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       c.unref();
       s.started.push(c.pid);
     };
-    /* The host that holds the lock and is one of this case's. */
+    /* The pid of the host that holds the lock if this case started it, else 0. */
     s.holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return s.started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
     s.agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
       .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
@@ -109,12 +109,12 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       eq([!!gaveUp, s.startCalls > callsBefore, s.holder()], [true, true, 0],
         'with the host killed and no host starting, the window\'s send settles instead of waiting for one, and no host runs');
       /* A message the host said the conversation took (`taken`) goes on in its program: once no host answers, its send
-         settles as sent with no end (undefined, which a receipt counts as sent), not as not sent (null) (remote.js send()). */
+         settles with end undefined, which a receipt counts as sent (null would mean not sent; remote.js send()). */
       const tookIt = s.seen.some((e) => e.type === 'userMessageTaken');
       eq([tookIt, !!gaveUp && 'end' in gaveUp && gaveUp.end === undefined], [true, true],
         `the send of a message the conversation took settles as sent, with no end, once no host answers: ${JSON.stringify(gaveUp)}`);
       eq(s.agents(), program, 'the program goes on in its runner with no host');
-      /* Hosts can start again: the window gets to one by itself, as it connects again on its own. */
+      /* Hosts can start again: the window connects again and gets to one by itself. */
       const resetsBefore = s.resets.length;
       s.starting = true;
       /* The window, which connects again every reconnectMs while it shows a conversation, starting a host when none
@@ -124,7 +124,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
          the next one once it fails (client.js schedule()). */
       eq(!!byItself, true, `once a host can start, the window connects again by itself and starts the next host (hosts started ${s.started.length})`);
       /* What a page does when it is looked at again: it reads its history, which connects (starting a host when none
-         answers), and draws the conversation again from what that gives; a window that connected by itself has its
+         answers), and draws the conversation again from that history; a window that connected by itself has its
          events caught up already, or read again whole (onDidReset). */
       let redrawn = s.resets.slice(resetsBefore).find((r) => r.id === c.id);
       if (!redrawn) {
@@ -135,7 +135,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       eq([redrawn.events.length > 0, s.started.length >= 2], [true, true], 'the window reaches the next host and reads the conversation again');
       const again = redrawn ? await until(() => s.now(c.id).find((e) => e.type === 'permission')) : null;
       if (again) await until(() => c.status === 'waiting', 5000);
-      eq([again && again.requestId, c.status], [perm && perm.requestId, 'waiting'], 'the request that waited is open again there with its id');
+      eq([again && again.requestId, c.status], [perm && perm.requestId, 'waiting'], 'the waiting request is open again with the same id');
       eq(c.respondPermission(perm.requestId, 'allowOnce'), true, 'and the window answers it');
       const ended = await until(() => { const all = s.now(c.id); return all.slice(all.indexOf(again) + 1).find((e) => e.type === 'turnEnd'); });
       const said = s.now(c.id).filter((e) => e.type === 'text').map((e) => e.delta).join('');

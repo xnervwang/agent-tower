@@ -51,7 +51,6 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq([modeOf(conv), conv.runsUnasked()], ['ask', false], 'the conversation ends in Ask for approval and does not run commands unasked');
     eq(runs(shown), ['auto-review', 'full-access', 'ask'], 'its options name each pick in turn, ending on the last');
 
-    // A single pick of the mode the conversation is already in, with no other pick pending: nothing is sent.
     fs.writeFileSync(log, '');
     await conv.setOption('mode', 'ask');
     eq(updates(), [], 'picking the current mode again on its own sends nothing to Codex');

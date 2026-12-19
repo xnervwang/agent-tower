@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Step supervisor-tab of test/vscode/chat/run.js: where a conversation a supervisor resumes opens, across two windows of
- * the same VS Code, on the fake backend with the conversation host off. The step calls Agent Tower's
+ * Step supervisor-tab of test/vscode/chat/run.js: where a conversation opens when a supervisor resumes it, across two
+ * windows of the same VS Code, on the fake backend with the conversation host off. The step calls Agent Tower's
  * resumeConversation() with `open` and `by`, as src/supervisors/window.js does for steward-relay.py --resume with
  * --tab, --show or neither (src/supervisors/relay.js openOf).
  *
@@ -17,18 +17,18 @@
  *   tab    X's tab opens in B behind Y, which stays in front, and B does not take the focus; A keeps it and shows a
  *          notification naming X, the supervisor and B, with a Show button; X answers the message. Show brings X's tab
  *          to the front in B and B to the front.
- *   show   X's tab opens in front in B and B comes to the front.
+ *   show   X's tab opens in B in front of Y, and B comes to the front.
  *   none   X answers the message with no tab in either window; Y stays in front in B, A keeps the focus, and no
  *          notification comes.
  *
  * Then the same three ways for a Codex conversation of B, "Codex target" (Z), on the stand-in app-server
  * (test/fake-codex-app-server.js with test/fake-codex/supervisor-tab.js, which keeps its threads in a file that the
- * app-server of each window reads, so that B's session list lists Z once its tab is closed). Each message is signed with
- * a supervisor's first line, as src/supervisors/relay.js signs the text of a resume:
- *   tab    as above; Show brings Z's tab to the front and its page is Z's: the supervisor's message once, drawn as the
+ * app-server of each window reads, so that B's session list lists Z once its tab is closed). Each message is signed
+ * with a supervisor's first line, as src/supervisors/relay.js signs the text of a resume. Each way ends as for X, and:
+ *   tab    Show brings Z's tab to the front and its page is Z's: the supervisor's message once, drawn as the
  *          supervisor's with "Sent by Lead" under it, and its reply once.
- *   show   as above, and Z answers the message.
- *   none   as above, and B has Z open with no page. Opened afterwards from B's session list, its page is Z's, with each
+ *   show   Z answers the message.
+ *   none   B has Z open with no page. Opened afterwards from B's session list, its page is Z's, with each
  *          of the supervisor's messages and its reply once.
  *
  * Where both windows say they have the focus (vscode.window.state.focused), as on the Linux test machines, whose X
@@ -56,7 +56,7 @@ const CODEX_INPUT = 'body[data-agent="Codex"] #input';
 /* t: { page, call, check, shot, until, sleep, frameWith, openWindow, root, chatHome } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, openWindow, root, chatHome } = t;
-  /* How many times Agent Tower's log of this run's windows says it brought the window on `folder` to the front. */
+  /* How many times this run's Agent Tower log says it brought the window on `folder` to the front. */
   const frontCount = (folder) => {
     let n = 0;
     const walk = (d, depth) => {
@@ -81,7 +81,7 @@ async function run(t) {
   if (typeof openWindow !== 'function') { check(false, `${name}: this run can open a second window`); return; }
   const ext = (w, body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms);
   const a = { page, call };
-  /* The tab in front of the active group, by its conversation for a chat tab, else by its label. */
+  /* The tab in front of the active group: its conversation for a chat tab, its label for any other. */
   const front = (w) => w.call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t ? (t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : t.label) : "";').catch(() => '');
   const chatTabs = (w) => w.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));').catch(() => []);
   const tabOf = async (w, id) => ((await chatTabs(w)) || []).find((x) => x.id === id) || null;
@@ -162,9 +162,9 @@ async function run(t) {
     const after = { frontB: await front(b), tab: await tabOf(b, X), focusA: await focused(a), focusB: await focused(b) };
     console.log(`  note  ${name}: tab: ${JSON.stringify({ r1, after, told })}`);
     check(!!r1 && r1.outcome === 'submitted' && r1.opened === true && !!opened && after.tab && !after.tab.active && after.frontB === Y && !!replied,
-      `${name}: --tab opens Tab target's tab in window B behind Front page, which stays the tab in front there, and Tab target answers the message`, { r1, after, replied });
+      `${name}: --tab opens Tab target's tab in window B behind Front page, and Tab target answers the message`, { r1, after, replied });
     if (tells) {
-      check(after.focusA === true && after.focusB === false, `${name}: window B does not take the focus, and window A keeps it`, after);
+      check(after.focusA === true && after.focusB === false, `${name}: the focus stays in window A`, after);
       check(!!told && toldBy === a && told.buttons.includes('Show') && /The supervisor "Lead"/.test(told.text) && (!nameB || told.text.includes(`"${nameB}"`)),
         `${name}: window A, the one with the focus, says the supervisor Lead opened Tab target in a background tab in window B, with a Show button`, { told, nameB, all: await toasts(a) });
     } else {
@@ -209,7 +209,7 @@ async function run(t) {
     const none = { frontB: await front(b), tabB: await tabOf(b, X), tabA: await tabOf(a, X), focusA: await focused(a), told: (await toasts(a)).filter((n) => /Tab target/.test(n.text)) };
     none.toldB = (await toasts(b)).filter((n) => /background tab/.test(n.text));
     check(!!r3 && r3.outcome === 'submitted' && !!quiet && !none.tabB && !none.tabA && none.frontB === Y && (!tells || none.focusA === true) && !none.told.length && !none.toldB.length,
-      `${name}: with neither, Tab target answers the message with no tab in either window, Front page stays in front in window B, window A keeps the focus, and nothing is said`, { r3, quiet, none });
+      `${name}: with neither, Tab target answers the message with no tab and no notification in either window, Front page stays in front in window B, and window A keeps the focus`, { r3, quiet, none });
 
     // Codex: conversation "Codex target" (Z) of window B, on the stand-in app-server, the same three ways.
     const tag = `${name}: Codex`;
@@ -250,7 +250,7 @@ async function run(t) {
     };
     /* Closes Z's tab in B and waits until B has let Z go, as the conversation host is off. */
     const letGo = async (id) => { await closeTab(b, id); return until(async () => (!(await tabOf(b, id)) && !(await snapB(id))) || null, 20000); };
-    /* Window A in front where the system tells the windows apart; elsewhere aInFront() would only wait out its time. */
+    /* Window A in front where the system tells the windows apart; elsewhere aInFront() would only time out. */
     const toA = async () => { if (tells) await aInFront(); else await page.bringToFront().catch(() => {}); };
     const clearBoth = async () => { await clearToasts(a); await clearToasts(b); };
 
@@ -288,9 +288,9 @@ async function run(t) {
     const c1After = { frontB: await front(b), tab: await tabOf(b, Z), focusA: await focused(a), focusB: await focused(b) };
     console.log(`  note  ${tag}: tab: ${JSON.stringify({ c1, c1After, c1Told })}`);
     check(!!c1 && c1.outcome === 'submitted' && c1.opened === true && !!c1Opened && c1After.tab && !c1After.tab.active && c1After.frontB === Y && !!c1Replied,
-      `${tag}: --tab opens Codex target's tab in window B behind Front page, which stays the tab in front there, and Codex target answers the message`, { c1, c1After, c1Replied, reply: codexReply(Z, 'Reply with only the word behind.') });
+      `${tag}: --tab opens Codex target's tab in window B behind Front page, and Codex target answers the message`, { c1, c1After, c1Replied, reply: codexReply(Z, 'Reply with only the word behind.') });
     if (tells) {
-      check(c1After.focusA === true && c1After.focusB === false, `${tag}: window B does not take the focus, and window A keeps it`, c1After);
+      check(c1After.focusA === true && c1After.focusB === false, `${tag}: the focus stays in window A`, c1After);
       check(!!c1Told && c1By === a && c1Told.buttons.includes('Show') && /The supervisor "Lead"/.test(c1Told.text) && (!nameB || c1Told.text.includes(`"${nameB}"`)),
         `${tag}: window A, the one with the focus, says the supervisor Lead opened Codex target in a background tab in window B, with a Show button`, { c1Told, nameB, all: await toasts(a) });
     } else {
@@ -337,7 +337,7 @@ async function run(t) {
     const c3After = { frontB: await front(b), tabB: await tabOf(b, Z), tabA: await tabOf(a, Z), focusA: await focused(a), open: await snapB(Z),
       told: [...(await toasts(a)), ...(await toasts(b))].filter((n) => /Codex target|background tab/.test(n.text)) };
     check(!!c3Free && !!c3Y && !!c3 && c3.outcome === 'submitted' && !!c3Replied && !c3Tab && !c3After.tabB && !c3After.tabA && c3After.frontB === Y && (!tells || c3After.focusA === true) && !c3After.told.length,
-      `${tag}: with neither, Codex target answers the message with no tab in either window, Front page stays in front in window B, window A keeps the focus, and nothing is said`,
+      `${tag}: with neither, Codex target answers the message with no tab and no notification in either window, Front page stays in front in window B, and window A keeps the focus`,
       { c3Free, c3Y, c3, c3Replied, c3Tab, c3After: Object.assign({}, c3After, { open: !!c3After.open }) });
     check(!!c3After.open, `${tag}: window B has Codex target open with no page`, c3After.open);
     await listB.show().catch(() => null);

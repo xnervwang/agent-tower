@@ -45,7 +45,7 @@ test('the turn after your last message, run in plan mode and ended as it should,
   assert.equal(P.modeOf([]), '');
 });
 
-test("the view model's rows of a plan mode turn give the page what it asks by", () => {
+test("the view model's rows of a plan mode turn have what the page reads to offer Implement", () => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' }, 1);
   s = vm.reduceAll([
     { type: 'turnStart', turnId: 't1', at: 1, modelId: 'p/m', mode: 'plan' },
@@ -53,7 +53,6 @@ test("the view model's rows of a plan mode turn give the page what it asks by", 
     { type: 'text', delta: 'Plan: read, then fix.', replyId: 'msg_a' },
     { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 },
   ], s, 2);
-  /* As the page gives them: from your last message on, that message first. */
   const tail = s.items.slice(s.items.findIndex((it) => it.kind === 'user'));
   assert.equal(tail[0].kind, 'user');
   assert.equal(P.implementTarget(tail, { idle: s.status === 'idle', mode: 'plan' }), 'msg_a');

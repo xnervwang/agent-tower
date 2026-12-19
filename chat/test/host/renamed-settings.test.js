@@ -63,7 +63,7 @@ test('the old setting on, off or not set: the link is Codex\'s, off, or Codex\'s
   }
 });
 
-test('a new setting the user set stays, and each is carried once: one put back to its default later stays there', async () => {
+test('a new name the user already set is kept, and each setting is carried over once: one put back to its default later stays at the default', async () => {
   const set = fake({ user: { [OLD]: false, [NEW]: 'claude' } });
   assert.deepEqual(await takeRenamedSettings(set), []);
   assert.equal(set.user[NEW], 'claude');
@@ -108,7 +108,7 @@ test('a workspace\'s value goes into the same file once, after a copy of the fil
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('nothing but the carrying over reads the old name', () => {
+test('only renamed-settings.js reads the old name', () => {
   const hits = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

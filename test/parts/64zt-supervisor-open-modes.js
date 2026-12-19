@@ -81,6 +81,6 @@ module.exports = async ({ eq, tmp, root }) => {
     delivered.length = 0;
     const relayed = await ask({ action: 'send', to: CX, text: 'A note.', call: { tool: 'supervise_relay', to: CX, text: 'A note.', asked: false } });
     eq([relayed && relayed.outcome, delivered, asked.length], ['submitted', [[CX, signed('A note.')]], 0],
-      'a message passed on to a Codex conversation is only delivered, signed with the supervisor\'s line, with nothing asked of where it shows');
+      'a message passed on to a Codex conversation is only delivered, signed with the supervisor\'s line, and no tab is asked for');
   } finally { svc.dispose(); }
 };

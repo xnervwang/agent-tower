@@ -64,7 +64,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /* Woken, it is still in its turn when the grace ends. */
     l.row.activity = 'working'; l.row.lastUserAt = l.now();
     await l.step(6 * 61000);
-    eq([l.count(), UNSEEN.test(l.told())], [before, false], 'a conversation still in a turn when the grace ends is not said to have run none');
+    eq([l.count(), UNSEEN.test(l.told())], [before, false], 'the lead hears nothing of a conversation still in a turn when the grace ends');
   }
 
   {
@@ -80,6 +80,6 @@ module.exports = async ({ eq, tmp, root }) => {
     /* The session table counts it running background work again for a moment, with no turn between. */
     l.row.activity = 'background'; await l.step(3000); await l.step(3000);
     l.row.activity = 'stopped'; await l.step(3000); await l.step(3000); await l.step(6 * 61000);
-    eq(l.count(), told, 'the same end, with no turn since, is not told again');
+    eq(l.count(), told, 'with no turn since, the lead is not told of the same end again');
   }
 };

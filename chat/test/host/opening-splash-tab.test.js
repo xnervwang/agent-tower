@@ -169,7 +169,7 @@ test("a restored tab that gives way to a tab under its title shows no block, so 
   await flush();
 });
 
-test('VS Code is given a resolve that ends as soon as the tab has the block; settled() ends with the opening', async () => {
+test('the resolve VS Code waits on ends as soon as the tab has the block; settled() ends once the conversation has opened', async () => {
   const s = setup();
   const panel = control.panel();
   const r = s.provider.resolveShown(s.provider.openCustomDocument(uriOf(A)), panel);
