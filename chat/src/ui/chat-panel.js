@@ -1449,6 +1449,18 @@ ${files.scripts}
       (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
   }
 
+  /* The sidebar's own page for a new conversation kept by the + (chat/index.js keepsOwn): a Claude Code conversation goes
+     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it.
+     Not kept as the mode chosen last. Nothing while it is in that mode, or `mode` is '' or not one it offers. */
+  resetMode(mode) {
+    if (!mode || this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
+    const opt = this.readOptions().find((o) => o && o.id === 'mode');
+    if (!opt || opt.value === mode || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === mode)) return;
+    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false })).then(
+      () => { this.options = this.readOptions(); this.postOptions(); },
+      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+  }
+
   /* A supervisor changed the conversation's model (`model`, a ModelInfo) or its effort alone (null) from outside the
      tab: the model pill and the options show them at once, as after a pick in the tab. */
   modelChanged(model) {

@@ -71,6 +71,7 @@ const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
+const claudeLaunch = require('../src/engines/claude/launch');
 const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { codexContextMeter } = require('./src/host/codex-settings-panel');
@@ -2433,15 +2434,19 @@ function start(context, log, gate, channel, core) {
        this agent, made with the choices of now and with no message yet (the sidebar's newStandbyOne()), that page is
        the new conversation.
        It is not made again: the view comes forward with it and its box takes the keyboard, the words in it kept, as
-       Codex's New chat leaves its own new chat as it is; on a Claude Code page the box is emptied, as the Claude Code
-       panel's + starts its new session on the same page with an empty box. Not with the hourglass on, whose
-       conversation is a temporary one. */
+       Codex's New chat leaves its own new chat as it is; on a Claude Code page the box is emptied and the mode goes back
+       to the one a new conversation starts in (ChatPanel resetMode), as the Claude Code panel's + starts its new
+       session on the same page with an empty box in that mode. Not with the hourglass on, whose conversation is a
+       temporary one. */
     if (keepsOwn && where === 'sidebar' && !temp) {
       const own = sidebar.newStandbyOne(engine);
       const chat = own ? [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === own && sidebar.isSidebar(c.panel)) : null;
       if (chat) {
         chat.panel.reveal(chat.panel.viewColumn, false);
-        if (engine === 'claude') chat.clearBox(); else chat.focusInput();
+        if (engine === 'claude') {
+          chat.clearBox();
+          chat.resetMode(claudeLaunch.startingMode(claudeSettings(vscode, context.globalState)));
+        } else chat.focusInput();
         return own;
       }
     }

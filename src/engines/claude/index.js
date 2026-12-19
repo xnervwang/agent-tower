@@ -136,7 +136,7 @@ const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT } = require('./conversation');
 const { modelRowOf, runsAuto } = require('./program-dialogs');
-const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
+const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
@@ -825,18 +825,13 @@ function createEngine(ctx = {}) {
     return elsewhereOf(id);
   };
   /*
-   * The permission mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode names it
-   * (ctx.claudeSettings().initialPermissionMode): 'manual' is the default mode, and Bypass permissions is the default
-   * mode too unless allowDangerouslySkipPermissions is on; '' when none is named, which leaves it to Claude Code's
-   * settings (defaultMode) or else to auto mode (autoByDefault()).
+   * The permission mode a new conversation starts in (launch.js startingMode() of ctx.claudeSettings()); '' when none
+   * is named, which leaves it to Claude Code's settings (defaultMode) or else to auto mode (autoByDefault()).
    */
   const initialMode = () => {
     let s = null;
     try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
-    const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
-    const m = asked === 'manual' ? 'default' : asked;
-    if (!MODES.includes(m)) return '';
-    return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+    return startingMode(s);
   };
   /* Where Claude Code's settings for a new conversation in folder `cwd` on channel `channelName` are read: the channel,
      its home, and the folder, '' while Claude Code does not trust the folder (its program does not read an untrusted
