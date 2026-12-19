@@ -21,13 +21,13 @@
  *     program says it has taken a held message;
  *   - a host without the capability to wait for a queued message (an older release): a window of a newer build asks
  *     it to hand over only once every conversation whose engine cannot leave its programs is idle;
- *   - such a host lists the conversation as idle between the end of a turn and the start of the one its program begins
- *     for the message queued behind it, and would hand over in that moment once asked. The window does not ask then:
+ *   - such a host lists the conversation as idle between the end of a turn and the turn its program then starts for
+ *     the message queued behind it, and would hand over in that moment once asked. The window does not ask then:
  *     with its own message it waits for that message's turn, and with another window's it waits until the conversation
  *     has stayed idle a while; with its own message in a queue the user's stop paused, it asks after turnDueMs.
  *
- * The checks control the timing: a turn is held until the check lets it end, and the turn that takes a queued message
- * starts by itself after it, as the program would.
+ * A turn is held until the check lets it end; the turn that takes a queued message then starts by itself, as the
+ * program would start it.
  */
 const path = require('path');
 
@@ -203,7 +203,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const took = Date.now() - at;
       await until(() => s.h1.exited, 5000);
       eq([took >= 700, s.h1.exited === true, k.counts.queuedStarted], [true, true, 0],
-        'the window\'s own message in a queue the user\'s stop paused: the window asks the older host once it has waited the time for such a turn, and the host hands over');
+        'the window\'s own message in a queue the user\'s stop paused: the window asks the older host once it has waited turnDueMs, and the host hands over');
     } catch (e) {
       bad(`an older host with a paused queue: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }

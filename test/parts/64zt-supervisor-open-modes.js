@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Where a conversation a supervisor opens or resumes is shown (src/supervisors/relay.js openOf): a request without --tab
- * or --show asks the window or the host for no tab ('none'), --tab for a tab behind the one in front ('tab'), --show for
- * one in front ('show'); each answer says which (`shown`). The call the request carries has to name --tab and --show as
- * the request does, and no other action takes them. The same for a Codex conversation it leads: a --resume of it asks
- * the same way, signed with the supervisor's line, and a message passed on to it asks for nothing but its delivery.
+ * Where a conversation is shown when a supervisor opens or resumes it (src/supervisors/relay.js openOf): a request
+ * without --tab or --show asks the window or the host for no tab ('none'), --tab for a tab behind the one in front
+ * ('tab'), --show for one in front ('show'); each answer says which (`shown`). The call the request carries has to name
+ * --tab and --show as the request does, and no other action takes them. The same for a Codex conversation it leads: a
+ * --resume of it asks the same way, signed with the supervisor's line, and a message passed on to it is only delivered.
  * (--open starts a conversation of the supervisor's own agent, so it has no Codex case here.)
  */
 const crypto = require('crypto');

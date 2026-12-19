@@ -10,8 +10,8 @@
  * takes it up with a result of no turns marked as a task notification's, before it starts on the message, and only then
  * writes the message into the transcript. That result does not end the user's turn, which ends with the reply; the
  * message the conversation wrote is not another process's when it shows up in the transcript; and the notice comes in
- * the turn, marked so that the page draws no line of it, as Claude Code's panel draws none while the conversation runs.
- * The same holds when the program first runs a turn of its own to its result and then starts on the message.
+ * the turn, marked so that the page draws no line for it, as Claude Code's panel shows none while the conversation
+ * runs. The same holds when the program first runs a turn of its own to its result and then starts on the message.
  * The messages are shaped like those of Claude Code 2.1.347 run as the engine runs it, with made-up ids; the program is
  * a stand-in in this process.
  */

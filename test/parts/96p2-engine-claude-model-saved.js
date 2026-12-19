@@ -7,11 +7,11 @@
  * Where a model picked in a Claude Code conversation goes (src/engines/claude/index.js setModel, choices.js
  * userSetting): saved as Claude Code's own panel saves a model picked in its menu, in the user settings' `model` of
  * the Claude Code folder of the conversation's channel and of no other, Default taking the key out, so that a
- * conversation started after it, whose program gets no --model, runs on it; a pick the program refuses is taken back
- * from them, as is one it undoes afterwards (its model-pick-undone notice), and with a settings file that is not a JSON
- * object the pick fails before the program is asked. By default
- * it is kept for the conversation too, in the engine's folder for the machine (ctx.dataDir) and not the window's
- * storage folder. A change for the conversation alone (`forNew` false, a supervisor's) leaves the settings as they are.
+ * conversation started later, whose program gets no --model, runs on that model; a pick the program refuses is taken
+ * back from them, as is one it undoes afterwards (its model-pick-undone notice), and with a settings file that is not a
+ * JSON object the pick fails before the program is asked. By default it is kept for the conversation too, in the
+ * engine's folder for the machine (ctx.dataDir) and not the window's storage folder. A change for the conversation
+ * alone (`forNew` false, a supervisor's) leaves the settings as they are.
  * The settings file is saved the way that panel saves it: a symlink stays a symlink and its target is written, the file
  * keeps its permission bits, a byte order mark is read past, and a file that is not a JSON object is left alone. And the
  * model the conversation's list checks (modelSelection): the one picked, or else the one the settings name, or else

@@ -14,9 +14,8 @@
  *       "Front page" (Y), is the tab in front there
  *
  * From A, with X in no tab:
- *   tab    X's tab opens in B behind Y, which stays in front, and B does not take the focus; A keeps it and shows a
- *          notification naming X, the supervisor and B, with a Show button; X answers the message. Show brings X's tab
- *          to the front in B and B to the front.
+ *   tab    X's tab opens in B behind Y; A keeps the focus and shows a notification naming X, the supervisor and B,
+ *          with a Show button; X answers the message. Show brings X's tab to the front in B and B to the front.
  *   show   X's tab opens in B in front of Y, and B comes to the front.
  *   none   X answers the message with no tab in either window; Y stays in front in B, A keeps the focus, and no
  *          notification comes.
@@ -75,7 +74,7 @@ async function run(t) {
     if (t.user) walk(path.join(t.user, 'logs'), 0);
     return n;
   };
-  /* Window B came to the front: by its focus where the system tells it, else by its log. */
+  /* Window B came to the front: by its focus where the system tells the windows apart, else by its log. */
   const cameUp = (tells, before) => until(async () => (tells ? (await focused(b)) === true : frontCount(b.folder) > before) || null, 20000, 250);
   const name = 'supervisor-tab';
   if (typeof openWindow !== 'function') { check(false, `${name}: this run can open a second window`); return; }
@@ -166,7 +165,7 @@ async function run(t) {
     if (tells) {
       check(after.focusA === true && after.focusB === false, `${name}: the focus stays in window A`, after);
       check(!!told && toldBy === a && told.buttons.includes('Show') && /The supervisor "Lead"/.test(told.text) && (!nameB || told.text.includes(`"${nameB}"`)),
-        `${name}: window A, the one with the focus, says the supervisor Lead opened Tab target in a background tab in window B, with a Show button`, { told, nameB, all: await toasts(a) });
+        `${name}: window A says the supervisor Lead opened Tab target in a background tab in window B, with a Show button`, { told, nameB, all: await toasts(a) });
     } else {
       check(!!told && told.buttons.includes('Show') && /The supervisor "Lead"/.test(told.text),
         `${name}: a window with the focus says the supervisor Lead opened Tab target in a background tab, with a Show button`, { told, inA: await toasts(a), inB: await toasts(b) });
@@ -292,7 +291,7 @@ async function run(t) {
     if (tells) {
       check(c1After.focusA === true && c1After.focusB === false, `${tag}: the focus stays in window A`, c1After);
       check(!!c1Told && c1By === a && c1Told.buttons.includes('Show') && /The supervisor "Lead"/.test(c1Told.text) && (!nameB || c1Told.text.includes(`"${nameB}"`)),
-        `${tag}: window A, the one with the focus, says the supervisor Lead opened Codex target in a background tab in window B, with a Show button`, { c1Told, nameB, all: await toasts(a) });
+        `${tag}: window A says the supervisor Lead opened Codex target in a background tab in window B, with a Show button`, { c1Told, nameB, all: await toasts(a) });
     } else {
       check(!!c1Told && c1Told.buttons.includes('Show') && /The supervisor "Lead"/.test(c1Told.text),
         `${tag}: a window with the focus says the supervisor Lead opened Codex target in a background tab, with a Show button`, { c1Told, inA: await toasts(a), inB: await toasts(b) });

@@ -77,7 +77,7 @@ function runView(engine) {
   return vm.toView(vm.reduceAll(ev, vm.initialState(), t0 + 115000));
 }
 
-/* In the page: the run's line, the notices and which of them show, and the replies that show. */
+/* In the page: the run's line, the notices, which of them show, and the replies shown. */
 function readRun() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden'
     && (typeof n.checkVisibility !== 'function' || n.checkVisibility({ checkVisibilityCSS: true }));
@@ -257,7 +257,7 @@ async function run(t) {
         const r1 = (await whenR((v) => !!v.head && v.head.open && v.shownNotices.length === 4)) || await readR();
         check(!!r1 && r1.head.open && r1.head.expanded === 'true' && r1.shownNotices.length === 4 && /"Docs 1" finished its turn/.test(r1.shownNotices[0])
           && /"Docs 3" is waiting for the user/.test(r1.shownNotices[2]) && !quietShown(r1),
-        `notice run, ${p.agent}: a click opens the run in place to its three notices, each drawn as it is on its own, its quiet replies still hidden`, r1);
+        `notice run, ${p.agent}: a click opens the run in place to its three notices, its quiet replies still hidden`, r1);
         await page.mouse.move(2, 450);
         const runShot = { features: ['notice-fold'], part: EDITOR,
           expect: `A ${p.agent} page in a dark theme: the user's "Watch the release work for me." and the reply "Watching it.", then a line with Agent Tower's mark (a dark rounded square with three coloured parts) at the left and a grey bubble saying "3 updates" with a chevron pointing down, and under it three of Agent Tower's notices, each with the mark, "Agent Tower" and a time over a grey bubble: '"Docs 1" finished its turn', '"Docs 2" finished its turn', '"Docs 3" is waiting for the user'. Then a fourth notice '"Docs 4" has a question for the user in its plan' and the reply "Docs 4 needs the user: it asks which flag to ship.". Not: a dash or [[quiet]] shown as a reply, the "3 updates" line under the notices, or two such lines.` };

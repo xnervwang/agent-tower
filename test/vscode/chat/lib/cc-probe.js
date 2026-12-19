@@ -36,7 +36,7 @@
  *   folds         a Bash row and a subagent row opened and closed, recorded                         C2.02
  *   stream        a turn's start, its streamed reply and its calls, recorded from the message sent  C1.18 C2.01
  *   flicker       the long conversation at its end taking a streamed reply, its tab shown again    —
- *                 after a new file's, and the window reloaded, recorded
+ *                 after a new file's tab, then the window reloaded; each recorded
  *   slashes       slash commands that open a dialog or a menu, typed and run                        C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
  *   stop          a running turn stopped with the stop button, then another with Escape, with words  C1.26 C3.07 C6.02
  *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
@@ -97,8 +97,8 @@
  *                 enters a worktree
  *   replywidth    in the side bar 300px, then 520px wide, four replies (words alone; words and a     —
  *                 call in one message; a thought and words in one message; a subagent's words, its
- *                 call's row opened; stand-in-turns/cc-reply-width.js): each paragraph's line ends and
- *                 the width its words may fill (replyRoom()), and what is drawn beside the first
+ *                 call's row opened; stand-in-turns/cc-reply-width.js): each paragraph's line ends
+ *                 (replyRoom()), and what is drawn beside the first
  *                 paragraph's lines at rest and with the pointer on it (roomBeside())
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
@@ -439,7 +439,7 @@ function workingLine() {
   return row ? { text: tidy(row.innerText), clock: [] } : null;
 }
 
-/* The call row of each command named in `descs` (its description) as each page draws it now: its head's words, what
+/* The call row of each command named in `descs` (its description), on each page: its head's words, what
    the row says after them, its dot, and on Claude Code's panel the background states it marks the row with
    (data-in-background) and on Agent Tower's page the row's classes. { desc, found: false } for one not shown. */
 function bgRows(descs) {
@@ -503,8 +503,8 @@ function openCalls() {
    words, and whether the panel draws it as a bubble); the button's box and whether it shows; for each word of the
    message (its time too on Agent Tower's page), its box cut to its letters as the font draws them, and whether the
    button lies over it; the page's width, and on Agent Tower's page whether its list of your messages is open and its
-   box. With `mark`, the message's words box gets data-ccp-hit and `point` is a spot in it, at its left end, that the
-   list does not cover, for the pointer. */
+   box. With `mark`, the box that holds the message's words gets data-ccp-hit and `point` is a spot in it, at its left
+   end, that the list does not cover, for the pointer. */
 function ownMark({ start, mark = false }) {
   const R = (b) => ({ top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) });
   const named = (b) => b.getAttribute('title') === 'Fork or rewind' || b.getAttribute('aria-label') === 'Fork or rewind';
@@ -891,7 +891,7 @@ const menuState = (P) => P.frame.evaluate(() => {
   };
 }).catch((e) => ({ error: e.message }));
 /* Gives each page the second list for probe ownrow. It first creates the file (OWN_ROW.SECOND_MARK) that makes the
-   stand-ins started from then on list the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
+   stand-ins started after it report the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
    claudeCode.environmentVariables to the folder already in use, so that nothing else changes but the panel's host reads
    its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before
    Agent Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is
@@ -951,7 +951,8 @@ const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th'
   're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
   'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
 
-/* The conversation of probe fired: two typed messages with three fired scheduled prompts between them, each answered.
+/* The conversation of probe fired: two messages the user typed, with three scheduled prompts that fired between them,
+   each answered.
    Their records are as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin
    'scheduled', no origin): a long prompt of a scheduled task, a ScheduleWakeup's prompt, and a prompt the program's code
    worked out, with the lines the program puts before such a prompt. It is written for both pages before the probe
@@ -1094,11 +1095,11 @@ function roomBeside(mark) {
 
 /*
  * The probe bgreopen's conversation, its records as Claude Code 2.1.351 writes them: one message typed; an answer that
- * runs three commands in the background and starts a subagent in the background; then, each in a turn the program
+ * runs three commands and starts a subagent, all in the background; then, each in a turn the program
  * began on its own and answered, the notice of the first command's end (completed), of the second's (failed with exit
  * code 1) and of the subagent's (its report and what it used). The third command, which the app stopped, leaves only
  * a queued notice, no record of it. The subagent's transcript and metadata are written beside it. The times are set so
- * that each way of telling how long the subagent ran gives another number: its notice's <duration_ms> 3 s, its own
+ * that the three ways of timing the subagent give three different numbers: its notice's <duration_ms> 3 s, its own
  * transcript 8 s, its call to its notice 25 s. Written for both pages before the probe runs.
  */
 const REOPEN_ID = '7d2f1b3c-4e5a-4b6c-9d7e-8f90a1b2c3e4';
@@ -1194,8 +1195,8 @@ function writeBgReopen(prep) {
   prep.sources.bgreopen = REOPEN_ID;
   prep.shapes[REOPEN_ID] = ccData.shapeOf(file);
   /* A transcript the real program wrote, named by AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT (from the work tree's root, or
-     absolute), with the folder of its subagents beside it: copied in as a conversation of the folder, its records'
-     folder made this one's. */
+     absolute), with the folder of its subagents beside it: copied in as a conversation of this folder, with the folder
+     its records name changed to this one. */
   const real = process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT ? path.resolve(process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT) : '';
   if (real && fs.existsSync(real)) {
     const rid = path.basename(real, '.jsonl');
@@ -1217,8 +1218,8 @@ function writeBgReopen(prep) {
 }
 
 /* What probe bgreopen records of a reopened conversation, under `label`: the rows of its commands and its subagent's
-   row (bgRows(), agentCards()), the lines that say a task ended (taskLines()) and the log's words; then a picture with
-   the commands in view and one with the ends of the tasks in view. */
+   row (bgRows(), agentCards()), taskLines() and the log's words; then one picture with the commands in view and one
+   with the task lines in view. */
 async function reopened(P, label, { commands, agent, last }) {
   await sleep(1500);
   await P.settle(3000);
@@ -1662,8 +1663,8 @@ const PROBES = {
       await P.scrollTo(R.agents[1].description);
       await look('all-ended-card');
       /* Three commands run in the background (the turn bgcmds), ended one at a time: one completes and one fails, each
-         notice taken up in a turn of the program's own, and one the app stops. Each command's row (bgRows()) and the
-         lines that say a task ended (taskLines()) are noted as they run and once all have ended. */
+         notice taken up in a turn of the program's own, and one the app stops. Each command's row (bgRows()) and
+         taskLines() are noted as they run and once all have ended. */
       const B = TURNS.BGCMDS;
       const commands = B.commands.map((c) => c.description);
       const lookBg = async (label) => {
@@ -2371,7 +2372,7 @@ const PROBES = {
       for (const list of P.side === 'tower' ? [false, true] : [false]) {
         const open = P.side === 'tower' ? await listTo(list) : null;
         await P.scrollTo(OWN_MARK_START);
-        /* The pointer on the left end of the message's words box, where the list does not cover it. */
+        /* The pointer on the left end of the box that holds the message's words, where the list does not cover it. */
         const at = await P.frame.evaluate(ownMark, { start: OWN_MARK_START, mark: true }).catch((e) => ({ error: e.message }));
         if (at && at.point) await P.frame.hover('[data-ccp-hit]', { position: at.point, force: true, timeout: 5000 }).catch((e) => P.note('hover failed', { error: e.message }));
         else await P.t.page.mouse.move(2, 2);

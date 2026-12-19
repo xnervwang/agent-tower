@@ -145,7 +145,7 @@ test("the block in the sidebar takes the side bar's background; one that failed 
   await again;
 });
 
-test("a restored tab that gives way to a tab under its title shows no block, so that the block shows once, in the tab that gets the page", async () => {
+test("a restored tab that gives way to a tab under its title shows no block: only the tab that gets the page shows it", async () => {
   let readState = null, keepIt = null;
   const s = setup({ deps: { renameRestored: (uri, keep, read) => { readState = read; keepIt = keep; return true; } } });
   const panel = control.panel();

@@ -10,7 +10,7 @@
  * chat's look at the tabs in front (chat/src/host/orphan-tabs.js) comes late, before VS Code has resolved the restored
  * tab. It looks again a moment later, by when VS Code has, and leaves the tab as it is rather than closing it and
  * opening it again; and a message typed into the tab after each reload is answered. AGENT_TOWER_CHAT_SLOW_RELOADS sets
- * how many reloads there are, 2 by default. Last, with the conversation behind the page let go of in the window, a
+ * how many reloads there are, 2 by default. Last, once the window has let go of the page's conversation, a
  * message typed there is kept by the window until the conversation host says it has it (src/agent-host/remote.js
  * send()), which then has the conversation answer it: the box lets it go, the page shows no notice that it was not
  * sent, and once the conversation's tab opens again its page has the message once, with the reply after it.
@@ -151,7 +151,7 @@ async function run(t) {
       if (answered) await sleep(2000);
       const once = answered ? await read() : null;
       check(!!once && once.users === 1 && once.replies >= 1,
-        'once the conversation\'s tab opens again its page has that message once, with the reply after it: the host sent it once and it was not lost',
+        'once the conversation\'s tab opens again its page has that message once, with the reply after it',
         { answered, once, page: g ? await look(g) : null, log: sends().slice(-8) });
       if (g) {
         await shot('slow-reload-02-kept', { features: ['slow reload'], part: EDITOR,

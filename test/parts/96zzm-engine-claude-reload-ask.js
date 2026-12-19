@@ -5,9 +5,9 @@
 'use strict';
 /*
  * A Claude Code conversation let go (src/engines/claude/conversation.js dispose()), as a window that reloads or closes
- * lets it go, while a permission prompt of its turn waits: the program takes its input closing as a refusal of the call
+ * lets it go, while its turn waits on a permission prompt: the program takes its input closing as a refusal of the call
  * and the model would go on, so the program is killed once it has refused the call, or after askedStopMs when it does
- * not, as Claude Code's own extension ends its programs as the window goes. A plan's prompt is ended so too. For a
+ * not, as Claude Code's own extension ends its programs when the window closes. A plan's prompt is ended so too. For a
  * question the program ends the turn by itself, and a turn whose prompt was answered goes on to its end as before.
  * The engine's dispose() waits for such a program to exit, so that its window does not close first.
  * Against a stand-in program with made-up ids.
@@ -200,7 +200,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       ['question', true, true, false, true], 'a conversation let go while a question waits is left to finish: the program ends the turn as interrupted by itself, as before');
     }
 
-    /* ---------- the prompt was answered: the turn goes on to its end, not killed ---------- */
+    /* ---------- the prompt was answered: the turn goes on to its end ---------- */
     {
       const { c, lines, said } = open('answered', { FAKE_AFTER_END_MS: '600' });
       const { ask, ended } = await promptWaits(c);
@@ -211,7 +211,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       const out = await exited(c, 6000);
       const end = await Promise.race([ended, wait(2000).then(() => null)]);
       eq([out, said().includes('answered allow'), said().includes('went on'), said().includes('SIGTERM'), lines.some((l) => /killed, since/.test(l)), end && end.reason],
-        [true, true, true, false, false, 'endTurn'], 'a conversation let go after its prompt was answered lets the program finish the turn, not killed, as before');
+        [true, true, true, false, false, 'endTurn'], 'a conversation let go after its prompt was answered lets the program finish the turn without killing it, as before');
     }
   } finally {
     for (const pid of started) { if (pid && alive(pid)) { bad(`the stand-in program ${pid} was still running at the end of the part`); try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } } }

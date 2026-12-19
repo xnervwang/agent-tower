@@ -128,7 +128,7 @@ const extsOf = (call, ids) => call(`const out = {};
 /* A notice of Agent Tower that offers to uninstall the extensions it replaces: its warning that they are installed
    beside it (src/old-extensions.js wording), or the notice that their data came over, which says it instead. */
 const ASKS = /^Uninstall (Them|It)$/;
-/* Agent Tower's notice once the uninstalls its button started are over (src/old-extensions.js uninstall()): "<names>
+/* Agent Tower's notice once the uninstalls started by its button are done (src/old-extensions.js uninstall()): "<names>
    are uninstalled. Reload the window to finish.", or a warning that names those it could not uninstall. Not VS Code's
    "Extensions have been modified on disk. Please reload the window.", which comes with Reload Window too, in the window
    that did not uninstall them, as soon as the first of them is gone: taken for the end, it had both windows reloaded

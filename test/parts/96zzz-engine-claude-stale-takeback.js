@@ -168,7 +168,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(lastQueue(t), [a && a.messageId, b && b.messageId], 'turn: the queue names both, in the order sent');
     eq(await t.conv.takeBack(b ? b.messageId : ''), true, 'turn: takeBack() takes the second one back');
     eq([withdrawn(t, b && b.messageId), lastQueue(t), await settled(second)], ['takenBack', [a && a.messageId], null],
-      'turn: it is withdrawn as taken back, the queue names the first alone, and its send() resolves with nothing');
+      'turn: it is marked taken back, the queue names only the first, and its send() resolves with nothing');
     eq(await t.conv.takeBack(a ? a.messageId : ''), true, 'turn: takeBack() takes the first one back too');
     eq([withdrawn(t, a && a.messageId), lastQueue(t), (t.waits().pop() || [])[0], await settled(first)], ['takenBack', [], '', null],
       'turn: then nothing waits: the queue is empty and the line over the messages goes');
@@ -191,14 +191,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(lastQueue(t), [id], 'elsewhere: the queue names the message that waits for the panel');
     const history = await t.conv.history();
     eq((history.filter((e) => e.type === 'queue').pop() || {}).messageIds, [id], 'elsewhere: the whole history ends with the queue naming it, for a page that opens later');
-    eq([await t.conv.takeBack(id), withdrawn(t, id), await settled(sent)], [true, 'takenBack', null], 'elsewhere: takeBack() takes it back');
+    eq([await t.conv.takeBack(id), withdrawn(t, id), await settled(sent)], [true, 'takenBack', null], 'elsewhere: takeBack() succeeds');
     open = null;
     await t.conv.catchUp();
     await wait(300);
     eq(t.prog.kids.length, 0, 'elsewhere: once the panel lets the conversation go, no program starts for it');
   }
 
-  // 3. A program that starts on a transcript whose session scheduled prompts takes those still due up again.
+  // 3. A program started on a transcript whose session scheduled prompts.
   {
     const t = setup('resumed');
     const at = Date.now();

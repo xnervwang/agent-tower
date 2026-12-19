@@ -249,7 +249,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const told = await until(() => events.some((ev) => ev.sessionId === H1 && ev.released === true));
       eq(told, true, 'once nothing else holds it, the engine tells its listeners the conversation is released');
     }
-    /* While another window has it, a turn there writes its rollout: each change is told, for a tab's history page. */
+    /* While another window has it, a turn there writes its rollout: each change brings an event, for a tab's history
+       page. */
     {
       const H2 = '01a2eeee-0000-7000-8000-0000000000a6';
       const rollout = path.join(tmp('eh-rollout'), `rollout-${H2}.jsonl`);
@@ -378,7 +379,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const freed = await until(() => ev4.some((ev) => ev.sessionId === H3 && ev.released === true));
       eq([refused4 && refused4.code, early, freed], ['elsewhere', false, true],
         'with no lock list, a holder nothing names is followed by the conversation\'s lock file: not released while it is there, released once Codex removes it');
-      /* One whose lock file is not there at the first look cannot be followed, and is not told released. */
+      /* One whose lock file is not there at the first look cannot be followed, and no released event comes for it. */
       const H4 = '01a2eeee-0000-7000-8000-0000000000a8';
       const e5 = use(make({ FAKE_CODEX_HELD: H4 }, { proc: procOff, alive: () => false }));
       const ev5 = [];

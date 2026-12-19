@@ -13,7 +13,7 @@
  * held turn through a file), OpenCode on the fake backend.
  *
  *   SK1  the window's conversations run in the host;
- *   SK2  a turn starts and keeps running (Codex's held until the step releases it, OpenCode's waiting a while), and a
+ *   SK2  a turn starts and keeps running (Codex's is held until the step releases it; OpenCode's waits a while), and a
  *        message sent meanwhile shows Queued;
  *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
  *   SK4  once the turn ends the message is answered exactly once;
@@ -24,8 +24,8 @@
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
  *        saves under way, so this one ends): the reloaded window sends the kept message, the old window's send may
  *        still reach the host while it closes, and the message is answered exactly once.
- * A message counts as answered once when the page shows it once with a reply after it: what the reply says depends on
- * what went with the message, such as the file the user's editor has open.
+ * A message counts as answered exactly once when the page shows it a single time with a reply after it: what the reply
+ * says depends on what went with the message, such as the file the user's editor has open.
  *
  * The window, its host and the file system are gone at the end, the edited file put back. Words are made up.
  */
@@ -213,7 +213,7 @@ async function run(t, engine) {
     await say(id, MESSAGE[engine](W.saved));
     const s5 = await answeredOnce(id, W.saved, 45000);
     check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered exactly once`, { ms: Date.now() - at5, page: s5.page });
-    check(labelled() === label5, `${label}: the window's log does not say a message the page sent was kept by an earlier tab or window`, { lines: labelled() - label5 });
+    check(labelled() === label5, `${label}: the window's log has no line saying an earlier tab or window kept a message from this page`, { lines: labelled() - label5 });
 
     // SK6. Sent with the save hanging, its tab closed at once and opened again.
     const kept6 = resent();

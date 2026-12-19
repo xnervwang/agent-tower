@@ -4,7 +4,7 @@
 
 'use strict';
 /* The keys the window step box-other-keys (lib/box-other-keys.js) presses, by system (keysOf): Alt+Enter, and Ctrl+O, F
-   and P with Control on every system, as Claude Code's panel tells them; and that the step reads where each went. */
+   and P with Control on every system, as Claude Code's panel tells them. The step also reads where each went. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

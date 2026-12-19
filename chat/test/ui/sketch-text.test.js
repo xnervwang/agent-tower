@@ -31,7 +31,7 @@ test('the sizes, the room round the words and a line\'s height are Codex\'s: 8â€
   assert.equal(T.FIRST_WIDTH, 240);
 });
 
-test('a line breaks after the last white space or hyphen that fits, inside a word too long, its trailing space left off', () => {
+test('a line breaks after the last white space or hyphen that fits, or inside a word that is too long, and drops its trailing space', () => {
   assert.deepEqual(T.wrapParagraph('aaa bbb ccc', 75, ten), ['aaa bbb', 'ccc']);
   assert.deepEqual(T.wrapParagraph('well-known word', 60, ten), ['well-', 'known', 'word']);
   assert.deepEqual(T.wrapParagraph('abcdefghij', 35, ten), ['abc', 'def', 'ghi', 'j']);
@@ -92,7 +92,7 @@ test('the text tool\'s press opens a box at its size and colour; the words go on
   const t = e.getSnapshot().textEdit;
   assert.deepEqual([t.text, t.style.size, t.style.color, t.objectId], ['', 24, '#2563eb', null]);
   assert.equal(e.setText('Hello'), 'Hello');
-  assert.equal(e.isEmpty(), false, 'words being typed are a drawing to attach');
+  assert.equal(e.isEmpty(), false, 'words being typed count as a drawing to attach');
   assert.equal(click(e, 300, 250), true, 'a press elsewhere puts them on the canvas and then acts as a select-tool press');
   assert.equal(e.getSnapshot().textEdit, null);
   assert.deepEqual(texts(e), ['Hello']);
@@ -129,7 +129,7 @@ test('words put on the canvas are picked with the select tool; the text tool\'s 
   assert.equal(e.getSnapshot().textEdit.selectAll, true);
   e.setText('');
   e.commitText();
-  assert.deepEqual([texts(e), e.getSnapshot().selectionId], [[], null], 'taking all of them out takes them off the canvas, and nothing is picked');
+  assert.deepEqual([texts(e), e.getSnapshot().selectionId], [[], null], 'deleting all the letters removes the words from the canvas, and nothing is picked');
 });
 
 test('the text tool\'s press in the empty part of a text\'s box, away from its letters, opens a box of its own', () => {
@@ -163,7 +163,7 @@ test('an empty new box\'s handles resize it and its text size; Esc on the drag p
   assert.deepEqual(e.getSnapshot().textEdit.style.size, t1.style.size);
 });
 
-test('an input method\'s words are taken whole while it composes, and made to fit against the words before it once done', () => {
+test('an input method\'s text is taken whole while it composes, then cut to fit after the words before it once it is done', () => {
   const e = editor();
   e.setTool('text');
   click(e, 0, 250);

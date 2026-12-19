@@ -87,13 +87,13 @@ test('the select tool moves the object pressed, one step, kept on the canvas; a 
   assert.equal(e.getSnapshot().selectionId, o.id, 'Undo keeps the object picked');
 });
 
-test('a press picks the picked object anywhere in its box, else the topmost one under it, else lets it go', () => {
+test('a press anywhere in the picked object\'s box keeps it; elsewhere a press picks the topmost object under it, or none', () => {
   const e = editor();
   const a = rect(e, 50, 50, 150, 150);
   const b = rect(e, 200, 50, 300, 150, 2);
   e.down(at(3, 100, 100), BOX);
   e.up(3);
-  assert.equal(e.getSnapshot().selectionId, null, 'inside a shape that is not picked is nothing');
+  assert.equal(e.getSnapshot().selectionId, null, 'a press inside an unfilled shape that is not picked picks nothing');
   e.down(at(4, 50, 100), BOX);
   e.up(4);
   assert.equal(e.getSnapshot().selectionId, a.id);

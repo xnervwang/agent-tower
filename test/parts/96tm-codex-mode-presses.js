@@ -27,7 +27,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_MODES_STATE: state } }],
     env: process.env });
   const modeOf = (conv) => (conv.options().find((o) => o.id === 'mode') || {}).value;
-  /* The modes the options named, in order, with repeats in a row dropped. */
+  /* The modes the options named, in order, without consecutive repeats. */
   const runs = (list) => list.filter((v, i) => i === 0 || v !== list[i - 1]);
   try {
     const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });

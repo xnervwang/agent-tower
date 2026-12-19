@@ -334,10 +334,10 @@ function begin(f, name = 'tower', first = 'start') {
   return f.evaluate(watch, { layout: LAYOUTS[name], mark: first });
 }
 
-/* The smallest move of a part the screen can show in watch `got`: one screen pixel, measured in page pixels (`px`,
-   1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
-   page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a part that
-   rounds to the screen pixel above or below moves by more than EPS page pixels. */
+/* The smallest change in a part's place that the screen can show in watch `got`: one screen pixel, measured in page
+   pixels (`px`, 1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js
+   fitZoom), has page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a
+   part that rounds to the screen pixel above or below moves by more than EPS page pixels. */
 function pixel(got) {
   return Math.max(EPS, got && got.px > 0 ? got.px : 0);
 }

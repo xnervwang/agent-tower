@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Two requests that reach the conversation host in the same turn of its event loop, on the fake engine of
- * test/fake-host-engine.js, in this process, each case on its own set of folders. The order is fixed by writing both
+ * test/fake-host-engine.js, in this process, each case with its own set of folders. The order is fixed by writing both
  * request lines in one write on one connection: the host's line reader (wire.js lineReader) hands every line of a
  * chunk to onMessage() before it returns, so the second request runs before anything the first one deferred with
  * setImmediate() or a timer. Every wait here polls for a condition.
@@ -15,8 +15,8 @@
  *     to the next host, or it runs uncut; the leaving host must not cut off the turn it started for it, since it only
  *     hands over when that cuts off nothing (handoff.js). Without suspend(), the engine's conversation is aborted on
  *     close, which answers the turn's permission prompt with a deny;
- *   - a tab closed (`detach`) and a message sent (`send`) in either order: the conversation, which had no message
- *     yet, is not closed as one no window shows (host.js leftUnspoken), and the message runs once;
+ *   - a tab closed (`detach`) and a message sent (`send`) in either order: the conversation, with no message yet and no
+ *     window showing it, is not closed (host.js leftUnspoken), and the message runs once;
  *   - a window that sends its message and goes (the connection ends right after the line): the message runs once and
  *     the conversation stays.
  */
@@ -107,9 +107,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const ls = c.line('send', { key: made.key, text: 'ask', op: 'op-race-1' });
       const [yielded] = c.together(ly, ls);
       eq((await yielded).result, { yielding: true }, 'the yield, first in the chunk, is taken: the host leaves');
-      /* The two ways it may go right end in an answer to the send (a refusal, or the turn's end once its prompt is
-         answered); a host that waits for the turn instead leaves its prompt open, which is answered here so that the
-         turn ends. */
+      /* Either good outcome answers the send: a refusal, or the turn's end once its prompt is answered; a host that
+         waits for the turn instead leaves its prompt open, which is answered here so that the turn ends. */
       let answer = await until(() => c.answers.get(ls.id), 5000);
       if (!answer) {
         const asked = k.eventsOf(made.id).find((e) => e.type === 'permission');
@@ -127,7 +126,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const good = ['refused before the program had it', 'ran uncut'].includes(outcome);
       eq(h1.exited === true, true, 'the host that took the yield has gone');
       eq(good ? 'not cut' : outcome, 'not cut',
-        'a message sent as the host takes a newer build\'s yield is refused as stopping before its program has it, or runs to its end; the handover does not cut off the turn started for it');
+        'a message sent as the host takes a newer build\'s yield is refused as stopping before its program has it, or runs to its end');
     } catch (e) {
       bad(`a message in the same turn as a yield: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }
@@ -172,7 +171,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const watcher = await k.connect('b1');
       await watcher.ask('conversations', {});
       eq([!!ended, k.said(made.id, 'bye'), h.records.has(made.key), k.logs.includes(`closing ${made.key}: ${LEFT_UNSPOKEN}`)], [true, 1, true, false],
-        'a message whose window went right after sending it runs once, and the conversation stays open as one that has had a message');
+        'a message whose window went right after sending it runs once, and the conversation stays open, since it has had a message');
     } catch (e) {
       bad(`a send and the window gone: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }

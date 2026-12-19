@@ -38,7 +38,7 @@ test('the turn after your last message, run in plan mode and ended as it should,
   assert.equal(ask([ROWS[0]]), '', 'not before the turn has ended');
   assert.equal(ask([...ROWS, { kind: 'user', turn: 't2' }]), '', 'not for a turn before your last message');
   assert.equal(P.implementTarget(ROWS, { idle: true, mode: 'plan' }), 'msg_a', 'nor does it need your message first');
-  assert.equal(ask([{ ...ROWS[0], replyId: '' }, ROWS[1]]), 'turn:t1', 'by the turn where its words name no message');
+  assert.equal(ask([{ ...ROWS[0], replyId: '' }, ROWS[1]]), 'turn:t1', 'and by the turn when its text has no message id');
   assert.equal(ask([...ROWS, { kind: 'text', turn: 't2', text: 'Done.', replyId: 'msg_b' }, { kind: 'figures', turn: 't2', reason: 'endTurn', mode: 'build' }]), '',
     'not once a later turn, run in build, has ended');
   assert.equal(P.modeOf([{ id: 'effort', value: 'low' }, { id: 'mode', value: 'plan' }]), 'plan');
@@ -62,7 +62,7 @@ test("the view model's rows of a plan mode turn have what the page reads to offe
   assert.equal('mode' in plain.items.find((it) => it.kind === 'figures'), false, 'a turn that names no mode keeps none');
 });
 
-test('the page asks it on an OpenCode page by the turn, and on a Codex page by the plan as before', () => {
+test('an OpenCode page asks about Implement by the turn, and a Codex page by the plan as before', () => {
   assert.match(PAGE, /const OP = AGENT === 'OpenCode' && window\.OpenCodePlan \? window\.OpenCodePlan : null;/);
   assert.ok(PAGE.indexOf('const OP = AGENT') > PAGE.indexOf('const AGENT = '), 'made once the page knows its agent: read before, the page stops as it starts');
   assert.match(PAGE, /const id = !caps\.implementPlan \? '' : OP \? OP\.implementTarget\(tail, \{ idle: !!head && head\.status === 'idle', mode: OP\.modeOf\(lastOptions\), answered: planAnswered \}\)\n\s*: T\.implementTarget\(tail, \{ idle: !!head && head\.status === 'idle', plan: T\.planOn\(lastOptions\), answered: planAnswered \}\);/);

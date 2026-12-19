@@ -6,7 +6,7 @@
 /*
  * A conversation whose background work ended (src/supervisors/notices.js) and that ran a turn within UNWOKEN_GRACE_MS,
  * as when Agent Tower's own news of that work woke it: the lead is told neither that no turn has run since nor of that
- * turn, which no message of the lead's started. One still in that turn when the grace ends is not told of either.
+ * turn, which the lead did not start with a message. One still in that turn when the grace ends is not told of either.
  * Without a turn meanwhile the lead is told the work's end went unseen once the grace has passed, and once only.
  */
 const path = require('path');
@@ -44,7 +44,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const l = lead('sup-unwoken-turn-after');
     await toBackground(l);
     const before = l.count();
-    eq(before > 0, true, 'set up: the lead is told the turn its message started ended with background work running');
+    eq(before > 0, true, 'set up: the lead is told that the turn it started with a message ended with background work running');
     /* The work ends; Agent Tower's news of it wakes the conversation for a turn the lead did not start. */
     l.row.activity = 'stopped';
     await l.step(3000); await l.step(3000);
@@ -52,7 +52,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await l.step(60000);
     l.row.activity = 'stopped'; l.row.endedAt = l.now() + 500; l.row.lastActiveAt = l.now() + 500;
     await l.step(3000); await l.step(3000); await l.step(61000); await l.step(5 * 61000);
-    eq([l.count(), UNSEEN.test(l.told())], [before, false], 'a turn within the grace: no notice that no turn ran, and none of that turn');
+    eq([l.count(), UNSEEN.test(l.told())], [before, false], 'a turn within the grace: the lead is told neither that no turn ran nor of that turn');
   }
 
   {

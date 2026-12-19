@@ -58,7 +58,7 @@ test('Undo and Redo restore both the colour and the width of the picked object, 
   e.undo();
   const s = e.getSnapshot();
   assert.equal(s.selection.style.color, '#000000');
-  assert.deepEqual([s.style.color, s.drawingWidthPx], ['#000000', 12], 'the style before the step: its colour and its width');
+  assert.deepEqual([s.style.color, s.drawingWidthPx], ['#000000', 12], 'the style before the step');
   e.redo();
   assert.deepEqual([e.getSnapshot().style.color, e.getSnapshot().drawingWidthPx], ['#dc2626', 12], 'the style after it');
   e.setTool('pen');
@@ -89,7 +89,7 @@ test('Undo while a line is being drawn cancels that line and undoes nothing else
   e.setTool('rectangle');
   e.down(at(4, 10, 10), BOX);
   e.move(at(4, 90, 90));
-  assert.equal(e.redo(), false, 'with nothing to redo it only calls the shape off');
+  assert.equal(e.redo(), false, 'with nothing to redo it only cancels the shape');
   assert.equal(e.getSnapshot().hasActiveGesture, false);
 });
 
@@ -108,7 +108,7 @@ test('the eraser takes words away whole where it goes over their letters, as Cod
   stroke(e, [[r.x + r.width + 17, r.y - 30], [r.x + r.width + 17, r.y + r.height + 30]]);
   assert.deepEqual(kinds(e), ['text'], 'a path past the letters leaves them');
   stroke(e, [[r.x + r.width + 15, r.y - 30], [r.x + r.width + 15, r.y + r.height + 30]]);
-  assert.deepEqual(kinds(e), [], 'one within half its width of them takes them');
+  assert.deepEqual(kinds(e), [], 'a path 15 off, within half the eraser\'s width, takes them');
 });
 
 test('the eraser takes words when its path comes within half its width of one of their lines, up to where that line ends', () => {
@@ -126,7 +126,7 @@ test('the eraser takes words when its path comes within half its width of one of
   assert.equal(T.erasedBy({ ...o, text: '' }, down(a.x + 5), 10, L), false);
 });
 
-test('the drawing with the words being typed on it is what closing asks about', () => {
+test('closing asks about the drawing including the words being typed', () => {
   const e = editor();
   e.setTool('text');
   e.down(at(1, 40, 40), BOX);
@@ -147,7 +147,7 @@ test('the box opens a sketch attached before as it was left, and asks before clo
   assert.match(UI, /drop\.addEventListener\('click', \(\) => discard\(\)\);/);
 });
 
-test('a sketch is attached in place of the one it was opened again from, with what its editor keeps', () => {
+test('a sketch opened again is attached in place of the old one, with its editor state', () => {
   const got = [];
   const sk = S.create({ offered: () => true, addImage: (f, o) => { got.push([f.name, o]); return true; } });
   const kept = { editor: {} };

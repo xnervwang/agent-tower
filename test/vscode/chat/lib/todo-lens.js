@@ -8,7 +8,7 @@
  * of the window's folder: with agentTower.chat.commentCodeLens set to `claude` and Claude Code's program the stand-in
  * (helper/claude-stand-in.js), the editor shows Implement with Claude Code over the comment, and selecting it starts a
  * Claude Code conversation in the chat sidebar whose first message, Codex's request, names the file, the line and the
- * comment, and reaches the program; with `opencode` the same with Implement with OpenCode and the fake backend's
+ * comment, and reaches the program; with `opencode`, Implement with OpenCode does the same with the fake backend's
  * OpenCode; with `off` the file shows no link. The settings are put back and the file removed at the end.
  */
 const fs = require('fs');

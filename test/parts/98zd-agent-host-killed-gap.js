@@ -6,7 +6,7 @@
 /*
  * A conversation host killed in the middle of a turn, as a crash ends it, in the two cases the window cannot count on
  * the next host at once. Real hosts, each a process of its own (src/agent-host/main.js), running the OpenCode module on
- * test/fake-opencode.js through runners, and one window through remote.js, each case on a set of folders of its own:
+ * test/fake-opencode.js through runners, and one window through remote.js, each case with its own set of folders:
  *
  *   - no host starts for a while (the window's start() starts none): when the window sends a message whose turn
  *     waits on a permission request, the send settles as sent, since its conversation took it, and does not wait for a
@@ -36,7 +36,8 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   const until = async (f, ms = 30000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 
-  /* One case's folders, stand-in OpenCode, window and hosts. `starting` says whether the window's start() starts a host. */
+  /* One case's folders, stand-in OpenCode, window and hosts. While `starting` is false, the window's start() starts no
+     host. */
   const setup = (name, connectMs) => {
     const rb = tmp(name);
     const rd = dirs(path.join(rb, 'agent-tower'));
@@ -70,7 +71,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     s.w = remote.createBackend({ dirs: rd, version: 't', build: '', start: s.start, reconnectMs: 100, connectMs, env,
       engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } } });
     s.w.onDidReset((e) => s.resets.push({ ...e, at: s.seen.length }));
-    /* The conversation as the window has it now: the events read again last, then those that came after. */
+    /* The conversation as the window has it now: the events of its last full read, then those that came after it. */
     s.now = (id) => { const r = s.resets.filter((x) => x.id === id).pop(); return r ? [...r.events, ...s.seen.slice(r.at)] : s.seen.slice(); };
     s.end = async () => {
       s.starting = false;
@@ -112,9 +113,8 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
          settles with end undefined, which a receipt counts as sent (null would mean not sent; remote.js send()). */
       const tookIt = s.seen.some((e) => e.type === 'userMessageTaken');
       eq([tookIt, !!gaveUp && 'end' in gaveUp && gaveUp.end === undefined], [true, true],
-        `the send of a message the conversation took settles as sent, with no end, once no host answers: ${JSON.stringify(gaveUp)}`);
+        `once no host answers, a message the conversation took settles as sent, with no end: ${JSON.stringify(gaveUp)}`);
       eq(s.agents(), program, 'the program goes on in its runner with no host');
-      /* Hosts can start again: the window connects again and gets to one by itself. */
       const resetsBefore = s.resets.length;
       s.starting = true;
       /* The window, which connects again every reconnectMs while it shows a conversation, starting a host when none
@@ -123,8 +123,8 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       /* The reconnect timer that comes while the send's own attempt is under way waits for that attempt, and schedules
          the next one once it fails (client.js schedule()). */
       eq(!!byItself, true, `once a host can start, the window connects again by itself and starts the next host (hosts started ${s.started.length})`);
-      /* What a page does when it is looked at again: it reads its history, which connects (starting a host when none
-         answers), and draws the conversation again from that history; a window that connected by itself has its
+      /* A page looked at again reads its history, which connects (starting a host when none answers), and draws the
+         conversation again from that history; a window that connected by itself has its
          events caught up already, or read again whole (onDidReset). */
       let redrawn = s.resets.slice(resetsBefore).find((r) => r.id === c.id);
       if (!redrawn) {
