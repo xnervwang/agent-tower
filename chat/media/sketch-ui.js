@@ -1,0 +1,505 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Sketch editor's box, as Codex's Sketch editor lays it out (media/sketch.js opens it the first time Sketch is
+ * picked; sketch-editor.js holds the drawing, sketch-view.js the canvas).
+ *
+ * In a page at least 640 pixels wide when it opens it is a square box in the middle of the page; in a narrower one, as
+ * a sidebar's page mostly is, a drawer from the bottom 70% of the view high, which closes when it is pressed on its own
+ * edge, above or below the canvas, and dragged down past half its height (or flicked down), as Codex's does.
+ * Which one is decided once, as it opens. Over the canvas: × at the top left, the tools in the middle (the pen and the
+ * eraser), Undo and Redo at the top right (the drawer has no Redo, as Codex's has none), the width slider at the left,
+ * and along the bottom the colours, a custom colour first, and Attach sketch. In the drawer the tools hide while a line
+ * is drawn.
+ *
+ * Closing a box that holds a drawing, or while a line is being drawn, first asks "Discard changes?" (Keep editing,
+ * Discard changes); × , Esc and a click outside the box close it. Esc first stops a line being drawn. Attach sketch is
+ * off while the canvas is empty, and while the page cannot take the picture (a request waiting for its answer, a model
+ * that takes no images: `offered()`), when the canvas is read-only too; the page's messages are looked at for that while
+ * the box is open, and only then. Attaching exports the drawing (sketch-view.js exportDrawing) on the canvas's colour,
+ * #212121 in a dark theme and white in a light one, and hands it to `attach`; the box closes once the page has taken it,
+ * and when the page refuses it (`attach` gives { refused }), it stays open with the drawing and says the page's words
+ * for why over the row of colours.
+ *
+ * The box takes Tab and Esc as a dialog over the page does (`holdDialog`, Codex's on a Codex page), and it keeps from the
+ * page the keys it uses and those the message box's own would act on: Undo (Ctrl+Z, Cmd+Z on a Mac), Redo
+ * (Ctrl+Shift+Z, Cmd+Shift+Z, Ctrl+Y), Alt+Enter, Ctrl+J and Ctrl or Cmd+Enter go no further than the box. VS Code's
+ * webview sends Undo and Redo on to VS Code when they get past the page, which would undo in the page a second time.
+ *
+ *   open({ page, win, offered, attach, closed, holdDialog, mac })   the box, open: { close, box }
+ */
+(function (root, factory) {
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./sketch-doc.js') : root.ChatSketchDoc, node ? require('./sketch-editor.js') : root.ChatSketchEditor,
+    node ? require('./sketch-view.js') : root.ChatSketchView);
+  if (node) module.exports = api;
+  else root.ChatSketchUi = api;
+}(typeof self !== 'undefined' ? self : this, (D, Ed, V) => {
+  const WORDS = Object.freeze({
+    title: 'Sketch editor', canvas: 'Sketch canvas', close: 'Close sketch editor', undo: 'Undo', redo: 'Redo', done: 'Attach sketch',
+    saving: 'Saving sketch', tools: 'Drawing tools', colors: 'Ink color', pen: 'Pen', eraser: 'Eraser', strokeWidth: 'Stroke width',
+    eraserSize: 'Eraser size', customColor: 'Choose a custom color', selected: 'Selected', notSelected: 'Not selected',
+    discardTitle: 'Discard changes?', discardText: 'Your changes won\u2019t be saved', keep: 'Keep editing', discard: 'Discard changes',
+  });
+  /* The colours, as Codex's Sketch offers them: black first in a light theme, white in a dark one. */
+  const LIGHT = Object.freeze([['#000000', 'black'], ['#6b7280', 'gray'], ['#92400e', 'brown'], ['#dc2626', 'red'], ['#f97316', 'orange'],
+    ['#f59e0b', 'yellow'], ['#16a34a', 'green'], ['#0d9488', 'teal'], ['#06b6d4', 'cyan'], ['#2563eb', 'blue'], ['#4f46e5', 'indigo'],
+    ['#9333ea', 'purple'], ['#db2777', 'pink']].map(Object.freeze));
+  const DARK = Object.freeze([Object.freeze(['#ffffff', 'white']), ...LIGHT.slice(1)]);
+  /* The custom colour's first value, before one is picked. */
+  const CUSTOM_FIRST = '#a855f7';
+  const NARROW = '(max-width: 639px)';
+  /* The square box is the smaller of the view's width and height less its margins, at most this. */
+  const MAX_SIDE = 720;
+  /* The width slider shows its wedge this long as the box opens, as Codex's does, so it is seen. */
+  const SLIDER_HINT_MS = 600;
+  /* The canvas's colour, which the picture attached is on too. */
+  const groundOf = (dark) => (dark ? '#212121' : '#ffffff');
+  /* A dark theme: VS Code's dark and high contrast themes; a high contrast light one is light. */
+  const isDark = (body) => !!body && !!body.classList && (body.classList.contains('vscode-dark')
+    || (body.classList.contains('vscode-high-contrast') && !body.classList.contains('vscode-high-contrast-light')));
+  const swatches = (dark) => (dark ? DARK : LIGHT);
+  /* The tools of the square box and of the drawer, as Codex's have them, those the editor has (sketch-editor.js TOOLS). */
+  const SQUARE_TOOLS = Object.freeze(['select', 'pen', 'text', 'shapes', 'eraser']);
+  const SHEET_TOOLS = Object.freeze(['pen', 'shapes', 'eraser']);
+  const toolsOf = (sheet) => (sheet ? SHEET_TOOLS : SQUARE_TOOLS).filter((t) => Ed.TOOLS.includes(t));
+  /* What the width slider sets for snapshot `s` of the editor: its range, its value, its name. */
+  function sliderOf(s) {
+    const eraser = s.activeTool === 'eraser';
+    const value = eraser ? s.eraserSizePx : s.drawingWidthPx;
+    const r = Ed.widthRange(s.activeTool, value);
+    return { min: r.min, max: r.max, value, label: eraser ? WORDS.eraserSize : WORDS.strokeWidth };
+  }
+  /* The page's words for why it did not take the sketch, from what `attach` gave; '' once it took it. */
+  const refusalOf = (r) => (r && typeof r === 'object' && typeof r.refused === 'string' ? r.refused : '');
+  /* What key event `e` asks the box for: 'undo', 'redo', or 'keep' for a key the message box would act on. */
+  function keyOf(e, mac) {
+    if (!e || e.isComposing) return null;
+    const k = String(e.key || '').toLowerCase();
+    const cmd = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (cmd && !e.altKey && k === 'z') return e.shiftKey ? 'redo' : 'undo';
+    if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && k === 'y') return 'redo';
+    if (k === 'enter' && (e.altKey || e.ctrlKey || e.metaKey)) return 'keep';
+    if (k === 'j' && e.ctrlKey && !e.metaKey && !e.altKey) return 'keep';
+    return null;
+  }
+  /* Whether `t` takes typed keys itself (Undo there is its own), a colour or range input aside. */
+  const typesIn = (t) => !!t && (t.isContentEditable || (typeof t.matches === 'function' && t.matches('textarea, select, input:not([type="color"]):not([type="range"])')));
+
+  /* The icons of Codex's Sketch editor (ThirdPartyNotices.txt), 16 units. */
+  const ICONS = Object.freeze({
+    close: '<path d="M11.875 3.375c0.2125-0.2 0.5375-0.2 0.75 0 0.2 0.2125 0.2 0.5375 0 0.75l-3.8875 3.875 3.8875 3.875c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-3.875-3.8875-3.875 3.8875c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l3.8875-3.875-3.8875-3.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l3.875 3.8875 3.875-3.8875z" fill="currentColor"/>',
+    undo: '<path d="M4.9625 2.3c0.2125-0.2125 0.5375-0.2125 0.75 0 0.2 0.2 0.2 0.5375 0 0.7375l-1.825 1.825h5.45c2.4875 0 4.525 2 4.525 4.4875 0 2.5-2.0375 4.5125-4.525 4.5125h-2.7c-0.2875 0-0.525-0.2375-0.525-0.525 0-0.2875 0.2375-0.525 0.525-0.525h2.7c1.9125 0 3.475-1.55 3.475-3.4625 0-1.9-1.5625-3.4375-3.475-3.4375h-5.35l1.725 1.7125c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-2.4875-2.5c-0.3-0.3-0.3-0.7875 0-1.0875l2.4875-2.4875z" fill="currentColor"/>',
+    redo: '<path d="M10.1875 2.35c0.2-0.2125 0.5375-0.2125 0.7375 0l2.4875 2.475c0.3375 0.3375 0.3375 0.8875 0 1.225l-2.4875 2.475c-0.2 0.2125-0.5375 0.2125-0.7375 0-0.2-0.2-0.2-0.5375 0-0.7375l1.825-1.825h-5.375c-1.875 0-3.3875 1.525-3.3875 3.4125 0 1.8625 1.5125 3.3875 3.3875 3.3875h2.9375c0.2875 0 0.525 0.225 0.525 0.525 0 0.2875-0.2375 0.525-0.525 0.525h-2.9375c-2.45 0-4.4375-2-4.4375-4.4375 0-2.45 1.975-4.4625 4.4375-4.4625h5.375l-1.825-1.825c-0.2-0.2-0.2-0.5375 0-0.7375z" fill="currentColor"/>',
+    check: '<path d="M12.725 3c0.1625-0.2375 0.4875-0.3 0.725-0.1375 0.2375 0.1625 0.3 0.4875 0.1375 0.725l-6.3875 9.2625c-0.225 0.3125-0.675 0.3625-0.95 0.0875l-3.7875-3.7625c-0.2125-0.2-0.2125-0.525 0-0.7375 0.2-0.2 0.5375-0.2 0.7375 0l3.425 3.4 6.1-8.8375z" fill="currentColor"/>',
+    pen: '<path d="M0.241211 11.541C0.0804036 11.3678 0 11.1699 0 10.9473C0 10.7184 0.0834961 10.5174 0.250488 10.3442L1.8833 8.71143C3.52848 7.06624 4.94792 5.67773 6.1416 4.5459C7.33529 3.41406 8.3527 2.51107 9.19385 1.83691C10.035 1.15658 10.7524 0.680339 11.3462 0.408203C11.9399 0.136068 12.4564 0.0432943 12.8955 0.129883C13.3346 0.216471 13.7459 0.451497 14.1294 0.834961C14.519 1.22461 14.7324 1.66064 14.7695 2.14307C14.8066 2.6193 14.6737 3.16976 14.3706 3.79443C14.0675 4.41911 13.6037 5.14583 12.979 5.97461C12.3543 6.7972 11.575 7.74658 10.6411 8.82275C9.60205 10.0164 8.79183 11.0091 8.21045 11.8008C7.62907 12.5863 7.25488 13.2109 7.08789 13.6748C6.92708 14.1325 6.95182 14.4634 7.16211 14.6675C7.33529 14.8468 7.60433 14.8685 7.96924 14.7324C8.34033 14.5964 8.82894 14.2902 9.43506 13.814C10.0474 13.3315 10.8081 12.6636 11.7173 11.8101C12.7254 10.8514 13.6068 10.1092 14.3613 9.5835C15.1159 9.0516 15.7653 8.74854 16.3096 8.67432C16.86 8.59391 17.3332 8.75472 17.729 9.15674C18.0259 9.44743 18.1836 9.79069 18.2021 10.1865C18.2207 10.5762 18.1156 11.0369 17.8867 11.5688C17.6641 12.1007 17.3332 12.7285 16.894 13.4521C16.6095 13.9284 16.3714 14.3273 16.1797 14.6489C15.988 14.9644 15.855 15.2087 15.7808 15.3818C15.7127 15.5488 15.7096 15.6632 15.7715 15.7251C15.8271 15.7808 15.9323 15.7684 16.0869 15.688C16.2415 15.6014 16.4518 15.4499 16.7178 15.2334C16.9899 15.0107 17.3239 14.717 17.7197 14.3521C17.8929 14.1851 18.0908 14.1016 18.3135 14.1016C18.5423 14.1016 18.7402 14.182 18.9072 14.3428C19.0804 14.516 19.1608 14.7201 19.1484 14.9551C19.1423 15.1901 19.0371 15.4066 18.833 15.6045C17.9362 16.5199 17.1322 17.0981 16.4209 17.3394C15.7096 17.5806 15.1313 17.4785 14.686 17.0332C14.3953 16.7487 14.2345 16.4271 14.2036 16.0684C14.1727 15.7096 14.2253 15.3354 14.3613 14.9458C14.4974 14.55 14.6768 14.1479 14.8994 13.7397C15.1221 13.3315 15.3447 12.9357 15.5674 12.5522C15.9199 11.9461 16.2044 11.4637 16.4209 11.105C16.6436 10.7401 16.6745 10.4741 16.5137 10.3071C16.4209 10.2205 16.2725 10.2236 16.0684 10.3164C15.8704 10.403 15.6169 10.57 15.3076 10.8174C15.0046 11.0648 14.652 11.3771 14.25 11.7544C13.8542 12.1255 13.4089 12.5492 12.9141 13.0254C12.4316 13.4954 11.9368 13.95 11.4297 14.3892C10.9225 14.8283 10.4185 15.2148 9.91748 15.5488C9.4165 15.8828 8.93099 16.1364 8.46094 16.3096C7.99089 16.4827 7.54557 16.5384 7.125 16.4766C6.70443 16.4209 6.31787 16.2199 5.96533 15.8735C5.5695 15.4777 5.34993 15.0386 5.30664 14.5562C5.26953 14.0675 5.3623 13.5511 5.58496 13.0068C5.80762 12.4564 6.11686 11.8905 6.5127 11.3091C6.91471 10.7215 7.36312 10.1278 7.85791 9.52783C8.35889 8.92171 8.86296 8.32178 9.37012 7.72803C9.98861 6.99821 10.5545 6.32715 11.0679 5.71484C11.5812 5.09635 12.008 4.54281 12.3481 4.0542C12.6945 3.56559 12.9233 3.1512 13.0347 2.81104C13.1522 2.47087 13.1213 2.2111 12.9419 2.03174C12.744 1.82764 12.4626 1.78434 12.0977 1.90186C11.7327 2.01318 11.2782 2.26986 10.7339 2.67188C10.1896 3.07389 9.54639 3.61816 8.8042 4.30469C8.0682 4.98503 7.22396 5.79525 6.27148 6.73535C5.31901 7.66927 4.25212 8.72689 3.0708 9.9082L1.43799 11.541C1.271 11.708 1.07308 11.7946 0.844238 11.8008C0.615397 11.8008 0.414388 11.7142 0.241211 11.541Z" fill="currentColor" transform="translate(1.48 2) scale(0.68)"/>',
+    eraser: '<path d="M8.4875 1.85c0.55-0.175 1.1375-0.175 1.6875 0 0.3375 0.1125 0.6375 0.3125 0.95 0.575 0.3 0.25 0.6375 0.6 1.075 1.025l0.35 0.3625c0.425 0.425 0.775 0.7625 1.025 1.075 0.2625 0.3 0.4625 0.6 0.575 0.9375 0.175 0.55 0.175 1.1375 0 1.6875-0.1125 0.3375-0.3125 0.6375-0.575 0.9375-0.25 0.3-0.6 0.65-1.025 1.075l-3.025 3.025c-0.425 0.425-0.775 0.775-1.075 1.025-0.3 0.2625-0.6 0.4625-0.9375 0.575-0.55 0.175-1.1375 0.175-1.6875 0-0.3375-0.1125-0.6375-0.3125-0.9375-0.575-0.3125-0.25-0.65-0.6-1.075-1.025l-0.3625-0.35c-0.425-0.4375-0.775-0.775-1.025-1.075-0.2625-0.3125-0.4625-0.6-0.575-0.95-0.175-0.55-0.175-1.1375 0-1.6875 0.1125-0.3375 0.3125-0.6375 0.575-0.9375 0.25-0.3 0.6-0.65 1.025-1.075l3.025-3.025c0.425-0.425 0.775-0.775 1.075-1.025 0.3-0.2625 0.6-0.4625 0.9375-0.575zM4 7.4125c-0.3375 0.3375-0.5875 0.6-0.775 0.8125-0.225 0.2625-0.325 0.4375-0.375 0.5875-0.1125 0.3375-0.1125 0.7 0 1.0375 0.05 0.1625 0.15 0.3375 0.375 0.5875 0.2125 0.2625 0.525 0.575 0.975 1.0125l0.35 0.3625c0.4375 0.4375 0.75 0.75 1.0125 0.9625 0.25 0.225 0.425 0.325 0.5875 0.375 0.3375 0.1125 0.7 0.1125 1.0375 0 0.15-0.05 0.325-0.15 0.5875-0.375 0.2125-0.1875 0.475-0.4375 0.8125-0.775l-4.5875-4.5875zM9.85 2.85c-0.3375-0.1125-0.7-0.1125-1.0375 0-0.15 0.05-0.325 0.15-0.5875 0.375-0.2625 0.2125-0.5625 0.525-1.0125 0.975l-2.475 2.4625 4.6 4.6 2.475-2.475c0.4375-0.45 0.75-0.75 0.9625-1.0125 0.225-0.2625 0.325-0.4375 0.375-0.5875 0.1125-0.3375 0.1125-0.7 0-1.0375-0.05-0.1625-0.15-0.3375-0.375-0.5875-0.2125-0.2625-0.525-0.575-0.9625-1.0125l-0.3625-0.35c-0.4375-0.45-0.75-0.7625-1.0125-0.975-0.25-0.225-0.425-0.325-0.5875-0.375z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>',
+  });
+  const svg = (name) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+
+  /* The controls in `box` that take the focus, in their order. */
+  const focusables = (box) => [...box.querySelectorAll('button, input, [tabindex]')]
+    .filter((x) => x.tabIndex >= 0 && !x.disabled && !x.closest('[hidden]') && x.getClientRects().length > 0);
+  /* Tab and Esc held in `box` while it is open, as a modal dialog over the page takes them: Tab goes round its controls,
+     Esc runs `dismiss`, and the focus moved out of it some other way goes back to the control that had it last. Codex's
+     own does this on a Codex page (codex-chrome.js holdDialog); this one on the others. Returns what lets them go. */
+  function hold(doc, box, { dismiss } = {}) {
+    let last = null;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof dismiss === 'function') dismiss();
+        return;
+      }
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+      const list = focusables(box);
+      if (!list.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at = list.indexOf(doc.activeElement);
+      list[at < 0 ? (e.shiftKey ? list.length - 1 : 0) : (at + (e.shiftKey ? list.length - 1 : 1)) % list.length].focus();
+    };
+    const onIn = (e) => {
+      if (e.target && box.contains(e.target)) { last = e.target; return; }
+      const back = last && box.contains(last) && focusables(box).includes(last) ? last : focusables(box)[0];
+      if (back) back.focus();
+    };
+    doc.addEventListener('keydown', onKey, true);
+    doc.addEventListener('focusin', onIn, true);
+    return () => { doc.removeEventListener('keydown', onKey, true); doc.removeEventListener('focusin', onIn, true); };
+  }
+
+  function open({ page = document, win = window, offered = () => true, attach = () => {}, closed = () => {}, holdDialog = null, mac = false } = {}) {
+    const dark = isDark(page.body);
+    const ground = groundOf(dark);
+    const media = (q) => typeof win.matchMedia === 'function' && win.matchMedia(q).matches;
+    const sheet = media(NARROW);
+    const still = media('(prefers-reduced-motion: reduce)');
+    const editor = Ed.create({ color: dark ? '#ffffff' : '#000000' });
+    const holdFn = typeof holdDialog === 'function' ? holdDialog : hold;
+    const make = (tag, cls, text) => { const e = page.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    /* A button that leaves the focus where it is when pressed with the pointer, as Codex's editor's buttons do. */
+    const button = (cls, label, icon) => {
+      const b = make('button', `sketch-btn ${cls}`);
+      b.type = 'button';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.innerHTML = svg(icon);
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      return b;
+    };
+    let uid = 0;
+    const idOf = (name) => `sketch-${name}-${Date.now().toString(36)}-${++uid}`;
+
+    const backdrop = make('div', `sketch-backdrop${still ? '' : ' fades'}`);
+    const box = make('div', `sketch-box ${sheet ? 'sheet' : 'square'}${dark ? ' dark' : ' light'}`);
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', WORDS.title);
+    box.style.setProperty('--sketch-ground', ground);
+    box.style.setProperty('--sketch-max', `${MAX_SIDE}px`);
+    const form = make('form', 'sketch-form');
+    form.noValidate = true;
+    const frame = make('div', 'sketch-frame');
+    const surface = make('div', 'sketch-surface');
+    surface.dataset.sketchCanvasSurface = '';
+
+    const top = make('div', 'sketch-top');
+    const close = button('sketch-close', WORDS.close, 'close');
+    const tools = make('fieldset', 'sketch-tools');
+    tools.setAttribute('aria-label', WORDS.tools);
+    const toolBtns = toolsOf(sheet).map((t) => {
+      const b = button('sketch-tool', WORDS[t], t);
+      b.dataset.tool = t;
+      b.addEventListener('click', () => editor.setTool(t));
+      return b;
+    });
+    tools.append(...toolBtns);
+    const history = make('div', 'sketch-history');
+    const undo = button('sketch-undo', WORDS.undo, 'undo');
+    const redo = sheet ? null : button('sketch-redo', WORDS.redo, 'redo');
+    undo.addEventListener('click', () => editor.undo());
+    if (redo) redo.addEventListener('click', () => editor.redo());
+    history.append(undo, ...(redo ? [redo] : []));
+    top.append(close, tools, history);
+
+    const side = make('div', 'sketch-side');
+    const slider = make('div', 'sketch-slider');
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-orientation', 'vertical');
+    slider.tabIndex = 0;
+    const wedge = make('div', 'sketch-wedge');
+    wedge.setAttribute('aria-hidden', 'true');
+    const thumb = make('span', 'sketch-thumb');
+    thumb.setAttribute('aria-hidden', 'true');
+    slider.append(wedge, thumb);
+    side.append(slider);
+
+    const bottom = make('div', 'sketch-bottom');
+    const colorsWrap = make('div', 'sketch-colors-wrap');
+    const colors = make('fieldset', 'sketch-colors');
+    colors.setAttribute('aria-label', WORDS.colors);
+    const custom = make('label', 'sketch-custom');
+    const customInput = make('input', 'sketch-custom-input');
+    customInput.type = 'color';
+    customInput.value = CUSTOM_FIRST;
+    const stateId = idOf('custom');
+    customInput.setAttribute('aria-describedby', stateId);
+    const customMark = make('span', 'sketch-custom-mark');
+    customMark.setAttribute('aria-hidden', 'true');
+    const customDot = make('span', 'sketch-custom-dot');
+    customMark.append(make('span', 'sketch-custom-gap'), customDot);
+    custom.append(make('span', 'sketch-sr', WORDS.customColor), customInput, customMark);
+    const customState = make('span', 'sketch-sr', WORDS.notSelected);
+    customState.id = stateId;
+    const swatchBtns = swatches(dark).map(([c, name]) => {
+      const b = make('button', 'sketch-swatch');
+      b.type = 'button';
+      b.dataset.color = c;
+      b.style.backgroundColor = c;
+      b.setAttribute('aria-label', `Use ${name}`);
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', () => pick(c));
+      return b;
+    });
+    colors.append(make('legend', 'sketch-sr', WORDS.colors), custom, customState, ...swatchBtns);
+    colorsWrap.append(colors);
+    const done = make('button', 'sketch-btn sketch-done');
+    done.type = 'submit';
+    done.innerHTML = svg('check');
+    done.addEventListener('pointerdown', (e) => e.preventDefault());
+    bottom.append(colorsWrap, done);
+    /* Why the page did not take the sketch, over the row of colours until the drawing changes. */
+    const note = make('div', 'sketch-note');
+    note.setAttribute('role', 'status');
+    note.hidden = true;
+    frame.append(surface, top, side, note, bottom);
+    form.append(frame);
+    box.append(form);
+    backdrop.append(box);
+    page.body.append(backdrop);
+
+    /* The drawing's units are the canvas's CSS pixels as the box opens. */
+    const size = { width: frame.clientWidth || 400, height: frame.clientHeight || 400 };
+    const view = V.create({ editor, surface, size, background: ground, doc: page, win, label: WORDS.canvas });
+    view.fit(frame);
+    const sizes = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(() => view.fit(frame)) : null;
+    if (sizes) sizes.observe(frame);
+
+    let saving = false;
+    let ended = false;
+    let asking = null;
+    let release = () => {};
+
+    function pick(c) {
+      if (editor.getSnapshot().readOnly) return;
+      editor.setColor(c);
+      if (editor.getSnapshot().activeTool === 'eraser') editor.setTool('pen');
+    }
+    customInput.addEventListener('click', () => pick(customInput.value));
+    customInput.addEventListener('input', () => pick(customInput.value));
+
+    /* ---- the width slider ---- */
+    let dragging = false, hovered = false, keyed = false, hinting = !still;
+    const sliderOff = () => slider.getAttribute('aria-disabled') === 'true';
+    const expand = () => slider.classList.toggle('open', !sliderOff() && (hinting || hovered || dragging || keyed));
+    const hintTimer = win.setTimeout(() => { hinting = false; expand(); }, SLIDER_HINT_MS);
+    const valueAt = (y) => {
+      const r = slider.getBoundingClientRect();
+      const run = Math.max(1, r.height - 32);
+      const f = D.clamp(1 - (y - r.top - 16) / run, 0, 1);
+      const sl = sliderOf(editor.getSnapshot());
+      return Math.round(sl.min + f * (sl.max - sl.min));
+    };
+    const setValue = (v) => {
+      const s = editor.getSnapshot();
+      if (s.readOnly) return;
+      const sl = sliderOf(s);
+      const w = D.clamp(Math.round(v), sl.min, sl.max);
+      if (s.activeTool === 'eraser') editor.setEraserSize(w); else editor.setWidth(w);
+    };
+    slider.addEventListener('pointerdown', (e) => {
+      if (sliderOff() || e.button !== 0) { e.preventDefault(); return; }
+      e.preventDefault();
+      slider.focus({ preventScroll: true });
+      keyed = false;
+      dragging = true;
+      try { slider.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
+      setValue(valueAt(e.clientY));
+      expand();
+    });
+    slider.addEventListener('pointermove', (e) => {
+      const r = wedge.getBoundingClientRect();
+      hovered = e.pointerType !== 'touch' && e.clientX >= r.left && e.clientX <= r.right;
+      if (dragging) setValue(valueAt(e.clientY));
+      expand();
+    });
+    const stopDrag = () => { dragging = false; expand(); };
+    slider.addEventListener('pointerup', stopDrag);
+    slider.addEventListener('pointercancel', stopDrag);
+    slider.addEventListener('lostpointercapture', stopDrag);
+    slider.addEventListener('pointerleave', () => { hovered = false; expand(); });
+    slider.addEventListener('focus', () => { keyed = !dragging && slider.matches(':focus-visible'); expand(); });
+    slider.addEventListener('blur', () => { keyed = false; expand(); });
+    slider.addEventListener('keydown', (e) => {
+      if (sliderOff() || e.altKey || e.ctrlKey || e.metaKey) return;
+      const sl = sliderOf(editor.getSnapshot());
+      const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
+      let v = null;
+      if (Object.prototype.hasOwnProperty.call(steps, e.key)) v = sl.value + steps[e.key] * (e.shiftKey ? 10 : 1);
+      else if (e.key === 'Home') v = sl.min;
+      else if (e.key === 'End') v = sl.max;
+      if (v == null) return;
+      e.preventDefault();
+      keyed = true;
+      setValue(v);
+      expand();
+    });
+
+    /* ---- painting the controls ---- */
+    function paint() {
+      if (ended) return;
+      const s = editor.getSnapshot();
+      const off = s.readOnly;
+      for (const b of toolBtns) { b.setAttribute('aria-pressed', String(b.dataset.tool === s.activeTool)); b.disabled = off; }
+      undo.disabled = off || !s.canUndo;
+      if (redo) redo.disabled = off || !s.canRedo;
+      /* The drawer's tools step aside while a line is drawn, as Codex's do. */
+      tools.hidden = sheet && s.hasActiveGesture;
+      const sl = sliderOf(s);
+      slider.setAttribute('aria-label', sl.label);
+      slider.setAttribute('aria-valuemin', String(sl.min));
+      slider.setAttribute('aria-valuemax', String(sl.max));
+      slider.setAttribute('aria-valuenow', String(sl.value));
+      slider.setAttribute('aria-disabled', String(off));
+      slider.style.setProperty('--at', String(sl.max > sl.min ? (sl.value - sl.min) / (sl.max - sl.min) : 0));
+      expand();
+      const color = s.style.color.toLowerCase();
+      const preset = swatches(dark).some(([c]) => c === color);
+      for (const b of swatchBtns) { const on = b.dataset.color === color; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); b.disabled = off; }
+      custom.classList.toggle('on', !preset);
+      customInput.disabled = off;
+      if (!preset && customInput.value.toLowerCase() !== color) customInput.value = color;
+      customDot.style.backgroundColor = preset ? '' : color;
+      customState.textContent = preset ? WORDS.notSelected : WORDS.selected;
+      const word = saving ? WORDS.saving : WORDS.done;
+      done.title = word;
+      done.setAttribute('aria-label', word);
+      done.setAttribute('aria-busy', String(saving));
+      done.disabled = off || saving || editor.isEmpty();
+      surface.classList.toggle('read-only', off);
+    }
+    const offEditor = editor.subscribe(() => { if (!note.hidden) { note.hidden = true; note.textContent = ''; } paint(); });
+    const say = (words) => { note.textContent = words; note.hidden = !words; };
+
+    /* ---- closing ---- */
+    function finish() {
+      if (ended) return;
+      ended = true;
+      release();
+      if (asking) asking.release();
+      offEditor();
+      win.clearTimeout(hintTimer);
+      win.removeEventListener('message', recheck);
+      if (sizes) sizes.disconnect();
+      view.destroy();
+      backdrop.remove();
+      closed();
+    }
+    /* Close the box, asking first when it holds a drawing or a line is being drawn. */
+    function requestClose() {
+      if (saving || ended || asking) return;
+      const s = editor.getSnapshot();
+      if (s.hasActiveGesture || !editor.isEmpty()) askDiscard();
+      else finish();
+    }
+    /* Esc: a line being drawn stops, else the box closes. */
+    function dismiss() {
+      if (asking) { keepEditing(); return; }
+      if (editor.getSnapshot().hasActiveGesture) { editor.cancel(); return; }
+      requestClose();
+    }
+    function askDiscard() {
+      editor.cancel();
+      release();
+      release = () => {};
+      const cover = make('div', 'sketch-ask-cover');
+      const ask = make('div', 'sketch-ask');
+      ask.setAttribute('role', 'dialog');
+      ask.setAttribute('aria-modal', 'true');
+      const titleId = idOf('ask');
+      ask.setAttribute('aria-labelledby', titleId);
+      const f = make('form', 'sketch-ask-form');
+      const h = make('h2', 'sketch-ask-title', WORDS.discardTitle);
+      h.id = titleId;
+      const keep = make('button', 'sketch-ask-keep', WORDS.keep);
+      keep.type = 'submit';
+      const drop = make('button', 'sketch-ask-drop', WORDS.discard);
+      drop.type = 'button';
+      const row = make('div', 'sketch-ask-buttons');
+      row.append(keep, drop);
+      f.append(h, make('p', 'sketch-ask-text', WORDS.discardText), row);
+      f.addEventListener('submit', (e) => { e.preventDefault(); e.stopPropagation(); keepEditing(); });
+      drop.addEventListener('click', () => finish());
+      ask.append(f);
+      cover.append(ask);
+      backdrop.append(cover);
+      asking = { cover, release: holdFn(page, ask, { dismiss: keepEditing }) };
+      keep.focus();
+    }
+    function keepEditing() {
+      if (!asking) return;
+      asking.release();
+      asking.cover.remove();
+      asking = null;
+      release = holdFn(page, box, { dismiss });
+      view.canvas.focus({ preventScroll: true });
+      if (sheet) slide(0);
+    }
+    close.addEventListener('click', () => requestClose());
+    /* A press on the page outside the box closes it, as one outside Codex's does. */
+    backdrop.addEventListener('pointerdown', (e) => { if (e.target === backdrop) { e.preventDefault(); requestClose(); } });
+
+    /* ---- the keys ---- */
+    backdrop.addEventListener('keydown', (e) => {
+      const k = keyOf(e, mac);
+      /* What the page's own keys would act on goes no further than the box: the plain keys and the box's chords. A key
+         with Ctrl, Alt or Cmd that the box does not use goes on to VS Code, as it would from the page. */
+      if (k || (!e.ctrlKey && !e.metaKey && !e.altKey)) e.stopPropagation();
+      if (k !== 'undo' && k !== 'redo') return;
+      if (asking || typesIn(e.target)) return;
+      e.preventDefault();
+      if (editor.getSnapshot().readOnly) return;
+      if (k === 'undo') editor.undo(); else editor.redo();
+    });
+
+    /* ---- the drawer, dragged down from its edge ---- */
+    function slide(y, then) {
+      box.style.transition = still ? 'none' : 'transform 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+      box.style.transform = y ? `translateY(${y}px)` : '';
+      if (typeof then === 'function') win.setTimeout(then, still ? 0 : 220);
+    }
+    if (sheet) {
+      let drag = null;
+      /* Pressed on the drawer itself, its edge above or below the canvas, not on what it holds. */
+      box.addEventListener('pointerdown', (e) => {
+        if (e.target !== box) return;
+        if (saving || asking) return;
+        drag = { id: e.pointerId, y: e.clientY, at: e.timeStamp, dy: 0, v: 0 };
+        try { box.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
+        box.style.transition = 'none';
+      });
+      box.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dy = Math.max(0, e.clientY - drag.y);
+        const dt = Math.max(1, e.timeStamp - drag.at);
+        drag.v = (dy - drag.dy) / dt;
+        drag.dy = dy;
+        drag.at = e.timeStamp;
+        box.style.transform = dy ? `translateY(${dy}px)` : '';
+      });
+      const drop = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const d = drag;
+        drag = null;
+        if (d.dy > box.offsetHeight / 2 || d.v > 0.5) slide(box.offsetHeight, () => { requestClose(); if (!ended && !asking) slide(0); });
+        else slide(0);
+      };
+      box.addEventListener('pointerup', drop);
+      box.addEventListener('pointercancel', drop);
+    }
+
+    /* ---- attaching ---- */
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (done.disabled || saving || ended || asking) return;
+      saving = true;
+      paint();
+      let made = null;
+      try { made = await V.exportDrawing(editor.getSnapshot().document, { background: ground, page }); } catch (_) { made = null; }
+      saving = false;
+      if (ended) return;
+      if (!made || made.kind !== 'success' || !offered()) { paint(); return; }
+      const from = { ...view.screenRect(made.bounds), background: ground, radius: 12 };
+      const refused = refusalOf(attach({ blob: made.blob, width: made.width, height: made.height }, still ? null : from));
+      if (refused) { say(refused); paint(); return; }
+      finish();
+    });
+
+    /* Whether the page still takes the picture, looked at again after each of its messages while the box is open. */
+    function recheck() { win.setTimeout(() => { if (!ended) editor.setReadOnly(!offered()); }, 0); }
+    win.addEventListener('message', recheck);
+    editor.setReadOnly(!offered());
+    release = holdFn(page, box, { dismiss });
+    paint();
+    view.canvas.focus({ preventScroll: true });
+    return { box, editor, close: finish, requestClose, isOpen: () => !ended };
+  }
+
+  return { WORDS, LIGHT, DARK, CUSTOM_FIRST, NARROW, MAX_SIDE, SLIDER_HINT_MS, groundOf, isDark, swatches, toolsOf, sliderOf, keyOf, typesIn, refusalOf, ICONS, hold, open };
+}));

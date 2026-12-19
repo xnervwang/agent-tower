@@ -158,6 +158,53 @@ The page skips empty files and unsupported file types without inserting an `@` r
 
 The banner stays until you select its **x**, add files again or send the message. If several notices are waiting, you see one at a time, starting with the notice for your latest action. Select **N of M** (for example, **1 of 2**) before the **x** to see the next notice.
 
+### Draw a sketch
+
+You can draw on a canvas that opens over the chat page and attach your sketch to your message as an image on Claude Code, Codex and OpenCode pages.
+
+#### Open the editor
+
+The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer. [Goal mode](codex.md#goals) on a Codex page also hides **Sketch**. You can't attach images to messages you send from the sidebar's new-conversation page, so that page has no **Sketch**.
+
+Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
+
+Type `@` in the message box. On Claude Code and OpenCode pages, **Sketch** appears first, above the files, and stays listed if you type the start of `sketch`, `draw` or `drawing`. On a Codex page, `@` lists the same rows as **+**, and typing any part of those words keeps **Sketch** listed. On all three pages, choosing **Sketch** removes the `@` and the text you typed after it.
+
+Type `/` in the message box to open the menu. Choose `/sketch`, or type `draw` or `drawing` to find it.
+
+If the page is at least 640 pixels wide when you open the editor, it opens in a square box in the middle of the page. On narrower pages it opens in a bottom drawer that takes up 70% of the page's height. In a sidebar chat, the editor usually opens in the drawer.
+
+#### Draw
+
+Choose the pen or eraser in the top toolbar, then drag on the canvas. Stylus pressure controls the width of the pen line. When you draw with a mouse or finger, the line gets thinner as you move faster. The eraser cuts the parts of lines it crosses, so erasing through the middle leaves two pieces.
+
+The slider on the left sets the width of the selected tool.
+
+| Tool | Width | At first |
+| --- | --- | --- |
+| Pen | 2 to 48 pixels | 12 |
+| Eraser | 4 to 96 pixels | 32 |
+
+With the slider focused, use the arrow keys for 1-pixel steps, Page Up and Page Down for 10-pixel steps, or Home and End for the minimum and maximum.
+
+The first colour control along the bottom is a ring that opens your system's colour picker. The next 13 controls are preset colours. A new drawing starts in black in a light theme or white in a dark theme. Choosing a colour with the eraser selected switches you to the pen.
+
+At the top right, **Undo** and **Redo** step back or forward one line or eraser stroke at a time. Use Ctrl+Z (Cmd+Z on macOS) to undo. To redo, use Ctrl+Shift+Z (Cmd+Shift+Z on macOS) or Ctrl+Y. These shortcuts also work in the drawer, which has no **Redo** button. While the editor is open, Alt+Enter, Ctrl+J and Ctrl+Enter (Cmd+Enter on macOS) do not add a line to the message box or send your message.
+
+#### Attach the sketch
+
+Once the canvas has a drawing, select **Attach sketch**, the round check-mark button at the bottom right, to close the editor and attach `Sketch.png`.
+
+The PNG is cropped to your drawing and includes a 36-pixel margin in the canvas colour (#212121 in a dark theme, white in a light one). It measures at most 2048 pixels on a side and contains at most 4 million pixels.
+
+The image flies into its thumbnail in the message box unless your system is set to reduce motion. Click the thumbnail to open the image over the page or click the x on the thumbnail to remove it. Like a pasted image, the sketch goes to the agent with your message. It counts as one of the 8 images a message can carry, each up to 5 MB. If the message already has 8 images, selecting **Attach sketch** leaves the editor open with your drawing on the canvas, and the editor shows "A message can have at most 8 images."
+
+If a permission request arrives or the conversation no longer accepts images while you draw, you can't add new lines and **Attach sketch** turns off.
+
+#### Close without attaching
+
+Select the x at the top left, press Esc, click outside the box or drag the drawer down by its top edge. Pressing Esc while you draw a line cancels only that line. If you close the editor with a drawing on the canvas, you see a dialog titled **Discard changes?**. Choose **Keep editing** or **Discard changes**.
+
 ### Finding your way in a conversation
 
 A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar. In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).

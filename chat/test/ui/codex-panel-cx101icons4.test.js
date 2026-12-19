@@ -194,7 +194,7 @@ test("each row of the opened Reasoning list starts with Codex's brain and has no
 /* ---- the slash menu's Reasoning row ---- */
 
 test("chat.js leads a page command's slash row with its icon before codex-chrome.js's slashRow sees it", () => {
-  assert.match(PAGE, /const lead = it\.page \? it\.icon \|\| 'symbol-event' : CH \? CH\.slashIcon\(it\) : '';\n\s*if \(grouped \|\| it\.page \|\| CH\) row\.append\(lead \? icon\(lead\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
+  assert.match(PAGE, /const lead = it\.page \? it\.icon \|\| 'symbol-event' : CH \? CH\.slashIcon\(it\) : '';\n\s*if \(grouped \|\| it\.page \|\| CH\) row\.append\(it\.page && it\.name === 'sketch' && SK \? window\.ChatSketch\.mark\(\) : lead \? icon\(lead\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
 });
 
 test("on a Codex page every slash row is led by an icon or a blank as wide, as Codex's own command list", () => {
