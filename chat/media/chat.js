@@ -14515,11 +14515,6 @@
   let refocusTimer = 0;
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
-  /* When the message box last took the focus back here, for a Codex page's questions (focusComingQuestion); -Infinity
-     again once the focus leaves the box. Only the timer below knows that the page moved the focus, not the user: the
-     box's focus event is the same for a click, Tab and input.focus(). */
-  let refocusedAt = -Infinity;
-  if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
   function noteAsks(here) {
     if (CS) CS.sync();
     const was = asksWaiting;
@@ -14540,17 +14535,18 @@
   function refocusBox() {
     if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
     input.focus();
-    refocusedAt = performance.now();
   }
 
-  /* On a Codex page an approval waiting with its card open takes the message box's place, as on Codex's own page
-     (codex-chrome.js approvalCovers): the bar is marked while it does, and codex-chrome.css takes the box out of the
-     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. The context
-     ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the pointer
-     that opened it is no longer on the ring. */
+  /* On a Codex page a request waiting with its card shown takes the message box's place, as on Codex's own page: an
+     approval with its card open (codex-chrome.js approvalCovers), a question over the box (questionCovers) and
+     Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
+     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The
+     context ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the
+     pointer that opened it is no longer on the ring. */
   function coverBox() {
-    const on = window.CodexChrome.approvalCovers(openPermission());
-    if (on !== bottom.hasAttribute(window.CodexChrome.APPROVAL_COVERS)) bottom.toggleAttribute(window.CodexChrome.APPROVAL_COVERS, on);
+    const CHR = window.CodexChrome;
+    const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedAsk()) || !implementBox.hidden;
+    if (on !== bottom.hasAttribute(CHR.APPROVAL_COVERS)) bottom.toggleAttribute(CHR.APPROVAL_COVERS, on);
     if (on && !ctxBox.hidden) closeCtxBox();
   }
 
@@ -14576,11 +14572,11 @@
     if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus as an approval does (codex-chrome.js askTakesFocus), but from the
-     message box only while the box is empty and the page itself put the focus there after the previous request: on
-     its card itself, as Codex's page puts it on the card of its question, whose keys then answer it (P.numberInCard,
-     cxPickFirst), or in the box of the question shown when that question has no answers to pick, as Codex's puts it in
-     its box then. */
+  /* A Codex question over the box takes the box's place (coverBox) and the focus, as an approval does
+     (codex-chrome.js approvalTakesFocus): from the message box too, whatever is typed there, which stays in the box for
+     after the question: on its card itself, as Codex's page puts it on the card of its question, whose keys then
+     answer it (P.numberInCard, cxPickFirst), or in the box of the question shown when that question has no answers to
+     pick, as Codex's puts it in its box then. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
     if (!ask || askFocused.has(ask) || ask.askFolded) return;
@@ -14593,7 +14589,7 @@
     }
     askFocused.add(ask);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) to.focus({ preventScroll: true });
+    if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) to.focus({ preventScroll: true });
   }
 
   /* Whether the page's Find in session bar is open. */
@@ -16040,13 +16036,19 @@
     }
     if (implementBox.dataset.plan === id && implementBox.hidden === !id) return;
     const coming = !!id && (implementBox.hidden || implementBox.dataset.plan !== id);
+    const going = !id && !implementBox.hidden;
+    const inCard = going && implementBox.contains(document.activeElement);
     implementBox.dataset.plan = id;
     implementBox.hidden = !id;
+    /* On a Codex page the question takes the message box's place while it shows (coverBox), and the box is back, with
+       what it held, once it goes, the keyboard back in it when the card had it, as Codex's page has it. */
+    if (CH) coverBox();
+    if (CH && going && (inCard || document.activeElement === document.body) && canFocus(input) && document.hasFocus()) input.focus();
     /* On a Codex page the question takes the focus on its card as it comes in, as Codex's page puts the focus on the
-       card of its question, whose 1 and 2 answer it there (codex-timeline.js focusImplement); as another question of
-       Codex's does, not from a field being typed in (codex-chrome.js askTakesFocus). */
+       card of its question, whose 1 and 2 answer it there (codex-timeline.js focusImplement); from the message box too,
+       which it takes the place of, but not from another field being typed in (codex-chrome.js approvalTakesFocus). */
     if (coming && CT && typeof CT.focusImplement === 'function' && document.hasFocus()
-      && window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) CT.focusImplement();
+      && window.CodexChrome.approvalTakesFocus(document.activeElement, input)) CT.focusImplement();
     /* Each plan's question starts with its answer picked as Codex's card starts it (codex-timeline.js implementComing). */
     if (coming && CT && typeof CT.implementComing === 'function') CT.implementComing();
   }
@@ -17565,8 +17567,6 @@
   window.addEventListener('pagehide', draftNow);
 
   function submit(how) {
-    /* A message sent ends the arming of the stop by a first Esc, as Codex's composer clears it (codex-chrome.js). */
-    if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();
     const text = input.value;
     if (!text.trim() && !attached()) {
       /* With the box empty, Codex's own page steers the first message of its queue into the turn in progress. */
@@ -17586,6 +17586,9 @@
       showNote('Compact is disabled while a chat is in progress');
       return;
     }
+    /* What goes from here on, a message or a command, ends the arming of the stop by a first Esc, as Codex's composer
+       clears it once a submit goes through (codex-chrome.js); a box left empty or a send refused above leaves it. */
+    if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {

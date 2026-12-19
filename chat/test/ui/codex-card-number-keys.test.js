@@ -165,8 +165,8 @@ test('Implement this plan? takes the focus on its card as it comes in, and Enter
   fire(m.yes, 'keydown', { key: 'Enter' });
   assert.equal(m.counts.yes, 1, 'Enter on the answer itself is the answer\'s own');
   assert.match(PAGE, /const coming = !!id && \(implementBox\.hidden \|\| implementBox\.dataset\.plan !== id\);/);
-  assert.match(PAGE, /if \(coming && CT && typeof CT\.focusImplement === 'function' && document\.hasFocus\(\)\n\s*&& window\.CodexChrome\.askTakesFocus\(document\.activeElement, input, refocusedAt > typedAt\)\) CT\.focusImplement\(\);/,
-    'chat.js gives it the focus as the question comes in, as another question of Codex\'s takes it');
+  assert.match(PAGE, /if \(coming && CT && typeof CT\.focusImplement === 'function' && document\.hasFocus\(\)\n\s*&& window\.CodexChrome\.approvalTakesFocus\(document\.activeElement, input\)\) CT\.focusImplement\(\);/,
+    'chat.js gives it the focus as the question comes in, from the message box too, whose place it takes');
 });
 
 /* The model's questions over a dock, as codex-ask.test.js draws them, on a stand-in document that has the focus

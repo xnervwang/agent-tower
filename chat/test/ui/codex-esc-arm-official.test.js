@@ -11,9 +11,11 @@
  *                         nor stops the turn
  *   a card's own Esc      from within the model's questions' card, a question's or a request's card, Implement this
  *                         plan? and Find in session, Esc goes on to the card, nothing armed
- *   a question waiting    no reason to leave Esc alone: from the message box it arms the stop, and the second press
- *                         goes on to chat.js, which stops the turn
- *   the arming            the running turn's: it ends once no turn runs (paint) and once a message is sent
+ *   a card over the box   while a request's card takes the message box's place, an Esc its card does not take is
+ *                         taken and does nothing; a question is otherwise no reason to leave Esc alone
+ *   the box's keyboard    with no turn running and nothing open, Esc gives the message box the keyboard once the page
+ *                         has had the key
+ *   the arming            the running turn's: it ends once no turn runs (paint) and once a submit goes through
  *                         (disarmStop, from chat.js submit); with agentTower.chat.escapeStops off nothing changes
  *   chat.js               the turn Esc stops gives the message box the keyboard on a Codex page
  */
@@ -66,6 +68,7 @@ class El {
   removeChild(n) { const i = this.children.indexOf(n); if (i >= 0) this.children.splice(i, 1); n.parentNode = null; return n; }
   replaceChildren(...xs) { for (const c of [...this.children]) c.parentNode = null; this.children = []; this.append(...xs); }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  after(...xs) { const p = this.parentNode; if (!p) return; let i = p.children.indexOf(this); for (const x of xs) p.children.splice(++i, 0, p.adopt(x)); }
   get firstChild() { return this.children[0] || null; }
   get lastChild() { return this.children[this.children.length - 1] || null; }
   get firstElementChild() { return this.children.find((c) => c.nodeType === 1) || null; }
@@ -104,15 +107,16 @@ class El {
    heard by the window's listeners and then the page's, as a browser has them (capture on the window first), until one
    stops it; `more.t` its time stamp. */
 function page() {
-  const doc = { listeners: {}, activeElement: null, keys: false };
+  const doc = { listeners: {}, activeElement: null, keys: false, focused: true, hasFocus() { return this.focused; } };
   doc.createElement = (t) => new El(t, doc);
   doc.createTextNode = (t) => new Text(t);
   doc.body = new El('body', doc);
   doc.getElementById = (id) => doc.body.all().find((e) => e.id === id) || null;
   doc.querySelector = (sel) => doc.body.querySelector(sel);
   doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
-  const win = { listeners: {}, innerWidth: 1000, innerHeight: 800 };
-  win.addEventListener = (type, fn) => { (win.listeners[type] = win.listeners[type] || []).push(fn); };
+  /* The window's listeners, capture ones apart from the others, which hear a key last, as it leaves the page. */
+  const win = { listeners: {}, late: {}, innerWidth: 1000, innerHeight: 800 };
+  win.addEventListener = (type, fn, opts) => { const capture = opts === true || !!(opts && opts.capture); const to = capture || type !== 'keydown' ? win.listeners : win.late; (to[type] = to[type] || []).push(fn); };
   const mk = (tag, id, cls = '') => { const e = new El(tag, doc); if (id) e.id = id; e.className = cls; return e; };
   const menu = mk('div', 'menu');
   menu.hidden = true;
@@ -122,7 +126,9 @@ function page() {
   form.append(mk('button', 'attach'), mk('select', 'mode'), mk('button', 'model'), input, stop);
   const log = mk('div', 'log');
   const dock = mk('div', 'dock');
-  doc.body.append(mk('div', 'middle'), log, menu, dock, form);
+  const bottom = mk('footer', 'bottom');
+  bottom.append(dock, form);
+  doc.body.append(mk('div', 'middle'), log, menu, bottom);
   const el = (tag, cls, text) => { const e = new El(tag, doc); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const icon = (name) => el('i', `codicon codicon-${name}`);
   const later = [];
@@ -142,15 +148,17 @@ function page() {
     const ev = { type: 'keydown', key: k, timeStamp: t, target: doc.activeElement || doc.body, repeat: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false,
       shiftKey: false, defaultPrevented: false, stopped: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; },
       stopImmediatePropagation() { this.stopped = true; }, ...rest };
-    for (const fn of [...(win.listeners.keydown || []), ...(doc.listeners.keydown || [])]) { fn(ev); if (ev.stopped) break; }
+    for (const fn of [...(win.listeners.keydown || []), ...(doc.listeners.keydown || []), ...(page.after || []), ...(win.late.keydown || [])]) { fn(ev); if (ev.stopped) break; }
     return ev;
   };
+  /* Listeners of the page's own that hear a key after this file's, before it leaves the page (chat.js's, say). */
+  const page = { after: [] };
   const armed = () => stop.classList.contains('cx-stop-armed');
   /* A turn running or not, as chat.js says it (head, busy), and the chrome painted for it, as chat.js paints it. */
   const run = (on) => { state.busy = on; state.head = { status: on ? 'running' : 'idle' }; chrome.paint(); };
   /* The arming's two seconds over. */
   const lapse = () => { const due = later.filter(([, ms]) => ms === CH.STOP_ARM_MS).pop(); if (due) due[0](); };
-  return { doc, win, chrome, state, menu, input, stop, log, dock, el, hear, key, armed, run, lapse, restore };
+  return { doc, win, chrome, state, menu, input, stop, log, dock, bottom, el, hear, key, armed, run, lapse, restore, page };
 }
 const withPage = (fn) => { const p = page(); try { return fn(p); } finally { p.restore(); } };
 /* Taken and nothing more: the page's own Esc (chat.js) does not get it, and the stop is not armed. */
@@ -234,18 +242,68 @@ test('Esc from within a card whose Esc is its own goes on to the card, nothing a
   assert.equal(p.armed(), false);
 }));
 
-test('with a question waiting, Esc from the message box arms the stop first and the second press goes on to chat.js', () => withPage((p) => {
+test('while a request\'s card takes the message box\'s place, an Esc its card does not take neither arms nor stops the turn; a question folded away from the box is no reason to leave Esc alone', () => withPage((p) => {
   p.run(true);
   p.state.items = [{ kind: 'question', turn: 1 }];
+  p.bottom.setAttribute(CH.APPROVAL_COVERS, '');
+  const other = p.el('input', 'rename');
+  p.doc.body.append(other);
+  other.focus();
+  assert.ok(leftAlone(p, p.key('Escape', { t: 100 })), 'from another field, the box out of the page: taken, nothing armed, not on to chat.js');
+  assert.ok(leftAlone(p, p.key('Escape', { t: 900 })), 'and again');
+  p.hear({ type: 'composer', escapeStops: false });
+  assert.equal(p.key('Escape', { t: 2000 }).stopped, false, 'with escapeStops off the page has it, as before');
+  p.hear({ type: 'composer', escapeStops: true });
+  /* Its card folded, the box is back: Esc from it arms the stop first, the second press goes on to chat.js. */
+  p.bottom.removeAttribute(CH.APPROVAL_COVERS);
   p.input.focus();
-  const first = p.key('Escape', { t: 100 });
-  assert.equal(first.stopped, true, 'the first press is taken, the turn not stopped');
+  assert.equal(p.key('Escape', { t: 3000 }).stopped, true, 'the first press is taken, the turn not stopped');
   assert.ok(p.armed());
-  assert.equal(p.key('Escape', { t: 600 }).stopped, false, 'the second goes on to chat.js, which stops the turn');
-  assert.equal(p.armed(), false);
+  assert.equal(p.key('Escape', { t: 3600 }).stopped, false, 'the second goes on to chat.js, which stops the turn');
   p.state.items = [{ kind: 'permission', turn: 1 }];
-  assert.equal(p.key('Escape', { t: 5000 }).stopped, false, 'a permission request waiting still has Esc to itself');
+  assert.equal(p.key('Escape', { t: 6000 }).stopped, false, 'a permission request waiting still has Esc to itself');
   assert.equal(p.armed(), false);
+}));
+
+test('Esc with no turn running and nothing open gives the message box the keyboard, as Codex\'s composer does, once the page has had the key and took nothing of it', () => withPage((p) => {
+  for (const from of ['log', 'body']) {
+    const at = from === 'log' ? p.log : p.doc.body;
+    p.doc.activeElement = at;
+    const ev = p.key('Escape', { target: at });
+    assert.equal(p.doc.activeElement, p.input, `from the ${from}: the box has the keyboard`);
+    assert.equal(ev.defaultPrevented || ev.stopped, false, 'the key goes on, as Codex\'s does not keep it');
+  }
+  p.log.focus();
+  p.key('Escape', { repeat: true });
+  assert.equal(p.doc.activeElement, p.input, 'a held key too');
+  const stays = (why, set, undo) => {
+    p.log.focus();
+    set();
+    p.key('Escape', set.more || {});
+    assert.equal(p.doc.activeElement, p.log, why);
+    if (undo) undo();
+  };
+  const mod = () => {}; mod.more = { shiftKey: true };
+  stays('not with a modifier', mod);
+  const comp = () => {}; comp.more = { isComposing: true };
+  stays('not while composing', comp);
+  stays('not with the slash list open', () => { p.menu.hidden = false; }, () => { p.menu.hidden = true; });
+  stays('not with a question waiting', () => { p.state.items = [{ kind: 'question', turn: 1 }]; }, () => { p.state.items = []; });
+  stays('not with the box out of the page', () => { p.input.getClientRects = () => []; }, () => { delete p.input.getClientRects; });
+  stays('not while the page has not the focus', () => { p.doc.focused = false; }, () => { p.doc.focused = true; });
+  stays('not when a part of the page takes the key after this one', () => { p.page.after.push((e) => e.preventDefault()); }, () => { p.page.after.length = 0; });
+  const card = p.el('div', 'cx-ask-card');
+  const inCard = p.el('button', 'opt');
+  card.append(inCard);
+  p.dock.append(card);
+  inCard.focus();
+  p.key('Escape');
+  assert.equal(p.doc.activeElement, inCard, 'not from within a card whose Esc is its own');
+  card.remove();
+  p.run(true);
+  p.log.focus();
+  assert.equal(p.key('Escape', { t: 50000 }).stopped, true, 'with a turn running Esc arms the stop instead');
+  assert.equal(p.doc.activeElement, p.log);
 }));
 
 test('the arming is the running turn\'s: it ends once no turn runs and once a message is sent, so the next turn\'s first Esc arms again', () => withPage((p) => {
@@ -262,7 +320,12 @@ test('the arming is the running turn\'s: it ends once no turn runs and once a me
   assert.equal(p.armed(), false, 'a message sent ends the arming');
   assert.equal(p.key('Escape', { t: 600 }).stopped, true, 'and the Esc after it arms again');
   const page = read('media', 'chat.js');
-  assert.match(page, /function submit\(how\) \{\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(CH && typeof CH\.disarmStop === 'function'\) CH\.disarmStop\(\);/, 'chat.js ends the arming as it sends');
+  const i = page.indexOf('  function submit(how) {');
+  const body = page.slice(i, page.indexOf('\n  }\n', i));
+  const at = body.indexOf("if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();");
+  assert.ok(at > body.indexOf("showNote('Compact is disabled while a chat is in progress');") && at > body.indexOf('CX.refuse()') && at > body.indexOf('if (!text.trim() && !attached()) {'),
+    'chat.js ends the arming once a submit goes through: not for an empty box nor a send refused, as Codex\'s composer clears it');
+  assert.ok(at > 0 && at < body.indexOf("api.postMessage({ type: 'setGoal', objective });") && at < body.indexOf('api.postMessage(msg);'), 'before a command or the message goes');
 }));
 
 test('chat.js: the turn Esc stops on a Codex page gives the message box the keyboard, words selected in the log staying selected', () => {

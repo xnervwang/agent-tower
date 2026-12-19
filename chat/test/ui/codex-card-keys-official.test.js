@@ -26,6 +26,9 @@ const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const TL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+/* Codex's own 12px up arrow (arrow-up-lg-light-12 in its webview's icon set), its path as Codex has it. */
+const CODEX_ARROW = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M5.64375 1.809375c0.215625-0.140625 0.496875-0.140625 0.7125 0l0.103125 0.084375 3.328125 3.31875c0.15 0.159375 0.15 0.4125 0 0.571875-0.159375 0.15-0.4125 0.15-0.571875 0l-2.8125-2.821875v7.040625c0 0.215625-0.178125 0.39375-0.403125 0.39375-0.225 0-0.403125-0.178125-0.403125-0.39375v-7.040625l-2.8125 2.821875c-0.159375 0.15-0.4125 0.15-0.571875 0-0.15-0.159375-0.15-0.4125 0-0.571875l3.328125-3.31875 0.103125-0.084375z" fill="currentColor"/></svg>';
 
 /* ---------- chat.js: the arrows bring the answer picked into sight on a card that scrolls ---------- */
 
@@ -177,8 +180,8 @@ test('Implement this plan? shows Up and Down at the end of Yes while it is the a
   assert.ok(arrows, 'the arrows are in the row');
   assert.equal(m.yes.children[m.yes.children.length - 1], arrows, 'at its end, after its words');
   const each = findAll(arrows, /\bcx-impl-arrow\b/);
-  assert.deepEqual(each.map((a) => [a.classList.contains('cx-impl-up'), a.classList.contains('cx-impl-down'), a.classList.contains('cx-impl-end'), !!findIn(a, /\bcodicon-arrow-up\b/)]),
-    [[true, false, true, true], [false, true, true, true]], 'Up, then Down (the up arrow turned round), each with no answer past it that way');
+  assert.deepEqual(each.map((a) => [a.classList.contains('cx-impl-up'), a.classList.contains('cx-impl-down'), a.classList.contains('cx-impl-end'), a.innerHTML === CODEX_ARROW]),
+    [[true, false, true, true], [false, true, true, true]], 'Up, then Down (Codex\'s up arrow turned round), each with no answer past it that way');
   assert.equal(arrows.getAttribute('aria-hidden'), 'false', 'shown while Yes is picked');
   m.words.value = 'Two steps';
   fire(m.words, 'input');
@@ -189,7 +192,9 @@ test('Implement this plan? shows Up and Down at the end of Yes while it is the a
   const box = rule('.cx-impl-arrows');
   for (const d of [/gap: 2px;/, /margin-left: auto;/, /color: var\(--muted\);/, /visibility: hidden;/]) assert.match(box, d);
   assert.match(rule('.cx-impl-yes.picked .cx-impl-arrows'), /visibility: visible;/);
-  assert.match(rule('.cx-impl-arrow .codicon'), /font-size: 12px;/, 'arrows of 12px, as Codex\'s');
+  assert.match(rule('.cx-impl-arrow svg'), /width: 12px;\n\s*height: 12px;/, 'arrows of 12px, as Codex\'s');
+  assert.match(read('..', 'ThirdPartyNotices.txt'), /Codex answer arrows\n\nThe up and down arrows that a Codex conversation's Implement this plan\? card draws[^]*?arrow-up-lg-light-12 icon of webview\/assets\/async in the Codex extension for VS Code \(openai\.chatgpt\) version\n26\.1215\.40051, its path copied unchanged\. Copyright OpenAI\./,
+    'the notices name the drawing and where it is from');
   assert.match(rule('.cx-impl-down'), /transform: rotate\(180deg\);/);
   assert.match(rule('.cx-impl-arrow.cx-impl-end'), /opacity: 0\.5;/, 'at half strength, as Codex\'s card draws an arrow with no answer past it');
   assert.doesNotMatch(TL_CSS, /\.cx-impl-yes:hover \.cx-impl-arrows/, 'the pointer on a row not picked lights it and shows no arrows, as on Codex\'s card');

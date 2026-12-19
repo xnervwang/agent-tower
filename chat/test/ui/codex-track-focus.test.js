@@ -131,10 +131,8 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
     'not while the page has not the focus or a dialog of its own is open');
   assert.match(body, /if \(window\.CodexChrome\.approvalTakesFocus\(document\.activeElement, input\)\) first\.focus\(\{ preventScroll: true \}\);/,
     'from the message box whatever it holds, and from what takes no typed text');
-  /* refocusedAt, for a question: set where the page takes the focus back to the box, cleared when the focus leaves it;
-     typedAt where its text changes. */
-  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}/);
-  assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; \}\);/);
+  /* refocusBox gives the box the keyboard back; typedAt is set where its text changes. */
+  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}/);
   assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
@@ -174,18 +172,29 @@ function askPage(focus) {
   const bottom = { hasAttribute: (n) => marks.has(n), toggleAttribute: (n, on) => { if (on) marks.add(n); else marks.delete(n); return on; }, marks };
   const ringBox = { hidden: true, closed: 0 };
   const closeCtxBox = () => { if (!ringBox.hidden) ringBox.closed += 1; ringBox.hidden = true; };
+  /* `asked`: the question over the box (chat.js dockedAsk), set by the check; `implementBox`: Implement this plan?. */
+  const asked = { ask: null };
+  const implementBox = { hidden: true };
   const env = { CS: null, nodes, CH: {}, bottom, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
-    performance: { now: () => clock.at }, dockedAsk: () => null, cxFirstAnswers: () => [] };
+    performance: { now: () => clock.at }, dockedAsk: () => asked.ask, cxFirstAnswers: () => [], implementBox,
+    cxShownField: (ask) => (ask ? { querySelector: () => null } : null) };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
 return { noteAsks, openPermission, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);
   const { noteAsks, openPermission, typed } = run(...Object.values(env));
   doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : focus === 'field' ? field : null;
   const timeUp = () => { const f = timer; timer = null; if (f) f(); };
-  return { doc, box, log, field, bottom, ringBox, nodes, card, noteAsks, openPermission, frames, clock, typed, timeUp, timing: () => !!timer };
+  /* A Codex question over the box (`question()`), as chat.js docks it: the page counts it among the requests waiting. */
+  const question = (id = 'q1') => {
+    const entry = { item: { kind: 'question' }, sent: false, askFolded: false, el: el('div', { hidden: false, contains: () => false, classList: { contains: () => false } }) };
+    nodes.set(id, entry);
+    asked.ask = entry;
+    return entry;
+  };
+  return { doc, box, log, field, bottom, ringBox, nodes, card, noteAsks, openPermission, frames, clock, typed, timeUp, timing: () => !!timer, asked, implementBox, question };
 }
 /* The user allows request `e` from its card: what answer() does to it, then the page counts the requests again, as one
    answered here (noteAsks(true)). */
@@ -361,11 +370,6 @@ test('a Codex approval waiting with its card open takes the message box\'s place
   assert.equal(p.box.value, 'and then tell me what it printed', 'the words typed are still in the box');
   allow(p, one);
   assert.equal(covered(p), false, 'answered here, the box is back at once, before its card goes');
-  /* A question does not cover the box: only approvals do. */
-  const q = askPage('log');
-  q.nodes.set('q1', { item: { kind: 'question' }, sent: false, el: { hidden: false, contains: () => false, classList: { contains: () => false } } });
-  q.noteAsks();
-  assert.equal(covered(q), false, 'a question');
   /* Folded to its title, the card gives the box back, and covers it again when opened. */
   const two = p.card('c2');
   p.noteAsks();
@@ -395,7 +399,52 @@ test('a Codex approval waiting with its card open takes the message box\'s place
   assert.equal(covered(p), true, 'the next one takes the place again');
 });
 
-test('the box over the context ring closes as an approval takes the message box\'s place, the ring going with the box; a folded card or a question leaves it open', () => {
+test('a Codex question over the box, and Implement this plan?, take the message box\'s place as Codex\'s page has them, the words typed kept, and give it back once answered, put away or folded', () => {
+  const covered = (p) => p.bottom.marks.has(CH.APPROVAL_COVERS);
+  const p = askPage('box');
+  p.typed('and then tell me what it printed');
+  p.box.selectionStart = p.box.selectionEnd = 27;
+  const q = p.question();
+  p.noteAsks();
+  assert.equal(covered(p), true, 'the bar is marked while the question waits');
+  assert.equal(p.doc.activeElement, q.el, 'and the question takes the focus on its card from the message box, whatever it holds');
+  assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'the words typed and the caret are still in the box');
+  /* Answered here: chat.js marks it sent and no question is over the box any more. */
+  q.sent = true;
+  p.asked.ask = null;
+  p.noteAsks(true);
+  assert.equal(covered(p), false, 'answered here, the box is back at once');
+  assert.equal(p.doc.activeElement, p.box, 'with the keyboard in it');
+  assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'and what it held');
+  /* Folded, the card gives the box back. */
+  const two = p.question('q2');
+  p.noteAsks();
+  assert.equal(covered(p), true);
+  two.askFolded = true;
+  p.noteAsks();
+  assert.equal(covered(p), false, 'folded');
+  two.askFolded = false;
+  p.noteAsks();
+  assert.equal(covered(p), true, 'open again');
+  two.item.decision = 'cancel';
+  p.asked.ask = null;
+  p.noteAsks();
+  assert.equal(covered(p), false, 'answered elsewhere or put away');
+  /* Implement this plan? takes the place while it shows. */
+  p.implementBox.hidden = false;
+  p.noteAsks();
+  assert.equal(covered(p), true, 'Implement this plan? showing');
+  p.implementBox.hidden = true;
+  p.noteAsks();
+  assert.equal(covered(p), false, 'and gone');
+  /* chat.js marks the bar as Implement this plan? comes and goes, and gives the box the keyboard back as it goes when
+     the card had it. */
+  const i = PAGE.indexOf('  function paintImplement() {');
+  const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
+  assert.match(body, /const going = !id && !implementBox\.hidden;\n\s*const inCard = going && implementBox\.contains\(document\.activeElement\);\n\s*implementBox\.dataset\.plan = id;\n\s*implementBox\.hidden = !id;\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);\n\s*if \(CH && going && \(inCard \|\| document\.activeElement === document\.body\) && canFocus\(input\) && document\.hasFocus\(\)\) input\.focus\(\);/);
+});
+
+test('the box over the context ring closes as an approval or a question takes the message box\'s place, the ring going with the box; a folded card leaves it open', () => {
   const covered = (p) => p.bottom.hasAttribute(CH.APPROVAL_COVERS);
   const p = askPage('box');
   p.ringBox.hidden = false;
@@ -415,9 +464,9 @@ test('the box over the context ring closes as an approval takes the message box\
   assert.ok(covered(p) && p.ringBox.hidden, 'opened, it takes the place and the box over the ring closes');
   const q = askPage('log');
   q.ringBox.hidden = false;
-  q.nodes.set('q1', { item: { kind: 'question' }, sent: false, el: { hidden: false, contains: () => false, classList: { contains: () => false } } });
+  q.question();
   q.noteAsks();
-  assert.ok(!covered(q) && !q.ringBox.hidden, 'a question leaves the box and the ring, and the box over it is the ring\'s own to close');
+  assert.ok(covered(q) && q.ringBox.hidden, 'a question takes the place too, and the box over the ring closes');
   const i = PAGE.indexOf('  function coverBox() {');
   assert.match(PAGE.slice(i, PAGE.indexOf('\n  }\n', i)), /\n {4}if \(on && !ctxBox\.hidden\) closeCtxBox\(\);$/);
 });
@@ -430,8 +479,13 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   const i = PAGE.indexOf('  function coverBox() {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /window\.CodexChrome\.approvalCovers\(openPermission\(\)\)/, 'the approval the page\'s keys answer');
-  assert.match(body, /bottom\.toggleAttribute\(window\.CodexChrome\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
+  assert.match(body, /const on = CHR\.approvalCovers\(openPermission\(\)\) \|\| CHR\.questionCovers\(dockedAsk\(\)\) \|\| !implementBox\.hidden;/,
+    'the approval the page\'s keys answer, the question over the box, Implement this plan?');
+  assert.equal(CH.questionCovers(null), false, 'no question');
+  assert.equal(CH.questionCovers({ el: { hidden: false } }), true, 'a question\'s card shown');
+  assert.equal(CH.questionCovers({ el: { hidden: false }, askFolded: true }), false, 'folded');
+  assert.equal(CH.questionCovers({ el: { hidden: true } }), false, 'its card hidden');
+  assert.match(body, /bottom\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
   assert.match(PAGE, /fill\(entry, entry\.item\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);/, 'and again when a card is folded or opened with its button');
   assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
   assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');

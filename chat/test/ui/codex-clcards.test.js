@@ -41,7 +41,7 @@ test("a question Codex answers itself counts down only when Codex gives the time
 /* chat.js's cxShownField, cxFirstAnswers, cxPickFirst and focusComingQuestion run on stand-ins for the page: `focus` is
    where the keyboard starts ('box', 'log' or 'nothing'); the card is one question (several, shown one at a time, when
    `one` is false) of `answers` answers, Other last, and a box for words when it has none. */
-function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex', putBack = false } = {}) {
+function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex' } = {}) {
   const a = PAGE.indexOf('  function cxShownField(ask) {');
   const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
   const i = PAGE.indexOf('  function focusComingQuestion(tries) {');
@@ -59,9 +59,7 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex',
   const box = node('textarea', { value: '' });
   const log = node('div');
   const frames = [];
-  /* After the previous request the page put the focus back in the empty box (`putBack`); nothing was typed since. */
   const env = { AGENT: agent, document: doc, input: box, dockedAsk: () => ask, askFocused: new WeakSet(), ASK_FOCUS_FRAMES: 10,
-    refocusedAt: putBack ? 2 : -Infinity, typedAt: putBack ? 1 : 3,
     canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH }, requestAnimationFrame: (f) => frames.push(f) };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn { cxShownField, cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
@@ -97,7 +95,7 @@ test("chat.js answers a Codex question with its first answer on Enter from the c
     'the empty box\'s Enter, after an approval\'s');
 });
 
-test('a Codex question that comes in takes the focus on its card from the log or nowhere, and from the message box only as an approval does', () => {
+test('a Codex question that comes in takes the focus on its card from the log, nowhere or the message box, as an approval does, since it takes the box\'s place', () => {
   for (const at of ['log', 'nothing']) {
     const p = questionPage({ focus: at });
     p.focusComingQuestion(0);
@@ -109,13 +107,20 @@ test('a Codex question that comes in takes the focus on its card from the log or
   const words = questionPage({ answers: 0 });
   words.focusComingQuestion(0);
   assert.equal(words.doc.activeElement, words.own, 'a question with no answers to pick: in its box, as Codex puts it in its box');
+  /* By the approvals' rule: from the message box too, whatever it holds, the question taking the box's place. */
   const typing = questionPage({ focus: 'box' });
+  typing.box.value = 'a draft';
   typing.focusComingQuestion(0);
-  assert.equal(typing.doc.activeElement, typing.box, 'the message box keeps it: the user may be typing there');
-  /* By the approvals' rule: from the empty box the page put the focus back in, so that Enter answers one after another. */
-  const run = questionPage({ focus: 'box', putBack: true });
-  run.focusComingQuestion(0);
-  assert.equal(run.doc.activeElement, run.ask.el, 'from the empty box, once the page has put the focus back there');
+  assert.equal(typing.doc.activeElement, typing.ask.el, 'from the message box the user types in, as Codex puts it on the card of its question');
+  assert.equal(typing.box.value, 'a draft', 'the words typed left in the box');
+  const empty = questionPage({ focus: 'box' });
+  empty.focusComingQuestion(0);
+  assert.equal(empty.doc.activeElement, empty.ask.el, 'from the empty box');
+  const other = questionPage({ focus: 'log' });
+  const find = { kind: 'textarea', closest(sel) { return sel === CH.TYPED_FIELD ? this : null; } };
+  other.doc.activeElement = find;
+  other.focusComingQuestion(0);
+  assert.equal(other.doc.activeElement, find, 'not from another field, such as the Find bar\'s');
   /* The question takes the focus only once: moved to the log afterwards, it stays there. */
   typing.log.focus();
   typing.focusComingQuestion(0);

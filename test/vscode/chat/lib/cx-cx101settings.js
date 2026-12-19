@@ -139,12 +139,21 @@ function readAskFit() {
   const named = (n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className.trim() ? `.${n.className.trim().split(/\s+/).join('.')}` : ''}`;
   const card = document.querySelector('#dock > .question.cc-ask.docked:not(.settled)');
   const composer = document.getElementById('composer');
+  /* The question takes the message box's place while it waits (codex-chrome.css #bottom[data-cx-approval]): the box
+     is read where it comes back to, with the bar's mark taken off for the reading and put back before the next frame
+     is drawn. */
+  const bar = document.getElementById('bottom');
+  const boxOut = !shown(composer);
+  const marked = !!bar && bar.hasAttribute('data-cx-approval');
+  if (marked) bar.removeAttribute('data-cx-approval');
+  const boxAt = shown(composer) ? box(composer) : null;
+  if (marked) bar.setAttribute('data-cx-approval', '');
   const close = card ? card.querySelector('.q-card-close') : null;
   const x = shown(close) ? box(close) : null;
   const at = x ? document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2) : null;
   const kind = ['vscode-high-contrast-light', 'vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '';
   return {
-    page: innerWidth, kind, card: shown(card) ? box(card) : null, box: shown(composer) ? box(composer) : null, close: x,
+    page: innerWidth, kind, card: shown(card) ? box(card) : null, box: boxAt, boxOut: boxOut && marked, close: x,
     closeWhole: !!x && x.left >= 0 && x.right <= innerWidth && x.top >= 0 && x.bottom <= innerHeight,
     closeOwn: !!at && (at === close || close.contains(at)), at: at ? named(at) : null,
     sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
@@ -152,7 +161,7 @@ function readAskFit() {
 }
 /* A × cut by the page's side still has its middle on the page until half of it is past the side, so finding nothing
    over its middle (closeOwn) does not alone show it whole. */
-const askFits = (r) => !!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1 && r.closeWhole && r.closeOwn;
+const askFits = (r) => !!r && !!r.card && !!r.box && r.boxOut && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1 && r.closeWhole && r.closeOwn;
 /* The pages the question is read on: 0 for the editor's own width. */
 const ASK_WIDTHS = [262, 393, 541, 0];
 const ASK_THEMES = [['Dark 2026', 'vscode-dark'], ['Light 2026', 'vscode-light']];
@@ -382,7 +391,7 @@ async function run(t) {
     console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
     await cx.pointerAway(chat);
     await shot('cxst-5-ask-first', { features: ['codex-request-one-at-a-time'], part: EDITOR,
-      expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, over the message box area, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
+      expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, in the message box's place, with no message box under it, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
     /* The question read at each width in a dark and a light theme, each width set by splitting the editor into the
        conversation's group and an empty group beside it. */
     const full = await chat.evaluate(() => innerWidth);
@@ -417,8 +426,8 @@ async function run(t) {
           const r = await until(async () => { const x = await chat.evaluate(readAskFit); return x && Math.abs(x.page - wide) <= 2 && x.kind === kind && askFits(x) ? x : null; }, 5000, 100)
             || await chat.evaluate(readAskFit);
           console.log(`  note  question over the box, ${where}: ${JSON.stringify(r)}`);
-          check(!!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1,
-            `${where}: the question over the message box has its left and right sides within 1px of the box's`, r && { card: r.card, box: r.box, page: r.page });
+          check(!!r && !!r.card && !!r.box && r.boxOut && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1,
+            `${where}: the question takes the message box's place, the box out of the page, and has its left and right sides within 1px of where the box is`, r && { card: r.card, box: r.box, boxOut: r.boxOut, page: r.page });
           check(!!r && !!r.close && r.closeWhole && r.closeOwn, `${where}: the question's × is whole on the page with nothing over its middle`, r && { close: r.close, at: r.at, page: r.page });
           /* The row of the command whose approval is held back behind the question: its words have the room the row
              leaves them, whole words on each line, clear of Command and of the arrow at its right. */

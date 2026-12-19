@@ -1227,7 +1227,7 @@ body.cx-tl .question:focus {
   color: var(--cx-on-accent, var(--vscode-button-foreground));
   background: var(--cx-accent-fill, var(--vscode-button-background));
 }
-/* Up and Down at the end of the answer picked, as on Codex's card: 12px arrows 2px apart in the grey of the card's
+/* Up and Down at the end of the answer picked, as on Codex's card: its 12px arrows 2px apart in the grey of the card's
    descriptions, hidden on a row not picked (the pointer on it lights the row only); an arrow with no answer past it
    that way is at half its strength (.cx-impl-end). */
 .cx-impl-arrows {
@@ -1245,8 +1245,9 @@ body.cx-tl .question:focus {
 .cx-impl-arrow {
   display: inline-flex;
 }
-.cx-impl-arrow .codicon {
-  font-size: 12px;
+.cx-impl-arrow svg {
+  width: 12px;
+  height: 12px;
 }
 .cx-impl-down {
   transform: rotate(180deg);

@@ -147,6 +147,13 @@ filled bookmark, Session history, New session and the rename pencil) and the aut
 drawings of the icon set in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code) version
 2.1.347, copied unchanged (the ring of Automatic written as a path). Copyright Anthropic PBC.
 
+Codex answer arrows
+
+The up and down arrows that a Codex conversation's Implement this plan? card draws at the end of the answer picked
+(chat/media/codex-timeline.js ANSWER_ARROW_SVG, the down arrow the same drawing turned round) are the
+arrow-up-lg-light-12 icon of webview/assets/async in the Codex extension for VS Code (openai.chatgpt) version
+26.1215.40051, its path copied unchanged. Copyright OpenAI.
+
 Claude Code link arrow
 
 The arrow out of a box that chat/media/claude-reply-body.css (--outward) draws after a link to a web page in a reply is
