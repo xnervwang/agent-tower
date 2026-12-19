@@ -153,7 +153,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
-const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
+const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
 const infoBoxRows = require('./src/host/info-rows');
@@ -1478,11 +1478,11 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.replyImages`)) for (const c of chats) if (!c.disposed) c.postCaps();
   }));
-  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, escapeStops: cfg().get('escapeStops') !== false,
+  const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, ctrlJ: cfg().get('ctrlJInsertsNewline') !== false, escapeStops: cfg().get('escapeStops') !== false,
     contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false, hideOnboarding: cfg().get('hideOnboarding') === true });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */
@@ -2980,11 +2980,16 @@ function start(context, log, gate, channel, core) {
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id), keys: pageKeys,
     memo: context.workspaceState,
+    /* Its home page's message box keys follow the settings of the chat pages' boxes. */
+    boxKeys: () => ({ ctrlEnter: composerSettings().ctrlEnter, ctrlJ: composerSettings().ctrlJ, behavior: enterBehavior(cfg()) }),
     /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
     start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     standby: sidebarStandby,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'codex.composerEnterBehavior'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) sidebar.boxKeysChanged();
+  }));
   /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
   let codexFoundNow = null;
   const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text, extra) => deliverHere(id, text, extra), toFrontChat,

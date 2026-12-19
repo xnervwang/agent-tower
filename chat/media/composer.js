@@ -664,10 +664,11 @@
   }
 
   /* The action for a key in the message box: 'accept' the list's item, 'send', or null for the default (such as a new line).
-     With `ctrlEnter`, Enter makes a new line and Ctrl or Cmd with Enter sends. */
-  function enterAction({ key, shiftKey = false, ctrlKey = false, metaKey = false, composing = false, menu = false, ctrlEnter = false } = {}) {
+     With `ctrlEnter`, Enter makes a new line and Ctrl or Cmd with Enter sends. With `modsPick`, Ctrl or Cmd with Enter
+     takes the open list's item as Enter does, as the lists of Claude Code's panel have it; without, it sends. */
+  function enterAction({ key, shiftKey = false, ctrlKey = false, metaKey = false, composing = false, menu = false, ctrlEnter = false, modsPick = false } = {}) {
     if (composing) return null;
-    if (menu && ((key === 'Enter' && !shiftKey && !ctrlKey && !metaKey) || key === 'Tab')) return 'accept';
+    if (menu && ((key === 'Enter' && !shiftKey && (modsPick || (!ctrlKey && !metaKey))) || key === 'Tab')) return 'accept';
     if (key !== 'Enter') return null;
     if (ctrlEnter) return ctrlKey || metaKey ? 'send' : null;
     return shiftKey ? null : 'send';

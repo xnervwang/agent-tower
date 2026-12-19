@@ -708,6 +708,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'context-usage.js'],
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
+  ['media', 'enter-keys.js'],
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],

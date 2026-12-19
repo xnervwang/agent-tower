@@ -106,7 +106,9 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
 
-Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box.
+Shift+Enter and Alt+Enter (Option+Enter on macOS) always start a new line, and so does Ctrl+J in Claude Code and OpenCode conversations while `agentTower.chat.ctrlJInsertsNewline` is on.
+
+Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, Ctrl+Enter (Cmd+Enter on macOS) takes the row as Enter does.
 
 In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
 
@@ -319,6 +321,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. When this setting is off, click the pill under the message box that shows your editor selection or press Alt+K to add the selection. In a Codex conversation the selection is part of the IDE context |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS) and makes Enter start a new line |
+| `agentTower.chat.ctrlJInsertsNewline` | `true` | Ctrl+J starts a new line in the message box of a Claude Code or OpenCode conversation. Off, Ctrl+J goes to VS Code, which toggles the panel on Windows and Linux |
 | `agentTower.chat.contextUsageThreshold` | `0` | Shows the context meter once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the agent while it works; with the setting off, only the Stop button does. Esc still closes menus and declines a waiting request or question |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the `@` list. Files git tracks are listed either way |

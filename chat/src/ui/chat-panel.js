@@ -67,7 +67,7 @@
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
- *   composer   () => { ctrlEnter, attachFile, attachSelection }, the settings of the message box; settingsChanged()
+ *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection }, the settings of the message box; settingsChanged()
  *              sends them again
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
@@ -2137,7 +2137,7 @@ ${files.scripts}
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
       hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 

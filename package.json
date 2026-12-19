@@ -1771,6 +1771,11 @@
           "default": false,
           "description": "Send with Ctrl+Enter (Cmd+Enter on macOS) and use Enter for a new line."
         },
+        "agentTower.chat.ctrlJInsertsNewline": {
+          "type": "boolean",
+          "default": true,
+          "description": "Ctrl+J in the message box inserts a newline, as in Claude Code's chat input. When off, Ctrl+J goes to VS Code, where it toggles the panel on Windows and Linux. Codex conversations leave Ctrl+J to VS Code either way, as Codex does."
+        },
         "agentTower.chat.codex.composerEnterBehavior": {
           "type": "string",
           "enum": ["enter", "cmdIfMultiline", "cmdAlways"],
