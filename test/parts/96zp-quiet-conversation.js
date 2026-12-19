@@ -60,6 +60,33 @@ module.exports = async ({ eq, root }) => {
 
     start(1797000060000); say(1797000061000, '-'); run(1797000062000); end(1797000063000);
     eq(conv.lastReplyAt, 1797000062000, 'a turn that ends with a tool call and no reply after it moves it, as the page shows that call');
+
+    /* A reply streamed in pieces: `parts` given one by one, each at the next second, with lastReplyAt read after each. */
+    const stream = (ms, ...parts) => {
+      const item = `m${++seq}`;
+      const seen = [];
+      at(ms);
+      n('item/started', { item: { type: 'agentMessage', id: item, text: '' }, startedAtMs: clock });
+      for (const [k, delta] of parts.entries()) { at(ms + k * 1000); n('item/agentMessage/delta', { itemId: item, delta }); seen.push(conv.lastReplyAt); }
+      n('item/completed', { item: { type: 'agentMessage', id: item, text: parts.join('') }, completedAtMs: clock });
+      return seen;
+    };
+    start(1797000070000);
+    const quietPieces = stream(1797000071000, '[[qu', 'iet]]');
+    end(1797000073000);
+    eq([...quietPieces, conv.lastReplyAt], [1797000062000, 1797000062000, 1797000062000],
+      'a [[quiet]] streamed in pieces leaves it as it was between its pieces too, so that a list read then marks nothing unread');
+
+    start(1797000080000);
+    const wordPieces = stream(1797000081000, '[[qu', 'estion]] is the word');
+    end(1797000083000);
+    eq([...wordPieces, conv.lastReplyAt], [1797000062000, 1797000082000, 1797000082000],
+      'a reply that starts like [[quiet]] and then says something else moves it once it does');
+
+    start(1797000090000);
+    stream(1797000091000, '[[qu');
+    end(1797000093000);
+    eq(conv.lastReplyAt, 1797000091000, 'a turn that ends on the start of [[quiet]] said those words after all, and moves it to when it said them');
   } finally {
     conv.dispose();
   }
