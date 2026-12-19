@@ -90,7 +90,9 @@ made temporary from here.
 --windows prints the open windows and their folders.
 
 --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
-sends it the message, if one is given. It is not done while a window shows the conversation; it says so. Only its lead
+sends it the message, if one is given. One that is not running at all starts again that way, with no tab: in Agent
+Tower's background process while the conversations run there, its program started once, and a tab the user opens
+later takes up that same conversation. It is not done while a window shows the conversation; it says so. Only its lead
 resumes a conversation; one with no lead any steward may resume, and then leads it. A
 conversation opened with --open or --resume is ticked for this steward in the Supervisor panel; the printed answer
 mentions the tick.
