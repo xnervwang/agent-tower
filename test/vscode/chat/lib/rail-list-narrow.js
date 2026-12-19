@@ -24,6 +24,8 @@
  *       of code that scrolls sideways; words that are not drawn, a screen reader's own among them, do not count.
  * Then with the list closed by a click in the log:
  *   RN5 the log's column is as it was before the list was opened, and the rail is not drawn again.
+ * How far a line being read moves as the list opens, and as a click in the log closes it, the log's lines wrapping
+ * again at the other width, is noted.
  *
  * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations, the
  * stand-in's channel and the rail's setting as they were.
@@ -110,6 +112,23 @@ function alignPart({ mark, within }) {
     return true;
   }
   return false;
+}
+
+/* In the page: how far under the log's top the first line of the part `alignPart` would find starts, or null. */
+function topOf({ mark, within }) {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const i = n.data.indexOf(mark);
+    if (i < 0 || !n.parentElement || !n.parentElement.closest(within)) continue;
+    const r = document.createRange();
+    r.setStart(n, i);
+    r.setEnd(n, i + mark.length);
+    const first = r.getClientRects()[0];
+    return first ? Math.round((first.top - log.getBoundingClientRect().top) * 10) / 10 : null;
+  }
+  return null;
 }
 
 /* In the page: the rail, whether it is drawn and takes clicks and the box of its buttons; the log's column; the words of
@@ -332,8 +351,11 @@ async function run(t) {
           if (!check(!!rest && !rest.listOpen && rest.railOn, `${at}: with the list closed the page lays out its rail`, rest)) continue;
           check(!rest.drawn && !rest.clicks, `${at}: with the list closed and the pointer away, the rail is not drawn and takes no clicks`, { drawn: rest.drawn, clicks: rest.clicks, rail: rest.rail });
           // RN2.
+          const readBefore = await chat.evaluate(topOf, PARTS_READ[0]).catch(() => null);
           if (!check(!!(await listTo(true)), `${at}: the rail's handle opens the list of your messages`)) continue;
           await page.mouse.move(2, 450).catch(() => {});
+          await sleep(300);
+          const readOpen = await chat.evaluate(topOf, PARTS_READ[0]).catch(() => null);
           for (const part of PARTS_READ) {
             const tag = `${at}, the list of your messages open, ${part.what} in the rail's height`;
             const aligned = await chat.evaluate(alignPart, { mark: part.mark, within: part.within }).catch(() => false);
@@ -357,8 +379,12 @@ async function run(t) {
           }
           /* Closed by a click in the log, left of its column. */
           const before = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
+          const last = PARTS_READ[PARTS_READ.length - 1];
+          const readShut = await chat.evaluate(topOf, last).catch(() => null);
           await chat.locator('#log').click({ position: { x: 4, y: 200 }, timeout: 5000 }).catch(() => {});
           await page.mouse.move(2, 450).catch(() => {});
+          await sleep(300);
+          const readShutAfter = await chat.evaluate(topOf, last).catch(() => null);
           const closed = await until(async () => { const x = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
             || await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
           // RN5.
@@ -368,6 +394,7 @@ async function run(t) {
             check(!closed.drawn && !closed.clicks, `${at}: and the rail is not drawn and takes no clicks again`, { drawn: closed.drawn, clicks: closed.clicks });
           }
           console.log(`  note  ${at}: column with the list closed ${JSON.stringify(rest.column)}, open ${JSON.stringify(before && before.column)}, closed again ${JSON.stringify(closed && closed.column)}`);
+          console.log(`  note  ${at}: the first line of ${PARTS_READ[0].what} ${readBefore}px under the log's top before the list opened and ${readOpen}px after; the first line of ${last.what} ${readShut}px before a click in the log closed the list and ${readShutAfter}px after`);
         }
         await chat.evaluate(() => { const b = document.getElementById('navBtn'); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); }).catch(() => {});
       }
@@ -383,4 +410,4 @@ async function run(t) {
   })(t);
 }
 
-module.exports = { run, readRail, alignPart, viewFor, WIDTHS };
+module.exports = { run, readRail, alignPart, topOf, viewFor, WIDTHS };
