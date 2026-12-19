@@ -135,7 +135,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
      typedAt where its text changes. */
   assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}/);
   assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; \}\);/);
-  assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
+  assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
 });

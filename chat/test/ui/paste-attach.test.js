@@ -104,7 +104,9 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
     api: { postMessage: (m) => posted.push(m) }, saveDraftSoon: () => {},
   };
   const names = Object.keys(deps);
-  const made = new Function(...names, `let attSeq = 0;\n${parts()}\nreturn { renderAttachments };`)(...names.map((n) => deps[n]));
+  /* The page's putBox sets the box's words as the browser's editing would (media/chat.js), and pasteHeld is its own. */
+  const putBox = (next, caret) => { input.value = next; input.selectionStart = input.selectionEnd = caret; return false; };
+  const made = new Function(...names, 'putBox', `let attSeq = 0;\nlet pasteHeld = new Map();\n${parts()}\nreturn { renderAttachments };`)(...names.map((n) => deps[n]), putBox);
   const paste = (words) => fire(input, 'paste', { clipboardData: { items: [], getData: (t) => (t === 'text/plain' ? words : '') } });
   return { input, attachEl, said, banners, posted, documents, images, opened, paste, ...made };
 }
@@ -192,12 +194,14 @@ test('an image\'s card in the box shows the zoom-in pointer, its × a button\'s,
   assert.doesNotMatch(PAGE, /AGENT === 'Codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
 });
 
-test('a long paste replaces the selection; one past the limit or with no room adds nothing and says why', () => {
+test('a long paste replaces the selection; one past the limit or with no room adds nothing and says why', async () => {
   const p = page();
   p.input.value = 'keep this, CUT, and this';
   p.input.selectionStart = 11;
   p.input.selectionEnd = 14;
   assert.equal(p.paste(words(60000)).prevented, true);
+  /* The selection goes once the paste is over (media/chat.js pasteText). */
+  await settle();
   assert.equal(p.input.value, 'keep this, , and this');
   assert.equal(p.documents.length, 1);
 

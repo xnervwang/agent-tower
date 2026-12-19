@@ -5437,6 +5437,10 @@ async function main() {
        key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
        (lib/box-select-all.js). */
     if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The message box's editing keys as each system's users press them: Select All, the caret's and the deleting keys
+       with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
+       a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page (lib/box-edit-keys.js). */
+    if (!real && step('box-edit-keys')) await require('./lib/box-edit-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */

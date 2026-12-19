@@ -431,6 +431,7 @@ const NEEDS = {
   'claude-ring-empty': [],
   'ring-box-asks': [],
   'box-select-all': [],
+  'box-edit-keys': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
   'claude-usage-dialogs': [],
