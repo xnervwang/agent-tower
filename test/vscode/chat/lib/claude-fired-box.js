@@ -12,8 +12,10 @@
  * prompt nobody typed: a head with a clock, the time and what fired it ("Scheduled task started", "Loop woke up"), no
  * badge, the prompt's words under it, the page's own colour inside a hairline all round with no bar, in Dark Modern,
  * Light Modern and Dark High Contrast; the long one folded under Show more, which opens it whole and Show less folds
- * again. The third, with no record, is the line "Scheduled task started". /rewind lists the message typed alone. Drawn
- * again from the transcript, the two boxes are as they were. The settings and the theme go back as they were.
+ * again. The third, with no record, is the line "Scheduled task started". Under the pointer neither box nor the line
+ * shows Fork or rewind, which the message typed does, as the Claude Code panel draws none on a fired prompt's box.
+ * /rewind lists the message typed alone. Drawn again from the transcript, the two boxes are as they were, still with no
+ * Fork or rewind. The settings and the theme go back as they were.
  */
 const common = require('./t3-replies-common');
 const { LINES } = require('../helper/stand-in-turns/claude-fired-words');
@@ -21,7 +23,9 @@ const { LINES } = require('../helper/stand-in-turns/claude-fired-words');
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['high-contrast', 'Default High Contrast']];
 
 /* In the page: each scheduled prompt's box ({ head, tip, clock, time, badge, words, folded, more, less, fill, page,
-   typed, edges, bar }), the lines of those with no words ({ label }), the theme and the rows of an open Rewind. */
+   typed, edges, bar, menu }), the lines of those with no words ({ label, menu }), whether the message typed has its
+   Fork or rewind (`typedMenu`), the theme and the rows of an open Rewind. `menu` is whether a row's Fork or rewind
+   could show: not hidden by the page. */
 function readFired() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
   const cv = document.createElement('canvas');
@@ -35,6 +39,8 @@ function readFired() {
   probe.remove();
   const typedBox = [...document.querySelectorAll('#log .msg.user:not(.fired):not(.line-msg) .user-box')].find(shown);
   const typed = typedBox ? rgba(getComputedStyle(typedBox).backgroundColor) : '';
+  const menuOf = (r) => { const b = r.querySelector('button.msg-actions'); return !!b && !b.hidden; };
+  const typedRow = typedBox ? typedBox.closest('.msg.user') : null;
   const boxes = [...document.querySelectorAll('#log .msg.user.fired:not(.line-msg)')].filter(shown).map((r) => {
     const box = r.querySelector('.user-box');
     const cs = getComputedStyle(box);
@@ -45,13 +51,23 @@ function readFired() {
       words: (r.querySelector('.bubble') || {}).innerText || '', folded: !!clip && clip.classList.contains('folded'),
       more: shown(r.querySelector('.fold-more')), less: shown(r.querySelector('.fold-less')), fill: rgba(cs.backgroundColor), page, typed,
       edges: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map((w) => parseFloat(w)),
-      bar: cs.borderLeftColor !== cs.borderTopColor };
+      bar: cs.borderLeftColor !== cs.borderTopColor, menu: menuOf(r) };
   });
-  const marks = [...document.querySelectorAll('#log .msg.user.line-msg.line-mark')].filter(shown).map((r) => ({ label: (r.querySelector('.line-label') || {}).textContent || '' }));
+  const marks = [...document.querySelectorAll('#log .msg.user.line-msg.line-mark')].filter(shown).map((r) => ({ label: (r.querySelector('.line-label') || {}).textContent || '', menu: menuOf(r) }));
   const rewind = document.querySelector('.cl-cover > .cl-dialog-box.cl-rewind-box');
   const rows = rewind && shown(rewind) ? [...rewind.querySelectorAll('.cl-rewind-row .cl-rewind-text')].map((x) => x.textContent.trim()) : null;
   const theme = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
-  return { boxes, marks, rows, theme, text: document.getElementById('log').innerText };
+  return { boxes, marks, rows, theme, typedMenu: typedRow ? menuOf(typedRow) : null, text: document.getElementById('log').innerText };
+}
+
+/* In the page, with the pointer on a row: whether the Fork or rewind button of the row `sel` whose text includes `has`
+   is on screen under the pointer, and whether the pointer is on the row. */
+function menuUnder({ sel, has }) {
+  const r = [...document.querySelectorAll(sel)].find((x) => (x.textContent || '').replace(/\s+/g, ' ').includes(has));
+  if (!r) return null;
+  const b = r.querySelector('button.msg-actions');
+  const on = !!b && !b.hidden && b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible' && getComputedStyle(b).display !== 'none';
+  return { hover: r.matches(':hover'), on };
 }
 
 /* In the page: presses Show more (`more`) or Show less on the box whose words begin with `start`. */
@@ -131,6 +147,25 @@ async function steps(t, reloaded) {
       expect: 'The same page with the first scheduled prompt\'s box opened: its head with the clock, the time and "Scheduled task started", the three paragraphs of the prompt whole, and "Show less" at the end of its last line.' });
     await c.f.evaluate(pressFold, { start: LINES.long.slice(0, 30), more: false });
     check(!!(await when((x) => { const b = longOf(x); return b && b.folded && b.more; }, 10000)), 'Show less folds it again', await read());
+    // FB2b. Under the pointer a scheduled prompt shows no Fork or rewind; the message typed does.
+    const idle = await when((x) => x.typedMenu === true, 15000);
+    check(!!idle && idle.boxes.length >= 2 && idle.boxes.every((b) => !b.menu) && idle.marks.every((m) => !m.menu),
+      'no scheduled prompt, box or line, has a Fork or rewind the pointer could show, and the message typed has one', idle || (await read()));
+    const hoverOn = async (sel, has) => {
+      await c.f.locator(sel).filter({ hasText: has }).first().hover();
+      return until(async () => { const x = await c.f.evaluate(menuUnder, { sel, has }).catch(() => null); return x && x.hover ? x : null; }, 5000, 100);
+    };
+    const typedHover = await hoverOn('#log .msg.user:not(.fired):not(.line-msg)', 'Note it.');
+    check(!!typedHover && typedHover.on, 'the pointer on the message typed shows its Fork or rewind', typedHover);
+    const markHover = await hoverOn('#log .msg.user.line-msg.line-mark', 'Scheduled task started');
+    check(!!markHover && !markHover.on, 'the pointer on the line of the prompt with no words shows no Fork or rewind', markHover);
+    const longHover = await hoverOn('#log .msg.user.fired:not(.line-msg)', flat(LINES.long).slice(0, 30));
+    check(!!longHover && !longHover.on, 'the pointer on the long prompt\'s box shows no Fork or rewind', longHover);
+    const shortHover = await hoverOn('#log .msg.user.fired:not(.line-msg)', LINES.short);
+    check(!!shortHover && !shortHover.on, 'the pointer on the "Loop woke up" box shows no Fork or rewind', shortHover);
+    await shot('claude-fired-box-03-hover-dark', { features: ['claude-fired-box'], part: common.EDITOR,
+      expect: 'The same page with the pointer on the second scheduled prompt\'s box, headed "Loop woke up" and holding "Look at the deploy again.": no button at its top right, where a message you typed shows a small square with a bent arrow (Fork or rewind) under the pointer.' });
+    await t.page.mouse.move(0, 0);
     // FB3. /rewind lists the message typed alone.
     await c.f.fill('#input', '/rewind');
     await c.f.press('#input', 'Enter');
@@ -152,6 +187,8 @@ async function steps(t, reloaded) {
     const bs = back ? shortOf(back) : null;
     check(!!bl && !!bs && bl.head === 'Scheduled task started' && bl.folded && bs.head === 'Loop woke up' && !bl.badge && !bs.badge,
       'drawn again from its transcript, the two prompts are the same boxes with the same heads, the long one folded', back || (await read()));
+    const again = await when((x) => x.boxes.length >= 2 && x.typedMenu === true, 15000);
+    check(!!again && again.boxes.every((b) => !b.menu), 'drawn again, still no Fork or rewind on a scheduled prompt\'s box, and the message typed has one', again || (await read()));
     await sleep(200);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
@@ -159,4 +196,4 @@ async function steps(t, reloaded) {
   return c;
 }
 
-module.exports = { run, readFired };
+module.exports = { run, readFired, menuUnder };

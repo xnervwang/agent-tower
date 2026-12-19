@@ -5934,8 +5934,9 @@ async function main() {
        the stand-in claude program (lib/claude-own-outline.js). */
     if (!real && step('claude-own-outline')) await require('./lib/claude-own-outline').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* A Claude Code page's scheduled prompts: boxes headed by what fired them, their words read back from the transcript
-       while the conversation runs, a long one folded under Show more, one with no words a line, /rewind's list without
-       them, and the same drawn again from the transcript, on the stand-in claude program (lib/claude-fired-box.js). */
+       while the conversation runs, a long one folded under Show more, one with no words a line, no Fork or rewind under
+       the pointer, /rewind's list without them, and the same drawn again from the transcript, on the stand-in claude
+       program (lib/claude-fired-box.js). */
     if (!real && step('claude-fired-box')) await require('./lib/claude-fired-box').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
        conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
