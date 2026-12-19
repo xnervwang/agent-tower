@@ -690,7 +690,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'mcpAdd':
         if (typeof addMcpServer !== 'function') throw Object.assign(new Error('Claude Code does not add servers here.'), { code: 'unavailable' });
         return addMcpServer({ name: str(m.name, 200), scope: str(m.scope, 20), config: plainOf(m.config, RESULT_MAX) || {}, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', channel: channelNow() });
-      case 'feedbackSubmit': own('submitFeedback'); return submitReport(str(m.text, FEEDBACK_MAX));
+      case 'feedbackSubmit': return submitReport(str(m.text, FEEDBACK_MAX));
       case 'feedbackShow': own('feedbackFolder'); return showReport(str(m.bundlePath, 4096));
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
@@ -754,10 +754,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /*
    * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
    * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
-   * report's id. Resolves to submitFeedback()'s answer, { feedbackId, notice, bundlePath? }; rejects with its error.
+   * report's id. The page's box has closed by then, as the panel's closes once Send is pressed, so a report the
+   * conversation cannot be asked for, or whose call fails, is said in an error notification as well, worded as the
+   * panel words a report that was to be sent or saved. Resolves to submitFeedback()'s answer, { feedbackId, notice,
+   * bundlePath? }; rejects with its error.
    */
   async function submitReport(text) {
-    const r = await conv.submitFeedback(text);
+    let r;
+    try {
+      own('submitFeedback');
+      r = await conv.submitFeedback(text);
+    } catch (e) {
+      r = { error: `${savesHere() ? "Couldn't save the report to this computer" : "Couldn't send feedback"}: ${messageOf(e)}` };
+    }
     if (!r || typeof r !== 'object' || r.error || typeof r.notice !== 'string') {
       const why = String((r && r.error) || "Couldn't send feedback: Claude Code did not answer.").slice(0, MAX_ERROR);
       Promise.resolve(noticeTime.error(vscode, why)).catch(() => {});
@@ -771,6 +780,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     } else Promise.resolve(noticeTime.info(vscode, r.notice)).catch(() => {});
     return r;
   }
+  /* Whether this conversation's reports are saved on this machine rather than sent, as its feedback() field says. */
+  const savesHere = () => {
+    try { const f = has('feedback') ? conv.feedback() : null; return !!(f && f.savesLocally); } catch (_) { return false; }
+  };
   /* A saved report's folder shown in a file manager (Show folder): resolves to { folder }; rejects with the panel's words
      for a file that is not a report of this conversation's Claude Code folder, or a folder no file manager here shows. */
   async function showReport(file) {

@@ -603,13 +603,14 @@ test('a plugin is switched through the host; a session that cannot load its plug
   assert.equal(p.ops().slice(-1)[0].kind, 'pluginReload');
   p.answer({ ok: true, data: { told: 1, failed: 1 } });
   await settle();
-  p.box().querySelectorAll('.cl-subbutton')[1].fire('click');
-  assert.equal(p.ops().slice(-1)[0].kind, 'restart');
-  p.answer({ ok: true, data: true });
-  await settle();
-  assert.equal(byClass(p.box(), 'cl-restart'), null, 'the line goes once Claude restarted');
   const locked = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'org@cc');
   assert.equal(byClass(locked, 'cl-switch').title, 'required by your organization');
+  p.box().querySelectorAll('.cl-subbutton')[1].fire('click');
+  assert.equal(p.ops().slice(-1)[0].kind, 'restart');
+  assert.equal(p.box(), null, 'Restart Claude closes the dialog at once, as the panel\'s does');
+  p.answer({ ok: true, data: true });
+  await settle();
+  assert.equal(p.box(), null);
 });
 
 test('a failed switch shows the panel\'s box, whose answer turns it on where it is set', async () => {

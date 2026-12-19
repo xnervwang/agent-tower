@@ -266,7 +266,7 @@ test('the Account and usage dialog is laid out as the panel\'s new look', () => 
 const FEEDBACK = { offered: true, savesLocally: true, title: 'Feedback', placeholder: 'Describe a problem or an idea (optional)',
   hint: 'Nothing is sent. Your feedback is saved on this computer as one file.', button: 'Save report' };
 
-test('/feedback opens the box with the words typed after it; Ctrl+Enter sends them, and the box closes once they went', async () => {
+test('/feedback opens the box with the words typed after it; Ctrl+Enter sends them and closes the box at once', async () => {
   const p = page();
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: 'the diff is empty', feedback: FEEDBACK });
   const cover = byClass(p.doc.body, 'cl-cover');
@@ -281,7 +281,7 @@ test('/feedback opens the box with the words typed after it; Ctrl+Enter sends th
   area.fire('keydown', { key: 'Enter', ctrlKey: true });
   const op = p.posted.find((m) => m.type === 'claudeOp');
   assert.deepEqual([op.kind, op.text], ['feedbackSubmit', 'the diff is empty after a rename']);
-  assert.equal(cover.querySelectorAll('.cl-action')[1].textContent, 'Saving…');
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null, 'the box closes as soon as they are sent, as the panel\'s does, with no Saving… in it');
   p.cl.onMessage({ type: 'claudeOpDone', seq: op.seq, kind: 'feedbackSubmit', ok: true, data: { feedbackId: 'f1', notice: 'Saved', bundlePath: '/h/.claude/feedback-bundles/f1.zip' } });
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(byClass(p.doc.body, 'cl-cover'), null);
@@ -289,22 +289,26 @@ test('/feedback opens the box with the words typed after it; Ctrl+Enter sends th
   assert.equal(byClass(p.doc.body, 'cl-feedback-text').value, '', 'what was sent is not kept');
 });
 
-test('a report that fails says why and keeps its words; Esc closes the box and keeps them for the next time', async () => {
+test('a report that does not go keeps its words for the next time, with no box opened for it; Esc closes the box and keeps them', async () => {
   const p = page();
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: 'slow', feedback: { ...FEEDBACK, learnMoreUrl: 'https://example.com/privacy' } });
-  let cover = byClass(p.doc.body, 'cl-cover');
+  const cover = byClass(p.doc.body, 'cl-cover');
   assert.ok(cover.querySelectorAll('.cl-link').some((a) => a.textContent === 'Learn more'));
   cover.querySelectorAll('.cl-action')[1].fire('click');
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null);
   const op = p.posted.find((m) => m.type === 'claudeOp');
   p.cl.onMessage({ type: 'claudeOpDone', seq: op.seq, kind: 'feedbackSubmit', ok: true, data: { error: 'your organization does not accept feedback' } });
   await new Promise((r) => setTimeout(r, 0));
-  cover = byClass(p.doc.body, 'cl-cover');
-  assert.equal(byClass(cover, 'cl-done').textContent, 'your organization does not accept feedback');
-  assert.equal(byClass(cover, 'cl-feedback-text').value, 'slow');
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null, 'the host says why in a notification');
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: '', feedback: FEEDBACK });
+  const area = byClass(p.doc.body, 'cl-feedback-text');
+  assert.equal(area.value, 'slow');
+  area.value = 'slow to load';
+  area.fire('input');
   p.input.fire('keydown', { key: 'Escape' });
   assert.equal(byClass(p.doc.body, 'cl-cover'), null);
   p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'feedback', text: '', feedback: FEEDBACK });
-  assert.equal(byClass(p.doc.body, 'cl-feedback-text').value, 'slow');
+  assert.equal(byClass(p.doc.body, 'cl-feedback-text').value, 'slow to load');
 });
 
 /* ---------- the sign-in page ---------- */

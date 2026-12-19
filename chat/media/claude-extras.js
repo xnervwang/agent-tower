@@ -2425,8 +2425,7 @@
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
       if (dialog.mcpv) mcpStopTimers(dialog.mcpv);
       if (dialog.readerWatch) dialog.readerWatch.disconnect();
-      /* Report a problem keeps what was typed and not sent, for the next time it opens. */
-      if (dialog.feedback) feedbackDraft = dialog.feedback.text;
+      if (dialog.feedback) feedbackClosed(dialog.feedback);
       dialog.cover.remove();
       dialog = null;
       document.removeEventListener('keydown', onKey, true);
@@ -2473,7 +2472,9 @@
         const info = m.feedback && typeof m.feedback === 'object' ? m.feedback : {};
         if (info.title) { titleEl.textContent = String(info.title); box.setAttribute('aria-label', String(info.title)); }
         const typed = typeof m.report === 'string' ? m.report.trim() : typeof m.text === 'string' ? m.text.trim() : '';
-        dialog.feedback = { info, text: typed || feedbackDraft, busy: false, error: '' };
+        /* `loaded`: the kept words the box opened with, null when it opened with words typed after /feedback; `how`:
+           'cancel' or 'sent' once one of those closes it (feedbackClosed). */
+        dialog.feedback = { info, text: typed || feedbackDraft, loaded: typed ? null : feedbackDraft, how: '' };
         drawFeedback();
         return;
       }
@@ -2589,10 +2590,12 @@
 
     /* ---------- Report a problem ---------- */
 
-    /* What was typed in the box and not sent, kept while the page is open. */
+    /* What was typed in the box and not sent, kept while the page is open: the words of a box closed with Esc, × or a
+       click outside it, and those of a report that did not go. */
     let feedbackDraft = '';
     /* The box as Claude Code's panel draws it: what to report, what happens to it, Cancel and Send (or Save report when it
-       stays on this computer). Ctrl+Enter or Cmd+Enter sends; Esc closes and keeps the words. */
+       stays on this computer). Ctrl+Enter or Cmd+Enter sends. Send hands the words to the host and closes the box at
+       once, as the panel's does; the host says how the report went in a notification (chat/src/host/claude-extras.js). */
     function drawFeedback() {
       const f = dialog.feedback;
       const info = f.info;
@@ -2601,7 +2604,6 @@
       area.rows = 6;
       area.placeholder = String(info.placeholder || 'Describe a problem or an idea (optional)');
       area.setAttribute('aria-label', String(info.title || 'Feedback'));
-      area.disabled = f.busy;
       area.addEventListener('input', () => { f.text = area.value; });
       area.addEventListener('keydown', (e) => {
         if (altEnterIn(e, area)) return;
@@ -2613,34 +2615,31 @@
         if (typeof info.learnMoreUrl === 'string' && /^https:\/\//.test(info.learnMoreUrl)) { hint.append(' '); hint.append(webLink(el('a', 'cl-link', 'Learn more'), info.learnMoreUrl)); }
         out.push(hint);
       }
-      if (f.error) out.push(statusLine(f.error, 'cl-done warn'));
       const acts = el('div', 'cl-feedback-actions');
-      const cancel = button('cl-action', 'Cancel', closeDialog);
-      cancel.disabled = f.busy;
-      const send = button('cl-action primary', f.busy ? (info.savesLocally ? 'Saving\u2026' : 'Sending\u2026') : String(info.button || 'Send feedback'), sendFeedback);
-      send.disabled = f.busy;
+      const cancel = button('cl-action', 'Cancel', () => { f.how = 'cancel'; closeDialog(); });
+      const send = button('cl-action primary', String(info.button || 'Send feedback'), sendFeedback);
       acts.append(cancel, send);
       out.push(acts);
       dialog.content.replaceChildren(...out);
-      if (!f.busy) area.focus();
+      area.focus();
+    }
+    /* What closing the box `f` does to the kept words, as the panel's box does: Cancel and Send forget the ones it opened with;
+       Esc, × or a click outside keeps what is in it, or forgets them as Cancel does when it is empty. A box opened with
+       words typed after /feedback changes nothing kept, and no box does once a report that did not go has kept its
+       words since it opened. */
+    function feedbackClosed(f) {
+      if (f.loaded === null || feedbackDraft !== f.loaded) return;
+      feedbackDraft = !f.how && f.text.trim() ? f.text : '';
     }
     function sendFeedback() {
       const f = dialog && dialog.feedback;
-      if (!f || f.busy) return;
-      f.busy = true;
-      f.error = '';
-      drawFeedback();
-      change('feedbackSubmit', { text: f.text }).then((r) => {
-        if (!dialog || dialog.feedback !== f) return;
-        f.busy = false;
-        if (r && r.error) { f.error = String(r.error); drawFeedback(); return; }
-        f.text = '';
-        closeDialog();
-      }, (err) => {
-        if (!dialog || dialog.feedback !== f) return;
-        f.busy = false;
-        f.error = String((err && err.message) || 'failed').split('\n')[0];
-        drawFeedback();
+      if (!f) return;
+      const words = f.text.trim();
+      f.how = 'sent';
+      closeDialog();
+      /* A report that did not go keeps its words for the next time the box opens. */
+      change('feedbackSubmit', { text: words }).then((r) => !(r && r.error), () => false).then((went) => {
+        if (!went && words && feedbackDraft !== words) feedbackDraft = words;
       });
     }
 
@@ -4263,13 +4262,13 @@
         actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); change('pluginReload').then((r) => { if (r && Number(r.failed) > 0) reloadBox(); else plug().restart = false; paintDialog(); }, () => { reloadBox(); paintDialog(); }); } },
           { label: 'Restart Claude', run: () => restartClaude() }] };
     }
+    /* Restart, as the panel's: Claude Code is asked to restart and the Plugins dialog closes at once. A restart that does
+       not happen is said under the message box, worded as the panel words one asked for from a memory file's notification. */
     function restartClaude() {
-      const p = plug();
-      p.box = null;
-      p.restarting = true;
-      paintDialog();
-      change('restart').then(() => { p.restarting = false; p.restart = false; paintDialog(); refreshList(); },
-        (err) => { p.restarting = false; p.box = { title: "Claude Code couldn't be restarted.", message: String(err.message || '').split('\n')[0], detail: [], actions: [], closeLabel: 'Close' }; paintDialog(); });
+      if (dialog && dialog.kind === 'plugins') closeDialog();
+      change('restart').then(() => {}, (err) => {
+        if (typeof deps.notice === 'function') deps.notice(`Couldn’t restart Claude: ${String((err && err.message) || 'failed').split('\n')[0]}`);
+      });
     }
     /* A step of a failure box's button. */
     function step(s, action, error) {
@@ -4531,7 +4530,7 @@
       const out = [];
       if (p.restart) {
         const n = el('div', 'cl-restart');
-        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', p.restarting ? 'Restarting…' : 'Restart', () => restartClaude()));
+        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', 'Restart', () => restartClaude()));
         out.push(n);
       }
       const bar = el('div', 'cl-tabs');
@@ -4575,7 +4574,7 @@
         out.push(bar, form);
         if (p.focusMarket) { p.focusMarket = false; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-market-input'); if (i) i.focus(); }); }
       } else out.push(bar, searchBox(search));
-      const busyAny = p.busy.size > 0 || !!p.restarting;
+      const busyAny = p.busy.size > 0;
       const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');
         li.dataset.installedId = r.id;

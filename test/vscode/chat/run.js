@@ -5484,6 +5484,9 @@ async function main() {
        colours, and View details and the section's head from there, on the stand-in claude program
        (lib/claude-list-usage.js). */
     if (!real && step('claude-list-usage')) await require('./lib/claude-list-usage').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Report a problem on a Claude Code page closes as soon as it is sent, and how the report went comes in a
+       notification, on the stand-in claude program (lib/claude-close-now.js). */
+    if (!real && step('claude-close-now')) await require('./lib/claude-close-now').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
        (lib/error-links.js). */
     if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
