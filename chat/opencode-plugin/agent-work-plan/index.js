@@ -23,6 +23,9 @@
  *                steward_handoff too while a session this instance has seen has a steward; set_title, plans on or off,
  *                which writes a retitle request for the extension (Agent Tower docs/protocol.md "Retitle requests") and
  *                waits for its answer
+ *   wake-ups     set_wakeup and clear_wakeup while config.json says `wakeUps: true` (the extension writes it from the token
+ *                mode and agentTower.chat.opencode.wakeUps): <plans>/<session id>.wakeup, which the window that shows the
+ *                conversation reads and sends when it is due (src/host/wakeups.js in the extension)
  *   unloaded     while config.json says so (the token mode's Interface features), none of the above or below: no tool,
  *                and nothing added to a user message; the text kept with earlier messages still goes back with them
  *   steward      while <plans>/<session id>.steward.json exists (the extension writes it with the conversation's lead
@@ -485,6 +488,75 @@ async function retitle(sessionID, input, context) {
   if (late) return said(late);
   log('retitle', { sessionID, outcome: 'unclear' });
   return `Unclear whether it was renamed: a VS Code window took the request but gave no answer within ${Math.round((wait + claimedWait) / 1000)} seconds.`;
+}
+
+/* set_wakeup and clear_wakeup: the conversation's wake-up, as Codex's plugin keeps one (chat/codex-plugin/agent-work-plan/
+   hooks/plan-mcp.py there): <plans>/<session id>.wakeup, { session, everyMinutes, prompt, setAt, expiresAt }, times in
+   epoch seconds. The extension sends the prompt when it is due (src/host/wakeups.js). */
+const WAKEUP_DAYS = 7;
+const MAX_EVERY_MINUTES = 24 * 60;
+const MAX_WAKEUP_PROMPT = 4000;
+const wakeupPath = (sessionID) => path.join(plansDir(), `${sessionID}.wakeup`);
+const WAKEUP_TOOLS = [
+  {
+    name: 'set_wakeup',
+    description: 'Set a recurring wake-up for this conversation: every every_minutes minutes (5 when left out), the prompt is '
+      + 'sent to it as a new message as soon as it is idle, so work it still has to do carries on after a turn ends instead of '
+      + 'waiting for the user. It works while the conversation is open in a VS Code window with the Agent Tower extension, '
+      + 'and expires after 7 days. Set one when the user asks for a periodic nudge or alarm, or before a long stretch of work '
+      + 'that must not stall between turns. Write the prompt for the turn it starts: what it covers (the task the user named, '
+      + 'or every open row of the work plan), to check work already running before starting new work, and to answer with one '
+      + 'line when there is nothing to do. Each message it sends starts with a line saying it comes from the timer and not '
+      + 'from the user. Setting it again replaces it. Remove it with clear_wakeup in the turn the work it covers is done, or '
+      + 'once everything left waits on the user; do not leave it to run out. When you set it, tell the user the interval, '
+      + 'that it expires after 7 days, what it covers and when you will remove it.',
+    input: { type: 'object', required: ['prompt'], additionalProperties: false, properties: {
+      prompt: { type: 'string', description: 'The message each wake-up sends.' },
+      every_minutes: { type: 'integer', minimum: 1, maximum: MAX_EVERY_MINUTES, description: 'Minutes between wake-ups; 5 when left out.' } } },
+  },
+  {
+    name: 'clear_wakeup',
+    description: "Remove this conversation's wake-up, in the turn the work it covered is done or once everything left waits on the user.",
+    input: { type: 'object', required: [], additionalProperties: false, properties: {} },
+  },
+];
+
+const utcMinute = (ms) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
+function setWakeup(sessionID, input) {
+  if (!SESSION.test(String(sessionID || ''))) return `Not set: this conversation's id (${sessionID}) is not an OpenCode session id.`;
+  const prompt = input && typeof input.prompt === 'string' ? input.prompt.trim() : '';
+  if (!prompt) return 'Not set: prompt is the message each wake-up sends, and it is empty.';
+  if (prompt.length > MAX_WAKEUP_PROMPT) return `Not set: prompt is ${prompt.length} characters; keep it to ${MAX_WAKEUP_PROMPT}.`;
+  const given = input && input.every_minutes;
+  const every = given === undefined || given === null ? 5 : given;
+  if (typeof every !== 'number' || !Number.isInteger(every) || every < 1 || every > MAX_EVERY_MINUTES) {
+    return `Not set: every_minutes is a whole number from 1 to ${MAX_EVERY_MINUTES}, not ${JSON.stringify(given)}.`;
+  }
+  const now = Date.now() / 1000;
+  const file = wakeupPath(sessionID);
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(plansDir(), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify({ session: sessionID, everyMinutes: every, prompt, setAt: now, expiresAt: now + WAKEUP_DAYS * 86400 }));
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
+    return `Not set: the wake-up could not be written (${String(e && e.message || e)}).`;
+  }
+  log('wakeup', { sessionID, every });
+  return `Wake-up set: every ${every} minute${every === 1 ? '' : 's'}, while this conversation is open in a VS Code window with Agent Tower, `
+    + `until ${utcMinute((now + WAKEUP_DAYS * 86400) * 1000)}. Remove it with clear_wakeup once the work it covers is done.`;
+}
+
+function clearWakeup(sessionID) {
+  if (!SESSION.test(String(sessionID || ''))) return `Not removed: this conversation's id (${sessionID}) is not an OpenCode session id.`;
+  try { fs.unlinkSync(wakeupPath(sessionID)); } catch (e) {
+    if (e && e.code === 'ENOENT') return 'There was no wake-up set for this conversation.';
+    return `Not removed: ${String(e && e.message || e)}.`;
+  }
+  log('wakeup', { sessionID, cleared: true });
+  return 'Wake-up removed.';
 }
 
 /* list_conversations and message_conversation: Agent Tower's messages between conversations (its docs/protocol.md,
@@ -1079,7 +1151,7 @@ async function setup(ctx) {
   const nudgeMode = () => (['note', 'resume', 'off'].includes(process.env.AGENT_TOWER_CHAT_PLAN_NUDGE) ? process.env.AGENT_TOWER_CHAT_PLAN_NUDGE : 'note');
 
   /* The plan tools are there only while plans are on, set_summary and set_status only while the brief is on too;
-     set_title always is. steward_handoff is in the set only while some session seen here has a steward file, so that
+     set_title always is, and set_wakeup and clear_wakeup while config.json turns wake-ups on, plans on or off. steward_handoff is in the set only while some session seen here has a steward file, so that
      its description is sent only while a session can use it, the two message tools only while Agent Tower takes
      messages on this machine (messagesOn), and the supervise_* tools only while some session seen here supervises,
      plans on or off. A change applies to the requests made after it and registers the whole set again. */
@@ -1095,8 +1167,9 @@ async function setup(ctx) {
       const watched = on && state.ids().some(hasSteward);
       const messages = !quiet && messagesOn();
       const supervising = !quiet && now.installed && supervisorsAmong(state.ids(), now.table).size > 0;
-      const want = quiet ? '' : [on && 'plan', brief && 'brief', watched && 'steward', 'title', messages && 'messages', supervising && 'supervise']
-        .filter(Boolean).join('+');
+      const wakeups = !quiet && now.installed && now.given.wakeUps === true;
+      const want = quiet ? '' : [on && 'plan', brief && 'brief', watched && 'steward', 'title', wakeups && 'wakeups', messages && 'messages',
+        supervising && 'supervise'].filter(Boolean).join('+');
       const canAdd = !!ctx.tool && typeof ctx.tool.transform === 'function';
       if (want === toolsSet || (want && !canAdd && !tools)) return;
       if (tools) {
@@ -1113,6 +1186,13 @@ async function setup(ctx) {
           }
           editor.add({ name: TITLE_TOOL.name, description: TITLE_TOOL.description, input: TITLE_TOOL.input, options: { codemode: false },
             execute: async (input, context) => ({ content: await retitle(context && context.sessionID, input, context) }) });
+          if (wakeups) {
+            const [set, clear] = WAKEUP_TOOLS;
+            editor.add({ name: set.name, description: set.description, input: set.input, options: { codemode: false },
+              execute: async (input, context) => ({ content: setWakeup(context && context.sessionID, input) }) });
+            editor.add({ name: clear.name, description: clear.description, input: clear.input, options: { codemode: false },
+              execute: async (input, context) => ({ content: clearWakeup(context && context.sessionID) }) });
+          }
           if (watched) {
             editor.add({ name: STEWARD_TOOL.name, description: STEWARD_TOOL.description, input: STEWARD_TOOL.input, options: { codemode: false },
               execute: async (input, context) => ({ content: await handoff(context && context.sessionID, input, context) }) });
@@ -1130,7 +1210,7 @@ async function setup(ctx) {
         });
         toolsSet = want;
       }
-      log('tools', { registered: !!tools, plan: !!tools && on, brief: !!tools && brief, steward: !!tools && watched, messages: !!tools && messages,
+      log('tools', { registered: !!tools, plan: !!tools && on, brief: !!tools && brief, steward: !!tools && watched, wakeups: !!tools && wakeups, messages: !!tools && messages,
         supervise: !!tools && supervising, quiet });
     }).catch((e) => log('tools-error', { error: String(e && e.message || e) }));
     return toolsBusy;

@@ -32,7 +32,8 @@
  * completed update where the compaction happened; it ends the replayed turn before it.
  *
  * The userMessage event of a replayed user message has the `messageId` OpenCode gave it; a live one has none, since
- * session/prompt answers with no id.
+ * session/prompt answers with no id. A notice Agent Tower sent the conversation on its own (tower-turns.js NOTICE_HEAD),
+ * live or replayed, is `synthetic` too: the user did not write it, and the chat page draws it as Agent Tower's.
  *
  * A user message's images and files come back in a replay as image and resource_link chunks of the same messageId, and
  * a PDF or a text file sent with it (index.js documentBlocks()) as a resource chunk of its data under a file:// name; a
@@ -55,6 +56,7 @@
  * when it is short.
  */
 const { fileURLToPath } = require('url');
+const { isTowerNotice } = require('./tower-turns');
 
 const STOP = Object.freeze({
   end_turn: 'endTurn',
@@ -450,6 +452,7 @@ function createMapper({ now = Date.now } = {}) {
   function begin(turnId, text, at, modelId, effort, attachments, mode) {
     const t = at || now();
     const msg = { type: 'userMessage', text: String(text || ''), at: t };
+    if (isTowerNotice(msg.text)) msg.synthetic = true;
     if (Array.isArray(attachments) && attachments.length) msg.attachments = attachments;
     return [turnStart(turnId, t, modelId, effort, mode), msg];
   }
@@ -466,6 +469,7 @@ function createMapper({ now = Date.now } = {}) {
     if (!pendingUser && !pendingAttachments.length) return [];
     const split = replaying ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
     const ev = { type: 'userMessage', text: split.text, at: turn ? turn.startedAt : now() };
+    if (isTowerNotice(ev.text)) ev.synthetic = true;
     /* Rewinding and the export's times look a replayed message up by this id. */
     if (replaying && lastUserMessage) ev.messageId = lastUserMessage;
     const shown = [...pendingAttachments, ...split.shown];

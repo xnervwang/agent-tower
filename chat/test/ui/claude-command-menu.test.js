@@ -377,8 +377,15 @@ test("Bookmarks under Session, MCP servers under Customize and the Account secti
     'Bookmarks opens the list of your messages and bookmarks, as the header\'s Bookmarks does');
   assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => \{ if \(CL\) CL\.openMcp\(\); \} \}\);/,
     'MCP servers opens the MCP servers dialog, a page of the Status dialog, while the host offers it');
-  const oc = C.slashItems([], [{ name: 'mcp', description: "List OpenCode's MCP servers" }], 'mcp', { agentName: 'OpenCode' });
-  assert.deepEqual(oc.map((c) => [c.section, c.name, !!c.action]), [['Slash Commands', 'mcp', false]], "an OpenCode page's /mcp stays its own slash command");
+  /* An OpenCode page's /mcp, /permissions and /instructions are its MCP servers, Permissions and Instructions under
+     Customize, in its own words (src/host/opencode-store.js), and its /skills a slash command, as on a Claude Code page. */
+  const ocPage = [{ name: 'mcp', description: 'List and add MCP servers' }, { name: 'permissions', description: 'View and remove saved permission rules' },
+    { name: 'instructions', description: 'Edit AGENTS.md files' }, { name: 'skills', description: 'List available skills' }];
+  const oc = C.slashItems([], ocPage, '', { agentName: 'OpenCode' });
+  assert.deepEqual(oc.map((c) => [c.section, c.name, c.action ? c.label : '', c.note || '']), [['Customize', 'mcp', 'MCP servers', 'Configured servers'], ['Customize', 'instructions', 'Instructions', 'AGENTS.md files'],
+    ['Customize', 'permissions', 'Permissions', ''], ['Slash Commands', 'skills', '', '']], "an OpenCode page's MCP servers under Customize, saying what it lists; /skills a slash command");
+  assert.deepEqual(C.slashItems([], ocPage, 'mcp', { agentName: 'OpenCode' }).map((c) => c.label), ['MCP servers'], '/mcp finds it');
+  assert.deepEqual(C.slashItems([], ocPage, 'saved permission', { agentName: 'OpenCode' }).map((c) => c.label), ['Permissions'], 'found by the words of its own');
 });
 
 test('/resume and /continue find Resume session and open it when typed in full, as on Claude Code\'s panel; so do the other names of the page\'s commands', () => {

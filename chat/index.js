@@ -40,6 +40,9 @@
  *   src/host/mentions.js          the @ references that editor commands put in a message box
  *   src/host/fix-actions.js       Fix with Agent Tower among the editor's quick fixes
  *   src/host/auto-edit.js         the Edit automatically permission mode of each conversation
+ *   src/host/idle-turns.js        the turns Agent Tower starts on its own in an OpenCode conversation a page here shows:
+ *                                 its wake-ups (src/host/wakeups.js) and the notices that a command it left detached
+ *                                 ended (src/host/detached-ends.js)
  *   src/host/detached.js          commands a conversation started that left OpenCode and are still running (Linux)
  *   src/host/agent-map.js         the chat tab's agent map: what a conversation started that still runs
  *   src/host/agent-stop.js        the agent map's Stop button for those processes (Linux)
@@ -76,6 +79,7 @@ const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { codexContextMeter } = require('./src/host/codex-settings-panel');
 const { createPromptHistory, typed: typedPrompt } = require('./src/host/codex-prompt-history');
+const { createPromptRecall } = require('./src/host/prompt-recall');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
@@ -107,6 +111,7 @@ const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
+const { takeRenamedSettings } = require('./src/host/renamed-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
 const newEnginePick = require('./src/host/new-engine');
 const { createPreferredLocation } = require('./src/host/preferred-location');
@@ -154,6 +159,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
+const { createRecentPicks } = require('./src/host/recent-models');
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -161,6 +167,9 @@ const infoBoxRows = require('./src/host/info-rows');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
+const { createIdleTurns } = require('./src/host/idle-turns');
+const { createWakeups } = require('./src/host/wakeups');
+const { createDetachedEnds } = require('./src/host/detached-ends');
 const agentStop = require('./src/host/agent-stop');
 const fs = require('fs');
 const childProcess = require('child_process');
@@ -520,6 +529,8 @@ function start(context, log, gate, channel, core) {
     } else {
       tell(`OpenCode${found && found.version ? ` ${found.version.text}` : ''} is ready for new conversations.`);
     }
+    /* The link over TODO comments looks for OpenCode again, for a window where it picks OpenCode. */
+    try { codexCmds.lookAgain(); } catch (_) { /* not made yet */ }
     /* The OpenCode conversations whose tabs found no OpenCode, or one too old, open in them now. */
     if (found && !require('./src/opencode/server').tooOld(found.version)) {
       try { editor.reopenFailed(reopensAfterDownload); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
@@ -617,6 +628,9 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   const codexPrompts = createPromptHistory({ memo: context.globalState });
+  /* The messages typed in Claude Code and OpenCode conversations, for Up on a page of the same kind
+     (src/host/prompt-recall.js); what it has not written yet is written as the window closes (deactivate). */
+  const recall = createPromptRecall({ memo: context.globalState });
   /* What each conversation's opening is waiting for, which the log names when a tab's conversation is slow to open
      (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
   const openingStages = new Map();
@@ -713,6 +727,9 @@ function start(context, log, gate, channel, core) {
       /* What the user types in a Codex conversation, the first message of one that waited for it among them, for Up on
          a new Codex conversation's page (src/host/codex-prompt-history.js). */
       if ((inner.engine || 'opencode') === 'codex') conv.on((ev) => { if (typedPrompt(ev)) codexPrompts.record(ev.text); });
+      /* What the user types in a Claude Code or OpenCode conversation, for Up on a page of the same kind
+         (src/host/prompt-recall.js). */
+      if (['claude', 'opencode'].includes(inner.engine || 'opencode')) { const kind = inner.engine || 'opencode'; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
       /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
          window carries out (src/supervisors/window-events.js). */
       {
@@ -799,6 +816,9 @@ function start(context, log, gate, channel, core) {
   noticeTime.setReaderZone(() => timeZone);
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
+  /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
+     comments waits for it (codexCmds below). */
+  const renamedSettings = takeRenamedSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell });
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
   /* The Supervisor panel's Stop the old process, while the Claude Code engine can stop one of its processes
      (src/host/claude-process-stop.js). */
@@ -863,6 +883,28 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* The turns Agent Tower starts on its own in an OpenCode conversation a page of this window shows: the wake-ups its
+     model sets and, on Linux, the notices that a command it left detached is no longer running. A page held while a
+     program outside Agent Tower writes the conversation sends neither. Only the window tests shorten the waits. */
+  const testWaits = (name) => { const n = Number(process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? process.env[name] : NaN); return Number.isFinite(n) && n >= 0 ? n : undefined; };
+  const idleTurns = createIdleTurns({ log, settleMs: testWaits('AGENT_TOWER_CHAT_TEST_SETTLE_MS'),
+    canSend: (id) => ![...chats].some((c) => !c.disposed && c.conversation && c.conversation.id === id && c.readOnly && c.readOnly.outside) });
+  const openCodeOn = (key) => vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, key) !== false;
+  const ocWakeups = createWakeups({ turns: idleTurns, dir: () => workplan.planDir(), enabled: () => openCodeOn(`${brand.prefix}.opencode.wakeUps`), log });
+  const ocEnds = detaching.supported() ? createDetachedEnds({ turns: idleTurns, enabled: () => openCodeOn(`${brand.prefix}.opencode.detachedEndNotices`), log,
+    quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS') }) : null;
+  subs.push(ocWakeups, ...(ocEnds ? [ocEnds] : []), idleTurns);
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(`${brand.prefix}.opencode.wakeUps`)) ocWakeups.refresh();
+  }));
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => ocWakeups.refresh()));
+  /* What an OpenCode conversation's agent map shows of its wake-up, and its Remove (src/host/agent-map.js wakeupsOf). */
+  const openCodeMap = (id) => ({
+    engine: false,
+    wakeups: () => ocWakeups.list(id),
+    act: (entry, action) => (entry && entry.kind === 'wakeup' && action === 'remove' ? ocWakeups.remove(id) : Promise.reject(new Error('This cannot be done from here.'))),
+    onDidChange: (fn) => ocWakeups.onDidChange((ev) => { if (ev && ev.sessionId === id) fn(); }),
+  });
   /* Undo and Redo from VS Code's Edit menu and the Command Palette, while a chat tab is in front, go to the page that
      has the focus, which VS Code would give the tab's own history instead (src/host/menu-undo.js). */
   const menuUndo = require('./src/host/menu-undo').create({ vscode, viewType: ap.VIEW_TYPE, log });
@@ -1163,6 +1205,16 @@ function start(context, log, gate, channel, core) {
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
+    /* An OpenCode page's /permissions, /mcp, /skills and /instructions, read from what OpenCode keeps on disk when one
+       runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
+    const ocStore = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
+      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
+    /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
+    const ocChanges = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
+      post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
+    if (ocChanges) panel.onDidDispose(() => ocChanges.dispose());
+    /* An OpenCode page's Recent models: the model and effort picked on it, kept for every OpenCode conversation. */
+    const ocRecent = (conv.engine || 'opencode') === 'opencode' ? createRecentPicks({ memo, conversation: conv, post: (m) => chat.post(m), log }) : null;
     /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
        saved history. With messages in it, the page is built for them. */
     const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
@@ -1227,7 +1279,7 @@ function start(context, log, gate, channel, core) {
         if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
-        if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        if (engine === 'opencode' && !(ocStore && ocStore.runs('mcp'))) list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         /* Claude Code's Clear session, in place of the program's /clear, which a chat page does not run. */
         /* /reset finds it too, as the program's /clear is also named. */
         if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: ['reset'] });
@@ -1237,10 +1289,11 @@ function start(context, log, gate, channel, core) {
         }
         /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
            Code conversation's /instructions, /hooks, /permissions and /memory open its dialogs (src/host/claude-extras.js). */
-        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions'))) {
+        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions')) && !(ocStore && ocStore.runs('instructions'))) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
+        if (ocStore) list.push(...ocStore.pageCommands());
         /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does, in the
            panel's words but on a Codex page. */
         list.push({ name: 'extension-settings', description: engine === 'codex' ? "Open Agent Tower's settings" : 'Open extension settings', icon: 'gear' });
@@ -1266,6 +1319,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'fork') return forkWithWords(entry.id, typeof text === 'string' ? text : '', panel.inSidebar === true && conv.engine !== 'codex' ? 'sidebar' : 'tab');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
+        if (ocStore && ocStore.runs(name)) return ocStore.run(name);
         if (name === 'mcp') return showMcp(entry.id);
         if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel, text);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
@@ -1345,6 +1399,10 @@ function start(context, log, gate, channel, core) {
       ideContext,
       codexComposer: cxComposer || undefined,
       claudeExtras: clExtras || undefined,
+      /* What Up goes through after the conversation's own messages on a Claude Code or OpenCode page. */
+      promptHistory: ['claude', 'opencode'].includes(conv.engine || 'opencode') ? () => recall.list(conv.engine || 'opencode', conv.cwd) : undefined,
+      ocChanges: ocChanges || undefined,
+      recentPicks: ocRecent || undefined,
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
@@ -1355,7 +1413,7 @@ function start(context, log, gate, channel, core) {
         : (work) => (work.stop === 'engine' ? stopEngineWork(entry.id, conv, work) : detaching.supported() ? stopWork(entry.id, work)
           : { ok: false, said: 'This cannot be stopped from here.' }),
       signals: !codex && detaching.supported(),
-      mapExtras: codex ? codex.mapExtras : undefined,
+      mapExtras: codex ? codex.mapExtras : (conv.engine || 'opencode') === 'opencode' ? openCodeMap(entry.id) : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -1373,6 +1431,8 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
+    /* The conversation's gate for the turns Agent Tower starts in it, while a page of it is open here. */
+    if ((conv.engine || 'opencode') === 'opencode') { const turns = idleTurns.open(conv); panel.onDidDispose(() => turns.release()); }
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
     /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
@@ -1454,7 +1514,7 @@ function start(context, log, gate, channel, core) {
       }
     });
     panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine }));
-      chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+      chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); if (ocRecent) ocRecent.dispose(); });
     return chat;
   }
 
@@ -2030,23 +2090,22 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
   }
 
-  /* The information box's rows (src/host/info-rows.js): its six, and for OpenCode the version running. */
+  /* The information box's rows (src/host/info-rows.js): its five, and for OpenCode the version running. */
   async function infoRows(id) {
     const e = manager.get(id);
     const engine = backend.engineOf(id) || 'opencode';
     const cwd = e ? e.cwd : '';
-    const mode = tokenMode.labelOf(tokenMode.modeNow(vscode)) || '';
     if (engine !== 'opencode') {
       /* What the engine knows of the program running it (its process, where it keeps the conversation), when it says. */
       let own = [];
       try { const c = e && e.conversation; own = c && typeof c.info === 'function' ? await c.info() : []; } catch (err) { own = [{ label: 'Details', value: `unknown: ${(err && err.message) || err}` }]; }
-      return infoBoxRows.engineRows({ id, cwd, own, mode });
+      return infoBoxRows.engineRows({ id, cwd, own });
     }
     const info = backend.info();
     let db = '';
     try { db = (await backend.dataPaths()).db || 'not named by OpenCode'; } catch (err) { db = `unknown: ${(err && err.message) || err}`; }
     const version = info && info.version ? info.version.text || `${info.version.major}.${info.version.minor}.${info.version.patch}` : '';
-    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db, mode });
+    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db });
   }
 
   /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is
@@ -3061,12 +3120,18 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'codex.composerEnterBehavior'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) sidebar.boxKeysChanged();
   }));
-  /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
+  /* Codex's commands, keys and settings around its panel, and the link over TODO comments (src/host/codex-cmds.js). The
+     link of Claude Code or OpenCode shows while its program is there as New Conversation's auto finds it
+     (src/host/new-engine.js programHere); null while the engine is not loaded. */
   let codexFoundNow = null;
+  const lookProgram = async (engine) => {
+    const e = (backend.engines() || []).find((x) => x && x.id === engine);
+    return e ? newEnginePick.programHere(e) : null;
+  };
   const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text, extra) => deliverHere(id, text, extra), toFrontChat,
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
-    engineOf: engineOfId, codexFound: () => codexFoundNow, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });
+    engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });
   subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
@@ -3789,7 +3854,8 @@ function start(context, log, gate, channel, core) {
     accountChanged: () => claudeAccountChanged() });
   subs.push(...claudeAccount.register());
 
-  /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
+  /* OpenCode's MCP servers in an output channel of its own: on OpenCode 2 those its configuration sets, on OpenCode 1
+     `opencode mcp list`; servers are added with an OpenCode page's /mcp or in OpenCode's configuration. For a
      Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude
      Code conversation, its program's (src/host/claude-extras.js mcpText). */
   let mcpChannel = null;
@@ -3806,6 +3872,18 @@ function start(context, log, gate, channel, core) {
     if (of && backend.engineOf(of) === 'claude') {
       const e = manager.get(of);
       const listed = await require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
+    /* On OpenCode 2 the servers its configuration sets for the conversation's folder (src/host/opencode-store.js
+       serversText), without their state: a private server's connections are not those of the conversations'. */
+    if (backend.canRename(undefined) === true) {
+      const e = of ? manager.get(of) : null;
+      const cwd = (e && e.conversation && e.conversation.cwd) || folderPaths()[0] || '';
+      let listed;
+      try { listed = require('./src/host/opencode-store').serversText(await backend.savedData('mcpServers', { cwd }), cwd); } catch (err) { listed = `OpenCode's MCP servers could not be read: ${(err && err.message) || err}`; }
       mcpChannel.clear();
       mcpChannel.appendLine(listed);
       mcpChannel.show(true);
@@ -3882,6 +3960,8 @@ function start(context, log, gate, channel, core) {
   subs.push(scanner);
   async function detachedOf(id) {
     const found = scanner.of(id, { rootPid: (backend.info() || {}).pid || 0 });
+    /* The same reading tells which of the commands it listed before have ended (src/host/detached-ends.js). */
+    if (ocEnds) ocEnds.saw(id, found.detached);
     if (!found.runs.length) return found.detached;
     const records = await sessionIndex.all().catch(() => []);
     const runs = found.runs.map((r) => {
@@ -3960,7 +4040,7 @@ function start(context, log, gate, channel, core) {
     };
     const f = outside.follow(id, {
       held: (place) => chat.hold({ text: require('./src/host/chat-editor').heldText(place.label, 'opencode'), retry: true }, () => f.check()),
-      released: () => { chat.release(); readAgain(); },
+      released: () => { chat.release(); readAgain(); idleTurns.kick(id); },
       behind: () => readAgain(),
       shownUpTo: () => upTo,
     });
@@ -4355,7 +4435,7 @@ function start(context, log, gate, channel, core) {
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */
   subs.push(require('./src/host/claude-extras').announceDialogs({ engine: () => backend.engine('claude'), log }));
-  running = { manager, backend, registration: null, sourcesOff };
+  running = { manager, backend, registration: null, sourcesOff, recall, idleTurns };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
@@ -4495,13 +4575,17 @@ function start(context, log, gate, channel, core) {
    one that runs no turn but has work going, such as a subagent in the background. */
 function deactivate() {
   if (!running) return undefined;
-  const { manager, backend, registration } = running;
+  const { manager, backend, registration, recall, idleTurns } = running;
   running = null;
+  /* The messages typed since the last write of the global state (src/host/prompt-recall.js). */
+  const kept = recall ? recall.flush().catch(() => {}) : Promise.resolve();
+  /* Before the turns stop below: a stop that the window's closing makes is not the user's, and pauses no wake-up. */
+  try { if (idleTurns) idleTurns.dispose(); } catch (_) { /* the window is going anyway */ }
   /* In the conversation host they go on, and the next window shows them again. */
   const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
   try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }
   try { if (registration) registration.dispose(); } catch (_) { /* Agent Tower is going too */ }
-  return backend.dispose();
+  return Promise.all([kept, backend.dispose()]).then(() => undefined);
 }
 
 module.exports = { activate, deactivate };

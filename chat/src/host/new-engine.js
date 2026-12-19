@@ -15,6 +15,8 @@
  * (program()) or one of its channels names one. OpenCode when none is: Agent Tower can download it.
  *
  *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
+ *   programHere(engine)
+ *                   Promise of whether the program of one of those engines is there, as pick() reads it
  *   chosen({ listed, setting, auto })
  *                   the agent of a new conversation: `listed`, the New bar's agent as an engine id, when it is one of
  *                   ORDER; else `setting` (agentTower.chat.engine), and at auto `auto`, the agent pick() found
@@ -26,7 +28,7 @@ const { isOpencode } = require('../../../src/source-ids');
 const ORDER = Object.freeze(['claude', 'codex', 'opencode']);
 const SOURCES = Object.freeze({ claude: 'claude-code', codex: 'codex', opencode: 'opencode' });
 
-async function here(engine) {
+async function programHere(engine) {
   try { if ((engine.channels() || []).some((c) => c && String(c.program || '').trim())) return true; } catch (_) { /* none named */ }
   try { return !!String((await engine.program()) || '').trim(); } catch (_) { return false; }
 }
@@ -35,7 +37,7 @@ async function pick(engines) {
   const list = Array.isArray(engines) ? engines : [];
   for (const id of ORDER) {
     const engine = list.find((e) => e && e.id === id);
-    if (engine && await here(engine)) return id;
+    if (engine && await programHere(engine)) return id;
   }
   return 'opencode';
 }
@@ -49,4 +51,4 @@ function chosen({ listed = '', setting = 'auto', auto } = {}) {
 const sourceOf = (engine) => SOURCES[engine] || '';
 const engineOfSource = (id) => (id === SOURCES.claude ? 'claude' : id === SOURCES.codex ? 'codex' : isOpencode(id) ? 'opencode' : '');
 
-module.exports = { ORDER, pick, chosen, sourceOf, engineOfSource };
+module.exports = { ORDER, pick, chosen, programHere, sourceOf, engineOfSource };

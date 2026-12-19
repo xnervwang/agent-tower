@@ -35,8 +35,10 @@
  * idle, and one that waited for a turn to end fires as that turn ends. A recurring prompt's next time is worked out from
  * its cron expression, in the local time zone, shifted by the fixed offset the program gave it. Prompts other than
  * durable ones are not delivered while no process runs the session; they stay pending meanwhile, and a program that
- * resumes the session takes its CronCreate ones up again from the transcript (sessionJobsIn()), a wake-up not. Durable
- * ones are kept in the project's .claude/scheduled_tasks.json (durableJobs()).
+ * resumes the session takes its CronCreate ones up again from the transcript, a wake-up not. The program lists those it
+ * took up in its answer to initialize (listedJobs(), Claude Code 2.1.351 and later), which are then its session's
+ * prompts; an older program's, and those pending while no program runs, are read from the transcript as the program
+ * reads them (sessionJobsIn()). Durable ones are kept in the project's .claude/scheduled_tasks.json (durableJobs()).
  *
  * `claude --bg` sessions. The Bash call that starts one prints `backgrounded · <job id>` and hints that name the id again
  * (launchesIn()). The session's record is ~/.claude/jobs/<job id>/state.json: { state: 'working' | 'blocked' | 'done' |
@@ -664,6 +666,32 @@ async function sessionJobsOf(file, { at = '' } = {}) {
   return jobs.end(at);
 }
 
+/*
+ * The prompts of its session that a program took up as it started, as its answer to initialize `answer` lists them:
+ * work_in_flight.session_cron_list, [{ id, schedule, recurring, prompt, next_fire_at }], `schedule` the cron expression
+ * and `next_fire_at` the time its scheduler fires the prompt next (Claude Code 2.1.351 and later; durable prompts and
+ * the wake-up are not among them). { jobs: [{ id, cron, prompt, recurring, durable: false, until }] } for such a list,
+ * empty or not, `until` 0 for an entry with no time; { jobs: null } for an answer without the field, as an older
+ * program's is; { jobs: null, odd } for a field in a form not known here, `odd` saying how.
+ */
+function listedJobs(answer) {
+  const w = answer && typeof answer === 'object' ? answer.work_in_flight : undefined;
+  if (!w || typeof w !== 'object' || !Object.prototype.hasOwnProperty.call(w, 'session_cron_list')) return { jobs: null };
+  const list = w.session_cron_list;
+  if (!Array.isArray(list)) return { jobs: null, odd: `it is ${list === null ? 'null' : typeof list}, not a list` };
+  const jobs = [];
+  for (let i = 0; i < list.length; i++) {
+    const j = list[i];
+    const missing = !j || typeof j !== 'object' ? 'is not an object'
+      : !str(j.id) ? 'has no id' : !str(j.schedule) ? 'has no schedule' : typeof j.prompt !== 'string' ? 'has no prompt'
+        : typeof j.recurring !== 'boolean' ? 'does not say whether it recurs'
+          : j.next_fire_at !== undefined && !(typeof j.next_fire_at === 'number' && Number.isFinite(j.next_fire_at)) ? 'gives a next_fire_at that is not a time' : '';
+    if (missing) return { jobs: null, odd: `its entry ${i} ${missing}` };
+    jobs.push({ id: j.id, cron: j.schedule, prompt: j.prompt, recurring: j.recurring, durable: false, until: num(j.next_fire_at) });
+  }
+  return { jobs };
+}
+
 /* What sessionJobsIn() keeps of a transcript's lines: take(line) for each, first to last, then end(at) for the list. */
 function jobsReader() {
   const parents = new Map();
@@ -1181,6 +1209,26 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       for (const [k, t] of timers) if (!t.durable && t.kind !== 'wakeUp' && !kept.has(k)) timers.delete(k);
     },
 
+    /* The program started and listed the prompts of its session it took up (listedJobs()'s `jobs`): those are its
+       session's prompts from now on, each due when the program says it fires next, a prompt of its session pending from
+       before that the list does not name being gone. One pending from before that the list names keeps what was learnt
+       of it (the end of a recurring one, which the list does not give). A durable prompt and the wake-up are left as
+       they are. Null (no list) changes nothing. */
+    listed(list) {
+      if (!Array.isArray(list)) return;
+      const at = now();
+      const kept = new Set();
+      for (const j of list) {
+        if (!j || !str(j.id) || !str(j.cron)) continue;
+        const was = timers.get(j.id);
+        if (was && was.durable) continue;
+        kept.add(j.id);
+        setTimer({ id: j.id, kind: j.recurring ? 'loop' : 'timer', cron: j.cron, prompt: j.prompt, until: num(j.until) || nextCron(j.cron, at), durable: false,
+          expiresAt: was ? was.expiresAt : 0, firedAt: was ? was.firedAt : 0 });
+      }
+      for (const [k, t] of timers) if (!t.durable && t.kind !== 'wakeUp' && !kept.has(k)) timers.delete(k);
+    },
+
     /* The process has exited: its tasks and its wake-up are gone. What runs outside it, its detached commands and
        workers, goes on. The background commands, monitors and subagents that were still running are kept for
        stopped(). The prompts it scheduled with CronCreate stay, durable or not: those of its session only are not
@@ -1265,5 +1313,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, sessionJobsIn, sessionJobsOf, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
+module.exports = { createWork, createJobs, launchesIn, durableJobs, sessionJobsIn, sessionJobsOf, listedJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
   DEAD_AFTER_MS, ENDED_STATES, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL };

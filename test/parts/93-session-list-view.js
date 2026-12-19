@@ -22,7 +22,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       webview: { options: {}, html: '', cspSource: 'vscode-resource:', asWebviewUri: (u) => `webview:${u.path}`,
         postMessage: async (m) => { sent.push(m); return true; }, onDidReceiveMessage: (fn) => { hear = fn; return { dispose() {} }; } },
       onDidChangeVisibility: vis.event, onDidDispose: ev.event, show: () => { view.visible = true; vis.fire(); }, hide: () => { view.visible = false; vis.fire(); },
-      say: (m) => hear(m) };
+      say: (m) => hear(m), gone: () => ev.fire() };
     return view;
   }
 
@@ -254,6 +254,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     eq([view.sent.map((m) => m.type), /r\._row = Object\.assign\(\{\}, r\._row, \{ title \}\); r\._sig = '';/.test(page)], [['model'], true],
       'a refused rename sends the model again at once and a done one does not, and the page drops the row\'s signature as it edits the title');
+    /* The rows inside the page's view go to the list, and none once the view is hidden or gone. */
+    {
+      const got = [];
+      list.inView = (k) => { got.push(k); };
+      await say({ kind: 'inView', keys: ['k1', 7, 'k2'] });
+      view.hide();
+      view.show();
+      view.gone();
+      eq(got, [['k1', 'k2'], [], []], 'the page\'s rows in its view go to the list, string keys only, and the list is told of none once the view is hidden and once it is gone');
+    }
   }
 
   /* ── In the window ── */

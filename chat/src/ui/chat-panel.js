@@ -38,6 +38,9 @@
  *              (src/engines/contract.js rewindModes): the page offers Rewind code to here, Fork session and rewind code
  *              and the Undo once it has 'code', and the forkFrom callback then takes `code: true`
  *   info       the conversation's ids and paths, for the info box
+ *   promptHistory  () => Promise of the texts Up goes through after the conversation's own messages, oldest first
+ *              (src/host/prompt-recall.js), which the page asks for ('promptHistory' { seq }) the first time it needs
+ *              them and is sent as 'promptHistory' { seq, texts }
  *   sound      whether the page chimes; the caller keeps the setting
  *   loadImage  reads a local image a reply shows and sends it back as a data: URL, so the page's resource roots never
  *              widen (VS Code reloads a page whose options change)
@@ -1027,6 +1030,12 @@ class ChatPanel {
     /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
        (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
     this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
+    this.promptHistory = typeof opts.promptHistory === 'function' ? opts.promptHistory : null;
+    /* An OpenCode page's Review changes (src/host/opencode-changes.js): the page messages it takes. */
+    this.ocChanges = opts.ocChanges && typeof opts.ocChanges.onMessage === 'function' ? opts.ocChanges : null;
+    /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
+       picked on the page once it is set, and given the page's 'recentModels'. */
+    this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
@@ -3634,6 +3643,12 @@ ${files.scripts}
         const kept = this.ownRowShown && this.ownRowShown.id === msg.id && this.ownRowShown.unavailable !== true ? this.ownRowShown : null;
         const model = (this.models || []).find((m) => m.id === msg.id) || kept;
         if (!model) break;
+        /* A row of an OpenCode page's Recent models names the effort too: the conversation sets it once the model is set,
+           if the model takes it, since OpenCode lists a model's efforts only then (preferEffort). */
+        const effort = typeof msg.effort === 'string' ? msg.effort.slice(0, 40) : '';
+        if (effort && typeof this.conversation.preferEffort === 'function') {
+          try { this.conversation.preferEffort(effort); } catch (err) { this.logLine(`the effort ${effort} for ${model.id} was not kept: ${err && err.message}`); }
+        }
         /* A failed pick restores the choice and the row remembered for it, as Claude Code's panel puts its own model
            row back (postModels). */
         const ownBefore = this.claudeOwnRow || null;
@@ -3644,6 +3659,7 @@ ${files.scripts}
           () => {
             settled();
             this.dispatch({ type: 'ui.model', model });
+            if (this.recentPicks) this.recentPicks.picked({ model: model.id, ...(effort ? { effort } : {}) });
             /* Once the pick is set, a Claude Code page gets its list again, marking the conversation's choice as it
                now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
@@ -3676,7 +3692,13 @@ ${files.scripts}
           if (moves) { this.movingTo = value; this.postOptions(); }
           return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
         }).then(
-          () => { if (moves) this.movingTo = ''; if (pick) this.modePicks.answered(pick); this.options = this.readOptions(); this.postOptions(); },
+          () => {
+            if (moves) this.movingTo = '';
+            if (pick) this.modePicks.answered(pick);
+            this.options = this.readOptions();
+            this.postOptions();
+            if (this.recentPicks && id === 'effort') this.recentPicks.picked({ effort: value });
+          },
           (err) => {
             if (moves) this.movingTo = '';
             if (pick) this.modePicks.answered(pick);
@@ -3770,9 +3792,19 @@ ${files.scripts}
       case 'thumbColors':
         require('../host/claude-thumb-colors').answer(this.vscode, msg, (m) => this.post(m));
         break;
+      /* What Up goes through after the conversation's own messages (media/prompt-recall.js). */
+      case 'promptHistory': {
+        if (!this.promptHistory) break;
+        const seq = Number(msg.seq) || 0;
+        Promise.resolve().then(() => this.promptHistory()).catch(() => [])
+          .then((texts) => { if (!this.disposed) this.post({ type: 'promptHistory', seq, texts: (Array.isArray(texts) ? texts : []).filter((t) => typeof t === 'string') }); });
+        break;
+      }
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);
+        if (this.ocChanges) this.ocChanges.onMessage(msg);
+        if (this.recentPicks) this.recentPicks.onMessage(msg);
         if (this.sessionExport) this.sessionExport.onMessage(msg);
         break;
     }

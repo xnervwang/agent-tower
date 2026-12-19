@@ -92,7 +92,7 @@ Opening a new conversation page in the sidebar does not start a Codex thread, so
 
 Run **New Codex Conversation in a Tab** to start in a chat tab. For a new conversation page in the sidebar, use **New Chat in ChatGPT Sidebar** (the Codex extension's name for it; in the Command Palette it is **Agent Tower: New Chat in ChatGPT Sidebar**) or press Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab. When Codex needs a sign-in, the sidebar shows the sign-in page instead ([Sign in](#sign-in)). **Open Codex Sidebar** shows the sidebar's current Codex conversation. If there is no conversation there, the command opens a new conversation page.
 
-When Agent Tower finds the Codex program and `agentTower.chat.codex.commentCodeLens` is on (the default), **Implement with Codex** appears above each TODO comment in your file. Select it to start a Codex conversation in the sidebar that implements the TODO and removes the comment.
+With `agentTower.chat.commentCodeLens` set to its default, `codex`, select **Implement with Codex** above a TODO comment to start a Codex conversation in **Agent Tower Chat** in the sidebar. See [Start a conversation](chat.md#start-a-conversation) for when the link appears and what it asks Codex to do.
 
 Run **Open Codex** to start a conversation. It opens in a chat tab unless `agentTower.chat.tabBarButton` is `sidebar`, in which case it opens in the sidebar. **New Conversation** starts a Codex conversation when the **New** bar in the **Conversations** sidebar shows Codex. See [Start a conversation](chat.md#start-a-conversation).
 
@@ -337,7 +337,7 @@ From the bar, you can pause a goal marked `Pursuing goal`, and resume one marked
 
 You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and `Goal achieved in <time>` appears under the reply until you set another goal.
 
-Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
+Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. Agent Tower reads goals only for the rows you can see, so a row shows its goal and these commands a moment after it scrolls into view. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
 
 ### Wake-ups
 
@@ -566,7 +566,6 @@ These are Agent Tower's settings for Codex conversations; the ones all three age
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | What Enter does in the message box: `enter`, Enter sends and Shift+Enter starts a new line; `cmdIfMultiline`, Enter sends a message of one line, and once it has more lines Ctrl+Enter (Cmd+Enter on macOS) sends; `cmdAlways`, Ctrl+Enter sends. Until you set it, Codex conversations follow `agentTower.chat.useCtrlEnterToSend` |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | How much of each turn the log shows: [How much of each turn the log shows](#how-much-of-each-turn-the-log-shows) |
 | `agentTower.chat.codex.reviewDelivery` | `inline` | Where `/review` runs: [Review changes](#review-changes) |
-| `agentTower.chat.codex.commentCodeLens` | `true` | Shows **Implement with Codex** above TODO comments while Codex's program is found: [Start a Codex conversation](#start-a-codex-conversation) |
 | `agentTower.chat.codex.wakeUps` | `true` | Sends a conversation's wake-ups, in the Custom token mode only: [Wake-ups](#wake-ups) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | Tells a conversation, in a turn of its own, when a command it left running with `nohup` or `setsid` is no longer running, or when a `claude --bg` session it started finishes, fails, stops, dies or waits for an answer, while the conversation is open; what happened before you opened it is not told. Linux only, and in the Custom token mode only: [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | Tells Codex your time zone where no chat page sends it (in `codex exec`, the terminal client and sub-agents) and it differs from the zone of the machine running Codex. In the Custom token mode only: [Token costs](token-costs.md#what-each-feature-adds) |
@@ -578,7 +577,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 | Command | What it does |
 | --- | --- |
 | **New Codex Conversation in a Tab**, **New Chat in ChatGPT Sidebar**, **Open Codex**, **Open Codex Sidebar** (also **Agent Tower: Open Codex Sidebar**, the button with Codex's logo in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`) | Start a Codex conversation in a tab or in the sidebar, or show the sidebar's Codex conversation: [Start a Codex conversation](#start-a-codex-conversation) |
-| **Implement with Codex** (the link above a TODO comment) | Starts a Codex conversation in the sidebar that implements the comment and removes it |
+| **Implement with Codex** (the link above a TODO comment, while `agentTower.chat.commentCodeLens` is `codex`) | Starts a Codex conversation in the sidebar that implements the comment and removes it: [Start a conversation](chat.md#start-a-conversation) |
 | **Add File to Codex Chat** (a file tab's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the whole file to that chat page's message box, as Codex's own command of that name does; the page shows it as a card |
 | **Add to Codex Chat** (the editor's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the lines you selected, or the line the cursor is on, to that chat page's message box, as Codex's own command of that name does; the page shows them as a card |
 | **Set Goal...**, **Pause Goal**, **Resume Goal**, **Clear Goal** | Give a conversation a goal, or pause, resume or remove it: [Goals](#goals) |

@@ -13,7 +13,9 @@
  *                  (src/host/chat-sidebar.js), rename, delete and Fork Conversation. The fields the Codex engine adds to its rows go on to
  *                  the Session: sub-agents and background runs with their parent, the branch and worktree, Codex's own
  *                  unread mark, the places it is open elsewhere (left out while it is open here), and its goal as a
- *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
+ *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal()). The Codex engine
+ *                  reads goals only for the rows the session list has on the screen (sessionsInView), so a row
+ *                  carries none until it has been in view
  *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
  *                  sections and pins are imported once (importSessions)
  *   deletion       what deleting a Codex or Claude Code conversation removes, for the confirmation (describeDeletion):
@@ -837,6 +839,19 @@ function createEngineSource(agent, deps) {
     }
     return out;
   }
+  /* The Codex rows the session list last had on the screen (sessionsInView), for the Codex engine to read their goals
+     (goalsOnScreen, src/engines/codex/goals.js): this window's own, named by its extension host's pid, as the
+     conversation host's engine serves every window. Told again after each listing, as a conversation host that started
+     again since knows none of them. */
+  let inViewIds = [];
+  const tellInView = () => {
+    if (agent.engine !== 'codex') return;
+    let e = null;
+    try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
+    if (!e || typeof e.goalsOnScreen !== 'function') return;
+    const ids = inViewIds;
+    Promise.resolve().then(() => e.goalsOnScreen(ids, String(process.pid))).catch((err) => log(`the goals of the rows on the screen: ${(err && err.message) || err}`));
+  };
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
@@ -847,6 +862,7 @@ function createEngineSource(agent, deps) {
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
+    if (inViewIds.length) tellInView();
     /* The conversations a tab of Codex's panel in this window holds (deps.officialThreads), which Codex's list names only
        as held by a Codex process. Claude Code's engine marks its panel's itself. */
     let heldHere = new Set();
@@ -1167,6 +1183,14 @@ function createEngineSource(agent, deps) {
         return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
       })
       .then((r) => r === true, () => false);
+  }
+  /* The rows the session list has on the screen, for the Codex engine to read their goals (tellInView). Returns nothing
+     at once. */
+  if (agent.engine === 'codex' && deps.backend && typeof deps.backend.engine === 'function') {
+    source.sessionsInView = (sessionIds) => {
+      inViewIds = [...new Set((Array.isArray(sessionIds) ? sessionIds : []).filter((id) => typeof id === 'string' && mine(id)))].slice(0, 200);
+      tellInView();
+    };
   }
   /* Account & usage: the engine's own figures, when it gives them. The engine is looked up when asked, since the
      backend makes the engines only once a conversation needs one; a change of the conversations here asks again. */

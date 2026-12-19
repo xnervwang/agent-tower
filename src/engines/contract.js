@@ -113,8 +113,8 @@
  *                                           lastActiveAt is then Codex's last write of it, and it has no lastUserAt
  *                                processes, procs   as docs/protocol.md has them, for the processes that hold it
  *                                           elsewhere (src/engines/codex/elsewhere.js), one place in `elsewhere` each
- *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
- *                                           for the first time waits a little for it
+ *                                goal       its Goal, the objective cut to 240 characters, when it has one and it is
+ *                                           known: read only for the rows on the screen (goalsOnScreen)
  *                                hover      lines for the row's hover, at most 6 of at most 200 characters, one for
  *                                           each kind of thing that still runs for it: "A
  *                                           sub-agent is still running", "A background command is still running", "A
@@ -210,6 +210,11 @@
  *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`,
  *                              unless `edit` says the user edited the goal. A "/goal <objective>" message is given and
  *                              read back as a userMessage of the objective with `goal`.
+ *   goalsOnScreen(ids, from)   optional (Codex, src/engines/codex/goals.js, among its remoteCalls): the session list of
+ *                              window `from` (any string naming it) shows the rows of conversations `ids` now, and no
+ *                              others. listSessions() reads no goal: a row carries the goal last known for it, and only
+ *                              the rows on the screen are read, once as each comes into view and again while it is in
+ *                              view and due. Promise of how many reads that asked for
  *   markSeen(ids, seen)        optional (Codex): writes the session list's read mark into Codex's own read receipt,
  *                              read unless `seen` is false and unread then, so that Codex's app agrees with the list;
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for

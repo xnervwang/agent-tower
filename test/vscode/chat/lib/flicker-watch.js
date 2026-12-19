@@ -412,7 +412,18 @@ const fromEnd = (s) => s.h - s.top - s.ch;
 function judge(got, from, to, { own = [] } = {}) {
   if (!got) return { read: false };
   const inside = (x) => x.t >= from && x.t <= to;
-  const shifts = got.shifts.filter((s) => inside(s) && !s.input);
+  /* Two kinds of layout shift are not seen and are left out. One under the opening block or while the page is hidden,
+     in the frame it came in or the one before it (got.seen, the page's state on each frame it changed): what moved
+     there was not shown before it moved, or not after. And one whose every source had no box in the frame before
+     (previousRect 0x0): a row the browser skipped while it was out of sight (chat.css content-visibility: auto) has
+     no box for anything in it, and the browser reports what is in it as shifted from nowhere when the row is laid
+     out again as it comes into sight; that is something appearing in its place, not moving. */
+  const stateAt = (t) => { let x = null; for (const y of got.seen || []) { if (y.t > t) break; x = y; } return x; };
+  const unseen = (sh) => [stateAt(sh.t - 20), stateAt(sh.t)].some((x) => !!x && (x.cover || x.hid));
+  const appearing = (sh) => Array.isArray(sh.src) && sh.src.length > 0 && sh.src.every((x) => Array.isArray(x.p) && x.p[2] === 0 && x.p[3] === 0);
+  const all = got.shifts.filter((s) => inside(s) && !s.input);
+  const shifts = all.filter((s) => !unseen(s) && !appearing(s));
+  const leftOut = { unseen: all.filter(unseen).length, appearing: all.filter((s) => !unseen(s) && appearing(s)).length };
   const cls = Math.round(shifts.reduce((a, s) => a + s.v, 0) * 100000) / 100000;
   const top = [...shifts].sort((a, b) => b.v - a.v).slice(0, 5);
   const muts = got.muts.filter(inside);
@@ -472,7 +483,7 @@ function judge(got, from, to, { own = [] } = {}) {
   const mediaShown = muts.filter((m) => m.l === 'media' && m.k !== 'del').length;
   const frames = got.frames.filter((t) => t >= from && t <= to).length;
   const heights = sc.length ? { first: sc[0].h, last: sc[sc.length - 1].h, min: Math.min(...sc.map((s) => s.h)), max: Math.max(...sc.map((s) => s.h)) } : null;
-  return { read: true, lsOk: got.lsOk, ms: Math.round(to - from), pageFrames: frames, cls, maxShift: top.length ? top[0].v : 0, shifts: shifts.length, top,
+  return { read: true, lsOk: got.lsOk, ms: Math.round(to - from), pageFrames: frames, cls, maxShift: top.length ? top[0].v : 0, shifts: shifts.length, shiftsLeftOut: leftOut, top,
     rebuilt, moved, redrawnAll, redrawn, rowDels: dels.length, back, behind, shrunk, blank, bareBox, media, mediaShown, heights,
     end: sc.length ? r1(fromEnd(sc[sc.length - 1])) : null };
 }

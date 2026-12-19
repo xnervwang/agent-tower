@@ -428,11 +428,13 @@
       if (!o || readOnly || gesture || erasing) return false;
       return commit(D.withObjects(doc.objects.filter((x) => x.id !== o.id)), { selection: null });
     }
-    /* The picked object moved by `d` ({ x, y }), kept on the canvas: one step, of `group` (a run of the arrow keys). */
+    /* The picked object moved by `d` ({ x, y }) screen pixels, kept on the canvas: one step, of `group` (a run of the
+       arrow keys). A canvas drawn larger or smaller than its units takes as many units as make those pixels, as a
+       paste's offset does, so a key moves it the same on the screen whatever the canvas's size. */
     function nudge(d, { group = null } = {}) {
       const o = picked();
       if (!o || tool !== 'select' || readOnly || gesture || erasing || draft) return false;
-      const next = D.moved(o, D.keptIn(o, d, surface));
+      const next = D.moved(o, D.keptIn(o, { x: d.x / scale, y: d.y / scale }, surface));
       if (next === o) return false;
       return commit(replaced(o.id, next), { group });
     }

@@ -37,6 +37,8 @@
  *                                { ok, why, files }, where the engine has it
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
  *   mcpList()                    Promise of the text `opencode mcp list` prints
+ *   savedData(op, args)          what OpenCode 2 keeps on disk for a folder (its saved permission rules, MCP servers,
+ *                                skills, instruction files), read or changed (src/opencode/index.js savedData)
  *   credentials()                optional: Promise of [{ id, name, credentials }] or null when OpenCode cannot list them
  *   dataPaths()                  Promise of OpenCode's folders ({ db, data, ... })
  *   info()                       the running OpenCode: { path, version, pid, agent, capabilities }, or null
@@ -206,6 +208,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     rewindClear: (id) => call('rewindClear', id),
     userMessages: (id) => call('userMessages', id),
     mcpList: () => call('mcpList'),
+    savedData: (op, args) => call('savedData', op, args),
     credentials: () => (made && typeof made.credentials !== 'function' ? Promise.resolve(null) : call('credentials')).catch(() => null),
     /* A backend that keeps its own session records for the session list (the window tests' fake): { rows, view, stats }. */
     sessionStore: () => Promise.resolve().then(() => { const b = get(); return typeof b.sessionStore === 'function' ? b.sessionStore() : null; }).catch(() => null),

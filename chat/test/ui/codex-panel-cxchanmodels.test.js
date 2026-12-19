@@ -8,7 +8,7 @@
  * channel the conversation is on, not the window's list (the first channel's): its model menu and model pill
  * (chat/index.js makeConversation's listModels, the conversation's own listModels()), Codex's default for its effort
  * box's Reset to default (src/host/codex-chrome.js 'cxChromeDefault') and the other models of Recent models
- * (src/host/codex-recent-models.js). The sidebar's empty view is a new Codex conversation's page waiting for its first
+ * (src/host/recent-models.js). The sidebar's empty view is a new Codex conversation's page waiting for its first
  * message (chat-sidebar.js standby): with another channel picked on it, its page lists that channel's models, and the
  * conversation its first message starts there lists them too. Codex here is the stand-in app-server
  * (test/fake-codex-app-server.js), whose model/list each channel's environment gives.

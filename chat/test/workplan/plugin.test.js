@@ -1261,3 +1261,45 @@ function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventN
   await stop();
   assert.equal(f.liveSkills().length, 0, 'and stopping the plugin takes it out');
 });
+
+test('set_wakeup and clear_wakeup are offered only while config.json turns wake-ups on, and keep the wake-up the window reads', async () => {
+  const env = makeEnv();
+  const { readWakeup } = require('../../src/host/wakeups');
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  const names = () => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
+  assert.equal(names().includes('set_wakeup'), false, 'not without wakeUps in config.json, which an extension that sends none does not write');
+  env.config({ wakeUps: true });
+  await f.hooks.prompt(prompt(SID, 'msg_1', 'x'));
+  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'set_wakeup', 'clear_wakeup']);
+  const set = f.tool('set_wakeup');
+  const clear = f.tool('clear_wakeup');
+  assert.deepEqual([set.input.required, Object.keys(set.input.properties), set.input.properties.every_minutes.maximum, clear.input.required],
+    [['prompt'], ['prompt', 'every_minutes'], 24 * 60, []]);
+  const said = (await set.execute({ prompt: '  Check the build.  ', every_minutes: 15 }, { sessionID: SID })).content;
+  assert.match(said, /^Wake-up set: every 15 minutes, while this conversation is open in a VS Code window with Agent Tower, until \d{4}-\d\d-\d\d \d\d:\d\d UTC\./);
+  const file = path.join(env.plans, `${SID}.wakeup`);
+  const w = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual([w.session, w.everyMinutes, w.prompt, Math.round(w.expiresAt - w.setAt)], [SID, 15, 'Check the build.', 7 * 86400]);
+  assert.deepEqual(readWakeup(env.plans, SID) && [readWakeup(env.plans, SID).everyMinutes, readWakeup(env.plans, SID).prompt], [15, 'Check the build.'],
+    'the window reads what the tool wrote');
+  await set.execute({ prompt: 'Again.' }, { sessionID: SID });
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).everyMinutes, 5, '5 minutes when left out, and setting it again replaces it');
+  for (const [input, why] of [[{ prompt: '  ' }, /prompt is the message each wake-up sends/], [{ prompt: 'x', every_minutes: 0 }, /every_minutes is a whole number from 1 to 1440/],
+    [{ prompt: 'x', every_minutes: 1441 }, /from 1 to 1440/], [{ prompt: 'x', every_minutes: 2.5 }, /from 1 to 1440/], [{ prompt: 'x', every_minutes: '5' }, /from 1 to 1440/],
+    [{ prompt: 'x'.repeat(4001) }, /keep it to 4000/]]) {
+    assert.match((await set.execute(input, { sessionID: SID })).content, why);
+  }
+  assert.match((await set.execute({ prompt: 'x' }, { sessionID: 'not-a-session' })).content, /^Not set: this conversation's id/);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).prompt, 'Again.', 'a refused call leaves the wake-up as it was');
+  assert.equal((await clear.execute({}, { sessionID: SID })).content, 'Wake-up removed.');
+  assert.equal(fs.existsSync(file), false);
+  assert.equal((await clear.execute({}, { sessionID: SID })).content, 'There was no wake-up set for this conversation.');
+  env.config({ wakeUps: true, unloaded: true });
+  await f.hooks.prompt(prompt(SID, 'msg_2', 'x'));
+  assert.deepEqual(names(), [], 'Interface features: no tool at all');
+  env.config({ wakeUps: false });
+  await f.hooks.prompt(prompt(SID, 'msg_3', 'x'));
+  assert.equal(names().includes('set_wakeup') || names().includes('clear_wakeup'), false, 'turned off: withdrawn');
+  await stop();
+});
