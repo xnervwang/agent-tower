@@ -55,13 +55,11 @@
   /* A command run under timeout (or gtimeout). */
   const UNDER_TIMEOUT = new RegExp(String.raw`(?:^|[;&|(\n"'])\s{0,9}(?:(?:\w{1,40}=\S{0,80}|sudo)\s+){0,5}(?:\S{0,80}/)?g?timeout\s`);
   const QUIET_WORDS = Object.freeze([['no_match', 'No matches found'], ['condition_false', 'Condition is false'], ['files_differ', 'Files differ']]);
-  /* A command line that runs several commands, joined by ;, &, a line break or ||, after a leading cd and the
-     redirections of both outputs (&> and >&) are taken out. */
   const LEAD_CD = /^cd [^;&|<>(`\n]+(?:&&|;)/;
   const BOTH_OUTPUTS = /&>|>&/g;
   const SEVERAL = /\|\||[;&\n]/;
   /* The last grep of a pipeline, and the flags that invert its matches (-v, -L, --invert-match,
-     --files-without-match), which make No matches found mean the opposite. */
+     --files-without-match). */
   const TO_GREP = /\|\s*(?=(?:[ef]?grep|rg)\s)/;
   const TURNED = /[\s"']-[A-Za-z\d]*[vL]|--inv|--files-without/;
 
@@ -85,8 +83,6 @@
     return { word: it.endWord, declined: HELD_DECLINED.has(it.endWord) };
   }
 
-  /* Whether the result of failed call `item` holds only the parts written for the model (the engine's
-     `forClaudeParts`); the panel shows nothing at the end of such a row. */
   function muted(item) {
     const it = item && typeof item === 'object' ? item : {};
     const text = String(it.result || '');
