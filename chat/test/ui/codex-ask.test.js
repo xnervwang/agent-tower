@@ -133,7 +133,7 @@ test('Skip with no answer puts the card away, and Answer question in the log ope
   const p = page();
   const s = vm.reduceAll(asked(ONE), codex(), 10);
   const list = p.paint(s);
-  findIn(p.card(), /\bcx-ask-x\b/).click();
+  findIn(p.card(), /\bcx-ask-skip\b/).click();
   assert.equal(p.card(), undefined);
   assert.equal(p.posted.length, 0, 'nothing is sent');
   const btn = findIn(list.find((e) => e.ask).el, /\bcx-ask-answer\b/);

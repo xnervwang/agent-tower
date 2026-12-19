@@ -1227,6 +1227,33 @@ body.cx-tl .question:focus {
   color: var(--cx-on-accent, var(--vscode-button-foreground));
   background: var(--cx-accent-fill, var(--vscode-button-background));
 }
+/* Up and Down at the end of the answer picked, as on Codex's card: 12px arrows 2px apart in the grey of the card's
+   descriptions, hidden on a row not picked (the pointer on it lights the row only); an arrow with no answer past it
+   that way is at half its strength (.cx-impl-end). */
+.cx-impl-arrows {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--muted);
+  visibility: hidden;
+}
+.cx-impl-yes.picked .cx-impl-arrows {
+  visibility: visible;
+}
+.cx-impl-arrow {
+  display: inline-flex;
+}
+.cx-impl-arrow .codicon {
+  font-size: 12px;
+}
+.cx-impl-down {
+  transform: rotate(180deg);
+}
+.cx-impl-arrow.cx-impl-end {
+  opacity: 0.5;
+}
 /* The text box for telling Codex what to do instead fills the rest of its row, its text cut with an ellipsis where the
    row is too narrow. */
 .cx-impl-no {

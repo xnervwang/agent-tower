@@ -7,10 +7,11 @@
  * The cards and dialogs of a Codex conversation's page that follow Codex's own page, on the stand-in app-server
  * (test/fake-codex/cl-cards.js with lib/cx-timeline-rows.js's answers):
  *   a question      Codex's question, which Codex answers itself if nobody does, says so with no countdown when Codex
- *                   gives no time; Enter in the empty message box answers it with its first answer; asked while the
- *                   keyboard is in no field, it takes the focus on its card, Down and Up there pick Production and
- *                   Staging again, as they do with the keyboard on the log after a click on its empty room, and Enter
- *                   answers with the one picked
+ *                   gives no time; Esc in the empty message box arms the stop button first, the question still
+ *                   waiting, as a first Esc in Codex's composer does; Enter there answers it with its first answer;
+ *                   asked while the keyboard is in no field, it takes the focus on its card, Down and Up there pick
+ *                   Production and Staging again, as they do with the keyboard on the log after a click on its empty
+ *                   room, and Enter answers with the one picked
  *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
  *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
@@ -251,6 +252,17 @@ async function run(t) {
       await cx.pointerAway(chat);
       await shot('cx-cards-ask', { features: ['codex-question-first-answer'], part: EDITOR,
         expect: `A Codex conversation with the message "cl-ask". Right above the message box the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. The keyboard's caret is in the empty message box.` });
+      /* Esc in the message box while the question waits arms the stop button first, as a first Esc in Codex's composer
+         does on a running turn: the question still waits, nothing answered, the keyboard still in the box; two seconds
+         later the stop is no longer armed (codex-chrome.js escapeStep). */
+      const armedNow = () => chat.evaluate(() => { const b = document.getElementById('stop'); return !!b && b.classList.contains('cx-stop-armed'); });
+      await page.keyboard.press('Escape');
+      const armed = await until(async () => ((await armedNow()) ? true : null), 1500);
+      const still = await ask();
+      check(!!armed && !!still.card && still.replies.length === 0 && still.focus.box,
+        'Esc in the message box while the question waits arms the stop, the question still waiting and the keyboard in the box, as a first Esc in Codex\'s composer does', { armed: !!armed, ...still });
+      const over = await until(async () => ((await armedNow()) ? null : true), 4000);
+      check(!!over, 'two seconds later the stop is no longer armed');
       await page.keyboard.press('Enter');
       const byEnter = await answered(1);
       check(!!byEnter && byEnter.replies[0] === 'You picked Staging.', 'Enter in the empty message box answers with the first answer, Staging, as Enter on Codex\'s card does', byEnter || await ask());
@@ -450,7 +462,7 @@ async function run(t) {
           'in a narrow page, where the words are wider than the box, the box stays inside the card and the words end in an ellipsis instead of being cut at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
-          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green; under it "2" in a small outlined square and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
+          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; under it "2" in a small outlined square and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }

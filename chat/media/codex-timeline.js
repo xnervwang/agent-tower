@@ -2729,7 +2729,15 @@
       const yes = el('button', 'cx-impl-yes');
       yes.type = 'button';
       yes.dataset.key = '1';
-      yes.append(el('span', 'cx-impl-label', IMPLEMENT_YES));
+      /* Up and Down at the row's end while it is the answer picked, as Codex's card marks the answer picked with the
+         keys that move from it; Yes is the card's first answer and its last, so both are drawn faint (.cx-impl-end). */
+      const arrows = el('span', 'cx-impl-arrows');
+      for (const way of ['up', 'down']) {
+        const a = el('span', `cx-impl-arrow cx-impl-${way} cx-impl-end`);
+        a.append(icon('arrow-up'));
+        arrows.append(a);
+      }
+      yes.append(el('span', 'cx-impl-label', IMPLEMENT_YES), arrows);
       const no = el('label', 'perm-deny-row cx-impl-no');
       const words = el('input', 'perm-deny cx-impl-words');
       words.type = 'text';
@@ -2767,6 +2775,7 @@
         yesPicked = on;
         yes.classList.toggle('picked', on);
         yes.setAttribute('aria-pressed', on ? 'true' : 'false');
+        arrows.setAttribute('aria-hidden', on ? 'false' : 'true');
       };
       pickYes(true);
       implementPick = () => pickYes(!words.value.trim());

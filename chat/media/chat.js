@@ -14545,7 +14545,9 @@
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
-      else if (act === 'abort') { e.preventDefault(); stopTurn(); }
+      /* On a Codex page the turn Esc stops gives the message box the keyboard, as Codex's composer does and as the
+         stop button does here; words selected in the log stay selected. */
+      else if (act === 'abort') { e.preventDefault(); stopTurn(); if (AGENT === 'Codex' && canFocus(input) && !selectedInLog()) input.focus(); }
       else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny', { byEscape: true }); }
       else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
@@ -17403,6 +17405,8 @@
   window.addEventListener('pagehide', draftNow);
 
   function submit(how) {
+    /* A message sent ends the arming of the stop by a first Esc, as Codex's composer clears it (codex-chrome.js). */
+    if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();
     const text = input.value;
     if (!text.trim() && !attached()) {
       /* With the box empty, Codex's own page steers the first message of its queue into the turn in progress. */

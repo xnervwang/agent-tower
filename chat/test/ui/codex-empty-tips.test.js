@@ -225,10 +225,12 @@ test('escapeStep: the first Esc on a running turn arms the stop, a second stops 
   assert.equal(CH.escapeStep(run), 'arm');
   assert.equal(CH.escapeStep({ ...run, armed: true }), 'stop');
   assert.equal(CH.escapeStep({ ...run, armed: true, repeat: true }), 'hold');
-  assert.equal(CH.escapeStep({ ...run, repeat: true }), 'arm', 'a held key arms it, as Codex\'s does');
-  for (const off of [{ running: false }, { open: true }, { stops: false }, { composing: true }, { mods: true }, { key: 'Enter' }]) {
+  assert.equal(CH.escapeStep({ ...run, repeat: true }), 'hold', 'a held key neither arms nor stops it, as Codex\'s composer leaves it alone');
+  for (const off of [{ running: false }, { open: true }, { stops: false }, { composing: true }, { key: 'Enter' }]) {
     assert.equal(CH.escapeStep({ ...run, ...off }), '', JSON.stringify(off));
   }
+  assert.equal(CH.escapeStep({ ...run, mods: true }), 'hold', 'one with a modifier is taken and does nothing, as Codex\'s composer leaves it alone');
+  assert.equal(CH.escapeStep({ ...run, mods: true, stops: false }), '', 'with escapeStops off it is the page\'s, as before');
   /* While an approval the page answered waits for the host to say it is over, Esc is taken and does nothing. */
   assert.equal(CH.escapeStep({ ...run, settling: true }), 'hold');
   assert.equal(CH.escapeStep({ ...run, settling: true, armed: true }), 'hold', 'it does not stop an armed turn either');
@@ -290,12 +292,14 @@ test('Esc pressed right after an approval is answered on the page does nothing, 
   assert.equal(p.key('Escape').stopped, true, 'once the host has said it is over, Esc arms the stop button, as on any running turn');
   assert.ok(p.stop.classList.contains('cx-stop-armed'));
   assert.equal(p.key('Escape').stopped, false, 'and a second press within two seconds stops the turn');
-  /* A question answered here is not an approval: Esc stays the question's, as before. */
+  /* A question answered here is not an approval, and a question is no reason to leave Esc alone: from the message box
+     it arms the stop, as on Codex's page. */
+  p.later[p.later.length - 1][0]();
   const question = { kind: 'question', turn: 1 };
   p.state.items = [question];
   p.state.answered = [question];
-  assert.equal(p.key('Escape').stopped, false, 'a question answered here still leaves Esc to chat.js');
-  assert.equal(p.stop.classList.contains('cx-stop-armed'), false);
+  assert.equal(p.key('Escape').stopped, true, 'with a question answered here Esc arms the stop, not going on to chat.js');
+  assert.ok(p.stop.classList.contains('cx-stop-armed'));
 }));
 
 test('chat.js tells a Codex page\'s chrome which requests it has answered, by the card it marked sent', () => {

@@ -6,13 +6,14 @@
 /*
  * The questions Codex's model asks in a reply (request_user_input_async), as Codex's own page answers them. While the
  * turn that asked runs, the questions wait in a card over the message box, not in the log: "Question" at its top with
- * "1 of 2" and its arrows when there are more and a × that skips, the question's words, its options numbered, a box
- * for an answer of one's own ("Or write your own response", "Reply…" for a question with no options), Skip, and Send,
- * which stays disabled until something is picked or typed; Next in its place on a question before the last. An option
- * picked answers its question 180 ms later: the next comes, or the answers go on the last. Skip leaves the question
- * out, and on the last sends the answers given before it; with none the card goes. The answers go to the conversation
- * at once ('codexAnswerQuestions' { itemId, answers: [{ index, question, answer }] }, which the host hands to the
- * engine's answerQuestions: steered into the running turn as Codex's page sends them), never into the queue.
+ * "1 of 2" and its arrows when there are more and a × (Dismiss) that puts it away as Esc does, the question's words,
+ * its options numbered, a box for an answer of one's own ("Or write your own response", "Reply…" for a question with no
+ * options), Skip, and Send, which stays disabled until something is picked or typed; Next in its place on a question
+ * before the last. An option picked answers its question 180 ms later: the next comes, or the answers go on the last.
+ * Skip leaves the question out, and on the last sends the answers given before it; with none the card goes. The answers
+ * go to the conversation at once ('codexAnswerQuestions' { itemId, answers: [{ index, question, answer }] }, which the
+ * host hands to the engine's answerQuestions: steered into the running turn as Codex's page sends them), never into the
+ * queue.
  *
  * In the log the questions read as the reply's words, each question on its own, and while the turn that asked still
  * runs with the card put away, Answer question under them opens it again. The card goes once the questions are
@@ -24,11 +25,12 @@
  * While the card is open the message box keeps every control, as the Claude Code panel's message box does under its
  * question card. As the card of a question on Codex's page, the card takes the focus as it first comes in, unless a
  * field is being typed in (the message box too), is in the Tab order, and keeps it from a press on it where it has no
- * control; its number keys answer only while the focus is in it and not on its question's words. As on Codex's card,
- * Up and Down pick an option there without answering it and go into and out of the box for one's own answer, Left
- * and Right turn its questions, Enter on the card itself answers with the option picked, and Esc puts the card away
- * with what was picked or typed kept (arrowKey, putAway); no key is the card's while something is open over the page,
- * and none reaches it from out of the card, as Codex's page turns its page keys off for this card.
+ * control; its number keys answer only while the focus is in it and not on its question's words. As on Codex's card, Up
+ * and Down pick an option there without answering it and go into and out of the box for one's own answer, Left and
+ * Right turn its questions, Enter on the card itself answers with the option picked, and Esc puts the card away with
+ * what was picked or typed kept, the keyboard going nowhere (arrowKey, putAway); no key is the card's while something
+ * is open over the page, and none reaches it from out of the card, as Codex's page turns its page keys off for this
+ * card.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
@@ -39,7 +41,7 @@
   else root.CodexAsk = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   const WORDS = Object.freeze({ header: 'Question', other: 'Or write your own response', reply: 'Reply…', skip: 'Skip', send: 'Send', next: 'Next',
-    answer: 'Answer question', failed: 'Couldn’t send response', dismiss: 'Skip question', prev: 'Previous question', nextPage: 'Next question' });
+    answer: 'Answer question', failed: 'Couldn’t send response', dismiss: 'Dismiss', prev: 'Previous question', nextPage: 'Next question' });
   const PICK_MS = 180;
   const MAX_OPTIONS = 9;
   /* What takes typed text, which keeps the focus as a card comes in. */
@@ -142,12 +144,12 @@
       const of = el('span', 'cx-ask-of');
       const next = arrow(WORDS.nextPage, 'chevron-right', 1);
       pages.append(prev, of, next);
+      /* Codex's card has Dismiss at its head, named for a screen reader only: it puts the card away as Esc does. */
       const x = el('button', 'cx-ask-x');
       x.type = 'button';
-      x.title = WORDS.dismiss;
       x.setAttribute('aria-label', WORDS.dismiss);
       x.append(icon('close'));
-      x.addEventListener('click', () => skip());
+      x.addEventListener('click', () => putAway());
       side.append(pages, x);
       head.append(label, side);
       const title = el('div', 'cx-ask-title');
@@ -331,8 +333,10 @@
         if (x === card.box) return;
       }
     }
-    /* Esc on the card puts it away with what was picked or typed kept, as Codex's card goes on Esc; Answer question in
-       the log opens it again while the turn that asked runs. Not while the answers are on their way. */
+    /* Esc on the card, or its Dismiss, puts it away with what was picked or typed kept, as Codex's card goes on Esc and
+       Dismiss; Answer question in the log opens it again while the turn that asked runs. Not while the answers are on
+       their way. As on Codex's page the keyboard goes nowhere then: the focus leaves the card it was in, and the
+       message box does not get it. */
     function putAway() {
       if (!card) return;
       const st = stateOf(card.id);
@@ -341,9 +345,11 @@
       st.timer = null;
       st.dismissed = true;
       st.reopened = false;
+      const doc = card.box.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      const at = doc ? doc.activeElement : null;
+      if (at && typeof card.box.contains === 'function' && card.box.contains(at) && typeof at.blur === 'function') at.blur();
       remove();
       paint(lastEntries);
-      if (deps.input && typeof deps.input.focus === 'function') deps.input.focus();
     }
     /* Send, or Next before the last question. */
     function go() {

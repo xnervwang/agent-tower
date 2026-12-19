@@ -7,10 +7,11 @@
  * The keys of a Codex page's waiting cards where they follow Codex's own card further: no key is a card's while a
  * menu, a list or a dialog is open over the page (media/chat.js cxCovered, the cards of media/codex-timeline.js and
  * media/codex-ask.js); an answer picked with Up or Down comes into sight on a card that scrolls (cxIntoView,
- * codex-ask.js intoView); the model's questions take the arrows and Enter on their card and Esc puts it away
- * (codex-ask.js arrowKey, putAway); Implement this plan? marks its answer picked, answers with an emptied box by
- * dismissing the question, and takes Esc from the page (codex-timeline.js); a question's Esc from the message box or
- * another text field is not the card's (codex-timeline.js, deps.pageCardKey).
+ * codex-ask.js intoView); the model's questions take the arrows and Enter on their card, and Esc and the Dismiss at
+ * their head put it away with the keyboard going nowhere (codex-ask.js arrowKey, putAway); Implement this plan? marks
+ * its answer picked, with Up and Down at the end of its row, answers with an emptied box by dismissing the question,
+ * and takes Esc from the page (codex-timeline.js); a question's Esc from the message box or another text field is not
+ * the card's (codex-timeline.js, deps.pageCardKey).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -170,6 +171,30 @@ test('Implement this plan? marks Yes as the answer picked, as Codex\'s card mark
   assert.doesNotMatch(yesRule, /main-button/, 'no longer a filled button');
 });
 
+test('Implement this plan? shows Up and Down at the end of Yes while it is the answer picked, both faint as Yes is the card\'s first answer and its last, as on Codex\'s card; the pointer on the row only lights it', () => {
+  const m = implement();
+  const arrows = findIn(m.yes, /\bcx-impl-arrows\b/);
+  assert.ok(arrows, 'the arrows are in the row');
+  assert.equal(m.yes.children[m.yes.children.length - 1], arrows, 'at its end, after its words');
+  const each = findAll(arrows, /\bcx-impl-arrow\b/);
+  assert.deepEqual(each.map((a) => [a.classList.contains('cx-impl-up'), a.classList.contains('cx-impl-down'), a.classList.contains('cx-impl-end'), !!findIn(a, /\bcodicon-arrow-up\b/)]),
+    [[true, false, true, true], [false, true, true, true]], 'Up, then Down (the up arrow turned round), each with no answer past it that way');
+  assert.equal(arrows.getAttribute('aria-hidden'), 'false', 'shown while Yes is picked');
+  m.words.value = 'Two steps';
+  fire(m.words, 'input');
+  assert.equal(arrows.getAttribute('aria-hidden'), 'true', 'hidden once the words typed are the answer picked');
+  m.onCard('ArrowUp', m.words);
+  assert.equal(arrows.getAttribute('aria-hidden'), 'false', 'and back with Yes picked again');
+  const rule = (sel) => { const i = TL_CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return TL_CSS.slice(i, TL_CSS.indexOf('}', i)); };
+  const box = rule('.cx-impl-arrows');
+  for (const d of [/gap: 2px;/, /margin-left: auto;/, /color: var\(--muted\);/, /visibility: hidden;/]) assert.match(box, d);
+  assert.match(rule('.cx-impl-yes.picked .cx-impl-arrows'), /visibility: visible;/);
+  assert.match(rule('.cx-impl-arrow .codicon'), /font-size: 12px;/, 'arrows of 12px, as Codex\'s');
+  assert.match(rule('.cx-impl-down'), /transform: rotate\(180deg\);/);
+  assert.match(rule('.cx-impl-arrow.cx-impl-end'), /opacity: 0\.5;/, 'at half strength, as Codex\'s card draws an arrow with no answer past it');
+  assert.doesNotMatch(TL_CSS, /\.cx-impl-yes:hover \.cx-impl-arrows/, 'the pointer on a row not picked lights it and shows no arrows, as on Codex\'s card');
+});
+
 test('Enter with words typed and taken out again dismisses the question and stays in plan mode, as Codex\'s card answers with an empty answer of one\'s own', () => {
   const m = implement();
   m.words.value = 'Something';
@@ -266,7 +291,13 @@ test('Esc on a waiting question is its card\'s from the card and the log, not fr
 function asking(questions = 1) {
   const sent = [];
   const doc = { activeElement: null, hasFocus: () => false };
-  const mk = (tag, cls, text) => { const e = el(tag, cls, text); e.focus = () => { doc.activeElement = e; }; return e; };
+  const mk = (tag, cls, text) => {
+    const e = el(tag, cls, text);
+    e.ownerDocument = doc;
+    e.focus = () => { doc.activeElement = e; };
+    e.blur = () => { if (doc.activeElement === e) doc.activeElement = null; };
+    return e;
+  };
   const dock = el('div', 'dock');
   dock.root = true;
   dock.insertBefore = (k, ref) => { if (!ref) dock.append(k); else ref.before(k); };
@@ -344,7 +375,24 @@ test("Esc puts the model's questions away with what was picked kept, as Codex's 
   assert.equal(a.press('Escape'), true);
   assert.equal(a.card(), undefined, 'the card goes');
   assert.deepEqual(a.sent, [], 'nothing skipped or sent');
-  assert.equal(a.doc.activeElement, a.input, 'the focus in the message box');
+  assert.equal(a.doc.activeElement, null, 'the focus goes nowhere, as on Codex\'s page: it leaves the card and the message box does not get it');
+  const answer = a.entries.map((e) => e.cxAskBtn).find(Boolean);
+  assert.ok(answer && !answer.hidden, 'Answer question shows in the log while the turn runs');
+  answer.click();
+  assert.equal(a.picked(), '001', 'the option picked is still picked');
+});
+
+test("Dismiss at the head of the model's questions puts them away as Esc does: nothing skipped or sent, the pick kept, the keyboard going nowhere", () => {
+  const a = asking();
+  a.press('ArrowUp');
+  const x = findIn(a.card(), /\bcx-ask-x\b/);
+  assert.equal(x.getAttribute('aria-label'), 'Dismiss', 'named Dismiss, as Codex\'s card names it');
+  assert.ok(!x.title, 'with no hover of its own, as Codex\'s has none');
+  x.focus();
+  x.click();
+  assert.equal(a.card(), undefined, 'the card goes');
+  assert.deepEqual(a.sent, [], 'nothing skipped or sent');
+  assert.equal(a.doc.activeElement, null, 'the focus leaves the card and the message box does not get it');
   const answer = a.entries.map((e) => e.cxAskBtn).find(Boolean);
   assert.ok(answer && !answer.hidden, 'Answer question shows in the log while the turn runs');
   answer.click();

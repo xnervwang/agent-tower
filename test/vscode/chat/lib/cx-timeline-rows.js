@@ -355,6 +355,20 @@ async function plan(t) {
   const pickedYes = await chat.evaluate(() => { const y = document.querySelector('.cx-impl-yes'); return !!y && y.classList.contains('picked') && y.getAttribute('aria-pressed') === 'true'; });
   check(pickedYes && !!yesMark && yesMark['background-color'] === green && !!yesRow && yesRow['background-color'] === lit,
     'Yes, implement this plan is the answer picked: its row lit as a list\'s row, its number\'s box filled in the page\'s green', { pickedYes, yesMark, yesRow, green, lit });
+  /* At the end of the row picked, Up and Down, as Codex's card marks its answer picked: two 12px arrows after its
+     words, both faint as Yes is the card's first answer and its last (codex-timeline.css .cx-impl-arrows). */
+  const arrows = await chat.evaluate(() => {
+    const y = document.querySelector('.cx-impl-yes');
+    const a = y && y.querySelector('.cx-impl-arrows');
+    if (!a) return null;
+    const label = y.querySelector('.cx-impl-label');
+    const each = [...a.querySelectorAll('.cx-impl-arrow')].map((x) => ({ opacity: getComputedStyle(x).opacity, size: getComputedStyle(x.querySelector('.codicon') || x).fontSize,
+      w: Math.round(x.getBoundingClientRect().width) }));
+    return { shown: getComputedStyle(a).visibility === 'visible', afterWords: !!label && a.getBoundingClientRect().left >= label.getBoundingClientRect().right,
+      fromEnd: Math.round(y.getBoundingClientRect().right - a.getBoundingClientRect().right), each };
+  });
+  check(!!arrows && arrows.shown && arrows.afterWords && arrows.fromEnd <= 12 && arrows.each.length === 2 && arrows.each.every((x) => x.opacity === '0.5' && x.size === '12px' && x.w > 0),
+    'at the end of the row picked, after its words, Up and Down: two faint 12px arrows, as Codex\'s card marks its answer picked', arrows);
   /* The message box's bottom row stays in the box at half the editor's width, the send button with it. */
   const fit = await chat.evaluate(() => {
     const box = document.getElementById('composer');
@@ -369,7 +383,7 @@ async function plan(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green; then "2" in a small outlined square and "No, and tell Codex what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
+    expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", "Import refunds" a blue link, whose dot on the line down the left is blue with a ring around it, not green; right above the message box a card "Implement this plan?" with the row "1 Yes, implement this plan" picked, as an answer of Codex\'s card: the row lit a little lighter than the card, not a filled button, its "1" in a small square filled in green, and at the row\'s right end two small faint arrows, one up and one down; then "2" in a small outlined square and "No, and tell Codex what to do differently". The box under it says "Describe your task to generate a plan..." and its row has the Plan switch, a lightbulb, its word Plan after it only where the row has room for it. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
   await until(async () => (planTabs(await call(TABS)).length ? null : true), 5000);
