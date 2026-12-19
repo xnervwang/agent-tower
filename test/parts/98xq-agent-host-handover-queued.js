@@ -80,11 +80,15 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     try {
       const s = await queuedBehind(k, 'the paused words');
       eq(s.asked, { yielding: false }, 'a paused queue: the host waits while the turn runs');
+      const at = Date.now();
       k.convOf(s.h1, s.c.id).abort();
-      /* The host hands over at once, then waits up to its ANSWERS_WAIT_MS (3 s) for the answer to the queued send, which
-         the fake engine never gives once the conversation is disposed; a limit of 3 s here raced that wait. */
-      await until(() => s.h1.exited, 15000);
-      eq([s.h1.exited === true, k.counts.queuedStarted], [true, 0], 'once the user stops the turn, the host hands over and nothing starts');
+      /* The host hands over at once; the conversation's dispose() answers the queued send with null, as Codex's does, so
+         the host does not wait its ANSWERS_WAIT_MS (3 s) for that answer before it closes. */
+      await until(() => s.h1.exited, 5000);
+      const took = Date.now() - at;
+      const queuedEnd = await late(s.queued, 2000);
+      eq([s.h1.exited === true, k.counts.queuedStarted, took < 2500, what(queuedEnd)], [true, 0, true, 'sent'],
+        'once the user stops the turn, the host hands over at once, nothing starts, and the queued send is answered');
     } catch (e) {
       bad(`a paused queue at a hand-over: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }
