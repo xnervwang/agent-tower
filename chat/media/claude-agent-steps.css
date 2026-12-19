@@ -109,7 +109,7 @@ body[data-agent="Claude Code"] #log .agent-steps .step-words {
   text-overflow: ellipsis;
 }
 /* In the head of a call on a file, the file's name is in the link colour, and the text after it and the folder are in
-   the quiet ink, as in the panel's row (claude-call-head.js). */
+   the quiet ink (claude-call-head.js). */
 body[data-agent="Claude Code"] #log .agent-steps .step-file {
   flex: 0 1 auto;
   color: var(--cm-link, var(--vscode-textLink-foreground));
@@ -184,8 +184,8 @@ body[data-agent="Claude Code"] #log .agent-steps .step-out {
   font-size: var(--small);
   line-height: 1.5;
 }
-/* A call's row drawn in full (claude-agent-steps.js bodyOf). What the head says at its right is in the quiet ink. The
-   open box under the head has the code font on the code block's background and holds a command after its sign with its
+/* A call's row drawn in full (claude-agent-steps.js bodyOf). The text at the head's right is in the quiet ink. The open
+   box under the head has the code font on the code block's background and holds a command after its sign with its
    output below, or a tool's fields (names in the quiet ink) with its result below a thin line. */
 body[data-agent="Claude Code"] #log .agent-steps > .step-whole > .step-head {
   cursor: default;

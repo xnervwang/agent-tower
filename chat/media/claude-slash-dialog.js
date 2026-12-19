@@ -246,8 +246,8 @@
           out.push(list);
         }
       }
-      /* Loading skills… is the dialog's foot (data-foot), which comes in 0.2s after it first shows, as the panel's new
-         look has it: the same line stays while the list over it is drawn again, so that it does not come in again. */
+      /* Loading skills… is the dialog's foot (data-foot), which appears 0.2s after the dialog first shows, as in the
+         panel's new look; the line is kept while the list above it is redrawn, so it does not appear a second time. */
       if (!d.loading) d.foot = null;
       else if (!d.foot) { d.foot = working(el('p', 'cl-help', LOADING)); d.foot.setAttribute('data-foot', ''); }
       const top = d.content.scrollTop;

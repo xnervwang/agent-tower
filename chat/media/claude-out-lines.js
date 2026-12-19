@@ -316,7 +316,7 @@
     }
   }
 
-  /* The boxes watched for a change of size, each to its entry; one observer for each page's window. A box's foot is
+  /* The boxes watched for size changes, each mapped to its entry; one observer for each page's window. A box's foot is
      worked out in the frame after the observer reports its size, not during the observer's callback (footSoon): Show
      more, Open in editor and a spared row change the height of the box's row, which chat.js watches as a row of the
      log. Changed during the callback, that row's new height would be left for the next frame, and the browser would

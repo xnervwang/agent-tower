@@ -87,7 +87,7 @@
 }
 
 /* The usage warning and the fallback model's band sit on top of the message box, tucked under its rounded top as the
-   panel tucks its banners, the warning in its own tint, the band in the quieter tint of a notice. */
+   panel tucks its banners. */
 .cl-limit-banner,
 .cl-refusal-band {
   padding: 6px 6px 6px 12px;

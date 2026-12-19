@@ -130,8 +130,7 @@
       return now ? { words: now, pill: false, failed: false, tip: now } : { words: 'Working', pill: true, failed: false, tip: '' };
     }
     if (status === 'done') {
-      /* How long its program says it ran (view-model childView tookMs), as the panel takes it, else the time between
-         its start and its end. */
+      /* How long its program says it ran (view-model childView tookMs), else the time between its start and its end. */
       const ms = Number(child.tookMs) > 0 ? Number(child.tookMs) : child.ended && child.since ? child.ended - child.since : 0;
       return { words: ms >= 1000 ? took(ms) : 'Finished', pill: false, failed: false, tip: '' };
     }
@@ -140,10 +139,10 @@
     return null;
   }
 
-  /* The line under the row of subagent `child` in the background that says how it is, as the Claude Code panel's
-     line under such a row says it to a screen reader, the row's right end drawing it already: Waiting for your
-     permission while one of its requests waits, Working in the background with what it is at (`step`'s words, else
-     its latest call) while it works, then Finished, Failed with its error, or Stopped; '' for any other. */
+  /* The screen-reader line under the row of background subagent `child`, as on the Claude Code panel, where the row's
+     right end already shows the same state: Waiting for your permission while one of its requests waits, Working in the
+     background with what it is at (`step`'s words, else its latest call) while it works, then Finished, Failed with its
+     error, or Stopped; '' for any other. */
   function bgLine(child, waits = false, step = null) {
     if (!child || typeof child !== 'object') return '';
     const status = child.status;
@@ -284,8 +283,8 @@
     if (p.times.parentNode !== entry.el || p.times.previousSibling !== entry.head) entry.head.after(p.times);
     if (p.times.textContent !== times) p.times.textContent = times;
     p.times.hidden = !times;
-    /* Under them, for a subagent in the background, the status line for a screen reader (bgLine()), where the row's own
-       word does not say how its call ended. */
+    /* Under them, a subagent in the background gets the status line for a screen reader (bgLine()), unless the row's
+       own word already says how its call ended. */
     const line = fore || said || ended ? '' : bgLine(child, waits, step);
     if (p.line.parentNode !== entry.el || p.line.previousSibling !== p.times) p.times.after(p.line);
     if (p.line.textContent !== line) p.line.textContent = line;

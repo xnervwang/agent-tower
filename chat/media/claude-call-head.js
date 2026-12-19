@@ -5,8 +5,8 @@
 'use strict';
 /*
  * On a Claude Code page, the head of a call's row, matching the Claude Code panel's new look: the tool's name, then
- * what the call worked on. The agent map's details name a subagent's calls so, and so do the subagent's steps under its
- * Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a command with no
+ * what the call worked on. The agent map's details and the subagent's steps under its Agent call's row
+ * (claude-agent-steps.js) use the same heads; the rows of the main conversation take the words of a command with no
  * description and of a tool Claude Code does not have from here.
  *
  *   head(step, d)   { name, file, label, after, dir, words, mcp } for a step of a subagent's calls (view-model
@@ -63,7 +63,8 @@
      not under a system folder and with no hidden part. */
   const PLAIN = /^(?!-|\/\/)(?!.*(?:^|\/)(?:proc|sys|dev|etc|private)(?:\/|$))(?!.*(?:^|\/)\.(?!\.?(?:\/|$)))[\w./-]{1,64}$/i;
   const SECRET = /[A-Za-z0-9]{20,}|sk-|ghp_|gho_|xox|AKIA|eyJ|memory|secret|credential|token|passw|api.?key|id_rsa|id_dsa|id_ed25519|id_ecdsa|(?:^|[^a-z])id_mldsa|_netrc|private.?key|signing.?key|passphrase|cookie|^\/(?:private\/)?etc(?:\/|$)|~\d|\.(?:pem|key|p12|pfx|jks|ppk|env|keychain)(?:[._-]|$)/i;
-  /* A cd or a recursive search into one of these folders gets no words: home, a parent, the root, system folders. */
+  /* The panel does not describe a cd or a recursive search into one of these folders: home, a parent, the root, system
+     folders. */
   const WIDE = /^~|(?:^|\/)\.{1,2}(?:\/|$)|\/\/|^\/$|^\/(?:home|users|root|opt|mnt|media|volumes)(?:\/[^/]*)?\/?$|^\/(?:etc|var|private|tmp|srv|run|usr|boot|library|system)(?:\/|$)|^\/(?:[^/]+\/)*(?:home|users)\/[^/]+\/(?:library|appdata)\.*(?:\/|$)/i;
   const GREP_FLAGS = Object.freeze({ grep: /^-[nilHwscrEF]+$/, rg: /^-[nilHwsc]+$/ });
   const CONTEXT_FLAG = /^-[ABCm]\d*$/;

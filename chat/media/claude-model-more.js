@@ -16,8 +16,8 @@
  *   foldOf(rows, kept)       a Set of the ids that fold: rows marked overflow whose id is not one of `kept`, when
  *                            they and the rest each have two rows not marked disabled; else an empty Set
  *   shownOf(rows, folded, open)
- *                            { before, more, after }: the rows above the More models row, whether there is one, and
- *                            the folded rows after it while it is `open` (none while it is shut)
+ *                            { before, more, after }: the rows above the More models row, whether there is one, and the
+ *                            folded rows after it while it is `open`
  *   MORE_NAME                "More models", the row's label
  *   moreLabel(open)          its name for a screen reader, "More models, expanded" or "More models, collapsed"
  *   OPEN_LEAST               the list's minimum height while the folded rows are shown

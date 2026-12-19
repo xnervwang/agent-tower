@@ -128,8 +128,8 @@
     let banner = null;
     let dialog = null;
     let seq = 0;
-    /* Loading… while the dialog's state is on its way, after the turning ring a Claude Code page's dialogs write such
-       words after (data-working, media/claude-look.css), as the panel's new look writes it. */
+    /* Loading… while the dialog's state is on its way, after the turning ring that a Claude Code page's dialogs put
+       before such words (data-working, media/claude-look.css). */
     const loading = () => { const p = el('p', 'cl-dialog-message', WORDS.loading); p.setAttribute('data-working', ''); return p; };
 
     const button = (cls, text, onClick) => {
@@ -273,7 +273,7 @@
       const flip = () => { if (!inert) setting(!on); };
       toggle.addEventListener('click', flip);
       toggle.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-      /* While the setting is saved, its label has the ring at the end of its row, as the panel's new look marks it. */
+      /* While the setting is saved, its label has the ring at the end of its row. */
       const label = el('span', 'cl-switch-label', WORDS.enabledByDefault);
       if (dialog.busy === 'setting') label.setAttribute('data-working', '');
       sw.append(label, toggle);

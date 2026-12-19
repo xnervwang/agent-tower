@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Focus view's rows of the subagents that run, on a Claude Code page, as the Claude Code panel's new look draws them
- * under the row of a run of folded calls, whether that run is folded or open (claude-focus-agents.css lays them out):
+ * On a Claude Code page, Focus view's rows for running subagents, as the Claude Code panel's new look draws them under
+ * the row of a run of folded calls, whether that run is folded or open (claude-focus-agents.css lays them out):
  *
  *   which      each subagent of the agent map that still runs, in the foreground or the background, under the run that
  *              holds the Agent call that started it, in the order of the calls; one whose call is in no run goes under
@@ -14,13 +14,13 @@
  *              title (its summary, else its latest step in short); at its right, in small type, its tokens and calls
  *              once the program has counted its tokens, then how long it has run; while one of its requests waits, a
  *              dot that waits and "Needs input" after the time. It cannot be clicked.
- *   many       more than MOST_ALONE under one run: the first MOST_SHOWN, then one row "+N more agents" with the rest's
- *              tokens and calls added up and their times added up, "combined"
+ *   many       more than MOST_ALONE under one run: the first MOST_SHOWN, then one row "+N more agents" with the
+ *              tokens, calls and times of the rest summed, "combined"
  *
  *   group(lines, subs, subOfCall)  { byRun: Map(run key → [subagent]), tail: [subagent] }: `lines` the page's Focus view
  *                                  lines by key (chat.js focusLines()), `subs` the agent map's subagents, `subOfCall(id)`
  *                                  the subagent the call of row `id` started, or null
- *   label(sub, step)               a row's words; `step(progress)` what the subagent is at in short
+ *   label(sub, step)               a row's words; `step(progress)` a short note of what the subagent is doing
  *   numbers(sub, now)              { tokens, tools, time }, tokens and tools '' until its tokens are counted
  *   split(list)                    { shown, more }: the subagents drawn a row each, and the rest
  *   moreLabel(n), moreNumbers(list, now)   the last row's words and numbers
@@ -63,7 +63,7 @@
     return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
   }
 
-  /* How long subagent `s` has run at `now`, in milliseconds: from its start, none before it. */
+  /* How long subagent `s` has run at `now`, in milliseconds; 0 before it has started. */
   const ran = (s, now) => (count(s && s.startMs) ? Math.max(0, now - count(s.startMs)) : 0);
   /* How many calls subagent `s` has made, by its progress count. */
   const usesOf = (s) => count(s && s.progress && s.progress.toolUses);

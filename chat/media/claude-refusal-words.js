@@ -114,8 +114,8 @@
     return { ...found, words, folds, said: text, text: `${found.label}: ${words}` };
   }
 
-  /* For call `item` that auto mode refused, the line under its box when the program says a permission rule for a tool
-     (the engine's `ruleTool`) would let it run; '' for none. */
+  /* For call `item` that auto mode refused: the line under its box (see above), or '' when the program names no
+     permission rule (the engine's `ruleTool`). */
   function autoFoot(item) {
     const it = item && typeof item === 'object' ? item : {};
     if (!isFailed(it) || it.refusedBy !== 'auto_mode' || typeof it.ruleTool !== 'string' || !it.ruleTool) return '';

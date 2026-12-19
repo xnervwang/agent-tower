@@ -23,12 +23,12 @@
  *   buttonName(model, list, served, current)
  *                          the button's words for row `model` of `list` (null for a model the list has no row of) while
  *                          the conversation is on model `current`, `served` as servedName takes it: { name, address }.
- *                          `name` comes from servedName() or pillName(), else is the row's own name ("Default" for
- *                          a Default that resolves to a model of no known family), else, for a model the list has no row
- *                          of, its name by its id or "Other model"; '' while the list has no rows. A row whose model and
- *                          name are a Bedrock profile's ARN is named by the profile's id, or by its family ("Opus") for
- *                          a family's own row; `address` is then the name the button would give it otherwise, which its
- *                          tooltip shows, else ''
+ *                          `name` comes from servedName() or pillName(); failing those it is the row's own name
+ *                          ("Default" for a Default that resolves to a model of no known family), or, for a model the
+ *                          list has no row of, its name by its id or "Other model"; '' while the list has no rows. A
+ *                          row whose model and name are a Bedrock profile's ARN is named by the profile's id, or by its
+ *                          family ("Opus") for a family's own row; `address` is then the name the button would give it
+ *                          otherwise, which its tooltip shows, else ''
  *   cardName(model, list, served, current)
  *                          the name for row `model` of `list` on the conversation's card in the Agent map, as on the
  *                          panel's card: the button's name for the row with no reply counted, except that a profile's

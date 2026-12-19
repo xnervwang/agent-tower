@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * On a Claude Code page, the steps of a subagent are drawn while the turn that waits for it runs, as the Claude Code
+ * On a Claude Code page, the steps of a subagent are drawn while the turn waiting on it is running, as the Claude Code
  * panel's new look draws a subagent's own messages: in the log in the order they come, after the rows of the model's
  * reply that made the calls, since a subagent's messages arrive only after all of the reply's calls. So the steps of
  * all the subagents of one reply are drawn together, in the order they came, under the row of the reply's last Agent
@@ -42,7 +42,7 @@
  *   paintAll(entry, members, d)
  *                              the same for the steps of several subagents together (merged()), `members` being
  *                              [{ child, background }]; with none to draw the box is hidden.
- *   merged(members)            those steps in the order they came: { entries, dropped }, or null for none.
+ *   merged(members)            the steps merged into one list: { entries, dropped }, or null for none.
  *   bodyOf(step, d)            what a call step's row has besides its head: { end, exit, box }.
  *   readWords(result, input)   the text at the right of a Read's row.
  *
@@ -196,9 +196,9 @@
 
   /* End words that mean the call failed, drawn in the error ink (claude-agent-steps.css step-end). */
   const FAILED_END = /^Failed\b/;
-  /* A call that ended without failing, one the user stopped, declined or interrupted (its end a word that is not a
-     failure's, or its exit code one that names no failure), is marked step-halted: its dot is the ring the panel draws
-     for such a call, not the red dot of one that failed (claude-agent-steps.css). */
+  /* A call that ended without failing, one the user stopped, declined or interrupted (its end word is not a failure's,
+     or its exit code is not a failure), is marked step-halted: its dot is the ring the panel draws for such a call, not
+     the red dot of one that failed (claude-agent-steps.css). */
   const halted = (e, exit) => e.state === 'error' && (exit ? exit.failed === false : !!e.end && !FAILED_END.test(String(e.end)));
   function stepRow(doc, e, d, open) {
     const make = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };

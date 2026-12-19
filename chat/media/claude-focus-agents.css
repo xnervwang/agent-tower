@@ -83,7 +83,7 @@ body[data-agent="Claude Code"] #log .focus-bg.tl[data-steps="through"]::after {
   background: var(--line);
 }
 /* A run whose calls are done has a ring for its dot while a subagent it started still runs and has its row under it
-   (has-subs), as the panel's new look rings a folded row followed by a subagent's row. */
+   (has-subs). */
 body[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before {
   box-sizing: border-box;
   background: transparent;

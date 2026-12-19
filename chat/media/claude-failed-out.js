@@ -364,11 +364,11 @@
   }
   const SHOW_MORE = 'Show more';
 
-  /* The boxes watched for a change of size, each to its entry; one observer for each page's window. A box is measured
-     again in the frame after the observer reports its size, not during the observer's callback (measureSoon): its rows,
-     a spared row, Show more and Open in editor change the height of the box's row, which chat.js watches as a row of
-     the log. Changed during the callback, that row's new height would be left for the next frame, and the browser would
-     report "ResizeObserver loop completed with undelivered notifications" as an error of the page. */
+  /* The boxes watched for size changes, each mapped to its entry; one observer for each page's window. A box is
+     measured again in the frame after the observer reports its size, not during the observer's callback (measureSoon):
+     its rows, a spared row, Show more and Open in editor change the height of the box's row, which chat.js watches as a
+     row of the log. Changed during the callback, that row's new height would be left for the next frame, and the
+     browser would report "ResizeObserver loop completed with undelivered notifications" as an error of the page. */
   const watched = new WeakMap();
   const observers = new WeakMap();
   /* For each window, the entries to measure again in its next frame; a window without animation frames measures them at

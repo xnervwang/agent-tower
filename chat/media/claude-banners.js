@@ -22,10 +22,10 @@
  *     the plan's windows closed here stays away in the account's other conversations too (`closed`, the host's record);
  *     it goes once the program says the window is allowed again, or the windows say it was reset well after that time.
  *     A window reached that resets while the conversation is quiet turns into "Your 5-hour limit has reset" in the
- *     quiet tint; the warning of the Fable limit that came while Fable was picked waits while another model is picked;
+ *     quiet tint; a Fable limit warning that came while Fable was picked is held back while another model is picked;
  *   - the model refused and the program answers on a fallback model, claudeRefusal { id, headline, why }: a band on top
- *     of the message box, "Switched to <model>" with Why?, which opens what the band's words say of it, and ×; the next
- *     message sent, a model picked and × take it away, and it waits, unseen, while the usage banner shows.
+ *     of the message box, "Switched to <model>" with Why?, which opens the band's explanation, and ×; the next message
+ *     sent, a model picked and × take it away, and it waits, unseen, while the usage banner shows.
  *
  * Messages in: claudeAuth, claudeLimit, claudeRefusal. Out, through deps: openLink (Troubleshooting, Get more usage,
  * Learn more), openUsage (View usage, the Account and usage dialog), closeWarning (a warning to keep closed for the
@@ -77,7 +77,7 @@
   const RESET_LINE_AFTER_MS = 60000;
   const RESET_LINE_EVERY_MS = 5000;
   const FULL = 0.99;
-  /* How long a request to the admin may say it is sending before the offer says it could not be sent. */
+  /* How long the offer may show a request to the admin as sending before it says the request could not be sent. */
   const ASK_SEND_MS = 20000;
   /* The key under which a closed warning about the plan's windows stays closed in the other conversations: its window,
      its reset time, and whether it came before or after LATE of the window was used. */
@@ -89,8 +89,8 @@
   const LIMIT_NAMES = Object.freeze({ five_hour: '5-hour limit', seven_day: 'weekly limit', seven_day_opus: 'weekly Opus limit', seven_day_sonnet: 'weekly Sonnet limit',
     seven_day_overage_included: 'Fable limit', overage: 'usage credit limit' });
   const namesFor = (rejected, plan) => (rejected && (plan === 'pro' || plan === 'enterprise') ? { ...LIMIT_NAMES, seven_day_sonnet: LIMIT_NAMES.seven_day } : LIMIT_NAMES);
-  /* What the banner says first of a window reached where the organization's admin could give more, by why usage
-     credits do not cover it, as the panel says it. */
+  /* The panel's first line for a window reached where the organization's admin could give more, keyed by why usage
+     credits do not cover it. */
   const ADMIN_WORDS = Object.freeze({
     seat_tier_level_disabled: "Your seat type doesn't include usage credits",
     seat_tier_zero_credit_limit: "Your seat type doesn't include usage credits",
@@ -153,15 +153,16 @@
   const limitKey = (info) => (info ? `${info.status}:${info.rateLimitType || ''}:${info.resetsAt || ''}` : '');
   const timed = (key) => !!key && !key.endsWith(':');
 
-  /* Whether the windows `windows` (merged from the events so far) say the warned window was reset well after the reset
-     time the warning names, so that the warning no longer holds, as the panel drops it then. */
+  /* Whether `windows` (the windows merged from the events so far) show that the warned window was reset well after the
+     reset time the warning names, so that the warning no longer holds, as the panel drops it then. */
   function resetSince(info, windows) {
     if (!info || !windows || !(Number(info.resetsAt) > 0)) return false;
     const w = ['five_hour', 'seven_day', 'seven_day_overage_included'].includes(info.rateLimitType) ? windows[info.rateLimitType] : null;
     return !!w && Number(w.resetsAt) > 0 && Number(w.resetsAt) - Number(info.resetsAt) >= RESET_SINCE_S;
   }
 
-  /* The windows of `next` (an event's) put over `held`, as the panel keeps them: a window gone leaves, one left out stays. */
+  /* The windows of event `next` merged over `held`, as the panel keeps them: a window gone leaves, one left out
+     stays. */
   function mergedWindows(held, next) {
     if (!next || typeof next !== 'object') return held || null;
     const out = { ...(held || {}) };
@@ -231,7 +232,7 @@
     const next = graceClaimOf(i, windows);
     return { grace: grace === null || grace === 'covered' ? (busy ? 'finishing' : 'stopped') : grace, claim: next !== null ? next : claim };
   }
-  /* The banner's text for a grace period, worded as the panel words it; '' for a stopped one whose window has reset. */
+  /* The banner's text for a grace period; '' for a stopped one whose window has reset. */
   function graceWords(grace, claim, now, plan) {
     if (grace === 'finishing') return WORDS.graceRunning;
     if (grace === 'covered') return WORDS.graceCovered;
@@ -301,11 +302,11 @@
   }
 
   /*
-   * What the banner of limit state `st` shows at `now` (`family` as for warningOf()), as the panel's banner shows it,
-   * or null for none: { words, over, tooltip, moreUsage, offerPill, adminAsk, learnMore, grace }. `over` is the line
-   * that the window was reset (the quiet tint, a done sign); `moreUsage` where Get more usage goes ('' for none), after
-   * `offerPill`, the label of the program's credit offer; `adminAsk` the program's offer to ask the admin for more
-   * usage, where there is no Get more usage; `learnMore` where a grace period's Learn more goes.
+   * What the banner of limit state `st` shows at `now` (`family` as for warningOf()), or null for none: { words, over,
+   * tooltip, moreUsage, offerPill, adminAsk, learnMore, grace }. `over` is the line that the window was reset (the
+   * quiet tint, a done sign); `moreUsage` where Get more usage goes ('' for none), after `offerPill`, the label of the
+   * program's credit offer; `adminAsk` the program's offer to ask the admin for more usage, where there is no Get more
+   * usage; `learnMore` where a grace period's Learn more goes.
    */
   function limitView(st, { now, family = '' }) {
     const grace = st.grace && st.grace !== 'dismissed' ? graceWords(st.grace, st.claim, now, st.plan) : '';
@@ -392,7 +393,7 @@
    * deps: el(tag, cls, text), icon(name), dock and form (the boxes go in the dock before the form, the banner and the
    * band on top of the form, inside it), render(target, markdown) for the command's output, openLink(href),
    * openUsage(), closeWarning(key), askAdmin(), now() (epoch ms), busy() (a turn runs), family() (the family of the
-   * model picked: 'fable', 'opus'...), quiet() (no turn running or queued, nothing asked of the user, no menu open).
+   * model picked: 'fable', 'opus'...), quiet() (whether the conversation is quiet, as limitPass() takes it).
    */
   function create(deps) {
     const { el, icon } = deps;
@@ -488,8 +489,8 @@
        focus when the banner is redrawn after the user pressed one of its buttons. */
     let asked = { key: '', confirming: false, sending: false, failed: false, timer: 0 };
     let focusNext = '';
-    /* The timers that draw the banner again: when a stopped grace period's window resets, and while the line that the
-       window was reset waits for its moment or for the conversation to be quiet. */
+    /* The timers that draw the banner again: when a stopped grace period's window resets, and while the reset line
+       waits for its time (resetLineAt()) or for the conversation to go quiet. */
     let graceTimer = 0;
     let passTimer = 0;
     const askKey = (o) => JSON.stringify([o.state || '', o.lastFileFailed === true, o.revision === undefined ? null : o.revision]);
@@ -644,7 +645,8 @@
       },
       /* A message was sent: the band goes away, as the panel's does. */
       sent() { if (refusal) { refusal = null; paintBand(); } },
-      /* A model was picked: the band goes too, and the Fable limit's warning follows the model picked. */
+      /* A model was picked: the band goes too, and the Fable limit's warning is shown or held back for the new
+         model. */
       modelPicked() { if (refusal) refusal = null; paintLimit(); },
       /* The model picked may have changed (the page's list came again): the Fable limit's warning is drawn again for
          it. */

@@ -161,7 +161,7 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-sum {
   color: var(--cc-primary);
   font-weight: 500;
 }
-/* On a Claude Code page, a call's folder after its file's name, and what follows the name (a Read's lines), in the
+/* On a Claude Code page, the folder after a call's file name, and the text after the name (a Read's lines), in the
    quiet ink and the weight of the call's name, as in a subagent's details in the panel's new look. */
 body[data-agent="Claude Code"] .map-calls :is(.map-tool-dir, .map-tool-after) {
   color: var(--cc-dialog-quiet, var(--cc-quiet));
