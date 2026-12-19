@@ -188,6 +188,62 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(X.mayHaveOld({ home: h.home, env: {} }), true, 'where they left something, it does');
   }
 
+  /* ── only what OpenCode Agent Plus writes as it starts, installed together with Agent Tower ── */
+  {
+    const home = fs.realpathSync(tmp('switch-fresh-oap'));
+    const at = (rel) => path.join(home, ...rel.split('/'));
+    const read = (rel) => { try { return JSON.parse(fs.readFileSync(at(rel), 'utf8')); } catch (_) { return null; } };
+    const storage = (id) => at(`.vscode-server/data/User/globalStorage/${id}`);
+    const towerConfig = { enabled: true, brief: true, extensionMarkers: [storage('xnervwang.agent-tower')] };
+    put(home, { '.agent-tower-chat/plans/config.json': towerConfig });
+    put(home, {
+      '.opencode-agent-plus/plans/config.json': { enabled: true, brief: false, extensionMarkers: [storage('xnervwang.opencode-agent-plus')] },
+      '.opencode-agent-plus/plans/client-time-zone.json': { timeZone: 'UTC' },
+      [`.opencode-agent-plus/plans/windows/${fakePid(3)}.json`]: { at: T0 + 60000, pid: fakePid(3), conversations: [] },
+    }, T0 + 60000);
+    const arg1 = (installed) => ({ userDir: at('.vscode-server/data/User'), extensionsDir: at('.vscode-server/extensions'), installed, local: false });
+    eq(X.mayHaveOld({ home, env: {} }), true, 'the folder OpenCode Agent Plus made as it started starts the gather');
+    const r = await R.gatherHere(arg1(['xnervwang.opencode-agent-plus']), { home, env: {} });
+    eq([r.outcome, r.counts, fs.existsSync(at('.agent-tower-migration')), S.read(home).gathers.length, read('.agent-tower-chat/plans/config.json'),
+      fs.existsSync(at('.agent-tower-chat/plans/windows')), fs.existsSync(at('.agent-tower-chat/plans/client-time-zone.json'))],
+    ['nothing-due', {}, false, 0, towerConfig, false, false],
+    'its hook settings, time zone and window record are not data: nothing to copy, no backup, no gather recorded, and Agent Tower\'s own settings stay');
+    put(home, { [`.opencode-agent-plus/plans/${OB}.json`]: { rows: [] }, [`.opencode-agent-plus/plans/closed/${OB}.json`]: { rows: [] } }, T0 + 120000);
+    const g = await R.gatherHere(arg1(['xnervwang.opencode-agent-plus']), { home, env: {} });
+    eq([g.outcome, g.counts, read(`.agent-tower-chat/plans/${OB}.json`), read('.agent-tower-chat/plans/config.json'), fs.existsSync(at('.agent-tower-chat/plans/windows'))],
+      ['gathered', { chat: 1 }, { rows: [] }, towerConfig, false], 'with a plan beside them, the plan comes over and they still do not');
+    eq([G.groupOf('config.json'), G.groupOf('client-time-zone.json'), G.groupOf(`${OB}.title.json`), G.groupOf(`closed/${OB}.json`), G.groupOf(`windows/${fakePid(3)}.json`)],
+      [null, null, OB, OB, null], 'only a file named after an OpenCode conversation belongs to one');
+  }
+
+  /* ── what the notice calls work plans: conversations whose plan comes over, apart from those of which only the name does ── */
+  {
+    const home = fs.realpathSync(tmp('switch-names'));
+    const at = (rel) => path.join(home, ...rel.split('/'));
+    const ccp = '.claude/plugins/data/agent-work-plan-claude-code-plus', cxp = '.codex/plugins/data/agent-work-plan-codex-plus', oap = '.opencode-agent-plus/plans';
+    const OP = (n) => `ses_${String(n).padStart(26, 'P')}`;
+    const plan = { rows: [{ id: 'r1', title: 'a plan' }] };
+    const named = { format: 1, title: 'listed', by: 'user', at: T0 };
+    /* Of each agent: one conversation with a plan only, one with its title record only, one with both. */
+    put(home, {
+      [`${ccp}/data-folder.json`]: {},
+      [`${ccp}/${SID(11)}.json`]: plan, [`${ccp}/${SID(12)}.title.json`]: named, [`${ccp}/${SID(13)}.json`]: plan, [`${ccp}/${SID(13)}.title.json`]: named,
+      [`${cxp}/${TID(11)}.json`]: plan, [`${cxp}/${TID(12)}.title.json`]: named, [`${cxp}/${TID(13)}.json`]: plan, [`${cxp}/${TID(13)}.title.json`]: named,
+      [`${oap}/${OP(1)}.json`]: plan, [`${oap}/${OP(2)}.title.json`]: named, [`${oap}/${OP(3)}.json`]: plan, [`${oap}/${OP(3)}.title.json`]: named,
+    });
+    const arg1 = (installed) => ({ userDir: at('.vscode-server/data/User'), extensionsDir: at('.vscode-server/extensions'), installed, local: false });
+    const r = await R.gatherHere(arg1(['xnervwang.opencode-agent-plus']), { home, env: {} });
+    eq([r.outcome, r.problems, r.counts.claude, r.counts.codex, r.counts.chat, r.counts.names, r.counts.sides], ['gathered', 0, 2, 2, 2, 3, undefined],
+      'a conversation whose plan comes over counts as its agent\'s, with or without its title record, and one with only its title record as a name');
+    eq([fs.existsSync(at(`${tower}/${SID(12)}.title.json`)), fs.existsSync(at(`.codex/plugins/data/agent-work-plan-agent-tower/${TID(12)}.title.json`)),
+      fs.existsSync(at(`.agent-tower-chat/plans/${OP(2)}.title.json`))], [true, true, true], 'the title records come over all the same');
+    eq(X.movedText(r.counts), 'the work plans of 2 Claude Code, 2 Codex and 2 OpenCode conversations and the names of 3 conversations',
+      'the notice says the work plans of those with a plan and the names of those with only a name');
+    eq([X.movedText({ claude: 2 }), X.movedText({ names: 6146 }), X.movedText({ codex: 1, names: 1, files: 2 }), X.movedText({ sides: 3 })],
+      ['the work plans of 2 Claude Code conversations', 'the names of 6146 conversations', 'the work plans of 1 Codex conversation, the names of 1 conversation and 2 other files', ''],
+      'plans only, names only, both, and a conversation with neither, which the notice leaves out');
+  }
+
   /* ── the title records a window writes for the conversations it lists before its gather starts ── */
   {
     const home = fs.realpathSync(tmp('switch-titled'));

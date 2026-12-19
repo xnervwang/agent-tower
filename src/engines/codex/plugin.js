@@ -373,8 +373,9 @@ function hookKeys(source = SOURCE, id = PLUGIN_ID) {
 }
 
 /*
- * config.toml as Codex reads it, through config/read: { marketplaces, plugins, hookState, compactLimit }, each table an
- * object ({} when absent). compactLimit is model_auto_compact_token_limit, 0 when unset.
+ * config.toml as Codex reads it, through config/read: { marketplaces, plugins, hookState, compactLimit, pluginsOff }, each
+ * table an object ({} when absent). compactLimit is model_auto_compact_token_limit, 0 when unset. pluginsOff is whether
+ * features.plugins is false: Codex then loads no plugin, and lists none of their hooks.
  */
 async function readConfig(server) {
   const r = await server.request('config/read', { includeLayers: false });
@@ -382,7 +383,7 @@ async function readConfig(server) {
   const table = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const limit = c.model_auto_compact_token_limit;
   return { marketplaces: table(c.marketplaces), plugins: table(c.plugins), hookState: table(c.hooks && c.hooks.state),
-    compactLimit: Number.isInteger(limit) && limit > 0 ? limit : 0 };
+    compactLimit: Number.isInteger(limit) && limit > 0 ? limit : 0, pluginsOff: table(c.features).plugins === false };
 }
 
 /*
@@ -718,6 +719,7 @@ async function statusWithConfig({ server, home, source = SOURCE, python, platfor
       installed,
       load: loadStateOf(config),
       unloadedByTokenMode: fs.existsSync(path.join(planDir(where), UNLOADED_MARKER)),
+      pluginsOff: config.pluginsOff,
       others: otherCopies(config),
     },
   };
