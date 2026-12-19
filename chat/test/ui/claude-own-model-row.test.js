@@ -71,13 +71,13 @@ test('nothing is given back after the program restarts or exits, or for another 
   const k = own.keep(null, { offered: FIRST, selection: X, heldBy: '41:1', account: '{"a":1}' }).kept;
   const now = (o) => own.keep(k, { offered: SECOND, selection: X, heldBy: '41:1', account: '{"a":1}', ...o });
   assert.equal(now({ heldBy: '52:2' }).add, null, 'another run');
-  assert.equal(now({ heldBy: '52:2' }).kept, null, 'which forgets it');
+  assert.equal(now({ heldBy: '52:2' }).kept, null, 'another run also forgets the row');
   assert.equal(now({ heldBy: '' }).add, null, 'the program gone');
   assert.equal(now({ selection: 'claude/claude-mystery-9' }).add, null, 'another choice the list has no row for');
   assert.equal(now({ selection: 'claude/claude-mystery-9' }).kept.row.id, X, 'the row stays remembered');
   assert.equal(now({ selection: 'claude/opus' }).kept.row.id, 'claude/opus', 'a listed choice is remembered in its place');
   assert.equal(now({ account: '{"a":2}' }).add, null, 'a list for another account');
-  assert.equal(now({ account: '{"a":2}' }).kept.row.id, X, 'which does not forget it');
+  assert.equal(now({ account: '{"a":2}' }).kept.row.id, X, 'another account\'s list keeps the row remembered');
   assert.equal(now({}).add.row.id, X, 'the same run, choice and account: given back');
   assert.equal(own.keep(k, { offered: [...SECOND, row('sonnet46', 'S', { resolvedModel: 'claude-sonnet-4-6' })], selection: X, heldBy: '41:1', account: '{"a":1}' }).add, null,
     'a list that has a row running the same model already offers the choice');

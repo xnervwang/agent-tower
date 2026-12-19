@@ -54,8 +54,8 @@ const SUP = { text: 'Run the checks again', supervisor: { name: 'Supervisor' } }
 test('on a Claude Code page a scheduled prompt has no Fork or rewind button and an empty menu', () => {
   const [mine, fired, bare] = page('Claude Code', [MINE, FIRED, BARE]);
   assert.equal(mine.menu, true, 'a message you typed keeps it');
-  assert.deepEqual([fired.menu, fired.acts], [false, []], 'a prompt that fired with text: no button, no menu');
-  assert.deepEqual([bare.menu, bare.acts], [false, []], 'a prompt that fired without text: no button, no menu');
+  assert.deepEqual([fired.menu, fired.acts], [false, []]);
+  assert.deepEqual([bare.menu, bare.acts], [false, []]);
 });
 
 test('while a turn runs, a scheduled prompt on a Claude Code page still has no Fork or rewind, and a typed message keeps it', () => {
@@ -64,9 +64,9 @@ test('while a turn runs, a scheduled prompt on a Claude Code page still has no F
   assert.deepEqual([fired.menu, fired.acts], [false, []]);
 });
 
-test('another conversation\'s message and a supervisor\'s on a Claude Code page keep their Fork or rewind', () => {
+test('another conversation\'s message and a supervisor\'s on a Claude Code page keep the Fork or rewind button', () => {
   const [, peer, sup] = page('Claude Code', [MINE, PEER, SUP]);
-  assert.equal(peer.menu, true, 'a message another conversation sent');
+  assert.equal(peer.menu, true, 'a message from another conversation');
   assert.equal(sup.menu, true, 'a message a supervisor passed on');
 });
 

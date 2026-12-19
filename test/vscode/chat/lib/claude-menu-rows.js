@@ -20,7 +20,8 @@
  *              notification, nothing sent to the program
  *   Thinking   with the slash alone, a row of Model with its switch on, the program's model leaving supportsThinkingOff
  *              out of its row
- *   /pl        Slash commands (/plan, /plugin) before Customize (Plugins), as the panel finds Plugins by Manage plugins
+ *   /pl        Slash commands (/plan, /plugin) before Customize (Plugins); the panel matches Plugins through its other
+ *              name, Manage plugins
  *   /sign      Account has Sign out, Switch account, /login and /logout, nothing beside them
  *   /btw       its description in the panel's wording; Switch model has Default at its right, the model menu's name
  *              for it
@@ -199,7 +200,7 @@ async function run(t) {
     check(!!fbOff, '"/feedback" still lights /feedback', fbOff || await f.evaluate(readMenu));
     await f.press('#input', 'Enter');
     const offTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
-    check(!!offTold && sentIn(log).length === sentOff, '"/feedback" and Enter then says feedback is turned off, nothing sent to the program', { notices: await notices(page), sent: sentIn(log).slice(sentOff) });
+    check(!!offTold && sentIn(log).length === sentOff, '"/feedback" and Enter then show that feedback is turned off and send nothing to the program', { notices: await notices(page), sent: sentIn(log).slice(sentOff) });
     await clearNotices();
     await f.fill('#input', '');
 

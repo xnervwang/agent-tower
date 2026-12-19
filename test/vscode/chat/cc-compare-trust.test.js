@@ -19,13 +19,13 @@ const cc = require('./lib/cc-compare');
 const LIB = path.join(__dirname, 'lib');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-/* t.call() as the window runs it: the code in an async function of `vscode` and `arg`. */
+/* t.call() as the window runs it: the code as the body of an async function taking `vscode` and `arg`. */
 const callerWith = (vscode) => ({ call: (code, arg) => new AsyncFunction('vscode', 'arg', 'require', code)(vscode, arg, require) });
 
 test('both steps call panelTrust() and do not touch Claude Code\'s trust records', () => {
   for (const name of ['cc-compare.js', 'cc-probe.js']) {
     const text = fs.readFileSync(path.join(LIB, name), 'utf8');
-    assert.match(text, /panelTrust\(t, prep\.folder\)/, `${name} asks the program`);
+    assert.match(text, /panelTrust\(t, prep\.folder\)/, `${name} calls panelTrust(t, prep.folder)`);
     assert.doesNotMatch(text, /configFile\(/, `${name} does not open Claude Code's config`);
     assert.doesNotMatch(text, /hasTrustDialogAccepted|\[T\.KEY\]/, `${name} never writes hasTrustDialogAccepted`);
   }

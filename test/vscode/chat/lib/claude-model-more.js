@@ -85,8 +85,7 @@ async function run(t) {
     await shot('model-more-01-shut', { features: ['claude-model-more'], part: EDITOR,
       expect: 'The model menu open over the message box in Dark Modern. Its rows top to bottom: "Default (recommended)", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Opus Plan Mode", "Fable 5.2" and last "More models" with a small chevron pointing down after the words. "Fable 5.2" and its line are in a dim grey with a small padlock at the right end of the row where a check would be; "More models" is in the same dim grey. One row (Default) has a check at its right end.' });
 
-    // MM2. A click on More models opens it: the folded rows appear after it, and the row stays lit and is named
-    // expanded.
+    // MM2. A click on More models.
     await f.click('#modelMenu .model-more');
     const open = await until(async () => { const m = await menu(); const r = m.rows.find((x) => x.more); return r && r.state === 'open' ? m : null; }, 10000, 200);
     if (check(!!open, 'a click on More models opens it and keeps the menu open', await menu())) {
