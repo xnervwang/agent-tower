@@ -261,6 +261,7 @@ const jumpsCompare = require('./lib/cx-jumps-compare');
 const rowFold = require('./lib/cx-row-fold');
 const approvalTyped = require('./lib/cx-approval-typed');
 const ccCompare = require('./lib/cc-compare');
+const officialPackage = require('./lib/official-package');
 
 /*
  * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
@@ -514,12 +515,25 @@ async function main() {
      page (lib/cx-jumps-compare.js), cx-row-fold presses its rows (lib/cx-row-fold.js) and cx-approval-typed has an
      approval come while the user types in its box (lib/cx-approval-typed.js). */
   const comparing = compare.wanted(picked) || jumpsCompare.wanted(picked) || rowFold.wanted(picked) || approvalTyped.wanted(picked);
-  if (comparing) neighbours.push(compare.official());
-  /* The cc-compare steps picture each state in Claude Code's own panel too (lib/cc-compare.js). */
-  if (ccCompare.wanted(picked)) neighbours.push(ccCompare.official());
+  /* An extension of the first window that cannot be installed ends the run before its first step, with a failed check
+     and the summary line that both name it (lib/official-package.js installFailure()), so that the job's annotations
+     and a script reading the summary see what stopped it. */
+  const notRun = (why, detail = '') => {
+    if (detail) console.log(detail.split(/\r?\n/).map((l) => `        ${l}`).join('\n'));
+    console.log(`  FAIL  ${why}`);
+    console.log(`\nVS Code window: 0 passed, 1 failed, 0 skipped; not run: ${why}`);
+    netGuard.stop();
+    process.exitCode = 1;
+  };
+  try {
+    if (comparing) neighbours.push(compare.official());
+    /* The cc-compare steps picture each state in Claude Code's own panel too (lib/cc-compare.js). */
+    if (ccCompare.wanted(picked)) neighbours.push(ccCompare.official());
+  } catch (e) { notRun(e.message); return; }
+  if (neighbours.length) console.log(`  note  installed beside Agent Tower: ${neighbours.join(', ')}`);
   for (const ext of [vsix, ...neighbours]) {
     const r = code(['--install-extension', ext, `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`, '--force'], env);
-    if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
+    if (r.status !== 0) { notRun(officialPackage.installFailure(ext, r.out), r.out); return; }
   }
   console.log(code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
   const mainWindow = windowOf(guardCodex(p.exts, p.codexHome, p.folder).bare, env);
@@ -6382,7 +6396,7 @@ async function main() {
       const tool = (argv) => code([...argv, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`], qEnv);
       for (const x of [...install, ...(tower ? [vsix] : [])]) {
         const r = tool(['--install-extension', x, '--force']);
-        if (r.status !== 0) throw new Error(`installing ${x} for VS Code ${name} failed: ${r.out}`);
+        if (r.status !== 0) throw new Error(`installing ${x} for VS Code ${name} failed${officialPackage.missing(x)}: ${r.out}`);
       }
       /* Codex's extension, installed here or brought by one that depends on it, and any release of it put in while the
          VS Code runs, go through the guard too. */
