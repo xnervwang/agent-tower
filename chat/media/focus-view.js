@@ -257,7 +257,10 @@
   }
 
   /*
-   * The words of the row for a run of calls `calls` (the conversation's own, a subagent's left out), in parts:
+   * The words of the row for a run of calls `calls` (the conversation's own), in parts. `opts.sub`, where a page gives
+   * it, are the calls of the subagents the run's calls started (a Claude Code page's, { id, name, state, outcome, at }),
+   * which the Claude Code panel counts with the run's own, failed, stopped and running too, and whose call running last
+   * it names; what the run did (`words`) is the run's own calls' alone.
    *   live    what the call running now does ("Running a command…", "Waiting for permission…"), "Thinking…" with none
    *           running while `opts.thinking` says the model thinks, or '';
    *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running, and
@@ -274,10 +277,12 @@
    */
   function lineWords(calls, opts = {}) {
     const list = (calls || []).filter(Boolean);
-    const n = list.length;
+    const sub = Array.isArray(opts.sub) ? opts.sub.filter(Boolean) : [];
+    const all = sub.length ? [...list, ...sub] : list;
+    const n = all.length;
     const count = `${counted(n)} ${plural(n, 'tool call')}`;
-    const states = statesOf(list, opts.declined, opts.blocked);
-    const running = list.filter((it) => it.state === 'running');
+    const states = statesOf(all, opts.declined, opts.blocked);
+    const running = all.filter((it) => it.state === 'running');
     const failed = states.some(([, w]) => w === 'failed');
     const state = running.length ? 'running' : failed ? 'error' : 'done';
     const statesText = (sep, alone) => states.map(([a, w]) => `${sep}${alone && n === 1 && a === 1 ? w : `${counted(a)} ${w}`}`).join('');
@@ -357,9 +362,11 @@
    * the run's row (handFocus), as does a Collapse row that goes once its run folds, and a row place() moves keeps the
    * focus it or its button holds. `under(key)`, where a page gives it, names rows of its own that go between a run's
    * row and its Run in background row, folded or open (a Claude Code page's rows of the subagents that run,
-   * media/claude-focus-agents.js); place() puts them there and takes out those no run names any more.
+   * media/claude-focus-agents.js); place() puts them there and takes out those no run names any more. `subCalls(key)`,
+   * where a page gives it, the calls of the subagents a run's calls started, as they are now, which the run's row counts
+   * with its own (lineWords `opts.sub`; a Claude Code page's, media/chat.js focusSubCalls).
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -435,7 +442,8 @@
     }
     function paint(r) {
       const list = calls(r);
-      const w = lineWords(list, { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn() });
+      const sub = typeof subCalls === 'function' ? subCalls(r.run) : null;
+      const w = lineWords(list, { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub });
       const open = isOpen(r.run);
       /* `has-subs` while the page puts rows of its own under the row (`under`). */
       const subs = typeof under === 'function' && (under(r.run) || []).length > 0;
@@ -458,7 +466,7 @@
             if (w.lines.removed) lines.append(make('i', 'focus-removed', `\u00a0\u2212${counted(w.lines.removed)}`));
             r.label.append(lines);
           }
-          const alone = !!w.words && list.length === 1;
+          const alone = !!w.words && list.length + (Array.isArray(sub) ? sub.length : 0) === 1;
           for (const [a, word] of w.states) {
             r.label.append(doc.createTextNode(w.words ? '\u00a0· ' : ' · '));
             r.label.append(make('i', `focus-state ${word}`, alone && a === 1 ? word : `${counted(a)} ${word}`));

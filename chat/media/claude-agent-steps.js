@@ -4,8 +4,11 @@
 
 'use strict';
 /*
- * On a Claude Code page, the steps of a subagent are drawn under the row of the Agent call that started it while the
- * turn that waits for it runs, as the Claude Code panel's new look draws a subagent's own messages. Each step is a row
+ * On a Claude Code page, the steps of a subagent are drawn while the turn that waits for it runs, as the Claude Code
+ * panel's new look draws a subagent's own messages: in the log in the order they come, after the rows of the model's
+ * reply that made the calls, since a subagent's messages come once the reply's calls have all come. So the steps of all
+ * the subagents of one reply are drawn together, in the order they came, under the reply's last Agent call's row
+ * (chat.js paintAgentSteps, paintAll()), and none under the others. Each step is a row
  * on the log's line: a message in the reply's look with a grey dot, a call with a dot for its state, headed as the panel
  * heads the call's row (claude-call-head.js: a file's name as a link, then what follows it and its folder in grey, or the
  * call's words) and drawn whole and open, as the panel draws the same call's row in the main conversation: a command's
@@ -33,6 +36,10 @@
  *                              draw keeps its row; a step's folded row that was open stays open when drawn again. The
  *                              log's line runs from the call's dot to the last step's (lineInto()), measured once the
  *                              box is laid out and again as its size changes.
+ *   paintAll(entry, members, d)
+ *                              the same for the steps of several subagents together (merged()), `members` being
+ *                              [{ child, background }]; with none to draw the box is hidden.
+ *   merged(members)            those steps in the order they came: { entries, dropped }, or null for none.
  *   bodyOf(step, d)            what a call step's whole row has besides its head: { end, box } (see bodyOf()).
  *   readWords(result, input)   what a Read's row says at its right.
  *
@@ -243,11 +250,34 @@
     return p;
   }
 
+  /* The steps of the subagents `members` ([{ child, background }]) to draw together, in the order they came among the
+     conversation's subagents (each step's `n`, src/ui/view-model.js childStep; one without it after those with it, in
+     the members' order), the steps of each as steps() gives them, and how many were dropped from the start of their
+     lists; null for none. */
+  function merged(members) {
+    const all = [];
+    let dropped = 0;
+    (members || []).forEach((m, k) => {
+      const s = m ? steps(m.child, m.background === true) : null;
+      if (!s) return;
+      dropped += s.dropped;
+      s.entries.forEach((e, i) => all.push({ e, k, i }));
+    });
+    if (!all.length) return null;
+    const order = (x) => (Number.isFinite(x.e.n) ? x.e.n : Infinity);
+    all.sort((a, b) => (order(a) === order(b) ? a.k - b.k || a.i - b.i : order(a) - order(b)));
+    return { entries: all.map((x) => x.e), dropped };
+  }
+
   function paint(entry, item, d = {}) {
+    return paintAll(entry, item && item.kind === 'tool' && item.child ? [{ child: item.child, background: d.background === true }] : [], d);
+  }
+
+  function paintAll(entry, members, d = {}) {
     if (!entry || !entry.el) return false;
     const doc = d.doc || entry.el.ownerDocument;
     const had = parts.get(entry);
-    const shown = item && item.kind === 'tool' && item.child ? steps(item.child, d.background === true) : null;
+    const shown = merged(members);
     entry.el.classList.toggle(ROW, !!shown);
     if (!shown) {
       if (had) had.box.hidden = true;
@@ -277,5 +307,5 @@
     return true;
   }
 
-  return { steps, paint, lineInto, bodyOf, readWords, BOX, ROW, ROW_DOT, STEP_DOT, HIDDEN_CALLS };
+  return { steps, merged, paint, paintAll, lineInto, bodyOf, readWords, BOX, ROW, ROW_DOT, STEP_DOT, HIDDEN_CALLS };
 }));

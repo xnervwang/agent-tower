@@ -231,6 +231,18 @@ test('a subagent in the foreground has nothing at its row\'s right, no icon and 
   assert.deepEqual([end.hidden, end.textContent, link.hidden], [false, 'Bash · Sleep for 300 seconds', false], 'its words and its icon');
 });
 
+test('a subagent in the foreground whose call ended in an error has no icon, and the word for how it ended where there is one, as the Claude Code panel draws it', () => {
+  const r = row();
+  CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Lint the docs', child: child({ status: 'failed', ended: 5000 }) }, { show: () => {}, fore: true });
+  const end = r.head.querySelector('.agent-end');
+  const link = r.head.querySelector('.agent-report');
+  assert.deepEqual([end.hidden, end.textContent, end.classes.has('failed'), link.hidden], [false, 'Failed', true, true], 'one that failed of itself: Failed, and no icon though the map lists it');
+  CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Rebuild the index', child: child({ status: 'stopped', ended: 5000 }) }, { show: () => {}, ended: true, fore: true });
+  assert.deepEqual([end.hidden, link.hidden], [true, true], 'one the user stopped, whose result is the program\'s line for a stop: nothing at its right, no icon');
+  CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Lint the docs', child: child({ status: 'failed', ended: 5000 }) }, { show: () => {}, fore: false });
+  assert.equal(link.hidden, false, 'one in the background keeps its icon');
+});
+
 test('a failed subagent\'s words are a failure\'s pill; a call without a subagent is no subagent row', () => {
   const r = row();
   CR.paintAgent(r, { name: 'Agent', state: 'done', child: child({ status: 'failed', ended: 5000 }) }, {});

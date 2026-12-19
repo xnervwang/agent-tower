@@ -19,9 +19,11 @@
  *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
  *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
  *                         Interrupted or Stopped), then the icon that opens its details on the agent map when the map
- *                         lists it, and a ring for its dot while it works. A subagent in the foreground whose call
- *                         did not fail has none of them, running or ended, and the dot of a call: the Claude Code
- *                         panel says what a subagent does, and links its transcript, only for one in the background. Its start and end times are
+ *                         lists it, and a ring for its dot while it works. A subagent in the foreground has no icon
+ *                         and the dot of a call, and nothing at the line's right but, once its call failed, the
+ *                         word for how it ended (Failed), as the Claude Code panel writes it on any call that failed:
+ *                         the panel says what a subagent does, and links its transcript, only for one in the
+ *                         background. Its start and end times are
  *                         kept in a box under the line, a box the page does not draw (claude-running-rows.css), as the
  *                         panel's new look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
@@ -229,7 +231,9 @@
     const p = partsOf(entry);
     const child = item.child;
     entry.el.classList.toggle(RUNS, !fore && (child.status === 'running' || (item.state === 'running' && !child.status)));
-    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, fore);
+    /* A subagent in the foreground whose call ended in an error keeps the word for how it ended (agentEnd()), as the
+       panel writes it on the row of any call that failed. */
+    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, fore && item.state !== 'error');
     const words = end ? end.words : '';
     const verb = end && end.verb ? end.verb : '';
     if (p.words.textContent !== words) p.words.textContent = words;

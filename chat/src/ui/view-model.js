@@ -1582,10 +1582,12 @@ function headFields(input) {
 /* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
    subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
    not appended to the text of a replayed step. */
-function childStep(c, e, replayed = false, engine = '') {
+function childStep(c, e, replayed = false, engine = '', came = null) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
-  const mark = replayed ? { replayed: true } : {};
+  /* A step that begins here keeps when it came and where it comes among the steps of all the conversation's subagents
+     (`came`: { at, n }), as a Claude Code page lays a turn's subagents' steps out in the order they came. */
+  const mark = { ...(replayed ? { replayed: true } : {}), ...(came ? { at: came.at, n: came.n } : {}) };
   if ((e.type === 'text' || e.type === 'reasoning') && e.delta) {
     const kind = e.type;
     if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
@@ -1684,7 +1686,10 @@ function onSubagent(s, ev, at) {
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine);
+  /* The steps the conversation's subagents have had so far, those dropped from the start of their lists too: where a
+     step that begins with this event comes among them. */
+  const n = Object.values(s.children || {}).reduce((sum, x) => sum + (x && Array.isArray(x.entries) ? x.entries.length + (Number(x.dropped) || 0) : 0), 0);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine, { at, n });
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
