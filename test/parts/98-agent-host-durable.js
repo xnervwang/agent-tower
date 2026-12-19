@@ -658,7 +658,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       eq(textOf(redrawn ? nowOf(redrawn) : seen), 'approved: accept', 'Codex gets the answer and the turn ends approved');
       eq(logged().filter((l) => l.answer === Number(perm.requestId)).length, 1, 'Codex was answered once');
       eq(agents(), program, 'the same app-server ran on, taken on by the second host, with no initialize sent again');
-      eq(logged().filter((l) => l.method === 'initialize').length, 1, 'it was sent initialize once, by the first host');
+      /* test/fake-codex/adopt.js writes each initialize with the pid of the stand-in that got it, and any stand-in this
+         channel starts writes to the same log: the count is of the app-server's own. */
+      const inits = logged().filter((l) => l.method === 'initialize').map((l) => l.pid);
+      eq(inits.filter((pid) => (program || []).includes(pid)).length, 1,
+        `it was sent initialize once, by the first host (the app-server ${JSON.stringify(program)}; every stand-in that got one: ${JSON.stringify(inits)})`);
 
       /* A reply under way; its host is killed in the middle. */
       resets.length = 0;
