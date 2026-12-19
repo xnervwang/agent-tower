@@ -7,9 +7,12 @@
    program lists a Default that takes the five efforts and a second model whose entry leaves supportsEffort out, as
    Claude Code lists some models; it moves between them on set_model, and says on get_settings the model it applies
    and no effort, as a program that has not said which effort it applies. */
+/* The model the stand-in runs and reports, which Default resolves to, so that the menu checks Default as for the real
+   program. */
+const OWN = 'claude-stand-in-1';
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODELS = Object.freeze([
-  Object.freeze({ value: 'default', resolvedModel: 'stand-in-1', displayName: 'Default', description: 'Use the default model (currently Stand-in 1)',
+  Object.freeze({ value: 'default', resolvedModel: OWN, displayName: 'Default', description: 'Use the default model (currently Stand-in 1)',
     supportsEffort: true, supportedEffortLevels: LEVELS }),
   Object.freeze({ value: 'stand-in-quick', resolvedModel: 'stand-in-quick', displayName: 'Quick', description: 'A model with no effort field' }),
 ]);

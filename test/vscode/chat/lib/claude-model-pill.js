@@ -73,7 +73,9 @@ function readPill() {
     bg: rgba(c.backgroundColor), pillBg: rgba(pc.backgroundColor), pillPad: [pc.paddingLeft, pc.paddingRight].map(parseFloat), ring,
     outline: { style: c.outlineStyle, width: parseFloat(c.outlineWidth), offset: parseFloat(c.outlineOffset), color: rgba(c.outlineColor) },
     name: name ? rgba(getComputedStyle(name).color) : null, effort: effort ? rgba(getComputedStyle(effort).color) : null, effortText: effort ? effort.textContent.trim() : '',
-    menu: menu && !menu.hidden && menu.getClientRects().length ? box(menu) : null, rows };
+    menu: menu && !menu.hidden && menu.getClientRects().length ? box(menu) : null, rows,
+    /* The name the button gives the model, and the name of the row its menu checks, while it is open. */
+    named: name ? name.textContent.trim() : '', checked: menu && !menu.hidden ? [...menu.querySelectorAll('.model-row.current .menu-name')].map((n) => n.textContent.trim()) : [] };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most; two fully clear colours are the
@@ -145,7 +147,7 @@ async function run(t) {
         'hc: a dashed ring of the focus colour, 1px wide and 1px inside the button', { outline: over.outline, want: want.accent });
       else check(over.outline.style === 'none', `${name}: no ring under the pointer`, over.outline);
       if (name === 'dark') await shot('claude-model-pill-01-hover-dark', { features: ['claude-model-pill'], part: EDITOR,
-        expect: 'A Claude Code chat tab in Dark Modern, the pointer on the model button under the message box: the words "Other model Medium" ("Medium" as light as the model\'s name; the program runs a model its list has no row of) on a faint grey rounded box 26 pixels high that reaches 6 pixels past the words at each end and is exactly as high as the + and / buttons and the context ring before it, 2 pixels after the ring. No outline or ring round the box, no menu open.' });
+        expect: 'A Claude Code chat tab in Dark Modern, the pointer on the model button under the message box: the words "Default Medium" ("Medium" as light as the model\'s name) on a faint grey rounded box 26 pixels high that reaches 6 pixels past the words at each end and is exactly as high as the + and / buttons and the context ring before it, 2 pixels after the ring. No outline or ring round the box, no menu open.' });
 
       await f.click('#model');
       await away(f);
@@ -157,13 +159,15 @@ async function run(t) {
         if (name === 'hc') check(open.outline.style === 'dashed' && near(open.outline.offset, -1) && same(open.outline.color, want.accent), 'hc: and the dashed ring of the focus colour', open.outline);
         else check(open.outline.style === 'none', `${name}: and no ring`, open.outline);
         check(near(open.menu.x, open.btn.x), `${name}: the menu's left edge is on the button's`, { menu: open.menu, btn: open.btn });
+        check(open.named === 'Default' && open.checked.join() === 'Default', `${name}: the program runs the model its Default resolves to: the button names Default and the menu checks Default, as the panel's`,
+          { named: open.named, checked: open.checked });
       }
       if (name === 'dark') await shot('claude-model-pill-02-open-dark', { features: ['claude-model-pill'], part: EDITOR,
-        expect: 'The same tab with the model menu open over the message box, its left edge straight above the left edge of the model button. The button under the box still on its faint grey rounded fill, "Other model Medium" in light grey, the pointer not on it. No coloured ring or outline round the button.' });
+        expect: 'The same tab with the model menu open over the message box, its left edge straight above the left edge of the model button, the Default row checked. The button under the box still on its faint grey rounded fill, "Default Medium" in light grey, the pointer not on it. No coloured ring or outline round the button.' });
       else if (name === 'light') await shot('claude-model-pill-03-open-light', { features: ['claude-model-pill'], part: EDITOR,
-        expect: 'The same tab in Light Modern with the model menu open: under the message box the model button "Other model Medium" in dark grey on a faint grey rounded fill 26 pixels high, "Medium" as dark as the model\'s name, the menu\'s left edge above the button\'s. No outline round the button.' });
+        expect: 'The same tab in Light Modern with the model menu open: under the message box the model button "Default Medium" in dark grey on a faint grey rounded fill 26 pixels high, "Medium" as dark as the model\'s name, the menu\'s left edge above the button\'s. No outline round the button.' });
       else await shot('claude-model-pill-04-open-hc', { features: ['claude-model-pill'], part: EDITOR,
-        expect: 'The same tab in Default High Contrast (black ground, white words) with the model menu open: the model button "Other model Medium" in white with no fill, its rounded edge drawn as a dashed line, orange dashes with light blue between them; the context ring and the other buttons with no such line. No grey fill anywhere on the button.' });
+        expect: 'The same tab in Default High Contrast (black ground, white words) with the model menu open: the model button "Default Medium" in white with no fill, its rounded edge drawn as a dashed line, orange dashes with light blue between them; the context ring and the other buttons with no such line. No grey fill anywhere on the button.' });
 
       await page.keyboard.press('Escape');
       await away(f);
