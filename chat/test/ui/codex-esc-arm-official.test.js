@@ -196,7 +196,7 @@ test('a held Esc arms nothing, and an Esc within 500ms of one held down is left 
   p.input.focus();
   assert.ok(leftAlone(p, p.key('Escape', { repeat: true, t: 1000 })), 'a repeat with nothing armed');
   assert.ok(leftAlone(p, p.key('Escape', { t: 1400 })), 'a press 400ms after it');
-  assert.ok(leftAlone(p, p.key('Escape', { t: 1800 })), 'and 400ms after that one, which started the moment again');
+  assert.ok(leftAlone(p, p.key('Escape', { t: 1800 })), 'and 400ms after that one, because that press restarted the quiet moment');
   const after = p.key('Escape', { t: 2400 });
   assert.equal(after.stopped, true);
   assert.ok(p.armed(), 'past the quiet moment Esc arms the stop');
@@ -244,14 +244,14 @@ test('Esc inside a card that handles Esc itself goes on to the card, arms nothin
   assert.equal(p.armed(), false);
 }));
 
-test('while a request\'s card takes the message box\'s place, an Esc the card does not handle is taken without arming or stopping the turn; a question folded away from the box is no reason to leave Esc alone', () => withPage((p) => {
+test('while a request\'s card takes the message box\'s place, an Esc the card does not handle is taken without arming or stopping the turn; a question folded away from the box does not change what Esc does', () => withPage((p) => {
   p.run(true);
   p.state.items = [{ kind: 'question', turn: 1 }];
   p.bottom.setAttribute(CH.APPROVAL_COVERS, '');
   const other = p.el('input', 'rename');
   p.doc.body.append(other);
   other.focus();
-  assert.ok(leftAlone(p, p.key('Escape', { t: 100 })), 'from another field, the box out of the page: taken, nothing armed, not on to chat.js');
+  assert.ok(leftAlone(p, p.key('Escape', { t: 100 })), 'from another field, the box out of the page: taken, nothing armed, and chat.js does not get it');
   assert.ok(leftAlone(p, p.key('Escape', { t: 900 })), 'and again');
   p.hear({ type: 'composer', escapeStops: false });
   assert.equal(p.key('Escape', { t: 2000 }).stopped, false, 'with escapeStops off the key goes on to the page');
@@ -264,7 +264,7 @@ test('while a request\'s card takes the message box\'s place, an Esc the card do
   assert.ok(p.armed());
   assert.equal(p.key('Escape', { t: 3600 }).stopped, false, 'the second goes on to chat.js, which stops the turn');
   p.state.items = [{ kind: 'permission', turn: 1 }];
-  assert.equal(p.key('Escape', { t: 6000 }).stopped, false, 'a permission request waiting still has Esc to itself');
+  assert.equal(p.key('Escape', { t: 6000 }).stopped, false, 'a waiting permission request still handles Esc itself');
   assert.equal(p.armed(), false);
 }));
 
@@ -309,7 +309,7 @@ test('Esc with no turn running and nothing open gives the message box the focus,
   assert.equal(p.doc.activeElement, p.log);
 }));
 
-test('the arming is the running turn\'s: it ends once no turn runs and once a message is sent, so the next turn\'s first Esc arms again', () => withPage((p) => {
+test('the arming belongs to the running turn: it ends when the turn ends and when a message is sent, so the next turn\'s first Esc arms again', () => withPage((p) => {
   p.run(true);
   p.input.focus();
   p.key('Escape', { t: 100 });
