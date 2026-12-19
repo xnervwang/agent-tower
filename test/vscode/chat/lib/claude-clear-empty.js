@@ -16,6 +16,7 @@
  * leaves the view a new one with the keyboard in its box too. The channel setting, the agent of new conversations,
  * the theme and the tabs are put back.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 const { kit, readMenu, sentIn, EDITOR } = require('./t1-menu');
 const { sideLeftAsFound } = require('./editor-room');
@@ -118,7 +119,7 @@ async function run(t) {
     }
     /* A bare /clear in the sidebar's conversation: the view's new one has the keyboard in its box. */
     await call('await vscode.workspace.getConfiguration().update("agentTower.chat.engine", "claude", vscode.ConfigurationTarget.Global); return true;');
-    await call('await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;');
+    await call(NEW_IN_SIDEBAR);
     /* The view may build its page again as the new conversation starts: the box is found again until it takes the
        words. */
     let side = null;

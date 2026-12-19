@@ -38,6 +38,7 @@
  * set on it, the channel setting and the secondary side bar, closed again when it was before the step, are put back as
  * they were.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
@@ -253,7 +254,7 @@ async function run(t) {
     await engine('claude');
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    await call(NEW_IN_SIDEBAR);
     const side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
     const f = side ? await inSide(side, 30000) : null;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code',

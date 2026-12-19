@@ -63,7 +63,7 @@ const MESSAGE = `Message from "Release checks" (codex:${CX}), not from the user:
 
 test("the Command Palette's New commands start conversations through newConversationId(), and every page comes from show() with the trust gate", () => {
   for (const [command, call] of [['newConversation', 'newConversation()'],
-    ['newClaudeConversation', "newConversationId({ engine: 'claude', user: true })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar', waits: true, user: true })"]]) {
+    ['newClaudeConversation', "newConversationId({ engine: 'claude', user: true })"], ['newConversationInSidebar', "newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true })"]]) {
     const line = INDEX.split('\n').find((l) => l.includes(`registerCommand(\`\${brand.prefix}.${command}\``));
     assert.ok(line && line.includes(call), `${command} calls ${call}`);
   }

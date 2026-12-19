@@ -16,6 +16,7 @@
  * answer and no Interrupted row. The theme, the channels, the engine for new conversations, the tabs and the side bar
  * are put back as they were.
  */
+const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
@@ -187,7 +188,7 @@ async function run(t) {
     await engine('claude');
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const sideBefore = ((await ext('return api.test.sidebar();')) || {}).current || '';
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    await call(NEW_IN_SIDEBAR);
     const side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== sideBefore ? s.current : null; }, 30000);
     const s = side ? await inSide(side, 30000) : null;
     if (check(!!s && (await s.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Conversation in Side Bar shows a new Claude Code conversation in the secondary side bar', await ext('return api.test.sidebar();'))) {
