@@ -7,8 +7,8 @@
  * What a Codex page draws as Codex's own draws it, on a conversation's page and on the sidebar's home page:
  *   Share feedback   one dialog built and styled once for both pages, at Codex's sizes: 20px inside, the title at
  *                    16px, round 31px chips, the details at 12px, a 14px logs box, the line 16px from each side, and
- *                    Submit 28px high with room for its spinner; not modal, as Codex's: with the focus in it Tab and
- *                    Shift+Tab go round its controls and Esc closes it, with the focus out of it they are the page's
+ *                    Submit 28px high with room for its spinner; not modal, as Codex's: its keys work only while the
+ *                    focus is in it
  *   the effort       a stop that is neither Ultra nor Persistent: a white 28px knob on a 24px track with 4px ticks,
  *                    no focus ring of its own, the effort's name at 14px in the chart blue's tint and the model under
  *                    it at 11px in the text colour at 65%
@@ -34,7 +34,7 @@ function fakeDocument() {
   const doc = { activeElement: null, listeners: {} };
   doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
   doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
-  /* A key pressed where the focus is, as the document's listeners hear it. */
+  /* A key pressed where the focus is, sent to the document's keydown listeners. */
   doc.press = (key, more = {}) => {
     const ev = { key, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...more };
     for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
@@ -174,7 +174,7 @@ test('with the focus in it Tab and Shift+Tab go round its controls and Esc close
   assert.deepEqual([went(false), went(false), went(false), went(false)], [['logs', true], ['Learn more', true], ['×', true], ['Bug', true]],
     'Tab goes on round its controls, from its last (Submit waits for a kind and details) back to ×');
   assert.deepEqual([went(true), went(true), went(true)], [['×', true], ['Learn more', true], ['logs', true]], 'and Shift+Tab back round them, from × to its last');
-  /* The page under it is usable: the focus goes out to the message box and stays there. */
+  /* The page under it is usable: the focus goes out to the message box. */
   const input = doc.createElement('textarea');
   input.focus();
   assert.equal(doc.press('Tab').defaultPrevented, false, 'with the focus out of it Tab is the page\'s');

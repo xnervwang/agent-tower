@@ -115,7 +115,7 @@ test('the suggestion of Approve for me has its two buttons, without the sentence
   assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'and the card is gone, the message box back, as Codex\'s card is');
 });
 
-test('a suggestion that comes after one was answered shows its own card, as Codex\'s panel suggests Approve for me again', () => {
+test('a suggestion that comes after one was answered shows its own card, as on Codex\'s panel', () => {
   const { part, posted, dock, form } = makePart();
   part.createOther({}, NUDGE);
   byText(nudgeCard(dock), 'Approve for me').click();
@@ -124,10 +124,10 @@ test('a suggestion that comes after one was answered shows its own card, as Code
   const card = nudgeCard(dock);
   assert.deepEqual([!!card && byText(card, 'Want fewer approval prompts?') != null, form.hidden], [true, true], 'the next suggestion takes the message box\'s place again');
   byText(card, 'Keep manual approvals').click();
-  assert.deepEqual([posted.filter((m) => m.type === 'codexNudgeOff').length, nudgeCard(dock), form.hidden], [1, null, false], 'and is answered on its own card');
+  assert.deepEqual([posted.filter((m) => m.type === 'codexNudgeOff').length, nudgeCard(dock), form.hidden], [1, null, false], 'Keep manual approvals on the new card answers it');
 });
 
-test('a suggestion the engine takes back takes its card away and gives the message box back, with nothing said to the host', () => {
+test('a suggestion the engine withdraws loses its card and the message box comes back, with no answer sent to the host', () => {
   const { part, posted, dock, form } = makePart();
   const entry = {};
   part.createOther(entry, NUDGE);
@@ -135,11 +135,11 @@ test('a suggestion the engine takes back takes its card away and gives the messa
   /* Its row again with its id, marked withdrawn: as the conversation goes on in another app-server, or once Keep manual
      approvals was chosen in another page. */
   part.fillOther(entry, { ...NUDGE, withdrawn: true });
-  assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'the card is gone and the message box back, as Codex\'s card goes then');
-  assert.deepEqual(posted.filter((m) => /^codexNudge/.test(m.type)), [], 'nothing is answered for it');
+  assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'the card is gone and the message box is back, as on Codex\'s panel');
+  assert.deepEqual(posted.filter((m) => /^codexNudge/.test(m.type)), [], 'no answer is sent for it');
 });
 
-test('a page drawn again from the log draws no card for a suggestion that was answered or withdrawn', () => {
+test('a page redrawn from the log shows no card for a suggestion that was answered or withdrawn', () => {
   /* The page's model, as the host keeps it for each page that loads: the suggestion's row, then that row again marked
      withdrawn once it was answered. */
   const row = { type: 'other', kind: 'autoReviewNudge', id: 'autoReviewNudge:c1:5', title: NUDGE.title, text: NUDGE.text, status: 'done', at: 5 };
@@ -148,13 +148,13 @@ test('a page drawn again from the log draws no card for a suggestion that was an
   const shown = state.items.find((it) => it.otherKind === 'autoReviewNudge');
   const first = makePart();
   first.part.createOther({}, shown);
-  assert.notEqual(nudgeCard(first.dock), null, 'a page drawn while it stands shows its card');
+  assert.notEqual(nudgeCard(first.dock), null, 'a page drawn before the suggestion is answered shows its card');
   state = VM.reduce(state, { ...row, withdrawn: true, at: 6 }, 6);
   const items = state.items.filter((it) => it.otherKind === 'autoReviewNudge');
   assert.deepEqual(items.map((it) => [it.id, it.withdrawn]), [[shown.id, true]], 'the row stays one item, marked withdrawn');
   const again = makePart();
   again.part.createOther({}, items[0]);
-  assert.deepEqual([nudgeCard(again.dock), again.form.hidden], [null, false], 'and a page drawn again from it shows no card, its message box in place');
+  assert.deepEqual([nudgeCard(again.dock), again.form.hidden], [null, false]);
 });
 
 test("the rail is measured again as the suggestion's card comes and goes, as for a request in the message box's place (rail-over.js)", () => {

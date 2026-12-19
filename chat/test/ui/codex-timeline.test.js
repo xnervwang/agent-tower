@@ -946,9 +946,9 @@ test("in the everyday detail mode a row that does not open is not a button, as C
     "back in the default mode it is a button again, open as before, with chat.js's tip until chat.js draws the row again");
 });
 
-test("on a Codex page a click in a command's output or on the command opens nothing, as on Codex's page, while its count's Open in editor still opens the output", () => {
+test("on a Codex page, as on Codex's own, a click on a command or in its output opens nothing, while Open in editor under a long output still opens it", () => {
   assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && P\.isShell\(entry\.item\.name\)\)\n/,
-    "a command's boxes on a Codex page, its output and the command, are never cut for a click, however long the command is for a narrow page");
+    "on a Codex page the command and its output never count as cut, however long the command and however narrow the page");
   assert.match(PAGE, /entry\.outOpen\.addEventListener\('click', \(e\) => \{\n\s+e\.stopPropagation\(\);\n\s+if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/,
     'Open in editor under a long output opens it');
 });

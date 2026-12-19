@@ -141,13 +141,13 @@ test('the suggestion of Approve for me answered, or turned off, lets the engine 
   const listeners = [];
   const memo = memoOf();
   const h = make({ memo, conv: { dismissNudge: (keep) => { kept.push(keep); }, on: (fn) => { listeners.push(fn); return () => {}; } } });
-  assert.deepEqual(kept, [], 'nothing is said to a conversation while Keep manual approvals was never chosen');
+  assert.deepEqual(kept, [], 'nothing is said to a conversation as it opens, while Keep manual approvals was never chosen');
   h.part.onMessage({ type: 'codexNudgeDismiss' });
   h.part.onMessage({ type: 'codexNudgeOff' });
   assert.deepEqual(kept, [false, true], 'Approve for me lets the conversation count for the next suggestion; Keep manual approvals ends its counting');
   await settle();
   listeners.forEach((fn) => fn({ type: 'other', kind: 'autoReviewNudge', id: 'n1' }));
-  assert.deepEqual(kept, [false, true, true], 'a suggestion that comes once it is off holds nothing back and ends the counting');
+  assert.deepEqual(kept, [false, true, true], 'a suggestion that comes after it is turned off is dismissed at once');
   assert.deepEqual(h.last('codexNudge'), { type: 'codexNudge', off: true }, 'and its page draws no card for it');
   const later = [];
   make({ memo, conv: { id: 'another', dismissNudge: (keep) => { later.push(keep); } } });
@@ -166,10 +166,10 @@ test('Keep manual approvals in one page takes the suggestion away in every other
   assert.deepEqual(b.last('codexNudge'), { type: 'codexNudge', off: false });
   a.part.onMessage({ type: 'codexNudgeOff' });
   assert.deepEqual([asked.a, asked.b, asked.c], [[true], [true], []], 'the other open conversation ends its counting and takes back the suggestion it shows; a closed page is not asked');
-  assert.deepEqual(b.last('codexNudge'), { type: 'codexNudge', off: true }, 'and its page draws no card any more');
+  assert.deepEqual(b.last('codexNudge'), { type: 'codexNudge', off: true });
   await settle();
   listeners.forEach((fn) => fn({ type: 'other', kind: 'autoReviewNudge', id: 'n1', withdrawn: true }));
-  assert.deepEqual(asked.b, [true], 'the row of a suggestion taken back is no new suggestion');
+  assert.deepEqual(asked.b, [true], 'a withdrawn suggestion\'s row does not count as a new suggestion');
   a.part.dispose();
   b.part.dispose();
 });

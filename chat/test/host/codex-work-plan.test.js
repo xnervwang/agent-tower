@@ -256,7 +256,7 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
   const first = t.plan.answerTrustAsk('trust');
   assert.equal(t.plan.trustAsk().busy, true, 'the ask is marked busy while the trust is being written');
   assert.equal(await first, false, 'the list changed: nothing is trusted');
-  assert.match(t.plan.trustAsk().detail, /^Codex skips 3 work plan hooks until you trust them/, 'the ask names the new list');
+  assert.match(t.plan.trustAsk().detail, /^Codex skips 3 work plan hooks until you trust them/);
   assert.equal(t.plan.trustAsk().busy, false);
   assert.equal(await t.plan.answerTrustAsk('trust'), true);
   const trusts = t.f.calls.filter((c) => c[0] === 'trustPluginHooks').map((c) => c[1].shown);
@@ -335,7 +335,7 @@ test('Not now puts the pages\' ask away for that list in this window; a list tha
   await t.plan.sync();
   await t.plan.whenIdle();
   await t.plan.beforeTurn();
-  assert.match((t.plan.trustAsk() || {}).detail || '', /^Codex skips 2 work plan hooks until you trust them/, 'another list is asked about');
+  assert.match((t.plan.trustAsk() || {}).detail || '', /^Codex skips 2 work plan hooks until you trust them/, 'the ask is about the other list');
   t.plan.dispose();
 });
 

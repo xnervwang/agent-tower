@@ -98,29 +98,29 @@ test('Goal\'s cross in the home toolbar is the round one Codex\'s home page draw
   assert.equal(x, HOME.CLEAR_MARK);
 });
 
-test('Codex\'s sign-in page over the home page has the green it has in a tab: the page embeds the green\'s tokens and says it is Codex\'s', () => {
+test('Codex\'s sign-in page over the home page uses the same green as in a tab: the page embeds the green\'s tokens and marks its body as Codex\'s', () => {
   const CHAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const start = CHAT.indexOf("/* ---------- a Codex page's accent: the green of the extension's icon ---------- */");
   const end = CHAT.indexOf('\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {', start);
-  assert.ok(start >= 0 && end > start, 'chat.css has the tokens under that heading, before the rule that points the theme\'s colours at them');
+  assert.ok(start >= 0 && end > start, 'chat.css has the tokens under that heading, before the rule that sets the theme\'s colours to them');
   const tokens = CHAT.slice(start, end);
   for (const sel of ['body[data-agent="Codex"]', 'body.vscode-light[data-agent="Codex"]', 'body.vscode-high-contrast[data-agent="Codex"]']) {
     assert.ok(tokens.includes(`\n${sel} {\n  --cx-`), `the tokens for ${sel}`);
   }
   assert.match(tokens, /body\[data-agent="Codex"\] \{\n  --cx-green: #3dd68c;/);
-  assert.ok(!/--vscode-(focusBorder|button-background)\s*:/.test(tokens), 'the tokens alone: the theme\'s colours are not pointed at them on the home page');
+  assert.ok(!/--vscode-(focusBorder|button-background)\s*:/.test(tokens), 'the tokens alone: that block sets none of the theme\'s colours to them');
   assert.ok(html.includes(tokens), 'the home page embeds them');
   assert.match(rule('body[data-agent="Codex"]:not(.vscode-high-contrast) .cx-signin'), /--vscode-button-background: var\(--cx-accent-fill\);[^}]*--vscode-button-foreground: var\(--cx-on-accent\);[^}]*--vscode-button-hoverBackground: var\(--cx-accent-hover\);/);
-  assert.match(html, /if \(m\.on\) document\.body\.dataset\.agent = 'Codex'; else delete document\.body\.dataset\.agent;/, 'its body says Codex while the page is Codex\'s home page');
+  assert.match(html, /if \(m\.on\) document\.body\.dataset\.agent = 'Codex'; else delete document\.body\.dataset\.agent;/, 'the body is marked data-agent="Codex" only while the Codex home page shows');
 });
 
-test('Codex\'s home page has its send button, its dialogs\' main buttons and its box\'s edge with the focus in it in a Codex page\'s green; another agent\'s home page has the theme\'s', () => {
-  /* Every agent's home page draws them in the theme's colours. */
+test('Codex\'s home page has its send button, its dialogs\' main buttons and its focused box\'s border in a Codex page\'s green; another agent\'s home page has the theme\'s', () => {
+  /* The home page's own rules, for every agent, draw them in the theme's colours. */
   assert.equal(rule('#start:hover'), '#start:hover { background: var(--vscode-button-hoverBackground); }');
   assert.match(html, /#start \{[^}]*background: var\(--vscode-button-background\); color: var\(--vscode-button-foreground\); \}/);
   assert.equal(rule('#home:focus-within'), '#home:focus-within { border-color: var(--vscode-focusBorder); }');
-  /* On Codex's alone, the theme's button colours are pointed at the green's tokens on the send button, the Share feedback
-     dialog and the prompt to reconnect an MCP server, as a Codex conversation's page points them (chat.css). */
+  /* On Codex's alone, the theme's button colours are set to the green's tokens on the send button, the Share feedback
+     dialog and the prompt to reconnect an MCP server, as on a Codex conversation's page (chat.css). */
   const CHAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const PAGE = CHAT.slice(CHAT.indexOf('\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {'));
   const page = PAGE.slice(0, PAGE.indexOf('}') + 1);
@@ -130,13 +130,13 @@ test('Codex\'s home page has its send button, its dialogs\' main buttons and its
     assert.ok(page.includes(`${name}: var(${token});`), `${name} on a Codex conversation's page`);
   }
   assert.ok(!/--vscode-focusBorder\s*:/.test(green), 'the keyboard\'s focus rings keep the theme\'s colour');
-  /* The box's edge with the focus in it is the page's accent, as a Codex page's message box has it (chat.css #composer:
-     --box-mode, which is --at-accent there, --cx-accent on a Codex page). */
+  /* The focused box's border is the page's accent, as on a Codex page's message box (chat.css #composer: --box-mode,
+     which is --at-accent there, --cx-accent on a Codex page). */
   assert.equal(rule('body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within'), 'body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-color: var(--cx-accent); }');
   assert.match(CHAT, /body\[data-agent="Codex"\] \{[^}]*--at-accent: var\(--cx-accent\);/);
   assert.match(CHAT, /#composer \{\n  --box-raised: [^\n]*\n  --box-mode: var\(--cc-edge, var\(--at-accent\)\);/);
-  /* Not on the whole page, and not on another agent's: every rule of the page that points a theme's button colour or
-     its focus colour somewhere is under a Codex page's body and on a part of it. */
+  /* Not on the whole page, and not on another agent's: every rule of the page that sets a theme's button colour or its
+     focus colour is under a Codex page's body and on a part of it. */
   const pointing = [...html.matchAll(/([^{}]*)\{[^{}]*--vscode-(?:button-[A-Za-z]+|focusBorder)\s*:/g)].map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim());
   assert.ok(pointing.length >= 2, pointing.join(' | '));
   for (const sel of pointing) assert.match(sel, /^body\[data-agent="Codex"\]:not\(\.vscode-high-contrast\) \S/, sel);

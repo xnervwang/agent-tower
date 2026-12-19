@@ -110,7 +110,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('the suggestion of Approve for me', async () => {
-      /* The stand-in reports Codex's default mode, the one mode in which Codex's panel counts approvals. */
+      /* The stand-in reports Codex's default mode: Codex's panel counts approvals in no other mode. */
       const auto = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extras, FAKE_CODEX_LOG: log, FAKE_CODEX_MODE: 'auto' } }], env: process.env });
       try {
         const t = await tab(auto);
@@ -123,13 +123,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         await end;
         const nudge = t.items().find((it) => it.kind === 'other' && it.otherKind === 'autoReviewNudge');
         eq(nudge && [nudge.title, CX.nudgeText(nudge.text)], ['Want fewer approval prompts?', 'Codex can automatically approve eligible actions while it works. This may use more credits.'],
-          'the third approval by hand gives the row the page draws with its buttons');
-        eq(t.last('codexNudge'), { type: 'codexNudge', off: false }, 'the page is told the user has not chosen to keep manual approvals');
+          'the third approval by hand brings the suggestion\'s row, with the card\'s title and text');
+        eq(t.last('codexNudge'), { type: 'codexNudge', off: false }, 'the page is told the suggestion is still on');
         await t.conv.setOption('mode', 'auto-review');
         eq((t.conv.options().find((o) => o.id === 'mode') || {}).value, 'auto-review', 'Approve for me puts the conversation in that mode');
         t.part.onMessage({ type: 'codexNudgeOff' });
         await wait(10);
-        eq([t.last('codexNudge'), kept.get(composerPart.NUDGE_OFF_KEY)], [{ type: 'codexNudge', off: true }, true], 'Keep manual approvals is kept');
+        eq([t.last('codexNudge'), kept.get(composerPart.NUDGE_OFF_KEY)], [{ type: 'codexNudge', off: true }, true], 'Keep manual approvals is saved');
         t.done();
         const u = await tab();
         eq(u.last('codexNudge'), { type: 'codexNudge', off: true }, 'and another conversation\'s page is told so');
