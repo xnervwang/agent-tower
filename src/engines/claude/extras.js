@@ -306,7 +306,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
   const modelsOf = (c) => { const info = typeof c.programInfo === 'function' ? c.programInfo() : null; return info && Array.isArray(info.models) ? info.models : []; };
   /* Waits for the user's answer to dialog event `ev` of `c`: resolves with what `answer(choice, content)` makes of the
      choice, or with `cancelled` when it is closed or the program withdraws it. While it is open the conversation waits
-     for the user to choose. */
+     for the user to choose; for an MCP server's form, one the program takes as cancelled and goes on past once its input
+     closes (conversation.js stopAsked()), unlike Claude Code's own dialogs, for which it ends the turn. */
   const openDialog = (c, ev, signal, answer, cancelled) => {
     const s = stateOf(c);
     const emit = emitOf(c);
@@ -320,7 +321,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       };
       s.dialogs.set(ev.requestId, { choices: ev.choices.map((x) => x.id), closable: ev.closable === true || ev.kind === 'mcpForm', kind: ev.kind, done });
       signal.addEventListener('abort', () => done(''));
-      if (typeof c.waitsOn === 'function') c.waitsOn(key, 'choice');
+      if (typeof c.waitsOn === 'function') c.waitsOn(key, 'choice', { goesOn: ev.kind === 'mcpForm' });
       emit(ev);
     });
   };
