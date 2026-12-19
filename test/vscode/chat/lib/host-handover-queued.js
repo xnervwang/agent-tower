@@ -131,7 +131,8 @@ async function run(t) {
     mark('reloading the window');
     await reloaded();
     mark('the window is up again');
-    const claim = readClaim(d);
+    /* The reloaded window claims its build once it has connected, a moment after it is up on a slower machine. */
+    const claim = await until(() => { const c = readClaim(d); return c && c.build && c.build !== oldBuild ? c : null; }, 30000) || readClaim(d);
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
     await sleep(3000);
     const still = hostProcesses(base);
