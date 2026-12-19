@@ -305,7 +305,7 @@ test('after Stop all the message box stops asking to tag an agent, because the p
   p.state.items = after;
   assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow-up changes', 'once it shows none, Codex\'s words for a follow-up');
   assert.match(PAGE, /if \(CH\) \{\n\s*input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started:/,
-    'chat.js puts Codex\'s words in a Codex page\'s box, as agentsShown has them');
+    'chat.js gives a Codex page\'s box the words of CH.placeholder, which reads agentsShown');
 
   const again = itemsOf([...SPAWN, STOPPED, AGAIN]);
   assert.equal(CH.agentsShown(again), true, 'a stopped sub-agent that starts running again is back in the panel');
