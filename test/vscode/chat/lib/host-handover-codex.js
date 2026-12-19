@@ -93,21 +93,40 @@ async function run(t) {
     }
     return null;
   };
-  /* A new Codex conversation sent `words`: the id it runs under, '' when it did not start. */
+  /* A new Codex conversation sent `words`: { tab, id }, the id its tab was opened under and the id it runs under (they
+     differ once the first message starts the conversation), null when it did not start. */
   const open = async (words) => {
     const known = (await tabs()) || [];
     await w.call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     const tab = await until(async () => ((await tabs()) || []).find((x) => !known.includes(x)) || null, 20000) || '';
     const f = tab ? await say(tab, words) : null;
-    return f ? await until(async () => { const id = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== tab ? id : null; }, 30000) || tab : '';
+    const id = f ? await until(async () => { const x = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return x && x !== tab ? x : null; }, 30000) || tab : '';
+    return id ? { tab, id } : null;
   };
-  /* The page of `id` in front: its status, how many times `text` is in it, and whether a request waits on it. */
-  const look = async (id, text = '') => {
-    const f = await front(id, 20000);
-    return f ? f.evaluate((x) => ({ status: document.body.dataset.status || '', count: x ? document.body.innerText.split(x).length - 1 : 0,
-      approval: !!document.querySelector('#log .permission:not(.settled)'), question: !!document.querySelector('.question:not(.settled)') }), text).catch(() => null) : null;
+  /* The page of conversation `c` ({ tab, id }), its tab brought to the front first. */
+  const pageOf = async (c, ms = 20000) => {
+    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && [arg.tab, arg.id].includes(x.input.uri.path.split("/")[1]));
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, c).catch(() => {});
+    return t.frameWith(w.page, '#input', ms, c.id);
   };
-  const idleWith = (id, text, times = 1, ms = 30000) => until(async () => { const s = await look(id, text); return s && s.status === 'idle' && s.count >= times ? s.count : null; }, ms);
+  const sayTo = async (c, words) => {
+    for (let k = 0; k < 2; k++) {
+      const f = await pageOf(c);
+      const ready = f ? await until(() => f.evaluate(() => { const i = document.getElementById('input'); return !!i && !i.disabled && !i.readOnly || null; }).catch(() => null), 20000) : null;
+      if (!ready) continue;
+      try { await f.fill('#input', words, { timeout: 10000 }); await f.press('#input', 'Enter'); return f; } catch (_) { await sleep(1000); }
+    }
+    return null;
+  };
+  /* The page of `c` in front: its status, how many times `text` is in it (less the times it is the start of `less`),
+     and whether a request waits on it. */
+  const look = async (c, text = '', less = '') => {
+    const f = c ? await pageOf(c) : null;
+    return f ? f.evaluate(([x, y]) => { const t = document.body.innerText; const n = (w) => (w ? t.split(w).length - 1 : 0);
+      return { status: document.body.dataset.status || '', count: n(x) - n(y), approval: !!document.querySelector('#log .permission:not(.settled)'),
+        question: !!document.querySelector('.question:not(.settled)') }; }, [text, less]).catch(() => null) : null;
+  };
+  const idleWith = (c, text, times = 1, ms = 30000, less = '') => until(async () => { const s = await look(c, text, less); return s && s.status === 'idle' && s.count >= times ? s.count : null; }, ms);
   /* The stand-in app-servers of this step that run now. */
   const appServers = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
     .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-codex-app-server.js') && m[2].includes(runMark)).map((m) => Number(m[1]));
@@ -122,7 +141,7 @@ async function run(t) {
       const queuedBefore = hostLogLines().filter((l) => /: the conversation took a message \(queued\)/.test(l.text)).length;
       const held = await open(HOLD);
       const working = !!held && !!(await until(async () => { const s = await look(held); return s && s.status === 'working' ? s : null; }, 30000));
-      if (working) await say(held, QUEUED);
+      if (working) await sayTo(held, QUEUED);
       const queued = working && !!(await until(() => hostLogLines().filter((l) => /: the conversation took a message \(queued\)/.test(l.text)).length > queuedBefore || null, 30000));
       const approval = await open('ask approval');
       const asking = !!approval && !!(await until(async () => { const s = await look(approval); return s && s.approval ? s : null; }, 30000));
@@ -136,8 +155,10 @@ async function run(t) {
       check(servers.length === 1, `${tag}: one stand-in app-server runs them all`, servers);
       const before = hostProcesses(base);
       const hostPid = before.length === 1 ? before[0].pid : 0;
-      const inits = logged().filter((l) => l.method === 'initialize').length;
-      const loggedAt = logged().length;
+      /* What the step's app-server was asked, by its process id: other stand-ins of the channel share the log. */
+      const asked = (method) => logged().filter((l) => l.method === method && l.pid === servers[0]).length;
+      const inits = asked('initialize');
+      const resumes = asked('thread/resume');
       mark(`${how}: the work goes on in host ${hostPid}, app-server ${servers.join(', ')}`);
 
       // C2. The host changes hands.
@@ -159,10 +180,10 @@ async function run(t) {
       const sq = await until(async () => { const s = await look(question); return s && s.question ? s : null; }, 30000);
       const sh = await look(held);
       check(!!sa && !!sq && !!sh && sh.status === 'working', `${tag}: the approval and the question still wait, and the held turn still runs, on their pages`, { sa, sq, sh });
-      const fa = await front(approval);
+      const fa = await pageOf(approval);
       const allow = fa ? await until(() => fa.$(ALLOW), 15000) : null;
       if (allow) await allow.click().catch(() => {});
-      const fq = await front(question);
+      const fq = await pageOf(question);
       if (fq) {
         await fq.evaluate(() => {
           const card = [...document.querySelectorAll('.question:not(.settled)')].pop();
@@ -174,28 +195,27 @@ async function run(t) {
         }).catch(() => {});
       }
       releaseNow();
-      const heldDone = await idleWith(held, `Done: ${HOLD}`, 1, 30000) || await until(async () => { const s = await look(held, `Done: ${HOLD}`); return s && s.count >= 1 ? s.count : null; }, 15000);
+      const heldDone = await until(async () => { const s = await look(held, `Done: ${HOLD}`, `Done: ${QUEUED}`); return s && s.count >= 1 ? s.count : null; }, 30000);
       await sleep(1000);
       releaseNow();
       const queuedDone = await idleWith(held, `Done: ${QUEUED}`);
       const approved = await idleWith(approval, 'approved: accept');
       const chose = await idleWith(question, 'You chose blue.');
       await sleep(1500);
-      const counts = { held: (await look(held, `Done: ${HOLD}`) || {}).count, queued: (await look(held, `Done: ${QUEUED}`) || {}).count,
+      const counts = { held: (await look(held, `Done: ${HOLD}`, `Done: ${QUEUED}`) || {}).count, queued: (await look(held, `Done: ${QUEUED}`) || {}).count,
         approved: (await look(approval, 'approved: accept') || {}).count, chose: (await look(question, 'You chose blue.') || {}).count };
       mark(`${how}: replies ${JSON.stringify(counts)}`);
       check(!!heldDone && !!queuedDone && counts.held === 1 && counts.queued === 1, `${tag}: the held turn and then the queued message's turn end with their replies, each once`, counts);
       check(!!allow && !!approved && counts.approved === 1, `${tag}: the approval answered in the next host, its turn ends approved, once`, { allow: !!allow, approved, counts });
       check(!!chose && counts.chose === 1, `${tag}: the question answered in the next host, its turn ends with the answer, once`, { chose, counts });
-      const asked = logged().filter((l) => l.answer !== undefined).length;
-      const after = logged().slice(loggedAt);
-      check(asked >= 2 && logged().filter((l) => l.method === 'initialize').length === inits && !after.some((l) => l.method === 'thread/resume'),
-        `${tag}: the app-server was not sent initialize again, nor asked to resume a conversation`, { inits, now: logged().filter((l) => l.method === 'initialize').length, resumed: after.filter((l) => l.method === 'thread/resume').length });
-      if (idle) await say(idle, 'Say after');
+      check(asked('initialize') === inits && inits === 1 && asked('thread/resume') === resumes,
+        `${tag}: the app-server was sent initialize once, by the host that started it, and not asked to resume a conversation after the change`,
+        { inits, now: asked('initialize'), resumesBefore: resumes, resumesNow: asked('thread/resume') });
+      if (idle) await sayTo(idle, 'Say after');
       const goesOn = idle ? await idleWith(idle, 'Done: Say after') : null;
       check(!!goesOn && JSON.stringify(appServers()) === JSON.stringify(servers), `${tag}: the idle conversation answers its next message through the same app-server`, { goesOn, now: appServers() });
       if (how === 'newer build' && approval) {
-        await front(approval);
+        await pageOf(approval);
         await w.page.mouse.move(2, 450);
         await t.shot('hc1-after-handover', { on: w.page, part: EDITOR, features: ['host handover codex'],
           expect: 'A Codex chat tab in front, after the conversation host handed over to a newer build: its page has the message "ask approval", a shell call of "echo hi" shown finished, its approval answered (no open request box above the message box), and the reply "approved: accept", once; its message box at the foot is empty and idle. No blank page, no error notice, no note that a turn was stopped or interrupted.' });

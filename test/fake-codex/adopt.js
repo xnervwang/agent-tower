@@ -20,7 +20,8 @@
  *                   messages go to the next module.
  *
  * Each answer the client writes to one of these requests, and to any request whose id it does not know, is logged as
- * a line { answer: id, result } in FAKE_CODEX_LOG, so that an answer written twice is seen twice.
+ * a line { answer: id, result } in FAKE_CODEX_LOG, so that an answer written twice is seen twice. Each initialize and
+ * thread/resume is logged with this process's id as well, { method, pid }, as several stand-ins may share that log.
  */
 const fs = require('fs');
 
@@ -110,6 +111,7 @@ function startTurn(params, fake) {
 }
 
 function handle(method, params, fake) {
+  if (method === 'initialize' || method === 'thread/resume') { note({ method, pid: process.pid }); return false; }
   if (method === 'fake/pid') { fake.reply({ pid: process.pid }); return true; }
   if (method === 'turn/start') return startTurn(params, fake);
   if (method !== 'fake/ask') return false;
