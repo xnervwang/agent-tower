@@ -1467,6 +1467,38 @@
   /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
      all are open. */
   const thoughtsOpen = (opens) => opens.some((o) => !o);
+  /*
+   * What a Claude Code or OpenCode page's thinking rows are opened to, as the Claude Code panel's new look keeps it for a
+   * conversation (its useOpenThoughts):
+   *   all         what Ctrl+O last set every row to, which a row drawn since takes, as it comes in or as the page draws
+   *               the conversation again; at first false, every row folded
+   *   byKey       the rows the user opened or folded since, by their item's id, each { open, at } with the item's `at`,
+   *               so that another item given the same id after a rewind is not taken for it
+   *   readsAlong  set once the user opens the last row while its turn runs: the rows after it come open too, until the
+   *               user folds the last row again or presses Ctrl+O
+   * A row is given as { id, at }, its item's.
+   */
+  const thoughtsShown = () => ({ all: false, readsAlong: false, byKey: new Map() });
+  function thoughtShownOpen(s, row) {
+    const own = s.byKey.get(row.id);
+    return own && own.at === row.at ? own.open : s.all || s.readsAlong;
+  }
+  /* After Ctrl+O, `opens` saying whether each row of the page is open: every row open while one is folded and folded
+     once all are open (thoughtsOpen), or with no row the other of what the rows to come were to be; what the user did
+     to the rows is forgotten, as the panel's key forgets it. */
+  const thoughtsAfterKey = (s, opens) => ({ all: opens.length ? thoughtsOpen(opens) : !s.all, readsAlong: false, byKey: new Map() });
+  /* After the user opened (`open`) or folded `row`, which then stays so. When it is the page's `last` row, opening it
+     while its turn runs (`live`), or while the rows already read along, has the rows after it come open, and folding it
+     ends that; when that changes, the page's `rows` keep how they are shown now. */
+  function thoughtsAfterClick(s, row, open, { last = false, live = false, rows = [] } = {}) {
+    const readsAlong = last ? open && (s.readsAlong || live) : s.readsAlong;
+    const byKey = new Map(s.byKey);
+    if (readsAlong !== s.readsAlong) for (const r of rows) byKey.set(r.id, { open: thoughtShownOpen(s, r), at: r.at });
+    byKey.set(row.id, { open, at: row.at });
+    return { all: s.all, readsAlong, byKey };
+  }
+  /* The same once earlier turns came in above the rows and every id moved on by `shift` (shiftedId). */
+  const thoughtsShifted = (s, shift) => (shift > 0 ? { ...s, byKey: new Map([...s.byKey].map(([id, own]) => [shiftedId(id, shift), own])) } : s);
   /* Whether a call's IN or OUT box shows only part of its text: one of its `pres` cut by its height or width, or its
      long output `folded` behind a button. */
   const partCut = (pres, folded) => folded || pres.some((p) => p.scrollHeight - p.clientHeight > 1 || p.scrollWidth - p.clientWidth > 1);
@@ -2893,7 +2925,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -4211,6 +4243,35 @@
     }
     if (running && entry.cxLive === undefined && !d.open) { entry.cxLive = true; d.open = true; }
     else if (!running && entry.cxLive === true) { entry.cxLive = false; d.open = false; }
+  }
+  /* On a Claude Code or OpenCode page each thinking row is drawn open or folded as the state the page keeps says
+     (P.thoughtsShown): a row that comes after a Ctrl+O, or that the page draws again with the conversation, takes what
+     the key last set, and a row the user opened or folded keeps that. The state lasts while the page does, as the
+     panel's lasts while its conversation is loaded: a page loaded anew starts with every row folded. */
+  let thoughtsSeen = P.thoughtsShown();
+  const THOUGHT_ROWS = 'details.reasoning:not(.aside):not(.other-raw)';
+  const thoughtOf = (item) => ({ id: item.id, at: item.at });
+  /* The page's thinking rows with words, in the log's order, as the entries that draw them. */
+  const saidThoughts = () => [...log.querySelectorAll(THOUGHT_ROWS)].map((d) => nodes.get(d.dataset.id)).filter((e) => !!e && !!e.item && P.thoughtSaid(e.item));
+  /* Draws the row of `entry`, made for `item`, from the state, and takes the user's opening or folding of it into the
+     state: a toggle that leaves the row as the state has it is the page's own. */
+  function followThoughts(entry, item) {
+    const d = entry.el;
+    d.open = P.thoughtShownOpen(thoughtsSeen, thoughtOf(item));
+    d.addEventListener('toggle', () => {
+      if (!entry.item || d.open === P.thoughtShownOpen(thoughtsSeen, thoughtOf(entry.item))) return;
+      const said = saidThoughts();
+      const after = ordered.slice(ordered.indexOf(entry) + 1);
+      /* Its turn runs: the conversation is not idle and no message of the user's has come after the row. */
+      const live = !!head && head.status !== 'idle' && !after.some((e) => !!e.item && e.item.kind === 'user');
+      thoughtsSeen = P.thoughtsAfterClick(thoughtsSeen, thoughtOf(entry.item), d.open, { last: said[said.length - 1] === entry, live, rows: said.map((e) => thoughtOf(e.item)) });
+    });
+  }
+  /* Ctrl+O on a Claude Code or OpenCode page, `rows` the page's thinking rows: the state set (P.thoughtsAfterKey) and
+     every row with it. */
+  function keyThoughts(rows) {
+    thoughtsSeen = P.thoughtsAfterKey(thoughtsSeen, rows.map((r) => r.open));
+    for (const r of rows) r.open = thoughtsSeen.all;
   }
   /* The model after a thinking row's time and delay on a Claude Code or OpenCode page
      (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
@@ -7810,6 +7871,7 @@
         summary.title = 'Ctrl+O opens or closes all thoughts.';
         entry.body = el('div', 'md');
         entry.el.append(summary, entry.body);
+        if (AGENT !== 'Codex') followThoughts(entry, item);
         break;
       }
       case 'tool': {
@@ -14307,9 +14369,9 @@
        further (EK.takenStaysHere, below). */
     const thoughtsAnywhere = AGENT !== 'Codex';
     if (P.thoughtsKey(e, document.activeElement, thoughtsAnywhere)) {
-      const rows = [...log.querySelectorAll('details.reasoning:not(.aside):not(.other-raw)')];
-      if (rows.length || thoughtsAnywhere) e.preventDefault();
-      if (rows.length) { const open = P.thoughtsOpen(rows.map((r) => r.open)); for (const r of rows) r.open = open; }
+      const rows = [...log.querySelectorAll(THOUGHT_ROWS)];
+      if (thoughtsAnywhere) { e.preventDefault(); keyThoughts(rows); return; }
+      if (rows.length) { e.preventDefault(); const open = P.thoughtsOpen(rows.map((r) => r.open)); for (const r of rows) r.open = open; }
       return;
     }
     /* Enter with the focus on a waiting request's card answers it with its first answer (P.enterAnswers); from the
@@ -18247,6 +18309,7 @@
       /* The older messages asked for came in: a screen reader says so, as Claude Code's panel does. */
       if (shift && earlierAsk.busy) sayToReader('Older messages shown');
       earlierAsk = { busy: false, error: '' };
+      if (shift) thoughtsSeen = P.thoughtsShifted(thoughtsSeen, shift);
       if (shift && marked.size) {
         marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
         keep({ bookmarks: [...marked].slice(-200) });

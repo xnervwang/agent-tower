@@ -166,7 +166,7 @@ test('on a Claude Code or OpenCode page each thinking row is drawn from the stat
     'a reasoning row of a page other than Codex\'s is drawn from the state as it is made, replayed or live');
   assert.match(PAGE, /if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\(THOUGHT_ROWS\)\];\n\s*if \(thoughtsAnywhere\) \{ e\.preventDefault\(\); keyThoughts\(rows\); return; \}\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}\n\s*return;/,
     'Ctrl+O sets the state on a Claude Code or OpenCode page; a Codex page opens or folds the rows it has, as before');
-  assert.match(PAGE, /if \(shift\) thoughtsSeen = P\.thoughtsShifted\(thoughtsSeen, shift\);\n[\s\S]{0,200}nodes\.clear\(\);/, 'earlier turns move the rows the user set, before the rows are made again');
+  assert.match(PAGE, /if \(shift\) thoughtsSeen = P\.thoughtsShifted\(thoughtsSeen, shift\);\n[\s\S]{0,900}nodes\.clear\(\);/, 'earlier turns move the rows the user set, before the rows are made again');
   assert.equal((PAGE.match(/thoughtsSeen = P\.thoughtsShown\(\)/g) || []).length, 1, 'the state is made once for the page, not again when the page draws the conversation again');
   assert.ok(!/function liveThought[\s\S]{0,900}thoughtsSeen/.test(PAGE), 'a Codex page\'s rows open while they stream and fold after, as before');
 });

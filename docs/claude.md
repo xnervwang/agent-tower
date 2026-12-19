@@ -107,7 +107,7 @@ A table in a reply sits in a box with rounded corners. If the columns don't all 
 
 Mermaid blocks appear as diagrams except for the types listed in [Limits](#limits). Click **Show source** to see the diagram's code; the button then changes to **Show diagram**. Click **Open diagram in editor** to view it in a tab named for its diagram type.
 
-A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they are all open.
+A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they are all open. Thinking rows that come in later open or stay closed the same way, and a row you open or close yourself stays as you left it until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation is very long, you see the latest turns first.
 

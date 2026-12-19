@@ -30,7 +30,8 @@
  *                      do nothing with (macFieldKey); a Codex page leaves them to VS Code, as Codex's own page does
  *
  * No DOM of its own, so the tests can require it. The chat page (chat.js) loads it as window.EnterKeys, the side bar's
- * home page (src/host/chat-sidebar.js) embeds it, and the plan's tab (src/host/plan-preview.js) loads it for its box.
+ * home page (src/host/chat-sidebar.js) embeds it, the plan's tab (src/host/plan-preview.js) loads it for its box, and
+ * Agent Tower's Answer view (src/answer-view.js) embeds it for its box.
  */
 (function (root, factory) {
   const api = factory();

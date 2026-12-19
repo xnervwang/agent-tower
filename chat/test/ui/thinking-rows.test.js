@@ -46,8 +46,9 @@ test('Ctrl+O, with no other key, opens every thinking row, or closes them once a
   assert.equal(P.thoughtsOpen([true, false, true]), true, 'one is closed: all open');
   assert.equal(P.thoughtsOpen([false, false]), true);
   assert.equal(P.thoughtsOpen([true, true]), false, 'all are open: all close');
-  assert.match(PAGE, /const thoughtsAnywhere = AGENT !== 'Codex';\n\s*if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\('details\.reasoning:not\(\.aside\):not\(\.other-raw\)'\)\];\n\s*if \(rows\.length \|\| thoughtsAnywhere\) e\.preventDefault\(\);\n\s*if \(rows\.length\) \{ const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
-    'the page sets every thinking row, and only those, from it, on every agent\'s page; a Claude Code or OpenCode page takes the key with no row too, as the panel does');
+  assert.match(PAGE, /const THOUGHT_ROWS = 'details\.reasoning:not\(\.aside\):not\(\.other-raw\)';/);
+  assert.match(PAGE, /const thoughtsAnywhere = AGENT !== 'Codex';\n\s*if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\(THOUGHT_ROWS\)\];\n\s*if \(thoughtsAnywhere\) \{ e\.preventDefault\(\); keyThoughts\(rows\); return; \}\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
+    'the page sets every thinking row, and only those, from it, on every agent\'s page; a Claude Code or OpenCode page takes the key with no row too, as the panel does, and keeps what it set for the rows to come (thoughts-after-ctrl-o.test.js)');
   assert.match(PAGE, /\n\s*summary\.title = 'Ctrl\+O opens or closes all thoughts\.';/, 'each row names the key over it');
 });
 
