@@ -142,7 +142,7 @@ The empty message box shows the same placeholder text as Codex's own page. A new
 
 With `agentTower.chat.codex.followUpQueueMode` at its default, `queue`, a message you send during a turn waits in Codex's queue. It appears at the end of the conversation with the label `Queued`. Hover over the queued message to see its buttons. **Delete queued message** removes it from the queue and leaves the message box as it is. As in the Codex extension, **Edit message** removes the message from the queue and adds its words and images after anything already in the message box. The edited message goes to Codex only when you send it again. **Submit without interrupting the model** sends the queued message into the turn in progress. The queued message's **...** menu has **Turn off queueing**.
 
-Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. Sending a message again brings it to the top of the list. The list excludes messages from a wake-up, a supervisor or another conversation. A message sent in another VS Code window shows up within a minute, or as soon as that window closes. Once it has messages, Up brings back its own.
+Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. Sending a message again brings it to the top of the list. The list leaves out messages sent by a [wake-up](#wake-ups), a [supervisor](supervisor.md) or another conversation. A message sent in another VS Code window shows up within a minute, or as soon as that window closes. Once the new conversation has messages, Up brings back its own.
 
 The plan switch appears under the message box while [plan mode](#plan-mode) is on. If you have more than one [channel](#channels), you can see the conversation's channel in the message box and switch channels between turns.
 
@@ -210,7 +210,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | A button with the sub-agent's dot at the right of its row | Opens the sub-agent's own conversation in a tab of its own |
 | A sub-agent row such as `Wait for sub-agents` or `Close a sub-agent` | Codex managing its sub-agents without a message for them. The sub-agents it acted on have rows and reports of their own |
 | `The change could not be written:` and the files, under a file change's row | Codex tried the change and it failed. Codex gives no reason |
-| Each of Codex's messages in a turn as its own paragraph, with its commands and file changes between them | When you open a conversation written by an older version of Codex, you see the same layout, even though Codex returns its messages without the commands and file changes. Agent Tower reads them from the conversation's file and shows each command card. These turns have no change card, so you can't use **Undo** or **View changes** for their file changes |
+| Each of Codex's messages in a turn as its own paragraph, with its commands and file changes between them | When you open a conversation written by an older version of Codex, you see the same layout, even though Codex returns its messages without the commands and file changes. Agent Tower reads the commands and file changes from the conversation's file and shows each command card. These turns have no change card, so you can't use **Undo** or **View changes** for their file changes |
 | A command's output with no colours | The colour and cursor codes the command printed are left out, also while it runs, so they do not show as boxes between the words |
 | A command whose row still has its running dot after the turn | A command Codex left running in a background terminal; its row gets the output when the command ends. Any other command still running when you stop the turn shows as stopped, and the background pill does not count it. The stop button and Esc end only a turn: to stop a command left running, use **Stop** on its card under **Background processes** in the [Agent map](chat.md#agent-map), or **Stop all background terminals** there |
 | `Action required` | An MCP server asks you to open a page. **Open link** opens it in your browser, https pages only, and becomes **Continue**, which tells Codex you are done; **Not now** declines |
@@ -323,7 +323,7 @@ Choose **Turn plan mode on** or **Turn plan mode off** in the `/` menu.
 
 You can find the proposed plan in the turn, in a row labelled `Codex’s plan` with the plan's title. Click the title to read the plan in its own tab.
 
-As on Codex's own page, `Implement this plan?` replaces the message box. When you answer or dismiss the question, the box returns with your text. Press 1 to have Codex implement the plan, or type what you want instead. Pressing 1 also closes the plan's tab.
+As on Codex's own page, `Implement this plan?` replaces the message box. When you answer or dismiss the question, the message box returns with the text you had typed in it. The question has two answers: press 1 to have Codex implement the plan, or type what you want instead in the box of the second answer. Pressing 1 also closes the plan's tab.
 
 ### Goals
 
@@ -361,7 +361,7 @@ In a git repository or a project folder, type `/review` and choose **Review unco
 
 ![The /review menu: Review uncommitted changes, and the branch main under Review against a base branch.](../images/shots/codex-review.png)
 
-Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation. If a turn is running there, the review starts in a new conversation. With `detached`, `/review` always starts a new conversation in its own tab, and the conversation you typed it in shows nothing about the review. In either case, the new conversation uses the model and effort from the conversation where you typed `/review`. To read the findings, look for the `Code review` row in the log of the conversation where the review runs.
+Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation. If a turn is running there, the review starts in a new conversation. With `detached`, `/review` always starts a new conversation in its own tab, and the conversation you typed it in shows nothing about the review. A review in a new conversation uses the model and effort from the conversation where you typed `/review`. To read the findings, look for the `Code review` row in the log of the conversation where the review runs.
 
 ## Skills, plugins and AGENTS.md
 
@@ -407,7 +407,7 @@ The model and effort you choose stay with that conversation. When you choose a d
 
 A new conversation uses `agentTower.chat.model` if it names a Codex model (`codex/<model>`). Otherwise, it uses the `model` in `config.toml`, or Codex's default model if the file names none. If you sign in with ChatGPT and use Codex's built-in `openai` provider, Agent Tower checks the model from `config.toml` against Codex's model list. If the model is missing, Agent Tower uses Codex's default model and that model's default effort.
 
-If you use an API key or set your own provider in `config.toml` (such as Amazon Bedrock, a gateway, or a model on your machine), the model from `config.toml` stays. When you use a model outside Codex's list, it runs at the effort set by `model_reasoning_effort` in `config.toml`. Otherwise, it uses the usual effort of Codex's default model, or `Medium` if Codex has no default. The model button shows the effort after the model name, and Agent Tower sends that effort with each turn.
+If you use an API key or set your own provider in `config.toml` (such as Amazon Bedrock, a gateway, or a model on your machine), the model from `config.toml` stays. When you use a model outside Codex's list, it runs at the effort set by `model_reasoning_effort` in `config.toml`. Without that setting, it uses the usual effort of Codex's default model, or `Medium` if Codex has no default model. The model button shows the effort after the model name, and Agent Tower sends that effort with each turn.
 
 ### Speed
 

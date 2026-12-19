@@ -152,7 +152,7 @@
   /* A model Codex treats as a Cyber one, whose Full access dialog warns of more: its id names cyber or daybreak. */
   const cyberModel = (id) => { const s = String(id || '').toLowerCase(); return s.includes('cyber') || s.includes('daybreak'); };
 
-  /* The "+" menu's rows: Add's three, the plugins, then Files. No Sketch: what the home page sends takes no pictures. */
+  /* The "+" menu's rows: Add's three, the plugins, then Files. No Sketch: a message sent from the home page cannot carry images. */
   function plusRows({ plan = false, plugins = [] } = {}) {
     return composerOf().plusItems({ plugins, adds: { files: true, goal: true, plan: true, planOn: plan, sketch: false } });
   }

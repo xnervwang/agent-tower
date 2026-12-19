@@ -67,8 +67,8 @@ async function steps(t) {
   await sleep(1500);
   const before = await snap(id);
   const last = Math.max(Number(before && before.lastUserAt) || 0, Number(before && before.lastReplyAt) || 0);
-  /* Its last message or reply, give or take a second for the events that close its turn; without the host, at most a
-     second after it (see the top of this file). */
+  /* Matches the time of its last message or reply, give or take a second for the events that close its turn; without
+     the host, up to a second after it (see the top of this file). */
   const near = (at) => Number(at) > 0 && (inHost ? Math.abs(Number(at) - last) <= 1000 : Number(at) <= last + 1000);
 
   /* Its tab closed, by the id it opened with, which it keeps once the conversation the message starts takes its page

@@ -8,9 +8,9 @@
  *   a question       Codex's question (request_user_input) with nothing picked is answered on Enter, from its card,
  *                    the log, the page or the empty message box, with the answer that has the focus, else its first,
  *                    as Codex's card starts on that answer; a question that comes in takes the focus on its first answer
- *                    by an approval's rule: from what takes no typed text, and from the message box only while it is
- *                    empty and the page has put the focus back there; it counts down to Codex's own answer only when
- *                    Codex gives the time
+ *                    by the rule for approvals: from anything that takes no typed text, and from the message box
+ *                    only while it is empty and the page has put the focus back there; it counts down to Codex's own
+ *                    answer only when Codex gives the time
  *   a subagent's     request is in Codex's words, naming the subagent (codex-request-cards.test.js holds them)
  *   the plan card    its box for what to do instead shows an ellipsis where its row is too narrow
  *   a file's row     the file's name stays whole before its folder, which gives up its room first
@@ -78,8 +78,8 @@ test("Enter on a Codex question with no answer picked chooses its first answer, 
   const q = questionPage();
   assert.equal(q.cxPickFirst(q.ask, q.radios[1]), true);
   assert.deepEqual(q.radios.map((r) => r.checked), [false, true, false], 'the answer with the focus');
-  /* A card of several questions picks the first answer of the one it shows, and Enter then goes on to the next, as
-     Enter on Codex's card answers the question shown with the answer it starts on. */
+  /* A card of several questions picks the first answer of the question it shows, and Enter then goes on to the next
+     question, as on Codex's card, where Enter takes the answer the card starts on. */
   const paged = questionPage({ one: false });
   assert.equal(paged.cxPickFirst(paged.ask, null), true, 'several questions: the one shown');
   assert.deepEqual(paged.radios.map((r) => r.checked), [true, false, false]);
@@ -108,7 +108,8 @@ test('a Codex question that comes in takes the focus on its card from the log, n
   const words = questionPage({ answers: 0 });
   words.focusComingQuestion(0);
   assert.equal(words.doc.activeElement, words.own, 'a question with no answers to pick: in its text box, as on Codex\'s card');
-  /* By the approvals' rule: from the message box too, whatever it holds, the question taking the box's place. */
+  /* As with approvals, the question also takes the focus from the message box, whatever the box holds, since it
+     takes the box's place. */
   const typing = questionPage({ focus: 'box' });
   typing.box.value = 'a draft';
   typing.focusComingQuestion(0);

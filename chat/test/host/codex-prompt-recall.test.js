@@ -122,7 +122,7 @@ test("a Codex page gets the list from the window's memory as it loads and after 
   assert.deepEqual(posts.pop(), ['from another conversation'], 'as it loads');
   for (const fn of listeners) fn({ type: 'userMessage', text: 'typed here', at: 1 });
   await tick();
-  assert.deepEqual(posts.pop(), ['from another conversation', 'typed here'], 'after a message typed in its conversation');
+  assert.deepEqual(posts.pop(), ['from another conversation', 'typed here'], 'after a message is typed in its conversation');
   for (const fn of listeners) fn({ type: 'userMessage', text: WAKE, at: 2 });
   await tick();
   assert.deepEqual(posts.pop(), ['from another conversation', 'typed here'], "a wake-up's message is not among them");
@@ -134,7 +134,7 @@ test('the window records each Codex conversation\'s messages in the same list an
   const src = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
   const index = src('index.js');
   assert.match(index, /if \(\['claude', 'opencode', 'codex'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/,
-    'each message typed in a Codex conversation is recorded as the window hears it, the first message of a new conversation included');
+    'the window records each message typed in a Codex conversation as it arrives, including the first message of a new conversation');
   assert.match(index, /createCodexComposer\(\{[^]*?prompts: \(\) => recall\.list\('codex', conv\.cwd\)[^]*?\}\) : null;/);
   assert.match(src('src', 'host', 'codex-composer.js'), /createCodexChrome\(\{ conversation, engine, post: say, vscode, log, memo, prompts, /);
   const chrome = src('src', 'host', 'codex-chrome.js');

@@ -126,7 +126,7 @@ function page({ head = { status: 'idle', contextWindow: 10000, contextUsed: 1000
   const icon = (name) => el('i', `codicon codicon-${name}`);
   const sent = [];
   const later = [];
-  /* `answered`: the requests the page has answered and the host has not yet reported over (chat.js);
+  /* `answered`: the requests the page has answered that the host has not yet reported as finished (chat.js);
      `busy`: whether a turn runs (chat.js running()). */
   const state = { head, items, answered: [], busy: false };
   const saved = { document: global.document, window: global.window, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
@@ -274,7 +274,7 @@ test('when words in the box hide the stop button, Esc still stops a running turn
   assert.match(read('media', 'chat.js'), /window\.CodexChrome\.create\(\{[^\n]*\n[^\n]*, busy: \(\) => running\(\),/, 'chat.js tells the chrome whether a turn runs');
 }));
 
-test('Esc right after an approval is answered on the page does nothing until the host says it is over, then arms the stop, as Codex\'s own page does', () => withPage({}, (p) => {
+test('after an approval is answered on the page, Esc does nothing until the host reports it finished, then arms the stop, as on Codex\'s own page', () => withPage({}, (p) => {
   p.run(true);
   const asked = { kind: 'permission', turn: 1 };
   p.state.items = [asked];
@@ -289,7 +289,7 @@ test('Esc right after an approval is answered on the page does nothing until the
   }
   p.state.items = [{ ...asked, decision: 'deny' }];
   p.state.answered = [];
-  assert.equal(p.key('Escape').stopped, true, 'once the host has said it is over, Esc arms the stop button as usual');
+  assert.equal(p.key('Escape').stopped, true, 'once the host reports the approval finished, Esc arms the stop button as usual');
   assert.ok(p.stop.classList.contains('cx-stop-armed'));
   assert.equal(p.key('Escape').stopped, false, 'and a second press within two seconds stops the turn');
   /* A question answered here is not an approval, so Esc is not held back for it: from the message box it arms the

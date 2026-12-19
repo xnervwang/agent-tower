@@ -396,7 +396,7 @@ async function plan(t) {
     if (marked) bar.setAttribute('data-cx-approval', '');
     return read;
   });
-  check(!!fit && fit.width > 0 && fit.past.length === 0 && !fit.pageScroll, "at half the editor's width the row under the message box stays in the box, the send button with it, and the page does not scroll sideways", fit);
+  check(!!fit && fit.width > 0 && fit.past.length === 0 && !fit.pageScroll, "at half the editor's width the row under the message box, send button included, fits in the box, and the page does not scroll sideways", fit);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
@@ -755,7 +755,7 @@ async function tabWords(t) {
       const laid = (r) => r && Math.abs(r.page - want) <= 3 && rowClean(r) && wordsWhole(r);
       const one = (await until(async () => { const r = await chat.evaluate(readWords); return laid(r) && r.layout === 'row' ? r : null; }, 8000)) || await chat.evaluate(readWords);
       check(!!one && laid(one) && one.layout === 'row',
-        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit`,
+        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing only their icons where their labels do not fit`,
         one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room });
       if (!PILL_WIDTHS.includes(want)) continue;
       const high = await boxHigh();
@@ -1853,7 +1853,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-mcp', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'A row for the ledger\'s get_totals call whose timeline dot at the left is blue and ringed, and at the foot of the page, in the message box\'s place right above Work locally, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a rounded grey box of two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
+    expect: 'A row for the ledger\'s get_totals call whose timeline dot at the left is blue and ringed, and at the foot of the page, in the message box\'s place right above Work locally, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a rounded grey box of two lines, "Month  April" and "Currency  EUR", with the names in grey and the values lined up in the editor font. Then come the answers Allow once, Allow this conversation, Always allow and Deny.' });
 
   /* An MCP server's link (988). */
   const link = approvals.urlRequestOf(LINK).request;

@@ -508,9 +508,9 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * `python` in the answer is what the copy was fitted to (fitOf). On Linux and macOS this machine's Python file, named
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
- * The copy staged is noted as `build`'s (this build by default). When a newer build than `build` staged the copy in
- * place, nothing is staged or installed, Codex's load setting is changed only when `load` is a boolean, and
- * the answer is { newer, version, stage, python, loaded, home }, `newer` that build.
+ * The staged copy records `build` as the build that staged it (this build by default). When a newer build than
+ * `build` staged the copy in place, nothing is staged or installed, Codex's load setting is changed only when `load`
+ * is a boolean, and the answer is { newer, version, stage, python, loaded, home }, where `newer` is that newer build.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
   platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere, cacheStarts, build = ownBuild() } = {}) {
