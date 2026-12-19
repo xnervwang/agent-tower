@@ -3331,9 +3331,10 @@
     const items = ordered.map((e) => e.item);
     return AGENT === 'Codex' ? P.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
   }
-  /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
+  /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js); `answered` says this page has answered
+     a request (answer()), the host not having said yet that it is over. */
   const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
-    items: () => ordered.map((e) => e.item),
+    items: () => ordered.map((e) => e.item), answered: (it) => !!it && !!(nodes.get(it.id) || {}).sent,
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
