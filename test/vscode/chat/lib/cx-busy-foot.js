@@ -10,24 +10,30 @@
  * is read:
  *   `send`, the message typed in the box while no turn runs (idle-typed) and sent with a click on the button at the
  *   row's end; then, the turn running, the row is read with the box empty (running), with words (TYPED) typed in it
- *   (typed) and with them taken out again (cleared), and the button at the row's end is clicked with the box empty;
+ *   (typed) and with them taken out again (cleared), and the button at the row's end is clicked with the box empty,
+ *   the page read again at once (stop-now) and once the row has no stop button (stopped);
  *   `queue`, sent with Enter; the row read with the words typed (queue-typed) and the button at its end clicked, then
  *   read with only a long paste in the box, which each page keeps as an attachment with no words in the box
- *   (attached, once the page has added it); the attachment is taken off and the model let answer;
+ *   (attached, once the page has added it); the attachment is taken off (queue-held) and the model let answer, the
+ *   page read once the turn the queued words start is over (queue-end), no click on the page since the paste;
  *   `steer`, with Agent Tower's agentTower.chat.codex.followUpQueueMode and Codex's chatgpt.followUpQueueMode at steer
  *   and the conversation opened again on its page, sent with Enter; the row read with the box empty (steer-running) and
- *   with the words typed (steer-typed), and the button at its end clicked. Both settings are put back afterwards.
+ *   with the words typed (steer-typed), and the button at its end clicked, the page read then (steer-after) and once
+ *   the turn is over (steer-end). Both settings are put back afterwards.
  * The box empty while no turn runs is read first (idle). Each reading (readFoot) is the box's place, what it holds and
- * its placeholder, and every button in the row under the box, left to right: its name (aria-label, else its title,
- * else its words), whether it is disabled, its place and colours; with the hover the button at the row's end shows
- * once the pointer is on it (within one and a half seconds). What each click did: whether the codex program dropped
- * the request the model stand-in holds, as it does when the turn is stopped (waited for three seconds), whether it
- * sent the model another request, what the box holds then and whether the words show elsewhere in the page (a queued
- * message); and once the model has answered, whether the words reached it. The readings go to the page's JSON of
- * cx-approval-typed under `foot`, with pictures of each page while no turn runs with the message typed, while the turn
- * runs with the box empty, with the words typed, with only the attachment, and in steer mode with the words typed.
+ * its placeholder, where the keyboard is (the element, and whether it is the box or in it), and every button in the
+ * row under the box, left to right: its name (aria-label, else its title, else its words), whether it is disabled, its
+ * place and colours; with the hover the button at the row's end shows once the pointer is on it (within one and a half
+ * seconds). What each click did: whether the codex program dropped the request the model stand-in holds, as it does
+ * when the turn is stopped (waited for three seconds), whether it sent the model another request, what the box holds
+ * then and whether the words show elsewhere in the page (a queued message), how many times and where (findWords),
+ * before the click and after; and once the model has answered, whether the words reached it. The readings go to the
+ * page's JSON of cx-approval-typed under `foot`, with pictures of each page while no turn runs with the message typed,
+ * while the turn runs with the box empty, with the words typed, with only the attachment, and in steer mode with the
+ * words typed.
  * compare() holds Agent Tower's page to Codex's own: in each reading whether the row has a stop button and what the
- * button at its end is (stop, queue, steer, send), and what each click did.
+ * button at its end is (stop, queue, steer, send), what each click did, and where the keyboard is, in the message box
+ * or out of it, after each click on the button at the row's end (FOCUS).
  */
 const fs = require('fs');
 const path = require('path');
@@ -90,7 +96,10 @@ function readFoot({ box, paste = '' }) {
     }
   }
   for (const n of document.querySelectorAll('[data-cx-foot-end]')) n.removeAttribute('data-cx-foot-end');
-  const out = { box: b ? rect(b) : null, boxText, placeholder: words(placeholder), row: [], focus: document.activeElement ? document.activeElement.tagName : '' };
+  const a = document.activeElement;
+  const out = { box: b ? rect(b) : null, boxText, placeholder: words(placeholder), row: [], focus: a ? a.tagName : '',
+    inBox: !!b && !!a && (a === b || b.contains(a)),
+    focusName: a && a !== document.body ? words(a.getAttribute('aria-label') || a.getAttribute('title') || a.id || '').slice(0, 60) : '' };
   if (paste) {
     const page = words(document.body ? document.body.innerText : '');
     out.pasteShown = page.includes(paste) && !boxText.includes(paste);
@@ -116,6 +125,32 @@ function readFoot({ box, paste = '' }) {
   return out;
 }
 
+/* In the page: how many times `words` show in the page's text outside the box `box`, and where each shows outside it:
+   the element that holds them and up to three around it (tag, id and classes), its place and size, whether it takes
+   room on the page (a copy only a screen reader reads takes none, or a pixel), and the role it is under. */
+function findWords({ words, box }) {
+  const flat = (s) => String(s || '').replace(/\s+/g, ' ');
+  const page = flat(document.body ? document.body.innerText : '');
+  const b = [...document.querySelectorAll(box)].find((n) => n.getClientRects().length > 0) || null;
+  const inPart = !!b && b.tagName !== 'TEXTAREA' && b.tagName !== 'INPUT' && flat(b.textContent).includes(words);
+  const where = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n && where.length < 6; n = walk.nextNode()) {
+    const at = n.parentElement;
+    if (!at || !flat(n.nodeValue).includes(words) || (b && b.contains(at))) continue;
+    const names = [];
+    for (let e = at; e && e !== document.body && names.length < 4; e = e.parentElement) {
+      names.push(`${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${e.classList.length ? `.${[...e.classList].join('.')}` : ''}`);
+    }
+    const r = at.getBoundingClientRect();
+    const under = at.closest('[role]');
+    where.push({ path: names.join(' < '), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height),
+      shown: at.getClientRects().length > 0 && r.width > 1 && r.height > 1 && getComputedStyle(at).visibility === 'visible',
+      role: under ? under.getAttribute('role') : '' });
+  }
+  return { n: page.split(words).length - 1 - (inPart ? 1 : 0), where };
+}
+
 /* In the page: the words of each tooltip shown. */
 function readTips() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -139,6 +174,14 @@ const ends = (x) => {
   return { stop: row.some((b) => kindOf(b) === 'stop'), end: kindOf(row[row.length - 1]) };
 };
 const sigOf = (x) => JSON.stringify(((x && x.row) || []).map((b) => [b.name, b.disabled]));
+/* The readings in which where the keyboard is, in the message box or out of it, is held to Codex's own: each a moment
+   after a click on the button at the row's end. */
+const FOCUS = Object.freeze([
+  ['running', 'once the message typed is sent with a click on the button at the row\'s end and its turn runs'],
+  ['queueAfter', 'once the words typed while the turn runs are queued with a click on it'],
+  ['steerAfter', 'once the words typed while the turn runs in steer mode go into it with a click on it'],
+  ['stopped', 'once the turn is stopped with a click on it and the row has no stop button'],
+]);
 
 /* The readings of `side`'s page `f` (see the top of this file). t: cx-approval-typed's, with `asked`, the model's
    requests as it answered them; `reopen(ready)` opens the conversation on the page again and gives its frame once it
@@ -191,19 +234,17 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
   /* What a click on the button at the row's end did with the words typed: what the box holds once it changes (within
      three seconds), whether the model's request was dropped or another sent (within three seconds), and whether the
      words show elsewhere in the page. */
+  const seen = (words) => f.evaluate(findWords, { words, box }).catch(() => ({ n: 0, where: [] }));
   const clickTyped = async (words) => {
     const turnsWere = model.turns(), cutWere = model.dropped();
+    const before = await seen(words);
     const name = await clickEnd();
     const after = (await until(async () => { const x = await foot(); return x.boxText !== words ? x : null; }, 3000)) || await foot();
     await until(() => (model.dropped() > cutWere || model.turns() > turnsWere ? true : null), 3000);
-    /* A text box's words are not in the page's text; an editable part's are, while it shows. */
-    const shown = await f.evaluate(([w, sel]) => {
-      const page = (document.body ? document.body.innerText : '').replace(/\s+/g, ' ');
-      const b = [...document.querySelectorAll(sel)].find((n) => n.getClientRects().length > 0);
-      const inPart = !!b && b.tagName !== 'TEXTAREA' && b.tagName !== 'INPUT' && b.textContent.replace(/\s+/g, ' ').includes(w);
-      return page.split(w).length - 1 - (inPart ? 1 : 0);
-    }, [words, box]).catch(() => 0);
-    return { name, boxText: after.boxText, cut: model.dropped() > cutWere, asked: model.turns() - turnsWere, shown };
+    /* A text box's words are not in the page's text; an editable part's are, while it shows (findWords). */
+    const now = await seen(words);
+    return { name, boxText: after.boxText, cut: model.dropped() > cutWere, asked: model.turns() - turnsWere, shown: now.n, where: now.where,
+      shownBefore: before.n, whereBefore: before.where };
   };
   /* Once the model is let answer: with `words`, whether the words typed reached it (within twenty seconds); and the
      turn's end, when the row has no stop button (within fifteen). */
@@ -254,7 +295,9 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
       res.cleared = await changed(res.typed, (x) => x.boxText === '', 3000);
       const cutWas = model.dropped();
       res.stopClick = { name: await clickEnd() };
+      res.stopNow = await foot();
       res.stopClick.cut = !!(await until(() => (model.dropped() > cutWas ? true : null), 3000));
+      res.stopped = await changed(res.cleared, (x) => !ends(x).stop);
     }
     await finish(from, false);
     res.sendEnd = await foot();
@@ -283,8 +326,10 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
       }).catch(() => '');
       if (!res.attachRemove) { await f.click(box, { timeout: 10000 }).catch(() => {}); await page.keyboard.press('Backspace'); }
       res.attachGone = !!(await until(async () => { const x = await foot(); return !x.pasteShown ? true : null; }, 5000));
+      res.queueHeld = await foot();
     }
     res.queueWords = await finish(from);
+    if (q.went) res.queueEnd = await foot();
 
     /* steer: both settings at steer and the conversation opened again; the words typed and sent with the button. */
     /* Opened again once it shows the queue turn's last words: a page shows the end of a long conversation, not its first
@@ -303,8 +348,10 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
         res.steerTypedTips = await hover();
         await shoot('steer', `${PAGE} with the short conversation, messages sent while a turn runs set to join it (steer), its turn running, the model holding its answer, "${typed}" typed in the box; the row of buttons under it.`);
         res.steerClick = await clickTyped(typed);
+        res.steerAfter = await foot();
       }
       res.steerWords = await finish(from);
+      if (s.went) res.steerEnd = await foot();
     }
   } finally {
     model.release();
@@ -336,6 +383,9 @@ async function followUp(t, mode) {
   return { file: !!file, read: both || await read(), ok: !!both };
 }
 
+/* Where the keyboard is in a reading, in brief. */
+const keyboard = (x) => (!x ? null : { focus: x.focus, inBox: x.inBox, name: x.focusName || '' });
+
 /* Agent Tower's page held to Codex's own (see the top of this file); `check` is the run's. */
 function compareFoot(check, o, w) {
   if (!check(!!o && !!w, `${STEP}: foot: both pages were read`, { official: !!o, tower: !!w })) return;
@@ -347,6 +397,12 @@ function compareFoot(check, o, w) {
     const x = ends(p), y = ends(q);
     check(y.stop === x.stop, `${STEP}: foot: ${how}: the row under the box ${x.stop ? 'has a stop button' : 'has no stop button'}, as on Codex's own page`, { official: p.row, tower: q.row });
     check(y.end === x.end, `${STEP}: foot: ${how}: and the button at its end is ${x.end}, as on Codex's own page`, { official: p.row, tower: q.row });
+  }
+  for (const [key, how] of FOCUS) {
+    const p = o[key], q = w[key];
+    if (!p || typeof p.inBox !== 'boolean') { console.log(`  note  ${STEP}: foot: Codex's own page was not read ${how}`); continue; }
+    check(!!q && q.inBox === p.inBox, `${STEP}: foot: ${how}, the keyboard is ${p.inBox ? 'in the message box' : 'out of the message box'}, as on Codex's own page`,
+      { official: keyboard(p), tower: keyboard(q) });
   }
   const fate = (c) => (!c ? 'not clicked' : c.cut ? 'stops the turn' : 'leaves the turn going on');
   if (o.stopClick) check(fate(w.stopClick) === fate(o.stopClick), `${STEP}: foot: a click on the button at the row's end, the turn running and the box empty, ${fate(o.stopClick)}, as on Codex's own page`, { official: o.stopClick, tower: w.stopClick || null });
@@ -363,7 +419,10 @@ function notes(side, res) {
   for (const [key, how] of STATES) console.log(`  note  ${STEP} ${side} foot ${key} (${how}): ${said(res[key])}`);
   for (const k of ['idleTypedTips', 'typedTips', 'attachedTips', 'steerTypedTips']) if (res[k]) console.log(`  note  ${STEP} ${side} foot ${k}: ${JSON.stringify(res[k])}`);
   for (const k of ['sendClick', 'stopClick', 'queueClick', 'steerClick']) if (res[k]) console.log(`  note  ${STEP} ${side} foot ${k}: ${JSON.stringify(res[k])}`);
+  for (const k of ['idleTyped', 'running', 'cleared', 'stopNow', 'stopped', 'sendEnd', 'queueTyped', 'queueAfter', 'queueHeld', 'queueEnd', 'steerTyped', 'steerAfter', 'steerEnd']) {
+    if (res[k]) console.log(`  note  ${STEP} ${side} foot keyboard ${k}: ${JSON.stringify(keyboard(res[k]))}`);
+  }
   console.log(`  note  ${STEP} ${side} foot: words reached the model: queue ${res.queueWords}, steer ${res.steerWords}; opened again for steer ${res.reopened}; attachment removed by ${JSON.stringify(res.attachRemove || '')}, gone ${res.attachGone}; settings ${JSON.stringify(res.steerSet)} then ${JSON.stringify(res.unset)}`);
 }
 
-module.exports = { run, compare: compareFoot, notes, readFoot, kindOf, ends, TURNS, STATES, PASTE_HEAD, pasteWords };
+module.exports = { run, compare: compareFoot, notes, readFoot, findWords, kindOf, ends, TURNS, STATES, FOCUS, PASTE_HEAD, pasteWords };
