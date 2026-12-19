@@ -6,8 +6,10 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for the turns of stand-in-turns/claude-side-notes.js
    (test/vscode/chat/lib/claude-side-notes.js and test/parts/96of-claude-side-notes.js): its list has the two models
    those turns name, Opus 5.5 and Sonnet 5.5, by those names; set_model moves to the model it names, which get_settings
-   then says it applies; and each apply_flag_settings is appended as a JSON line to CLAUDE_SIDE_NOTES_LOG, when set. */
+   then says it applies; each apply_flag_settings is appended as a JSON line to CLAUDE_SIDE_NOTES_LOG, when set; and
+   get_usage is answered once a limit turn has said its window (the turns' usageAnswer()). */
 const fs = require('fs');
+const turns = require('../stand-in-turns/claude-side-notes');
 
 const MODELS = Object.freeze([
   Object.freeze({ value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default', description: 'Opus 5.5', supportsEffort: false }),
@@ -20,6 +22,7 @@ let picked = '';
 
 function control(request, defaults) {
   if (request.subtype === 'initialize') return { ...defaults(request), models: MODELS.map((m) => ({ ...m })) };
+  if (request.subtype === 'get_usage') return turns.usageAnswer();
   if (request.subtype === 'set_model') { picked = typeof request.model === 'string' ? request.model : ''; return {}; }
   if (request.subtype === 'get_settings') {
     const d = defaults(request);

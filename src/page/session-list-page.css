@@ -276,6 +276,11 @@ body.vscode-light .sl-usage-bar[data-level="full"], body.vscode-high-contrast-li
 .sl-usage-account { padding-bottom: 10px; border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
 .sl-usage-sub { font-weight: 600; margin-top: 6px; }
 .sl-usage-note { color: var(--vscode-descriptionForeground); font-size: 0.92em; margin: 0; }
+/* The plan's bars and the usage credits row 16px apart, as the panel's dialog spaces them, each bar's name, track and
+   words 4px apart, and Manage usage on claude.ai 4px further under them. */
+.sl-usage-bars { display: flex; flex-direction: column; gap: 16px; }
+.sl-usage-bar { display: flex; flex-direction: column; gap: 4px; }
+.sl-usage-bars + .sl-usage-manage { margin-top: 4px; }
 .sl-usage-track { height: 4px; border-radius: 2px; background: var(--vscode-widget-border, rgba(128, 128, 128, 0.3)); overflow: hidden; }
 .sl-usage-fill { height: 100%; background: var(--vscode-progressBar-background, var(--vscode-focusBorder)); }
 /* When a bar resets and, after a dot a screen reader skips, how long until then, on one line while they fit, as the
@@ -283,3 +288,21 @@ body.vscode-light .sl-usage-bar[data-level="full"], body.vscode-high-contrast-li
 .sl-usage-reset { display: flex; flex-wrap: wrap; column-gap: 1em; overflow-x: clip; }
 .sl-usage-left { position: relative; font-variant-numeric: tabular-nums; }
 .sl-usage-left::before { content: "\00B7" / ""; position: absolute; right: 100%; width: 1em; text-align: center; }
+/* The usage credits row's words that say no more can be spent, as the chat page's dialog writes them
+   (chat/media/claude-look.css): after a warning sign in a Claude Code page's caution colour, in the editor's ink and a
+   step heavier, kept on one line beside the sign. */
+.sl-usage-stop { --sl-warning-mark: #e1c08d; display: flex; column-gap: 6px; margin-top: 2px; color: var(--vscode-foreground); font-weight: 500; }
+body.vscode-light .sl-usage-stop { --sl-warning-mark: #a87a00; }
+body.vscode-high-contrast-light .sl-usage-stop { --sl-warning-mark: #8a6408; }
+.sl-usage-stop::before { content: ""; flex: none; width: 16px; height: 1lh; background: var(--sl-warning-mark);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.196 9.45L10.163 4.65L10.163 4.65C9.445 3.52 9.086 2.95 8.627 2.75C8.226 2.58 7.773 2.58 7.373 2.75C6.914 2.95 6.555 3.52 5.836 4.65L2.804 9.45C2 10.73 1.588 11.37 1.629 11.9C1.664 12.36 1.897 12.78 2.268 13.06C2.694 13.37 3.451 13.37 4.967 13.37L11.033 13.37C12.549 13.37 13.306 13.37 13.732 13.06C14.103 12.78 14.336 12.36 14.371 11.9C14.412 11.37 14 10.73 13.196 9.45Z'/%3E%3Cline x1='8' y1='6.13' x2='8' y2='7.88'/%3E%3Ccircle cx='8' cy='10.5' r='0.375' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; }
+@media (forced-colors: active) { .sl-usage-stop::before { forced-color-adjust: none; background: CanvasText; } }
+/* Loading usage data… while the figures are awaited, after a turning ring, as the panel's dialog writes it; at the
+   foot, under the windows the meter holds, it shows a fifth of a second after the dialog opens, as the panel's does. */
+.sl-usage-loading { display: flex; align-items: center; }
+.sl-usage-loading::before { content: ""; flex: none; box-sizing: border-box; width: 10px; height: 10px; margin-inline: 1px 8px; border: 1.5px solid var(--vscode-progressBar-background, currentColor);
+  border-top-color: transparent; border-radius: 50%; animation: sl-usage-turn 1s linear infinite; }
+.sl-usage-foot { animation: sl-usage-late 0s 0.2s backwards; }
+@keyframes sl-usage-turn { to { transform: rotate(360deg); } }
+@keyframes sl-usage-late { from, to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sl-usage-loading::before { animation: none; } }

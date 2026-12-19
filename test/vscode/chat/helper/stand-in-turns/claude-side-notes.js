@@ -18,6 +18,9 @@
  *                and says the turn runs on the fallback model, then the fallback model's answer, streamed
  *   undo, fast, hybrid, other   a system notification of key model-pick-undone, fast-mode-overage-rejected,
  *                hybrid-connection-changed, or one the Claude Code panel leaves alone
+ * Once a limit turn has said the 5-hour window, the profile stand-in-profiles/claude-side-notes.js answers get_usage
+ * (usageAnswer()) with that window as the latest event said it, on a Max plan whose usage credits CREDITS hit their
+ * monthly spend limit, $50.00 of $50.00 spent; before that it answers none, as before.
  */
 const WORDS = Object.freeze({
   authFirst: 'Opening the browser to sign in to AWS.',
@@ -39,6 +42,19 @@ const KEYS = Object.freeze({ undo: 'model-pick-undone', fast: 'fast-mode-overage
 const NOTICE_WORDS = Object.freeze({ undo: WORDS.undone, fast: WORDS.fastOff, hybrid: WORDS.hybrid, other: WORDS.other });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CREDITS = Object.freeze({ is_enabled: false, spend_limit_reached: true, monthly_limit: 5000, used_credits: 5000, currency: 'USD' });
+/* The 5-hour window the last limit event said ({ utilization, resetsAt, warning }), null before one. */
+let fiveHour = null;
+
+/* The program's get_usage answer once a limit turn has run: no cost yet, the 5-hour window in get_usage's shape, the
+   warning share, and CREDITS on a Max plan; undefined before. */
+function usageAnswer() {
+  if (!fiveHour) return undefined;
+  return { session: { total_cost_usd: 0, total_api_duration_ms: 0, total_duration_ms: 1000, total_lines_added: 0, total_lines_removed: 0, model_usage: {} },
+    subscription_type: 'max', rate_limits_available: true,
+    rate_limits: { five_hour: { utilization: Math.round(fiveHour.utilization * 1e4) / 100, resets_at: new Date(fiveHour.resetsAt * 1000).toISOString() },
+      ...(fiveHour.warning ? { meter: { warning: fiveHour.warning } } : {}), extra_usage: { ...CREDITS } } };
+}
 
 async function play(ctx, words) {
   const [what, msArg] = String(words || '').trim().split(/\s+/);
@@ -66,10 +82,15 @@ async function play(ctx, words) {
     const warned = (utilization) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization, resetsAt, overageEnabled: false,
       unifiedWindows: { five_hour: { utilization, resetsAt }, meter: { warning: 80 } } }, ...ctx.base() });
     if (what === 'limit') {
+      fiveHour = { utilization: 0.82, resetsAt, warning: 80 };
       ctx.out(warned(0.82));
       await sleep(ms);
+      fiveHour = { utilization: 0.91, resetsAt, warning: 80 };
       ctx.out(warned(0.91));
-    } else ctx.out({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', resetsAt, unifiedWindows: { five_hour: { utilization: 0.1, resetsAt } } }, ...ctx.base() });
+    } else {
+      fiveHour = { utilization: 0.1, resetsAt, warning: fiveHour ? fiveHour.warning : 0 };
+      ctx.out({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', resetsAt, unifiedWindows: { five_hour: { utilization: 0.1, resetsAt } } }, ...ctx.base() });
+    }
     ctx.end('');
     return;
   }
@@ -95,4 +116,4 @@ async function play(ctx, words) {
   ctx.end('');
 }
 
-module.exports = { play, WORDS, KEYS, NOTICE_WORDS, ORIGINAL, FALLBACK };
+module.exports = { play, usageAnswer, WORDS, KEYS, NOTICE_WORDS, ORIGINAL, FALLBACK, CREDITS };

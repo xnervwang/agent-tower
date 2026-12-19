@@ -13,8 +13,11 @@
  *               streams again
  *   usage       a usage window near its limit (rate_limit_event): a warning banner on top of the message box with View
  *               usage, which opens Account and usage, its 5-hour bar named as the panel's new look names it, past the
- *               program's warning share in the warning colour, with when it resets and how long until then; the dialog
- *               follows the next event's window while it is open, and the banner goes once the window is allowed again
+ *               program's warning share in the warning colour, with when it resets and how long until then, and under
+ *               it the usage credits row of the Max plan get_usage gives: its bar at its limit in the error colour,
+ *               "$50 / $50 spent", and "You've hit your monthly spend limit" after a warning sign, in the strong ink; the
+ *               dialog follows the next event's window while it is open, and the banner goes once the window is allowed
+ *               again
  *   fallback    the model refuses and the program answers on a fallback model (model_refusal_fallback): the answer it
  *               took back leaves the log, its words stay as a warning line, and a band over the message box says
  *               "Switched to Sonnet 5.5" with Why?; the next message takes the band away
@@ -42,9 +45,12 @@ function sideState() {
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const usageBar = (b) => {
-    const pct = b.querySelector('.cl-usage-pct'), fill = b.querySelector('.cl-usage-fill');
+    const pct = b.querySelector('.cl-usage-pct'), fill = b.querySelector('.cl-usage-fill'), stop = b.querySelector('.cl-usage-stop');
+    const sign = stop ? getComputedStyle(stop, '::before') : null;
     return { text: flat(b.innerText), level: b.dataset.level || '', weight: pct ? Number(getComputedStyle(pct).fontWeight) : 0, fill: fill ? rgb(getComputedStyle(fill).backgroundColor) : [],
-      left: flat((b.querySelector('.cl-usage-left') || {}).textContent) };
+      left: flat((b.querySelector('.cl-usage-left') || {}).textContent), credits: b.classList.contains('cl-usage-credits'),
+      stop: stop ? { text: flat(stop.textContent), weight: Number(getComputedStyle(stop).fontWeight), ink: rgb(getComputedStyle(stop).color),
+        sign: { width: parseFloat(sign.width) || 0, mask: sign.maskImage || sign.webkitMaskImage || '', colour: rgb(sign.backgroundColor) } } : null };
   };
   return {
     status: document.body.dataset.status || '',
@@ -139,10 +145,19 @@ async function run(t) {
       'View usage opens Account and usage, whose 5-hour bar, under the name of the panel\'s new look, shows the window the event gave, when it resets and how long until then', s && s.usageBars);
     check(!!five && five.level === 'high' && five.weight >= 600 && (!s.dark || five.fill.join() === '229,165,75'),
       'past the program\'s warning share, the bar is in a Claude Code page\'s warning colour, its share in bold', five);
+    const credits = s && s.usageBars[s.usageBars.length - 1];
+    const red = credits ? credits.fill : [];
+    check(!!credits && credits.credits && credits.text === 'Usage credits 100% $50 / $50 spent You\u2019ve hit your monthly spend limit' && credits.level === 'full' && credits.weight >= 600
+      && red[0] > red[1] + 60 && red[0] > red[2] + 60,
+    'under the 5-hour bar, the usage credits row of the plan: its bar at its limit in the error colour, how much is spent, and that the monthly spend limit is hit', s && s.usageBars);
+    const stop = credits && credits.stop;
+    check(!!stop && stop.text === 'You\u2019ve hit your monthly spend limit' && stop.weight === 500 && stop.sign.width >= 14 && /url\(/.test(stop.sign.mask)
+      && (!s.dark || stop.sign.colour.join() === '225,192,141'),
+    'the words that no more can be spent come after a warning sign in the caution\'s colour, a step heavier than the note above them', stop);
     s = await seen((x) => !!x.usage && x.usage.includes('91%'), 20000);
     check(!!s, 'while Account and usage is open, its bar follows the next event\'s window', s && s.usage);
     await shot('claude-side-notes-04-usage-follows', { features: ['claude-side-notes'], part: common.EDITOR,
-      expect: 'The Account and usage dialog over a Claude Code chat tab, its "5-hour limit" bar at 91%, the percent in bold amber and the fill amber, and under it "Resets at <time>", a dot and "in 2h 59m" or so on one line. Not: "Session (5hr)", a blue fill.' });
+      expect: 'The Account and usage dialog over a Claude Code chat tab, its "5-hour limit" bar at 91%, the percent in bold amber and the fill amber, and under it "Resets at <time>", a dot and "in 2h 59m" or so on one line; under that a "Usage credits" bar at 100% in bold red with a red fill, "$50 / $50 spent", and an amber warning triangle before "You\u2019ve hit your monthly spend limit" in brighter, heavier words. Not: "Session (5hr)", a blue fill, the warning words wrapped under the triangle.' });
     await c.f.evaluate(escape).catch(() => {});
     s = await seen((x) => !x.usage && !!x.banner && x.banner.text.includes('91%'), 20000);
     check(!!s, 'the banner says the newer share too', s && s.banner);

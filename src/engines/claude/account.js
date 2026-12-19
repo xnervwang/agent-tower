@@ -529,6 +529,88 @@ function limitsOf(limits, subscription) {
   return out.slice(0, 8);
 }
 
+/* The words of the dialog's usage credits row, as Claude Code's panel writes them: its name, and the two ways it says
+   that no more can be spent. */
+const CREDIT_WORDS = Object.freeze({ label: 'Usage credits', spendLimit: 'You\u2019ve hit your monthly spend limit', outOfCredits: 'You\u2019re out of usage credits' });
+/* The currencies written with a sign of their own, else by their code and a space; and those whose amounts get_usage
+   gives in whole units rather than in hundredths. */
+const CURRENCY_SIGNS = Object.freeze({ USD: '$', EUR: '\u20ac', GBP: '\u00a3', JPY: '\u00a5', BRL: 'R$', CAD: 'CA$', AUD: 'A$', NZD: 'NZ$', SGD: 'S$' });
+const WHOLE_UNITS = new Set(['JPY', 'KRW', 'VND']);
+const finiteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/* An amount of `currency` in its hundredths, as the panel writes it: "$12.34", "\u00a51,234", "CHF 5.00"; `fit` leaves
+   out the cents of a whole amount ("$50"). */
+function money(amount, currency, fit) {
+  const code = currency.toUpperCase();
+  const sign = CURRENCY_SIGNS[code] || `${code} `;
+  if (WHOLE_UNITS.has(code)) return `${sign}${Math.round(amount).toLocaleString('en-US')}`;
+  const v = amount / 100;
+  if (fit && v % 1 === 0) return `${sign}${v.toLocaleString('en-US')}`;
+  return `${sign}${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+/* A count of credits given in hundredths: "12.5", and with its word: "12.5 credits", "1 credit". */
+const creditCount = (n) => (Math.round(n) / 100).toLocaleString('en-US');
+const creditsWord = (n) => { const t = creditCount(n); return `${t} ${t === '1' ? 'credit' : 'credits'}`; };
+
+/*
+ * The usage credits row the Account and usage dialog of Claude Code's new look lists under the plan's windows, from
+ * get_usage's `rate_limits.extra_usage`, for a Pro, Max, Team or Enterprise plan (`subscription`): { label, percent,
+ * value, notes, level }, or null for none. With a monthly limit it is a bar, `percent` the share spent (the answer's
+ * `utilization`, else spent over the limit) and a note "$12.34 / $50.00 spent" (in credits when the answer says it
+ * counts in them); with none it is `value`, "Unlimited" on a Pro or Max plan, else what was spent. `notes` are
+ * { text, stop }, `stop` for the words that say no more can be spent, which the dialog marks with a warning sign: the
+ * monthly spend limit hit, or out of credits, on a Pro or Max plan. `level` grades `percent` as the plan's windows
+ * are graded (levelOf).
+ */
+function creditsOf(limits, subscription) {
+  const t = limits && typeof limits === 'object' ? limits.extra_usage : null;
+  const personal = subscription === 'pro' || subscription === 'max';
+  if (!t || typeof t !== 'object' || !(personal || subscription === 'team' || subscription === 'enterprise')) return null;
+  const reason = t.disabled_reason;
+  const stopped = personal && (t.spend_limit_reached === true || reason === 'org_spend_cap_reached');
+  const cap = t.monthly_limit, used = t.used_credits;
+  const row = ({ percent, value = '', notes = [] }) => {
+    const share = percent === undefined ? undefined : Math.max(0, Math.min(100, percent));
+    return { label: CREDIT_WORDS.label, percent: share, value, notes, level: share === undefined ? 'normal' : levelOf(share, warningOf(limits.meter)) };
+  };
+  const stopNote = (text) => ({ text, stop: true });
+  if (!t.is_enabled && !(stopped && cap)) {
+    if (stopped) return row({ notes: [stopNote(CREDIT_WORDS.spendLimit)] });
+    return personal && reason === 'out_of_credits' ? row({ notes: [stopNote(CREDIT_WORDS.outOfCredits)] }) : null;
+  }
+  if (cap === null && personal) return row({ value: 'Unlimited' });
+  if (!finiteNumber(used)) return null;
+  const currency = t.currency === undefined || t.currency === null ? 'USD' : t.currency;
+  if (typeof currency !== 'string' || !/^[a-z]{3}$/i.test(currency)) return null;
+  const inCredits = t.shows_credits === true;
+  if (cap === null) return row({ value: `${inCredits ? creditsWord(used) : money(used, currency, true)} spent` });
+  if (!finiteNumber(cap)) return null;
+  const fit = used % 100 === 0 && cap % 100 === 0;
+  const spent = inCredits ? `${creditCount(used)} / ${creditsWord(cap)} spent` : `${money(used, currency, fit)} / ${money(cap, currency, fit)} spent`;
+  return row({ percent: finiteNumber(t.utilization) ? t.utilization : cap > 0 ? (used / cap) * 100 : 100,
+    notes: [{ text: spent, stop: false }, ...(stopped ? [stopNote(CREDIT_WORDS.spendLimit)] : [])] });
+}
+
+/*
+ * The windows the dialog shows while its get_usage answer is awaited, as Claude Code's new look draws them over its
+ * session list: the 5-hour and weekly windows the usage meter holds (`held`, heldWindows()), in limitsOf()'s shape, a
+ * window already reset at 0% with no reset time; none unless the meter holds a 5-hour window.
+ */
+function knownLimitsOf(held, now = Date.now()) {
+  if (!held || typeof held !== 'object' || !held.five_hour || typeof held.five_hour !== 'object') return [];
+  const warnAt = warningOf(held.meter);
+  const out = [];
+  for (const window of ['five_hour', 'seven_day']) {
+    const w = held[window];
+    if (!w || typeof w !== 'object' || !finiteNumber(w.utilization)) continue;
+    const at = finiteNumber(w.resetsAt) ? w.resetsAt * 1000 : NaN;
+    const past = at <= now;
+    const percent = past ? 0 : Math.max(0, Math.min(100, Math.round(w.utilization * 1e4) / 100));
+    out.push({ label: LIMIT_NAMES[window], window, percent, resetsAt: past || !Number.isFinite(at) ? 0 : at, level: levelOf(percent, warnAt) });
+  }
+  return out;
+}
+
 /* The ways of signing in through a cloud provider, whose program has no plan's usage windows to tell: Claude Code's
    panel shows no usage meter for them. */
 const CLOUD = Object.freeze(['bedrock', 'vertex', 'foundry']);
@@ -562,11 +644,12 @@ function meterBars(held, now = Date.now()) {
  * What the Account and usage dialog shows for a conversation, from its process's answers: `signIn` { method, label,
  * plan }, `account` the email, organization and subscription type its answer to initialize gives, `figures` the cost,
  * times and lines of its newest get_usage answer ({ costUsd, apiMs, wallMs, added, removed }, null before one),
- * `models` modelUsage(), `subscription` and `limits` limitsOf() (empty unless the program reads a plan's limits), and
- * `at` when that answer came (epoch ms, 0 before one), and `onboarding` whether the page shows Learn Claude Code
- * (onboardingOf). The cost is left out with a claude.ai account.
+ * `models` modelUsage(), `subscription`, `limits` limitsOf() and `credits` creditsOf() (empty and null unless the
+ * program reads a plan's limits), `known` the windows shown while the next answer is awaited (knownLimitsOf() of
+ * `held`, the usage meter's windows), and `at` when that answer came (epoch ms, 0 before one), and `onboarding`
+ * whether the page shows Learn Claude Code (onboardingOf). The cost is left out with a claude.ai account.
  */
-function detailsOf({ sessionId, title = '', login, info = null, report = null, onboarding = false }) {
+function detailsOf({ sessionId, title = '', login, info = null, report = null, onboarding = false, held = null, now = Date.now() }) {
   const a = info && info.account && typeof info.account === 'object' ? info.account : {};
   const plan = set(a.subscriptionType) ? text(a.subscriptionType, 60) : '';
   const s = report && report.session && typeof report.session === 'object' ? report.session : null;
@@ -575,12 +658,15 @@ function detailsOf({ sessionId, title = '', login, info = null, report = null, o
     added: number(s.total_lines_added), removed: number(s.total_lines_removed) } : null;
   const models = s ? modelUsage(s.model_usage).map((m) => (withCost ? m : { ...m, costUsd: null })) : [];
   const subscription = report && set(report.subscription_type) ? text(report.subscription_type, 60) : '';
+  const readsLimits = !!report && report.rate_limits_available === true;
   return {
     sessionId, title: text(title, 120),
     signIn: { method: login ? login.method || '' : '', label: login ? String(login.value || '') : '', plan },
     account: { email: text(a.email, 200), organization: text(a.organization, 200), subscriptionType: plan },
     figures, models, subscription,
-    limits: report && report.rate_limits_available === true ? limitsOf(report.rate_limits, report.subscription_type) : [],
+    limits: readsLimits ? limitsOf(report.rate_limits, report.subscription_type) : [],
+    credits: readsLimits ? creditsOf(report.rate_limits, report.subscription_type) : null,
+    known: knownLimitsOf(held, now),
     at: report && Number.isFinite(report.at) ? report.at : 0,
     onboarding: onboarding === true,
   };
@@ -812,7 +898,9 @@ function createAccount(deps = {}) {
       const more = { ...(shown.launchAt ? { launchChangedAt: shown.launchAt } : {}), ...forced };
       const said = current(shown) && shown.infoChannel === login.of.channel ? current(shown) : null;
       const onboarding = onboardingOf(login, said, (name) => variable(name, { channel: login.of.channel, cwd: login.of.cwd }));
-      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report, onboarding });
+      /* The meter's windows stand in for the dialog's while it waits for the program's answer, as the panel's do. */
+      const details = detailsOf({ sessionId: shown.conv.id, title: String(shown.conv.title || ''), login, info: current(shown), report: shown.report, onboarding,
+        held: CLOUD.includes(login.method) ? null : held.get(login.of.channel), now: now() });
       const figures = rows(figuresOf(shown), { withCost: login.method !== 'claudeAi' });
       const extra = typeof deps.extraRows === 'function' ? safe(() => deps.extraRows(sessionId), []) : [];
       const all = figures.concat(Array.isArray(extra) ? extra.filter((r) => r && typeof r.label === 'string') : []);
@@ -886,5 +974,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, modelUsage, limitsOf, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
+  detailsOf, modelUsage, limitsOf, creditsOf, knownLimitsOf, CREDIT_WORDS, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };

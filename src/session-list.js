@@ -1911,13 +1911,34 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(vscode.commands.executeCommand(command, ...(Array.isArray(args) ? args : []))).catch((err) => say(`session list: ${command}: ${(err && err.message) || err}`));
   }
 
-  function accountLink(sourceId, i) {
+  /* Link `i` of a source's Account & usage part: { command, args }, or null. */
+  function linkOf(sourceId, i) {
     const info = accountRaw(entryOf(sourceId));
     const links = sources.get(info, 'links');
     const l = Array.isArray(links) ? links[i] : null;
     const command = str(sources.get(l, 'command'), 200);
-    if (!command) return;
-    const args = Array.isArray(sources.get(l, 'arguments')) ? sources.get(l, 'arguments') : [];
+    if (!command) return null;
+    return { command, args: Array.isArray(sources.get(l, 'arguments')) ? sources.get(l, 'arguments') : [] };
+  }
+
+  /* What a link whose dialog the list draws in place shows while accountLink() waits for its figures, as Claude Code's
+     dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
+     asked with `waiting`; undefined for any other link, or when it gives none. */
+  function accountWaiting(sourceId, i) {
+    const l = linkOf(sourceId, i);
+    const inPlace = l ? IN_PLACE[l.command] : '';
+    const [first, ...rest] = l ? l.args : [];
+    if (!inPlace || !first || typeof first !== 'object') return Promise.resolve(undefined);
+    return Promise.resolve(vscode.commands.executeCommand(inPlace, { ...first, waiting: true }, ...rest)).then((r) => {
+      const view = r && typeof r === 'object' && r.view && typeof r.view === 'object' ? r.view : null;
+      return view ? { usageDialog: view } : undefined;
+    }, () => undefined);
+  }
+
+  function accountLink(sourceId, i) {
+    const l = linkOf(sourceId, i);
+    if (!l) return;
+    const { command, args } = l;
     const failed = (err) => say(`session list: ${command}: ${(err && err.message) || err}`);
     const run = () => Promise.resolve(vscode.commands.executeCommand(command, ...args)).catch(failed);
     /* A link whose dialog the list draws in place, as Claude Code's Sessions view opens Account and usage beside the
@@ -2050,7 +2071,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
+    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
     /* The source id of the agent the New bar shows, which a new conversation starts with when it names no agent
        (newSourceOf); '' with no agent registered. */
     newAgent,

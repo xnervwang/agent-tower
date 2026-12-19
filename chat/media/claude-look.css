@@ -1357,6 +1357,29 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="full"] {
   --cc-meter-bar: var(--cc-error-mark);
   --cc-meter-ink: var(--cc-error-text);
 }
+/* The usage credits row's words that say no more can be spent, as the panel's new look writes them: after a warning
+   sign in the caution's colour, in the strong ink and a step heavier, kept on one line beside the sign. */
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop {
+  flex-wrap: nowrap;
+  column-gap: 6px;
+  margin-top: 2px;
+  color: var(--at-ink-strong);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before {
+  content: '';
+  flex: none;
+  width: var(--cc-icon);
+  height: 1lh;
+  background: var(--cc-warning-mark);
+  mask: var(--cc-sign-warning) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 /* Status's facts 6px apart, as the panel's. */
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
   row-gap: 6px;

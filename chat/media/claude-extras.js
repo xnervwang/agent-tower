@@ -1631,15 +1631,26 @@
   const USAGE_LEVELS = Object.freeze(['high', 'full']);
   const USAGE_NONE = 'Plan limits aren’t available for this sign-in method.';
   const USAGE_NOT_YET = 'Claude Code reports this session’s usage after its first turn.';
+  const USAGE_LOADING = 'Loading usage data\u2026';
   const MANAGE_USAGE = 'https://claude.ai/settings/usage';
+  /* The usage credits row of the engine's `details` (account.js creditsOf) as the dialog draws it: { label, percent,
+     value, notes: [{ text, stop }], level }, `percent` null where the row has no bar and `level` as a bar's; null for
+     none. */
+  function creditsView(c) {
+    if (!c || typeof c !== 'object' || typeof c.label !== 'string' || !c.label) return null;
+    const p = c.percent === undefined || c.percent === null ? NaN : Number(c.percent);
+    const notes = (Array.isArray(c.notes) ? c.notes : []).filter((n) => n && typeof n.text === 'string' && n.text).slice(0, 3).map((n) => ({ text: n.text, stop: n.stop === true }));
+    return { label: c.label, percent: Number.isFinite(p) ? Math.max(0, Math.min(100, p)) : null, value: typeof c.value === 'string' ? c.value : '', notes,
+      level: Number.isFinite(p) && USAGE_LEVELS.includes(c.level) ? c.level : '' };
+  }
   /*
    * What the Account and usage dialog shows of the engine's `details` (src/engines/claude/account.js detailsOf), as the
    * panel lays it out: { account: [[label, value]], usage, manage }. `usage` is { kind: 'limits', bars: [{ label,
-   * percent, reset, left, level }] } with a plan's limits, { kind: 'session', rows, models: [{ label, cost, tokens }] }
-   * for a sign-in that pays by use, or { kind: 'none' | 'notYet', text }. `manage` says to link Manage usage on
-   * claude.ai. A bar's `reset` says when it resets (resetText, with the day for any window but the 5-hour one) and `left`
-   * how long until then (timeLeft), as the panel's new look writes them; `level` is 'high' or 'full' for a bar the engine
-   * grades so, '' otherwise.
+   * percent, reset, left, level }], credits } with a plan's limits or its usage credits (creditsView, null without),
+   * { kind: 'session', rows, models: [{ label, cost, tokens }] } for a sign-in that pays by use, or { kind: 'none' |
+   * 'notYet', text }. `manage` says to link Manage usage on claude.ai. A bar's `reset` says when it resets (resetText,
+   * with the day for any window but the 5-hour one) and `left` how long until then (timeLeft), as the panel's new look
+   * writes them; `level` is 'high' or 'full' for a bar the engine grades so, '' otherwise.
    */
   function usageView(d, now) {
     const sign = d && d.signIn && typeof d.signIn === 'object' ? d.signIn : {};
@@ -1661,13 +1672,14 @@
     }
     const limits = d && Array.isArray(d.limits) ? d.limits.filter((l) => l && typeof l.label === 'string' && Number.isFinite(Number(l.percent))) : [];
     const f = d && d.figures && typeof d.figures === 'object' ? d.figures : null;
+    const credits = creditsView(d && d.credits);
     let usage;
-    if (limits.length) {
+    if (limits.length || credits) {
       usage = { kind: 'limits', bars: limits.map((l) => {
         const reset = resetText(l.resetsAt, l.window !== 'five_hour', now);
         return { label: l.label, percent: Math.max(0, Math.min(100, Number(l.percent))), reset, left: reset ? timeLeft(l.resetsAt, now) : '',
           level: USAGE_LEVELS.includes(l.level) ? l.level : '' };
-      }) };
+      }), credits };
     } else if (f && !claudeAi) {
       const total = Number(f.costUsd) || 0;
       const n = (v) => (Number(v) || 0).toLocaleString('en-US');
@@ -1680,6 +1692,18 @@
       usage = { kind: 'session', rows, models };
     } else usage = d && Number(d.at) > 0 ? { kind: 'none', text: USAGE_NONE } : { kind: 'notYet', text: USAGE_NOT_YET };
     return { account, usage, manage: claudeAi };
+  }
+  /*
+   * What the dialog shows while the program's get_usage answer is awaited, as the panel's new look draws it over its
+   * session list: the account, then the 5-hour and weekly windows the usage meter holds (the engine's `details.known`,
+   * account.js knownLimitsOf) with Loading usage data… at the dialog's foot (`loading`), or that alone, with
+   * { kind: 'loading', text }, when it holds none.
+   */
+  function waitingUsageView(d, now) {
+    const known = d && Array.isArray(d.known) ? d.known : [];
+    const v = usageView({ ...(d && typeof d === 'object' ? d : {}), limits: known, credits: null }, now);
+    if (known.length && v.usage.kind === 'limits') return { ...v, loading: USAGE_LOADING };
+    return { ...v, usage: { kind: 'loading', text: USAGE_LOADING } };
   }
 
   /* What Claude Code's panel says in "Switch to bypass permissions?". */
@@ -2413,7 +2437,7 @@
        and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
        Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
        or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long until
-       then follows when (cl-usage-left). */
+       then follows when (cl-usage-left). Under the bars, the usage credits row (creditsRow). */
     function drawUsage(d) {
       const v = usageView(d, at());
       const acct = section('Account');
@@ -2444,6 +2468,7 @@
           }
           use.append(bar);
         }
+        if (v.usage.credits) use.append(creditsRow(v.usage.credits));
       } else if (v.usage.kind === 'session') {
         const rows = rowsOf(v.usage.rows.map(([label, value]) => ({ label, value })));
         rows.classList.add('cl-usage-session');
@@ -2477,6 +2502,28 @@
         use.append(a);
       }
       return [acct, use];
+    }
+    /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
+       over a bar graded as theirs are, or its name and what it says in place of one ("Unlimited", "$12.34 spent"); then
+       its notes, the words that say no more can be spent after a warning sign (cl-usage-stop). */
+    function creditsRow(c) {
+      const row = el('div', 'cl-usage-bar cl-usage-credits');
+      if (c.level) row.dataset.level = c.level;
+      const head = el('div', 'cl-usage-head');
+      head.append(el('span', 'cl-usage-label', c.label), el('span', 'cl-usage-pct', c.percent === null ? c.value : `${Math.floor(c.percent)}%`));
+      row.append(head);
+      if (c.percent !== null) {
+        const track = el('div', 'cl-usage-track');
+        const fill = el('div', 'cl-usage-fill');
+        fill.style.width = `${c.percent}%`;
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', c.label);
+        track.setAttribute('aria-valuenow', String(Math.floor(c.percent)));
+        track.append(fill);
+        row.append(track);
+      }
+      for (const n of c.notes) row.append(el('span', n.stop ? 'cl-usage-reset cl-usage-stop' : 'cl-usage-reset', n.text));
+      return row;
     }
 
     /* ---------- Report a problem ---------- */
@@ -5302,5 +5349,6 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
+    MANAGE_USAGE, create };
 }));
