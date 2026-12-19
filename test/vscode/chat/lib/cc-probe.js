@@ -39,9 +39,6 @@
  *                 each page draws the line after a stopped turn
  *   compact       a compaction in progress and once done, live                                       C1.27
  *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
- *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
- *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
- *                 its transcript opened from its card too
  *   bookmark      a reply's Bookmark clicked at the button's middle, the bookmarks listed and the     C1.31 C4.02
  *                 entry opened
  *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
@@ -81,6 +78,9 @@
  *                 enters a worktree
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
+ *   subcalls      each subagent of the subagent state's conversation opened from each page's agent  C1.28
+ *                 map, its tool calls shown with the word each ended with; on Claude Code's panel
+ *                 its transcript opened from its card too
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
