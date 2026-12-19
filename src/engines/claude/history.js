@@ -84,7 +84,11 @@
  *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
- * in between belong to the abandoned branch, which the replay leaves out (activeBranch).
+ * in between belong to the abandoned branch, which the replay leaves out (activeBranch). Two processes that had the
+ * conversation open at once, such as Claude Code's panel and Agent Tower, can each write a turn after the same place,
+ * which branches the transcript the same way, their records mixed in the file. The program goes on from the record
+ * that the last last-prompt record names (lastLeafOf), so the replay keeps that record's branch and leaves out the
+ * other, with everything that process wrote on it; with no such record, the later message's, as after a rewind.
  *
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
@@ -594,27 +598,155 @@ async function subagentRecords(file) {
   }
 }
 
+/* The parent of the record on `line` without parsing it, from its first "parentUuid" key: '' for none or null. */
+const PARENT_KEY = Buffer.from('"parentUuid":"');
+function parentIn(line) {
+  const i = line.indexOf(PARENT_KEY);
+  if (i < 0) return '';
+  const from = i + PARENT_KEY.length, to = line.indexOf(0x22, from);
+  return to > from ? line.toString('latin1', from, to) : '';
+}
+/* Notes the parent of the record on `line` in `parents` (a Map of uuid to parent uuid), for a line no record is parsed
+   from, such as an attachment between a message and its reply (activeBranch). */
+function noteParent(parents, line) {
+  if (line.indexOf(PARENT_KEY) < 0) return;
+  const id = uuidIn(line);
+  if (id && !parents.has(id)) parents.set(id, parentIn(line));
+}
+const LEAF_MARK = Buffer.from('"type":"last-prompt"');
+const LEAF_TAIL = 256 << 10;
+/* The record the program goes on from when it resumes the conversation: the leafUuid of the last last-prompt record,
+   which the program writes as a turn starts or ends and as it exits; null for a line that is not such a record. */
+function leafOn(line) {
+  if (line.indexOf(LEAF_MARK) < 0) return null;
+  const r = parse(line.toString('utf8'));
+  return r && r.type === 'last-prompt' ? (typeof r.leafUuid === 'string' ? r.leafUuid : '') : null;
+}
+/* That record for the transcript in `fh`, of `size` bytes, from its last LEAF_TAIL bytes; '' when they have none. A
+   replay read from the transcript's end finds it as it reads (historyOf()). */
+async function lastLeafOf(fh, size) {
+  try {
+    const n = Math.min(size, LEAF_TAIL);
+    const buf = Buffer.allocUnsafe(n);
+    let got = 0;
+    while (got < n) {
+      const { bytesRead } = await fh.read(buf, got, n - got, size - n + got);
+      if (!bytesRead) break;
+      got += bytesRead;
+    }
+    const text = buf.subarray(0, got);
+    for (let at = text.lastIndexOf(LEAF_MARK); at >= 0;) {
+      const from = text.lastIndexOf(0x0a, at) + 1;
+      const to = text.indexOf(0x0a, at);
+      const leaf = leafOn(text.subarray(from, to < 0 ? text.length : to));
+      if (leaf !== null) return leaf;
+      at = from > 0 ? text.lastIndexOf(LEAF_MARK, from - 1) : -1;
+    }
+  } catch (_) { /* unread */ }
+  return '';
+}
+
 /*
- * `records` (in file order) without the branches a rewind left: a typed message whose parent an earlier typed message
- * has too was sent after a rewind to before that earlier one, so the records from the earlier one to it are dropped.
+ * `records` (in file order) without the branches the program does not go on with. Two typed messages that each begin a
+ * turn after the same place are two branches: a message sent after a rewind to before an earlier one, or the messages of
+ * two processes that had the conversation open at once, each writing its own. The place a message follows is the last
+ * record of the turn before it: its parent, or, past the records that come between turns (attachments, the notes and
+ * output of a local command such as a model switch, records the replay does not parse), the record those follow. The
+ * branch kept is the one with `leaf`, the record the program goes on from (lastLeafOf()); when neither has it, the later
+ * message's, as a rewind leaves it, and the records from the earlier message to it are dropped. A branch left loses
+ * every record that follows one of its own, also those written after the other branch began, as a process that ran at
+ * the same time writes them, and the records between its message and the place it follows. `parents` gives the parent
+ * of each record read that is not in `records`, by uuid.
  */
-function activeBranch(records) {
+const WALK_MAX = 256;
+function activeBranch(records, { leaf = '', parents = null } = {}) {
+  const byId = new Map();
+  for (const x of records) if (x.r && typeof x.r.uuid === 'string' && x.r.uuid) byId.set(x.r.uuid, x.r);
+  const known = (u) => byId.has(u) || (!!parents && parents.has(u));
+  const up = (u) => {
+    const r = byId.get(u);
+    if (r) return typeof r.parentUuid === 'string' ? r.parentUuid : '';
+    return parents && parents.has(u) ? parents.get(u) : '';
+  };
+  const beginsTurn = (r) => r.isSidechain !== true && originOf(r) === 'typed' && startsTurn(r);
+  /* A record a turn is made of: a reply, a tool's result, a message that begins a turn or one the program sent in the
+     user's place, a compaction's summary, the note of a stopped turn. */
+  const ofTurn = (r) => {
+    if (r.type === 'assistant') return true;
+    if (r.type !== 'user') return false;
+    const o = originOf(r);
+    return o === 'result' || o === 'compact' || o === 'interrupted' || SYNTHETIC.has(o) || (o === 'typed' && startsTurn(r));
+  };
+  /* The place parent `p` of a message is after, and the records between them. */
+  const placeOf = (p) => {
+    const between = [];
+    let u = p;
+    for (let n = 0; u && n < WALK_MAX; n++) {
+      const r = byId.get(u);
+      if ((r && ofTurn(r)) || !known(u)) break;
+      const next = up(u);
+      if (!next) break;
+      between.push(u);
+      u = next;
+    }
+    return { place: u, between };
+  };
+  /* The records from `leaf` back, past a compaction to the record before it. */
+  const onLeaf = new Set();
+  for (let u = leaf, n = 0; u && !onLeaf.has(u) && n <= byId.size + (parents ? parents.size : 0); n++) {
+    onLeaf.add(u);
+    const r = byId.get(u);
+    u = up(u) || (r && typeof r.logicalParentUuid === 'string' ? r.logicalParentUuid : '');
+  }
   const out = [];
   const typedAt = new Map();
+  const left = new Set();
+  /* Whether a record follows one of a branch left; a record found not to is noted until another branch is left. */
+  const fine = new Set();
+  const followsLeft = (u) => {
+    const path = [];
+    let hit = false;
+    for (let v = u, n = 0; v && n < WALK_MAX; n++) {
+      if (left.has(v)) { hit = true; break; }
+      if (fine.has(v) || onLeaf.has(v)) break;
+      path.push(v);
+      v = up(v);
+    }
+    for (const w of path) if (hit) left.add(w); else fine.add(w);
+    return hit;
+  };
   for (const x of records) {
     const r = x.r;
+    const u = r && typeof r.uuid === 'string' ? r.uuid : '';
     const p = r && typeof r.parentUuid === 'string' ? r.parentUuid : '';
-    if (p && r.isSidechain !== true && originOf(r) === 'typed' && startsTurn(r)) {
-      if (typedAt.has(p)) {
-        const at = typedAt.get(p);
-        out.length = at;
-        for (const [k, v] of [...typedAt]) if (v >= at) typedAt.delete(k);
+    if (p && left.size && followsLeft(p)) { if (u) left.add(u); continue; }
+    if (p && beginsTurn(r)) {
+      const { place, between } = placeOf(p);
+      if (typedAt.has(place)) {
+        const was = typedAt.get(place);
+        /* The earlier message's branch is the program's: this message is left, with the records between it and the
+           place that are its own (those it shares with the other branch are on the program's). */
+        if (onLeaf.has(was.uuid) && !onLeaf.has(u)) {
+          if (u) left.add(u);
+          for (const w of between) if (!onLeaf.has(w)) left.add(w);
+          fine.clear();
+          continue;
+        }
+        /* The records from the earlier message on are dropped, but for those of the program's branch, which a process
+           writing at the same time may have put among them. */
+        for (const y of out.splice(was.at)) {
+          const id = y.r && typeof y.r.uuid === 'string' ? y.r.uuid : '';
+          if (id && onLeaf.has(id)) out.push(y);
+          else if (id) left.add(id);
+        }
+        fine.clear();
+        for (const [k, v] of [...typedAt]) if (v.at >= was.at) typedAt.delete(k);
       }
-      typedAt.set(p, out.length);
+      typedAt.set(place, { at: out.length, uuid: u });
     }
     out.push(x);
   }
-  return out;
+  return left.size ? out.filter((x) => !(x.r && typeof x.r.uuid === 'string' && left.has(x.r.uuid))) : out;
 }
 
 /* `records` without those a model_refusal_fallback record took back (its retracted_message_uuids): the reply the model
@@ -686,11 +818,19 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     const mark = upTo || through;
     let marked = !mark;
     const seen = new Set(), parents = new Set();
+    /* The parents of the records read that are not parsed, and the record the program goes on from, as read from the
+       transcript's end, for the branch kept (activeBranch). */
+    const unparsed = new Map();
+    let leaf = null;
     await eachLineBack(fh, end, (line, offset, cut, length) => {
       const r = cut ? cutRecord(line, length) : wanted(line) || hookProblems(line) ? parse(line.toString('utf8')) : null;
       if (opening) {
         const id = r && !cut ? r.uuid : uuidIn(line);
         if (typeof id === 'string' && id) { seen.add(id); parents.delete(id); if (id === mark) marked = true; }
+      }
+      if (!r && !cut) {
+        noteParent(unparsed, line);
+        if (leaf === null && end === size) leaf = leafOn(line);
       }
       if (!r) return true;
       if (r.type === 'cost-state') { if (!cost) { cost = r; costAt = offset; } return true; }
@@ -735,7 +875,9 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       const tail = custom ? { custom, ai } : await tailTitles(fh, size);
       named = custom || tail.custom || require('./sessions').userTitleOf(file) || tail.ai || ai;
     }
-    const records = upToRecord(withoutRetracted(activeBranch(back.reverse())), upTo, through);
+    /* A page of older turns is read from before the end, which names it in a record of its own. */
+    if (leaf === null) leaf = end === size ? '' : await lastLeafOf(fh, size);
+    const records = upToRecord(withoutRetracted(activeBranch(back.reverse(), { leaf, parents: unparsed })), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
   } catch (_) {
@@ -1545,17 +1687,23 @@ async function userMessagesOf(file, { upTo = '', through = '', figures = null } 
   /* `through` may name a record that is not a typed message: the messages after its line are left out. */
   const last = through ? `"uuid":"${through}"` : '';
   let past = false;
+  /* The parents of the other records, and the record the program goes on from, for the branch kept (activeBranch). */
+  const parents = new Map();
+  let leaf = '';
   try {
     await eachLine(file, (line) => {
+      const named = leafOn(line);
+      if (named !== null) leaf = named;
       if (past) return;
       if (last && line.indexOf(last) >= 0) past = true;
+      noteParent(parents, line);
       if (line.indexOf('"type":"user"') < 0 || line.indexOf('"type":"tool_result"') >= 0) return;
       const r = parse(line.toString('utf8'));
       if (originOf(r) !== 'typed' || !startsTurn(r)) return;
       typed.push({ r });
     });
   } catch (_) { /* gone */ }
-  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(shownContentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
+  const out = upToRecord(activeBranch(typed, { leaf, parents }), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(shownContentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;
@@ -1648,5 +1796,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, withoutRetracted, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
