@@ -372,7 +372,7 @@ async function plan(t) {
     return { shown: getComputedStyle(a).visibility === 'visible', afterWords: !!label && a.getBoundingClientRect().left >= label.getBoundingClientRect().right,
       fromEnd: Math.round(y.getBoundingClientRect().right - a.getBoundingClientRect().right), each };
   });
-  check(!!arrows && arrows.shown && arrows.afterWords && arrows.fromEnd <= 12 && arrows.each.length === 2 && arrows.each.every((x) => x.opacity === '0.5' && x.size === '12x12' && x.d === 'M5.64375 1.809375c0.21562' && x.w > 0),
+  check(!!arrows && arrows.shown && arrows.afterWords && arrows.fromEnd <= 12 && arrows.each.length === 2 && arrows.each.every((x) => x.opacity === '0.5' && x.size === '12x12' && x.d === 'M5.64375 1.809375c0.2156' && x.w > 0),
     'at the end of the row picked, after its words, Up and Down: Codex\'s own 12px arrow, twice and faint, as Codex\'s card marks its answer picked', arrows);
   /* While Implement this plan? waits it takes the message box's place, as on Codex's own page: the box and its row
      are out of the page (codex-chrome.css #bottom[data-cx-approval]). */

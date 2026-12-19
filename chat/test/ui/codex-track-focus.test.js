@@ -171,14 +171,16 @@ function askPage(focus) {
   const bottom = { hasAttribute: (n) => marks.has(n), toggleAttribute: (n, on) => { if (on) marks.add(n); else marks.delete(n); return on; }, marks };
   const ringBox = { hidden: true, closed: 0 };
   const closeCtxBox = () => { if (!ringBox.hidden) ringBox.closed += 1; ringBox.hidden = true; };
-  /* `asked`: the question over the box (chat.js dockedAsk), set by the check; `implementBox`: Implement this plan?. */
+  /* `asked`: the question's card over the box (chat.js dockedCard; dockedAsk while it waits), set by the check, null
+     once the card goes from there (dockAsk); `implementBox`: Implement this plan?. */
   const asked = { ask: null };
   const implementBox = { hidden: true };
   const env = { CS: null, nodes, CH: {}, bottom, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
-    performance: { now: () => clock.at }, dockedAsk: () => asked.ask, cxFirstAnswers: () => [], implementBox,
+    performance: { now: () => clock.at }, dockedAsk: () => (asked.ask && !asked.ask.sent && !asked.ask.item.decision ? asked.ask : null), dockedCard: () => asked.ask,
+    cxFirstAnswers: () => [], implementBox,
     cxShownField: (ask) => (ask ? { querySelector: () => null } : null) };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
@@ -409,11 +411,14 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   assert.equal(covered(p), true, 'the bar is marked while the question waits');
   assert.equal(p.doc.activeElement, q.el, 'and the question takes the focus on its card from the message box, whatever it holds');
   assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'the words typed and the caret are still in the box');
-  /* Answered here: chat.js marks it sent and no question is over the box any more. */
+  /* Answered here: chat.js marks it sent; its card stays over the box until it goes from there, the box coming back
+     in the frame it goes in, never both at once. */
   q.sent = true;
-  p.asked.ask = null;
   p.noteAsks(true);
-  assert.equal(covered(p), false, 'answered here, the box is back at once');
+  assert.equal(covered(p), true, 'answered here, its card still there: the box still out of the page');
+  p.asked.ask = null;
+  p.noteAsks();
+  assert.equal(covered(p), false, 'its card gone, the box is back');
   assert.equal(p.doc.activeElement, p.box, 'with the keyboard in it');
   assert.deepEqual([p.box.value, p.box.selectionStart], ['and then tell me what it printed', 27], 'and what it held');
   /* Folded, the card gives the box back. */
@@ -427,9 +432,11 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   p.noteAsks();
   assert.equal(covered(p), true, 'open again');
   two.item.decision = 'cancel';
+  p.noteAsks();
+  assert.equal(covered(p), true, 'answered elsewhere or put away, while its card is still there');
   p.asked.ask = null;
   p.noteAsks();
-  assert.equal(covered(p), false, 'answered elsewhere or put away');
+  assert.equal(covered(p), false, 'and once it goes');
   /* Implement this plan? takes the place while it shows. */
   p.implementBox.hidden = false;
   p.noteAsks();
@@ -437,8 +444,13 @@ test('a Codex question over the box, and Implement this plan?, take the message 
   p.implementBox.hidden = true;
   p.noteAsks();
   assert.equal(covered(p), false, 'and gone');
-  /* chat.js marks the bar as Implement this plan? comes and goes, and gives the box the keyboard back as it goes when
+  /* chat.js marks the bar again as a question's card goes from over the box, giving the box the keyboard when the card
+     had it or none had it; and as Implement this plan? comes and goes, giving the box the keyboard back as it goes when
      the card had it. */
+  const d = PAGE.indexOf('  function dockAsk(entry, on) {');
+  const dock = PAGE.slice(d, PAGE.indexOf('\n  }\n', d));
+  assert.match(dock, /const had = !!CH && !!document\.activeElement && \(document\.activeElement === document\.body \|\| entry\.el\.contains\(document\.activeElement\)\);\n[\s\S]*else entry\.el\.remove\(\);\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) \{ coverBox\(\); if \(had\) refocusBox\(\); \}$/);
+  assert.match(PAGE, /function dockedCard\(\) \{\n\s*for \(const e of nodes\.values\(\)\) if \(e\.ccAsk && e\.el\.parentElement === dock && !e\.el\.hidden\) return e;/, 'the card over the box, answered here or not');
   const i = PAGE.indexOf('  function paintImplement() {');
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
   assert.match(body, /const going = !id && !implementBox\.hidden;\n\s*const inCard = going && implementBox\.contains\(document\.activeElement\);\n\s*implementBox\.dataset\.plan = id;\n\s*implementBox\.hidden = !id;\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);\n\s*if \(CH && going && \(inCard \|\| document\.activeElement === document\.body\) && canFocus\(input\) && document\.hasFocus\(\)\) input\.focus\(\);/);
@@ -479,7 +491,7 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   const i = PAGE.indexOf('  function coverBox() {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /const on = CHR\.approvalCovers\(openPermission\(\)\) \|\| CHR\.questionCovers\(dockedAsk\(\)\) \|\| !implementBox\.hidden;/,
+  assert.match(body, /const on = CHR\.approvalCovers\(openPermission\(\)\) \|\| CHR\.questionCovers\(dockedCard\(\)\) \|\| !implementBox\.hidden;/,
     'the approval the page\'s keys answer, the question over the box, Implement this plan?');
   assert.equal(CH.questionCovers(null), false, 'no question');
   assert.equal(CH.questionCovers({ el: { hidden: false } }), true, 'a question\'s card shown');

@@ -5560,13 +5560,22 @@
       return;
     }
     if (entry.el.parentElement !== dock) return;
+    const had = !!CH && !!document.activeElement && (document.activeElement === document.body || entry.el.contains(document.activeElement));
     entry.el.classList.remove('docked', 'q-folded');
     if (entry.askSlot && entry.askSlot.parentElement) entry.askSlot.replaceWith(entry.el);
     else entry.el.remove();
+    /* On a Codex page the message box comes back in the frame its card goes in (coverBox), with the keyboard when the
+       card had it, as on Codex's own page. */
+    if (CH) { coverBox(); if (had) refocusBox(); }
   }
   /* The open Claude Code question above the message box, when there is one. */
   function dockedAsk() {
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
+    return null;
+  }
+  /* The question's card over the message box while it is there, answered here or not. */
+  function dockedCard() {
+    for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && !e.el.hidden) return e;
     return null;
   }
   /* The question a Codex card shows: its only one, or the one shown of a card of several that goes from one to the next
@@ -14540,14 +14549,14 @@
   }
 
   /* On a Codex page a request waiting with its card shown takes the message box's place, as on Codex's own page: an
-     approval with its card open (codex-chrome.js approvalCovers), a question over the box (questionCovers) and
-     Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
+     approval with its card open (codex-chrome.js approvalCovers), a question's card over the box until it goes from
+     there (questionCovers, dockAsk), and Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
      what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The
      context ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the
      pointer that opened it is no longer on the ring. */
   function coverBox() {
     const CHR = window.CodexChrome;
-    const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedAsk()) || !implementBox.hidden;
+    const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedCard()) || !implementBox.hidden;
     if (on !== bottom.hasAttribute(CHR.APPROVAL_COVERS)) bottom.toggleAttribute(CHR.APPROVAL_COVERS, on);
     if (on && !ctxBox.hidden) closeCtxBox();
   }
