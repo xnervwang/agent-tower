@@ -9,7 +9,8 @@
  * fails of itself (the subagent ran out of turns), then calls Agent again, and the user declines that call, then a
  * third time, and the user stops that call; the model then ends its turn. Each call's result is an error, as Claude
  * Code 2.1.352 sends it and keeps it in the transcript: the declined one with the program's account
- * "User rejected tool use" and its tool_result_meta entry saying the user refused it. The ids and words are made up.
+ * "User rejected tool use" and its tool_result_meta entry saying the user refused it, with the decision that refused it
+ * (permission_decision, permissionDecision in the transcript). The ids and words are made up.
  */
 const RUN = Object.freeze({
   failing: Object.freeze({ description: 'Check the other readers', prompt: 'Find each place that reads a whole file at once.', subagent_type: 'general-purpose' }),
@@ -25,9 +26,10 @@ const RUN = Object.freeze({
 function errorResult(ctx, toolId, text, refused) {
   const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: text, is_error: true }] };
   const account = refused ? 'User rejected tool use' : `Error: ${text}`;
-  const meta = refused ? { tool_result_meta: [{ id: toolId, non_execution_kind: 'user-rejected', call_ended: 'refused' }] } : {};
+  const meta = refused ? { tool_result_meta: [{ id: toolId, non_execution_kind: 'user-rejected', call_ended: 'refused', permission_decision: { decision: 'reject', source: 'user_reject' } }] } : {};
   ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, ...meta });
-  ctx.keep({ type: 'user', message, toolUseResult: account, ...(refused ? { toolDenialKind: 'user-rejected', toolCallEnded: 'refused' } : {}) });
+  ctx.keep({ type: 'user', message, toolUseResult: account,
+    ...(refused ? { toolDenialKind: 'user-rejected', toolCallEnded: 'refused', permissionDecision: { decision: 'reject', source: 'user_reject' } } : {}) });
 }
 
 async function play(ctx) {

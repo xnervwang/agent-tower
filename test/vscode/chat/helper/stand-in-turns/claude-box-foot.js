@@ -36,7 +36,11 @@ async function play(ctx) {
     userModified: false, replaceAll: false });
   const read = call('Read', { file_path: at(FOOT.read) });
   ctx.result(read, '     1\tcat\n     2\tdog', { type: 'text', file: { filePath: at(FOOT.read), content: 'cat\ndog\n', numLines: 2, startLine: 1, totalLines: 2 } });
-  fail(call('Bash', FOOT.declined), DECLINED);
+  /* The user's refusal, with the decision that refused it, by which the page knows the call never ran. */
+  const declined = call('Bash', FOOT.declined);
+  ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: declined, content: DECLINED, is_error: true }] },
+    parent_tool_use_id: null, ...ctx.base(), tool_use_result: 'User rejected tool use',
+    tool_result_meta: [{ id: declined, non_execution_kind: 'user-rejected', permission_decision: { decision: 'reject', source: 'user_reject' } }] });
   fail(call('Bash', FOOT.failed), FOOT.failure);
   ctx.answer([{ type: 'text', text: FOOT.done }], 'end_turn');
   ctx.end(FOOT.done);

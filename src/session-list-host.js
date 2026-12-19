@@ -74,8 +74,9 @@ function stepped(model, dir, { front = model ? model.front : '', skip = null } =
 
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
- * openElsewhere(target), sendHome(target) } from src/views.js; `planOf` gives { plan }, and `waits`, `openElsewhere`
- * and `sendHome` become the list's `waits`, `open` and `sendHome` (src/session-list.js).
+ * openElsewhere(target), sendHome(target), newDefault() } from src/views.js; `planOf` gives { plan }, and `waits`,
+ * `openElsewhere`, `sendHome` and `newDefault` become the list's `waits`, `open`, `sendHome` and `newDefault`
+ * (src/session-list.js).
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -108,9 +109,17 @@ function startSessionList(host, opts = {}) {
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
     storageDir: context.storageUri && context.storageUri.scheme === 'file' ? context.storageUri.fsPath : '',
     asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
-    stewards: host.stewards, language: () => vscode.env.language,
+    stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault,
   }, opts.list || {});
-  const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say });
+  /* A conversation in the agent and place the New bar would use, started here rather than by the page: for New Session
+     while the page has no model to start it from. */
+  const startHere = async () => {
+    await list.refresh();
+    const m = list.model();
+    return m.newSource ? list.create(m.newSource, m.newWhere, '') : 'nowhere';
+  };
+  const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say,
+    missed: () => { startHere().catch((e) => say(`session list: New Session: ${(e && e.message) || e}`)); } });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));
   keep({ dispose: () => view.dispose() });
 
@@ -160,14 +169,13 @@ function startSessionList(host, opts = {}) {
       if (r && r.renameGroup) view.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
     },
     /* New Session in the title bar, as the Claude Code panel's Sessions view has it: what a click on the New bar's half
-       in the button colour does. The page starts it, so that the hourglass and a disabled half count; a view not drawn
-       yet starts one in the agent and place the bar would use. */
+       in the button colour does. The page starts it, so that the hourglass and a disabled half count, once it has said
+       it is ready and has been sent a model; until then, as in a view not drawn yet, this starts one in the agent and
+       place the bar would use, and so does a page that answers it has no model to start it from (`missed`). */
     newSession: async () => {
-      if (view.visible && view.tell({ type: 'newSession' })) return 'asked';
-      await reveal();
-      await list.refresh();
-      const m = list.model();
-      return m.newSource ? list.create(m.newSource, m.newWhere, '') : 'nowhere';
+      if (view.drawn() && view.tell({ type: 'newSession' })) return 'asked';
+      if (!view.visible) await reveal();
+      return startHere();
     },
     /* Find Conversation: the list's conversations of every agent, by title, branch, or four or more characters of the
        id (src/session-rules.js matches); picking one opens it. The box shows each conversation's id on its detail line,

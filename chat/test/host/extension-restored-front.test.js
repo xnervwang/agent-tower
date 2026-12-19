@@ -57,11 +57,13 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 20));
   }
 };
+/* A panel that counts each time a page is put in it, but for the page of the opening block alone, which a tab shows
+   until it has another (src/ui/opening-splash.js page()): it runs no script. */
 function countedPanel() {
   const panel = control.panel();
   let html = '';
   panel.htmlSets = 0;
-  Object.defineProperty(panel.webview, 'html', { get: () => html, set: (v) => { html = v; panel.htmlSets++; } });
+  Object.defineProperty(panel.webview, 'html', { get: () => html, set: (v) => { html = v; if (!(String(v).includes('<div id="atSplash"') && !String(v).includes('<script'))) panel.htmlSets++; } });
   return panel;
 }
 

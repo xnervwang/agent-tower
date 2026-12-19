@@ -44,6 +44,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -97,7 +98,8 @@ const codexFrame = (t, ms = 30000) => t.until(async () => {
 }, ms);
 
 /* Runs `body` on a new Codex page in the window's folder made a repository, the channel set to the stand-in program
-   for it; the tab is closed and the setting and the folder are as they were after it. `preview`, when given, is the
+   for it; the tab is closed by the id it is named by (lib/own-tabs.js) and the setting and the folder are as they were
+   after it. `preview`, when given, is the
    preview of the stand-in's conversations (FAKE_CODEX_PREVIEW), which titles the one the page starts. */
 async function onCodexPage(t, what, body, preview = '') {
   const { call, check, sleep } = t;
@@ -106,6 +108,8 @@ async function onCodexPage(t, what, body, preview = '') {
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   const undo = t.folder ? makeRepo(t.folder) : () => {};
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   /* The stand-in program lists a conversation of its own waiting for an approval; with no notice of it, nothing covers
      the message box in the pictures. */
   await setting(QUIET, false).catch(() => {});
@@ -120,7 +124,7 @@ async function onCodexPage(t, what, body, preview = '') {
     if (!check(!!chat, `a Codex page opens for ${what} through the Codex channel`, { methods: methodsOf(log) })) return;
     await body({ chat, log, goals, again: () => codexFrame(t) });
   } finally {
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting(CHANNELS, undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
     undo();
@@ -169,8 +173,8 @@ const picture = (t) => async (name, opts) => {
 const clipboard = (t) => t.call('return vscode.env.clipboard.readText();');
 const clearClipboard = (t) => t.call('await vscode.env.clipboard.writeText(""); return true;');
 
-/* In the page: the conversation's title in its header, the shared one of a tab (#pageHead) or Codex's own of the side
-   bar (#cxHead); null with neither. */
+/* In the page: the conversation's title in its header, the shared header of a tab (#pageHead) or Codex's own header in
+   the side bar (#cxHead); null with neither. */
 function headTitle() {
   const n = document.querySelector('#pageHead .title-text .title-inner') || document.querySelector('#pageHead .page-title') || document.querySelector('#cxHead .cx-head-title');
   return n ? n.textContent.trim() : null;
@@ -448,8 +452,8 @@ async function chatStep(t) {
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
 
     // 936. Copy as Markdown in the header's Copy menu. Every update from the extension carries its own head, so the
-    // conversation's own title is MD_TITLE too (the stand-in's preview), and the turn is drawn once the page has it from
-    // the extension: the updates after that one carry the same title, and none from before it is still on its way.
+    // conversation's own title is MD_TITLE too (the stand-in's preview). The turn is drawn only once the page shows that
+    // title from the extension: every later update carries the same title, and no earlier one is still on its way.
     const named = await until(() => chat.evaluate(headTitle).then((x) => (x === MD_TITLE ? true : null), () => null), 15000);
     if (!check(!!named, `the extension titles the conversation "${MD_TITLE}", the stand-in's preview`, await chat.evaluate(headTitle).catch(() => null))) return;
     if (!check(!!(await draw(t, chat, viewOf(MD_TURN, MD_TITLE), 'They pass now.')), 'the page draws the turn to copy', null)) return;
@@ -886,8 +890,8 @@ async function reviewStep(t) {
       return null;
     }, 15000);
     check(settings === 'Plugins', 'a click on it opens Codex Settings at its Plugins section', settings);
-    if (settings) await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    if (settings) await t.call('const s = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Codex Settings"); await vscode.window.tabGroups.close(s); return s.length;').catch(() => {});
   });
 }
 
-module.exports = { chatStep, editStep, reviewStep, viewOf, goalRowClear, goalLabelWhole, MD_COPY };
+module.exports = { chatStep: ownTabsClosed(chatStep), editStep: ownTabsClosed(editStep), reviewStep: ownTabsClosed(reviewStep), viewOf, goalRowClear, goalLabelWhole, MD_COPY };

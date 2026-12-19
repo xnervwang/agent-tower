@@ -9,8 +9,9 @@
  * refuses to delete one it has open, so a temporary conversation whose tab closed could not be deleted, by Delete Now
  * or when its grace period ended, until the host closed it by itself half an hour later. The conversation and its
  * sub-agents' conversations open here (those whose parent(), as the Codex engine gives it, leads to it) are let go of
- * together, and only when none of them has a window attached and none is busy: one a window shows, or that runs a turn
- * or background work, keeps them all open, and the engine's refusal says why.
+ * together, and only when none of them has a window attached and none is `busy`: one a window shows, or one `busy`
+ * holds, keeps them all open, and the engine's refusal says why. The host passes a `busy` that holds none: deleting a
+ * temporary conversation stops its turn and the work it left running (host.js letGoToDelete).
  *
  * familyToLetGo(records, engine, id, busy): the records (host.js) to close, [] when none or not all of them may go.
  */

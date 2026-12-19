@@ -7,9 +7,9 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
  * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
- * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), a new
+ * account's usage, the banner of Codex's Windows sandbox setup, a new
  * conversation's first message held back while Codex reads the settings of its folder, the card of a
- * connector or plugin Codex suggests, the line that says a message waits for the work plan plugin to be set up, and
+ * connector or plugin Codex suggests, the line shown while the work plan plugin is set up, and
  * the card that asks to trust the work plan hooks; and around
  * approvals, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
@@ -727,7 +727,7 @@
    */
   function create(deps) {
     const { api, el, icon } = deps;
-    /* The rail kept off the suggestion of Approve for me, which waits in the message box's place as a request there
+    /* Keeps the rail clear of the Approve for me suggestion, which waits in the message box's place as a request there
        does (rail-over.js counts it as one). */
     const RO = deps.RailOver || (typeof self !== 'undefined' ? self.RailOver : null);
     const railOver = RO && typeof RO.create === 'function' ? RO.create() : null;
@@ -1047,14 +1047,10 @@
       upsellBox = box;
     }
 
-    /* ---- the line of a message that waits for the work plan plugin ---- */
+    /* ---- waiting for the work plan plugin ---- */
 
-    /* While a message to this conversation, the page's own or one the window sends, waits for the window to set the
-       work plan plugin up in Codex ('codexTrustWait' { checking }, src/host/codex-turn-gate.js), the line over the
-       message box says so with the spinner of the page's line while something runs (chat.css #status,
-       codex-composer.css .cx-trust-wait). Once the line goes the hooks are read again ('codexHooksRead',
-       src/host/codex-hooks.js): the plugin may have been installed meanwhile, and its hooks left untrusted, which
-       Review hooks by the box then says. */
+    /* Once the line goes the hooks are read again: the plugin may have been installed meanwhile and its hooks left
+       untrusted. */
     const CHECKING_WORDS = 'Waiting for the work plan plugin to be set up in Codex';
     let trustWaitLine = null;
     function showTrustWait(checking) {
@@ -1076,13 +1072,9 @@
 
     /* ---- the ask to trust the work plan hooks ---- */
 
-    /* Once a turn is about to run the work plan hooks and they wait for trust, the host asks on every Codex page of the
-       window ('codexTrustAsk' { ask }, src/host/codex-trust-ask.js), and null once it need not: a card over the message
-       box, drawn as the banner of Codex's Windows sandbox setup is, with Codex's shield, the question over its words
-       and Show the hooks, then Not now and Trust them, which go back as 'codexTrustAnswer' { pick }. While a trust is
-       written (`busy`) its buttons wait. Nothing takes the focus from the message box: the message has gone already,
-       and the ask may come up while the user types the next one. Once the card goes the hooks are read again for
-       Review hooks by the box. */
+    /* The host asks every Codex page of the window to trust the work plan hooks ('codexTrustAsk') when a turn is about
+       to run them, and sends null once it no longer needs to. Nothing takes the focus from the message box: the message
+       has gone already, and the ask may come up while the user types the next one. */
     const TRUST_ASK_WORDS = Object.freeze({ show: 'Show the hooks', later: 'Not now', trust: 'Trust them' });
     let trustAskBox = null;
     function showTrustAsk(a) {
@@ -1195,12 +1187,11 @@
       return true;
     }
 
-    /* ---- a new conversation's first message while Codex reads the settings of its folder ---- */
+    /* ---- a new conversation's first message, held back ---- */
 
-    /* While the host says the first message is held back ('codexFirstHold'), as Codex's composer holds a new chat's
-       until Codex has given the requirements and permission profiles of its folder: the send button turns into Codex's
-       spinner (#send data-cx-reading, codex-composer.css; codex-cmds.js gives it Codex's hover, "Loading…"), and a
-       message sent stays in the box (refuseHeld()), which sends it by itself once the host says the hold is over. */
+    /* Codex's composer holds a new chat's first message until Codex has given the requirements and permission profiles
+       of its folder, and the host says when that hold applies here ('codexFirstHold'). Meanwhile the send button is
+       Codex's spinner (#send data-cx-reading, codex-composer.css). */
     let holding = false;
     let heldBack = false;
     const sendButton = () => (deps.form && typeof deps.form.querySelector === 'function' ? deps.form.querySelector('#send') : null);
@@ -1232,7 +1223,7 @@
       if (f && typeof f.requestSubmit === 'function') f.requestSubmit();
       else if (f && typeof f.dispatchEvent === 'function') f.dispatchEvent(new Event('submit', { cancelable: true }));
     }
-    /* Whether the message in the box is held back; it goes once the hold is over. */
+    /* Refuses the message in the box while the hold is on, to send it once the hold is over (setHold). */
     function refuseHeld() {
       if (!holding) return false;
       heldBack = true;
@@ -1397,12 +1388,11 @@
     /* A card that appears now, rather than one drawn again from the log, takes the focus. */
     const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
     /* Whether the card that has just appeared takes the focus onto Approve for me: from the message box, which the card
-       takes the place of and hides, as Codex's card takes it from its box, and from what takes no typed text, such as
-       the page itself, the log or a button, or with nothing focused; not from another field the user may be typing in,
-       such as the Find in session bar's, a rename's or an editable part, where the Enter that ends what they type
-       would choose Approve for me. Those are the fields an approval that comes in leaves the focus in
-       (codex-chrome.js askTakesFocus), looked up here when the card appears, since the page loads that file after
-       this one. */
+       replaces and hides, as Codex's card does with its box; from what takes no typed text, such as the page itself,
+       the log or a button; and with nothing focused. Not from another field the user may be typing in, such as the
+       Find in session bar, a rename box or an editable part, where pressing Enter to finish what they type would choose
+       Approve for me. An approval that comes in leaves the focus in those same fields (codex-chrome.js askTakesFocus),
+       which is looked up here when the card appears, since the page loads that file after this one. */
     const nudgeTakesFocus = () => {
       const active = typeof document !== 'undefined' ? document.activeElement : null;
       const CH = typeof self !== 'undefined' ? self.CodexChrome : null;
@@ -1802,7 +1792,7 @@
       if (statusBox) statusBox.remove();
       statusBox = null;
     }
-    /* Esc closes the card, as Codex's own /status closes, before the page takes it to stop a turn. */
+    /* Esc closes the card, as on Codex's own /status, before the page takes it to stop a turn. */
     if (typeof document === 'object' && document) document.addEventListener('keydown', (e) => {
       if (!statusBox || e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
@@ -1835,9 +1825,9 @@
       paint();
       return box;
     }
-    /* The /status card as Codex's /status draws it: in the place over the message box where Codex's own cards stand,
-       not over the page, its title Status with Close at its right, then the rows of Codex's /status (statusRows) in the
-       editor's font, each label with its colon and its value: the share left with Codex's bar and when it resets, the
+    /* The /status card: over the message box, where Codex's own cards stand; its title Status
+       with Close at its right, then the rows of Codex's /status (statusRows) in the
+       editor's font, each label and its value: the share left with Codex's bar and when it resets, the
        subagents one under the other, another limit's windows under its heading. Close and Esc put it away and give the
        message box the focus; opening it leaves the focus where it was, in the box the command was typed in. */
     function showStatus(m) {
@@ -1946,10 +1936,9 @@
       TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
-      /* Whether the message in the box is kept back while Codex's Windows sandbox is not set up, or held back while a new
+      /* Whether the message in the box is held back while Codex's Windows sandbox is not set up, or while a new
          conversation's page waits for the settings of its folder (chat.js asks before it sends). */
       refuse: () => refuseWinSandbox() || refuseHeld(),
-      /* Whether a message sent now would be held back (refuseHeld). */
       holds: () => holding,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {

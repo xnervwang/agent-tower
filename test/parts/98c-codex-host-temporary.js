@@ -7,9 +7,9 @@
  * Deleting a temporary Codex conversation through the conversation host (src/agent-host/host.js, unshown.js), with the
  * stand-in app-server (test/fake-codex/temporary.js for thread/delete and the sub-agents thread/list gives,
  * test/fake-codex/subagent-open.js for a sub-agent that names its parent). The host keeps a conversation no window shows
- * for a while; a delete of a temporary one lets go of it and of its sub-agents first, when no window shows any of them
- * and none is busy, so the engine deletes it rather than refusing it as open. One a window still shows stays open, and
- * the engine refuses it.
+ * for a while; a delete of a temporary one lets go of it and of its sub-agents first, when no window shows any of them,
+ * so the engine deletes it rather than refusing it as open; one busy with work it left running has that work stopped
+ * first. One a window still shows stays open, and the engine refuses it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -59,6 +59,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([r && r.outcome, r && r.reason, host.records.has(key), deletes().includes(conv.id)], ['done', '', false, true],
       'deleting it then closes it in the host and Codex deletes it, rather than the engine refusing it as open');
     eq(hostLog.some((l) => l.includes(`closing ${key}: it is being deleted and no window shows it`)), true, "the host's log says why it closed it");
+
+    /* ── One that left work running: deleting it stops that work, then lets go of it ── */
+    const worker = await window.createSession(base, { temporary: true });
+    await ran(worker);
+    const workerKey = `codex:${worker.id}`;
+    worker.dispose();
+    await until(() => { const rec = host.records.get(workerKey); return rec && rec.clients.size === 0; });
+    /* As the engine reports a command it left running in the background. */
+    host.records.get(workerKey).pending = [{ kind: 'command', label: 'sleep 600' }];
+    const before = readJsonLines(log).length;
+    const rw = await view.deleteTemporary(worker.id);
+    const asked = readJsonLines(log).slice(before).filter((x) => x.params && x.params.threadId === worker.id).map((x) => x.method);
+    eq([rw && rw.outcome, host.records.has(workerKey), asked.includes('thread/backgroundTerminals/clean'), asked.indexOf('thread/backgroundTerminals/clean') < asked.indexOf('thread/delete')],
+      ['done', false, true, true],
+      'one still running work it left is not kept open for it: the host stops that work first, then lets go of it, and Codex deletes it');
 
     /* ── One a window still shows: it stays open and the engine refuses it ── */
     const shown = await window.createSession(base, { temporary: true });

@@ -386,7 +386,7 @@ test('the time under a reply has the time in full in its tip, and your message h
   assert.match(CSS, /body:not\(\[data-off~="timestamps"\]\) \.cx-reply-time \{\n\s*display: none;/, 'and the reply\'s not drawn where the page writes its own over it');
 });
 
-test('a reply with a time line under its words has its time at the end of that line, after the figures, not among its buttons', () => {
+test('a reply\'s time is at the end of the time line under its words, after the figures, not among its buttons', () => {
   const at = new Date(2026, 10, 10, 2, 5, 33).getTime();
   const acts = el('div', 'reply-acts');
   const meta = el('div', 'meta');
@@ -402,8 +402,8 @@ test('a reply with a time line under its words has its time at the end of that l
   assert.equal(meta.children[meta.children.length - 1], t, 'at its end');
   meta.append(el('span', 'call-figures'));
   p.paintTimeline();
-  assert.equal(meta.children[meta.children.length - 1], t, 'and again at its end once something comes after it');
-  /* In the time line's type and ink, after the figures. */
+  assert.equal(meta.children[meta.children.length - 1], t, 'and still at the end of the line once more is added after it');
+  /* In the time line's font size and colour, after the figures. */
   assert.match(CSS, /\nbody\[data-agent="Codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
 });
 

@@ -97,6 +97,8 @@ test('the sheet hides a declined row\'s subagent box, and chat.js passes the row
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-declined > \.child \{\n\s*display: none;\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-said > \.tool-head > \.agent-report \{\n\s*order: 5;\n\}/,
     'the icon comes after the state word, which chat.css puts at the head\'s right');
-  assert.match(PAGE, /said: blocked \? '' : \(P\.outcomeOf\(AGENT, item\) \|\| \{\}\)\.label \|\| '',/);
+  assert.ok(PAGE.includes("const ended = blocked ? null : P.outcomeOf(AGENT, item);"));
+  assert.ok(PAGE.includes("said: ended ? (CEW ? CEW.declinedWord(item, ended.label) : ended.label) || '' : '',"), 'the word the row writes for how the call ended');
+  assert.ok(PAGE.includes('ended: !!ended,'), 'and that the call ended so, with no word or with one');
   assert.match(SHEET, /body \.tool-head \.tool-state \{\n\s*order: 5;\n\s*margin-left: auto;\n\}/, 'a row\'s state word sits at the head\'s right, with order 5');
 });

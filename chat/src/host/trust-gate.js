@@ -59,7 +59,9 @@ function createTrustGate({ vscode, viewType, views = [], commands, log = () => {
       return real ? real.openCustomDocument(uri, ctx, token) : { uri, dispose() {} };
     },
     resolveCustomEditor(document, panel, token) {
-      if (real) return real.resolveCustomEditor(document, panel, token);
+      /* VS Code shows the tab's page only once this resolves: the real editor's resolveShown() resolves as soon as the
+         tab has its first page, its conversation opening on (chat-editor.js). */
+      if (real) return typeof real.resolveShown === 'function' ? real.resolveShown(document, panel, token) : real.resolveCustomEditor(document, panel, token);
       panel.webview.options = { enableScripts: true };
       panel.webview.html = page();
       const off = [
@@ -68,6 +70,10 @@ function createTrustGate({ vscode, viewType, views = [], commands, log = () => {
       ];
       waiting.set(panel, { document, off });
       return undefined;
+    },
+    /* Resolves once the conversation of the tab of `document` has opened, or failed to, after resolveCustomEditor. */
+    whenOpened(document) {
+      return real && typeof real.settledFor === 'function' ? Promise.resolve(real.settledFor(document)) : Promise.resolve();
     },
   };
   /* enableFindWidget: VS Code's find box, which VS Code takes for the view type and so for every agent's tab. Every

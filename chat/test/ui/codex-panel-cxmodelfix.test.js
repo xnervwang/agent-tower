@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A new Codex conversation's page, as Codex's composer starts a new chat (openai.chatgpt 26.1215), where it differs on
- * purpose: the model pill names a model Codex does not list by its own name, where Codex's says Custom, cut short past
- * 200px and named whole on its hover (media/codex-chrome.js pillName, codex-chrome.css); and the first message is held
- * back while Codex reads the settings of the folder, as Codex's composer holds it: the host says so
- * (src/host/codex-composer.js codexFirstHold), the send button is Codex's spinner with its hover "Loading…"
+ * A new Codex conversation's page, matched to a new chat in Codex's composer (openai.chatgpt 26.1215) except where it
+ * differs on purpose: for a model Codex does not list, the pill shows the model's own name where Codex's says Custom,
+ * cut short past 200px with the whole name on its hover (media/codex-chrome.js pillName, codex-chrome.css); and the
+ * first message is held back while Codex reads the settings of the folder, as Codex's composer holds it: the host says
+ * so (src/host/codex-composer.js codexFirstHold), the send button is Codex's spinner with its hover "Loading…"
  * (media/codex-composer.js, media/codex-cmds.js), and the message stays in the box and goes once the hold is over.
  */
 const test = require('node:test');
@@ -27,7 +27,7 @@ const BOX_SHEET = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.css')
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const BEDROCK = 'openai.gpt-oss-120b-1:0';
 
-test('the pill names a model Codex does not list by its own name, where Codex\'s composer says Custom', () => {
+test('for a model Codex does not list, the pill shows its own name where Codex\'s composer says Custom', () => {
   assert.equal(CH.pillName(`codex/${BEDROCK}`, null), BEDROCK, 'a Bedrock model as config.toml writes it');
   assert.equal(CH.pillName('codex/gpt-test', null), 'gpt-test', 'not cut into Codex\'s words for its own models');
   assert.deepEqual(CH.pillWords(`codex/${BEDROCK}`, null, 'low'), { model: BEDROCK, effort: 'Light' }, 'with the effort after it');
@@ -35,7 +35,7 @@ test('the pill names a model Codex does not list by its own name, where Codex\'s
   assert.equal(CH.modelWords(`codex/${BEDROCK}`, null, 'low').model, 'Custom', 'modelWords keeps Codex\'s own naming, Custom');
 });
 
-test('the pill paints that name, marks it to be cut short, and its hover names it whole', () => {
+test('the pill paints that name, marks it to be cut short, and its hover shows it whole', () => {
   assert.match(OWN, /const w = pillWords\(current, shown, effort && effort\.value\);/, 'paintModel names the model with pillWords');
   assert.match(OWN, /pillOwn = shown \? '' : w\.model;/, 'and keeps the name of one Codex does not list');
   assert.match(OWN, /if \(name && pillOwn && name\.dataset\.cxOwn === undefined\) name\.dataset\.cxOwn = '';/, 'marking it');
@@ -110,7 +110,7 @@ test('while the host holds the first message back, the send button is Codex\'s s
   assert.equal(p.send.all().filter((c) => c.classList.contains('cx-send-reading')).length, 1, 'told again, it has one spinner');
   p.part.onMessage({ type: 'codexFirstHold', on: false });
   assert.deepEqual([p.send.dataset.cxReading, p.send.getAttribute('aria-disabled'), !!p.send.querySelector('.cx-send-reading'), p.submits()], [undefined, null, false, 1],
-    'once the hold is over the button is the send button again and the message held back goes by itself, as Codex\'s composer sends it');
+    'once the hold is over the send button is back and the message held back goes by itself, as Codex\'s composer sends it');
   assert.equal(p.part.refuse(), false, 'and messages go again');
   p.part.onMessage({ type: 'codexFirstHold', on: true });
   p.part.onMessage({ type: 'codexFirstHold', on: false });
@@ -147,7 +147,7 @@ test('the host tells the page whether the conversation holds its first message b
   const said = () => posts.filter((m) => m && m.type === 'codexFirstHold').map((m) => m.on);
   assert.deepEqual(said(), [true], 'once the page is up');
   for (const fn of listeners) fn({ type: 'options', options: [] });
-  assert.deepEqual(said(), [true], 'not again while it stays so');
+  assert.deepEqual(said(), [true], 'and not again while the hold does not change');
   holds = false;
   for (const fn of listeners) fn({ type: 'options', options: [] });
   assert.deepEqual(said(), [true, false], 'and when it is over');
@@ -160,5 +160,5 @@ test('a warning toast of the engine, as Codex\'s warning that a model has no met
   assert.match(PAGE, /showNote\(typeof m\.text === 'string' \? m\.text : '', m\.level\);/, 'the page draws a note at the level it is given');
   const REAUTH = require(path.join(ROOT, 'media', 'codex-mcp-reauth.js'));
   assert.equal(REAUTH.levelOf('Model metadata for `gpt-test` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.', 'warning'), 'warning',
-    'a note given the warning level is drawn at it');
+    'a note given the warning level is drawn as a warning');
 });

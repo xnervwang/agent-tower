@@ -53,7 +53,7 @@ test('the model button names the model as a conversation\'s pill does, and a mod
   const info = { models: [{ id: 'codex/gpt-5.5', name: 'GPT-5.5', efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium' },
     { id: 'codex/gpt-mini', name: 'GPT Mini', efforts: ['low', 'medium'], defaultEffort: 'low' }] };
   assert.equal(HOME.modelLabel(info, 'codex/gpt-5.5', 'high'), '5.5 High');
-  assert.equal(HOME.modelLabel(info, 'codex/openai.gpt-6.1-sol', 'medium'), 'openai.gpt-6.1-sol Medium', 'one Codex does not list by its own name, as the pill names it');
+  assert.equal(HOME.modelLabel(info, 'codex/openai.gpt-6.1-sol', 'medium'), 'openai.gpt-6.1-sol Medium', 'a model Codex does not list goes by its own name, as the pill names it');
   assert.deepEqual(HOME.pickModel(info.models, 'codex/gpt-mini', 'medium'), { model: 'codex/gpt-mini', effort: 'medium' });
   assert.deepEqual(HOME.pickModel(info.models, 'codex/gpt-mini', 'xhigh'), { model: 'codex/gpt-mini', effort: 'low' }, 'an effort the model does not take gives way to its default');
   assert.equal(HOME.pickModel(info.models, 'codex/none', 'low'), null);

@@ -11,24 +11,23 @@
  * agentTower.chat.codex.conversationDetailMode on Agent Tower's page, the setting chatgpt.conversationDetailMode Codex's
  * page reads, written into the window's settings file since Codex does not register it), and each of its rows (KINDS:
  * a command whose output is longer than its box, a command that failed, one too long for two lines, a file change, an
- * MCP call, two images looked at) is pressed as the
- * user would (ACTIONS):
- *   head     a click of the pointer on the row's words, the row folded, and a second click there
+ * MCP call, two images looked at) is pressed as the user would (ACTIONS):
+ *   head     the row folded, a click on the row's words, and a second click there
  *   start    the row folded, a click at the start of its head (its icon or its name), and a second one there
  *   whole    the row opened, its output shown whole (Agent Tower's count of more lines; Codex's box shows every
  *            line already), then a click on the row's words, held to Codex's second click on them
  *   card     the row opened, a click on the first line drawn under its head (on Codex's page the name of the card,
  *            Shell for a command)
- *   output   the row opened, a click in the lower part of what it opened (a command's output)
- *   inner    the row opened, a click on the first fold inside what it opened, read only (READ_ONLY)
+ *   output   the row opened, a click in the lower part of its opened content (a command's output)
+ *   inner    the row opened, a click on the first fold inside its opened content, read only (READ_ONLY)
  *   enter    the keyboard's focus on the row's head, the row folded, Enter, and Enter again
  *   space    the same with the space bar
  *   far      the row folded, a click near the right end of the log on the row's line, read only (READ_ONLY)
- * each read as whether the row says it is open (aria-expanded of its head or of the button over it), how tall what it
- * opened is, where its head is in the log and how far the log is scrolled, and where the focus is. On Agent Tower's
- * page a command automatic review declined, posted to a page on the stand-in app-server (lib/cx-timeline-rows.js), is
- * pressed the same way; Codex's page draws that row with its row of a command (its exec row, with a shield and the
- * reviewer's words in the card), so it is held to what Codex's page did for the command.
+ * After each press the step reads whether the row says it is open (aria-expanded of its head or of the button over
+ * it), the height of what it opened, where its head is in the log and how far the log is scrolled, and where the focus
+ * is. On Agent Tower's page a command automatic review declined, posted to a page on the stand-in app-server
+ * (lib/cx-timeline-rows.js), is pressed the same way; Codex's page draws that row as it draws a command (its exec row,
+ * with a shield and the reviewer's words in the card), so it is held to what Codex's page did for the command.
  *
  * Each press starts from the same place on both pages: the row put in the middle of the log, so that a click reaches
  * it, and the pointer on the page's own margin, so that nothing a hover opens (a change card's preview of its diff on
@@ -41,7 +40,8 @@
  * head where it was when Codex's page keeps it there (within 2 pixels). Last, in the default mode, each page sends a
  * message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that command is
  * pressed the same way once the reply shows. A run takes the step only when its steps name it, as it installs Codex's
- * own extension from the marketplace.
+ * own extension from the marketplace. Agent Tower's tabs close by the ids they are named by however the step ends
+ * (lib/own-tabs.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,18 +49,19 @@ const compare = require('./cx-compare');
 const cxRows = require('./cx-timeline-rows');
 const caseOf = require('../compare/row-fold');
 const { pointerAway } = require('./pointer-away');
+const { ownTabsClosed } = require('./own-tabs');
 
 const STEP = 'cx-row-fold';
 const EDITOR = '#workbench\\.parts\\.editor';
 const MODES = ['STEPS_COMMANDS', 'STEPS_PROSE'];
 /* Each kind of row, by the words of its head on either page, tried in this order so that one row is not taken for
-   another's (the command's words are the last tried). */
+   another's (the command's words are tried last). */
 const KINDS = [
   { kind: 'gallery', re: '^Viewed (an image|\\d+ images)' },
   { kind: 'patch', re: '^Edit(ed)?\\b' },
   { kind: 'mcp', re: '\\b[Ee]cho\\b(?!:)' },
-  /* Codex's page names the three commands alike (Ran command, or Command failed for the one that failed, in the default
-     mode), so there each is the one at its place among them. */
+  /* Codex's page names the three commands alike in the default mode (Ran command, or Command failed if it failed), so
+     on that page each is found by its place among the three. */
   { kind: 'command', re: 'seq 1 120|^Ran (a )?command|^Command failed' },
   { kind: 'failed', re: 'npm run lint|^Ran (a )?command|^Command failed', nth: { official: 1 } },
   { kind: 'long', re: 'node scripts/report\\.js|^Ran (a )?command|^Command failed', nth: { official: 2 } },
@@ -91,7 +92,7 @@ function install() {
   const said = (e) => (e ? String(e.innerText || e.textContent || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 60) : '');
   const desc = (e) => (e && e.tagName ? `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}${e.getAttribute('role') ? `[role=${e.getAttribute('role')}]` : ''} "${said(e).slice(0, 40)}"` : null);
   const marked = (k, what) => document.querySelector(`[data-rf-${what}="${k}"]`);
-  /* The element over which the row's head is drawn: the button Codex's page lays over its head, or the head itself. */
+  /* The row's head: what Codex's page lays its button over, the toggle itself, or the button the words are in. */
   const headOf = (k) => {
     const t = marked(k, 'toggle');
     const w = marked(k, 'words');
@@ -112,7 +113,7 @@ function install() {
     const lb0 = log.getBoundingClientRect(), hb0 = hit.getBoundingClientRect();
     log.scrollTo({ top: log.scrollTop + hb0.top - lb0.top - log.clientHeight / 3, behavior: 'instant' });
     const hb = hit.getBoundingClientRect();
-    /* What a click on the words reaches: the button Codex's page lays over its head, or the row's own head. */
+    /* What a click on the words reaches: the button Codex's page lays over the row's head, or that head itself. */
     const under = document.elementFromPoint(hb.left + Math.min(hb.width / 2, 40), hb.top + hb.height / 2);
     let toggle = under && under.closest('[aria-expanded]');
     if (toggle && !(toggle.contains(hit) || (toggle.parentElement && toggle.parentElement.contains(hit)))) toggle = null;
@@ -144,7 +145,7 @@ function install() {
       headTop: r1(hb.top - lb.top), scrollTop: r1(log.scrollTop), scrollH: log.scrollHeight, logH: log.clientHeight,
       focus: !a || a === document.body ? 'body' : a === t ? 'toggle' : head.contains(a) || a === head ? 'head' : desc(a) };
   }
-  /* The row's head put in the middle of the log. */
+  /* The row's head scrolled to a third of the way down the log. */
   function center(k) {
     const head = headOf(k);
     if (!head) return false;
@@ -153,8 +154,8 @@ function install() {
     log.scrollTop += hb.top - lb.top - log.clientHeight / 3;
     return true;
   }
-  /* Where to press, in the page: the middle of the row's words; the first line drawn under its head; a point two thirds
-     down what it opened. Each with what is drawn there. */
+  /* Where to press, in the page: on the row's words, at most 40px in from their start; the first line drawn under its
+     head; a point two thirds down what it opened. Each with what is drawn there. */
   function points(k) {
     const w = marked(k, 'words');
     const head = headOf(k);
@@ -187,7 +188,7 @@ function install() {
     const inner = fb ? { x: fb.left + Math.min(fb.width / 2, 30), y: fb.top + Math.min(fb.height / 2, 8) } : null;
     return { words: at(words), start: at(start), far: at(far), card: at(card), output: at(lower), inner: at(inner), frame: { x: wb.left, y: wb.top, w: wb.width } };
   }
-  /* The folds of a turn's work Codex's page draws once the turn is over ("Worked for …"), opened. */
+  /* Opens the folds Codex's page draws for a turn's work once the turn is over ("Worked for …"). */
   function openWorked() {
     const folds = [...document.querySelectorAll('[aria-expanded="false"]')].filter((e) => shown(e) && /^Worked for\b/.test(said(e) || said(e.parentElement)));
     for (const f of folds) f.click();
@@ -195,7 +196,7 @@ function install() {
   }
   /* The rows the log draws with something to open: their words and whether they are open. */
   const rows = () => [...logOf().querySelectorAll('[aria-expanded]')].filter(shown).map((e) => ({ open: e.getAttribute('aria-expanded'), words: said(e) || said(e.parentElement), what: desc(e) }));
-  /* The row's count of more lines (or Show more) under its output, pressed: the whole output shown. */
+  /* Presses the row's count of more lines (or Show more) under its output, so that the whole output shows. */
   function more(k) {
     const head = headOf(k);
     const row = head && head.parentElement;
@@ -213,7 +214,7 @@ function install() {
 /* ---- in the window ---- */
 
 const inPage = (frame, fn, arg) => frame.evaluate(install).then(() => frame.evaluate(fn, arg)).catch((e) => ({ error: e.message }));
-/* Resolves to the row's reading once it reads the same three times running, 150 ms apart (an opening that moves the
+/* Resolves to the row's reading once three readings in a row, 150 ms apart, are the same (an opening that moves the
    row comes to rest), or after `ms`. */
 async function rest(t, frame, key, ms = 4000) {
   let last = null, same = 0, now = null;
@@ -228,8 +229,8 @@ async function rest(t, frame, key, ms = 4000) {
 }
 /* The tab in front of the window: its label and whether it is a custom editor (a chat page) or a webview. */
 const front = (t) => t.call('const g = vscode.window.tabGroups.activeTabGroup; const x = g && g.activeTab; return x ? x.label + " | " + (x.input && x.input.constructor && x.input.constructor.name) : "";').catch(() => '');
-/* A press that brought another tab to the front (an editor opened on a command's output, say) is said, and that tab
-   closed, so that the page is in front again. */
+/* A press that brought another tab to the front (an editor opened on a command's output, say) is noted, and that
+   tab closed, so that the page is in front again. */
 async function backToPage(t, before) {
   const now = await front(t);
   if (now === before) return '';
@@ -238,7 +239,7 @@ async function backToPage(t, before) {
   return now;
 }
 
-/* A click of the pointer at the page's point `p` of `frame`, the row `key`'s words giving where the page is in the window. */
+/* A click of the pointer at point `p` of `frame`'s page; the row `key`'s words tell where the page is in the window. */
 async function clickAt(t, frame, key, p, ref) {
   const h = await frame.$(`[data-rf-words="${key}"]`);
   const b = h && await h.boundingBox().catch(() => null);
@@ -342,11 +343,11 @@ function outcome(a) {
 }
 
 /* The checks of one row (`label`), read on Codex's page (`o`) and on Agent Tower's (`w`): its head takes the keyboard's
-   focus where Codex's does; each action opens and folds it as there, opens no editor tab where Codex's opens none, and
+   focus where Codex's does; each action opens and folds it as on Codex's page, opens no editor tab where Codex's opens none, and
    leaves its head where Codex's leaves it, the log not at its end. */
 function hold(t, label, o, w) {
   const { check } = t;
-  /* A row with no head to focus or nothing to open on Codex's page: no press of it opens anything there. */
+  /* A row that on Codex's page has no head to focus or nothing to open. */
   const none = (x) => !!x && x.length === 1 && /^(no head to focus|does not open)$/.test(x[0].what);
   /* A reading is of the row only when the press reached it: each press of the pointer on the row itself, and nothing
      (a dialog, or a box a hover left open) over the page before any press. */
@@ -358,7 +359,7 @@ function hold(t, label, o, w) {
   check(none(o.actions.enter) === none(w.actions.enter), `${label}: the row's head takes the keyboard's focus as on Codex's page, or does not as there`,
     { official: o.first, tower: w.first });
   for (const a of ACTIONS.filter((x) => !READ_ONLY.has(x))) {
-    /* The whole output shown is Codex's open row, whose box shows every line: its second click on the words. */
+    /* For `whole`, Codex's open row already shows every line, so it is held to Codex's second click on the words. */
     const ox = a === 'whole' ? (outcome(o.actions.head) || []).slice(1) : outcome(o.actions[a]), wx = outcome(w.actions[a]);
     const opens = (x) => (x || []).map((y) => y.open);
     const want = none(o.actions[a]) ? opens(wx).map(() => false) : opens(ox);
@@ -368,11 +369,11 @@ function hold(t, label, o, w) {
     const extra = tabs(wx).filter((on, i) => on && !(tabs(ox)[i])).length;
     check(!extra, `${label} ${a}: no press opens an editor tab where Codex's page opens none`, { official: ox, tower: wx });
     /* Where the log was scrolled to its end, Agent Tower's page may follow the end as the row opens, which the log's
-       scrolling does on every page: said in a note, not held here. */
+       scrolling does on every page: that is noted, not checked. */
     const moves = (wx || []).map((y, i) => ({ i, tower: y.moved, official: !!(ox && ox[i] && ox[i].moved), end: y.atEnd }));
     const keep = moves.filter((m) => m.tower && !m.official && !m.end);
     for (const m of moves.filter((x) => x.tower && !x.official && x.end)) console.log(`  note  ${label} ${a}: press ${m.i + 1}, the log at its end: Agent Tower's page moved the row's head, Codex's page did not`);
-    check(!keep.length, `${label} ${a}: the row's head stays where it is where Codex's page keeps it there (the log not at its end)`, { official: ox, tower: wx });
+    check(!keep.length, `${label} ${a}: the row's head stays in place where Codex's page keeps it in place (the log not at its end)`, { official: ox, tower: wx });
   }
 }
 
@@ -394,7 +395,7 @@ async function setMode(t, mode) {
   return { written: !!ok, read: both || await read() };
 }
 
-/* The command automatic review declined, on a page of the stand-in app-server: its row pressed as the others are. */
+/* The command automatic review declined, on a page of the stand-in app-server: its row is pressed like the others. */
 async function declined(t, mode) {
   const opened = await cxRows.codexPage(t, {}, 'Row fold stand-in');
   if (!opened) return { found: false, error: 'no Codex page on the stand-in' };
@@ -419,13 +420,13 @@ async function declined(t, mode) {
   await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
   await t.until(() => chat.evaluate(() => !!document.querySelector('#log .tool.cx-autodeclined')).catch(() => false), 10000, 200);
   const got = await probe(t, chat, `declined-${mode}`, '^Command declined by auto-review');
-  await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+  await cxRows.closeTab(t.call, opened.uri);
   /* The compare conversations open on Codex's program again. */
   await cxRows.dropStandIn(t.call);
   return got;
 }
 
-/* The message the live part sends, the command the model stand-in answers it with and the reply after it. */
+/* What the live part sends, the command the model stand-in runs for it, and the reply that follows. */
 const LIVE_ASK = 'Print the numbers to 400.';
 /* On Windows Codex runs a command in PowerShell, which has no seq. */
 const LIVE_CMD = process.platform === 'win32' ? '1..400' : 'seq 1 400';
@@ -444,8 +445,7 @@ async function boxOf(frame, side) {
   return ok ? '[data-rf-box]' : '';
 }
 /* A turn run in page `frame` (`side`): the message sent, the model stand-in running LIVE_CMD and then replying; once
-   the reply shows, the command's row pressed as the others are (the command the user ran last, as in the finding
-   this step was written for). */
+   the reply shows, the command's row is pressed like the others. */
 async function liveRun(t, frame, side) {
   const { model } = t.prepared;
   let n = 0;
@@ -531,11 +531,11 @@ async function run(t) {
       for (const k of [...KINDS.map((x) => x.kind), 'declined']) {
         const o = off.kinds[k === 'declined' ? 'command' : k], w = tw.kinds[k];
         if (!o || !o.found) { console.log(`  note  ${STEP} ${mode} ${k}: Codex's page draws no such row; Agent Tower's ${w && w.found ? 'does' : 'does not'}`); continue; }
-        if (!check(!!w && w.found, `${STEP} ${mode} ${k}: Agent Tower's page draws the row Codex's page draws`, { official: o.first, tower: w && w.first })) continue;
+        if (!check(!!w && w.found, `${STEP} ${mode} ${k}: Agent Tower's page draws this row, as Codex's page does`, { official: o.first, tower: w && w.first })) continue;
         hold(t, `${STEP} ${mode} ${k}`, o, w);
       }
     }
-    /* A turn that runs a command, in the default mode, once each page has been read without one. */
+    /* Once each page has been read, a turn that runs a command, in the default mode. */
     const mode = MODES[0];
     await setMode(t, mode);
     const lived = {};
@@ -544,7 +544,7 @@ async function run(t) {
       if (!check(!!frame, `${STEP} live: ${side === 'official' ? 'Codex\'s own page' : 'Agent Tower\'s page'} draws the conversation again`)) continue;
       lived[side] = await liveRun(t, frame, side);
       const g = lived[side];
-      check(!!g.found, `${STEP} live: ${side === 'official' ? 'Codex\'s own page' : 'Agent Tower\'s page'} runs the turn and draws the command it ran`, g.error || '');
+      check(!!g.found, `${STEP} live: ${side === 'official' ? 'Codex\'s own page' : 'Agent Tower\'s page'} runs the turn and draws its command`, g.error || '');
       console.log(`  note  ${STEP} live ${side}: ${g.found ? `${JSON.stringify(g.first.words)} first=${JSON.stringify({ toggle: g.first.toggle, open: g.first.expanded })} ${ACTIONS.map((a) => `${a}=${JSON.stringify(outcome(g.actions[a]))}`).join(' ')}` : `not found (${g.error || ''})`}`);
     }
     fs.writeFileSync(path.join(dir, 'live.json'), JSON.stringify(lived, null, 2));
@@ -566,4 +566,4 @@ async function run(t) {
     expect: 'The editor area after the step closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
 
-module.exports = { run, wanted, STEP, KINDS, ACTIONS, MODES, outcome };
+module.exports = { run: ownTabsClosed(run), wanted, STEP, KINDS, ACTIONS, MODES, outcome };

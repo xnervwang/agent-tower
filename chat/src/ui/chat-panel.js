@@ -185,6 +185,8 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const { pageUri } = require('../../../src/page-mark');
+const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
@@ -1002,6 +1004,10 @@ class ChatPanel {
       if (own) this.readOnly = { ...own, child: true };
     }
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
+    /* `openingTitle`: the conversation's title as the window knows it before the page has drawn it, a string or a
+       function giving one, for the block the page shows while it opens (src/ui/opening-splash.js); the title its view
+       has otherwise. */
+    this.openingTitle = typeof opts.openingTitle === 'function' ? opts.openingTitle : () => String(opts.openingTitle || '');
     this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
     this.branch = typeof opts.branch === 'function' ? opts.branch : null;
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
@@ -1132,9 +1138,9 @@ class ChatPanel {
       'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir, images: U.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
     const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
-    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
+    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${pageUri(webview, U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
     /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
-    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
+    const files = pageFiles.tags({ uri: (k, name) => pageUri(webview, U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
       attrs: { library }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
@@ -1199,8 +1205,13 @@ class ChatPanel {
        first frame is then the page as it stays, not its header without the title, an empty log and an empty message
        box. */
     const wholePage = engine === 'codex' && heldWelcome;
+    /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
+       until they are drawn ('title'): its header is drawn there only once the conversation has a title
+       (media/claude-side-head.css), which comes with them, so that its first frames would otherwise have no header and
+       the log at the page's top, both moving once the messages come. */
+    const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
-      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
+      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
     /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
        placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
        messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
@@ -1219,6 +1230,12 @@ class ChatPanel {
        locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
        host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
+    /* Until it has drawn the conversation the host sends it first, the page shows the block of src/ui/opening-splash.js
+       over itself, the first thing in its body, which shows while the body is still hidden: the agent's logo, its name
+       with the conversation's title, and Opening…. media/chat.js takes it away then. */
+    let splashTitle = '';
+    try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
+    if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1227,11 +1244,12 @@ class ChatPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 <style>body { visibility: hidden; }</style>
+<style>${openingSplash.style()}</style>
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
-${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
@@ -1279,7 +1297,7 @@ ${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
+${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${pageUri(webview, U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${pageUri(webview, U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
 ${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
 ${TOWER_MARK ? `<template id="towerMark">${TOWER_MARK}</template>` : ''}
 ${files.scripts}

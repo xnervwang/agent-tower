@@ -25,6 +25,7 @@ const folders = require('./folders');
 const sourceIcons = require('./sourceicons');
 const { AnswerView, questionKey } = require('./answer-view');
 const answers = require('./answers');
+const tempWords = require('./temp-words');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
 const attention = require('./attention');
@@ -455,7 +456,9 @@ function create(host, opts = {}) {
     const source = registry.get(sourceId);
     return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
   };
-  const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
+  /* Whether the session list has the conversation as a temporary one closed and counting down to its deletion. */
+  const closedTemp = (sourceId, sessionId) => { try { return !!listed && typeof listed.closedTemporary === 'function' && listed.closedTemporary(sourceId, sessionId) === true; } catch (_) { return false; } };
+  const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId) && !closedTemp(sourceId, sessionId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /* A source's page stops reporting in both cases: when this window has nothing on the screen, and when its user
      closed the page. So a window whose page has been silent still takes another window's request for an answer,
@@ -802,7 +805,9 @@ function create(host, opts = {}) {
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome,
-    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId) }, opts.sessionList || {});
+    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
+    /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
+    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   let attentionLists = [];
@@ -1436,6 +1441,8 @@ function create(host, opts = {}) {
       }
       if (closing) { end('notReceived', 'this window is closing'); return; }
       if (!trusted()) { end('notReceived', 'Agent Tower sends nothing in Restricted Mode'); return; }
+      /* A temporary conversation whose tab closed is done with: nothing wakes it until the user keeps it. */
+      if (closedTemp(sourceId, sessionId)) { end('notReceived', tempWords.REFUSED); return; }
       const c = courierNow();
       if (!c) { end('notReceived', 'the answers folder cannot be used in this window'); return; }
       const pending = {

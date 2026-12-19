@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a Codex conversation's page has round its log and message box, as Codex's own page has it:
+ * What a Codex conversation's page has around its log and message box, matched to Codex's own:
  *   the placeholder   the message box's words: "Ask Codex anything. @ to use plugins or mention files" in a new
  *                     conversation's tab, "Do anything" in a new one in the side bar, "Ask for follow-up changes" once
  *                     the conversation has a message, while a turn works too
@@ -49,7 +49,7 @@ const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
 const TYPED = 'and then run the tests again';
 /* The page looks for a request's answer to focus for up to ten frames once its card shows (chat.js ASK_FOCUS_FRAMES). */
 const ASK_FRAMES = 12;
-/* Longer than the widest side bar takes on one line: a title that fits is not cut, and has no ellipsis to show. */
+/* Longer than the widest side bar takes on one line: a title that fits would not be cut, and show no ellipsis. */
 const LONG_TITLE = ['Ask me which config to change before the release goes out, and say why each of the others can stay as it is;',
   'then list the settings each of them reads, which of those the release changes, and what a user who set one by hand',
   'sees once the new defaults are in, with the files to look at for each'].join(' ');
@@ -109,7 +109,7 @@ function readTrack() {
   return { sb: log.offsetWidth - log.clientWidth, left: l.left, top: l.top, width: l.width, height: l.height, barTop: b.top,
     long: log.scrollHeight > log.clientHeight * 2, atEnd: log.scrollTop + log.clientHeight >= log.scrollHeight - 2 };
 }
-/* In the page: the side bar header's title, its box of words and whether they are cut, and the box's placeholder. */
+/* In the page: the side bar header's title, its text box and whether the text is cut, and the box's placeholder. */
 function readSideHead() {
   const head = document.getElementById('cxHead');
   const title = head ? head.querySelector('.cx-head-title') : null;
@@ -171,10 +171,10 @@ async function run(t) {
       expect: `A Codex conversation with the message "four" while its turn works, the request to run echo 1 answered and no request card waiting. At the foot of the page Work locally and under it the empty message box with the keyboard's caret, saying "${FOLLOW_UP}", its row of buttons under it with a stop button in place of the send button.` });
     CC.letAsk(2);
     const two = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await chat.evaluate(readPage);
-    if (!check(two.open.join() === 'echo 2', 'the next request, to run echo 2, comes after that', two)) return;
+    if (!check(two.open.join() === 'echo 2', 'then the request to run echo 2 comes', two)) return;
     const onTwo = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 2' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
     check(onTwo.focus.card === 'echo 2' && onTwo.focus.text === 'Allow once' && !onTwo.focus.box && onTwo.value === '',
-      'from the empty message box the page put the focus back in, nothing typed since, the next request takes the focus on its Allow once', onTwo);
+      'with nothing typed in the empty box the page put the focus back in, the next request takes the focus onto its Allow once', onTwo);
     await page.keyboard.press('Enter');
     const again = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(again), 'Enter allows that one too, and the page puts the focus back in the empty message box again', again)) return;
@@ -284,8 +284,8 @@ async function run(t) {
     if (check(!!box && lane.sb > 0, 'the log and its scrollbar lane are on the screen', { box, lane })) {
       const r = box.width / lane.width;
       const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-      /* One picture of the window read: the lane's columns, a screen pixel in from each side; the ground is the lane at
-         the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
+      /* Reads one picture of the window: the lane's columns, a screen pixel in from each side; the ground is the lane
+         at the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
          apart from the ground is one the thumb is drawn on, over the bottom bar or beside it. */
       const read = async () => {
         /* A page pixel is devicePixelRatio of the picture's: less than one in a window zoomed out, as on macOS here, where
@@ -304,8 +304,8 @@ async function run(t) {
           barTop: Math.round(barTop), foot: Math.round(foot), over, beside, lowest: over.length ? over[over.length - 1] : null, rawBarTop: barTop };
       };
       /* Where the system draws the thumb only a while after the log was scrolled, or only once the pointer is on the lane,
-         it is waited for, then brought up by the pointer on the lane's top, where it is not: ten more pictures at most,
-         the first three with the pointer away. The checks read the picture that has it. */
+         the step waits for it, then brings it up with the pointer on the top of the lane, away from the thumb: ten more
+         pictures at most, the first three with the pointer away. The checks read the first picture that shows the thumb. */
       let seen = await read();
       let tries = 0, pointed = false;
       while (seen.lowest === null && tries < 10) {
@@ -316,8 +316,8 @@ async function run(t) {
       }
       const where = { ground: seen.ground, lane: seen.lane, sb: seen.sb, r: seen.r, s: seen.s, barTop: seen.barTop, foot: seen.foot,
         thumb: seen.over.length ? [seen.over[0], seen.lowest] : null, tries, pointed };
-      check(seen.lowest !== null && seen.lowest >= seen.rawBarTop - 8 * r, 'the scrollbar thumb shows in the lane over the bottom bar, down to just over the bar', where);
-      check(seen.lowest !== null && seen.beside.length === 0, 'and none of it is beside the message box: the lane there is the page\'s ground, as Codex\'s scrollbar stops over its message box',
+      check(seen.lowest !== null && seen.lowest >= seen.rawBarTop - 8 * r, 'the scrollbar thumb reaches down to just above the bottom bar', where);
+      check(seen.lowest !== null && seen.beside.length === 0, 'and none of it is beside the message box: the lane there is the page\'s plain background, as Codex\'s scrollbar stops over its message box',
         { ...where, beside: seen.beside.length ? [seen.beside[0], seen.beside[seen.beside.length - 1], seen.beside.length] : [] });
       await CTR.pointerAway(long);
     }
@@ -360,7 +360,7 @@ async function run(t) {
       const titled = await until(() => side.evaluate(readSideHead).then((h) => (h.shown && h.text === LONG_TITLE && h.words ? h : null)), 10000) || await side.evaluate(readSideHead);
       check(titled.shown && titled.text === LONG_TITLE && !titled.bare && !!titled.words && titled.words.cut && titled.words.overflow === 'hidden'
         && titled.words.ellipsis === 'ellipsis' && titled.words.wrap === 'nowrap' && titled.clear,
-        'the side bar\'s Codex header puts a long title in a box of its own that cuts it with an ellipsis, short of the header\'s buttons', titled);
+        'the side bar\'s Codex header puts a long title in its own box, cut with an ellipsis short of the header\'s buttons', titled);
       check(titled.placeholder === FOLLOW_UP, `once the conversation has a message the side bar's box says "${FOLLOW_UP}"`, titled.placeholder);
       await CTR.pointerAway(side);
       await shot('cx-frame-side-title', { features: ['codex-side-title', 'codex-box-placeholder'], part: /secondary/i.test(where.viewId) ? '#workbench\\.parts\\.auxiliarybar' : '#workbench\\.parts\\.sidebar',

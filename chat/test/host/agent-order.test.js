@@ -26,7 +26,7 @@ test('agentTower.chat.engine lists Claude Code, Codex and OpenCode in that order
   assert.ok(inOrder(engine.markdownDescription, ['**New Claude Code Conversation**', '**New Codex Conversation in a Tab**', '**New OpenCode Conversation**']));
   const model = props['agentTower.chat.model'].description;
   assert.ok(inOrder(model, ['claude/sonnet for Claude Code', 'codex/<model> for Codex', 'for OpenCode.']), 'the examples');
-  assert.ok(inOrder(model, ['Claude Code and Codex use their default', 'OpenCode asks for a model']), 'what an empty setting does');
+  assert.ok(inOrder(model, ['Claude Code and Codex use their default', 'OpenCode asks you to choose a model']), 'what an empty setting does');
   const bg = props['agentTower.chat.runInBackground'].markdownDescription;
   assert.ok(inOrder(bg, ['Claude Code, Codex and OpenCode conversations run']));
   assert.ok(inOrder(bg, ['a Claude Code turn finish', 'Codex and OpenCode turns']), 'what a reload does with the setting off');

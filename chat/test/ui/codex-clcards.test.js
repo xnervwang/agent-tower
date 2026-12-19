@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The cards and dialogs of a Codex conversation's page, as Codex's own page has them:
- *   a question       Codex's question (request_user_input) with nothing picked answers with its first answer on Enter,
- *                    from its card, the log, the page or the empty message box, as Codex's card starts on that answer;
- *                    one that comes in takes the focus on its first answer by an approval's rule: from what takes no
- *                    typed text, and from the message box only while it is empty with the focus the page put back
- *                    there; it counts down to Codex's own answer only when Codex gives the time
- *   a subagent's     request is asked in Codex's words that name it (codex-request-cards.test.js has the words)
- *   the plan card    its box to say what to do instead is cut with an ellipsis, and names Codex
+ * The cards and dialogs of a Codex conversation's page, matched to Codex's own:
+ *   a question       Codex's question (request_user_input) with nothing picked is answered with its first answer on
+ *                    Enter, from its card, the log, the page or the empty message box, as Codex's card starts on that
+ *                    answer; a question that comes in takes the focus on its first answer by an approval's rule: from
+ *                    what takes no typed text, and from the message box only while it is empty and the page has put the
+ *                    focus back there; it counts down to Codex's own answer only when Codex gives the time
+ *   a subagent's     request is in Codex's words, naming the subagent (codex-request-cards.test.js holds them)
+ *   the plan card    its box to say what to do instead is cut with an ellipsis where its row is too narrow
  *   a file's row     the file's name stays whole before its folder, which gives up its room first
  *   Full access      Shift+Tab in the message box asks in the page's own dialog, as the approval menu does
  *   Review hooks     the dialog takes the focus inside it, on its first hook, and keeps it there as Codex's does: Tab
@@ -32,21 +32,22 @@ const CHROME = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf
 
 /* ---- a question ---- */
 
-test("a question Codex answers itself counts down only when Codex gives the time; without it the card says only that", () => {
+test("a question Codex answers itself counts down only when Codex gives the time, and otherwise just says Codex will answer it", () => {
   const at = 1000000;
   const asked = (more) => ({ kind: 'question', blocking: false, at, ...more });
   assert.equal(A.selfAnswerLine(asked({ autoResolveMs: 30000 }), at + 1000, 'Codex'), 'Codex answers this itself in 29s if you do not.');
-  assert.equal(A.selfAnswerLine(asked({}), at + 1000, 'Codex'), 'Codex answers this itself if you do not.', 'no seconds without autoResolutionMs');
+  assert.equal(A.selfAnswerLine(asked({}), at + 1000, 'Codex'), 'Codex answers this itself if you do not.', 'no seconds without autoResolveMs');
 });
 
 /* chat.js's cxFirstAnswers, cxPickFirst and focusComingQuestion run on stand-ins for the page: `focus` is where the
-   keyboard starts ('box', 'log' or 'nothing'); the card is one question of `answers` answers, Other last. */
+   keyboard starts ('box', 'log' or 'nothing'); the card is one question (several when `one` is false) of `answers`
+   answers, Other last. */
 function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex', putBack = false } = {}) {
   const a = PAGE.indexOf('  function cxFirstAnswers(ask) {');
   const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
   const i = PAGE.indexOf('  function focusComingQuestion(tries) {');
   const j = PAGE.indexOf("  /* Whether the page's Find in session bar is open. */", i);
-  assert.ok(a > 0 && b > a && i > 0 && j > i, 'the functions are where they were');
+  assert.ok(a > 0 && b > a && i > 0 && j > i, 'chat.js has the two pieces this cuts out');
   const doc = { activeElement: null, hasFocus: () => true, querySelectorAll: () => [] };
   const node = (kind, extra = {}) => ({ kind, focus() { doc.activeElement = this; }, closest(sel) { return kind === 'textarea' && sel === CH.TYPED_FIELD ? this : null; }, ...extra });
   const radio = (n, other) => node('radio', { type: 'radio', checked: false, disabled: false, dataset: other ? { other: 'own' } : {}, n,
@@ -57,7 +58,7 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex',
   const box = node('textarea', { value: '' });
   const log = node('div');
   const frames = [];
-  /* The page put the focus back in the empty box after the request before (`putBack`), nothing typed since. */
+  /* After the previous request the page put the focus back in the empty box (`putBack`); nothing was typed since. */
   const env = { AGENT: agent, document: doc, input: box, dockedAsk: () => ask, askFocused: new WeakSet(), ASK_FOCUS_FRAMES: 10,
     refocusedAt: putBack ? 2 : -Infinity, typedAt: putBack ? 1 : 3,
     canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH }, requestAnimationFrame: (f) => frames.push(f) };
@@ -68,7 +69,7 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex',
   return { ...fns, ask, radios, doc, box, log, frames };
 }
 
-test("Enter on a Codex question with nothing picked picks its first answer, or the one with the focus, as Codex's card starts on its first", () => {
+test("Enter on a Codex question with no answer picked chooses its first answer, or the one with the focus, as Codex's card starts on the first", () => {
   const p = questionPage();
   assert.deepEqual(p.cxFirstAnswers(p.ask).map((r) => r.n), [0, 1], 'its answers, not its own words\' row');
   assert.equal(p.cxPickFirst(p.ask, null), true);
@@ -101,12 +102,12 @@ test('a Codex question that comes in takes the focus on its first answer from th
   /* By the approvals' rule: from the empty box the page put the focus back in, so that Enter answers one after another. */
   const run = questionPage({ focus: 'box', putBack: true });
   run.focusComingQuestion(0);
-  assert.equal(run.doc.activeElement, run.radios[0], 'from the empty box the page put the focus back in after the request before');
-  /* Its one chance taken, the focus on the log after it stays there. */
+  assert.equal(run.doc.activeElement, run.radios[0], 'from the empty box, once the page has put the focus back there');
+  /* The question takes the focus only once: moved to the log afterwards, it stays there. */
   typing.log.focus();
   typing.focusComingQuestion(0);
   assert.equal(typing.doc.activeElement, typing.log);
-  /* Its card not drawn yet: its first answer takes the focus once it can. */
+  /* When its card is not drawn yet, its first answer takes the focus once it is. */
   const late = questionPage({ focus: 'log' });
   for (const r of late.radios) r.unshown = true;
   late.focusComingQuestion(0);

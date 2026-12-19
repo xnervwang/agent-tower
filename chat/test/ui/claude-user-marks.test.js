@@ -155,7 +155,7 @@ test("drawn as typed: a command's words, a message that starts with a command an
 test('the page draws your message with them, and a command\'s words without', () => {
   assert.match(PAGE, /const UM = window\.ClaudeUserMarks \|\| null;/);
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/, 'your message');
-  assert.match(PAGE, /const shapes = UM && shaped && !cmd && !document/, "a message that starts with a command, its name drawn by userWords itself, and a command's words");
+  assert.match(PAGE, /const shapes = UM && shaped && !cmd && !document/, "no marks for a message that starts with a command (userWords draws its name) or for a command's words");
   assert.match(PAGE, /\? UM\.shapes\(s, X\.panelKnows\) : \[\];/);
 });
 

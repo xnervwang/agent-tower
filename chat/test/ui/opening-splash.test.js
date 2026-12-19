@@ -1,0 +1,159 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The block a chat page shows while it opens (src/ui/opening-splash.js): the agent's official logo, drawn from the files
+ * its tab's icon is made from (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
+ * the theme's colours, with a slow breathing of the logo that stops where motion is reduced and nothing that turns. The
+ * chat page has it as the first thing in its body, shown while the body is hidden, and media/chat.js takes it away once
+ * the page shows the conversation as a whole.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const splash = require('../../src/ui/opening-splash');
+const { logoFiles } = require('../../src/host/logo');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+
+/* The paths of an SVG file's drawing, as the file has them. */
+const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+
+test("each agent's block draws the official logo its tab's icon is made from, a drawing for each theme where the logo has two", () => {
+  for (const engine of ['claude', 'codex', 'opencode']) {
+    const files = logoFiles(ROOT, engine);
+    const html = splash.markup({ engine });
+    const logos = [...html.matchAll(/<svg class="at-splash-logo([^"]*)"[\s\S]*?<\/svg>/g)];
+    if (files.light === files.dark) {
+      assert.equal(logos.length, 1, engine);
+      assert.deepEqual(pathsOf(logos[0][0]), pathsOf(fs.readFileSync(files.light, 'utf8')), `${engine}: the file's drawing as it is`);
+    } else {
+      assert.deepEqual(logos.map((m) => m[1].trim()), ['at-splash-light', 'at-splash-dark'], engine);
+      assert.deepEqual(pathsOf(logos[0][0]), pathsOf(fs.readFileSync(files.light, 'utf8')), `${engine}: the light theme's file`);
+      assert.deepEqual(pathsOf(logos[1][0]), pathsOf(fs.readFileSync(files.dark, 'utf8')), `${engine}: the dark theme's file`);
+    }
+    assert.doesNotMatch(html, /<title>/, 'no title to show on hover');
+    assert.match(html, /<svg class="at-splash-logo[^"]*" width="40" height="40" viewBox="[^"]+" fill="none" aria-hidden="true" focusable="false">/);
+  }
+  const codex = splash.markup({ engine: 'codex' });
+  assert.match(codex, /at-splash-dark"[\s\S]*?fill="white"/, "Codex's logo is white in a dark theme");
+});
+
+test('the block names the agent, with the title after it where there is one, escaped, and then Opening…', () => {
+  const words = (html) => [...html.matchAll(/<div class="at-splash-(?:name|state|why)"[^>]*>([^<]*)<\/div>/g)].map((m) => m[1]);
+  assert.deepEqual(words(splash.markup({ engine: 'claude', title: 'Fix the parser' })), ['Claude Code · Fix the parser', 'Opening…']);
+  assert.deepEqual(words(splash.markup({ engine: 'opencode' })), ['OpenCode', 'Opening…'], 'a new conversation: the agent alone');
+  assert.deepEqual(words(splash.markup({ engine: 'codex', title: 'Codex' })), ['Codex', 'Opening…'], 'a title that is only the agent\'s name is not said twice');
+  assert.deepEqual(words(splash.markup({ engine: 'codex', title: '<img src=x onerror=1> & "q"' })), ['Codex · &lt;img src=x onerror=1&gt; &amp; &quot;q&quot;', 'Opening…'], 'escaped');
+  assert.deepEqual(words(splash.markup({ engine: '', title: 'Notes' })), ['Agent Tower · Notes', 'Opening…'], 'an agent not known yet');
+  assert.match(splash.markup({ engine: '' }), /<svg class="at-splash-logo"[^>]*viewBox="0 0 1024 1024"[\s\S]*id="at-splash-g"[\s\S]*url\(#at-splash-g\)/, "Agent Tower's mark, its ids its own");
+  assert.deepEqual(words(splash.markup({ engine: 'claude', why: 'Waiting for its history' })), ['Claude Code', 'Opening…', 'Waiting for its history']);
+  const late = splash.markup({ engine: 'claude', pageLate: true });
+  assert.match(late, /<div class="at-splash-why" data-late="" data-drawing="Drawing the conversation">Loading the page's files<\/div>/,
+    "a chat page's line, shown only once it takes a while, worded for its files and then for drawing the conversation");
+  assert.match(splash.markup({ engine: 'claude' }), /^<div id="atSplash" role="status" aria-live="polite" data-engine="claude">/, 'a screen reader hears it');
+});
+
+test("its colours are the theme's, its background where the page is; the logo breathes, still where motion is reduced, and nothing turns", () => {
+  const css = splash.style();
+  assert.match(css, /#atSplash \{[^}]*position: fixed; inset: 0;[^}]*visibility: visible;[^}]*background: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);[^}]*color: var\(--vscode-foreground\);/);
+  assert.match(css, /:root\[data-place="sidebar"\] #atSplash \{ background: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\); \}/);
+  assert.match(css, /#atSplash \.at-splash-state, #atSplash \.at-splash-why \{ color: var\(--vscode-descriptionForeground/);
+  assert.match(css, /#atSplash \{[^}]*font-family: var\(--vscode-font-family[^}]*font-size: var\(--vscode-font-size[^}]*line-height: 1\.4;/, 'its own font and size, which the page\'s style sheets do not change');
+  assert.match(css, /@keyframes at-splash-breathe \{ from \{ opacity: 1; \} to \{ opacity: 0\.45; \} \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ #atSplash \.at-splash-logo \{ animation: none; \} \}/);
+  assert.match(css, /body\.vscode-reduce-motion #atSplash \.at-splash-logo \{ animation: none; \}/);
+  assert.doesNotMatch(css, /rotate|transform|spin/, 'no spinner');
+  assert.match(css, /body\.vscode-dark #atSplash \.at-splash-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) #atSplash \.at-splash-light,\s*body:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) #atSplash \.at-splash-dark, body\.vscode-high-contrast-light #atSplash \.at-splash-dark \{ display: none; \}/,
+    'the logo of the theme: the dark one in dark and high contrast themes, the light one in light ones');
+  assert.match(css, new RegExp(`#atSplash \\.at-splash-why\\[data-late\\] \\{ opacity: 0; animation: at-splash-late 0s linear ${splash.LATE_MS}ms forwards; \\}`), "a chat page's line shows after a while, motion reduced or not");
+  const page = splash.page({ engine: 'codex', place: 'sidebar', nonce: 'N1' });
+  assert.match(page, /^<!DOCTYPE html><html lang="en" data-place="sidebar">/);
+  assert.match(page, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-N1';">\n<style nonce="N1">/);
+  assert.doesNotMatch(page, /<script|<img|<link/, 'nothing to load or run');
+});
+
+function htmlOf(engine, extra = {}) {
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = engine;
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, ...extra });
+  try { return panel.webview.html; } finally { chat.dispose(); }
+}
+
+test("the chat page has the block first in its body, styled before the page's style sheets, shown while the body is hidden", () => {
+  for (const engine of ['claude', 'codex', 'opencode']) {
+    const html = htmlOf(engine, { openingTitle: () => 'Fix the parser' });
+    const names = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+    assert.match(html, new RegExp(`<body [^>]*>\\n<div id="atSplash" role="status" aria-live="polite" data-engine="${engine}">`), `${engine}: first in the body`);
+    assert.match(html, new RegExp(`<div class="at-splash-name">${names[engine]} · Fix the parser</div><div class="at-splash-state">Opening…</div><div class="at-splash-why" data-late=""`));
+    const hide = html.indexOf('<style>body { visibility: hidden; }</style>');
+    const own = html.indexOf('<style>#atSplash {');
+    const sheet = html.indexOf('<link rel="stylesheet"');
+    assert.ok(hide > 0 && own > hide && sheet > own, `${engine}: its style comes with the page's first, before its style sheets`);
+    assert.match(html, /style-src [^;]*'unsafe-inline'/, 'the page lets an inline style in');
+  }
+  assert.match(htmlOf('opencode'), /<div class="at-splash-name">OpenCode<\/div>/, 'no title: the agent alone');
+  const side = Object.assign(createFakePanel(), { inSidebar: true });
+  const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel: side, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+  try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash"/, "in the sidebar, on the side bar's background"); } finally { chat.dispose(); }
+});
+
+/* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves (as page-opening.test.js). */
+function openingBlock(parts) {
+  const start = PAGE.indexOf('\n  const OPENING_MS = ');
+  const end = PAGE.indexOf('OPENING_MS);\n', start) + 'OPENING_MS);\n'.length;
+  assert.ok(start > 0 && end > start, 'the block is where it was');
+  const timers = [];
+  const body = { dataset: { opening: parts } };
+  const sandbox = { document: { body }, Set, setTimeout: (f, ms) => timers.push({ f, ms }) };
+  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.rowsDrawn = rowsDrawn; this.onWhole = onWhole;`, sandbox);
+  return { ...sandbox, body, timers };
+}
+
+test('the page takes the block away as it first shows the conversation as a whole, not before', () => {
+  const p = openingBlock('tools');
+  let gone = 0;
+  p.onWhole.push(() => gone++);
+  p.opened('tools');
+  assert.equal(gone, 0, 'the row of buttons alone is not the conversation');
+  p.timers[0].f();
+  assert.equal(gone, 0, 'nor the parts shown after a while with no rows drawn');
+  p.rowsDrawn();
+  assert.equal(gone, 1, 'once the first rows are drawn');
+  p.rowsDrawn();
+  assert.equal(gone, 1, 'once only');
+
+  const q = openingBlock('tools rows');
+  let qGone = 0;
+  q.onWhole.push(() => qGone++);
+  q.rowsDrawn();
+  assert.equal(qGone, 0, 'a Codex page held as a whole keeps it while the row of buttons is still held');
+  q.opened('tools');
+  assert.equal(qGone, 1, 'and gives it up as the whole page shows');
+
+  const r = openingBlock('tools rows');
+  let rGone = 0;
+  r.onWhole.push(() => rGone++);
+  r.timers[0].f();
+  assert.equal(rGone, 0, 'a page shown after a while with no rows keeps it until they are drawn');
+  r.rowsDrawn();
+  assert.equal(rGone, 1);
+
+  const at = PAGE.indexOf("const splashEl = document.getElementById('atSplash');");
+  assert.ok(at > PAGE.indexOf('OPENING_MS);\n'), 'the block is found once the opening block has run');
+  const code = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(code, /late\.textContent = late\.dataset\.drawing/, 'its late line says the conversation is being drawn once the script runs');
+  assert.match(code, /onWhole\.push\(function dropSplash\(\) \{ splashEl\.remove\(\); \}\)/, 'and it goes from the page');
+  const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
+  assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(\);/, 'in the task in which the rows go into the log');
+});

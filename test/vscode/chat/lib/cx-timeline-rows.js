@@ -83,8 +83,8 @@ const THINK_PAUSE_MS = 4000;
 const LIVE = 'Search the web, then change two files.';
 const LIVE_THINK_MS = 3500;
 const LIVE_SEARCH = 'RFC 4180 CSV format';
-/* The conversation cx-tl-live opens again, whose reading the stand-in answers SLOW_READ_MS late, as Codex takes a while
-   to read a conversation's history: its page has its first frames before its rows come. */
+/* The conversation cx-tl-live opens again. The stand-in answers the read of it SLOW_READ_MS late, as Codex takes a while
+   to read a conversation's history, so its page has its first frames before its rows come. */
 const SLOW_ID = '01a2c0de-0000-7000-8000-0000000000e7';
 const SLOW_READ_MS = 1500;
 const LIVE_DIFF = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,3 +1,3 @@', ' # demo-project', ' ',
@@ -200,8 +200,8 @@ async function codexPage(t, env, name) {
 /* The numbers of the requests pageSettled() makes, apart from those the page makes itself (codex-chrome.js recentSeq). */
 let settleSeq = 970000;
 /*
- * Waits, up to `ms`, until a Codex page just opened stays as it is until something happens in it, and returns what it
- * reached: { script, answered, listed, row }, each true once reached.
+ * Waits, up to `ms`, until a Codex page just opened has settled (it stays as it is until something happens in it),
+ * and returns what it reached: { script, answered, listed, row }, each true once reached.
  *   script    the page's scripts have run (window.ChatPage is chat.js's), so its 'ready' has gone to the extension
  *   answered  the extension has answered a request for Recent models made after that ('cxChromeRecent' with a seq of
  *             its own): it answers 'ready' with the conversation's own view (a reset) when it hears it, and each way
@@ -628,7 +628,7 @@ const GROUP_ROOM = 4;
    read at. */
 const TAB_WIDTHS = [541, 500, ...ROW_WIDTHS.filter((w) => w !== 541 && w !== 500)];
 /* Pages wider than the narrow box at which the row is read for one line, and those of them at which a pill comes into
-   it: at 440 the row with every word given up has no room left for one more part. */
+   it: at 440, even with every word given up, the row has no room for one more part. */
 const ONE_LINE_WIDTHS = [440, 541, 786];
 const PILL_WIDTHS = [541, 786];
 
@@ -712,7 +712,7 @@ async function tabWords(t) {
       const laid = (r) => r && Math.abs(r.page - want) <= 3 && rowClean(r) && wordsWhole(r);
       const one = (await until(async () => { const r = await chat.evaluate(readWords); return laid(r) && r.layout === 'row' ? r : null; }, 8000)) || await chat.evaluate(readWords);
       check(!!one && laid(one) && one.layout === 'row',
-        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit, rather than some parts taking a line under it`,
+        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit, with no part moved to a line under it`,
         one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room });
       if (!PILL_WIDTHS.includes(want)) continue;
       const high = await boxHigh();
@@ -977,9 +977,10 @@ async function cards(t) {
   const opened = await codexPage(t);
   if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its cards')) return;
   const { chat, uri } = opened;
-  /* The turns below are posted to the page once the conversation's own view has reached it, which would draw over them. */
+  /* The turns below are posted once the conversation's own view has reached the page, since that view would draw over
+     them. */
   const settled = await pageSettled(t, chat);
-  if (!check(settled.script && settled.answered, 'the extension has answered the new page, for its cards', settled)) { await closeTab(call, uri); await dropStandIn(call); return; }
+  if (!check(settled.script && settled.answered, 'the extension has answered the new page, so that its cards can be posted', settled)) { await closeTab(call, uri); await dropStandIn(call); return; }
   const image = path.join(folder, 'cx-tl-screenshot.png');
   fs.writeFileSync(image, pngOf(96, 64));
   const now = Date.now();
@@ -1037,7 +1038,7 @@ async function cards(t) {
     return until(() => chat.evaluate((s) => { const n = document.querySelector(s); return n && n.matches(':hover') ? getComputedStyle(n).backgroundColor : null; }, sel), 3000);
   };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
-  check(!!lit.more && lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
+  check(!!lit.more && lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it gets the same fill as a file row', lit);
   /* The stand-in's turn gives its files but no diff, so View changes is hidden on this card. */
   await pointerAway(chat);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
@@ -1833,7 +1834,7 @@ async function requests(t) {
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
      page's view model gives it the call a Claude Code question has, so that while it waits the log has the row the
      Claude Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer
-     (the theme's own focus colour, worked out on the root, chat.css --at-theme-focus, not the page's green), over its
+     (in the theme's own focus colour, chat.css --at-theme-focus, rather than the page's green), over its
      card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
@@ -1936,8 +1937,8 @@ function readMcpRoom() {
     rawInside: !!raw && raw.getBoundingClientRect().bottom <= out.getBoundingClientRect().bottom + 0.5 } : null;
 }
 
-/* In the page: the reply's link to a file at each width of its words from 400 down to 120 pixels, the widths at which
-   the link's icon and the first line of its file's name are not on one line. */
+/* In the page: the widths, from 400 down to 120 pixels, at which the reply's link to a file has its icon and the first
+   line of the file's name on different lines. */
 function readLinkLines() {
   const a = document.querySelector('#log .msg.reply .md a.cx-file');
   if (!a) return null;
@@ -1961,7 +1962,7 @@ function readLinkLines() {
   return { link: true, tried, apart };
 }
 
-/* In the page: the turn's change card at `width` pixels: whether its title shows its words whole and its buttons are
+/* In the page: the turn's change card at `width` pixels: whether its title is shown whole and its buttons are
    inside the card. */
 function readCardAt(width) {
   const box = document.querySelector('#log .changes-card .changes-box');
@@ -1980,7 +1981,7 @@ function readCardAt(width) {
 }
 
 /* In the page: watches each frame of the page from now on for 5 s, as window.__cxFrames: whether the page is in sight
-   (its body shown and the log's part of it not see-through), and how many rows the log has. */
+   (its body visible and the log's area opaque), and how many rows the log has. */
 function watchFrames() {
   if (window.__cxFrames) return true;
   const out = [];
@@ -2018,7 +2019,7 @@ async function live(t) {
     const r = f ? await f.evaluate(readLive) : null;
     return r && r.think && r.think.open && /Reading the exporter/.test(r.think.words) ? { f, r } : null;
   }, LIVE_THINK_MS - 500, 100);
-  check(!!thinking, 'while the model thinks, its thinking row is open, the summary streaming in sight as Codex\'s page writes it',
+  check(!!thinking, 'while the model thinks, its thinking row is open with the summary streaming in view, as Codex\'s page writes it',
     thinking ? thinking.r.think : await (await frameOf() || { evaluate: async () => null }).evaluate(readLive).catch(() => null));
   const done = await until(async () => {
     const f = await frameOf();
@@ -2033,9 +2034,9 @@ async function live(t) {
     'once the model is done, the thinking row is folded with "Thought for Ns", and no seconds after the message beside it', r.think);
   const search = r.tools.filter((x) => /Web search|Searched/.test(x.text));
   check(search.length === 1 && search[0].text.includes(LIVE_SEARCH) && !/[{}]|"query"/.test(search[0].text),
-    `a web search Codex started before it had its query is one row naming the query, "${LIVE_SEARCH}", not its input as JSON`, r.tools);
+    `a web search that Codex started before it had a query is one row named by its query, "${LIVE_SEARCH}", not by its input as JSON`, r.tools);
   check(r.replies.length >= 2 && r.replies[r.replies.length - 2] === 'First part of the answer.' && /^Second part of the answer/.test(r.replies[r.replies.length - 1]),
-    'two messages of the model in a row are two replies, not one paragraph run together', r.replies);
+    'two messages of the model in a row are two separate replies', r.replies);
   /* The MCP call's result, open. */
   if (!(await chat.evaluate(() => !!document.querySelector('#log .cx-mcp-out') && document.querySelector('#log .cx-mcp-out').getClientRects().length > 0))) {
     await clickOn(chat, '#log .tool.tl:has(.cx-mcp-out) .tool-head', 5000);
@@ -2064,21 +2065,19 @@ async function live(t) {
     'a reply\'s link to a file keeps its icon on the line of the file\'s name at every width of the reply from 400 to 120 pixels', link);
   const card = await chat.evaluate(readCardAt, 300);
   check(!!card && card.titleWhole && card.buttons.length > 0 && card.buttons.every((x) => x.left >= 0 && x.right >= 0 && x.whole),
-    'the turn\'s change card 300 pixels wide shows its title whole and Undo and View changes inside it', card);
-  /* A file of the card opens the diff of the turn's files, not the file. */
+    'the turn\'s change card 300 pixels wide shows its whole title, with Undo and View changes inside the card', card);
   await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
   const clicked = await clickOn(chat, '#log .changes-card .changes-file', 5000);
   const tab = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab; if (!t) return null;
     return { label: t.label, multi: typeof vscode.TabInputTextMultiDiff === "function" && t.input instanceof vscode.TabInputTextMultiDiff,
       text: t.input instanceof vscode.TabInputText ? t.input.uri.toString() : "" };`).then((x) => (x && (x.multi || x.text) ? x : null)), 10000, 250);
-  check(clicked && !!tab && tab.multi, 'a click on a file of the turn\'s change card opens the diff of the turn\'s files, as Codex\'s page opens its diff, not the file itself', { clicked, tab });
+  check(clicked && !!tab && tab.multi, 'a click on a file of the turn\'s change card opens the diff of all the turn\'s files, as Codex\'s page does', { clicked, tab });
   if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-live', { features: ['codex-live-rows'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation after "${LIVE}": a folded "Thought for Ns", a row naming the search "${LIVE_SEARCH}", the echo tool's row, the replies "First part of the answer." and "Second part of the answer, which changes sum.js and the exporter." as two paragraphs, and the turn's change card "Edited 2 files".` });
 
-  /* An answered question: its time is when it was asked and when it was answered, with no seconds after the message. */
   const now = Date.now();
   const at = (sec) => now - 60000 + sec * 1000;
   await post(chat, viewOf([
@@ -2099,8 +2098,8 @@ async function live(t) {
   check(!!asked && !asked.delayShown, 'an answered question\'s time is when it was asked and when it was answered, with no seconds after the message beside them', asked);
   await closeTab(call, opened.uri);
 
-  /* A conversation opened again from its id, whose reading takes a while: no frame of its page is in sight before its
-     rows are drawn. */
+  /* A conversation opened again by its id and slow to read: none of its page's frames shows before its rows are
+     drawn. */
   const id = SLOW_ID;
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
   const own = `body[data-conversation="${id}"]`;
@@ -2110,12 +2109,12 @@ async function live(t) {
     }
     return null;
   }, 30000, 20);
-  if (!check(!!watching, 'a Codex conversation opened again from its id opens in a tab, for its first frames')) { await dropStandIn(call); return; }
+  if (!check(!!watching, 'a Codex conversation opened again by its id opens in a tab, where its first frames are watched')) { await dropStandIn(call); return; }
   await sleep(5500);
   const frames = await watching.evaluate(() => window.__cxFrames || []).catch(() => []);
   const half = frames.filter((f) => f.body && f.middle && f.rows === 0);
   const whole = frames.find((f) => f.body && f.middle && f.rows > 0);
-  check(frames.length > 0 && half.length === 0 && !!whole, 'a conversation opened again shows no frame of its page before its rows are drawn, and then shows them',
+  check(frames.length > 0 && half.length === 0 && !!whole, 'a conversation opened again shows its page only once its rows are drawn',
     { frames: frames.length, half: half.slice(0, 5), firstWhole: whole || null, first: frames.slice(0, 4) });
   await closeChatTabs(call, [id]);
   await dropStandIn(call);
@@ -2236,7 +2235,20 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
+/* Step `run`, made to give the window its own Codex back however it ends, an early return after a failed check
+   included; outside ownTabsClosed, so that the tabs the step opened on the stand-in are closed first, as the step
+   itself closes them before it gives the channel back. */
+const standInDropped = (run) => async (t) => {
+  try {
+    return await run(t);
+  } finally {
+    await dropStandIn(t.call);
+  }
+};
+
 /* Each step closes the chat tabs it opened however it ends, by the ids they are named by (lib/own-tabs.js), and the
-   plan's step its plan's tab too: one left open is the page a later step finds first. */
-module.exports = { plan: ownTabsClosed(plan, closePlanTabs), cards: ownTabsClosed(cards), commands: ownTabsClosed(commands),
-  requests: ownTabsClosed(requests), thinking: ownTabsClosed(thinking), live: ownTabsClosed(live), galleryLive: ownTabsClosed(galleryLive), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+   plan's step its plan's tab too: one left open is the page a later step finds first. Then the Codex channels setting
+   goes back to its default (standInDropped), which a step that returned early left on its stand-in. */
+module.exports = { plan: standInDropped(ownTabsClosed(plan, closePlanTabs)), cards: standInDropped(ownTabsClosed(cards)),
+  commands: standInDropped(ownTabsClosed(commands)), requests: standInDropped(ownTabsClosed(requests)), thinking: standInDropped(ownTabsClosed(thinking)),
+  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };

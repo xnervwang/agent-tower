@@ -22,10 +22,12 @@
  *   Work locally             alone over the box, Codex's rail with its one row: as far in from the box's left side as
  *                            from its right, its words whole, running on under the box's corners so that no notch
  *                            shows there, the box drawn over it
+ * Its two tabs close by the ids they are named by however it ends (lib/own-tabs.js).
  */
 const ICONS = require('./cx-icons');
 const C = require('./cx-composer');
 const TL = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Whether box `a` lies inside box `b`, to within a pixel. */
@@ -83,8 +85,8 @@ function readButton(sel) {
 async function run(t) {
   const { page, check, shot, until, sleep } = t;
   await C.standIn(t);
-  const { chat } = await C.openCodex(t);
-  if (!check(!!chat, 'a Codex page opens on the stand-in app-server')) { await C.leave(t, 1); return; }
+  const { id, chat } = await C.openCodex(t);
+  if (!check(!!chat, 'a Codex page opens on the stand-in app-server')) { await C.leave(t, id, chat); return; }
   const width = (w) => chat.evaluate(async (px) => {
     document.documentElement.style.width = px ? `${px}px` : '';
     document.documentElement.style.overflowX = px ? 'hidden' : '';
@@ -239,7 +241,7 @@ async function run(t) {
   if (begun) await begun.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; }).catch(() => {});
 
   if (!begun) await width(0).catch(() => {});
-  await C.leave(t, 1);
+  await C.leave(t, id, begun || chat);
 
   /* The step uses cx-tl-plan's stand-in, which offers Codex's two collaboration modes, and turns plan mode on the
      same way cx-tl-plan does. */
@@ -258,8 +260,8 @@ async function run(t) {
     await shot('cxtb-plan-hover', { part: EDITOR, expect: 'A Codex conversation in plan mode, the pointer on Plan in the row under the message box: a faint round fill, a round × in place of the light bulb, then "Plan".' });
     await pc.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   }
-  if (opened) await t.call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  if (opened) await TL.closeTab(t.call, opened.uri);
   await TL.dropStandIn(t.call);
 }
 
-module.exports = { run };
+module.exports = { run: ownTabsClosed(run) };

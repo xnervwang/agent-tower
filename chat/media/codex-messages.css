@@ -5,8 +5,8 @@
 /* What a Codex conversation's page draws as Codex's own panel does (media/codex-messages.js), over chat.css: only
    under body[data-agent="Codex"], so the other agents' pages keep theirs. */
 
-/* A reply's link to a file: the file's icon in front of its words and location, kept on the line of the words' start
-   (the link does not wrap between the two; its words wrap as words do). */
+/* A reply's link to a file: the file's icon in front of the link's words and the file's location, kept on the line
+   where the words start (the link does not break between the icon and the words, which wrap normally). */
 body[data-agent="Codex"] .md a.cx-file {
   text-decoration: none;
   white-space: nowrap;
@@ -476,7 +476,7 @@ body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
   width: fit-content;
   margin: 1px 0 8px;
 }
-/* A message Codex gives no time for, as it gives none for the turns an older Codex wrote, keeps no room for one: its
+/* A message without a time, as Codex gives none for the turns an older Codex wrote, keeps no space for one: its
    first line starts where the lines under it do, as on Codex's panel, in the log and pinned at the top (chat.css keeps
    6px after the time, .msg.user .meta and #pinned .pinned-text). */
 body[data-agent="Codex"] #log .msg.user .meta:has(> .time:empty):not(:has(> :not(.time))) {

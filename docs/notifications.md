@@ -10,7 +10,7 @@ Look for the speech-bubble icon on the right of the status bar. The entry reads 
 
 A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you if [a message from another conversation](messages.md#messages-held-for-you-to-review) is in its message box waiting for you to review and send it.
 
-In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot, or a red ring while its agent is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
+In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot, or a green dot if it asked a plan question while a turn is running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
 The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
 

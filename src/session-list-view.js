@@ -18,6 +18,7 @@
  */
 const fs = require('fs');
 const crypto = require('crypto');
+const { pageUri } = require('./page-mark');
 
 /* The page, its style, and the drawing of one row (src/page/session-row.js), which the chat pages' history list shares. */
 const PAGE_FILES = ['session-list-page.js', 'session-list-page.css', 'session-row.js', 'session-row.css'];
@@ -42,26 +43,35 @@ function logoUri(file) {
 }
 
 class SessionListView {
-  /* `list` is src/session-list.js's. */
-  constructor(vscode, { list, extensionUri, say = () => {} }) {
+  /* `list` is src/session-list.js's; `missed()` is called when the page answers New Session with no model to start it
+     from. */
+  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {} }) {
     this.vscode = vscode;
     this.list = list;
     this.extensionUri = extensionUri;
     this.say = say;
+    this.missed = missed;
     this.view = null;
     this.posted = '';
+    /* Whether the page loaded last has said it is ready. */
+    this.ready = false;
     this.selection = [];
     this.sub = list.onDidChange(() => this.post());
   }
 
   get visible() { return !!(this.view && this.view.visible); }
 
+  /* Whether the page on screen has said it is ready and has been sent a model since, so that it can start New Session
+     itself. */
+  drawn() { return this.visible && this.ready && this.posted !== ''; }
+
   resolveWebviewView(view) {
     const vscode = this.vscode;
     this.view = view;
     this.posted = '';
+    this.ready = false;
     const dir = vscode.Uri.joinPath(this.extensionUri, 'src', 'page');
-    const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => view.webview.asWebviewUri(vscode.Uri.joinPath(dir, f)));
+    const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => pageUri(view.webview, vscode.Uri.joinPath(dir, f)));
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
     view.webview.html = pageHtml({ js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
@@ -70,7 +80,7 @@ class SessionListView {
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
       view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } }),
     ];
-    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) this.view = null; });
+    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; } });
     this.list.schedule();
   }
 
@@ -108,7 +118,8 @@ class SessionListView {
     const keys = Array.isArray(msg.keys) ? msg.keys.filter((k) => typeof k === 'string').slice(0, 2000) : [];
     const str = (v) => (typeof v === 'string' ? v : '');
     switch (msg.kind) {
-      case 'ready': this.posted = ''; this.post(); return undefined;
+      case 'ready': this.ready = true; this.posted = ''; this.post(); return undefined;
+      case 'newSessionMissed': return this.missed();
       case 'select': this.selection = keys; return undefined;
       case 'open': return list.open(str(msg.key));
       case 'act': {
@@ -146,6 +157,8 @@ class SessionListView {
         return r;
       }
       case 'noticeAction': return list.noticeAction(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);
+      /* Keep, Delete Now or Open on the line of a temporary conversation counting down. */
+      case 'tempAction': return ['keep', 'deleteNow', 'open'].includes(msg.act) ? list.tempAction(str(msg.key), msg.act) : undefined;
       case 'trust': return this.vscode.commands.executeCommand('workbench.trust.manage');
       default: return undefined;
     }
