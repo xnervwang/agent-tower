@@ -181,6 +181,7 @@ test('the extension makes the part for an OpenCode page and the panel hands it t
   const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(panel, /if \(this\.ocChanges\) this\.ocChanges\.onMessage\(msg\);/);
   const files = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'page-files.js'), 'utf8');
-  assert.match(files, /\['media', 'opencode-changes\.js'\],\n  \['media', 'chat\.js'\]/);
+  const at = (name) => files.indexOf(`['media', '${name}']`);
+  assert.ok(at('opencode-changes.js') > 0 && at('opencode-changes.js') < at('chat.js'), 'the page loads opencode-changes.js before chat.js');
   assert.ok(files.indexOf("'opencode-changes.css'") > files.indexOf("'claude-page-head.css'"), 'its style comes after the header\'s, which it adds to');
 });

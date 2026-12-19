@@ -233,6 +233,20 @@ async function run(t) {
       ({ page, call, ext } = w);
       h = sessionList.create({ page, call, until, sleep });
       await page.bringToFront().catch(() => {});
+      /* The window's chat tabs every half second for 10 seconds from when it answers: which ones VS Code brought back,
+         which the record of its chat tabs opened again, and which is in front, so that a tab missing or out of place
+         at the check below reads as one that never came or one read too early. Printed as they change. */
+      const tabsNow = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputCustom)'
+        + '.map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive, group: g.viewColumn })));').catch((e) => String((e && e.message) || e));
+      const opened = Date.now();
+      let was = '';
+      for (let i = 0; i <= 20; i++) {
+        const tabs = await tabsNow();
+        const now = JSON.stringify(Array.isArray(tabs) ? tabs.map((x) => ({ ...x, kept: ids.some(([, id]) => id === x.id) })) : tabs);
+        if (now !== was) console.log(`  note  temp-mark: the chat tabs ${Date.now() - opened} ms after the window opened again: ${now}`);
+        was = now;
+        if (i < 20) await sleep(500);
+      }
       /* VS Code may drop the tabs opened since it last saved the window's state; the record of the window's chat tabs
          opens them again behind the tab in front, those of every agent (chat/index.js tabRecord). Every tab is back:
          the one in front and the others behind it with no page. */

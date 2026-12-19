@@ -1360,7 +1360,10 @@ function start(context, log, gate, channel, core) {
       /* Why this conversation's engine could not list its models, when its last listing failed. */
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
-      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
+      /* A denial goes as it is, with the words it carries: Deny, and an answer given with words (`opts.message`), which
+         the panel gives with a denial alone, such as a Codex request's decline or cancel. Any other answer saves the
+         edits first and passes on only what an allow takes (allowExtras). */
+      respond: (requestId, decision, opts) => (decision === 'deny' || (!!opts && typeof opts.message === 'string') ? conv.respond(requestId, decision, opts)
         : saveEdited().then(() => { const extras = allowExtras(opts); return extras ? conv.respond(requestId, decision, extras) : conv.respond(requestId, decision); })),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
@@ -3217,6 +3220,9 @@ function start(context, log, gate, channel, core) {
       return Promise.resolve(vscode.commands.executeCommand('_workbench.openWith', ap.uriOfName(t.sessionId, restoredName(t.sessionId, t.title)), ap.VIEW_TYPE,
         [t.viewColumn > 0 ? t.viewColumn - 1 : -1, { inactive: true, preserveFocus: true, pinned: true, index: next >= 0 ? next : tabs.length }]));
     },
+    /* A tab VS Code brought back that was closed before the window went (one of a temporary conversation deleted then
+       comes back empty) is closed again, every chat tab of that conversation. */
+    close: async (ids) => { for (const id of ids) for (const t of chatTabs(id)) await Promise.resolve(vscode.window.tabGroups.close(t, true)); },
     onDidChangeTabs: (fn) => vscode.window.tabGroups.onDidChangeTabs(fn),
     log,
   });

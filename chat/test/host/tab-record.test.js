@@ -117,3 +117,54 @@ test('a tab that fails to open is left, and the others still open; without a fil
   assert.deepEqual([none.atStart, await none.restore()], [[], []]);
   none.dispose();
 });
+
+test('a tab VS Code brought back that the record saw close is closed again at start, before the dropped ones open', async () => {
+  const { readRecord, reclosed } = require('../../src/host/tab-record');
+  const D = '3f2b6c1e-0000-4000-8000-00000000000d';
+  /* The window as VS Code last saved it, a minute before it went: A in front, B since closed. The record has A and C,
+     and saw B close. */
+  const make = (record, tabs, { reopen = true } = {}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-tabrec-'));
+    const file = path.join(dir, 'ws', 'chat-tabs.json');
+    if (record) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(record)); }
+    const open = tabs.slice();
+    const order = [];
+    const listeners = new Set();
+    const r = createTabRecord({ file, tabs: () => open,
+      close: async (ids) => { order.push(['close', ids]); for (const id of ids) open.splice(open.findIndex((t) => t.sessionId === id), 1); },
+      reopen: async (t) => { order.push(['open', t.sessionId]); open.push(t); },
+      onDidChangeTabs: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } });
+    return { r, file, open, order, reopen, fire: () => { for (const fn of [...listeners]) fn(); } };
+  };
+  const saved = [{ sessionId: A, title: 'a', viewColumn: 1 }, { sessionId: B, title: 'New conversation', viewColumn: 1, active: true }, { sessionId: D, title: 'd', viewColumn: 1 }];
+  const s = make({ format: 1, at: 1, tabs: [{ sessionId: A, title: 'a', viewColumn: 1, active: true }, { sessionId: C, title: 'c', viewColumn: 1 }], closed: [B] }, saved);
+  assert.deepEqual(await s.r.restore(), [C]);
+  assert.deepEqual(s.order, [['close', [B]], ['open', C]], 'B, which the record saw close, is closed; D, which it knows nothing of, stays; then C, which VS Code dropped, opens');
+  assert.deepEqual(readRecord(s.file), { tabs: [{ sessionId: A, title: 'a', viewColumn: 1 }, { sessionId: D, title: 'd', viewColumn: 1 }, { sessionId: C, title: 'c', viewColumn: 1 }], closed: [B] },
+    'and the record keeps B among the closed ones');
+  /* A tab closed now joins the list, the last closed first; one opened again leaves it. */
+  s.open.splice(0, 1);
+  s.fire();
+  await wait(700);
+  assert.deepEqual(readRecord(s.file).closed, [A, B]);
+  s.open.push({ sessionId: B, title: 'b', viewColumn: 1 });
+  s.fire();
+  await wait(700);
+  assert.deepEqual(readRecord(s.file).closed, [A], 'a conversation whose tab opens again is no longer closed');
+  s.r.dispose();
+
+  /* With the setting off, or with a record an earlier version wrote, none is closed. */
+  const off = make({ format: 1, at: 1, tabs: [{ sessionId: A, title: 'a', viewColumn: 1 }], closed: [B] }, saved);
+  await off.r.restore({ reopen: false });
+  assert.deepEqual([off.order, off.open.map((t) => t.sessionId)], [[], [A, B, D]], 'reopenDroppedTabs off');
+  off.r.dispose();
+  const old = make({ format: 1, at: 1, tabs: [{ sessionId: A, title: 'a', viewColumn: 1 }] }, saved);
+  await old.r.restore();
+  assert.deepEqual(old.order, [], 'no list of closed tabs');
+  old.r.dispose();
+
+  /* Only a tab there as the window opened, still open, not among the recorded tabs; none where more than LIMIT. */
+  assert.deepEqual(reclosed([{ sessionId: A }], [A, B, C], [A, B, C], [A, B]), [B]);
+  const many = Array.from({ length: LIMIT + 1 }, (_, i) => `ses_closed${i}`);
+  assert.deepEqual(reclosed([], many, many, many), []);
+});

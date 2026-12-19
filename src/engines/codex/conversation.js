@@ -74,7 +74,10 @@
  * mode Codex reports for it. implementPlan() leaves plan mode and asks Codex to carry the plan out.
  *
  * Approval requests and questions from the app-server wait for
- * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere. Codex
+ * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
+ * respondPermission() can deny one of this conversation's own requests with a message telling Codex what to do instead
+ * (its third argument). Codex's answer to a request has no field for it, so tellInstead sends it as a user message
+ * right after the denial. The page shows it once, like a message typed in the box. Codex
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
  * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
@@ -246,6 +249,8 @@ const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 
 const LEGACY_DENIED = Object.freeze({ denied: Object.freeze({ rejection: 'The user denied this request.' }) });
 const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: LEGACY_DENIED };
 const METHOD_NOT_FOUND = -32601;
+/* Longest deny message, in characters; the page's box has the same limit (chat/media/chat.js DENY_MAX). */
+const MAX_INSTEAD = 4000;
 
 const DIFF_FILE_MAX = 2 * 1024 * 1024;
 const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.readFileSync(file, 'utf8'));
@@ -2371,8 +2376,10 @@ function createConversation(opts) {
   }
 
   /* `decision` is a PermissionDecision, or the id of one of the request's `choices`, which settles as the common
-     decision closest to it and names the choice. */
-  function respondPermission(requestId, decision) {
+     decision closest to it and names the choice. With a denial, `opts` is the message telling Codex what to do
+     instead. It is dropped for a sub-agent's request and for one that names no tool, such as an MCP server asking
+     the user to open a link. */
+  function respondPermission(requestId, decision, opts) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'permission') return false;
     pending.delete(String(requestId));
@@ -2385,6 +2392,8 @@ function createConversation(opts) {
     noteSettled(String(requestId), settled, declined);
     emit(settled);
     saveAfter();
+    const words = settled.decision === 'deny' && !p.from && p.tool ? insteadOf(opts) : '';
+    if (words) tellInstead(words, (choice ? choice.answer : decision) === 'cancel');
     /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
        conversation itself, in its default mode only (nudgeCounts); those of MCP tools and of its sub-agents do not
        count. */
@@ -2397,6 +2406,28 @@ function createConversation(opts) {
       emit({ type: 'other', ...nudgeRow, at });
     }
     return true;
+  }
+
+  function insteadOf(opts) {
+    const said = opts && typeof opts === 'object' ? opts.message : opts;
+    return typeof said === 'string' ? said.trim().slice(0, MAX_INSTEAD) : '';
+  }
+  /* The denial goes out through promise callbacks only (rpc.js answer), and those have all run before setImmediate
+     fires, so Codex reads the denial first. While the
+     turn runs the message is steered into it, whatever followUpQueueMode says; if Codex refuses the steer because the
+     turn has just ended, the message starts a new turn. After a denial that stops the turn (`stops`,
+     Codex's cancel) a steer would be refused, so the message waits for the turn to end and starts the next one. */
+  function tellInstead(text, stops) {
+    setImmediate(() => {
+      if (disposed) return;
+      const go = () => {
+        if (disposed) return;
+        send(text, { followUp: 'steer' }).then((ev) => {
+          if (ev && ev.reason === 'error') log(`codex could not send what to do instead to ${id}: ${(ev.error && ev.error.message) || 'unknown'}`);
+        });
+      };
+      if (stops && turnId) waitTurnEnd().promise.then(go); else go();
+    });
   }
 
   /* A request answered without the user when its time ran out: it settles with `timedOut`. */
