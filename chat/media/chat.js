@@ -1423,10 +1423,16 @@
     if (!inTextField(active)) return true;
     return !!box && active === box && !listOpen && sinceTyped >= TYPING_MS;
   }
+  /* The parts of a request card that say what it asks: its title, its question and the words under them, the command's
+     or the file's line. */
+  const CARD_WORDS = '.perm-title, .perm-what, .perm-desc, .perm-path, .perm-detail, .q-card-title, legend, .q-desc, .q-ask';
   /* Whether 1 to 9 answer the request card `card` on a Codex page, as Codex's own page takes them on its card alone:
-     with the focus `active` on the card or in it, out of its text fields, where the key is typed. */
+     with the focus `active` on the card or in it, out of its text fields, where the key is typed, and out of the words
+     that say what it asks (CARD_WORDS), whose links take it as Codex's card leaves a key on its question's words. */
   function numberInCard(active, card) {
-    return !!active && !!card && typeof card.contains === 'function' && card.contains(active) && !inTextField(active);
+    if (!active || !card || typeof card.contains !== 'function' || !card.contains(active) || inTextField(active)) return false;
+    const words = typeof active.closest === 'function' ? active.closest(CARD_WORDS) : null;
+    return !words || !card.contains(words);
   }
   /* Whether Enter answers a waiting request with its first answer, as the Claude Code panel takes the one it has lit and
      Codex's its Allow once: with the focus `active` in the message box `box` while the box is empty and none of its
@@ -2897,7 +2903,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, numberInCard, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, numberInCard, CARD_WORDS, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -5501,16 +5507,22 @@
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
     return null;
   }
-  /* The answers that can be picked on a Codex card of one question, without the row for the user's own words (Other):
-     [] for any other card, and for a card of several questions, which goes from one to the next as each is answered. */
+  /* The question a Codex card shows: its only one, or the one shown of a card of several that goes from one to the next
+     as each is answered (q-paged); null for any other card. */
+  function cxShownField(ask) {
+    if (AGENT !== 'Codex' || !ask || !ask.form) return null;
+    if (ask.el.classList.contains('q-one')) return ask.form.querySelector('.q-field');
+    return ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
+  }
+  /* The answers that can be picked on the question a Codex card shows (cxShownField), without the row for the user's own
+     words (Other): [] for any other card. */
   function cxFirstAnswers(ask) {
-    if (AGENT !== 'Codex' || !ask || !ask.form || !ask.el.classList.contains('q-one')) return [];
-    const field = ask.form.querySelector('.q-field');
+    const field = cxShownField(ask);
     return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
   }
-  /* Enter on a Codex question with nothing picked: Codex's own card starts with the first answer of each single-choice
-     question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first; false when there
-     is none to pick. */
+  /* Enter on a Codex question whose question shown has nothing picked: Codex's own card starts with the first answer of
+     each single-choice question picked, so Enter answers with it, and on a card of several goes on to the next. Picks
+     the answer `at` has the focus on, else the first; false when there is none to pick. */
   function cxPickFirst(ask, at) {
     const answers = cxFirstAnswers(ask);
     if (!answers.length || answers.some((i) => i.checked)) return false;
@@ -14142,20 +14154,24 @@
   function keepFocusOnPress(entry) {
     const card = entry.el;
     let from = null;
+    /* The tabindex the card had before a press took it away, put back once the press is over. */
+    let kept = null;
     card.addEventListener('mousedown', (e) => {
       from = null;
-      /* On a Codex page the press puts the focus on the card itself, as on a card of Codex's own page, whose number
-         keys answer it while the focus is in it (P.numberInCard). */
-      if (AGENT === 'Codex') return;
       if (e.button !== 0 || !entry.item || entry.item.decision || entry.sent || !P.pressKeepsFocus(e.target, card)) return;
+      /* On a Codex page the focus stays in the card, whose number keys answer it only there (P.numberInCard): it goes
+         back where it was when that is in the card, as on the other pages, and otherwise the press puts it on the card
+         itself, as on the card of a question on Codex's page. */
+      if (AGENT === 'Codex' && !card.contains(document.activeElement)) return;
       from = document.activeElement;
+      kept = card.tabIndex;
       card.removeAttribute('tabindex');
-      setTimeout(() => { card.tabIndex = -1; }, 0);
+      setTimeout(() => { if (kept !== null) { card.tabIndex = kept; kept = null; } }, 0);
     });
     card.addEventListener('click', (e) => {
       const was = from;
       from = null;
-      card.tabIndex = -1;
+      if (kept !== null) { card.tabIndex = kept; kept = null; }
       if (!was || was === document.activeElement || was === document.body || !P.pressKeepsFocus(e.target, card)) return;
       const picked = document.getSelection();
       if (picked && picked.type === 'Range') return;
@@ -14311,22 +14327,24 @@
     if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus as an approval does (cxPickFirst, codex-chrome.js askTakesFocus),
-     but from the message box only while the box is empty and the page itself put the focus there after the previous
-     request. */
+  /* A Codex question over the box takes the focus as an approval does (codex-chrome.js askTakesFocus), but from the
+     message box only while the box is empty and the page itself put the focus there after the previous request: on
+     its card itself, as Codex's page puts it on the card of its question, whose keys then answer it (P.numberInCard,
+     cxPickFirst), or in the box of the question shown when that question has no answers to pick, as Codex's puts it in
+     its box then. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
     if (!ask || askFocused.has(ask) || ask.askFolded) return;
-    const answers = cxFirstAnswers(ask);
-    if (!answers.length) return;
-    const first = answers.find((i) => i.checked) || answers[0];
-    if (!canFocus(first)) {
+    const field = cxShownField(ask);
+    if (!field) return;
+    const to = (cxFirstAnswers(ask).length ? null : field.querySelector('input[type="text"], textarea')) || ask.el;
+    if (!canFocus(to)) {
       if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingQuestion(tries + 1));
       return;
     }
     askFocused.add(ask);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
+    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) to.focus({ preventScroll: true });
   }
 
   /* Whether the page's Find in session bar is open. */
@@ -14409,7 +14427,7 @@
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
       const reach = !!ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at));
       /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
-      if (reach && (can || cxPickFirst(ask, at))) { e.preventDefault(); answerAsk(ask, true); return; }
+      if (reach && (cxPickFirst(ask, at) || can)) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     /* On a Codex page a number answers the request only with the focus in its card (P.numberInCard). */
     if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && !P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el)) return;
@@ -17414,7 +17432,7 @@
       /* On a Codex page, Enter in the empty box answers the question over it the same way: with what is picked, or with
          its first answer (cxPickFirst). */
       const asked = AGENT === 'Codex' && !waiting && !String(input.value || '').trim() && !(menu && menu.items.length) ? dockedAsk() : null;
-      if (asked && !asked.askFolded && (asked.form.querySelector('input:checked') || cxPickFirst(asked, null))) { e.preventDefault(); answerAsk(asked, true); return; }
+      if (asked && !asked.askFolded && (cxPickFirst(asked, null) || asked.form.querySelector('input:checked'))) { e.preventDefault(); answerAsk(asked, true); return; }
     }
     if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();

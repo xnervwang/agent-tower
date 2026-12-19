@@ -23,8 +23,8 @@
  *
  * While the card is open the message box keeps every control, as the Claude Code panel's message box does under its
  * question card. As the card of a question on Codex's page, the card takes the focus as it first comes in, unless a
- * field is being typed in (the message box too), and keeps it from a press on it where it has no control; its number
- * keys answer only while the focus is in it.
+ * field is being typed in (the message box too), is in the Tab order, and keeps it from a press on it where it has no
+ * control; its number keys answer only while the focus is in it and not on its question's words.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
@@ -115,7 +115,7 @@
 
     function build(open) {
       const box = el('div', 'cx-ask-card');
-      box.tabIndex = -1;
+      box.tabIndex = 0;
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', WORDS.header);
       const head = el('div', 'cx-ask-head');
@@ -175,7 +175,7 @@
       box.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skip(); return; }
-        if (e.target === own) return;
+        if (e.target === own || title.contains(e.target)) return;
         const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
         if (n >= 0 && pick(n)) { e.preventDefault(); e.stopPropagation(); }
       });

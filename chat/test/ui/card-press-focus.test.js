@@ -155,14 +155,27 @@ test('the page gives the focus back after a press on the card\'s words, and keep
   assert.equal(d.input.focused + d.body.focused, 0, 'nothing to give it back to');
 });
 
-test('on a Codex page a press on the card\'s words leaves the focus on the card, as on the card of Codex\'s own question, whose number keys answer it there', () => {
+test('on a Codex page a press on the card\'s words keeps the focus in the card: back on the answer that had it, else on the card itself, as on the card of Codex\'s own question', () => {
   const a = cardPage();
+  /* As chat.js makes a Codex page's card: in the Tab order. */
+  a.card.tabIndex = 0;
   const w = wire(a, { agent: 'Codex' });
   const one = w.press(a.words);
   assert.equal(one.tabindexDuring, true, 'the card keeps its tabindex, so the press puts the focus on it');
   assert.equal(w.doc.activeElement, a.card);
   assert.equal(a.input.focused, 0, 'the focus is not given back to the message box');
   assert.equal(w.timers.length, 0);
+  assert.equal(a.card.tabIndex, 0, 'and its tabindex is left as the page set it, in the Tab order');
+  /* With the focus on its Allow once, where the request put it, the press gives it back there, as on the other pages,
+     and the card's tabindex of 0 comes back after the press. */
+  const b = cardPage();
+  b.card.tabIndex = 0;
+  const wb = wire(b, { agent: 'Codex' });
+  wb.doc.activeElement = b.allow;
+  const two = wb.press(b.words);
+  assert.equal(two.tabindexDuring, false, 'the card is no tab stop while the press lasts');
+  assert.equal(b.allow.focused, 1, 'the focus returns to the answer');
+  assert.equal(b.card.tabIndex, 0, 'and the card is in the Tab order again');
 });
 
 test('a press on an answer, with another button or on a card already answered is the page\'s own', () => {

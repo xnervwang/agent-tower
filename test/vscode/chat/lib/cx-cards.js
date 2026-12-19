@@ -8,7 +8,7 @@
  * (test/fake-codex/cl-cards.js with lib/cx-timeline-rows.js's answers):
  *   a question      Codex's question, which Codex answers itself if nobody does, says so with no countdown when Codex
  *                   gives no time; Enter in the empty message box answers it with its first answer; asked while the
- *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
+ *                   keyboard is in no field, it takes the focus on its card, and Enter there answers with its first answer
  *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
  *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
@@ -61,7 +61,7 @@ function readAsk() {
   const self = card ? card.querySelector('.q-self') : null;
   return { card: card ? { text: (card.innerText || '').replace(/\s+/g, ' ').trim(), self: self && !self.hidden ? self.textContent.trim() : '',
     options: radios.map((r) => ({ label: labelOf(r), checked: r.checked })) } : null,
-  focus: { box: a === document.getElementById('input'), body: a === document.body, inCard: !!card && card.contains(a), tag: a ? a.tagName : '',
+  focus: { box: a === document.getElementById('input'), body: a === document.body, inCard: !!card && card.contains(a), onCard: !!card && a === card, tag: a ? a.tagName : '',
     type: a && a.type ? a.type : '', label: a && a.tagName === 'INPUT' ? labelOf(a) : '' },
   replies: ((document.getElementById('log').innerText || '').match(/You picked [A-Za-z ,]+\./g) || []) };
 }
@@ -264,11 +264,11 @@ async function run(t) {
     const two = await until(async () => { const r = await ask(); return r.card && r.card.options.length >= 2 && r.replies.length === 1 ? r : null; }, 30000) || await ask();
     if (check(!!two.card, 'the second question waits over the message box', two)) {
       const onFirst = await until(async () => { const r = await ask(); return r.focus.inCard ? r : null; }, 5000) || await ask();
-      check(onFirst.focus.inCard && onFirst.focus.type === 'radio' && onFirst.focus.label === 'Staging',
-        'asked while the keyboard is in no field, the question takes the focus on its first answer, Staging', onFirst.focus);
+      check(onFirst.focus.onCard,
+        'asked while the keyboard is in no field, the question takes the focus on its card itself, as Codex puts it on the card of its question', onFirst.focus);
       await page.keyboard.press('Enter');
       const byCard = await answered(2);
-      check(!!byCard && byCard.replies[1] === 'You picked Staging.', 'Enter there answers with it', byCard || await ask());
+      check(!!byCard && byCard.replies[1] === 'You picked Staging.', 'Enter there answers with its first answer, Staging, as Enter on Codex\'s card does', byCard || await ask());
       if (!byCard) { await chat.evaluate(answerByHand, 'Staging'); await answered(2); }
     }
 

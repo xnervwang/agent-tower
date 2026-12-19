@@ -38,11 +38,11 @@ test("a question Codex answers itself counts down only when Codex gives the time
   assert.equal(A.selfAnswerLine(asked({}), at + 1000, 'Codex'), 'Codex answers this itself if you do not.', 'no seconds without autoResolveMs');
 });
 
-/* chat.js's cxFirstAnswers, cxPickFirst and focusComingQuestion run on stand-ins for the page: `focus` is where the
-   keyboard starts ('box', 'log' or 'nothing'); the card is one question (several when `one` is false) of `answers`
-   answers, Other last. */
+/* chat.js's cxShownField, cxFirstAnswers, cxPickFirst and focusComingQuestion run on stand-ins for the page: `focus` is
+   where the keyboard starts ('box', 'log' or 'nothing'); the card is one question (several, shown one at a time, when
+   `one` is false) of `answers` answers, Other last, and a box for words when it has none. */
 function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex', putBack = false } = {}) {
-  const a = PAGE.indexOf('  function cxFirstAnswers(ask) {');
+  const a = PAGE.indexOf('  function cxShownField(ask) {');
   const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
   const i = PAGE.indexOf('  function focusComingQuestion(tries) {');
   const j = PAGE.indexOf("  /* Whether the page's Find in session bar is open. */", i);
@@ -52,8 +52,10 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex',
   const radio = (n, other) => node('radio', { type: 'radio', checked: false, disabled: false, dataset: other ? { other: 'own' } : {}, n,
     click() { if (!this.disabled) { for (const r of radios) r.checked = false; this.checked = true; } } });
   const radios = [...Array.from({ length: answers }, (_, n) => radio(n, false)), radio(answers, true)];
-  const field = { querySelectorAll: (sel) => (sel === '.q-option input' ? radios : []) };
-  const ask = { askFolded: false, el: { classList: { contains: (c) => c === 'q-one' && one } }, form: { querySelector: (sel) => (sel === '.q-field' ? field : null) } };
+  const own = node('text', { type: 'text' });
+  const field = { querySelectorAll: (sel) => (sel === '.q-option input' ? radios : []), querySelector: (sel) => (sel === 'input[type="text"], textarea' && !answers ? own : null) };
+  const shown = one ? '.q-field' : '.q-field:not([hidden])';
+  const ask = { askFolded: false, el: node('card', { classList: { contains: (c) => (one ? c === 'q-one' : c === 'q-paged') } }), form: { querySelector: (sel) => (sel === shown ? field : null) } };
   const box = node('textarea', { value: '' });
   const log = node('div');
   const frames = [];
@@ -62,10 +64,10 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex',
     refocusedAt: putBack ? 2 : -Infinity, typedAt: putBack ? 1 : 3,
     canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH }, requestAnimationFrame: (f) => frames.push(f) };
   // eslint-disable-next-line no-new-func
-  const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn { cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
+  const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn { cxShownField, cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
   const fns = run(...Object.values(env));
   doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : null;
-  return { ...fns, ask, radios, doc, box, log, frames };
+  return { ...fns, ask, radios, own, doc, box, log, frames };
 }
 
 test("Enter on a Codex question with no answer picked chooses its first answer, or the one with the focus, as Codex's card starts on the first", () => {
@@ -77,43 +79,55 @@ test("Enter on a Codex question with no answer picked chooses its first answer, 
   const q = questionPage();
   assert.equal(q.cxPickFirst(q.ask, q.radios[1]), true);
   assert.deepEqual(q.radios.map((r) => r.checked), [false, true, false], 'the answer with the focus');
-  for (const [what, page] of [['several questions', questionPage({ one: false })], ['no answers', questionPage({ answers: 0 })], ['a Claude Code page', questionPage({ agent: 'Claude Code' })]]) {
+  /* A card of several questions picks the first answer of the one it shows, and Enter then goes on to the next, as
+     Enter on Codex's card answers the question shown with the answer it starts on. */
+  const paged = questionPage({ one: false });
+  assert.equal(paged.cxPickFirst(paged.ask, null), true, 'several questions: the one shown');
+  assert.deepEqual(paged.radios.map((r) => r.checked), [true, false, false]);
+  for (const [what, page] of [['no answers', questionPage({ answers: 0 })], ['a Claude Code page', questionPage({ agent: 'Claude Code' })]]) {
     assert.equal(page.cxPickFirst(page.ask, null), false, `${what}: nothing to pick`);
     assert.ok(page.radios.every((r) => !r.checked), what);
   }
 });
 
 test("chat.js answers a Codex question with its first answer on Enter from the card, the log or the page, and from the empty message box", () => {
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(can \|\| cxPickFirst\(ask, at\)\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/);
-  assert.match(PAGE, /const asked = AGENT === 'Codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*if \(asked && !asked\.askFolded && \(asked\.form\.querySelector\('input:checked'\) \|\| cxPickFirst\(asked, null\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+    'the question shown has its first answer picked before Enter goes on, even with another question answered');
+  assert.match(PAGE, /const asked = AGENT === 'Codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*if \(asked && !asked\.askFolded && \(cxPickFirst\(asked, null\) \|\| asked\.form\.querySelector\('input:checked'\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
     'the empty box\'s Enter, after an approval\'s');
 });
 
-test('a Codex question that comes in takes the focus on its first answer from the log or nowhere, and from the message box only as an approval does', () => {
+test('a Codex question that comes in takes the focus on its card from the log or nowhere, and from the message box only as an approval does', () => {
   for (const at of ['log', 'nothing']) {
     const p = questionPage({ focus: at });
     p.focusComingQuestion(0);
-    assert.equal(p.doc.activeElement, p.radios[0], `from ${at}`);
+    assert.equal(p.doc.activeElement, p.ask.el, `from ${at}: on the card itself, as Codex puts it on the card of its question`);
   }
+  const several = questionPage({ one: false });
+  several.focusComingQuestion(0);
+  assert.equal(several.doc.activeElement, several.ask.el, 'a card of several questions too');
+  const words = questionPage({ answers: 0 });
+  words.focusComingQuestion(0);
+  assert.equal(words.doc.activeElement, words.own, 'a question with no answers to pick: in its box, as Codex puts it in its box');
   const typing = questionPage({ focus: 'box' });
   typing.focusComingQuestion(0);
   assert.equal(typing.doc.activeElement, typing.box, 'the message box keeps it: the user may be typing there');
   /* By the approvals' rule: from the empty box the page put the focus back in, so that Enter answers one after another. */
   const run = questionPage({ focus: 'box', putBack: true });
   run.focusComingQuestion(0);
-  assert.equal(run.doc.activeElement, run.radios[0], 'from the empty box, once the page has put the focus back there');
+  assert.equal(run.doc.activeElement, run.ask.el, 'from the empty box, once the page has put the focus back there');
   /* The question takes the focus only once: moved to the log afterwards, it stays there. */
   typing.log.focus();
   typing.focusComingQuestion(0);
   assert.equal(typing.doc.activeElement, typing.log);
-  /* When its card is not drawn yet, its first answer takes the focus once it is. */
+  /* When its card is not drawn yet, the card takes the focus once it is. */
   const late = questionPage({ focus: 'log' });
-  for (const r of late.radios) r.unshown = true;
+  late.ask.el.unshown = true;
   late.focusComingQuestion(0);
   assert.equal(late.doc.activeElement, late.log);
-  for (const r of late.radios) r.unshown = false;
+  late.ask.el.unshown = false;
   while (late.frames.length) late.frames.shift()();
-  assert.equal(late.doc.activeElement, late.radios[0]);
+  assert.equal(late.doc.activeElement, late.ask.el);
   assert.match(PAGE, /const entry = openPermission\(\);\n\s*if \(!entry\) \{ focusComingQuestion\(tries\); return; \}/, 'with no approval waiting, noteAsks looks for a question');
 });
 

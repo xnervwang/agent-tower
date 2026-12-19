@@ -23,14 +23,29 @@ const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-test('numberInCard: a number answers with the focus on the card or in it, out of its text fields, and nowhere else', () => {
+test('numberInCard: a number answers with the focus on the card or in it, out of its text fields and the words that say what it asks, and nowhere else', () => {
   const log = el('div', 'log');
   const card = el('div', 'permission');
   const answer = el('button', 'primary');
   const words = el('input', 'perm-deny');
-  card.append(answer, words);
+  const desc = el('div', 'perm-desc');
+  const link = el('a', 'file-link');
+  desc.append(link);
+  const legend = el('legend');
+  const inLegend = el('a');
+  legend.append(inLegend);
+  const qDesc = el('div', 'q-desc');
+  const title = el('span', 'q-card-title');
+  card.append(desc, legend, qDesc, title, answer, words);
   log.append(card);
   const box = el('textarea');
+  for (const [what, at] of [['a link in what it asks', link], ['a link in a question', inLegend], ['a question\'s words', qDesc], ['its title', title], ['its description', desc]]) {
+    assert.equal(P.numberInCard(at, card), false, `on ${what}, as Codex's card leaves a key on its question's words`);
+  }
+  assert.match(P.CARD_WORDS, /\.perm-title, \.perm-what, \.perm-desc, \.perm-path, \.perm-detail, \.q-card-title, legend, \.q-desc, \.q-ask/);
+  const words2 = el('div', 'perm-what');
+  log.append(words2);
+  assert.equal(P.numberInCard(answer, card), true, 'words outside the card do not count');
   assert.equal(P.numberInCard(answer, card), true, 'on one of its answers');
   assert.equal(P.numberInCard(card, card), true, 'on the card itself');
   assert.equal(P.numberInCard(words, card), false, 'in its box for other words, where the key is typed');
@@ -49,12 +64,24 @@ test("on a Codex page the keydown that answers with a number gives it up unless 
   assert.equal(PAGE.slice(at + guard.length, block).replace(/\/\*[\s\S]*?\*\//g, '').trim(), '', 'nothing between them');
 });
 
-test('on a Codex page a press on a waiting card where it has no control puts the focus on the card; on the other pages it keeps the focus where it was', () => {
+test('on a Codex page a press on a waiting card where it has no control keeps the focus in the card: where it was when that is in the card, else on the card itself', () => {
   const start = PAGE.indexOf('  function keepFocusOnPress(entry) {');
   const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start));
-  assert.match(body, /card\.addEventListener\('mousedown', \(e\) => \{\n\s*from = null;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(AGENT === 'Codex'\) return;\n\s*if \(e\.button !== 0 \|\| !entry\.item/,
-    'the press is left to the browser, which focuses the card (its tabindex -1)');
-  assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*.*\*\/\n)?\s*entry\.el\.tabIndex = -1;\n\s*keepFocusOnPress\(entry\);/);
+  assert.match(body, /if \(e\.button !== 0 \|\| !entry\.item \|\| entry\.item\.decision \|\| entry\.sent \|\| !P\.pressKeepsFocus\(e\.target, card\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(AGENT === 'Codex' && !card\.contains\(document\.activeElement\)\) return;\n\s*from = document\.activeElement;\n\s*kept = card\.tabIndex;/,
+    'from outside the card the press is left to the browser, which focuses the card; from inside, the focus goes back');
+  assert.match(body, /const was = from;\n\s*from = null;\n\s*if \(kept !== null\) \{ card\.tabIndex = kept; kept = null; \}/, 'and the card gets back the tabindex it had');
+  assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*.*\*\/\n)?\s*entry\.el\.tabIndex = -1;\n\s*keepFocusOnPress\(entry\);/, 'chat.js makes it with -1, as for the other pages');
+});
+
+test("a Codex request's card is in the Tab order, as the card of Codex's own question", () => {
+  const entry = { el: el('div', 'permission'), decide: [el('button', 'primary')] };
+  const item = { kind: 'permission', requestId: 'r1', request: { kind: 'command', command: 'ls', choices: [] } };
+  const pg = CT.create({ el, icon, entries: () => [entry], head: () => null, now: () => 0 });
+  try { pg.paintRequest(entry, item); } catch (_) { /* the stand-in has less than the card paintPermission draws on */ }
+  assert.equal(entry.el.tabIndex, 0);
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /if \(\(item\.kind === 'permission' \|\| entry\.approvalCard\) && entry\.decide\) entry\.el\.tabIndex = 0;\n\s*if \(\(item\.kind === 'permission' \|\| entry\.approvalCard\) && entry\.decide\) paintPermission\(entry, item\);/,
+    'an approval\'s card too');
 });
 
 test("a Codex question's card takes the focus from a press on it, as the card of Codex's own question does", () => {
@@ -64,7 +91,7 @@ test("a Codex question's card takes the focus from a press on it, as the card of
     vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 10).items.find((it) => it.kind === 'question');
   const pg = CT.create({ el, icon, entries: () => [entry], head: () => null, now: () => 0 });
   pg.paintRequest(entry, item);
-  assert.deepEqual([entry.cxAsk, entry.el.tabIndex], [true, -1]);
+  assert.deepEqual([entry.cxAsk, entry.el.tabIndex], [true, 0], 'in the Tab order, as the card of Codex\'s question');
 });
 
 /* Implement this plan? on a stand-in document that keeps its keydown listeners, with the focus at `focused()`. */
@@ -96,7 +123,7 @@ function implement() {
 
 test('Implement this plan? answers 1 and 2 with the focus in its card, out of its box for words, and not with the focus elsewhere', () => {
   const m = implement();
-  assert.equal(m.wrap.tabIndex, -1, 'the card takes the focus');
+  assert.equal(m.wrap.tabIndex, 0, 'the card takes the focus, and is in the Tab order');
   let focused = 0;
   m.words.focus = () => { focused += 1; };
   /* Out of the card: the log, the page, the message box. */
@@ -110,8 +137,9 @@ test('Implement this plan? answers 1 and 2 with the focus in its card, out of it
   assert.equal(m.counts.yes, 1, '1 on the card picks Yes, implement this plan');
   assert.equal(m.press('2', m.yes).prevented, true);
   assert.equal(focused, 1, '2 goes to the box for what to do instead');
-  /* In the box the key is typed. */
+  /* In the box the key is typed; on the question it is not the card's. */
   assert.equal(m.press('1', m.words).prevented, false);
+  assert.equal(m.press('1', findIn(m.box, /\bcx-impl-q\b/)).prevented, false);
   assert.equal(m.counts.yes, 1);
   /* Hidden, the card takes no key. */
   m.box.hidden = true;
@@ -173,7 +201,7 @@ test("the model's questions take the focus on their card as it first comes in, n
   const log = el('div', 'log');
   const a = asking(log);
   assert.ok(a.card, 'the card is drawn');
-  assert.equal(a.card.tabIndex, -1, 'a press on it where it has no control leaves the focus on it');
+  assert.equal(a.card.tabIndex, 0, 'a press on it where it has no control leaves the focus on it, and it is in the Tab order');
   assert.deepEqual(a.focusedOn, [a.card], 'on the card itself, as Codex puts it on the card of its question');
   a.doc.activeElement = log;
   a.paint();
@@ -181,6 +209,7 @@ test("the model's questions take the focus on their card as it first comes in, n
   assert.deepEqual(asking('input').focusedOn, [], 'the message box being typed in keeps it');
   assert.deepEqual(asking(log, false).focusedOn, [], 'nor while the page has not the focus');
   /* Its numbers are the card's own keys, heard on the card alone. */
+  assert.equal(fire(a.card, 'keydown', { key: '2', target: findIn(a.card, /\bcx-ask-title\b/) }).prevented, false, 'on its question\'s words a number is not its');
   assert.equal(fire(a.card, 'keydown', { key: '2' }).prevented, true, '2 picks the second answer on the card');
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-ask.js'), 'utf8');
   assert.doesNotMatch(SRC, /(?:document|window)\.addEventListener\('keydown'/, 'no key of the page reaches it from outside the card');

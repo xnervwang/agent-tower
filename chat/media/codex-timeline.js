@@ -2030,9 +2030,10 @@
       const form = mcpForm(item);
       if (form) { paintForm(entry, item, form, open); return; }
       entry.cxAsk = true;
-      /* A press on the card where it has no control of its own leaves the focus on the card, as on the card of a
-         question on Codex's page, whose number keys answer it while the focus is in it (chat.js numberInCard). */
-      entry.el.tabIndex = -1;
+      /* The card is in the Tab order, and a press on it where it has no control of its own leaves the focus on it, as
+         the card of a question on Codex's page, whose number keys answer it while the focus is in it (chat.js
+         numberInCard). */
+      entry.el.tabIndex = 0;
     }
     /* What the log says for an MCP server's form, worded as on Codex's page (Codex's settings suggestion,
        settingsRequest, included): `line` is "<name> requests information" while it waits and "<name> requested
@@ -2363,6 +2364,8 @@
       /* Once answered, a request's time shows when it was asked and when it was answered (chat.js); the seconds after
          your message that chat.js writes after a time would read as how long it waited (codex-timeline.css). */
       entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
+      /* A request's card is in the Tab order, as the card of a question on Codex's page (chat.js gives it -1). */
+      if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) entry.el.tabIndex = 0;
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
       if (!item.decision && !entry.cxDockable && (item.kind === 'permission' || entry.approvalCard || (entry.ccAsk && item.kind === 'question'))) asking.add(entry);
@@ -2681,9 +2684,9 @@
     /* Implement this plan? as the Claude Code panel's new look asks about a plan: the question in bold with a close
        button, then the answers numbered, the first, Yes, implement this plan, filled; the second a box to tell Codex
        what to do instead, whose words go as the next message. As Codex's page has it on the card of its question, the
-       card takes the focus as it comes in (focusImplement, from chat.js), and a press on it where it has no control
-       leaves the focus on it; 1 picks the first and 2 goes to the box while the focus is in the card and in none of its
-       text fields, and Enter on the card itself picks the first. Enter in the empty box dismisses the question and stays
+       card takes the focus as it comes in (focusImplement, from chat.js), is in the Tab order, and a press on it where
+       it has no control leaves the focus on it; 1 picks the first and 2 goes to the box while the focus is in the card,
+       in none of its text fields and not on its question, and Enter on the card itself picks the first. Enter in the empty box dismisses the question and stays
        in plan mode; the × and Esc (anywhere on the card) dismiss it and leave plan mode, as Codex's page sets the next
        turn's mode back to the default. Each answers through the question's own Yes and No; plan mode goes off through
        the page's own plan switch. */
@@ -2699,7 +2702,7 @@
       const noOld = box.querySelector('.implement-no');
       if (!yesOld || !noOld) return;
       const wrap = el('div', 'cx-impl');
-      wrap.tabIndex = -1;
+      wrap.tabIndex = 0;
       implementCard = wrap;
       const head = el('div', 'cx-impl-head');
       const close = el('button', 'cx-impl-close');
@@ -2756,12 +2759,12 @@
         e.stopPropagation();
         close_();
       });
-      /* 1 and 2 while the card shows and has the focus, out of its text fields. */
+      /* 1 and 2 while the card shows and has the focus, out of its text fields and its question. */
       document.addEventListener('keydown', (e) => {
         if (box.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== '1' && e.key !== '2')) return;
         const t = e.target;
         if (!t || !wrap.contains(t)) return;
-        if (t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (t.closest && t.closest('input, textarea, select, [contenteditable="true"], .cx-impl-q')) return;
         if (typeof deps.menuOpen === 'function' && deps.menuOpen()) return;
         e.preventDefault();
         if (e.key === '1') yes.click(); else words.focus();
