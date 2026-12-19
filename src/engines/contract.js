@@ -751,7 +751,8 @@
  *                    a subagent sent while it ran), 'peer' (another conversation's message), 'scheduled' (a scheduled
  *                    prompt) or 'event' (an event from outside the conversation: a channel's message, a timer, a
  *                    check-in), the `origin` of the synthetic
- *                    userMessage that follows.
+ *                    userMessage that follows. OpenCode's names the mode the turn runs in as `mode` (its agent: build,
+ *                    plan), live and replayed, which the turn's figures keep for Implement this plan?.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it). `hook: true`, from Codex and with `synthetic`,
@@ -1124,7 +1125,7 @@
  *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,
  *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, mode?: string, unsolicited?: true,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
@@ -1357,6 +1358,10 @@
  *   givenEffort      optional (Codex, among its remoteCalls): Promise of the effort Codex runs the conversation with, ''
  *                    when it gives none; a page names it for a model Codex does not list, whose options() have no effort.
  *                    A change of it sends the conversation's `options` again.
+ *   implementPlan    optional (Codex, among its remoteCalls; OpenCode, among its conversation's remoteCalls): leaves
+ *                    plan mode and asks the agent to carry out the plan it proposed, the page's Implement this plan?;
+ *                    resolves as send(). OpenCode's switches to build first and sends only once OpenCode has taken it,
+ *                    and refuses while a turn runs.
  *   listModels       optional (Codex, among its remoteCalls): Promise<ModelInfo[]>, the models of the channel the
  *                    conversation is on, which its pages list in place of the engine's listModels() (the first
  *                    channel's): channels can run Codexes with models of their own. A move to another channel, or a

@@ -49,6 +49,9 @@ function modelOf(info) {
   return { model: provider && id ? `${provider}/${id}` : '', effort: variant && variant !== 'default' ? variant : '' };
 }
 
+/* The mode an assistant message ran in: OpenCode's agent (build, plan), `mode` before 1.x named it so; '' when it names none. */
+const modeOf = (info) => String((typeof info.agent === 'string' && info.agent) || (typeof info.mode === 'string' && info.mode) || '').slice(0, 64);
+
 /* A replayed chunk's messageId without the `:<kind>:<n>` that 2.x appends to the message's own id. */
 const baseId = (mid) => (typeof mid === 'string' ? mid.split(':')[0] : '');
 
@@ -112,7 +115,7 @@ function lookupOf(exported) {
     if (role === 'assistant' && id) {
       const cost = typeof info.cost === 'number' && Number.isFinite(info.cost) && info.cost >= 0 ? info.cost : null;
       const tokens = info.tokens && typeof info.tokens === 'object' ? info.tokens : null;
-      assistants.set(id, { id, order: order++, cost, tokens, ...modelOf(info), error: errorOf(info.error) });
+      assistants.set(id, { id, order: order++, cost, tokens, ...modelOf(info), mode: modeOf(info), error: errorOf(info.error) });
       if (lastUser) after.get(lastUser).push(id);
     }
     if (role === 'idle' && lastUser && typeof info.outcome === 'string') ends.set(lastUser, { outcome: info.outcome, error: errorOf(info.error) });
@@ -161,8 +164,8 @@ function turnsOf(events, metas, lookup) {
 }
 
 /*
- * `events` (a replay, `metas` as for fillTimes) with what `lookup` says of each turn: its turnStart names the model
- * and effort of its last assistant message that names one (as a live turnStart names those it runs with), and its
+ * `events` (a replay, `metas` as for fillTimes) with what `lookup` says of each turn: its turnStart names the model,
+ * effort and mode of its last assistant message that names them (as a live turnStart names those it runs with), and its
  * turnEnd says how it ended: reason 'error' with the error when its idle message says failed, 'aborted' when it says
  * interrupted; without an idle message (1.x), by the error of its last assistant message. A turn the lookup has
  * nothing of is left as it is. Returns a new array, of the same length and order.
@@ -177,6 +180,9 @@ function fillTurns(events, metas, lookup) {
       start.modelId = named.model;
       if (named.effort && !start.effort) start.effort = named.effort;
     }
+    /* The mode of its last assistant message that names one, as a live turnStart names the mode it runs in. */
+    const moded = [...t.replies].reverse().find((a) => a.mode);
+    if (moded && !start.mode) start.mode = moded.mode;
     const end = t.end >= 0 ? out[t.end] : null;
     if (!end || end.reason !== 'endTurn') continue;
     const idle = t.user && lookup.ends ? lookup.ends.get(t.user) : null;

@@ -3139,6 +3139,8 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
+  const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
      over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
@@ -16453,11 +16455,15 @@
     for (let i = ordered.length - 1; i >= 0; i--) {
       const it = ordered[i].item;
       if (!it) continue;
-      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state });
+      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state,
+        ...(OP ? { turn: it.turn, reason: it.reason, mode: it.mode, replyId: it.replyId, text: it.kind === 'text' ? it.text : '', hidden: it.hidden === true } : {}) });
       if (it.kind === 'user') break;
     }
     if (head && head.status !== 'idle') implementSawWork = true;
-    const id = caps.implementPlan ? T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered }) : '';
+    /* On an OpenCode page, the key of the plan mode turn to ask about, which is no row's id: no row is marked, and the
+       plan opens nowhere beside. */
+    const id = !caps.implementPlan ? '' : OP ? OP.implementTarget(tail, { idle: !!head && head.status === 'idle', mode: OP.modeOf(lastOptions), answered: planAnswered })
+      : T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered });
     const row = id && !document.body.classList.contains('cx-child-ro') ? nodes.get(id) : null;
     const rowEl = row && row.planRow ? row.el : null;
     if (askedPlanRow && askedPlanRow !== rowEl) delete askedPlanRow.dataset.asked;

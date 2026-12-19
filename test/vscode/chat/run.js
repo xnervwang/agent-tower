@@ -5472,6 +5472,9 @@ async function main() {
        conversation as OpenCode's own export writes it, Save to file and /export <name>, on the fake backend
        (lib/opencode-export.js). */
     if (!real && step('opencode-export')) await require('./lib/opencode-export').run({ page, call, check, shot, until, sleep, folder: p.folder });
+    /* Implement this plan? on an OpenCode page after a turn in plan mode: No, a stopped and a failed turn, and Yes, which
+       switches to build and sends once, on the fake backend (lib/opencode-implement-plan.js). */
+    if (!real && step('opencode-implement-plan')) await require('./lib/opencode-implement-plan').run({ page, call, check, shot, until, sleep });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc

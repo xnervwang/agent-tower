@@ -110,6 +110,14 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 
 Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
 
+## Plan mode
+
+Choose **Build** or **Plan** under the message box. In **Plan**, OpenCode reads the code and plans the work without changing files.
+
+When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it if you stopped the turn, the turn ended in an error, or you're back in **Build**.
+
+Choose **Yes** to switch to **Build**. After OpenCode switches, Agent Tower sends `Please implement the plan.` once as your next message. Choose **No** to dismiss the question for that plan. Agent Tower sends nothing, and you stay in **Plan**.
+
 ## Settings
 
 | Setting | Default | What it does |
